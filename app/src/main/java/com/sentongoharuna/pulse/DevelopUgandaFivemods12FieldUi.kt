@@ -328,8 +328,9 @@ object DevelopUgandaFivemods12CameraShell {
             elevation = 0f
             tag = "f12_status_strip"
         }
+        val largeSystemText = activity.resources.configuration.fontScale >= 1.3f
         val header = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = if (largeSystemText) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val badge = TextView(activity).apply {
@@ -362,8 +363,13 @@ object DevelopUgandaFivemods12CameraShell {
             isSingleLine = true
             setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
-        header.addView(badge, LinearLayout.LayoutParams(0, dp(22), 1f))
-        header.addView(state, LinearLayout.LayoutParams(0, dp(22), 1f))
+        if (largeSystemText) {
+            header.addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
+            header.addView(state, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
+        } else {
+            header.addView(badge, LinearLayout.LayoutParams(0, dp(22), 1f))
+            header.addView(state, LinearLayout.LayoutParams(0, dp(22), 1f))
+        }
         panel.addView(header)
 
         fun metric(): DevelopUgandaLiveMetricTextView = DevelopUgandaLiveMetricTextView(activity).apply {
@@ -387,7 +393,7 @@ object DevelopUgandaFivemods12CameraShell {
             orientation = LinearLayout.HORIZONTAL
             views.forEach { addView(it, LinearLayout.LayoutParams(0, dp(22), 1f)) }
         }
-        if (activity.resources.configuration.fontScale >= 1.3f) {
+        if (largeSystemText) {
             panel.addView(row(mode, format))
             panel.addView(row(codec, timecode))
             panel.addView(row(storage, battery))

@@ -389,6 +389,9 @@ need(field_ui12.count("setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1") >=
      "large-font camera header can truncate instead of fitting its measured width")
 need("text = identity.burnLabel.uppercase(Locale.US)" in field_ui12,
      "camera status identity regained a redundant icon word at large font scale")
+need("orientation = if (largeSystemText) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL" in field_ui12 and
+     field_ui12.count("LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22))") >= 2,
+     "large-font camera identity and preview state lost their full-width rows")
 for field in ("mode", "format", "codec", "timecode", "storage", "battery", "audio"):
     need(field_ui12.count(f"val {field} = metric()") == 1,
          f"{field} status is not created from exactly one call site")
