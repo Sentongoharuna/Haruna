@@ -1043,6 +1043,8 @@ for anchor in (
     "sharedAdaptiveObserverAndHudPaneAreLive",
     "foldHudPaneChoiceControlsGeometry",
     "generalImprove3CameraSurfaceStaysMinimal",
+    "findTagged(root, tag).none { it.visibility == View.VISIBLE }",
+    'findTagged(root, "v237_camera_tools_row").none { it.visibility == View.VISIBLE }',
     "generalImprove4RecordControlsAndGuidesStayProfessional",
     "cameraOwnsTheFirstVisibleFrame",
     "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow",

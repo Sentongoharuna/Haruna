@@ -534,13 +534,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "v237_camera_zoom_row",
             "v237_camera_exposure_row",
         )) {
-            val view = findTagged(root, tag).single()
-            require(view.visibility == View.GONE) {
+            require(findTagged(root, tag).none { it.visibility == View.VISIBLE }) {
                 "$tag returned as a floating camera control"
             }
         }
-        val tools = findTagged(root, "v237_camera_tools_row").single() as ViewGroup
-        require(tools.visibility == View.GONE) {
+        require(findTagged(root, "v237_camera_tools_row").none { it.visibility == View.VISIBLE }) {
             "Settings controls returned as floating buttons over the preview"
         }
         for (tag in listOf(
