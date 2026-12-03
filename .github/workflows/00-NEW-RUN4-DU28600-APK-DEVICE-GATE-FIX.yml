@@ -78,6 +78,66 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Prepare the device gate as one executable script
+        shell: bash
+        run: |
+          set -euo pipefail
+          script_path="_build_source/Develop-Uganda-28600-Parts-9-10/build/run-du28600-device-gate.sh"
+          mkdir -p "$(dirname "$script_path")"
+          cat > "$script_path" <<'DEVICE_GATE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          serial="emulator-${EMULATOR_PORT}"
+          evidence="build/device-gate"
+          app_apk="app/build/outputs/apk/debug/app-debug.apk"
+          test_apk="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+
+          mkdir -p "$evidence"
+          trap 'adb -s "$serial" logcat -d -v threadtime > "$evidence/logcat.txt" 2>&1 || true' EXIT
+
+          adb -s "$serial" wait-for-device
+          adb devices -l | tee "$evidence/adb-devices.txt"
+          boot_completed="$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')"
+          test "$boot_completed" = "1"
+          test -f "$app_apk"
+          test -f "$test_apk"
+
+          adb -s "$serial" install -r -t "$app_apk"
+          adb -s "$serial" install -r -t "$test_apk"
+
+          runner="$(
+            adb -s "$serial" shell pm list instrumentation |
+              tr -d '\r' |
+              awk '/target=com.sentongoharuna.pulse\)/ {sub(/^instrumentation:/, "", $1); print $1; exit}'
+          )"
+          test -n "$runner"
+          printf 'RUNNER=%s\n' "$runner" | tee "$evidence/runner.txt"
+
+          set +e
+          timeout --signal=TERM --kill-after=30s 20m \
+            adb -s "$serial" shell am instrument -w -r "$runner" 2>&1 |
+            tee "$evidence/device-tests.txt"
+          device_status=${PIPESTATUS[0]}
+          set -e
+
+          if test "$device_status" -eq 124; then
+            echo "DEVICE TEST GATE FAILED: the suite exceeded 20 minutes." >&2
+            exit 124
+          fi
+          test "$device_status" -eq 0
+          if grep -Eq 'FAIL:|FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_CODE: 0' "$evidence/device-tests.txt"; then
+            echo "DEVICE TEST GATE FAILED: instrumentation reported a failure." >&2
+            exit 1
+          fi
+          if ! grep -Eq 'OK \([1-9][0-9]* device tests\)' "$evidence/device-tests.txt"; then
+            echo "DEVICE TEST GATE FAILED: no non-zero successful test count was reported." >&2
+            exit 1
+          fi
+          DEVICE_GATE
+          chmod +x "$script_path"
+          bash -n "$script_path"
+
       - name: Enable KVM for the device gate
         shell: bash
         run: |
@@ -107,55 +167,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           working-directory: _build_source/Develop-Uganda-28600-Parts-9-10
-          script: |
-            bash -euo pipefail <<'DEVICE_GATE'
-            serial="emulator-${EMULATOR_PORT}"
-            evidence="build/device-gate"
-            app_apk="app/build/outputs/apk/debug/app-debug.apk"
-            test_apk="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-
-            mkdir -p "$evidence"
-            trap 'adb -s "$serial" logcat -d -v threadtime > "$evidence/logcat.txt" 2>&1 || true' EXIT
-
-            adb -s "$serial" wait-for-device
-            adb devices -l | tee "$evidence/adb-devices.txt"
-            boot_completed="$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')"
-            test "$boot_completed" = "1"
-            test -f "$app_apk"
-            test -f "$test_apk"
-
-            adb -s "$serial" install -r -t "$app_apk"
-            adb -s "$serial" install -r -t "$test_apk"
-
-            runner="$(
-              adb -s "$serial" shell pm list instrumentation |
-                tr -d '\r' |
-                awk '/target=com.sentongoharuna.pulse\)/ {sub(/^instrumentation:/, "", $1); print $1; exit}'
-            )"
-            test -n "$runner"
-            printf 'RUNNER=%s\n' "$runner" | tee "$evidence/runner.txt"
-
-            set +e
-            timeout --signal=TERM --kill-after=30s 20m \
-              adb -s "$serial" shell am instrument -w -r "$runner" 2>&1 |
-              tee "$evidence/device-tests.txt"
-            device_status=${PIPESTATUS[0]}
-            set -e
-
-            if test "$device_status" -eq 124; then
-              echo "DEVICE TEST GATE FAILED: the suite exceeded 20 minutes." >&2
-              exit 124
-            fi
-            test "$device_status" -eq 0
-            if grep -Eq 'FAIL:|FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_CODE: 0' "$evidence/device-tests.txt"; then
-              echo "DEVICE TEST GATE FAILED: instrumentation reported a failure." >&2
-              exit 1
-            fi
-            if ! grep -Eq 'OK \([1-9][0-9]* device tests\)' "$evidence/device-tests.txt"; then
-              echo "DEVICE TEST GATE FAILED: no non-zero successful test count was reported." >&2
-              exit 1
-            fi
-            DEVICE_GATE
+          script: bash build/run-du28600-device-gate.sh
 
       - name: Upload device-test evidence
         if: always()
