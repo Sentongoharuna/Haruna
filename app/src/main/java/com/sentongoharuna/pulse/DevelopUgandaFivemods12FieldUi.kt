@@ -394,9 +394,12 @@ object DevelopUgandaFivemods12CameraShell {
             views.forEach { addView(it, LinearLayout.LayoutParams(0, dp(22), 1f)) }
         }
         if (largeSystemText) {
-            panel.addView(row(mode, format))
-            panel.addView(row(codec, timecode))
-            panel.addView(row(storage, battery))
+            panel.addView(row(mode))
+            panel.addView(row(format))
+            panel.addView(row(codec))
+            panel.addView(row(timecode))
+            panel.addView(row(storage))
+            panel.addView(row(battery))
             panel.addView(row(audio))
         } else {
             panel.addView(row(mode, format, codec, timecode))
