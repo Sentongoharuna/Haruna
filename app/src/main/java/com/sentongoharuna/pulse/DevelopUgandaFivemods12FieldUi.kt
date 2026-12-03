@@ -340,6 +340,7 @@ object DevelopUgandaFivemods12CameraShell {
             letterSpacing = 0.06f
             maxLines = 1
             isSingleLine = true
+            setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             isClickable = true
             isFocusable = true
             tag = "f12_identity_badge"
@@ -356,6 +357,7 @@ object DevelopUgandaFivemods12CameraShell {
             gravity = Gravity.END
             maxLines = 1
             isSingleLine = true
+            setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         header.addView(badge, LinearLayout.LayoutParams(0, dp(22), 1f))
         header.addView(state, LinearLayout.LayoutParams(0, dp(22), 1f))

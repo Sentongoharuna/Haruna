@@ -385,6 +385,8 @@ need("ImageAnalysis" not in field_ui12 and "Recorder.Builder" not in field_ui12,
      "preview recovery introduced a new capture/encoding path")
 need('tag = "f12_status_strip"' in field_ui12,
      "single FIVEMODS 12 camera-status owner missing")
+need(field_ui12.count("setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1") >= 4,
+     "large-font camera header can truncate instead of fitting its measured width")
 for field in ("mode", "format", "codec", "timecode", "storage", "battery", "audio"):
     need(field_ui12.count(f"val {field} = metric()") == 1,
          f"{field} status is not created from exactly one call site")
