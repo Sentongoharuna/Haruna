@@ -1,4 +1,4 @@
-name: 00 - DU 286.54 CLEAN CAMERA VERIFIED APK
+name: 00 - DU 286.55 CLEAN CAMERA VERIFIED APK
 # Builds ordinary committed source directly; no generated overlay or archive.
 
 on:
@@ -7,7 +7,7 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/00-DU28654-CLEAN-CAMERA-VERIFIED-APK.yml"
+      - ".github/workflows/00-DU28655-CLEAN-CAMERA-VERIFIED-APK.yml"
       - "app/**"
       - "ci/**"
       - "baseline/**"
@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: du28654-clean-camera-verified-${{ github.ref }}
+  group: du28655-clean-camera-verified-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -41,8 +41,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 28654' app/build.gradle.kts
-          grep -F 'versionName = "286.54-clean-camera-verified"' app/build.gradle.kts
+          grep -F 'versionCode = 28655' app/build.gradle.kts
+          grep -F 'versionName = "286.55-clean-camera-verified"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -64,7 +64,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28654-CLEAN-CAMERA-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28655-CLEAN-CAMERA-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -90,7 +90,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28654-CLEAN-CAMERA-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28655-CLEAN-CAMERA-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -100,7 +100,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28654-CLEAN-CAMERA-VERIFIED-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28655-CLEAN-CAMERA-VERIFIED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

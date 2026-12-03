@@ -221,7 +221,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28654' in gradle and 'versionName = "286.54-clean-camera-verified"' in gradle,
+need('versionCode = 28655' in gradle and 'versionName = "286.55-clean-camera-verified"' in gradle,
      "clean-camera-verified version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -535,7 +535,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V286.54 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V286.55 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 
 # General Improve 4 restores the two requested routes while keeping one owner
@@ -559,7 +559,7 @@ need('tag = "gi3_ready_chip"' in operator_experience and
 need('if (readyChip.visibility != View.VISIBLE || !hudVisible) return' in operator_experience,
      "hidden restore chip can still auto-hide the camera HUD")
 
-# V286.54: the camera must attach a real first frame before expensive UI
+# V286.55: the camera must attach a real first frame before expensive UI
 # construction, observe CameraX's stream state, and expose a bounded recovery
 # state instead of Android's uniform window background.
 styles = (ROOT / "app/src/main/res/values/styles.xml").read_text(encoding="utf-8")
@@ -718,7 +718,7 @@ for anchor in (
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
     "Run all 29 bounded device tests",
-    "00-DOWNLOAD-DU28654-CLEAN-CAMERA-VERIFIED-APK-",
+    "00-DOWNLOAD-DU28655-CLEAN-CAMERA-VERIFIED-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -728,16 +728,16 @@ need("base64" not in workflow.lower() and "F12_OVERLAY" not in workflow,
 need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
      "source_hash was not updated for the packaged ordinary source")
 
-recovery_workflow_path = ROOT / ".github/workflows/00-DU28654-CLEAN-CAMERA-VERIFIED-APK.yml"
+recovery_workflow_path = ROOT / ".github/workflows/00-DU28655-CLEAN-CAMERA-VERIFIED-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered clean-camera-verified workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28654',
-    'versionName = "286.54-clean-camera-verified"',
+    'versionCode = 28655',
+    'versionName = "286.55-clean-camera-verified"',
     "Run all 29 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28654-CLEAN-CAMERA-VERIFIED-APK-",
+    "00-DOWNLOAD-DU28655-CLEAN-CAMERA-VERIFIED-APK-",
 ):
     need(anchor in recovery_workflow, f"clean-camera-verified workflow missing: {anchor}")
 
@@ -1033,6 +1033,7 @@ for anchor in (
     "measuredCriticalPreflightRefuses",
     "warningThresholdRequiresRecordedOverride",
     "cameraStatusHasOneOwnerAtLargestFontScale",
+    'awaitTagged(root, "f12_status_strip", 4_000L)',
     "foldableAndPhoneLayoutsAreSelectableAndHonest",
     "awaitCompactTagged",
     "adaptiveWindowClassesAndSharedDisplayControl",
@@ -1055,7 +1056,7 @@ for anchor in (
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "286.54-clean-camera-verified",
+    "release": "286.55-clean-camera-verified",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

@@ -479,6 +479,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 )
                 waitForIdleSync()
                 val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                // Report camera startup deliberately yields one launch frame
+                // before building the HUD. Wait for that bounded asynchronous
+                // handoff instead of sampling the root during the 180 ms gap.
+                awaitTagged(root, "f12_status_strip", 4_000L)
                 val strips = findTagged(root, "f12_status_strip")
                 require(strips.size == 1) { "${destination.simpleName} rendered ${strips.size} status owners" }
                 val strip = strips.single() as ViewGroup
@@ -976,6 +980,18 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             for (index in 0 until view.childCount) found += findTagged(view.getChildAt(index), tag)
         }
         return found
+    }
+
+    private fun awaitTagged(root: ViewGroup, tag: String, timeoutMs: Long): View {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            waitForIdleSync()
+            val matches = findTagged(root, tag)
+            if (matches.size == 1 && matches.single().parent != null) return matches.single()
+            SystemClock.sleep(50L)
+        }
+        val count = findTagged(root, tag).size
+        throw AssertionError("$tag did not attach exactly once within ${timeoutMs}ms; found $count")
     }
 
     private fun <T : View> findViews(view: View, type: Class<T>): List<T> {

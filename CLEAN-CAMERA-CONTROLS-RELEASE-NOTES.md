@@ -1,4 +1,4 @@
-# Develop.Uganda 286.54 — Clean Camera Verified
+# Develop.Uganda 286.55 — Clean Camera Verified
 
 This build keeps the restored live camera preview and removes the floating
 camera-control clutter reported on physical Fold and Galaxy phones.
@@ -24,5 +24,8 @@ camera-control clutter reported on physical Fold and Galaxy phones.
   layouts and the 850 ms mode handoff are unchanged.
 - The API 35 gate runs 29 bounded device tests, including camera release on
   background and successful reopen.
+- The single-owner status test now waits for the report camera's intentional
+  launch-frame handoff before inspecting the HUD; it still fails on zero or
+  duplicate status strips.
 
-Install artifact: `00-DOWNLOAD-DU28654-CLEAN-CAMERA-VERIFIED-APK-*`.
+Install artifact: `00-DOWNLOAD-DU28655-CLEAN-CAMERA-VERIFIED-APK-*`.
