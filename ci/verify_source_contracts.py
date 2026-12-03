@@ -221,8 +221,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28650' in gradle and 'versionName = "286.50-general-improve-4"' in gradle,
-     "General Improvement 4 version identity changed")
+need('versionCode = 28651' in gradle and 'versionName = "286.51-blank-camera-recovery"' in gradle,
+     "blank-camera recovery version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -535,7 +535,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V286.50 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V286.51 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 
 # General Improve 4 restores the two requested routes while keeping one owner
@@ -556,6 +556,28 @@ need('tag = "gi4_retired_field_safe_frame"' in field_panel and
 need('tag = "gi3_ready_chip"' in operator_experience and
      'root.findViewWithTag<View>(GRADE_CHIP_TAG)?.visibility = View.VISIBLE' in operator_experience,
      "operator auto-hide can permanently remove the restored LUT route")
+need('if (readyChip.visibility != View.VISIBLE || !hudVisible) return' in operator_experience,
+     "hidden restore chip can still auto-hide the camera HUD")
+
+# V286.51: the camera must attach a real first frame before expensive UI
+# construction, observe CameraX's stream state, and expose a bounded recovery
+# state instead of Android's uniform window background.
+styles = (ROOT / "app/src/main/res/values/styles.xml").read_text(encoding="utf-8")
+need('<item name="android:windowBackground">@color/du_surface</item>' in styles,
+     "camera can expose the default grey Android window background")
+need(camera.index("installCameraLaunchShell()") < camera.index("loadReporterIdentity()"),
+     "camera launch shell is attached after expensive startup work")
+for anchor in (
+    'tag = "gi5_camera_launch_shell"',
+    'tag = "gi5_camera_startup_state"',
+    "previewView.previewStreamState.observe(this)",
+    "PreviewView.StreamState.STREAMING",
+    "CAMERA_PREVIEW_RECOVERY_MAX_ATTEMPTS = 2",
+    '"CAMERA UNAVAILABLE • TAP TO RETRY"',
+    '"CAMERA PERMISSION REQUIRED • TAP TO RETRY"',
+    "recording != null",
+):
+    need(anchor in camera, f"blank-camera recovery contract missing: {anchor}")
 need(quality_pro.count('root.findViewWithTag<View>(LUT_TAG)?.visibility = View.VISIBLE') == 1 and
      quality_pro.count('root.findViewWithTag<View>(ASPECT_TAG)?.visibility = View.GONE') == 1,
      "PRO refresh does not preserve the single LUT/format ownership rule")
@@ -642,8 +664,8 @@ for anchor in (
     "timeout-minutes: 60",
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
-    "Run all 26 bounded device tests",
-    "00-DOWNLOAD-DU28650-GENERAL-IMPROVE-4-APK-",
+    "Run all 27 bounded device tests",
+    "00-DOWNLOAD-DU28651-BLANK-CAMERA-RECOVERY-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -652,6 +674,19 @@ need("base64" not in workflow.lower() and "F12_OVERLAY" not in workflow,
      "embedded source overlay returned to the named workflow")
 need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
      "source_hash was not updated for the packaged ordinary source")
+
+recovery_workflow_path = ROOT / ".github/workflows/00-DU28651-BLANK-CAMERA-RECOVERY-APK.yml"
+need(recovery_workflow_path.is_file(), "push-triggered blank-camera recovery workflow missing")
+recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
+for anchor in (
+    'versionCode = 28651',
+    'versionName = "286.51-blank-camera-recovery"',
+    "Run all 27 bounded API 35 device tests",
+    "reactivecircus/android-emulator-runner@v2",
+    ":app:connectedDebugAndroidTest",
+    "00-DOWNLOAD-DU28651-BLANK-CAMERA-RECOVERY-APK-",
+):
+    need(anchor in recovery_workflow, f"blank-camera recovery workflow missing: {anchor}")
 
 # SAFE HOME regression gate: every printf-style call has an explicit fixed
 # locale. There are no translated string resources containing raw percent
@@ -951,6 +986,7 @@ for anchor in (
     "foldHudPaneChoiceControlsGeometry",
     "generalImprove3CameraSurfaceStaysMinimal",
     "generalImprove4RecordControlsAndGuidesStayProfessional",
+    "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow",
     "TEST_TIMEOUT_SECONDS = 90L",
     "future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)",
     'wm size 1768x2208',
@@ -963,7 +999,7 @@ for anchor in (
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "286.50-general-improve-4",
+    "release": "286.51-blank-camera-recovery",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),
@@ -974,7 +1010,7 @@ report = {
     "rtmps_key_storage": "ANDROID_KEYSTORE_AES_GCM",
     "delivery_arrival_proof": "SHA-256",
     "device_gate": instrumentation.name,
-    "device_test_count": 26,
+    "device_test_count": 27,
     "fivemods12_preflight_checks": 8,
     "fivemods12_preview_restart_limit": 2,
     "parts_9_detection_overlay": "SCREEN_ONLY_MEASURED",

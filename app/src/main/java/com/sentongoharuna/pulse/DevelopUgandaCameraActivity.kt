@@ -175,12 +175,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         const val ACTION_HEALTH = 26
         const val ACTION_BRAND_METADATA = 27
         const val ACTION_COLOR_ENGINE = 28
+        const val CAMERA_PREVIEW_RECOVERY_MAX_ATTEMPTS = 2
+        const val CAMERA_PREVIEW_START_TIMEOUT_MS = 4_000L
     }
 
 
     private lateinit var root: FrameLayout
     private lateinit var previewView: PreviewView
     private lateinit var guidesView: GuidesView
+    private var cameraUiReady = false
+    private var cameraActivityResumed = false
+    private var cameraPreviewStreaming = false
+    private var cameraPreviewRecoveryAttempts = 0
+    private var cameraRecoveryView: TextView? = null
 
     // V187: dedicated screen-space narration. This is visible to the
     // operator but is NOT burned into the recording. The recorded overlay
@@ -973,6 +980,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var baseName = ""
 
     private val uiHandler = Handler(Looper.getMainLooper())
+    private val cameraPreviewWatchdogRunnable =
+        Runnable { handleCameraPreviewTimeout() }
 
     private val shotAssistRunnable =
         object : Runnable {
@@ -1149,6 +1158,54 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
                 ?: defaultCameraExperienceId()
 
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enforceImmersiveCameraWindow()
+
+        // Attach a truthful first frame before the large camera instrument is
+        // assembled.  Fold-class devices can otherwise display only Android's
+        // default window background while buildUi() performs its synchronous
+        // view construction.
+        installCameraLaunchShell()
+        root.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                completeCameraStartup()
+            }
+        }, 48L)
+    }
+
+    private fun installCameraLaunchShell() {
+        root = FrameLayout(this).apply {
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+            tag = "gi5_camera_launch_shell"
+        }
+        val startupState = TextView(this).apply {
+            tag = "gi5_camera_startup_state"
+            text = "OPENING CAMERA • CHECKING DEVICE"
+            contentDescription = "Camera is opening"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTextColor(DevelopUgandaFivemods8Theme.content)
+            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(dp(24), dp(12), dp(24), dp(12))
+        }
+        cameraRecoveryView = startupState
+        val startupParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            gravity = Gravity.CENTER
+        }
+        root.addView(
+            startupState,
+            startupParams,
+        )
+        setContentView(root)
+    }
+
+    private fun completeCameraStartup() {
+        if (cameraUiReady || isFinishing || isDestroyed) return
+
         loadReporterIdentity()
         loadReportCameraPreferences()
         loadV251ProAssistPreferences()
@@ -1189,10 +1246,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ?.takeIf { it.isNotBlank() }
                 ?: cameraExperienceDisplayName()
 
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        enforceImmersiveCameraWindow()
-
         buildUi()
+        cameraUiReady = true
         if (isInterviewCamera()) {
             showInterviewConsentIfNeeded()
         }
@@ -1205,6 +1260,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         requestPermissionsAndStart()
         v267ConsumePendingQuickPreset()
         uiHandler.post(tick)
+        if (cameraActivityResumed) {
+            resumeCameraRuntime()
+        }
+        scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
     }
 
 
@@ -4214,6 +4273,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         f9ConstrainInterviewControls()
 
         setContentView(root)
+        attachCameraPreviewRecovery()
 
         DevelopUgandaLiveGradePanel.attach(
             activity = this,
@@ -9723,6 +9783,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
         startEverything()
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            showCameraRecoveryState(
+                "CAMERA PERMISSION REQUIRED • TAP TO RETRY",
+                actionable = true,
+            )
+        } else {
+            scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+        }
     }
 
     private fun showFocusReticle(
@@ -10813,6 +10884,140 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         )
     }
 
+    private fun attachCameraPreviewRecovery() {
+        val stateView = TextView(this).apply {
+            tag = "gi5_camera_startup_state"
+            text = "STARTING CAMERA"
+            contentDescription = "Camera preview is starting"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTextColor(DevelopUgandaFivemods8Theme.content)
+            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(dp(24), dp(12), dp(24), dp(12))
+            isClickable = false
+            isFocusable = false
+        }
+        cameraRecoveryView = stateView
+        val stateParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            gravity = Gravity.CENTER
+        }
+        root.addView(stateView, stateParams)
+
+        previewView.previewStreamState.observe(this) { streamState ->
+            when (streamState) {
+                PreviewView.StreamState.STREAMING -> {
+                    cameraPreviewStreaming = true
+                    cameraPreviewRecoveryAttempts = 0
+                    uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
+                    stateView.visibility = View.GONE
+                    stateView.isClickable = false
+                    stateView.isFocusable = false
+                }
+                PreviewView.StreamState.IDLE -> {
+                    cameraPreviewStreaming = false
+                    if (cameraUiReady && cameraActivityResumed) {
+                        showCameraRecoveryState("STARTING CAMERA", actionable = false)
+                        scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun scheduleCameraPreviewRecovery(delayMs: Long) {
+        uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
+        uiHandler.postDelayed(cameraPreviewWatchdogRunnable, delayMs)
+    }
+
+    private fun showCameraRecoveryState(message: String, actionable: Boolean) {
+        cameraRecoveryView?.apply {
+            text = message
+            contentDescription = message
+            visibility = View.VISIBLE
+            isClickable = actionable
+            isFocusable = actionable
+            setOnClickListener(
+                if (actionable) {
+                    View.OnClickListener {
+                        cameraPreviewRecoveryAttempts = 0
+                        showCameraRecoveryState("RETRYING CAMERA", actionable = false)
+                        requestPermissionsAndStart()
+                        scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+
+    private fun handleCameraPreviewTimeout() {
+        if (
+            !cameraUiReady ||
+            !cameraActivityResumed ||
+            cameraPreviewStreaming ||
+            isFinishing ||
+            isDestroyed
+        ) {
+            return
+        }
+
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            showCameraRecoveryState(
+                "CAMERA PERMISSION REQUIRED • TAP TO RETRY",
+                actionable = true,
+            )
+            return
+        }
+
+        if (recording != null) {
+            showCameraRecoveryState(
+                "PREVIEW INTERRUPTED • RECORDING REMAINS PROTECTED",
+                actionable = false,
+            )
+            return
+        }
+
+        if (cameraPreviewRecoveryAttempts >= CAMERA_PREVIEW_RECOVERY_MAX_ATTEMPTS) {
+            val failure = IllegalStateException(
+                "Camera preview stayed idle after $CAMERA_PREVIEW_RECOVERY_MAX_ATTEMPTS isolated session restarts",
+            )
+            DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                this,
+                "CAMERA PREVIEW",
+                failure,
+            )
+            showCameraRecoveryState(
+                "CAMERA UNAVAILABLE • TAP TO RETRY",
+                actionable = true,
+            )
+            return
+        }
+
+        cameraPreviewRecoveryAttempts += 1
+        showCameraRecoveryState(
+            "RECOVERING CAMERA • $cameraPreviewRecoveryAttempts/$CAMERA_PREVIEW_RECOVERY_MAX_ATTEMPTS",
+            actionable = false,
+        )
+        runCatching {
+            if (provider == null) startCamera() else bindCamera()
+        }.onFailure { error ->
+            DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                this,
+                "CAMERA PREVIEW RESTART",
+                error,
+            )
+        }
+        scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+    }
+
     private fun startCamera() {
         val future = ProcessCameraProvider.getInstance(this)
 
@@ -10822,6 +11027,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 bindCamera()
             } catch (e: Exception) {
                 toast("Camera could not start")
+                DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                    this,
+                    "CAMERA START",
+                    e,
+                )
+                showCameraRecoveryState(
+                    "CAMERA COULD NOT START • TAP TO RETRY",
+                    actionable = true,
+                )
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -11159,6 +11373,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             } else {
                 toast(
                     "Selected camera is unavailable"
+                )
+                DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                    this,
+                    "CAMERA BIND",
+                    e,
+                )
+                showCameraRecoveryState(
+                    "CAMERA UNAVAILABLE • TAP TO RETRY",
+                    actionable = true,
                 )
             }
         }
@@ -13158,6 +13381,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     override fun onResume() {
         super.onResume()
+        cameraActivityResumed = true
+        if (!cameraUiReady) return
+        resumeCameraRuntime()
+    }
+
+    private fun resumeCameraRuntime() {
         DevelopUgandaV272FieldSoundContinuity.setActiveProject(
             this,
             v260ProjectName(),
@@ -13210,9 +13439,18 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     false
             }
         }
+        if (!cameraPreviewStreaming) {
+            scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+        }
     }
 
     override fun onPause() {
+        cameraActivityResumed = false
+        uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
+        if (!cameraUiReady) {
+            super.onPause()
+            return
+        }
         if (recording != null) {
             cancelCrashSafeContinuation()
             cancelStatusSegmentation()

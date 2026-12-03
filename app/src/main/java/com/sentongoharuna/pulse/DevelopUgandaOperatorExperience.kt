@@ -134,6 +134,10 @@ object DevelopUgandaOperatorExperience {
 
         private fun scheduleAutoHide() {
             handler.removeCallbacks(autoHide)
+            // The restore control is intentionally absent from the minimal
+            // camera HUD. Never hide controls when the operator has no visible
+            // way to bring them back.
+            if (readyChip.visibility != View.VISIBLE || !hudVisible) return
             handler.postDelayed(autoHide, 3000L)
         }
 

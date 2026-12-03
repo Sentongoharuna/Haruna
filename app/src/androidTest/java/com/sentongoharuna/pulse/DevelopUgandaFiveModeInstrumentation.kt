@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.camera.view.PreviewView
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -70,6 +71,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
             "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
+            "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow" to ::cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow,
             "foldableAndPhoneLayoutsAreSelectableAndHonest" to ::foldableAndPhoneLayoutsAreSelectableAndHonest,
             "adaptiveWindowClassesAndSharedDisplayControl" to ::adaptiveWindowClassesAndSharedDisplayControl,
             "sharedAdaptiveObserverAndHudPaneAreLive" to ::sharedAdaptiveObserverAndHudPaneAreLive,
@@ -604,6 +606,43 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         waitForIdleSync()
     }
 
+    private fun cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow() {
+        val activity = startActivitySync(
+            Intent(app, DevelopUgandaInterviewCameraActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        waitForIdleSync()
+        // The removed operator auto-hide fired at 3s and the preview watchdog
+        // starts at 4s. Inspect after both historical failure windows.
+        SystemClock.sleep(5_200L)
+        waitForIdleSync()
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+
+        for (tag in listOf(
+            "develop_uganda_v235_live_grade_panel",
+            "v242_settings_tab",
+            "gi4_professional_record_tally",
+            "fivemods_8_icon_strip",
+        )) {
+            val view = findTagged(root, tag).single()
+            require(view.visibility == View.VISIBLE && view.isShown) {
+                "$tag disappeared after the old three-second auto-hide window"
+            }
+        }
+
+        val preview = findViews(root, PreviewView::class.java).single()
+        val state = findTagged(root, "gi5_camera_startup_state").single() as TextView
+        require(
+            preview.previewStreamState.value == PreviewView.StreamState.STREAMING ||
+                (state.visibility == View.VISIBLE && state.text.isNotBlank()),
+        ) {
+            "Camera exposed a silent blank page instead of video or an actionable state"
+        }
+
+        runOnMainSync { activity.finish() }
+        waitForIdleSync()
+    }
+
     private fun foldableAndPhoneLayoutsAreSelectableAndHonest() {
         val auto = DevelopUgandaResponsiveDeviceLayout.Preference.AUTO
         val phone = DevelopUgandaResponsiveDeviceLayout.Preference.ORDINARY_PHONE
@@ -843,6 +882,19 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         if (view.tag == tag) found += view
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) found += findTagged(view.getChildAt(index), tag)
+        }
+        return found
+    }
+
+    private fun <T : View> findViews(view: View, type: Class<T>): List<T> {
+        val found = mutableListOf<T>()
+        if (type.isInstance(view)) {
+            type.cast(view)?.let(found::add)
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                found += findViews(view.getChildAt(index), type)
+            }
         }
         return found
     }

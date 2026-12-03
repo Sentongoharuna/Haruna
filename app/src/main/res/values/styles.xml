@@ -1,6 +1,7 @@
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/du_surface</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:navigationBarColor">@color/du_system_chrome</item>
         <item name="android:statusBarColor">@color/du_system_chrome</item>

@@ -1,4 +1,4 @@
-name: 00 - DU 286.50 GENERAL IMPROVE 4 APK
+name: 00 - DU 286.51 BLANK CAMERA RECOVERY APK
 # Builds the ordinary committed source directly; no generated overlay or archive.
 
 on:
@@ -7,7 +7,7 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/00-GENERAL-IMPROVE-4-DU28650-APK.yml"
+      - ".github/workflows/00-DU28651-BLANK-CAMERA-RECOVERY-APK.yml"
       - "app/**"
       - "ci/**"
       - "baseline/**"
@@ -16,13 +16,13 @@ on:
       - "settings.gradle.kts"
       - "gradle.properties"
       - "SOURCE-MANIFEST-SHA256.txt"
-      - "GENERAL-IMPROVE-4-RELEASE-NOTES.md"
+      - "BLANK-CAMERA-RECOVERY-RELEASE-NOTES.md"
 
 permissions:
   contents: read
 
 concurrency:
-  group: du28650-general-improve-4-${{ github.ref }}
+  group: du28651-blank-camera-recovery-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +34,7 @@ jobs:
       - name: Check out ordinary committed source
         uses: actions/checkout@v6
 
-      - name: Identify General Improve 4 source
+      - name: Identify blank-camera recovery source
         shell: bash
         run: |
           set -euo pipefail
@@ -42,8 +42,8 @@ jobs:
           test -f "$project/settings.gradle.kts"
           test -f "$project/app/build.gradle.kts"
           test -f "$project/ci/verify_source_contracts.py"
-          grep -F 'versionCode = 28650' "$project/app/build.gradle.kts"
-          grep -F 'versionName = "286.50-general-improve-4"' "$project/app/build.gradle.kts"
+          grep -F 'versionCode = 28651' "$project/app/build.gradle.kts"
+          grep -F 'versionName = "286.51-blank-camera-recovery"' "$project/app/build.gradle.kts"
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -65,7 +65,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28650-GENERAL-IMPROVE-4-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28651-BLANK-CAMERA-RECOVERY-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -76,7 +76,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 26 bounded API 35 device tests
+      - name: Run all 27 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -91,7 +91,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28650-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28651-BLANK-CAMERA-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -101,7 +101,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28650-GENERAL-IMPROVE-4-DEVICE-VERIFIED-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28651-BLANK-CAMERA-RECOVERY-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
