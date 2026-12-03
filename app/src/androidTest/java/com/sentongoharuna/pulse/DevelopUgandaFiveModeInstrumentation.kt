@@ -681,10 +681,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 Intent(app, destination).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             waitForIdleSync()
-            SystemClock.sleep(500L)
-            waitForIdleSync()
             val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            val deck = findTagged(root, deckTag).single()
+            val deck = awaitLaidOutTagged(root, deckTag, 6_000L)
             require(deck.layoutParams.width > 0 && deck.width < root.width) {
                 "${destination.simpleName} did not use the compact Fold console"
             }
@@ -905,6 +903,19 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
         }
         return found
+    }
+
+    private fun awaitLaidOutTagged(root: ViewGroup, tag: String, timeoutMs: Long): View {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            waitForIdleSync()
+            val match = findTagged(root, tag).singleOrNull()
+            if (match != null && match.parent != null && match.width > 0 && match.height > 0) {
+                return match
+            }
+            SystemClock.sleep(100L)
+        }
+        throw AssertionError("$tag was not attached and laid out within ${timeoutMs}ms")
     }
 
     private fun visibleText(view: View): List<TextView> {

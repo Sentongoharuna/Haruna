@@ -981,6 +981,7 @@ for anchor in (
     "warningThresholdRequiresRecordedOverride",
     "cameraStatusHasOneOwnerAtLargestFontScale",
     "foldableAndPhoneLayoutsAreSelectableAndHonest",
+    "awaitLaidOutTagged",
     "adaptiveWindowClassesAndSharedDisplayControl",
     "sharedAdaptiveObserverAndHudPaneAreLive",
     "foldHudPaneChoiceControlsGeometry",
