@@ -1,4 +1,4 @@
-# Develop.Uganda 286.53 — Clean Camera Controls
+# Develop.Uganda 286.54 — Clean Camera Verified
 
 This build keeps the restored live camera preview and removes the floating
 camera-control clutter reported on physical Fold and Galaxy phones.
@@ -11,6 +11,8 @@ camera-control clutter reported on physical Fold and Galaxy phones.
   beside it.
 - Ordinary app buttons share the flat, thin-outline workflow-page chrome while
   preserving their existing actions and selected states.
+- Phone/Fold/rotation reflow cannot restore any retired floating camera row;
+  only the Record transport may be resized or moved responsively.
 - CameraX provider acquisition and binding are now single-flight and lifecycle
   guarded. A delayed bind cannot run after pause, the whole bind path is
   contained, and idle camera ownership is released before backgrounding.
@@ -23,4 +25,4 @@ camera-control clutter reported on physical Fold and Galaxy phones.
 - The API 35 gate runs 29 bounded device tests, including camera release on
   background and successful reopen.
 
-Install artifact: `00-DOWNLOAD-DU28653-CLEAN-CAMERA-APK-*`.
+Install artifact: `00-DOWNLOAD-DU28654-CLEAN-CAMERA-VERIFIED-APK-*`.

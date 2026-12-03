@@ -160,97 +160,29 @@ object DevelopUgandaAdaptiveFormatUi {
             val action = view<View>("v237_camera_action_row")
             val summary = view<View>("v237_camera_settings_summary")
 
-            val scene = view<View>("v237_scene_button")
-            val look = view<View>("v237_look_button")
-            val quality = view<View>("v237_quality_button")
-            val capture = view<View>("v237_capture_button")
-            val color = view<View>("v237_color_button")
-
-            // V256 CLEAN CAM: reporter identity is metadata/HUD only; the legacy
-            // full-width bottom identity row must never reappear during rotation.
-            identity?.visibility = View.GONE
-
-            // Restore the five primary controls before format-specific pruning.
-            listOf(scene, look, quality, capture, color).forEach { it?.visibility = View.VISIBLE }
+            // The clean camera has one transport owner: Record. Responsive
+            // reflow may move or resize that tally, but it must never revive
+            // retired floating controls after startup, rotation or Fold posture.
+            listOf(
+                mode,
+                identity,
+                tools,
+                advanced,
+                display,
+                output,
+                director,
+                zoom,
+                exposure,
+                summary,
+            ).forEach { it?.visibility = View.GONE }
             action?.visibility = View.VISIBLE
-            mode?.visibility = View.VISIBLE
-
-            if (deviceLayout == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE) {
-                // Open Fold: one compact operator console in the bottom-right.
-                // Detailed controls stay available through SETTINGS instead of
-                // stretching every row across the inner display.
-                deck.setPadding(dp(8), dp(4), dp(8), dp(8))
-                tools?.visibility = View.VISIBLE
-                advanced?.visibility = View.GONE
-                display?.visibility = View.GONE
-                output?.visibility = View.GONE
-                director?.visibility = View.GONE
-                zoom?.visibility = View.VISIBLE
-                exposure?.visibility = View.VISIBLE
-                summary?.visibility = View.GONE
-                toolsChip()?.visibility = View.GONE
-                return
-            }
-
-            if (!landscape) {
-                deck.setPadding(dp(10), dp(4), dp(10), dp(10))
-                when (formatId) {
-                    "INSTAGRAM_4_5", "SQUARE_1_1" -> {
-                        identity?.visibility = View.GONE
-                        tools?.visibility = View.VISIBLE
-                        advanced?.visibility = View.VISIBLE
-                        display?.visibility = View.GONE
-                        output?.visibility = View.GONE
-                        director?.visibility = View.GONE
-                        zoom?.visibility = View.VISIBLE
-                        exposure?.visibility = View.VISIBLE
-                    }
-                    else -> {
-                        identity?.visibility = View.GONE
-                        tools?.visibility = View.VISIBLE
-                        advanced?.visibility = View.VISIBLE
-                        display?.visibility = View.VISIBLE
-                        output?.visibility = View.VISIBLE
-                        director?.visibility = View.VISIBLE
-                        zoom?.visibility = View.VISIBLE
-                        exposure?.visibility = View.VISIBLE
-                    }
-                }
-                summary?.visibility = View.GONE
-                toolsChip()?.visibility = View.VISIBLE
-                return
-            }
-
-            // LANDSCAPE: only controls needed while the shot is being made.
-            deck.setPadding(dp(10), dp(2), dp(10), dp(4))
-            identity?.visibility = View.GONE
-            tools?.visibility = View.GONE
-            advanced?.visibility = View.GONE
-            display?.visibility = View.GONE
-            output?.visibility = View.GONE
-            director?.visibility = View.GONE
-            summary?.visibility = View.GONE
             toolsChip()?.visibility = View.GONE
-
-            when (formatId) {
-                "CINEMA_239" -> {
-                    scene?.visibility = View.GONE
-                    capture?.visibility = View.GONE
-                    zoom?.visibility = View.GONE
-                    exposure?.visibility = View.VISIBLE
-                }
-                "DUAL_SAFE" -> {
-                    scene?.visibility = View.GONE
-                    zoom?.visibility = View.VISIBLE
-                    exposure?.visibility = View.VISIBLE
-                }
-                else -> { // YouTube 16:9
-                    zoom?.visibility = View.VISIBLE
-                    exposure?.visibility = View.VISIBLE
-                }
-            }
-
-            compactChildren(mode, dp(38))
+            deck.setPadding(
+                dp(if (deviceLayout == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE) 8 else 10),
+                dp(if (landscape) 2 else 4),
+                dp(if (deviceLayout == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE) 8 else 10),
+                dp(if (landscape) 4 else 8),
+            )
             // The single circular record tally needs its full touch target;
             // the removed Lens/Light neighbours no longer consume this row.
             compactChildren(action, dp(94))

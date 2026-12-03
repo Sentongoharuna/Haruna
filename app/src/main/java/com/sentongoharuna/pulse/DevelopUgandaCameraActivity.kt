@@ -1214,7 +1214,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU 286.53\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU 286.54\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -4279,6 +4279,21 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         )
         exposureRow.visibility = View.GONE
 
+        // CAMERA CLEAN SURFACE: these controls remain constructed so their
+        // existing settings/actions are preserved, but none owns preview
+        // space. Responsive reflow is forbidden from making them visible.
+        listOf(
+            modeRow,
+            identityRow,
+            reportToolsRow,
+            reportAdvancedRow,
+            reportDisplayRow,
+            reportOutputRow,
+            reportDirectorRow,
+            zoomRow,
+            exposureRow,
+        ).forEach { it.visibility = View.GONE }
+
         actionRow = row().apply {
             tag = "v237_camera_action_row"
             gravity = Gravity.CENTER
@@ -5454,13 +5469,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         operatorControlsHidden =
             hidden
 
-        val visibility =
-            if (hidden) {
-                View.INVISIBLE
-            } else {
-                View.VISIBLE
-            }
-
         listOf(
             modeRow,
             reportToolsRow,
@@ -5471,8 +5479,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             zoomRow,
             exposureRow
         ).forEach {
-            it.visibility =
-                visibility
+            it.visibility = View.GONE
         }
 
         // V256: legacy full-width identity + summary bars stay removed in every
@@ -6982,8 +6989,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 zoomRow,
                 exposureRow
             ).forEach {
-                it.visibility =
-                    View.INVISIBLE
+                it.visibility = View.GONE
             }
 
             settingsSummaryView.visibility =
@@ -11032,21 +11038,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (::previewNarrationPanel.isInitialized) previewNarrationPanel.visibility = View.GONE
         if (::audioGuardView.isInitialized) audioGuardView.visibility = View.GONE
         if (::thermalGuardView.isInitialized) thermalGuardView.visibility = View.GONE
-        (settingsButton.parent as? ViewGroup)?.removeView(settingsButton)
-        settingsButton.text = "SETTINGS\nINTERVIEW"
-        val rail = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(settingsButton, LinearLayout.LayoutParams(dp(78), dp(46)))
-        }
-        root.addView(
-            rail,
-            FrameLayout.LayoutParams(
-                dp(82),
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.END or Gravity.CENTER_VERTICAL
-            ).apply { marginEnd = dp(6) }
-        )
+        settingsButton.text = "SETTINGS • INTERVIEW"
     }
 
     private fun attachCameraPreviewRecovery() {

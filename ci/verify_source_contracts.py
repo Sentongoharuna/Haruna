@@ -221,8 +221,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28653' in gradle and 'versionName = "286.53-clean-camera-controls"' in gradle,
-     "clean-camera-controls version identity changed")
+need('versionCode = 28654' in gradle and 'versionName = "286.54-clean-camera-verified"' in gradle,
+     "clean-camera-verified version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -535,7 +535,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V286.53 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V286.54 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 
 # General Improve 4 restores the two requested routes while keeping one owner
@@ -559,7 +559,7 @@ need('tag = "gi3_ready_chip"' in operator_experience and
 need('if (readyChip.visibility != View.VISIBLE || !hudVisible) return' in operator_experience,
      "hidden restore chip can still auto-hide the camera HUD")
 
-# V286.53: the camera must attach a real first frame before expensive UI
+# V286.54: the camera must attach a real first frame before expensive UI
 # construction, observe CameraX's stream state, and expose a bounded recovery
 # state instead of Android's uniform window background.
 styles = (ROOT / "app/src/main/res/values/styles.xml").read_text(encoding="utf-8")
@@ -597,6 +597,18 @@ for anchor in (
     'tag = "gi4_professional_record_tally"',
 ):
     need(anchor in camera, f"clean camera control surface missing: {anchor}")
+need("Responsive reflow is forbidden from making them visible" in camera,
+     "camera clean-surface ownership is not explicit")
+need("retired floating controls after startup, rotation or Fold posture" in adaptive,
+     "adaptive reflow can revive retired camera controls")
+for forbidden in (
+    "mode?.visibility = View.VISIBLE",
+    "tools?.visibility = View.VISIBLE",
+    "advanced?.visibility = View.VISIBLE",
+    "zoom?.visibility = View.VISIBLE",
+    "exposure?.visibility = View.VISIBLE",
+):
+    need(forbidden not in adaptive, f"adaptive camera control returned: {forbidden}")
 need("fun unifyButtons(root: View" in presentation and
      "private fun styleButtonChromeOnly(" in presentation and
      "DevelopUgandaBroadcastPresentation.unifyButtons(" in read("DevelopUgandaFivemods8Theme.kt"),
@@ -706,7 +718,7 @@ for anchor in (
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
     "Run all 29 bounded device tests",
-    "00-DOWNLOAD-DU28653-CLEAN-CAMERA-APK-",
+    "00-DOWNLOAD-DU28654-CLEAN-CAMERA-VERIFIED-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -716,18 +728,18 @@ need("base64" not in workflow.lower() and "F12_OVERLAY" not in workflow,
 need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
      "source_hash was not updated for the packaged ordinary source")
 
-recovery_workflow_path = ROOT / ".github/workflows/00-DU28653-CLEAN-CAMERA-CONTROLS-APK.yml"
-need(recovery_workflow_path.is_file(), "push-triggered clean-camera-controls workflow missing")
+recovery_workflow_path = ROOT / ".github/workflows/00-DU28654-CLEAN-CAMERA-VERIFIED-APK.yml"
+need(recovery_workflow_path.is_file(), "push-triggered clean-camera-verified workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28653',
-    'versionName = "286.53-clean-camera-controls"',
+    'versionCode = 28654',
+    'versionName = "286.54-clean-camera-verified"',
     "Run all 29 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28653-CLEAN-CAMERA-APK-",
+    "00-DOWNLOAD-DU28654-CLEAN-CAMERA-VERIFIED-APK-",
 ):
-    need(anchor in recovery_workflow, f"clean-camera-controls workflow missing: {anchor}")
+    need(anchor in recovery_workflow, f"clean-camera-verified workflow missing: {anchor}")
 
 # SAFE HOME regression gate: every printf-style call has an explicit fixed
 # locale. There are no translated string resources containing raw percent
@@ -1043,7 +1055,7 @@ for anchor in (
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "286.53-clean-camera-controls",
+    "release": "286.54-clean-camera-verified",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

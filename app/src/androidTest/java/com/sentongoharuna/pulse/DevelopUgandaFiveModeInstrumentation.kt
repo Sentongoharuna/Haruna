@@ -519,6 +519,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
         for (tag in listOf(
             "v237_camera_mode_row",
+            "v237_camera_advanced_row",
+            "v237_camera_display_row",
+            "v237_camera_output_row",
+            "v237_camera_director_row",
             "v237_camera_zoom_row",
             "v237_camera_exposure_row",
         )) {
