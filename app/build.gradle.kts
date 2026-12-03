@@ -11,8 +11,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 23
         targetSdk = 36
-        versionCode = 28651
-        versionName = "286.51-blank-camera-recovery"
+        versionCode = 28652
+        versionName = "286.52-camera-first-frame"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

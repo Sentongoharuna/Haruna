@@ -188,6 +188,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var cameraPreviewStreaming = false
     private var cameraPreviewRecoveryAttempts = 0
     private var cameraRecoveryView: TextView? = null
+    private var advancedCameraHudAttached = false
 
     // V187: dedicated screen-space narration. This is visible to the
     // operator but is NOT burned into the recording. The recorded overlay
@@ -1115,6 +1116,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Install an application-owned surface before touching any camera,
+        // sensor, location or preference service.  On some Fold firmware the
+        // Android starting window otherwise remains as a flat #303030 page
+        // while the large camera workspace is being assembled.
+        installCameraLaunchShell()
+
+        try {
+            initialiseCameraPlatform()
+        } catch (failure: Throwable) {
+            showCameraLaunchFailure("DEVICE INITIALISATION", failure)
+            return
+        }
+
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enforceImmersiveCameraWindow()
+        startCameraUiAfterLaunchFrame()
+    }
+
+    private fun initialiseCameraPlatform() {
+
         telemetryRecorder = TelemetryRecorder(this)
         fused = LocationServices.getFusedLocationProviderClient(this)
         sensorManager =
@@ -1157,20 +1178,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     it.isNotBlank()
                 }
                 ?: defaultCameraExperienceId()
-
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        enforceImmersiveCameraWindow()
-
-        // Attach a truthful first frame before the large camera instrument is
-        // assembled.  Fold-class devices can otherwise display only Android's
-        // default window background while buildUi() performs its synchronous
-        // view construction.
-        installCameraLaunchShell()
-        root.postDelayed({
-            if (!isFinishing && !isDestroyed) {
-                completeCameraStartup()
-            }
-        }, 48L)
     }
 
     private fun installCameraLaunchShell() {
@@ -1180,7 +1187,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "OPENING CAMERA • CHECKING DEVICE"
+            text = "DU 286.52\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -1201,6 +1208,81 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             startupParams,
         )
         setContentView(root)
+    }
+
+    private fun startCameraUiAfterLaunchFrame() {
+        val launchRoot = root
+        var started = false
+        val listener = object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (launchRoot.viewTreeObserver.isAlive) {
+                    launchRoot.viewTreeObserver.removeOnPreDrawListener(this)
+                }
+                if (!started) {
+                    started = true
+                    launchRoot.postDelayed({ safelyCompleteCameraStartup() }, 180L)
+                }
+                return true
+            }
+        }
+        launchRoot.viewTreeObserver.addOnPreDrawListener(listener)
+        // A detached/re-attached Fold window must not strand startup waiting
+        // for a pre-draw callback that belonged to the old surface.
+        launchRoot.postDelayed({
+            if (!started) {
+                started = true
+                if (launchRoot.viewTreeObserver.isAlive) {
+                    launchRoot.viewTreeObserver.removeOnPreDrawListener(listener)
+                }
+                safelyCompleteCameraStartup()
+            }
+        }, 900L)
+    }
+
+    private fun safelyCompleteCameraStartup() {
+        if (cameraUiReady || isFinishing || isDestroyed) return
+        try {
+            completeCameraStartup()
+        } catch (failure: Throwable) {
+            showCameraLaunchFailure("CAMERA WORKSPACE", failure)
+        }
+    }
+
+    private fun showCameraLaunchFailure(area: String, failure: Throwable) {
+        runCatching {
+            DevelopUgandaV28012RuntimeGuard.recordUiFault(this, area, failure)
+        }
+        cameraUiReady = false
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+        }
+        panel.addView(TextView(this).apply {
+            tag = "gi5_camera_startup_state"
+            text = "CAMERA DID NOT OPEN\n$area • ${failure.javaClass.simpleName}"
+            contentDescription = text
+            gravity = Gravity.CENTER
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTextColor(DevelopUgandaFivemods8Theme.warning)
+        })
+        panel.addView(Button(this).apply {
+            text = "RETRY CAMERA"
+            isAllCaps = false
+            setOnClickListener { recreate() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(18)
+        })
+        panel.addView(Button(this).apply {
+            text = "BACK"
+            isAllCaps = false
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(8)
+        })
+        setContentView(panel)
     }
 
     private fun completeCameraStartup() {
@@ -3774,7 +3856,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         settingsButton = deckButton(
             "SETTINGS\nREPORT",
             DevelopUgandaFivemods8Theme.accent
-        )
+        ).apply { tag = "gi5_camera_settings" }
 
         guidesButton = deckButton(
             "GUIDES ▾\nON",
@@ -4275,55 +4357,31 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         setContentView(root)
         attachCameraPreviewRecovery()
 
-        DevelopUgandaLiveGradePanel.attach(
-            activity = this,
-            root = root,
-            previewView = previewView,
-            scopeProvider = { v229ColorScope() },
-            hintProvider = { v229ColorHint() }
-        )
-        DevelopUgandaUnifiedControlDeck.attach(
-            activity = this,
-            root = root,
-            scopeProvider = { v229ColorScope() },
-            hintProvider = { v229ColorHint() },
-            mode = DevelopUgandaUnifiedControlDeck.Mode.REPORT
-        )
-        DevelopUgandaFieldIntelligencePanel.attach(
-            activity = this,
-            root = root,
-            previewView = previewView
-        )
-        DevelopUgandaAdaptiveFormatUi.attach(
-            activity = this,
-            root = root,
-            role = DevelopUgandaAdaptiveFormatUi.Role.REPORT
-        )
-        DevelopUgandaOperatorExperience.attach(
-            activity = this,
-            root = root,
-            role = DevelopUgandaOperatorExperience.Role.REPORT
-        )
-        DevelopUgandaV242QualityMatchPro.attach(
-            activity = this,
-            root = root
-        )
-        DevelopUgandaV271LiveCoach.attach(
-            activity = this,
-            root = root
-        )
-        DevelopUgandaV272FieldSoundContinuity.attach(
-            activity = this,
-            root = root
-        )
-        DevelopUgandaV273MotionShotControl.attach(
-            activity = this,
-            root = root
-        )
-        DevelopUgandaV244CinemaControl.attach(
-            activity = this,
-            root = root
-        )
+        DevelopUgandaV28012SafeActions.run(this, "CAMERA LUT CONTROL") {
+            DevelopUgandaLiveGradePanel.attach(
+                activity = this,
+                root = root,
+                previewView = previewView,
+                scopeProvider = { v229ColorScope() },
+                hintProvider = { v229ColorHint() }
+            )
+        }
+        DevelopUgandaV28012SafeActions.run(this, "CAMERA FORMAT CONTROL") {
+            DevelopUgandaAdaptiveFormatUi.attach(
+                activity = this,
+                root = root,
+                role = DevelopUgandaAdaptiveFormatUi.Role.REPORT
+            )
+        }
+        root.post {
+            DevelopUgandaResponsiveDeviceLayout.applyDeckGeometry(
+                this,
+                root,
+                bottomDeck,
+                DevelopUgandaResponsiveDeviceLayout.state(this),
+            )
+        }
+        attachAdvancedCameraHudIfEnabled()
         uiHandler.postDelayed({ v246ApplyCinemaImageEngine() }, 850L)
         uiHandler.postDelayed({ v247ApplyAdaptiveDetail() }, 1250L)
         sceneButton.setOnTouchListener(
@@ -4723,13 +4781,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
         }
 
-        broadcastCameraChrome = DevelopUgandaBroadcastCameraChrome.attach(
-            activity = this,
-            root = root,
-            preview = previewView,
-            profile = DevelopUgandaModeProfiles.forPage(currentCameraPage()),
-            onMark = ::addCurrentTakeMark,
-        )
         if (cameraExperienceId == "V210_ALL_PRO" || isAdditiveCameraPage()) {
             f12CameraShell = DevelopUgandaFivemods12CameraShell.attach(
                 activity = this,
@@ -4741,6 +4792,84 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 audioAmplitude = { if (recording != null) audioAmplitude else null },
                 restartSession = ::bindCamera,
             )
+        }
+    }
+
+    private fun advancedCameraHudEnabled(): Boolean =
+        duSharedPreferences("develop_uganda_camera_hud", Context.MODE_PRIVATE)
+            .getBoolean("advanced_hud", false)
+
+    /**
+     * The optional analysis overlays are deliberately absent from the default
+     * camera start path.  LUT, settings, record and mode navigation remain;
+     * the operator can opt into the dense diagnostic HUD after the preview is
+     * already alive.  One broken optional panel can never blank the camera.
+     */
+    private fun attachAdvancedCameraHudIfEnabled() {
+        if (!advancedCameraHudEnabled() || advancedCameraHudAttached) return
+        advancedCameraHudAttached = true
+
+        DevelopUgandaV28012SafeActions.run(this, "ADVANCED CONTROL DECK") {
+            DevelopUgandaUnifiedControlDeck.attach(
+                activity = this,
+                root = root,
+                scopeProvider = { v229ColorScope() },
+                hintProvider = { v229ColorHint() },
+                mode = DevelopUgandaUnifiedControlDeck.Mode.REPORT
+            )
+        }
+        DevelopUgandaV28012SafeActions.run(this, "FIELD INTELLIGENCE") {
+            DevelopUgandaFieldIntelligencePanel.attach(this, root, previewView)
+        }
+        DevelopUgandaV28012SafeActions.run(this, "OPERATOR EXPERIENCE") {
+            DevelopUgandaOperatorExperience.attach(
+                activity = this,
+                root = root,
+                role = DevelopUgandaOperatorExperience.Role.REPORT
+            )
+        }
+        DevelopUgandaV28012SafeActions.run(this, "QUALITY MATCH") {
+            DevelopUgandaV242QualityMatchPro.attach(this, root)
+        }
+        DevelopUgandaV28012SafeActions.run(this, "LIVE COACH") {
+            DevelopUgandaV271LiveCoach.attach(this, root)
+        }
+        DevelopUgandaV28012SafeActions.run(this, "FIELD SOUND") {
+            DevelopUgandaV272FieldSoundContinuity.attach(this, root)
+        }
+        DevelopUgandaV28012SafeActions.run(this, "MOTION CONTROL") {
+            DevelopUgandaV273MotionShotControl.attach(this, root)
+        }
+        DevelopUgandaV28012SafeActions.run(this, "CINEMA CONTROL") {
+            DevelopUgandaV244CinemaControl.attach(this, root)
+        }
+        DevelopUgandaV28012SafeActions.run(this, "BROADCAST CAMERA CHROME") {
+            broadcastCameraChrome = DevelopUgandaBroadcastCameraChrome.attach(
+                activity = this,
+                root = root,
+                preview = previewView,
+                profile = DevelopUgandaModeProfiles.forPage(currentCameraPage()),
+                onMark = ::addCurrentTakeMark,
+            )
+        }
+    }
+
+    private fun toggleAdvancedCameraHud() {
+        if (recording != null) {
+            toast("STOP RECORDING BEFORE CHANGING HUD")
+            return
+        }
+        val next = !advancedCameraHudEnabled()
+        duSharedPreferences("develop_uganda_camera_hud", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("advanced_hud", next)
+            .apply()
+        if (next) {
+            attachAdvancedCameraHudIfEnabled()
+            toast("ADVANCED HUD ON")
+        } else {
+            toast("ADVANCED HUD OFF • REOPENING CAMERA")
+            recreate()
         }
     }
 
@@ -4903,6 +5032,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     2 -> showReportControlMenu(
                         "DISPLAY & OUTPUT",
                         listOf(
+                            "ADVANCED HUD • ${if (advancedCameraHudEnabled()) "ON" else "OFF"}" to { toggleAdvancedCameraHud() },
                             "SHA-256 VERIFICATION" to { showReportIntegrityDropdown(settingsButton) },
                             "CAMERA CAPABILITIES" to { openV227CameraHealth() },
                             "HUD SIZE" to { showReportHudSizeDropdown(settingsButton) },
@@ -9483,7 +9613,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 Context.MODE_PRIVATE
             )
 
-        if (migration.getBoolean("minimal_viewfinder_migrated", false)) {
+        if (migration.getBoolean("minimal_viewfinder_migrated_v2", false)) {
             return
         }
 
@@ -9535,6 +9665,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         migration
             .edit()
             .putBoolean("minimal_viewfinder_migrated", true)
+            .putBoolean("minimal_viewfinder_migrated_v2", true)
             .apply()
     }
 

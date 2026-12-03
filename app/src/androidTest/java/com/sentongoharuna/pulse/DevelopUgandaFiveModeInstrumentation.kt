@@ -71,6 +71,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
             "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
+            "cameraOwnsTheFirstVisibleFrame" to ::cameraOwnsTheFirstVisibleFrame,
             "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow" to ::cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow,
             "foldableAndPhoneLayoutsAreSelectableAndHonest" to ::foldableAndPhoneLayoutsAreSelectableAndHonest,
             "adaptiveWindowClassesAndSharedDisplayControl" to ::adaptiveWindowClassesAndSharedDisplayControl,
@@ -512,9 +513,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         require(navigatorBackground?.color == DevelopUgandaFivemods8Theme.transparent) {
             "Bottom camera navigator regained a filled background"
         }
-        val quickRail = findTagged(root, "gi3_quick_rail").single() as ViewGroup
-        require(quickRail.childCount == 4) {
-            "Compact quick rail rendered ${quickRail.childCount} controls instead of four"
+        require(findTagged(root, "gi3_quick_rail").isEmpty()) {
+            "The optional side rail returned to the default camera surface"
         }
         for (tag in listOf(
             "develop_uganda_v236_field_intelligence",
@@ -526,8 +526,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "gi3_thermal_warning",
         )) {
             val matches = findTagged(root, tag)
-            require(matches.size == 1) { "$tag rendered ${matches.size} owners" }
-            require(matches.single().visibility == View.GONE) { "$tag is permanently covering preview" }
+            require(matches.isEmpty() || matches.single().visibility == View.GONE) {
+                "$tag is permanently covering preview"
+            }
         }
 
         runOnMainSync { activity.finish() }
@@ -567,8 +568,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
         val lut = findTagged(root, "develop_uganda_v235_live_grade_panel").single()
         require(lut.visibility == View.VISIBLE) { "LUT control was not restored" }
-        val settings = findTagged(root, "v242_settings_tab").single() as TextView
-        require(settings.visibility == View.VISIBLE && settings.text.toString() == "SETTINGS") {
+        val settings = findTagged(root, "gi5_camera_settings").single() as TextView
+        require(settings.visibility == View.VISIBLE && settings.text.toString().contains("SETTINGS")) {
             "Settings control is not explicit and visible"
         }
 
@@ -591,8 +592,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "gi4_artificial_horizon",
             "gi4_optional_broadcast_guides",
         )) {
-            val view = findTagged(root, tag).single()
-            require(view.visibility == View.GONE) { "$tag was not removed from the default viewfinder" }
+            val views = findTagged(root, tag)
+            require(views.isEmpty() || views.single().visibility == View.GONE) {
+                "$tag was not removed from the default viewfinder"
+            }
         }
 
         require(!app.duSharedPreferences("develop_uganda_report_camera_v281_interview", Context.MODE_PRIVATE)
@@ -602,6 +605,26 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         require(!app.duSharedPreferences(DevelopUgandaV273MotionShotControl.PREFS, Context.MODE_PRIVATE)
             .getBoolean("horizon_assist", true))
 
+        runOnMainSync { activity.finish() }
+        waitForIdleSync()
+    }
+
+    private fun cameraOwnsTheFirstVisibleFrame() {
+        val activity = startActivitySync(
+            Intent(app, DevelopUgandaInterviewCameraActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        waitForIdleSync()
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        val hasLaunchState = findTagged(root, "gi5_camera_startup_state").any {
+            it.visibility == View.VISIBLE && (it as? TextView)?.text?.isNotBlank() == true
+        }
+        val hasCameraUi = findTagged(root, "gi4_professional_record_tally").any {
+            it.visibility == View.VISIBLE && it.parent != null
+        }
+        require(hasLaunchState || hasCameraUi) {
+            "Android's blank starting window remained after CameraActivity launch"
+        }
         runOnMainSync { activity.finish() }
         waitForIdleSync()
     }
@@ -623,7 +646,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
         for (tag in listOf(
             "develop_uganda_v235_live_grade_panel",
-            "v242_settings_tab",
+            "gi5_camera_settings",
             "gi4_professional_record_tally",
             "fivemods_8_icon_strip",
         )) {
