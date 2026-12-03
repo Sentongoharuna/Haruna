@@ -677,6 +677,14 @@ need("takeLast(MAX_UI_FAULTS - 1) + fault" in runtime_guard,
 hub = read("DevelopUgandaGeneralHubActivity.kt")
 need("STATUS • UNKNOWN • READ FAILED" in hub,
      "failed route read can no longer be distinguished")
+safe_ui = selected(
+    hub,
+    "    private inline fun v28012SafeUi(area: String, block: () -> Unit) {",
+    "\n    private fun faultAreaKey(area: String): String",
+    "runtime fault marker guard",
+)
+need("visibility = View.GONE" not in safe_ui,
+     "a successful refresh can silently hide a recorded runtime fault")
 flow = selected(
     hub,
     "    private fun buildFlowTrack(): View {",

@@ -636,7 +636,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private inline fun v28012SafeUi(area: String, block: () -> Unit) {
         try {
             block()
-            uiFaultMarkers[faultAreaKey(area)]?.visibility = View.GONE
         } catch (t: Throwable) {
             val fault = DevelopUgandaV28012RuntimeGuard.recordUiFault(this, area, t)
             showUiFault(fault)
