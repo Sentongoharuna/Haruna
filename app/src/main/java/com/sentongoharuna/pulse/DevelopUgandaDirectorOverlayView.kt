@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.SystemClock
 import android.view.View
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.Face
@@ -91,6 +92,35 @@ class DevelopUgandaDirectorOverlayView(
     @Volatile
     private var faces =
         emptyList<Face>()
+
+    private data class DetectionBoxMotion(
+        val id: String,
+        val from: RectF,
+        val to: RectF,
+        val startedAtMs: Long,
+        val primary: Boolean,
+        val measuredAreaRatio: Float,
+        val lockState: String,
+    )
+
+    private val detectionLock = Any()
+
+    @Volatile
+    private var detectionBoxes = emptyList<DetectionBoxMotion>()
+
+    @Volatile
+    private var lastDetectionAtMs = 0L
+
+    @Volatile
+    private var detectionBoxesEnabled = interviewObservationsEnabled
+
+    @Volatile
+    private var detectionLegendEnabled = false
+
+    private val detectionLegendBounds = RectF()
+
+    private val detectionInterpolator =
+        DevelopUgandaFivemods8Theme.motionInterpolator(context)
 
     @Volatile
     private var primaryFaceListener: ((Float, Float, Float) -> Unit)? =
@@ -201,6 +231,22 @@ class DevelopUgandaDirectorOverlayView(
 
         }
 
+    private val detectionPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = resources.displayMetrics.density
+        }
+
+    private val detectionTextPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            textSize = resources.displayMetrics.scaledDensity * 11f
+            typeface = android.graphics.Typeface.create(
+                android.graphics.Typeface.MONOSPACE,
+                android.graphics.Typeface.BOLD,
+            )
+        }
+
     fun setPrimaryFaceListener(
         listener: ((Float, Float, Float) -> Unit)?
     ) {
@@ -230,6 +276,25 @@ class DevelopUgandaDirectorOverlayView(
         postInvalidateOnAnimation()
     }
 
+    fun setDetectionBoxesEnabled(value: Boolean) {
+        detectionBoxesEnabled = value
+        if (!value) clearDetectionBoxes()
+        postInvalidateOnAnimation()
+    }
+
+    fun setDetectionLegendEnabled(value: Boolean) {
+        detectionLegendEnabled = value
+        postInvalidateOnAnimation()
+    }
+
+    /** Called before subject selection so the dismiss target never selects a face. */
+    fun dismissDetectionLegendIfHit(x: Float, y: Float): Boolean {
+        if (!detectionLegendEnabled || !detectionLegendBounds.contains(x, y)) return false
+        detectionLegendEnabled = false
+        postInvalidateOnAnimation()
+        return true
+    }
+
     fun setDirectorEnabled(
         value: Boolean
     ) {
@@ -241,6 +306,8 @@ class DevelopUgandaDirectorOverlayView(
         ) {
             faces =
                 emptyList()
+
+            clearDetectionBoxes()
 
             histogram =
                 IntArray(
@@ -323,6 +390,8 @@ class DevelopUgandaDirectorOverlayView(
                     faces =
                         emptyList()
 
+                    clearDetectionBoxes()
+
                     compositionMessage =
                         "DIRECTOR • GRID / HISTOGRAM"
 
@@ -400,6 +469,8 @@ class DevelopUgandaDirectorOverlayView(
                                 sorted
                             }
 
+                        updateDetectionBoxes(faces)
+
                         val primary = faces.firstOrNull()
 
                         compositionMessage =
@@ -461,6 +532,8 @@ class DevelopUgandaDirectorOverlayView(
                         faces =
                             emptyList()
 
+                        clearDetectionBoxes()
+
                         compositionMessage =
                             "DIRECTOR • FACE CHECK UNAVAILABLE"
 
@@ -482,11 +555,74 @@ class DevelopUgandaDirectorOverlayView(
                 } catch (_: Exception) {
                 }
 
+                clearDetectionBoxes()
+
                 busy.set(
                     false
                 )
             }
         }
+    }
+
+    private fun clearDetectionBoxes() {
+        synchronized(detectionLock) {
+            detectionBoxes = emptyList()
+            lastDetectionAtMs = 0L
+        }
+    }
+
+    private fun updateDetectionBoxes(orderedFaces: List<Face>) {
+        if (!detectionBoxesEnabled || inputWidth <= 0 || inputHeight <= 0 || orderedFaces.isEmpty()) {
+            clearDetectionBoxes()
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        synchronized(detectionLock) {
+            val old = detectionBoxes.associateBy { it.id }
+            detectionBoxes = orderedFaces.take(3).mapIndexed { index, face ->
+                val box = face.boundingBox
+                val target = RectF(
+                    box.left.toFloat() / inputWidth.toFloat(),
+                    box.top.toFloat() / inputHeight.toFloat(),
+                    box.right.toFloat() / inputWidth.toFloat(),
+                    box.bottom.toFloat() / inputHeight.toFloat(),
+                )
+                val id = face.trackingId?.toString() ?: "face-${orderedFaces.indexOf(face)}"
+                val previous = old[id]
+                val start = previous?.let { interpolatedRect(it, now) } ?: RectF(target)
+                DetectionBoxMotion(
+                    id = id,
+                    from = start,
+                    to = target,
+                    startedAtMs = now,
+                    primary = trackingMode != "OFF" && index == 0,
+                    measuredAreaRatio = (target.width() * target.height()).coerceIn(0f, 1f),
+                    lockState = if (trackingMode == "TAP FACE") "TAP LOCK" else "PRIMARY LOCK",
+                )
+            }
+            lastDetectionAtMs = now
+        }
+        postDelayed(
+            {
+                if (lastDetectionAtMs == now) {
+                    clearDetectionBoxes()
+                    postInvalidateOnAnimation()
+                }
+            },
+            DevelopUgandaFivemods8Theme.motionDurationMs * 10L,
+        )
+    }
+
+    private fun interpolatedRect(box: DetectionBoxMotion, now: Long): RectF {
+        val raw = ((now - box.startedAtMs).toFloat() /
+            DevelopUgandaFivemods8Theme.motionDurationMs.toFloat()).coerceIn(0f, 1f)
+        val amount = detectionInterpolator.getInterpolation(raw)
+        return RectF(
+            box.from.left + (box.to.left - box.from.left) * amount,
+            box.from.top + (box.to.top - box.from.top) * amount,
+            box.from.right + (box.to.right - box.from.right) * amount,
+            box.from.bottom + (box.to.bottom - box.from.bottom) * amount,
+        )
     }
 
     private fun calculateHistogram(
@@ -819,73 +955,61 @@ class DevelopUgandaDirectorOverlayView(
             gridPaint
         )
 
-        if (
-            peopleMode
-        ) {
-            val sx =
-                w /
-                    inputWidth
-                        .toFloat()
-                        .coerceAtLeast(
-                            1f
-                        )
-
-            val sy =
-                h /
-                    inputHeight
-                        .toFloat()
-                        .coerceAtLeast(
-                            1f
-                        )
-
-            faces.take(
-                3
-            ).forEachIndexed {
-                    index,
-                    face ->
-                val box =
-                    face.boundingBox
-
-                val rect =
-                    RectF(
-                        box.left *
-                            sx,
-                        box.top *
-                            sy,
-                        box.right *
-                            sx,
-                        box.bottom *
-                            sy
-                    )
-
-                val alert =
-                    compositionMessage.contains(
-                        "TOO CLOSE"
-                    ) ||
-                        compositionMessage.contains(
-                            "MOVE SUBJECT"
-                        ) ||
-                        compositionMessage.contains(
-                            "EYE LINE"
-                        )
-
-                canvas.drawRoundRect(
-                    rect,
-                    22f,
-                    22f,
-                    if (
-                        trackingMode != "OFF" && index == 0
-                    ) {
-                        warningPaint
-                    } else if (
-                        alert
-                    ) {
-                        warningPaint
-                    } else {
-                        guidePaint
-                    }
-                )
+        if (peopleMode && detectionBoxesEnabled) {
+            val now = SystemClock.uptimeMillis()
+            val safeTop = if (interviewObservationsEnabled) resources.displayMetrics.density * 68f else 0f
+            val safeBottom = if (interviewObservationsEnabled) {
+                h - max(resources.displayMetrics.density * 204f, h * 0.20f)
+            } else {
+                h
             }
+            val boxes = synchronized(detectionLock) {
+                if (lastDetectionAtMs == 0L || now - lastDetectionAtMs >
+                    DevelopUgandaFivemods8Theme.motionDurationMs * 10L) {
+                    detectionBoxes = emptyList()
+                }
+                detectionBoxes.toList()
+            }
+            var easing = false
+            canvas.save()
+            canvas.clipRect(0f, safeTop, w, safeBottom.coerceAtLeast(safeTop))
+            boxes.forEach { box ->
+                val normalized = interpolatedRect(box, now)
+                val rect = RectF(
+                    normalized.left * w,
+                    normalized.top * h,
+                    normalized.right * w,
+                    normalized.bottom * h,
+                )
+                val band = when {
+                    !box.primary -> DevelopUgandaMeasuredBand.UNKNOWN
+                    box.measuredAreaRatio < 0.18f -> DevelopUgandaMeasuredBand.NORMAL
+                    box.measuredAreaRatio <= 0.30f -> DevelopUgandaMeasuredBand.DEGRADED
+                    else -> DevelopUgandaMeasuredBand.CRITICAL
+                }
+                val color = if (box.primary) band.color() else DevelopUgandaFivemods8Theme.contentDim
+                detectionPaint.color = color
+                detectionTextPaint.color = color
+                canvas.drawRect(rect, detectionPaint)
+                if (box.primary) {
+                    val measured = String.format(
+                        java.util.Locale.US,
+                        "ID %s • %s • CROP %.1f%%",
+                        box.id,
+                        box.lockState,
+                        box.measuredAreaRatio * 100f,
+                    )
+                    val baseline = (rect.top - resources.displayMetrics.density * 4f)
+                        .coerceAtLeast(detectionTextPaint.textSize)
+                    canvas.drawText(measured, rect.left, baseline, detectionTextPaint)
+                }
+                if (now - box.startedAtMs < DevelopUgandaFivemods8Theme.motionDurationMs) easing = true
+            }
+            if (easing) postInvalidateOnAnimation()
+            if (detectionLegendEnabled) drawDetectionLegend(canvas, w, safeTop)
+            canvas.restore()
+        } else {
+            detectionLegendBounds.setEmpty()
         }
 
         val panelLeft =
@@ -1023,6 +1147,30 @@ class DevelopUgandaDirectorOverlayView(
                 labelPaint
             )
         }
+    }
+
+    private fun drawDetectionLegend(canvas: Canvas, width: Float, safeTop: Float) {
+        val margin = resources.displayMetrics.density * 8f
+        val lineHeight = detectionTextPaint.textSize * 1.35f
+        val values = listOf(
+            "BOX BANDS ×" to DevelopUgandaFivemods8Theme.contentDim,
+            "CONTENT  <18% CROP" to DevelopUgandaFivemods8Theme.content,
+            "WARNING  18–30%" to DevelopUgandaFivemods8Theme.warning,
+            "RECORD   >30%" to DevelopUgandaFivemods8Theme.record,
+        )
+        val widest = values.maxOf { detectionTextPaint.measureText(it.first) }
+        val left = (width - widest - margin).coerceAtLeast(margin)
+        val top = safeTop + margin + detectionTextPaint.textSize
+        values.forEachIndexed { index, (value, color) ->
+            detectionTextPaint.color = color
+            canvas.drawText(value, left, top + lineHeight * index, detectionTextPaint)
+        }
+        detectionLegendBounds.set(
+            left - margin,
+            safeTop,
+            width,
+            top + lineHeight * values.size,
+        )
     }
 
     override fun onDetachedFromWindow() {

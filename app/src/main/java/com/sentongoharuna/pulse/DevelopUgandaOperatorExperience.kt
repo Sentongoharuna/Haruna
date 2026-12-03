@@ -45,7 +45,7 @@ object DevelopUgandaOperatorExperience {
         private var transientUntil = 0L
         private lateinit var readyChip: Button
         private val baselineVisibility = linkedMapOf<String, Int>()
-        private var fieldBaseline = View.VISIBLE
+        private var fieldBaseline = View.GONE
         private var gradeBaseline = View.VISIBLE
         private val autoHide = Runnable { setHudVisible(false, haptic = false) }
         private val tick = object : Runnable {
@@ -54,6 +54,11 @@ object DevelopUgandaOperatorExperience {
 
         fun attach() {
             readyChip = Button(activity).apply {
+                // Readiness is already owned by the FIVEMODS status strip.
+                // Keep edge exposure/zoom gestures, but remove this duplicate
+                // floating button from the live viewfinder.
+                tag = "gi3_ready_chip"
+                visibility = View.GONE
                 text = "SHOT READY • HUD"
                 textSize = 7.6f
                 isAllCaps = false
@@ -156,8 +161,8 @@ object DevelopUgandaOperatorExperience {
                     }
                 }
                 root.findViewWithTag<View>(FIELD_CHIP_TAG)?.let {
-                    fieldBaseline = View.VISIBLE
-                    it.visibility = View.VISIBLE
+                    fieldBaseline = View.GONE
+                    it.visibility = View.GONE
                 }
                 root.findViewWithTag<View>(GRADE_CHIP_TAG)?.let {
                     gradeBaseline = View.VISIBLE
@@ -167,8 +172,8 @@ object DevelopUgandaOperatorExperience {
                 tags.forEach { tag ->
                     root.findViewWithTag<View>(tag)?.visibility = baselineVisibility[tag] ?: View.GONE
                 }
-                root.findViewWithTag<View>(FIELD_CHIP_TAG)?.visibility = fieldBaseline
-                root.findViewWithTag<View>(GRADE_CHIP_TAG)?.visibility = gradeBaseline
+                root.findViewWithTag<View>(FIELD_CHIP_TAG)?.visibility = View.GONE
+                root.findViewWithTag<View>(GRADE_CHIP_TAG)?.visibility = View.VISIBLE
             }
             if (haptic) performTick()
             if (visible) scheduleAutoHide() else handler.removeCallbacks(autoHide)

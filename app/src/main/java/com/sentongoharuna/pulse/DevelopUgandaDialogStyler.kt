@@ -31,6 +31,7 @@ object DevelopUgandaDialogStyler {
             DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
             title.setTextColor(DevelopUgandaFivemods8Theme.content)
         }
+        DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
     }
 
@@ -59,6 +60,7 @@ object DevelopUgandaDialogStyler {
             DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
             title.setTextColor(DevelopUgandaFivemods8Theme.content)
         }
+        DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
     }
 }

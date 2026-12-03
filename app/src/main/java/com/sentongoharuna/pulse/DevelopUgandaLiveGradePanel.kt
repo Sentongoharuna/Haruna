@@ -108,15 +108,16 @@ object DevelopUgandaLiveGradePanel {
         private fun buildChip() {
             chip = Button(activity).apply {
                 tag = TAG
-                text = "LUTS • V235\nMIX ▸"
-                textSize = 8.2f
+                visibility = View.VISIBLE
+                text = "LUT • 0%\nRAW"
+                textSize = 7.4f
                 isAllCaps = false
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 background = rounded(
-                    DevelopUgandaFivemods8Theme.surfaceScrim(230),
+                    DevelopUgandaFivemods8Theme.transparent,
                     DevelopUgandaFivemods8Theme.accent,
-                    16
+                    5
                 )
                 setOnClickListener {
                     expanded = !expanded
@@ -129,11 +130,12 @@ object DevelopUgandaLiveGradePanel {
             root.addView(
                 chip,
                 FrameLayout.LayoutParams(
-                    dp(96),
-                    dp(50)
+                    dp(78),
+                    dp(42)
                 ).apply {
-                    gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                    rightMargin = dp(8)
+                    gravity = Gravity.START or Gravity.TOP
+                    topMargin = dp(116)
+                    leftMargin = dp(8)
                 }
             )
         }
@@ -766,7 +768,7 @@ object DevelopUgandaLiveGradePanel {
                 "● V235 LIVE GRADE • $name\n${selection.strength}% • $custom • HOLD ORIGINAL TO COMPARE"
 
             chip.text =
-                "LUTS • ${selection.strength}%\n${name.take(12)} ▸"
+                "LUT • ${selection.strength}%\n${name.take(10)}"
 
             lookButton.text =
                 "LOOK ▾\n${name.take(16)}"

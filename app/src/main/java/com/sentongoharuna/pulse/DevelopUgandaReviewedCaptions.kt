@@ -14,6 +14,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.LineBackgroundSpan
 import android.text.style.TypefaceSpan
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -361,10 +362,16 @@ object DevelopUgandaCaptionReview {
             minLines = 5
             contentDescription = "Untimed transcript text"
         }
+        val confirmation = DevelopUgandaResultStateView(activity).apply { visibility = View.GONE }
+        val body = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(editor)
+            addView(confirmation)
+        }
         val dialog = AlertDialog.Builder(activity)
             .setTitle("TIMING ABSENT • REVIEW TRANSCRIPT")
             .setMessage("This phone did not return SDK 34+ RECOGNITION_PARTS timing. Corrected text can be saved, but it cannot be burned as captions without real cue times.")
-            .setView(editor)
+            .setView(body)
             .setNegativeButton("BRAND WITHOUT CAPTIONS") { _, _ -> onComplete(null) }
             .setPositiveButton("SAVE UNTIMED TRANSCRIPT", null)
             .setOnCancelListener { onComplete(null) }
@@ -382,8 +389,16 @@ object DevelopUgandaCaptionReview {
                         cleanUri,
                         corrected,
                     )
-                    dialog.dismiss()
-                    onComplete(null)
+                    confirmation.setSuccess(
+                        "TRANSCRIPT SAVED",
+                        "the reviewed words were saved; source timing is unavailable",
+                    )
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
+                    body.postDelayed({
+                        dialog.dismiss()
+                        onComplete(null)
+                    }, DevelopUgandaFivemods8Theme.motionDurationMs * 3L)
                 }
             }
         }
@@ -464,6 +479,8 @@ object DevelopUgandaCaptionReview {
                 rows += cue to editor
             }
         }
+        val confirmation = DevelopUgandaResultStateView(activity).apply { visibility = View.GONE }
+        body.addView(confirmation)
         val scroll = ScrollView(activity).apply { addView(body) }
         val dialog = AlertDialog.Builder(activity)
             .setTitle("CONFIRM CAPTIONS • $mode")
@@ -484,8 +501,16 @@ object DevelopUgandaCaptionReview {
                 }
                 DevelopUgandaTranscriptArchive.saveConfirmed(activity, takeId, mode, cleanUri, edited)
                 player.stopPlayback()
-                dialog.dismiss()
-                onComplete(edited.takeIf { burnAllowed("CONFIRMED", it) })
+                confirmation.setSuccess(
+                    "CAPTIONS CONFIRMED",
+                    "${edited.size} timed cue${if (edited.size == 1) " was" else "s were"} reviewed and approved",
+                )
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
+                body.postDelayed({
+                    dialog.dismiss()
+                    onComplete(edited.takeIf { burnAllowed("CONFIRMED", it) })
+                }, DevelopUgandaFivemods8Theme.motionDurationMs * 3L)
             }
         }
         dialog.setOnDismissListener { player.stopPlayback() }

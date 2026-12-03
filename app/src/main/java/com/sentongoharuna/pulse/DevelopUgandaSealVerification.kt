@@ -132,10 +132,18 @@ object DevelopUgandaSealRegistry {
     fun stateFor(context: Context, uri: String): DevelopUgandaSealState =
         recordFor(context, uri)?.state ?: DevelopUgandaSealState.MISSING_SIDECAR
 
-    fun verifyAsync(context: Context, uri: Uri, callback: (DevelopUgandaSealState) -> Unit) {
+    fun verifyAsync(
+        context: Context,
+        uri: Uri,
+        progress: ((Long, Long?) -> Unit)? = null,
+        callback: (DevelopUgandaSealState) -> Unit,
+    ) {
         val app = context.applicationContext
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
         Thread {
-            val actual = hash(app, uri)
+            val actual = hash(app, uri) { completed, total ->
+                if (progress != null) main.post { progress(completed, total) }
+            }
             val record = recordFor(app, uri.toString())
             val nextState = when {
                 record == null -> DevelopUgandaSealState.MISSING_SIDECAR
@@ -153,7 +161,7 @@ object DevelopUgandaSealRegistry {
                 }
             }
             (context as? Activity)?.runOnUiThread { callback(nextState) }
-                ?: android.os.Handler(android.os.Looper.getMainLooper()).post { callback(nextState) }
+                ?: main.post { callback(nextState) }
         }.start()
     }
 
@@ -212,16 +220,36 @@ object DevelopUgandaSealRegistry {
         return writeExport(context, name, payload)
     }
 
-    private fun hash(context: Context, uri: Uri): String? = runCatching {
+    fun contentLength(context: Context, uri: Uri): Long? = runCatching {
+        context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { descriptor ->
+            descriptor.length.takeIf { it >= 0L }
+        }
+    }.getOrNull()
+
+    private fun hash(
+        context: Context,
+        uri: Uri,
+        progress: ((Long, Long?) -> Unit)? = null,
+    ): String? = runCatching {
         val digest = MessageDigest.getInstance("SHA-256")
+        val total = contentLength(context, uri)
+        var completed = 0L
+        var lastProgressAt = 0L
         context.contentResolver.openInputStream(uri)?.use { input ->
             val buffer = ByteArray(256 * 1024)
             while (true) {
                 val read = input.read(buffer)
                 if (read <= 0) break
                 digest.update(buffer, 0, read)
+                completed += read.toLong()
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastProgressAt >= 100L) {
+                    lastProgressAt = now
+                    progress?.invoke(completed, total)
+                }
             }
         } ?: return@runCatching null
+        progress?.invoke(completed, total)
         digest.digest().joinToString("") { "%02x".format(Locale.US, it) }
     }.getOrNull()
 
@@ -300,6 +328,7 @@ object DevelopUgandaSealRegistry {
 class DevelopUgandaSealVerificationActivity : AppCompatActivity() {
     private lateinit var list: LinearLayout
     private lateinit var summary: TextView
+    private lateinit var verificationResult: DevelopUgandaResultStateView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -310,19 +339,26 @@ class DevelopUgandaSealVerificationActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(unit(), unit(), unit(), unit() * 3)
         }
-        body.addView(label("VERIFY FOOTAGE SEALS", 22f, DevelopUgandaFivemods8Theme.content, true))
-        body.addView(label("A stored hash is not a PASS until the video has been read again and matched.", 13f, DevelopUgandaFivemods8Theme.contentDim, false))
-        summary = label("LOADING", 16f, DevelopUgandaFivemods8Theme.content, true).apply {
+        body.addView(label("VERIFY FOOTAGE SEALS", 13f, DevelopUgandaFivemods8Theme.content, true))
+        body.addView(label("A stored hash is not a PASS until the video has been read again and matched.", 11f, DevelopUgandaFivemods8Theme.contentDim, false))
+        summary = label("LOADING", 13f, DevelopUgandaFivemods8Theme.content, true).apply {
             setPadding(0, unit(), 0, unit())
         }
         body.addView(summary)
+        verificationResult = DevelopUgandaResultStateView(this).apply { visibility = View.GONE }
+        body.addView(verificationResult)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(action("VERIFY ALL") { verifyAll() }, LinearLayout.LayoutParams(0, unit() * 6, 1f))
         actions.addView(action("EXPORT MANIFEST") { exportManifest() }, LinearLayout.LayoutParams(0, unit() * 6, 1f).apply { marginStart = unit() })
         body.addView(actions)
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        list = LinearLayout(this).apply {
+            tag = DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN
+            orientation = LinearLayout.VERTICAL
+        }
         body.addView(list)
+        DevelopUgandaAdaptivePageLayout.attachDynamic(this, list)
         scroll.addView(body)
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, body, fullSpanCount = 5)
         setContentView(scroll)
         render()
     }
@@ -330,6 +366,7 @@ class DevelopUgandaSealVerificationActivity : AppCompatActivity() {
     private fun render() {
         val clips = runCatching { DevelopUgandaV274MediaVaultStore.clips(this) }.getOrDefault(emptyList())
         list.removeAllViews()
+        list.post { DevelopUgandaAdaptivePageLayout.rebalanceDynamic(this, list) }
         val counts = clips.groupingBy { DevelopUgandaSealRegistry.stateFor(this, it.uri) }.eachCount()
         summary.text = buildString {
             append("TAKES ${clips.size}")
@@ -353,20 +390,33 @@ class DevelopUgandaSealVerificationActivity : AppCompatActivity() {
             list.addView(
                 card(
                     clip.name,
-                    "${state.label} • MODE ${clip.mode?.name ?: "UNKNOWN"} • ${DevelopUgandaV274MediaVaultStore.formatDuration(clip.durationMs)}",
+                    "MODE ${clip.mode?.name ?: "UNKNOWN"} • ${DevelopUgandaV274MediaVaultStore.formatDuration(clip.durationMs)}",
                     color,
                     if (state == DevelopUgandaSealState.MISSING_SIDECAR) null else {
                         { verify(clip.uri) }
                     },
+                    state,
                 ),
             )
         }
     }
 
     private fun verify(uri: String) {
-        Toast.makeText(this, "VERIFYING FILE", Toast.LENGTH_SHORT).show()
-        DevelopUgandaSealRegistry.verifyAsync(this, Uri.parse(uri)) { state ->
-            Toast.makeText(this, state.label, Toast.LENGTH_SHORT).show()
+        verificationResult.setWorking(null, null, "VERIFYING", "measuring file bytes before the SHA-256 check")
+        DevelopUgandaSealRegistry.verifyAsync(
+            context = this,
+            uri = Uri.parse(uri),
+            progress = { completed, total ->
+                verificationResult.setWorking(
+                    completed.takeIf { total != null },
+                    total,
+                    "VERIFYING",
+                    if (total == null) "file size unavailable • verification is indeterminate"
+                    else "$completed of $total measured bytes",
+                )
+            },
+        ) { state ->
+            showVerificationResult(state)
             render()
         }
     }
@@ -379,15 +429,65 @@ class DevelopUgandaSealVerificationActivity : AppCompatActivity() {
             Toast.makeText(this, "NO CHECKABLE SIDECARS", Toast.LENGTH_SHORT).show()
             return
         }
+        val sizes = records.map { DevelopUgandaSealRegistry.contentLength(this, Uri.parse(it.uri)) }
+        val measuredTotal = sizes.takeIf { values -> values.all { it != null } }?.sumOf { it ?: 0L }
+        var completedBase = 0L
+        val states = mutableListOf<DevelopUgandaSealState>()
+        verificationResult.setWorking(
+            if (measuredTotal != null) 0L else null,
+            measuredTotal,
+            "VERIFYING ALL",
+            if (measuredTotal == null) "one or more file sizes are unavailable • progress is indeterminate"
+            else "0 of $measuredTotal measured bytes",
+        )
         fun next(index: Int) {
             if (index >= records.size) {
                 render()
-                Toast.makeText(this, "VERIFICATION COMPLETE", Toast.LENGTH_SHORT).show()
+                if (states.all { it == DevelopUgandaSealState.VERIFIED }) {
+                    verificationResult.setSuccess("PASS", "every byte matched every stored SHA-256")
+                } else {
+                    verificationResult.setFailure(
+                        "FAIL",
+                        "${states.count { it != DevelopUgandaSealState.VERIFIED }} file check${if (states.count { it != DevelopUgandaSealState.VERIFIED } == 1) "" else "s"} did not pass",
+                    )
+                }
                 return
             }
-            DevelopUgandaSealRegistry.verifyAsync(this, Uri.parse(records[index].uri)) { next(index + 1) }
+            val fileTotal = sizes[index]
+            DevelopUgandaSealRegistry.verifyAsync(
+                context = this,
+                uri = Uri.parse(records[index].uri),
+                progress = { completed, _ ->
+                    verificationResult.setWorking(
+                        if (measuredTotal != null) completedBase + completed else null,
+                        measuredTotal,
+                        "VERIFYING ALL",
+                        if (measuredTotal == null) "file size unavailable • verification is indeterminate"
+                        else "${completedBase + completed} of $measuredTotal measured bytes",
+                    )
+                },
+            ) { state ->
+                states += state
+                if (measuredTotal != null) completedBase += fileTotal ?: 0L
+                next(index + 1)
+            }
         }
         next(0)
+    }
+
+    private fun showVerificationResult(state: DevelopUgandaSealState) {
+        when (state) {
+            DevelopUgandaSealState.VERIFIED ->
+                verificationResult.setSuccess("PASS", "every byte matched the stored SHA-256")
+            DevelopUgandaSealState.ALTERED ->
+                verificationResult.setFailure("FAIL", "the fresh SHA-256 did not match the stored seal")
+            DevelopUgandaSealState.READ_FAILED ->
+                verificationResult.setFailure("FAIL", "the file could not be read")
+            DevelopUgandaSealState.MISSING_SIDECAR ->
+                verificationResult.setFailure("COULD NOT VERIFY", "the stored seal is missing")
+            DevelopUgandaSealState.NOT_YET_CHECKED ->
+                verificationResult.setPending("NOT YET CHECKED", "verification has not started")
+        }
     }
 
     private fun exportManifest() {
@@ -399,7 +499,13 @@ class DevelopUgandaSealVerificationActivity : AppCompatActivity() {
         ).show()
     }
 
-    private fun card(title: String, detail: String, color: Int, verify: (() -> Unit)?): View =
+    private fun card(
+        title: String,
+        detail: String,
+        color: Int,
+        verify: (() -> Unit)?,
+        state: DevelopUgandaSealState? = null,
+    ): View =
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(unit(), unit(), unit(), unit())
@@ -409,6 +515,17 @@ class DevelopUgandaSealVerificationActivity : AppCompatActivity() {
                 setStroke(maxOf(1, unit() / 8), DevelopUgandaFivemods8Theme.outline)
             }
             addView(label(title, 16f, DevelopUgandaFivemods8Theme.content, true))
+            state?.let { sealState ->
+                addView(DevelopUgandaResultStateView(this@DevelopUgandaSealVerificationActivity).apply {
+                    when (sealState) {
+                        DevelopUgandaSealState.VERIFIED -> setSuccess("PASS", "every byte matched the stored SHA-256")
+                        DevelopUgandaSealState.ALTERED -> setFailure("FAIL", "the fresh SHA-256 did not match")
+                        DevelopUgandaSealState.READ_FAILED -> setFailure("FAIL", "the file could not be read")
+                        DevelopUgandaSealState.MISSING_SIDECAR -> setFailure("COULD NOT VERIFY", "the stored seal is missing")
+                        DevelopUgandaSealState.NOT_YET_CHECKED -> setPending("NOT YET CHECKED", "verification has not started")
+                    }
+                })
+            }
             addView(label(detail, 13f, color, true))
             verify?.let { addView(action("VERIFY NOW", it), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, unit() * 6).apply { topMargin = unit() }) }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = unit() }

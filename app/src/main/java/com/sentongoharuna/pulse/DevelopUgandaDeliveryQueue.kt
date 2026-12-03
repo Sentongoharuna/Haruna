@@ -690,7 +690,12 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(unit() * 2, unit() * 2, unit() * 2, unit() * 4)
         }
-        setContentView(ScrollView(this).apply { addView(content) })
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+        }
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, content, fullSpanCount = 4)
+        setContentView(scroll)
         render()
     }
 
@@ -708,7 +713,8 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
     private fun render() {
         if (!::content.isInitialized) return
         content.removeAllViews()
-        content.addView(label("DELIVERY QUEUE", 22f, DevelopUgandaFivemods8Theme.content, true))
+        content.post { DevelopUgandaAdaptivePageLayout.recapture(content) }
+        content.addView(label("DELIVERY QUEUE", 13f, DevelopUgandaFivemods8Theme.content, true))
         content.addView(label(
             "REAL OFFSETS • SHA-256 REQUIRED ON ARRIVAL • UPLOADS YIELD TO CAPTURE",
             11f,
@@ -735,15 +741,33 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
             DevelopUgandaDeliveryState.RETRYING -> DevelopUgandaFivemods8Theme.warning
             else -> DevelopUgandaFivemods8Theme.content
         }
-        addView(label("${item.state.name} • ${item.mode?.name ?: "MODE UNKNOWN"}", 13f, stateColor, true))
-        addView(label(item.displayName, 16f, DevelopUgandaFivemods8Theme.content, true).apply {
+        addView(label("MODE • ${item.mode?.name ?: "UNKNOWN"}", 11f, DevelopUgandaFivemods8Theme.contentDim, true))
+        addView(label(item.displayName, 13f, DevelopUgandaFivemods8Theme.content, true).apply {
             typeface = Typeface.MONOSPACE
         })
         val total = item.bytesTotal.takeIf { it >= 0L }
-        val progress = if (total != null) "${item.bytesSent} / $total BYTES" else "BYTES UNKNOWN"
-        addView(label(progress, 13f, DevelopUgandaFivemods8Theme.contentDim, false).apply {
-            typeface = Typeface.MONOSPACE
-            contentDescription = "Actual upload progress $progress"
+        val measuredDetail = if (total != null) {
+            "${item.bytesSent.coerceAtLeast(0L)} of $total measured bytes"
+        } else {
+            "byte total unavailable • progress is indeterminate"
+        }
+        addView(DevelopUgandaResultStateView(this@DevelopUgandaDeliveryQueueActivity).apply {
+            when (item.state) {
+                DevelopUgandaDeliveryState.QUEUED ->
+                    setPending("QUEUED", "waiting for a permitted connection and idle capture path")
+                DevelopUgandaDeliveryState.SENDING ->
+                    setWorking(item.bytesSent, total, "UPLOADING", measuredDetail)
+                DevelopUgandaDeliveryState.RETRYING ->
+                    setWorking(item.bytesSent, total, "RETRYING", deliveryReason(item.lastError))
+                DevelopUgandaDeliveryState.VERIFYING ->
+                    setWorking(item.bytesSent, total, "VERIFYING", "every byte sent • checking the arrival SHA-256")
+                DevelopUgandaDeliveryState.DELIVERED ->
+                    setSuccess("DELIVERED", "every byte verified")
+                DevelopUgandaDeliveryState.FAILED ->
+                    setFailure("FAILED", deliveryReason(item.lastError))
+                DevelopUgandaDeliveryState.BLOCKED ->
+                    setFailure("BLOCKED", deliveryReason(item.lastError))
+            }
         })
         addView(label(
             "${item.destination.label} • ${item.destination.protocol.name} • ${item.networkPolicy.name}",
@@ -751,7 +775,6 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
             DevelopUgandaFivemods8Theme.contentDim,
             false,
         ))
-        item.lastError?.let { addView(label("⚠ $it", 11f, stateColor, true)) }
         if (item.deliveredMs != null) {
             addView(label("DELIVERED ${Instant.ofEpochMilli(item.deliveredMs)} • HASH VERIFIED", 11f, stateColor, true))
         }
@@ -764,6 +787,21 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
     }.apply {
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = unit() }
+    }
+
+    private fun deliveryReason(raw: String?): String {
+        val value = raw.orEmpty().uppercase(Locale.US)
+        return when {
+            "YIELDED TO ACTIVE CAPTURE" in value -> "capture started, so the upload yielded"
+            "TIMEOUT" in value || "CONNECT" in value || "BROKEN PIPE" in value || "NETWORK" in value ->
+                "the connection dropped"
+            "HASH MISMATCH" in value -> "the arrival hash did not match the source"
+            "DID NOT PROVE SHA-256" in value -> "the destination did not prove every byte"
+            "CONSENT" in value -> "CLEAN upload consent is missing"
+            "SOURCE" in value && ("UNAVAILABLE" in value || "READ" in value) -> "the source file could not be read"
+            raw.isNullOrBlank() -> "the upload stopped before verification"
+            else -> raw.lowercase(Locale.US).replace('•', ' ').replace(Regex("\\s+"), " ").trim()
+        }
     }
 
     private fun editDestination() {

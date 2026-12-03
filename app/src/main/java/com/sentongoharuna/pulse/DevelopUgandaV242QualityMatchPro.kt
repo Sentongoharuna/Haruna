@@ -72,7 +72,7 @@ object DevelopUgandaV242QualityMatchPro {
                 root.findViewWithTag<View>("v237_camera_identity_row")?.visibility = View.GONE
                 root.findViewWithTag<View>("v237_camera_settings_summary")?.visibility = View.GONE
                 root.findViewWithTag<View>(LUT_TAG)?.visibility = View.VISIBLE
-                root.findViewWithTag<View>(ASPECT_TAG)?.visibility = View.VISIBLE
+                root.findViewWithTag<View>(ASPECT_TAG)?.visibility = View.GONE
 
                 if (zoomRuler.visibility == View.VISIBLE) {
                     zoomRuler.syncFromSeek()
@@ -145,7 +145,7 @@ object DevelopUgandaV242QualityMatchPro {
         }
 
         private fun buildSettingsTab() {
-            settingsTab = proButton("PRO\nSETTINGS ▸").apply {
+            settingsTab = proButton("SETTINGS").apply {
                 tag = "v242_settings_tab"
                 setOnClickListener { setDrawer(true) }
             }
@@ -153,12 +153,12 @@ object DevelopUgandaV242QualityMatchPro {
             root.addView(
                 settingsTab,
                 FrameLayout.LayoutParams(
-                    dp(92),
-                    dp(52)
+                    dp(82),
+                    dp(38)
                 ).apply {
                     gravity = Gravity.END or Gravity.TOP
-                    topMargin = dp(78)
-                    rightMargin = dp(7)
+                    topMargin = dp(116)
+                    rightMargin = dp(8)
                 }
             )
         }
@@ -516,7 +516,7 @@ object DevelopUgandaV242QualityMatchPro {
                     { "${activity.v272GhostStrength()}%" },
                     "Choose how faintly the previous reference frame sits over the live camera."
                 ) { box, refresh ->
-                    v253ChoiceGrid(box, listOf("12%" to "12", "18%" to "18", "25%" to "25", "35%" to "35"), { activity.v272GhostStrength().toString() }) { value -> activity.v272SetGhostStrength(value); refresh() }
+                    v253ChoiceGrid(box, listOf("5%" to "5", "16%" to "16", "33%" to "33", "50%" to "50"), { activity.v272GhostStrength().toString() }) { value -> activity.v272SetGhostStrength(value); refresh() }
                 },
                 v253ExpandableRow(
                     "Reference Frame + Match",
@@ -1252,16 +1252,6 @@ object DevelopUgandaV242QualityMatchPro {
                     "Live preview RGB channel distribution. Screen-only scope; it never changes or burns into the recorded master.",
                     { activity.v261RgbParadeEnabled() }
                 ) { activity.v261ToggleRgbParade() },
-                v253ToggleRow(
-                    "Vectorscope",
-                    "Live chroma vectorscope generated from preview frames. Screen-only.",
-                    { activity.v261VectorscopeEnabled() }
-                ) { activity.v261ToggleVectorscope() },
-                v253ToggleRow(
-                    "Skin Tone Reference",
-                    "Shows the conventional skin-tone reference direction inside the V261 vectorscope using the app-gold guide colour.",
-                    { activity.v261SkinToneReferenceEnabled() }
-                ) { activity.v261ToggleSkinToneReference() },
                 v253ToggleRow(
                     "Highlight + Shadow Assist",
                     "Analyses preview luma and reports near-clipped highlights and crushed-shadow percentage without altering exposure automatically.",
@@ -2009,7 +1999,7 @@ object DevelopUgandaV242QualityMatchPro {
             }
             row.addView(TextView(activity).apply {
                 text = title
-                textSize = 7.8f
+                textSize = 8.2f
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -2808,9 +2798,9 @@ object DevelopUgandaV242QualityMatchPro {
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 setPadding(dp(5), 0, dp(5), 0)
                 background = rounded(
-                    DevelopUgandaFivemods8Theme.surfaceScrim(240),
+                    DevelopUgandaFivemods8Theme.transparent,
                     DevelopUgandaFivemods8Theme.accent,
-                    16
+                    2
                 )
             }
 

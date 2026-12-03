@@ -1,0 +1,10 @@
+{
+  "source_files": 103,
+  "source_hashes_equal": true,
+  "baseline_apk_sha256": "9a8c21a3265569437c9a0158ed08e1f9ad4fd9c0b7d2c45b6b4027058fede2a5",
+  "committed_source_apk_sha256": "9a8c21a3265569437c9a0158ed08e1f9ad4fd9c0b7d2c45b6b4027058fede2a5",
+  "apk_byte_equal": true,
+  "apk_entry_count": 575,
+  "unpacked_entries_equal": true,
+  "unpacked_differences": {}
+}

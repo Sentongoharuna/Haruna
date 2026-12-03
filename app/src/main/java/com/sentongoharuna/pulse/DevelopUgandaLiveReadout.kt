@@ -126,6 +126,11 @@ data class DevelopUgandaMetricSample(
     val value: Double,
 )
 
+data class DevelopUgandaMetricMarker(
+    val elapsedRealtimeMs: Long,
+    val label: String,
+)
+
 /** Reusable honest rolling history. It accepts only finite, supplied values. */
 class DevelopUgandaRollingMetricBuffer(
     private val capacity: Int = 512,
@@ -283,6 +288,11 @@ object DevelopUgandaMetricReadouts {
         activity: Activity,
         readout: DevelopUgandaMetricReadout,
         samples: List<DevelopUgandaMetricSample>,
+        barHistory: Boolean = false,
+        markers: List<DevelopUgandaMetricMarker> = emptyList(),
+        targetValue: Double? = null,
+        windowLabel: String = "60 SECOND ROLLING WINDOW",
+        windowMs: Long = 60_000L,
     ) {
         val unit = DevelopUgandaFivemods8Theme.spacingUnitPx
         val body = LinearLayout(activity).apply {
@@ -297,7 +307,10 @@ object DevelopUgandaMetricReadouts {
             setPadding(0, unit, 0, unit)
         })
         body.addView(
-            DevelopUgandaMetricTrendView(activity).apply { setSamples(samples) },
+            DevelopUgandaMetricTrendView(activity).apply {
+                if (barHistory) setBarHistory(samples, markers, targetValue, windowMs)
+                else setSamples(samples)
+            },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, unit * 12),
         )
         body.addView(text(activity, readout.meaning, 13f, false).apply { setPadding(0, unit, 0, 0) })
@@ -305,7 +318,7 @@ object DevelopUgandaMetricReadouts {
         body.addView(
             text(
                 activity,
-                "${readout.origin.label} • ${readout.source} • 60 SECOND ROLLING WINDOW",
+                "${readout.origin.label} • ${readout.source} • $windowLabel",
                 11f,
                 true,
             ).apply {
@@ -506,6 +519,10 @@ class DevelopUgandaEasedMetricBar(context: Context) : View(context) {
 /** A reusable, timer-free plot for any supplied rolling metric buffer. */
 class DevelopUgandaMetricTrendView(context: Context) : View(context) {
     private var samples: List<DevelopUgandaMetricSample> = emptyList()
+    private var markers: List<DevelopUgandaMetricMarker> = emptyList()
+    private var barHistory = false
+    private var fixedWindowMs = 60_000L
+    private var targetValue: Double? = null
     private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = DevelopUgandaFivemods8Theme.outline
         strokeWidth = resources.displayMetrics.density
@@ -525,6 +542,24 @@ class DevelopUgandaMetricTrendView(context: Context) : View(context) {
 
     fun setSamples(value: List<DevelopUgandaMetricSample>) {
         samples = value
+        markers = emptyList()
+        barHistory = false
+        fixedWindowMs = 60_000L
+        targetValue = null
+        invalidate()
+    }
+
+    fun setBarHistory(
+        value: List<DevelopUgandaMetricSample>,
+        markers: List<DevelopUgandaMetricMarker>,
+        targetValue: Double?,
+        windowMs: Long = 30_000L,
+    ) {
+        samples = value
+        this.markers = markers
+        this.targetValue = targetValue?.takeIf { it.isFinite() && it > 0.0 }
+        fixedWindowMs = windowMs.coerceAtLeast(1_000L)
+        barHistory = true
         invalidate()
     }
 
@@ -535,7 +570,16 @@ class DevelopUgandaMetricTrendView(context: Context) : View(context) {
             DevelopUgandaFivemods8Theme.radiusPx.toFloat(), grid)
         val points = samples
         if (points.isEmpty()) {
-            canvas.drawText("NO LIVE SAMPLES IN THE LAST 60 SECONDS", 12f, height / 2f, caption)
+            canvas.drawText(
+                if (barHistory) "NO MEASURED UPLINK SAMPLES" else "NO LIVE SAMPLES IN THE LAST 60 SECONDS",
+                12f,
+                height / 2f,
+                caption,
+            )
+            return
+        }
+        if (barHistory) {
+            drawBarHistory(canvas, points)
             return
         }
         val minTime = points.first().elapsedRealtimeMs
@@ -559,5 +603,54 @@ class DevelopUgandaMetricTrendView(context: Context) : View(context) {
         }
         canvas.drawPath(path, line)
         canvas.drawText("${points.size} REAL SAMPLE${if (points.size == 1) "" else "S"}", left, height - 5f, caption)
+    }
+
+    private fun drawBarHistory(canvas: Canvas, allPoints: List<DevelopUgandaMetricSample>) {
+        val now = SystemClock.elapsedRealtime()
+        val start = now - fixedWindowMs
+        val points = allPoints.filter { it.elapsedRealtimeMs in start..now }
+        if (points.isEmpty()) {
+            canvas.drawText("NO MEASURED UPLINK SAMPLES", 12f, height / 2f, caption)
+            return
+        }
+        val left = 10f
+        val right = (width - 10).toFloat().coerceAtLeast(left + 1f)
+        val top = 8f
+        val bottom = (height - 22).toFloat().coerceAtLeast(top + 1f)
+        val measuredMax = points.maxOf { it.value }.coerceAtLeast(1.0)
+        val scaleMax = maxOf(measuredMax, targetValue ?: 0.0).coerceAtLeast(1.0)
+        val oldWidth = line.strokeWidth
+        val oldCap = line.strokeCap
+        line.strokeWidth = resources.displayMetrics.density * 2f
+        line.strokeCap = Paint.Cap.SQUARE
+        points.forEach { sample ->
+            val x = left + (right - left) *
+                ((sample.elapsedRealtimeMs - start).toFloat() / fixedWindowMs.toFloat()).coerceIn(0f, 1f)
+            val y = bottom - (bottom - top) * (sample.value / scaleMax).toFloat().coerceIn(0f, 1f)
+            val target = targetValue
+            line.color = if (target == null) {
+                DevelopUgandaFivemods8Theme.content
+            } else {
+                when {
+                    sample.value >= target * 0.75 -> DevelopUgandaFivemods8Theme.content
+                    sample.value >= target * 0.45 -> DevelopUgandaFivemods8Theme.warning
+                    else -> DevelopUgandaFivemods8Theme.record
+                }
+            }
+            canvas.drawLine(x, bottom, x, y, line)
+        }
+        line.strokeWidth = oldWidth
+        line.strokeCap = oldCap
+        markers.filter { it.elapsedRealtimeMs in start..now }.forEach { marker ->
+            val x = left + (right - left) *
+                ((marker.elapsedRealtimeMs - start).toFloat() / fixedWindowMs.toFloat()).coerceIn(0f, 1f)
+            grid.color = DevelopUgandaFivemods8Theme.warning
+            canvas.drawLine(x, top, x, bottom, grid)
+            caption.color = DevelopUgandaFivemods8Theme.warning
+            canvas.drawText(marker.label.take(12), (x + 3f).coerceAtMost(right - 42f), top + caption.textSize, caption)
+        }
+        grid.color = DevelopUgandaFivemods8Theme.outline
+        caption.color = DevelopUgandaFivemods8Theme.contentDim
+        canvas.drawText("${points.size} REAL SAMPLES • GAPS ARE UNMEASURED", left, height - 5f, caption)
     }
 }

@@ -271,8 +271,13 @@ object DevelopUgandaFieldIntelligencePanel {
 
         fun attach() {
             guide = SafeFrameView(activity).apply {
+                tag = "gi4_retired_field_safe_frame"
                 formatProvider = { selected(activity) }
                 rollProvider = { roll }
+                // The primary GuidesView is the single framing-guide owner.
+                // Format selection and sensor measurements remain active, but
+                // this legacy second grid must never stack over the preview.
+                visibility = View.GONE
             }
 
             val previewIndex = root.indexOfChild(previewView).coerceAtLeast(0)
@@ -287,6 +292,9 @@ object DevelopUgandaFieldIntelligencePanel {
 
             chip = Button(activity).apply {
                 tag = TAG
+                // Format and satellite controls stay available inside PRO
+                // SETTINGS; do not keep a second permanent chip over preview.
+                visibility = View.GONE
                 textSize = 8f
                 isAllCaps = false
                 typeface = Typeface.DEFAULT_BOLD

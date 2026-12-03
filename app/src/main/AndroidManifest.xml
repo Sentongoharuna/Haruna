@@ -25,6 +25,7 @@
         android:theme="@style/AppTheme"
         android:label="develop.uganda"
         android:allowBackup="true"
+        android:resizeableActivity="true"
         android:supportsRtl="true">
 
         <service
@@ -44,29 +45,32 @@
 
         <activity
             android:name=".DevelopUgandaDeliveryQueueActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaSealVerificationActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaRtmpsLiveActivity"
             android:screenOrientation="unspecified"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaEditorActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaLiveActivity"
             android:screenOrientation="unspecified"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
@@ -96,7 +100,8 @@
 
         <activity
             android:name=".DevelopUgandaAllProCameraActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
@@ -131,17 +136,20 @@
 
         <activity
             android:name=".DevelopUgandaTikTokCameraActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaStatusCameraActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaInterviewCameraActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
@@ -171,97 +179,116 @@
 
         <activity
             android:name=".DevelopUgandaStoryPackagesActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV274MediaVaultActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV275CameraSettingsActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV275WorkflowSettingsActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV276RecoveryCenterActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaFivemods12FieldConsoleActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV277LightingExposureActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV269SmartStoryDeskActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaStoryPlayerActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaCameraHealthActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV262RemoteDirectorActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV263MultiCamDirectorActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV264LiveCutDirectorActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaV265ProxySyncReviewActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaBrandMetadataActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaColorStudioActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaCameraActivity"
             android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaNewsroomActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
         <activity
             android:name=".DevelopUgandaGeneralHubActivity"
-            android:screenOrientation="portrait"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="true">
 
             <intent-filter>

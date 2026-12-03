@@ -399,7 +399,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         }
 
         val hero = block(panel, gold).apply {
-            addView(text("develop.uganda • V274 PRO CAM", 20f, white, true))
+            addView(text("develop.uganda • V274 PRO CAM", 13f, white, true))
             addView(text("MEDIA VAULT + DELIVERY ENGINE", 11f, gold, true))
             addView(text("SHOOT → PROTECT → REVIEW → ORGANIZE → PREPARE → DELIVER", 8.5f, muted, true).apply { setPadding(0, dp(7), 0, 0) })
             liveSummary = text("LOADING VAULT…", 9.4f, cyan, true).apply { setPadding(0, dp(9), 0, 0) }
@@ -436,6 +436,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         root.addView(searchPanel)
 
         val head = LinearLayout(this).apply {
+            tag = DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(8), 0, dp(5))
@@ -444,8 +445,12 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         head.addView(button("REFRESH", cyan) { refresh() }, LinearLayout.LayoutParams(dp(100), dp(38)))
         root.addView(head)
 
-        clipList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        clipList = LinearLayout(this).apply {
+            tag = DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN
+            orientation = LinearLayout.VERTICAL
+        }
         root.addView(clipList)
+        DevelopUgandaAdaptivePageLayout.attachDynamic(this, clipList)
 
         root.addView(
             block(panel, green).apply {
@@ -458,6 +463,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         )
 
         scroll.addView(root)
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, root, fullSpanCount = 1)
         return scroll
     }
 
@@ -529,6 +535,9 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         if (!::clipList.isInitialized) return
         liveSummary.text = DevelopUgandaV274MediaVaultStore.hubSummary(this)
         clipList.removeAllViews()
+        clipList.post {
+            DevelopUgandaAdaptivePageLayout.rebalanceDynamic(this, clipList)
+        }
         val q = if (::searchBox.isInitialized) searchBox.text.toString().trim().lowercase(Locale.US) else ""
         val items = DevelopUgandaV274MediaVaultStore.clips(this).filter { c ->
             val filterOk = when (filter) {
@@ -589,6 +598,9 @@ addView(text("${c.project} • ${c.camera} • MODE ${c.mode?.name ?: "UNKNOWN"}
         safeRow.addView(button("QUEUE ${DevelopUgandaV274MediaVaultStore.selectedPreset(this@DevelopUgandaV274MediaVaultActivity)}", cyan) {
             queueForDelivery(c)
         }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(4) })
+        safeRow.addView(button("SET GHOST", violet) {
+            setGhostReference(c)
+        }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(4) })
         addView(safeRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(5) })
 
         addView(button("DELETE MASTER…", red) { confirmDelete(c) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)).apply { topMargin = dp(5) })
@@ -617,6 +629,31 @@ addView(text("${c.project} • ${c.camera} • MODE ${c.mode?.name ?: "UNKNOWN"}
             .setNegativeButton("KEEP LOCAL", null)
             .setPositiveButton("UPLOAD CLEAN") { _, _ -> enqueue(true) }
             .show()
+    }
+
+    private fun setGhostReference(c: DevelopUgandaV274MediaVaultStore.Clip) {
+        toast("Extracting ghost reference from the take…")
+        val sourceDate = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US)
+            .format(Date(c.createdMs.coerceAtLeast(0L)))
+        val state = JSONObject()
+            .put("mode", c.mode?.name ?: "UNKNOWN")
+            .put("project", c.project)
+            .put("camera", c.camera)
+            .put("scene_number", c.scene)
+            .put("take_number", c.take)
+        DevelopUgandaV272FieldSoundContinuity.saveReferenceFromTakeAsync(
+            context = this,
+            takeUri = Uri.parse(c.uri),
+            takeId = c.name.substringBeforeLast('.'),
+            project = c.project,
+            sourceDateUtc = sourceDate,
+            state = state,
+        ) { saved ->
+            toast(
+                if (saved) "Ghost reference saved for ${c.project}"
+                else "Ghost reference could not be extracted",
+            )
+        }
     }
 
     private fun openClip(c: DevelopUgandaV274MediaVaultStore.Clip) {

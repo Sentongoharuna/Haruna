@@ -5,12 +5,23 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Dependency-free device gate for the five restored camera modes.
@@ -22,6 +33,13 @@ import android.widget.TextView
 class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private val app: Context get() = targetContext
     private var current = 0
+
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        // A bare Instrumentation does not call onStart by itself. Starting here
+        // is what makes connectedDebugAndroidTest execute this bounded suite.
+        start()
+    }
 
     override fun onStart() {
         super.onStart()
@@ -46,26 +64,53 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "fivemods12IdentitySetsAreFixedAndDistinct" to ::fivemods12IdentitySetsAreFixedAndDistinct,
             "fivemods12FilenamePrefixesAreStable" to ::fivemods12FilenamePrefixesAreStable,
             "fivemods12PreflightAlwaysReportsEightHonestItems" to ::fivemods12PreflightAlwaysReportsEightHonestItems,
+            "parts9And10SettingsStayModeScoped" to ::parts9And10SettingsStayModeScoped,
+            "ghostReferencesStayProjectScoped" to ::ghostReferencesStayProjectScoped,
+            "measuredBandsUseOnlyInstrumentTokens" to ::measuredBandsUseOnlyInstrumentTokens,
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
+            "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
+            "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
+            "foldableAndPhoneLayoutsAreSelectableAndHonest" to ::foldableAndPhoneLayoutsAreSelectableAndHonest,
+            "adaptiveWindowClassesAndSharedDisplayControl" to ::adaptiveWindowClassesAndSharedDisplayControl,
+            "sharedAdaptiveObserverAndHudPaneAreLive" to ::sharedAdaptiveObserverAndHudPaneAreLive,
+            "foldHudPaneChoiceControlsGeometry" to ::foldHudPaneChoiceControlsGeometry,
         )
         grantRuntimePermissions()
-        for ((name, body) in tests) {
-            current += 1
-            sendTestStatus(STATUS_START, name, tests.size, null)
-            try {
-                body()
-                sendTestStatus(STATUS_OK, name, tests.size, null)
-            } catch (failure: Throwable) {
-                sendTestStatus(STATUS_FAILURE, name, tests.size, failure)
-                finish(
-                    Activity.RESULT_CANCELED,
-                    Bundle().apply {
-                        putString("stream", "\nFAIL: $name\n${failure.stackTraceToString()}\n")
-                        putString("shortMsg", failure.message ?: failure.javaClass.simpleName)
-                    },
-                )
-                return
+        val executor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "du-device-test-body").apply { isDaemon = true }
+        }
+        try {
+            for ((name, body) in tests) {
+                current += 1
+                sendTestStatus(STATUS_START, name, tests.size, null)
+                try {
+                    val future = executor.submit { body() }
+                    try {
+                        future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    } catch (timeout: TimeoutException) {
+                        future.cancel(true)
+                        throw AssertionError(
+                            "$name exceeded the measured ${TEST_TIMEOUT_SECONDS}s device-test limit",
+                            timeout,
+                        )
+                    } catch (wrapped: ExecutionException) {
+                        throw wrapped.cause ?: wrapped
+                    }
+                    sendTestStatus(STATUS_OK, name, tests.size, null)
+                } catch (failure: Throwable) {
+                    sendTestStatus(STATUS_FAILURE, name, tests.size, failure)
+                    finish(
+                        Activity.RESULT_CANCELED,
+                        Bundle().apply {
+                            putString("stream", "\nFAIL: $name\n${failure.stackTraceToString()}\n")
+                            putString("shortMsg", failure.message ?: failure.javaClass.simpleName)
+                        },
+                    )
+                    return
+                }
             }
+        } finally {
+            executor.shutdownNow()
         }
         finish(
             Activity.RESULT_OK,
@@ -359,6 +404,62 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
     }
 
+    private fun parts9And10SettingsStayModeScoped() {
+        app.getSharedPreferences("develop_uganda_parts_9_10", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        DevelopUgandaParts9And10Settings.setEnabled(
+            app,
+            DevelopUgandaCameraPage.MAIN,
+            DevelopUgandaParts9And10Settings.GHOST_FRAME,
+            true,
+        )
+        DevelopUgandaParts9And10Settings.setEnabled(
+            app,
+            DevelopUgandaCameraPage.LIVE,
+            DevelopUgandaParts9And10Settings.GHOST_FRAME,
+            false,
+        )
+        require(
+            DevelopUgandaParts9And10Settings.enabled(
+                app,
+                DevelopUgandaCameraPage.MAIN,
+                DevelopUgandaParts9And10Settings.GHOST_FRAME,
+                false,
+            ),
+        )
+        require(
+            !DevelopUgandaParts9And10Settings.enabled(
+                app,
+                DevelopUgandaCameraPage.LIVE,
+                DevelopUgandaParts9And10Settings.GHOST_FRAME,
+                true,
+            ),
+        )
+        require(
+            !DevelopUgandaParts9And10Settings.enabled(
+                app,
+                DevelopUgandaCameraPage.INTERVIEW,
+                DevelopUgandaParts9And10Settings.DETECTION_LEGEND,
+                false,
+            ),
+        )
+    }
+
+    private fun ghostReferencesStayProjectScoped() {
+        val first = DevelopUgandaV272FieldSoundContinuity.referenceFile(app, "SITE ALPHA")
+        val second = DevelopUgandaV272FieldSoundContinuity.referenceFile(app, "SITE BRAVO")
+        require(first != second)
+        require(first.parentFile != second.parentFile)
+        require(first.name == "reference.jpg" && second.name == "reference.jpg")
+    }
+
+    private fun measuredBandsUseOnlyInstrumentTokens() {
+        require(DevelopUgandaMeasuredBand.NORMAL.color() == DevelopUgandaFivemods8Theme.content)
+        require(DevelopUgandaMeasuredBand.DEGRADED.color() == DevelopUgandaFivemods8Theme.warning)
+        require(DevelopUgandaMeasuredBand.CRITICAL.color() == DevelopUgandaFivemods8Theme.record)
+        require(DevelopUgandaMeasuredBand.UNKNOWN.color() == DevelopUgandaFivemods8Theme.outline)
+    }
+
     private fun cameraStatusHasOneOwnerAtLargestFontScale() {
         val previous = ParcelFileDescriptor.AutoCloseInputStream(
             uiAutomation.executeShellCommand("settings get system font_scale"),
@@ -394,6 +495,349 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
     }
 
+    private fun generalImprove3CameraSurfaceStaysMinimal() {
+        val activity = startActivitySync(
+            Intent(app, DevelopUgandaInterviewCameraActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        waitForIdleSync()
+        SystemClock.sleep(700L)
+        waitForIdleSync()
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+
+        val navigator = findTagged(root, "fivemods_8_icon_strip").single()
+        val navigatorBackground = navigator.background as? ColorDrawable
+        require(navigatorBackground?.color == DevelopUgandaFivemods8Theme.transparent) {
+            "Bottom camera navigator regained a filled background"
+        }
+        val quickRail = findTagged(root, "gi3_quick_rail").single() as ViewGroup
+        require(quickRail.childCount == 4) {
+            "Compact quick rail rendered ${quickRail.childCount} controls instead of four"
+        }
+        for (tag in listOf(
+            "develop_uganda_v236_field_intelligence",
+            "v244_cinema_status_strip",
+            "gi3_ready_chip",
+            "gi3_motion_warning",
+            "gi3_light_warning",
+            "gi3_audio_warning",
+            "gi3_thermal_warning",
+        )) {
+            val matches = findTagged(root, tag)
+            require(matches.size == 1) { "$tag rendered ${matches.size} owners" }
+            require(matches.single().visibility == View.GONE) { "$tag is permanently covering preview" }
+        }
+
+        runOnMainSync { activity.finish() }
+        waitForIdleSync()
+    }
+
+    private fun generalImprove4RecordControlsAndGuidesStayProfessional() {
+        app.duSharedPreferences("develop_uganda_general_improve_4", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        app.duSharedPreferences("develop_uganda_report_camera_v281_interview", Context.MODE_PRIVATE)
+            .edit().putBoolean("guides", true).commit()
+        app.duSharedPreferences("develop_uganda_v257_record_core_motion", Context.MODE_PRIVATE)
+            .edit().putBoolean("record_ready_pulse", true).commit()
+        app.duSharedPreferences("develop_uganda_v259_smart_shoot_media", Context.MODE_PRIVATE)
+            .edit().putBoolean("horizon_assist", true).commit()
+        app.duSharedPreferences("develop_uganda_v261_director_monitor", Context.MODE_PRIVATE)
+            .edit().putBoolean("frame_guides", true).commit()
+        app.duSharedPreferences(DevelopUgandaV273MotionShotControl.PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("horizon_assist", true).putBoolean("movement_coach", true).commit()
+        app.duSharedPreferences("develop_uganda_broadcast_camera_chrome_interview", Context.MODE_PRIVATE)
+            .edit().putBoolean("guides", true).commit()
+        DevelopUgandaParts9And10Settings.setEnabled(
+            app,
+            DevelopUgandaCameraPage.INTERVIEW,
+            DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON,
+            true,
+        )
+
+        val activity = startActivitySync(
+            Intent(app, DevelopUgandaInterviewCameraActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        waitForIdleSync()
+        SystemClock.sleep(900L)
+        waitForIdleSync()
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+
+        val lut = findTagged(root, "develop_uganda_v235_live_grade_panel").single()
+        require(lut.visibility == View.VISIBLE) { "LUT control was not restored" }
+        val settings = findTagged(root, "v242_settings_tab").single() as TextView
+        require(settings.visibility == View.VISIBLE && settings.text.toString() == "SETTINGS") {
+            "Settings control is not explicit and visible"
+        }
+
+        val actionRow = findTagged(root, "v237_camera_action_row").single() as ViewGroup
+        require(actionRow.childCount == 1) {
+            "Lens/Light controls returned beside Record: ${actionRow.childCount} action-row children"
+        }
+        require(findTagged(root, "gi4_detached_lens_control").isEmpty())
+        require(findTagged(root, "gi4_detached_light_control").isEmpty())
+        val record = findTagged(root, "gi4_professional_record_tally").single()
+        require(kotlin.math.abs(record.width - record.height) <= 2) {
+            "Record tally is not circular/square: ${record.width}x${record.height}"
+        }
+        require(record.contentDescription?.contains("record", ignoreCase = true) == true)
+
+        for (tag in listOf(
+            "gi4_primary_guides",
+            "gi4_retired_field_safe_frame",
+            "v273_motion_guide",
+            "gi4_artificial_horizon",
+            "gi4_optional_broadcast_guides",
+        )) {
+            val view = findTagged(root, tag).single()
+            require(view.visibility == View.GONE) { "$tag was not removed from the default viewfinder" }
+        }
+
+        require(!app.duSharedPreferences("develop_uganda_report_camera_v281_interview", Context.MODE_PRIVATE)
+            .getBoolean("guides", true))
+        require(!app.duSharedPreferences("develop_uganda_v261_director_monitor", Context.MODE_PRIVATE)
+            .getBoolean("frame_guides", true))
+        require(!app.duSharedPreferences(DevelopUgandaV273MotionShotControl.PREFS, Context.MODE_PRIVATE)
+            .getBoolean("horizon_assist", true))
+
+        runOnMainSync { activity.finish() }
+        waitForIdleSync()
+    }
+
+    private fun foldableAndPhoneLayoutsAreSelectableAndHonest() {
+        val auto = DevelopUgandaResponsiveDeviceLayout.Preference.AUTO
+        val phone = DevelopUgandaResponsiveDeviceLayout.Preference.ORDINARY_PHONE
+        val foldable = DevelopUgandaResponsiveDeviceLayout.Preference.FOLDABLE
+        val resolvedPhone = DevelopUgandaResponsiveDeviceLayout.Resolved.ORDINARY_PHONE
+        val resolvedFoldable = DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE
+
+        require(DevelopUgandaResponsiveDeviceLayout.resolveForBounds(auto, 673, 812) == resolvedFoldable) {
+            "Open Fold dimensions did not select the compact console"
+        }
+        require(DevelopUgandaResponsiveDeviceLayout.resolveForBounds(auto, 412, 915) == resolvedPhone)
+        require(DevelopUgandaResponsiveDeviceLayout.resolveForBounds(auto, 915, 412) == resolvedPhone) {
+            "A normal phone in landscape was misclassified as a foldable"
+        }
+        require(DevelopUgandaResponsiveDeviceLayout.resolveForBounds(phone, 900, 900) == resolvedPhone)
+        require(DevelopUgandaResponsiveDeviceLayout.resolveForBounds(foldable, 360, 780) == resolvedFoldable)
+
+        DevelopUgandaResponsiveDeviceLayout.save(app, phone)
+        require(DevelopUgandaResponsiveDeviceLayout.selected(app) == phone)
+        DevelopUgandaResponsiveDeviceLayout.save(app, foldable)
+        require(DevelopUgandaResponsiveDeviceLayout.selected(app) == foldable)
+
+        for ((destination, deckTag) in listOf(
+            DevelopUgandaLiveActivity::class.java to "v237_live_deck",
+            DevelopUgandaInterviewCameraActivity::class.java to "v237_camera_deck",
+        )) {
+            val activity = startActivitySync(
+                Intent(app, destination).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            waitForIdleSync()
+            SystemClock.sleep(500L)
+            waitForIdleSync()
+            val root = activity.findViewById<ViewGroup>(android.R.id.content)
+            val deck = findTagged(root, deckTag).single()
+            require(deck.layoutParams.width > 0 && deck.width < root.width) {
+                "${destination.simpleName} did not use the compact Fold console"
+            }
+            runOnMainSync { activity.finish() }
+            waitForIdleSync()
+        }
+
+        DevelopUgandaResponsiveDeviceLayout.save(app, auto)
+        require(DevelopUgandaResponsiveDeviceLayout.selected(app) == auto)
+    }
+
+    private fun adaptiveWindowClassesAndSharedDisplayControl() {
+        val compact = DevelopUgandaResponsiveDeviceLayout.WidthClass.COMPACT
+        val medium = DevelopUgandaResponsiveDeviceLayout.WidthClass.MEDIUM
+        val expanded = DevelopUgandaResponsiveDeviceLayout.WidthClass.EXPANDED
+        require(DevelopUgandaResponsiveDeviceLayout.widthClass(599) == compact)
+        require(DevelopUgandaResponsiveDeviceLayout.widthClass(600) == medium)
+        require(DevelopUgandaResponsiveDeviceLayout.widthClass(839) == medium)
+        require(DevelopUgandaResponsiveDeviceLayout.widthClass(840) == expanded)
+        require(DevelopUgandaResponsiveDeviceLayout.heightClass(479) == DevelopUgandaResponsiveDeviceLayout.HeightClass.COMPACT)
+        require(DevelopUgandaResponsiveDeviceLayout.heightClass(480) == DevelopUgandaResponsiveDeviceLayout.HeightClass.MEDIUM)
+        require(DevelopUgandaResponsiveDeviceLayout.heightClass(900) == DevelopUgandaResponsiveDeviceLayout.HeightClass.EXPANDED)
+        require(
+            DevelopUgandaResponsiveDeviceLayout.resolveForBounds(
+                DevelopUgandaResponsiveDeviceLayout.Preference.AUTO,
+                412,
+                915,
+                physicalFoldPresent = true,
+            ) == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE,
+        ) { "A real FoldingFeature was ignored" }
+
+        val book = DevelopUgandaResponsiveDeviceLayout.WindowState(
+            bounds = Rect(0, 0, 1768, 2208),
+            widthDp = 673,
+            heightDp = 841,
+            widthClass = medium,
+            heightClass = DevelopUgandaResponsiveDeviceLayout.HeightClass.MEDIUM,
+            resolved = DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE,
+            foldBounds = Rect(878, 0, 890, 2208),
+            foldAxis = DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL,
+            posture = DevelopUgandaResponsiveDeviceLayout.Posture.BOOK,
+            isSeparating = true,
+            isOccluding = true,
+        )
+        require(book.supportsTwoPane)
+        require(book.foldBounds?.width() == 12)
+
+        DevelopUgandaResponsiveDeviceLayout.save(app, DevelopUgandaResponsiveDeviceLayout.Preference.AUTO)
+        for (destination in listOf(
+            DevelopUgandaGeneralHubActivity::class.java,
+            DevelopUgandaV275WorkflowSettingsActivity::class.java,
+        )) {
+            val activity = startActivitySync(Intent(app, destination).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            waitForIdleSync()
+            SystemClock.sleep(250L)
+            waitForIdleSync()
+            val root = activity.findViewById<ViewGroup>(android.R.id.content)
+            require(findText(root) { it.contains("PHONE / FOLD / WIDE") || it.contains("DISPLAY • AUTO") }) {
+                "${destination.simpleName} is missing the shared display control"
+            }
+            runOnMainSync { activity.finish() }
+            waitForIdleSync()
+        }
+
+        // The ordinary API 35 device gate is temporarily given an open-Fold
+        // sized app window. This exercises the real View reflow rather than
+        // only testing classification helpers.
+        try {
+            uiAutomation.executeShellCommand("wm size 1768x2208").close()
+            SystemClock.sleep(700L)
+            val activity = startActivitySync(
+                Intent(app, DevelopUgandaGeneralHubActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            waitForIdleSync()
+            SystemClock.sleep(700L)
+            waitForIdleSync()
+            val root = activity.findViewById<ViewGroup>(android.R.id.content)
+            val panes = findTagged(root, DevelopUgandaAdaptivePageLayout.TAG_TWO_PANE)
+            require(panes.isNotEmpty()) { "Open-Fold-sized hub did not create adaptive columns" }
+            panes.forEach { pane ->
+                val group = pane as ViewGroup
+                require(group.childCount == 3) { "Adaptive pane lost its hinge divider" }
+                require(group.getChildAt(1).layoutParams.width > 0) { "Adaptive pane divider has no safe gap" }
+            }
+            runOnMainSync { activity.finish() }
+            waitForIdleSync()
+        } finally {
+            uiAutomation.executeShellCommand("wm size reset").close()
+            SystemClock.sleep(500L)
+        }
+    }
+
+    private fun sharedAdaptiveObserverAndHudPaneAreLive() {
+        val activity = startActivitySync(
+            Intent(app, DevelopUgandaGeneralHubActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        waitForIdleSync()
+        val baseListeners = DevelopUgandaResponsiveDeviceLayout.activeWindowListenerCount(activity)
+        val first = AtomicInteger(0)
+        val second = AtomicInteger(0)
+        val one = DevelopUgandaResponsiveDeviceLayout.observe(activity) { first.incrementAndGet() }
+        val two = DevelopUgandaResponsiveDeviceLayout.observe(activity) { second.incrementAndGet() }
+        try {
+            SystemClock.sleep(250L)
+            waitForIdleSync()
+            require(DevelopUgandaResponsiveDeviceLayout.activeWindowCollectorCount(activity) == 1) {
+                "More than one WindowInfoTracker collector was opened for one activity"
+            }
+            require(DevelopUgandaResponsiveDeviceLayout.activeWindowListenerCount(activity) >= baseListeners + 2)
+            val firstBefore = first.get()
+            val secondBefore = second.get()
+            DevelopUgandaResponsiveDeviceLayout.saveControlPane(
+                activity,
+                DevelopUgandaResponsiveDeviceLayout.ControlPane.LEFT,
+            )
+            SystemClock.sleep(200L)
+            waitForIdleSync()
+            require(first.get() > firstBefore && second.get() > secondBefore) {
+                "Saved HUD pane did not reflow all live adaptive listeners"
+            }
+            val measured = DevelopUgandaResponsiveDeviceLayout.state(activity)
+            val diagnostic = DevelopUgandaResponsiveDeviceLayout.diagnosticSummary(activity)
+            require(diagnostic.contains("${measured.widthDp}×${measured.heightDp}DP"))
+            require(diagnostic.contains("HUD LEFT"))
+        } finally {
+            one.close()
+            two.close()
+            DevelopUgandaResponsiveDeviceLayout.saveControlPane(
+                activity,
+                DevelopUgandaResponsiveDeviceLayout.ControlPane.AUTO,
+            )
+            runOnMainSync { activity.finish() }
+            waitForIdleSync()
+        }
+    }
+
+    private fun foldHudPaneChoiceControlsGeometry() {
+        val activity = startActivitySync(
+            Intent(app, DevelopUgandaGeneralHubActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        val root = FrameLayout(activity)
+        val deck = LinearLayout(activity)
+        root.addView(
+            deck,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        root.layout(0, 0, 1768, 2208)
+        val state = DevelopUgandaResponsiveDeviceLayout.WindowState(
+            bounds = Rect(0, 0, 1768, 2208),
+            widthDp = 673,
+            heightDp = 841,
+            widthClass = DevelopUgandaResponsiveDeviceLayout.WidthClass.MEDIUM,
+            heightClass = DevelopUgandaResponsiveDeviceLayout.HeightClass.MEDIUM,
+            resolved = DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE,
+            foldBounds = Rect(878, 0, 890, 2208),
+            foldAxis = DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL,
+            posture = DevelopUgandaResponsiveDeviceLayout.Posture.BOOK,
+            isSeparating = true,
+            isOccluding = true,
+        )
+        try {
+            DevelopUgandaResponsiveDeviceLayout.saveControlPane(
+                activity,
+                DevelopUgandaResponsiveDeviceLayout.ControlPane.LEFT,
+            )
+            runOnMainSync {
+                DevelopUgandaResponsiveDeviceLayout.applyDeckGeometry(activity, root, deck, state)
+            }
+            var params = deck.layoutParams as FrameLayout.LayoutParams
+            require(
+                params.gravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK == Gravity.START,
+            ) { "LEFT Fold HUD choice did not place the deck in the left pane" }
+
+            DevelopUgandaResponsiveDeviceLayout.saveControlPane(
+                activity,
+                DevelopUgandaResponsiveDeviceLayout.ControlPane.RIGHT,
+            )
+            runOnMainSync {
+                DevelopUgandaResponsiveDeviceLayout.applyDeckGeometry(activity, root, deck, state)
+            }
+            params = deck.layoutParams as FrameLayout.LayoutParams
+            require(
+                params.gravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK == Gravity.END,
+            ) { "RIGHT Fold HUD choice did not place the deck in the right pane" }
+        } finally {
+            DevelopUgandaResponsiveDeviceLayout.saveControlPane(
+                activity,
+                DevelopUgandaResponsiveDeviceLayout.ControlPane.AUTO,
+            )
+            runOnMainSync { activity.finish() }
+            waitForIdleSync()
+        }
+    }
+
     private fun findTagged(view: View, tag: String): List<View> {
         val found = mutableListOf<View>()
         if (view.tag == tag) found += view
@@ -421,6 +865,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     companion object {
+        private const val TEST_TIMEOUT_SECONDS = 90L
         private const val STATUS_START = 1
         private const val STATUS_OK = 0
         private const val STATUS_FAILURE = -2

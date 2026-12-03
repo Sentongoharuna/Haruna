@@ -90,6 +90,10 @@ for anchor in (
     "DevelopUgandaCameraModeRoutes.launch(activity, destination)",
 ):
     need(navigator.count(anchor) == 1, f"release handoff changed: {anchor}")
+need("setBackgroundColor(DevelopUgandaFivemods8Theme.transparent)" in navigator,
+     "bottom camera navigator regained a filled background")
+need("surfaceScrim(240)" not in navigator and "surfaceRaised" not in navigator,
+     "bottom camera icons regained blue backing plates")
 
 profiles = read("DevelopUgandaModeProfiles.kt")
 need(
@@ -146,6 +150,164 @@ need("DevelopUgandaBroadcastCameraChrome.attach(" in read("DevelopUgandaLiveActi
 for duplicate in ("statusStrip", 'field("MODE"', 'field("FORMAT"', 'field("CODEC"',
                   'field("TC"', 'field("BAT"', 'field("FREE"', 'field("AUDIO"'):
     need(duplicate not in chrome, f"legacy duplicate camera readout returned: {duplicate}")
+for anchor in (
+    'tag = "gi3_quick_rail"',
+    'listOf(cleanButton, markButton, lockButton, moreButton)',
+    'private fun showMoreControls()',
+    '"FRAMING GUIDES',
+    '"CONTROL SIDE',
+    '"NIGHT CHROME',
+    '"SCREEN DIM',
+):
+    need(anchor in chrome, f"minimal camera quick-control contract missing: {anchor}")
+
+# 286.30 adaptive workspace: use the current app window and the real physical
+# FoldingFeature when available. Window-size classes remain the honest fallback
+# for tablets/resizable windows. This layer stays isolated from capture.
+responsive = read("DevelopUgandaResponsiveDeviceLayout.kt")
+for anchor in (
+    "enum class Preference",
+    "enum class ControlPane",
+    "AUTO",
+    "ORDINARY_PHONE",
+    "FOLDABLE",
+    "enum class WidthClass",
+    "enum class HeightClass",
+    "enum class FoldAxis",
+    "enum class Posture",
+    "MEDIUM_WIDTH_DP = 600",
+    "EXPANDED_WIDTH_DP = 840",
+    "MEDIUM_HEIGHT_DP = 480",
+    "EXPANDED_HEIGHT_DP = 900",
+    "WindowMetricsCalculator.getOrCreate()",
+    "WindowInfoTracker.getOrCreate(activity)",
+    ".windowLayoutInfo(activity)",
+    "FoldingFeature.State.HALF_OPENED",
+    "feature.isSeparating",
+    "FoldingFeature.OcclusionType.FULL",
+    "Posture.BOOK",
+    "Posture.TABLETOP",
+    "physicalFoldPresent",
+    "duSharedPreferences(PREFS",
+    "private class WindowSession",
+    "val listeners = linkedMapOf",
+    "notifyObservers(activity",
+    "activeWindowCollectorCount",
+    "showControlPaneChooser",
+    "diagnosticSummary",
+    "applyDeckGeometry",
+    "applyStatusGeometry",
+    "applyBottomCardGeometry",
+    "applyDialogGeometry",
+    "capture, exposure and saved files are unchanged",
+):
+    need(anchor in responsive, f"adaptive window contract missing: {anchor}")
+for forbidden in ("CameraX", "RootEncoder", "VideoCapture", "Recorder.Builder", "setExposureCompensationIndex"):
+    # CameraX and RootEncoder may appear only before the object in its comment.
+    body = responsive[responsive.index("object DevelopUgandaResponsiveDeviceLayout") :]
+    need(forbidden not in body, f"responsive screen layout reached capture code: {forbidden}")
+
+adaptive = read("DevelopUgandaAdaptiveFormatUi.kt")
+for anchor in (
+    "DevelopUgandaResponsiveDeviceLayout.selected(activity)",
+    "DevelopUgandaResponsiveDeviceLayout.state(activity)",
+    "DevelopUgandaResponsiveDeviceLayout.observe(activity)",
+    "DevelopUgandaResponsiveDeviceLayout.applyDeckGeometry(",
+    "DevelopUgandaResponsiveDeviceLayout.applyStatusGeometry(",
+    "DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE",
+    'view<LinearLayout>("v237_camera_deck")',
+    'view<LinearLayout>("v237_live_deck")',
+):
+    need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
+
+gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+need('versionCode = 28650' in gradle and 'versionName = "286.50-general-improve-4"' in gradle,
+     "General Improvement 4 version identity changed")
+need('implementation("androidx.window:window:1.5.1")' in gradle,
+     "stable Jetpack WindowManager dependency missing")
+adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
+for anchor in (
+    "TAG_FULL_SPAN",
+    "TAG_TWO_PANE",
+    "fun attach(",
+    "fun rebalanceDynamic(",
+    "fun attachEditor(",
+    "restoreOperatorState",
+    "estimatedWeight",
+    "dynamicOrder",
+    "FoldAxis.VERTICAL",
+    "FoldAxis.HORIZONTAL",
+):
+    need(anchor in adaptive_pages, f"app-wide adaptive page contract missing: {anchor}")
+for file_name, anchor in (
+    ("DevelopUgandaGeneralHubActivity.kt", "DevelopUgandaAdaptivePageLayout.attach(this, scroll, page"),
+    ("DevelopUgandaV275ControlSurface.kt", "DevelopUgandaAdaptivePageLayout.attach(this, scroll, page"),
+    ("DevelopUgandaFivemods12FieldUi.kt", "DevelopUgandaAdaptivePageLayout.attach(this, scroll, page"),
+    ("DevelopUgandaV274MediaVault.kt", "DevelopUgandaAdaptivePageLayout.attachDynamic(this, clipList)"),
+    ("DevelopUgandaStoryPackagesActivity.kt", "DevelopUgandaAdaptivePageLayout.attachDynamic(this, host)"),
+    ("DevelopUgandaEditorActivity.kt", "DevelopUgandaAdaptivePageLayout.attachEditor(this, workspace"),
+    ("DevelopUgandaRtmpsLiveActivity.kt", "DevelopUgandaAdaptivePageLayout.attachPreviewConsole(this, body"),
+    ("DevelopUgandaDeliveryQueue.kt", "DevelopUgandaAdaptivePageLayout.recapture(content)"),
+    ("DevelopUgandaSealVerification.kt", "DevelopUgandaAdaptivePageLayout.attachDynamic(this, list)"),
+    ("DevelopUgandaV269SmartStoryDesk.kt", "DevelopUgandaAdaptivePageLayout.recapture(host)"),
+):
+    need(anchor in read(file_name), f"adaptive workspace detached from {file_name}")
+need("PHONE / FOLD / WIDE WORKSPACE" in read("DevelopUgandaV275ControlSurface.kt"),
+     "shared display selector missing from settings")
+need(read("DevelopUgandaV275ControlSurface.kt").count("FOLD HUD PANE") >= 2,
+     "shared Fold HUD pane selector missing from settings")
+need("DISPLAY • ${DevelopUgandaResponsiveDeviceLayout.summary" in read("DevelopUgandaGeneralHubActivity.kt"),
+     "shared display selector missing from hub")
+need("DevelopUgandaResponsiveDeviceLayout.showChooser(" in camera,
+     "REPORT/INTERVIEW display-layout choice missing")
+for anchor in ("OPERATING CONTROLS", "DISPLAY & OUTPUT", "DIRECTOR & METADATA"):
+    need(anchor in camera, f"Fold REPORT settings section missing: {anchor}")
+live = read("DevelopUgandaLiveActivity.kt")
+need("DevelopUgandaResponsiveDeviceLayout.showChooser(" in live,
+     "LIVE display-layout choice missing")
+need("showLiveCraftSettings" in live and "LIVE CRAFT CONTROLS" in live,
+     "Fold LIVE craft controls are not reachable through Settings")
+
+theme = read("DevelopUgandaFivemods8Theme.kt")
+for inset_anchor in (
+    "WindowInsetsCompat.Type.systemBars()",
+    "WindowInsetsCompat.Type.displayCutout()",
+    "WindowInsetsCompat.Type.ime()",
+    "maxOf(safe.bottom, ime.bottom)",
+):
+    need(inset_anchor in theme, f"system/IME inset safety missing: {inset_anchor}")
+
+manifest_path = ROOT / "app/src/main/AndroidManifest.xml"
+need(manifest_path.is_file(), "Android manifest missing")
+manifest = manifest_path.read_text(encoding="utf-8")
+need('android:resizeableActivity="true"' in manifest,
+     "application is not resizable on folding displays")
+for activity_name in (
+    "DevelopUgandaAllProCameraActivity",
+    "DevelopUgandaLiveActivity",
+    "DevelopUgandaTikTokCameraActivity",
+    "DevelopUgandaStatusCameraActivity",
+    "DevelopUgandaInterviewCameraActivity",
+    "DevelopUgandaGeneralHubActivity",
+    "DevelopUgandaEditorActivity",
+    "DevelopUgandaStoryPackagesActivity",
+    "DevelopUgandaV274MediaVaultActivity",
+    "DevelopUgandaV275CameraSettingsActivity",
+    "DevelopUgandaV275WorkflowSettingsActivity",
+    "DevelopUgandaV276RecoveryCenterActivity",
+    "DevelopUgandaFivemods12FieldConsoleActivity",
+):
+    activity_match = re.search(
+        rf'<activity\s+android:name="\.{activity_name}".*?/>',
+        manifest,
+        re.DOTALL,
+    )
+    need(activity_match is not None, f"five-mode activity missing: {activity_name}")
+    activity_block = activity_match.group(0)
+    need('android:screenOrientation="unspecified"' in activity_block,
+         f"{activity_name} cannot follow fold orientation")
+    need('android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"' in activity_block,
+         f"{activity_name} restarts instead of relaying out on fold/unfold")
 
 motion = read("DevelopUgandaV273MotionShotControl.kt")
 need("color = DevelopUgandaFivemods8Theme.outline" in motion,
@@ -243,7 +405,7 @@ for anchor in (
     "UNKNOWN\" !in upper",
     "DevelopUgandaMotionLevel.OFF",
     "isImmersiveCamera(activity)",
-    "WindowInsetsCompat.Type.statusBars()",
+    "WindowInsetsCompat.Type.systemBars()",
 ):
     need(anchor in theme12, f"global live-digit/readability contract missing: {anchor}")
 
@@ -355,8 +517,72 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V285 FIELD MASTER' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V286.50 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
+
+# General Improve 4 restores the two requested routes while keeping one owner
+# for guides and one primary transport control. CameraX/RootEncoder are outside
+# this presentation-only contract.
+grade_panel = read("DevelopUgandaLiveGradePanel.kt")
+field_panel = read("DevelopUgandaFieldIntelligencePanel.kt")
+operator_experience = read("DevelopUgandaOperatorExperience.kt")
+quality_pro = read("DevelopUgandaV242QualityMatchPro.kt")
+cinema_control = read("DevelopUgandaV244CinemaControl.kt")
+need('visibility = View.VISIBLE' in grade_panel[grade_panel.index('private fun buildChip()'):grade_panel.index('private fun buildCard()')] and
+     '"LUT • ${selection.strength}%' in grade_panel and
+     'DevelopUgandaFivemods8Theme.transparent' in grade_panel,
+     "compact LUT route was not restored")
+need('tag = "gi4_retired_field_safe_frame"' in field_panel and
+     'visibility = View.GONE' in field_panel[field_panel.index('tag = "gi4_retired_field_safe_frame"'):][:500],
+     "legacy format safe-frame can stack over the primary guides")
+need('tag = "gi3_ready_chip"' in operator_experience and
+     'root.findViewWithTag<View>(GRADE_CHIP_TAG)?.visibility = View.VISIBLE' in operator_experience,
+     "operator auto-hide can permanently remove the restored LUT route")
+need(quality_pro.count('root.findViewWithTag<View>(LUT_TAG)?.visibility = View.VISIBLE') == 1 and
+     quality_pro.count('root.findViewWithTag<View>(ASPECT_TAG)?.visibility = View.GONE') == 1,
+     "PRO refresh does not preserve the single LUT/format ownership rule")
+need('settingsTab = proButton("SETTINGS")' in quality_pro,
+     "explicit camera Settings route missing")
+need('tag = "v244_cinema_status_strip"' in cinema_control and
+     'strip.visibility = View.VISIBLE' not in cinema_control,
+     "duplicate cinema status strip can return")
+action_slice = camera[camera.index('actionRow = row().apply'):camera.index('bottomDeck.addView(actionRow)')]
+need(action_slice.count('actionRow.addView(') == 1 and
+     'actionRow.addView(\n            lensButton' not in action_slice and
+     'actionRow.addView(\n            torchButton' not in action_slice,
+     "Lens or Light returned beside the sole Record transport")
+for anchor in (
+    'private class ProfessionalRecordButton(',
+    'tag = "gi4_professional_record_tally"',
+    'private fun handleRecordControlTap()',
+    'recordButton.setOnClickListener',
+    'now - lastRecordControlTapMs < 700L',
+    'tag = "gi4_primary_guides"',
+    '"develop_uganda_general_improve_4"',
+    '"minimal_viewfinder_migrated"',
+    '.putBoolean("record_ready_pulse", false)',
+    '.putBoolean("frame_guides", false)',
+    '.putBoolean("movement_coach", false)',
+):
+    need(anchor in camera, f"professional camera regression gate missing: {anchor}")
+motion_control = read("DevelopUgandaV273MotionShotControl.kt")
+need('bool(activity, "horizon_assist", false)' in motion_control and
+     'bool(activity, "movement_coach", false)' in motion_control,
+     "motion/horizon lines defaulted back on")
+broadcast_chrome = read("DevelopUgandaBroadcastCameraChrome.kt")
+need('tag = "gi4_optional_broadcast_guides"' in broadcast_chrome and
+     'prefs.getBoolean("guides", false)' in broadcast_chrome,
+     "broadcast safe guides are no longer explicit/optional")
+for anchor in (
+    'tag = "gi3_motion_warning"',
+    'tag = "gi3_light_warning"',
+    'tag = "gi3_audio_warning"',
+    'tag = "gi3_thermal_warning"',
+    'if (recommendation == "EXPOSURE OK") View.GONE else View.VISIBLE',
+    'if (label == "SHAKE") View.VISIBLE else View.GONE',
+    'if (isThermalSevereOrWorse()) View.VISIBLE else View.GONE',
+):
+    need(anchor in camera, f"actionable-warning-only camera contract missing: {anchor}")
 
 # Flat instrument chrome is enforced both at runtime and in source. Solid
 # GradientDrawable rectangles are allowed; shader gradients, depth shadows,
@@ -390,9 +616,11 @@ for anchor in (
     "reactivecircus/android-emulator-runner@v2",
     "sudo udevadm trigger --name-match=kvm",
     ":app:connectedDebugAndroidTest",
-    "timeout-minutes: 90",
+    "timeout-minutes: 60",
+    "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
-    "00-DOWNLOAD-NEW-FIVEMODS-12-1-RUN4-COMPILE-FIXED-APK-",
+    "Run all 26 bounded device tests",
+    "00-DOWNLOAD-DU28650-GENERAL-IMPROVE-4-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -524,11 +752,137 @@ for anchor in (
 ):
     need(anchor in sound, f"field sound safety contract missing: {anchor}")
 
+# Parts 9–10: screen-truth overlays, measured state, and camera craft.
+parts_9_10 = read("DevelopUgandaParts9And10.kt")
+for anchor in (
+    "class DevelopUgandaResultStateView",
+    "INDETERMINATE",
+    "class DevelopUgandaArtificialHorizonView",
+    "class DevelopUgandaFilmstripView",
+    "MediaMetadataRetriever.OPTION_CLOSEST_SYNC",
+    "DevelopUgandaMeasuredBand.NORMAL",
+    "DevelopUgandaMeasuredBand.DEGRADED",
+    "DevelopUgandaMeasuredBand.CRITICAL",
+):
+    need(anchor in parts_9_10, f"Parts 9–10 shared component missing: {anchor}")
+for forbidden in ("LinearGradient", "RadialGradient", "SweepGradient", "setShadowLayer"):
+    need(forbidden not in parts_9_10, f"forbidden result/overlay styling returned: {forbidden}")
+need("completed != null && total != null && total > 0L" in parts_9_10,
+     "result ring can claim progress without a measured numerator and denominator")
+need("progress = measuredProgress?.toFloat()?.coerceIn(0f, 1f)" in parts_9_10,
+     "result ring no longer derives progress solely from supplied measurements")
+
+director = read("DevelopUgandaDirectorOverlayView.kt")
+detection_draw = selected(
+    director,
+    "        if (peopleMode && detectionBoxesEnabled) {",
+    "\n        val panelLeft =",
+    "detection overlay drawing",
+)
+for anchor in (
+    "box.measuredAreaRatio < 0.18f",
+    "box.measuredAreaRatio <= 0.30f",
+    '"ID %s • %s • CROP %.1f%%"',
+    "interpolatedRect(box, now)",
+    "detectionBoxes = emptyList()",
+    "drawDetectionLegend(canvas, w, safeTop)",
+):
+    need(anchor in detection_draw, f"detection overlay contract missing: {anchor}")
+need("drawRoundRect" not in detection_draw and "surfaceScrim" not in detection_draw,
+     "detection boxes gained a backing plate or preview scrim")
+need("style = Paint.Style.STROKE" in director,
+     "detection outline is no longer a stroke")
+need("trackingId" in director and "clearDetectionBoxes()" in director,
+     "tracked IDs or lost-subject clearing missing")
+need("DevelopUgandaFivemods8Theme.motionInterpolator(context)" in director,
+     "detection boxes no longer use the motion easing token")
+need("This view never participates in CameraX OverlayEffect" in director,
+     "detection screen-only contract is no longer explicit")
+
+for anchor in (
+    'File(projectDirectory(context, project), "reference.jpg")',
+    'put("origin", "EXTRACTED FROM TAKE")',
+    'put("source_date_utc", sourceDateUtc)',
+    'put("ghost_schema", "develop.uganda.ghost.take-reference.v1")',
+    'File(projectDirectory(context, project), "take_references")',
+    "MediaMetadataRetriever.OPTION_CLOSEST_SYNC",
+    "ghost.alpha = ghostAlpha(activity) / 100f",
+    ").coerceIn(5, 50)",
+):
+    need(anchor in sound, f"project ghost-frame contract missing: {anchor}")
+need("activate = false" in camera,
+     "completed takes can silently replace the operator-selected ghost")
+need("OverlayEffect" not in sound,
+     "ghost frame reached a CameraX/encoder overlay path")
+need('listOf("5%" to "5", "16%" to "16", "33%" to "33", "50%" to "50")' in
+     read("DevelopUgandaV242QualityMatchPro.kt"),
+     "ghost opacity no longer spans barely visible through roughly half")
+
+for anchor in (
+    "DevelopUgandaV276RecordingSafety.estimatedRecordMinutes(",
+    "DevelopUgandaArtificialHorizonView",
+    "VECTORSCOPE NOT BUILT • USE THE EXISTING V255 WAVEFORM",
+    "frame progress unavailable • CLEAN already saved",
+):
+    need(anchor in camera, f"camera craft contract missing: {anchor}")
+need("PHONE NOT LEVEL" not in camera,
+     "the replaced text-only tilt warning returned")
+need(re.search(r'"NIGHT"\s*->\s*Color\.TRANSPARENT', camera) is not None,
+     "night mode can tint the camera preview")
+need(re.search(r'"LOW LIGHT"\s*->\s*DevelopUgandaFivemods8Theme\.record', camera) is not None,
+     "night chrome no longer shifts to the record/deep-red token")
+
+monitor = read("DevelopUgandaV255ProMonitorView.kt")
+for forbidden in ("drawVectorscope", "vectorScope", "vectorscopeEnabled"):
+    need(forbidden not in monitor, f"Part 10F vectorscope drawing path returned: {forbidden}")
+
+editor = read("DevelopUgandaEditorActivity.kt")
+for anchor in (
+    "DevelopUgandaFilmstripView",
+    "DevelopUgandaTakeMarks.forClip",
+    "DevelopUgandaTranscriptArchive.confirmedForMedia",
+    "frame progress unavailable • CLEAN sources remain untouched",
+):
+    need(anchor in editor, f"filmstrip/BRAND result contract missing: {anchor}")
+
+for anchor in (
+    "setBarHistory",
+    "barHistory",
+    "GAPS ARE UNMEASURED",
+):
+    need(anchor in readout, f"reusable measured bar history missing: {anchor}")
+for anchor in (
+    "report.smoothedBitrate",
+    "uplinkThirtySeconds",
+    '"STEP ${previous.label}→${next.label}"',
+    "30_000L",
+    "capacity = 43_200",
+    "minimumSampleIntervalMs = 1_000L",
+):
+    need(anchor in rtmps, f"LIVE uplink history contract missing: {anchor}")
+
+result_consumers = {
+    "delivery queue": delivery,
+    "seal verification": seal,
+    "caption confirmation": read("DevelopUgandaReviewedCaptions.kt"),
+    "recovery": read("DevelopUgandaV276RecordingSafety.kt"),
+    "BRAND editor": editor,
+}
+for label, source in result_consumers.items():
+    need("DevelopUgandaResultStateView" in source,
+         f"shared result component missing from {label}")
+need("every byte verified" in delivery and "the connection dropped" in delivery,
+     "delivery result copy is no longer specific")
+
 instrumentation = ROOT / "app/src/androidTest/java/com/sentongoharuna/pulse/DevelopUgandaFiveModeInstrumentation.kt"
 need(instrumentation.is_file(), "five-mode device gate missing")
 instrumentation_text = instrumentation.read_text(encoding="utf-8")
 need('putString("audio", "ON")' in instrumentation_text,
      "wrong-typed LIVE audio regression fixture missing")
+need("override fun onCreate(arguments: Bundle?)" in instrumentation_text and
+     "super.onCreate(arguments)" in instrumentation_text and
+     "start()" in instrumentation_text,
+     "device gate runner does not start its Instrumentation lifecycle")
 for anchor in (
     "modeProfilesAreExactlyFiveInNavigatorOrder",
     "modeDestinationsResolveAndLaunch",
@@ -538,18 +892,34 @@ for anchor in (
     "fivemods12IdentitySetsAreFixedAndDistinct",
     "fivemods12FilenamePrefixesAreStable",
     "fivemods12PreflightAlwaysReportsEightHonestItems",
+    "parts9And10SettingsStayModeScoped",
+    "ghostReferencesStayProjectScoped",
+    "measuredBandsUseOnlyInstrumentTokens",
     "wrongTypedLivePreferenceMigratesAndLiveOpens",
     "measuredStorageIsPositive",
     "moderateThermalAndUnknownStorageAllowRecording",
     "measuredCriticalPreflightRefuses",
     "warningThresholdRequiresRecordedOverride",
     "cameraStatusHasOneOwnerAtLargestFontScale",
+    "foldableAndPhoneLayoutsAreSelectableAndHonest",
+    "adaptiveWindowClassesAndSharedDisplayControl",
+    "sharedAdaptiveObserverAndHudPaneAreLive",
+    "foldHudPaneChoiceControlsGeometry",
+    "generalImprove3CameraSurfaceStaysMinimal",
+    "generalImprove4RecordControlsAndGuidesStayProfessional",
+    "TEST_TIMEOUT_SECONDS = 90L",
+    "future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)",
+    'wm size 1768x2208',
+    "DevelopUgandaAdaptivePageLayout.TAG_TWO_PANE",
+    '"v237_live_deck"',
+    '"v237_camera_deck"',
 ):
     need(anchor in instrumentation_text, f"device test missing: {anchor}")
 
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
+    "release": "286.50-general-improve-4",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),
@@ -560,8 +930,23 @@ report = {
     "rtmps_key_storage": "ANDROID_KEYSTORE_AES_GCM",
     "delivery_arrival_proof": "SHA-256",
     "device_gate": instrumentation.name,
+    "device_test_count": 26,
     "fivemods12_preflight_checks": 8,
     "fivemods12_preview_restart_limit": 2,
+    "parts_9_detection_overlay": "SCREEN_ONLY_MEASURED",
+    "parts_9_result_progress": "MEASURED_OR_EXPLICITLY_INDETERMINATE",
+    "parts_10_ghost_scope": "PROJECT",
+    "parts_10_encoder_overlays": 0,
+    "parts_10_uplink_window_ms": 30000,
+    "responsive_camera_layouts": ["AUTO", "ORDINARY_PHONE", "FOLDABLE"],
+    "fold_auto_minimum_dp": {"width": 600, "height": 480},
+    "adaptive_width_classes_dp": [600, 840, 1200, 1600],
+    "fold_postures": ["FLAT", "BOOK", "TABLETOP"],
+    "fold_hud_panes": ["AUTO", "LEFT", "RIGHT"],
+    "window_observer_model": "ONE_COLLECTOR_PER_ACTIVITY_WITH_FAN_OUT",
+    "adaptive_state_preservation": ["SCROLL", "FOCUS"],
+    "ordinary_page_insets": ["SYSTEM_BARS", "DISPLAY_CUTOUT", "IME"],
+    "adaptive_workspaces": ["HUB", "CAMERAS", "RTMPS", "SETTINGS", "RECOVERY", "VAULT", "STORIES", "EDITOR", "DELIVERY", "SEALS", "DIALOGS"],
     "printf_locale_audit": "PASS",
 }
 (EVIDENCE / "source-contracts.json").write_text(

@@ -101,6 +101,15 @@ object DevelopUgandaV273MotionShotControl {
             isClickable = false
             isFocusable = false
             contentDescription = "V273 screen-only horizon and motion guide"
+            visibility =
+                if (
+                    bool(activity, "horizon_assist", false) ||
+                    bool(activity, "movement_coach", false)
+                ) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
         }
         root.addView(guide, minOf(3, root.childCount), FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -109,7 +118,18 @@ object DevelopUgandaV273MotionShotControl {
     }
 
     fun refresh(activity: DevelopUgandaCameraActivity, root: FrameLayout) {
-        root.findViewWithTag<MotionGuideView>(GUIDE_TAG)?.invalidate()
+        root.findViewWithTag<MotionGuideView>(GUIDE_TAG)?.let { guide ->
+            guide.visibility =
+                if (
+                    bool(activity, "horizon_assist", false) ||
+                    bool(activity, "movement_coach", false)
+                ) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
+            guide.invalidate()
+        }
     }
 
     fun hubSummary(context: Context): String {
@@ -142,8 +162,8 @@ object DevelopUgandaV273MotionShotControl {
         override fun onDetachedFromWindow() { handler.removeCallbacks(tick); super.onDetachedFromWindow() }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val horizon = bool(activity,"horizon_assist",true)
-            val coach = bool(activity,"movement_coach",true)
+            val horizon = bool(activity,"horizon_assist",false)
+            val coach = bool(activity,"movement_coach",false)
             if (!horizon && !coach) return
             val roll = activity.v273RollDeg() ?: return
             val shake = activity.v273MotionScore()

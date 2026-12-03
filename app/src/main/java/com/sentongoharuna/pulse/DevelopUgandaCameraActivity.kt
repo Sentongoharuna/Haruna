@@ -10,6 +10,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -246,7 +248,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var interviewHudView: DevelopUgandaInterviewHudView? = null
     private lateinit var v255MonitorView: DevelopUgandaV255ProMonitorView
     private lateinit var focusReticleView: TextView
-    private lateinit var horizonGuardView: TextView
+    private lateinit var horizonGuardView: DevelopUgandaArtificialHorizonView
     private lateinit var motionGuardView: TextView
     private lateinit var lightAdvisorView: TextView
     private lateinit var audioGuardView: TextView
@@ -277,6 +279,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private lateinit var resetButton: Button
     private lateinit var settingsSummaryView: TextView
     private lateinit var reportRecordState: ReportRecordStateView
+    private lateinit var brandResultView: DevelopUgandaResultStateView
+    private var brandResultGeneration = 0L
+    private var capacityLastMeasuredAtMs = 0L
+    private var capacityMinutesMeasured: Int? = null
 
     private lateinit var bottomDeck: LinearLayout
     private lateinit var modeRow: LinearLayout
@@ -358,7 +364,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private var halfPreviewMode = false
     private var detailedSettingsVisible = false
-    private var previewGuidesEnabled = true
+    // General Improve 4: pro-camera overlays start clean. Framing guides remain
+    // available as an explicit operator choice; they are never forced on by a
+    // shooting preset.
+    private var previewGuidesEnabled = false
     private var autoHideOperatorUi = true
     private var operatorLocked = false
     private var integrityEnabled = true
@@ -421,7 +430,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var v257ClipSafeFeedbackOn = true
     private var v257HomeMotionOn = true
     private var v257HomeMotionStyleState = "SUBTLE"
-    private var v257ReadyPulseOn = true
+    private var v257ReadyPulseOn = false
     private var v257ReadyPulsePhase = false
     private var v257LastWatchdogNotice = ""
 
@@ -433,9 +442,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var v259ConfidenceMeterOn = true
     private var v259ConfidenceProfileState = "NORMAL"
     private var v259SceneSuggestionsOn = true
-    private var v259HorizonAssistOn = true
+    private var v259HorizonAssistOn = false
     private var v259StabilityAssistOn = true
     private var v259TakeFlagsOn = true
+
+    // A physical record control must not double-trigger while CameraX is
+    // moving between READY, STARTING, RECORDING and FINALISING.
+    private var lastRecordControlTapMs = 0L
 
     // V260 PROJECT CONTROL + FAILSAFE
     // Project/slate state is metadata + file organization only. It does not alter recorded pixels.
@@ -459,7 +472,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var v261VectorscopeOn = false
     private var v261SkinToneReferenceOn = true
     private var v261HighlightShadowAssistOn = true
-    private var v261FrameGuidesOn = true
+    private var v261FrameGuidesOn = false
     private var v261FrameGuideAspectState = "2.39:1"
     private var v261DirectorHudModeState = "STANDARD"
     private var v261AnamorphicRatioState = "OFF"
@@ -917,6 +930,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun currentCameraPage(): DevelopUgandaCameraPage =
         additiveModeProfile()?.page ?: DevelopUgandaCameraPage.MAIN
 
+    internal fun part10CameraPage(): DevelopUgandaCameraPage = currentCameraPage()
+
     private fun isAdditiveCameraPage(): Boolean =
         additiveModeProfile() != null
 
@@ -1137,7 +1152,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         loadV256ControlPreferences()
         loadV257RecordCorePreferences()
         loadV259SmartShootPreferences()
+        applyGeneralImprove4ViewfinderDefaults()
         loadV260ProjectControlPreferences()
+        DevelopUgandaV272FieldSoundContinuity.setActiveProject(
+            this,
+            v260ProjectNameState,
+            currentCameraPage(),
+        )
         loadV261DirectorMonitorPreferences()
         loadV262RemoteDirectorPreferences()
         loadV263MultiCamPreferences()
@@ -2846,6 +2867,23 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     }
                 )
 
+                setDetectionBoxesEnabled(
+                    isInterviewCamera() && DevelopUgandaParts9And10Settings.enabled(
+                        this@DevelopUgandaCameraActivity,
+                        currentCameraPage(),
+                        DevelopUgandaParts9And10Settings.DETECTION_BOXES,
+                        true,
+                    ),
+                )
+                setDetectionLegendEnabled(
+                    isInterviewCamera() && DevelopUgandaParts9And10Settings.enabled(
+                        this@DevelopUgandaCameraActivity,
+                        currentCameraPage(),
+                        DevelopUgandaParts9And10Settings.DETECTION_LEGEND,
+                        false,
+                    ),
+                )
+
                 setPrimaryFaceListener { x, y, area ->
                     v277PrimaryFaceX = x
                     v277PrimaryFaceY = y
@@ -2866,6 +2904,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     isFocusable = true
                     setOnTouchListener { view, event ->
                         if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            if (dismissDetectionLegendIfHit(event.x, event.y)) {
+                                DevelopUgandaParts9And10Settings.setEnabled(
+                                    this@DevelopUgandaCameraActivity,
+                                    currentCameraPage(),
+                                    DevelopUgandaParts9And10Settings.DETECTION_LEGEND,
+                                    false,
+                                )
+                                toast("Detection band legend hidden")
+                                return@setOnTouchListener true
+                            }
                             val normalizedX =
                                 (event.x / view.width.toFloat()).coerceIn(0f, 1f)
                             val normalizedY =
@@ -2959,39 +3007,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         )
 
         horizonGuardView =
-            TextView(this).apply {
-                text =
-                    "━━━━━━━━  LEVEL --  ━━━━━━━━"
-
-                textSize =
-                    8.6f
-
-                gravity =
-                    Gravity.CENTER
-
-                typeface =
-                    Typeface.MONOSPACE
-
-                setTextColor(
-                    DevelopUgandaFivemods8Theme.contentDim
-                )
-
-
+            DevelopUgandaArtificialHorizonView(this).apply {
+                tag = "gi4_artificial_horizon"
+                isClickable = false
+                isFocusable = false
                 visibility =
-                    View.VISIBLE
+                    View.GONE
             }
 
         root.addView(
             horizonGuardView,
             FrameLayout.LayoutParams(
-                dp(270),
-                dp(34),
+                dp(300),
+                dp(64),
                 Gravity.CENTER
             )
         )
 
         motionGuardView =
             TextView(this).apply {
+                tag = "gi3_motion_warning"
                 text =
                     "STEADYSHOT • --"
 
@@ -3051,6 +3086,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         lightAdvisorView =
             TextView(this).apply {
+                tag = "gi3_light_warning"
                 text =
                     "LIGHT • SENSOR --"
 
@@ -3110,6 +3146,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         audioGuardView =
             TextView(this).apply {
+                tag = "gi3_audio_warning"
                 text =
                     "AUDIO • MIC READY"
 
@@ -3169,6 +3206,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         thermalGuardView =
             TextView(this).apply {
+                tag = "gi3_thermal_warning"
                 text =
                     "THERMAL • NORMAL"
 
@@ -3489,7 +3527,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         applyAdaptiveReportPreviewTypography()
 
-        guidesView = GuidesView(this)
+        guidesView = GuidesView(this).apply {
+            tag = "gi4_primary_guides"
+            visibility = if (previewGuidesEnabled) View.VISIBLE else View.GONE
+            contentDescription = "Optional screen-only framing guides"
+        }
 
         root.addView(
             guidesView,
@@ -4065,59 +4107,58 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         lensButton = deckButton(
             "LENS ▾\n${currentLensDeckLabel()}",
             DevelopUgandaFivemods8Theme.accent
-        )
+        ).apply { tag = "gi4_detached_lens_control" }
         torchButton = deckButton(
             "LIGHT ▾\nOFF",
             DevelopUgandaFivemods8Theme.content
-        )
+        ).apply { tag = "gi4_detached_light_control" }
         recordButton = makeRecordButton()
 
         reportRecordState =
             ReportRecordStateView(this)
 
         val reportRecordArea =
-            FrameLayout(this)
+            FrameLayout(this).apply {
+                tag = "gi4_record_control_area"
+            }
 
         reportRecordArea.addView(
             reportRecordState,
             FrameLayout.LayoutParams(
-                dp(150),
-                dp(62),
-                Gravity.CENTER
+                dp(94),
+                dp(94),
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
             )
         )
 
         reportRecordArea.addView(
             recordButton,
             FrameLayout.LayoutParams(
-                dp(132),
-                dp(50),
-                Gravity.CENTER
-            )
+                dp(72),
+                dp(72),
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply { topMargin = dp(4) }
         )
 
-        actionRow.addView(
-            lensButton,
-            wrap(82, 46)
-        )
-        actionRow.addView(
-            space(dp(8)),
-            wrap(8, 1)
-        )
+        // Lens and light remain implemented and reachable from settings. They
+        // are deliberately not attached beside REC: the record tally is the
+        // sole primary transport control.
         actionRow.addView(
             reportRecordArea,
-            wrap(150, 62)
-        )
-        actionRow.addView(
-            space(dp(8)),
-            wrap(8, 1)
-        )
-        actionRow.addView(
-            torchButton,
-            wrap(82, 46)
+            wrap(94, 94)
         )
 
         bottomDeck.addView(actionRow)
+
+        brandResultView = DevelopUgandaResultStateView(this).apply {
+            visibility = View.GONE
+            isClickable = false
+            isFocusable = false
+        }
+        bottomDeck.addView(
+            brandResultView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
 
         // FIVEMODS 9 moves Interview settings out of the bottom deck.
 
@@ -4315,6 +4356,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         recordButton.setOnTouchListener(
             DeckTouchListener(ACTION_RECORD)
         )
+        recordButton.setOnClickListener {
+            handleRecordControlTap()
+        }
 
         zoomSeek.setOnSeekBarChangeListener(
             simpleSeek {
@@ -4733,18 +4777,128 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 )
                 append("\n\nROLE\n")
                 append("FIELD REPORT settings remain independent from LIVE STUDIO settings.")
+                append("\n\nDISPLAY LAYOUT\n")
+                append(DevelopUgandaResponsiveDeviceLayout.summary(this@DevelopUgandaCameraActivity))
             }
 
         val dialog = AlertDialog.Builder(this)
             .setTitle("FIELD REPORT SETTINGS")
             .setMessage(message)
             .setPositiveButton("OK", null)
-        if (isInterviewCamera()) {
-            dialog.setNeutralButton("INTERVIEW SETTINGS") { _, _ ->
-                f9ShowInterviewSettingsSheet()
+            .setNegativeButton("MORE SETTINGS") { _, _ ->
+                showReportSettingsSections()
             }
-        }
-        dialog.show()
+            .create()
+        DevelopUgandaDialogStyler.show(dialog, currentCameraPage())
+    }
+
+    private fun showReportSettingsSections() {
+        val choices = mutableListOf(
+            "DISPLAY LAYOUT • ${DevelopUgandaResponsiveDeviceLayout.summary(this)}",
+            "OPERATING CONTROLS",
+            "DISPLAY & OUTPUT",
+            "DIRECTOR & METADATA",
+            "SCREEN AIDS • MODE-SCOPED",
+        )
+        if (isInterviewCamera()) choices += "INTERVIEW CONTROLS"
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("CAMERA SETTINGS")
+            .setItems(choices.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> DevelopUgandaResponsiveDeviceLayout.showChooser(
+                        this,
+                        currentCameraPage(),
+                    ) { root.requestLayout() }
+                    1 -> showReportControlMenu(
+                        "OPERATING CONTROLS",
+                        listOf(
+                            "AUTO UI" to { showReportAutoUiDropdown(settingsButton) },
+                            "OPERATOR LOCK" to { showReportLockDropdown(settingsButton) },
+                            "CLEAN MODE" to { showReportCleanDropdown(settingsButton) },
+                            "SHOT ASSIST" to { cycleShotAssist() },
+                        ),
+                    )
+                    2 -> showReportControlMenu(
+                        "DISPLAY & OUTPUT",
+                        listOf(
+                            "SHA-256 VERIFICATION" to { showReportIntegrityDropdown(settingsButton) },
+                            "CAMERA CAPABILITIES" to { openV227CameraHealth() },
+                            "HUD SIZE" to { showReportHudSizeDropdown(settingsButton) },
+                            "HUD CONTRAST" to { showReportHudContrastDropdown(settingsButton) },
+                            "HUD BACKING" to { showReportHudBackingDropdown(settingsButton) },
+                            "REPORT PRESET" to { showReportPresetDropdown(settingsButton) },
+                        ),
+                    )
+                    3 -> showReportControlMenu(
+                        "DIRECTOR & METADATA",
+                        listOf(
+                            "AUTO DIRECTOR" to { toggleAutoDirector() },
+                            "DIRECTOR GUIDANCE" to { toggleDirectorGuidance() },
+                            "MATCH LAST SHOT" to { matchLastShotContinuity() },
+                            "CAMERA HEALTH" to { openV227CameraHealth() },
+                            "BRAND TAGS" to { openV228BrandMetadataStudio() },
+                        ),
+                    )
+                    4 -> showParts9And10OverlaySettings()
+                    5 -> f9ShowInterviewSettingsSheet()
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .create()
+        DevelopUgandaDialogStyler.show(dialog, currentCameraPage())
+    }
+
+    private fun showReportControlMenu(
+        title: String,
+        actions: List<Pair<String, () -> Unit>>,
+    ) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+                actions[which].second.invoke()
+            }
+            .setNegativeButton("BACK") { _, _ -> showReportSettingsSections() }
+            .create()
+        DevelopUgandaDialogStyler.show(dialog, currentCameraPage())
+    }
+
+    private fun showParts9And10OverlaySettings() {
+        val page = currentCameraPage()
+        val features = listOf(
+            Triple("Detection boxes${if (isInterviewCamera()) "" else " • Interview only"}", DevelopUgandaParts9And10Settings.DETECTION_BOXES, true),
+            Triple("Detection band legend", DevelopUgandaParts9And10Settings.DETECTION_LEGEND, false),
+            Triple("Ghost frame", DevelopUgandaParts9And10Settings.GHOST_FRAME, false),
+            Triple("Record capacity ring", DevelopUgandaParts9And10Settings.CAPACITY_RING, true),
+            Triple("Artificial horizon", DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON, false),
+        )
+        val checked = features.map { (_, key, default) ->
+            DevelopUgandaParts9And10Settings.enabled(this, page, key, default)
+        }.toBooleanArray()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("${page.name} • SCREEN AIDS")
+            .setMessage("Each setting belongs to this camera mode. Every aid is screen-only; CLEAN and BRAND pixels are unchanged.")
+            .setMultiChoiceItems(features.map { it.first }.toTypedArray(), checked) { _, which, value ->
+                val feature = features[which].second
+                DevelopUgandaParts9And10Settings.setEnabled(this, page, feature, value)
+                checked[which] = value
+                when (feature) {
+                    DevelopUgandaParts9And10Settings.DETECTION_BOXES ->
+                        if (::directorOverlayView.isInitialized) directorOverlayView.setDetectionBoxesEnabled(isInterviewCamera() && value)
+                    DevelopUgandaParts9And10Settings.DETECTION_LEGEND ->
+                        if (::directorOverlayView.isInitialized) directorOverlayView.setDetectionLegendEnabled(isInterviewCamera() && value)
+                    DevelopUgandaParts9And10Settings.GHOST_FRAME ->
+                        if (::root.isInitialized) DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
+                    DevelopUgandaParts9And10Settings.CAPACITY_RING -> {
+                        capacityLastMeasuredAtMs = 0L
+                        updateRecordCapacityRing()
+                    }
+                    DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON -> updateHorizonGuard()
+                }
+            }
+            .setPositiveButton("DONE", null)
+            .create()
+        DevelopUgandaDialogStyler.show(dialog, page)
     }
 
     private fun togglePreviewGuides() {
@@ -4755,7 +4909,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             if (previewGuidesEnabled) {
                 View.VISIBLE
             } else {
-                View.INVISIBLE
+                View.GONE
             }
 
         guidesButton.text =
@@ -7640,11 +7794,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
             return DevelopUgandaV271LiveCoach.CoachSnapshot("MOTION_FAST", "$label • MOTION ${cameraShakeScore.roundToInt()}")
         }
-        phoneRollDeg?.let { roll ->
-            if (v273Setting("horizon_assist", true) && kotlin.math.abs(roll) > 3.0f) {
-                return DevelopUgandaV271LiveCoach.CoachSnapshot("LEVEL", String.format(Locale.US, "PHONE NOT LEVEL • %+.1f°", roll))
-            }
-        }
         if (recording == null && v272Setting("continuity_engine", true) && DevelopUgandaV272FieldSoundContinuity.hasReference(this)) {
             val continuity = v272ContinuityStatus()
             val match = Regex("CONTINUITY (\\d+)%").find(continuity)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 100
@@ -7746,7 +7895,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun v272GhostStrength(): Int = DevelopUgandaV272FieldSoundContinuity.ghostAlpha(this)
 
     internal fun v272SetGhostStrength(value: String): String {
-        val number = value.filter { it.isDigit() }.toIntOrNull() ?: 18
+        val number = value.filter { it.isDigit() }.toIntOrNull() ?: 16
         val message = DevelopUgandaV272FieldSoundContinuity.setGhostAlpha(this, number)
         DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
         toast(message)
@@ -7765,11 +7914,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return message
     }
 
-    private fun v272SaveContinuityReference(captureFrame: Boolean) {
+    private fun v272ContinuityState(): JSONObject {
         val cam = camera
         val zoom = cam?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
         val exposure = cam?.cameraInfo?.exposureState?.exposureCompensationIndex ?: sceneExposureTarget
-        val json = JSONObject()
+        return JSONObject()
             .put("scene", sceneIndex)
             .put("look", lookIndex)
             .put("quality", qualityIndex)
@@ -7781,6 +7930,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .put("camera_id", selectedCameraDeviceId ?: "")
             .put("front", useFront)
             .put("saved_utc", Instant.now().toString())
+    }
+
+    private fun v272SaveContinuityReference(captureFrame: Boolean) {
+        val json = v272ContinuityState()
+            .put("source_take", "LIVE PREVIEW")
+            .put("source_date_utc", Instant.now().toString())
+            .put("origin", "LIVE PREVIEW")
         DevelopUgandaV272FieldSoundContinuity.saveState(this, json)
         if (captureFrame && ::previewView.isInitialized) {
             DevelopUgandaV272FieldSoundContinuity.saveReferenceBitmap(this, previewView.bitmap)
@@ -7798,6 +7954,23 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         toast(message)
         return message
+    }
+
+    private fun v272SaveReferenceFromTake(uri: Uri, takeId: String, sourceDateUtc: String) {
+        if (!v272Setting("continuity_engine", true) || uri == Uri.EMPTY) return
+        DevelopUgandaV272FieldSoundContinuity.saveReferenceFromTakeAsync(
+            context = this,
+            takeUri = uri,
+            takeId = takeId,
+            project = v260ProjectName(),
+            sourceDateUtc = sourceDateUtc,
+            state = v272ContinuityState(),
+            activate = false,
+        ) { saved ->
+            if (saved && ::root.isInitialized) {
+                DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
+            }
+        }
     }
 
     internal fun v272ContinuityStatus(): String {
@@ -9216,6 +9389,74 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             )
     }
 
+    /**
+     * One-time migration for phones that previously saved every viewfinder aid
+     * as ON. It removes the stacked grids on upgrade while preserving every
+     * control: the operator can explicitly re-enable the one guide system from
+     * Settings after this migration.
+     */
+    private fun applyGeneralImprove4ViewfinderDefaults() {
+        val migration =
+            duSharedPreferences(
+                "develop_uganda_general_improve_4",
+                Context.MODE_PRIVATE
+            )
+
+        if (migration.getBoolean("minimal_viewfinder_migrated", false)) {
+            return
+        }
+
+        previewGuidesEnabled = false
+        saveReportCameraPreferences()
+
+        v257ReadyPulseOn = false
+        v257Prefs()
+            .edit()
+            .putBoolean("record_ready_pulse", false)
+            .apply()
+
+        v259HorizonAssistOn = false
+        v259Prefs()
+            .edit()
+            .putBoolean("horizon_assist", false)
+            .apply()
+
+        v261Prefs()
+            .edit()
+            .putBoolean("frame_guides", false)
+            .apply()
+
+        duSharedPreferences(
+            DevelopUgandaV273MotionShotControl.PREFS,
+            Context.MODE_PRIVATE
+        )
+            .edit()
+            .putBoolean("horizon_assist", false)
+            .putBoolean("movement_coach", false)
+            .apply()
+
+        DevelopUgandaCameraPage.values().forEach { page ->
+            DevelopUgandaParts9And10Settings.setEnabled(
+                this,
+                page,
+                DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON,
+                false
+            )
+            duSharedPreferences(
+                "develop_uganda_broadcast_camera_chrome_${page.name.lowercase(Locale.US)}",
+                Context.MODE_PRIVATE
+            )
+                .edit()
+                .putBoolean("guides", false)
+                .apply()
+        }
+
+        migration
+            .edit()
+            .putBoolean("minimal_viewfinder_migrated", true)
+            .apply()
+    }
+
     private fun saveReportCameraPreferences() {
         duSharedPreferences(
             reportCameraPrefsName(),
@@ -9807,11 +10048,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
 
-        audioGuardView.visibility =
-            View.VISIBLE
-
         val label =
             audioGuardLabel()
+
+        val actionable =
+            recording != null &&
+                label in setOf("LOW", "HEADROOM", "HOT", "CLIP RISK", "MIC ERROR")
+        audioGuardView.visibility = if (actionable) View.VISIBLE else View.GONE
+        if (!actionable) return
 
         val percent =
             (
@@ -9957,9 +10201,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
 
-        lightAdvisorView.visibility =
-            View.VISIBLE
-
         val lux =
             ambientLux
 
@@ -9967,15 +10208,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             lux ==
                 null
         ) {
-            lightAdvisorView.text =
-                "LIGHT • SENSOR --"
-
-            lightAdvisorView.setTextColor(
-                DevelopUgandaFivemods8Theme.contentDim
-            )
-
+            lightAdvisorView.visibility = View.GONE
             return
         }
+
+        val recommendation = ambientLightRecommendation()
+        lightAdvisorView.visibility =
+            if (recommendation == "EXPOSURE OK") View.GONE else View.VISIBLE
+        if (lightAdvisorView.visibility != View.VISIBLE) return
 
         val label =
             ambientLightLabel()
@@ -9986,7 +10226,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 "LIGHT • %s • %.0f LUX • %s",
                 label,
                 lux,
-                ambientLightRecommendation()
+                recommendation
             )
 
         lightAdvisorView.setTextColor(
@@ -10039,11 +10279,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
 
-        motionGuardView.visibility =
-            View.VISIBLE
-
         val label =
             motionGuardLabel()
+
+        motionGuardView.visibility = if (label == "SHAKE") View.VISIBLE else View.GONE
+        if (motionGuardView.visibility != View.VISIBLE) return
 
         motionGuardView.text =
             String.format(
@@ -10077,7 +10317,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (
             operatorControlsHidden ||
             cleanModeEnabled ||
-            !v259HorizonAssistOn
+            !v259HorizonAssistOn ||
+            !DevelopUgandaParts9And10Settings.enabled(
+                this,
+                currentCameraPage(),
+                DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON,
+                false,
+            )
         ) {
             horizonGuardView.visibility =
                 View.GONE
@@ -10087,73 +10333,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         horizonGuardView.visibility =
             View.VISIBLE
-
-        val roll =
-            phoneRollDeg
-
-        if (roll == null) {
-            horizonGuardView.rotation =
-                0f
-
-            horizonGuardView.text =
-                "━━━━━━━━  HORIZON --  ━━━━━━━━"
-
-            horizonGuardView.setTextColor(
-                DevelopUgandaFivemods8Theme.contentDim
-            )
-
-            return
-        }
-
-        val absRoll =
-            kotlin.math.abs(
-                roll
-            )
-
-        val stateText =
-            when {
-                absRoll <=
-                    1.0f ->
-                        "LEVEL LOCK"
-
-                absRoll <=
-                    3.0f ->
-                        "LEVEL NEAR"
-
-                else ->
-                    "ADJUST"
-            }
-
-        horizonGuardView.rotation =
-            (
-                -roll
-            ).coerceIn(
-                -12f,
-                12f
-            )
-
-        horizonGuardView.text =
-            String.format(
-                Locale.US,
-                "━━━━━━━━  %s  %+.1f°  ━━━━━━━━",
-                stateText,
-                roll
-            )
-
-        horizonGuardView.setTextColor(
-            when {
-                absRoll <=
-                    1.0f ->
-                        DevelopUgandaFivemods8Theme.contentDim
-
-                absRoll <=
-                    3.0f ->
-                        DevelopUgandaFivemods8Theme.accent
-
-                else ->
-                    DevelopUgandaFivemods8Theme.accent
-            }
-        )
+        horizonGuardView.setMeasurement(phoneRollDeg, phonePitchDeg)
     }
 
     private fun startEverything() {
@@ -10409,6 +10589,25 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             if (outcome.complete) DevelopUgandaFivemods8Theme.accent
             else DevelopUgandaFivemods8Theme.warning
         )
+        if (::brandResultView.isInitialized) {
+            val generation = ++brandResultGeneration
+            if (outcome.complete) {
+                brandResultView.setSuccess(
+                    "BRAND COMPLETE",
+                    "the BRAND copy was rendered and verified; CLEAN is preserved",
+                )
+            } else {
+                brandResultView.setFailure(
+                    "BRAND FAILED",
+                    outcome.detail.lowercase(Locale.US),
+                )
+            }
+            uiHandler.postDelayed({
+                if (brandResultGeneration == generation && ::brandResultView.isInitialized) {
+                    brandResultView.visibility = View.GONE
+                }
+            }, 2_400L)
+        }
         if (!outcome.complete) {
             toast("${outcome.take.takeId}: BRAND MISSING • CLEAN is in Gallery")
             return
@@ -12927,6 +13126,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     override fun onResume() {
         super.onResume()
+        DevelopUgandaV272FieldSoundContinuity.setActiveProject(
+            this,
+            v260ProjectName(),
+            currentCameraPage(),
+        )
+        if (::root.isInitialized) {
+            DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
+        }
         broadcastCameraChrome?.onResume()
         f12CameraShell?.onResume()
         f9StartInterviewTelemetry()
@@ -14068,6 +14275,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)
                             recordButton.text = "■ STOP"
                             recordButton.isEnabled = true
+                            reportRecordState.setRecordingState(true)
                             if (isStatusCamera()) {
                                 scheduleStatusSegmentIfNeeded()
                             }
@@ -14218,11 +14426,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                     durationMs,
                                     bytes,
                                 )
+                                // Read-only still extraction runs after CameraX Finalize on
+                                // its own worker. The CLEAN take is never opened for writing.
+                                v272SaveReferenceFromTake(cleanUri, diagnosticName, recordStartUtc)
                             }
 
                             recording = null
                             recordButton.text = "● RECORD"
                             recordButton.isEnabled = true
+                            reportRecordState.setRecordingState(false)
 
                             val interviewRecordingSummary =
                                 if (isInterviewCamera()) {
@@ -14280,6 +14492,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                     toast("CLEAN saved • BRAND MISSING")
                                 } else {
                                     statusView.text = "CLEAN SAVED • BRAND SAVING"
+                                    if (::brandResultView.isInitialized) {
+                                        brandResultGeneration += 1L
+                                        brandResultView.setWorking(
+                                            null,
+                                            null,
+                                            "BRAND EXPORT",
+                                            "frame progress unavailable • CLEAN already saved",
+                                        )
+                                    }
                                     f9DualOutputExporter.enqueue(event.outputResults.outputUri, f9Take)
                                     // Keep TikTok's pre-existing delivery job independent of
                                     // BRAND success. STATUS is intentionally different: it
@@ -14334,6 +14555,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             recorderCoreFailure("START", failure)
             recordButton.text = "● RECORD"
             recordButton.isEnabled = true
+            if (::reportRecordState.isInitialized) reportRecordState.setRecordingState(false)
         }
     }
 
@@ -14466,6 +14688,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         applyAutoDirectorIfNeeded()
         updateReportModePreviewTuning()
         applyIndependentCameraExperienceUi()
+        updateRecordCapacityRing()
         updateHorizonGuard()
         updateMotionGuard()
         updateLightAdvisor()
@@ -14533,8 +14756,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             previewGpsView.text =
                 "${coordinatePrimaryOverlay()} • ${gnssOverlay()}"
 
-            previewNavView.text =
-                "${navigationOverlay()} • ${orientationOverlay()}"
+            previewNavView.text = navigationOverlay()
 
             previewSystemView.text =
                 "${weatherOverlay()} • ${audioLevelOverlay()} • ${systemOverlay()}"
@@ -14592,6 +14814,33 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             lensButton.text =
                 "LENS ▾\n${currentLensDeckLabel()}"
         }
+    }
+
+    private fun updateRecordCapacityRing() {
+        if (!::reportRecordState.isInitialized) return
+        val enabled = captureModes[captureModeIndex] != "PHOTO" && DevelopUgandaParts9And10Settings.enabled(
+            this,
+            currentCameraPage(),
+            DevelopUgandaParts9And10Settings.CAPACITY_RING,
+            true,
+        )
+        if (!enabled) {
+            reportRecordState.setCapacity(null, 1, false)
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now - capacityLastMeasuredAtMs >= 1_000L) {
+            capacityLastMeasuredAtMs = now
+            capacityMinutesMeasured = DevelopUgandaV276RecordingSafety.estimatedRecordMinutes(
+                this,
+                currentCameraPage(),
+            )
+        }
+        reportRecordState.setCapacity(
+            capacityMinutesMeasured,
+            DevelopUgandaV276RecordingSafety.plannedTakeMinutes(this),
+            true,
+        )
     }
 
     internal fun v253QualityLabel(): String = qualityDeckLabel()
@@ -14740,7 +14989,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "REDUCED" -> "REDUCED"
             else -> "SUBTLE"
         }
-        v257ReadyPulseOn = p.getBoolean("record_ready_pulse", true)
+        v257ReadyPulseOn = p.getBoolean("record_ready_pulse", false)
     }
 
     internal fun v257BitrateMode(): String = v257BitrateModeState
@@ -14928,10 +15177,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun loadV261DirectorMonitorPreferences() {
         val p = v261Prefs()
         v261RgbParadeOn = p.getBoolean("rgb_parade", false)
-        v261VectorscopeOn = p.getBoolean("vectorscope", false)
+        // Part 10F deliberately excludes a phone vectorscope. Clear any
+        // legacy saved request and keep the old drawing path unreachable.
+        v261VectorscopeOn = false
+        if (p.contains("vectorscope")) p.edit().putBoolean("vectorscope", false).apply()
         v261SkinToneReferenceOn = p.getBoolean("skin_tone_reference", true)
         v261HighlightShadowAssistOn = p.getBoolean("highlight_shadow_assist", true)
-        v261FrameGuidesOn = p.getBoolean("frame_guides", true)
+        v261FrameGuidesOn = p.getBoolean("frame_guides", false)
         v261FrameGuideAspectState = when (p.getString("frame_guide_aspect", "2.39:1")) {
             "1.85:1" -> "1.85:1"
             "16:9" -> "16:9"
@@ -14969,13 +15221,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return message
     }
 
-    internal fun v261VectorscopeEnabled(): Boolean = v261VectorscopeOn
+    internal fun v261VectorscopeEnabled(): Boolean = false
 
     internal fun v261ToggleVectorscope(): String {
-        v261VectorscopeOn = !v261VectorscopeOn
-        v261Prefs().edit().putBoolean("vectorscope", v261VectorscopeOn).apply()
+        v261VectorscopeOn = false
+        v261Prefs().edit().putBoolean("vectorscope", false).apply()
         v261SyncDirectorMonitor()
-        val message = if (v261VectorscopeOn) "VECTORSCOPE ON • SCREEN ONLY" else "VECTORSCOPE OFF"
+        val message = "VECTORSCOPE NOT BUILT • USE THE EXISTING V255 WAVEFORM"
         toast(message)
         return message
     }
@@ -15024,8 +15276,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             else -> "2.39:1"
         }
         v261Prefs().edit().putString("frame_guide_aspect", v261FrameGuideAspectState).apply()
-        v261FrameGuidesOn = true
-        v261Prefs().edit().putBoolean("frame_guides", true).apply()
+        v261FrameGuidesOn = false
+        v261Prefs().edit().putBoolean("frame_guides", false).apply()
         v261SyncDirectorMonitor()
         toast("FRAME GUIDE • $v261FrameGuideAspectState")
         return v261FrameGuideAspectState
@@ -15742,6 +15994,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun v260SetProjectName(value: String): String {
         v260ProjectNameState = value.trim().replace(Regex("\\s+"), " ").take(40).ifBlank { "FIELD PROJECT" }
         v260Prefs().edit().putString("project_name", v260ProjectNameState).apply()
+        DevelopUgandaV272FieldSoundContinuity.setActiveProject(
+            this,
+            v260ProjectNameState,
+            currentCameraPage(),
+        )
+        if (::root.isInitialized) DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
         toast("PROJECT • $v260ProjectNameState")
         return v260ProjectNameState
     }
@@ -15958,7 +16216,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             else -> "NORMAL"
         }
         v259SceneSuggestionsOn = p.getBoolean("scene_suggestions", true)
-        v259HorizonAssistOn = p.getBoolean("horizon_assist", true)
+        v259HorizonAssistOn = p.getBoolean("horizon_assist", false)
         v259StabilityAssistOn = p.getBoolean("stability_assist", true)
         v259TakeFlagsOn = p.getBoolean("take_flags", true)
     }
@@ -16125,7 +16383,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         v259ConfidenceMeterOn = true
         v259ConfidenceProfileState = "NORMAL"
         v259SceneSuggestionsOn = true
-        v259HorizonAssistOn = true
+        v259HorizonAssistOn = false
         v259StabilityAssistOn = true
         v259TakeFlagsOn = true
         v259Prefs().edit().clear().apply()
@@ -17643,7 +17901,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 0x102F5FA8.toInt()
 
             "NIGHT" ->
-                0x12173363.toInt()
+                Color.TRANSPARENT
 
             "MONO" ->
                 0x0D707070.toInt()
@@ -17687,7 +17945,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 DevelopUgandaFivemods8Theme.accent
 
             "LOW LIGHT" ->
-                DevelopUgandaFivemods8Theme.accent
+                DevelopUgandaFivemods8Theme.record
 
             "FAST HD" ->
                 DevelopUgandaFivemods8Theme.contentDim
@@ -17823,7 +18081,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
         thermalGuardView.visibility =
-            View.VISIBLE
+            if (isThermalSevereOrWorse()) View.VISIBLE else View.GONE
+        if (thermalGuardView.visibility != View.VISIBLE) return
 
         val label =
             thermalStateLabel()
@@ -18724,7 +18983,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             showReportLightDropdown(
                                 v ?: torchButton
                             )
-                        ACTION_RECORD -> toggleRecording()
+                        // performClick() above owns Record so accessibility,
+                        // keyboard and touch all share the same debounced path.
+                        ACTION_RECORD -> Unit
                     }
 
                     return true
@@ -19455,7 +19716,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     1
 
                 previewGuidesEnabled =
-                    true
+                    false
 
                 integrityEnabled =
                     true
@@ -19496,7 +19757,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     2
 
                 previewGuidesEnabled =
-                    true
+                    false
 
                 integrityEnabled =
                     true
@@ -19537,7 +19798,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     2
 
                 previewGuidesEnabled =
-                    true
+                    false
 
                 integrityEnabled =
                     true
@@ -19578,7 +19839,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     1
 
                 previewGuidesEnabled =
-                    true
+                    false
 
                 integrityEnabled =
                     true
@@ -19619,7 +19880,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     0
 
                 previewGuidesEnabled =
-                    true
+                    false
 
                 integrityEnabled =
                     false
@@ -19872,30 +20133,31 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         )
     }
 
+    private fun handleRecordControlTap() {
+        if (!::recordButton.isInitialized || !recordButton.isEnabled) {
+            recordButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            return
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRecordControlTapMs < 700L) {
+            recordButton.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            return
+        }
+
+        lastRecordControlTapMs = now
+        recordButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        toggleRecording()
+    }
+
     private fun makeRecordButton(): Button {
-        return Button(this).apply {
+        return ProfessionalRecordButton(this).apply {
+            tag = "gi4_professional_record_tally"
             text = "● RECORD"
-            textSize = 9.5f
+            contentDescription = "Start recording"
             isAllCaps = false
-            setTextColor(DevelopUgandaFivemods8Theme.content)
-            minHeight = dp(48)
-
-            background =
-                GradientDrawable().apply {
-                    shape =
-                        GradientDrawable.RECTANGLE
-                    cornerRadius =
-                        dp(26).toFloat()
-
-                    setColor(
-                        DevelopUgandaFivemods8Theme.recordScrim(217)
-                    )
-
-                    setStroke(
-                        dp(1),
-                        DevelopUgandaFivemods8Theme.record
-                    )
-                }
+            minWidth = dp(64)
+            minHeight = dp(64)
         }
     }
 
@@ -19937,6 +20199,98 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             value,
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    private class ProfessionalRecordButton(
+        context: Context
+    ) : Button(context) {
+        private val density = resources.displayMetrics.density
+        private val scaledDensity = resources.displayMetrics.scaledDensity
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.6f * density
+        }
+        private val centre = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            textSize = 8.5f * scaledDensity
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+
+        init {
+            background = ColorDrawable(DevelopUgandaFivemods8Theme.transparent)
+            stateListAnimator = null
+            setPadding(0, 0, 0, 0)
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val state = text?.toString()?.uppercase(Locale.US).orEmpty()
+            val isSaving = state.contains("SAVING")
+            val isRecording = state.contains("STOP")
+            val isPhoto = state.contains("PHOTO")
+            val labelBand = 14f * density
+            val cx = width / 2f
+            val cy = (height - labelBand) / 2f
+            val radius =
+                (minOf(width.toFloat(), height - labelBand) / 2f - 2.5f * density)
+                    .coerceAtLeast(12f * density)
+
+            ring.color =
+                when {
+                    isRecording -> DevelopUgandaFivemods8Theme.record
+                    isSaving -> DevelopUgandaFivemods8Theme.warning
+                    else -> DevelopUgandaFivemods8Theme.content
+                }
+            ring.alpha = if (isEnabled) 255 else 120
+            canvas.drawCircle(cx, cy, radius, ring)
+
+            centre.alpha = if (isEnabled) 255 else 120
+            when {
+                isRecording -> {
+                    centre.color = DevelopUgandaFivemods8Theme.record
+                    val half = radius * 0.48f
+                    canvas.drawRoundRect(
+                        RectF(cx - half, cy - half, cx + half, cy + half),
+                        3.5f * density,
+                        3.5f * density,
+                        centre
+                    )
+                }
+                isSaving -> {
+                    centre.color = DevelopUgandaFivemods8Theme.warning
+                    canvas.drawCircle(cx, cy, radius * 0.28f, centre)
+                }
+                isPhoto -> {
+                    centre.color = DevelopUgandaFivemods8Theme.content
+                    canvas.drawCircle(cx, cy, radius * 0.72f, centre)
+                }
+                else -> {
+                    centre.color = DevelopUgandaFivemods8Theme.record
+                    canvas.drawCircle(cx, cy, radius * 0.72f, centre)
+                }
+            }
+
+            val word =
+                when {
+                    isRecording -> "STOP"
+                    isSaving -> "SAVING"
+                    isPhoto -> "PHOTO"
+                    else -> "REC"
+                }
+            label.color = ring.color
+            label.alpha = ring.alpha
+            canvas.drawText(word, cx, height - 1.5f * density, label)
+            contentDescription =
+                when {
+                    isRecording -> "Stop recording"
+                    isSaving -> "Finalising recording"
+                    isPhoto -> "Take photo"
+                    else -> "Start recording"
+                }
+        }
     }
 
     private class OutlineSettingButton(
@@ -20095,35 +20449,51 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private class ReportRecordStateView(
         context: Context
     ) : View(context) {
-
-        private val green =
-            DevelopUgandaFivemods8Theme.record
-
-        private val ring =
+        private val track =
             Paint(
                 Paint.ANTI_ALIAS_FLAG
             ).apply {
                 style =
                     Paint.Style.STROKE
                 strokeWidth =
-                    3f
+                    resources.displayMetrics.density * 1.25f
                 color =
-                    green
-                alpha =
-                    140
+                    DevelopUgandaFivemods8Theme.outline
             }
+
+        private val capacity = Paint(track)
+
+        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = DevelopUgandaFivemods8Theme.contentDim
+            textAlign = Paint.Align.CENTER
+            textSize = resources.displayMetrics.scaledDensity * 11f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
 
         private var recording =
             false
+        private var capacityEnabled = true
+        private var remainingMinutes: Int? = null
+        private var plannedMinutes = 10
+
+        init {
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
 
         fun setRecordingState(
             active: Boolean
         ) {
             recording =
                 active
+            invalidate()
+        }
 
-            ring.alpha = if (active) 255 else 140
-
+        fun setCapacity(minutes: Int?, planned: Int, enabled: Boolean) {
+            remainingMinutes = minutes
+            plannedMinutes = planned.coerceAtLeast(1)
+            capacityEnabled = enabled
             invalidate()
         }
 
@@ -20134,22 +20504,44 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 canvas
             )
 
-            val inset =
-                8f
+            if (!capacityEnabled) return
 
+            val density = resources.displayMetrics.density
+            val centreX = width / 2f
+            val centreY = 39f * density
             val radius =
-                height *
-                    0.42f
+                minOf(
+                    width / 2f - 5f * density,
+                    36f * density
+                )
+            track.alpha = if (recording) 255 else 150
+            canvas.drawCircle(centreX, centreY, radius, track)
 
-            canvas.drawRoundRect(
-                inset,
-                inset,
-                width - inset,
-                height - inset,
-                radius,
-                radius,
-                ring
-            )
+            val minutes = remainingMinutes
+            if (minutes != null) {
+                val band = when {
+                    minutes >= plannedMinutes -> DevelopUgandaMeasuredBand.NORMAL
+                    minutes >= maxOf(1, plannedMinutes / 2) -> DevelopUgandaMeasuredBand.DEGRADED
+                    else -> DevelopUgandaMeasuredBand.CRITICAL
+                }
+                capacity.color = band.color()
+                capacity.alpha = if (recording) 255 else 210
+                val fraction = (minutes.toFloat() / plannedMinutes.toFloat()).coerceIn(0f, 1f)
+                val arc = RectF(
+                    centreX - radius,
+                    centreY - radius,
+                    centreX + radius,
+                    centreY + radius
+                )
+                canvas.drawArc(arc, -90f, 360f * fraction, false, capacity)
+                label.color = band.color()
+                canvas.drawText("$minutes MIN", width / 2f, height - 2f * density, label)
+                contentDescription = "$minutes minutes recording capacity measured"
+            } else {
+                label.color = DevelopUgandaFivemods8Theme.contentDim
+                canvas.drawText("CAP ?", width / 2f, height - 2f * density, label)
+                contentDescription = "Recording capacity unknown because bitrate or free space is not measured"
+            }
 
         }
     }

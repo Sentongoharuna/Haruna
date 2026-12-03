@@ -126,6 +126,9 @@ object DevelopUgandaV244CinemaControl {
         private fun buildStatusStrip() {
             strip = TextView(activity).apply {
                 tag = "v244_cinema_status_strip"
+                // The FIVEMODS 12 strip is the single status owner. Cinema
+                // controls remain in the PRO drawer without a second strip.
+                visibility = View.GONE
                 text = activity.v244CinemaStatusText()
                 textSize = 6.6f
                 setTextColor(Color.WHITE)
@@ -441,13 +444,11 @@ object DevelopUgandaV244CinemaControl {
                     }
                     .start()
 
-                strip.alpha = 0f
-                strip.visibility = View.VISIBLE
-                strip.animate().alpha(1f).setDuration(140L).start()
+                strip.alpha = 1f
+                strip.visibility = View.GONE
 
                 if (falseColor.visibility == View.VISIBLE) falseColor.bringToFront()
                 if (waveform.visibility == View.VISIBLE) waveform.bringToFront()
-                strip.bringToFront()
             }
         }
 

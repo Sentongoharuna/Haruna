@@ -24,6 +24,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.pedro.common.ConnectChecker
 import com.pedro.common.StreamingStatsReport
@@ -34,6 +35,7 @@ import com.pedro.library.util.QueueAwareBitrateAdapter
 import java.io.File
 import java.security.KeyStore
 import java.time.Instant
+import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -155,6 +157,8 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     private lateinit var detailView: TextView
     private lateinit var bitrateView: DevelopUgandaLiveMetricTextView
     private lateinit var droppedView: DevelopUgandaLiveMetricTextView
+    private lateinit var uplinkTrendView: DevelopUgandaMetricTrendView
+    private lateinit var uplinkMeterToggle: TextView
     private lateinit var startButton: TextView
     private lateinit var setupButton: TextView
     private lateinit var stopButton: TextView
@@ -175,6 +179,17 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     private var configuration: DevelopUgandaStreamConfig? = null
     private lateinit var adapter: QueueAwareBitrateAdapter
     private var reconnectAttempt = 0
+    private val uplinkThirtySeconds = DevelopUgandaRollingMetricBuffer(
+        capacity = 180,
+        windowMs = 30_000L,
+        minimumSampleIntervalMs = 250L,
+    )
+    private val uplinkFullSession = DevelopUgandaRollingMetricBuffer(
+        capacity = 43_200,
+        windowMs = 12L * 60L * 60L * 1_000L,
+        minimumSampleIntervalMs = 1_000L,
+    )
+    private val uplinkStepMarkers = ArrayDeque<DevelopUgandaMetricMarker>()
     private var f12ProtectionStopRequested = false
     private var f12LastAudioRouteCheckMs = 0L
     private var f12AudioRouteStopped = false
@@ -182,17 +197,19 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DevelopUgandaParts9And10Settings.markActiveMode(this, DevelopUgandaCameraPage.LIVE)
         DevelopUgandaSecureStreamConfig.migrateLegacyPlaintextKey(this)
         buildUi()
         configuration = DevelopUgandaSecureStreamConfig.load(this)
         refreshConfigurationState()
         val recovery = DevelopUgandaCrashSafeTake.recoverOnLaunch(this)
         if (recovery.isNotEmpty()) {
-            AlertDialog.Builder(this)
+            val dialog = AlertDialog.Builder(this)
                 .setTitle("INTERRUPTED LIVE BACKUP")
                 .setMessage(recovery.joinToString("\n") { it.message } + "\n\nRAW FRAGMENTS PRESERVED")
                 .setPositiveButton("ACKNOWLEDGE", null)
-                .show()
+                .create()
+            DevelopUgandaDialogStyler.show(dialog, DevelopUgandaCameraPage.LIVE)
         }
     }
 
@@ -222,7 +239,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
                 setStroke(maxOf(1, resources.displayMetrics.density.toInt()), DevelopUgandaFivemods8Theme.outline)
             }
         }
-        stateView = label("${DevelopUgandaFivemods12Identity.forPage(DevelopUgandaCameraPage.LIVE).badge} • RTMPS DISCONNECTED", 20f, DevelopUgandaFivemods8Theme.content)
+        stateView = label("${DevelopUgandaFivemods12Identity.forPage(DevelopUgandaCameraPage.LIVE).badge} • RTMPS DISCONNECTED", 13f, DevelopUgandaFivemods8Theme.content)
         detailView = label("DESTINATION • NOT SET", 11f, DevelopUgandaFivemods8Theme.contentDim)
         console.addView(stateView)
         console.addView(detailView)
@@ -232,6 +249,33 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         metrics.addView(bitrateView, LinearLayout.LayoutParams(0, unit() * 7, 1f))
         metrics.addView(droppedView, LinearLayout.LayoutParams(0, unit() * 7, 1f))
         console.addView(metrics)
+        uplinkMeterToggle = label("UPLINK HISTORY • ON • TAP TO DISABLE", 11f, DevelopUgandaFivemods8Theme.contentDim).apply {
+            isClickable = true
+            isFocusable = true
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = DevelopUgandaFivemods8Theme.touchMinimumPx
+            setOnClickListener {
+                DevelopUgandaParts9And10Settings.toggle(
+                    this@DevelopUgandaRtmpsLiveActivity,
+                    DevelopUgandaCameraPage.LIVE,
+                    DevelopUgandaParts9And10Settings.UPLINK_METER,
+                    true,
+                )
+                updateUplinkMeterVisibility()
+            }
+        }
+        console.addView(uplinkMeterToggle)
+        uplinkTrendView = DevelopUgandaMetricTrendView(this).apply {
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Measured upload bitrate for the last 30 seconds. Tap for full history."
+            setOnClickListener { showUplinkHistory() }
+        }
+        console.addView(
+            uplinkTrendView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, unit() * 6),
+        )
+        updateUplinkMeterVisibility()
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         setupButton = action("SET OUTPUT", DevelopUgandaButtonWeight.SECONDARY) { showSetup() }
         startButton = action("START LIVE", DevelopUgandaButtonWeight.PRIMARY) { startBroadcast() }
@@ -262,6 +306,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         ).apply { setMargins(unit(), unit(), unit(), unit()) })
         root.addView(body)
         setContentView(root)
+        DevelopUgandaAdaptivePageLayout.attachPreviewConsole(this, body, preview, console)
     }
 
     private fun label(value: String, step: Float, color: Int) = TextView(this).apply {
@@ -298,6 +343,65 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
             )
             setOnClickListener { action() }
         }
+
+    private fun updateUplinkMeterVisibility() {
+        if (!::uplinkTrendView.isInitialized || !::uplinkMeterToggle.isInitialized) return
+        val enabled = DevelopUgandaParts9And10Settings.enabled(
+            this,
+            DevelopUgandaCameraPage.LIVE,
+            DevelopUgandaParts9And10Settings.UPLINK_METER,
+            true,
+        )
+        uplinkTrendView.visibility = if (enabled) View.VISIBLE else View.GONE
+        if (enabled) {
+            uplinkTrendView.setBarHistory(
+                uplinkThirtySeconds.snapshot(),
+                uplinkStepMarkers.toList(),
+                (tiers[tierIndex].bitrate + audioBitrate).toDouble(),
+                30_000L,
+            )
+        }
+        uplinkMeterToggle.text = if (enabled) {
+            "UPLINK HISTORY • ON • TAP TO DISABLE"
+        } else {
+            "UPLINK HISTORY • OFF • TAP TO ENABLE"
+        }
+        uplinkMeterToggle.setTextColor(
+            if (enabled) DevelopUgandaFivemods8Theme.content
+            else DevelopUgandaFivemods8Theme.contentDim,
+        )
+    }
+
+    private fun showUplinkHistory() {
+        val samples = uplinkFullSession.snapshot()
+        if (samples.isEmpty()) {
+            Toast.makeText(this, "UPLINK HISTORY • NO MEASURED SAMPLES", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val latest = samples.last()
+        val span = (SystemClock.elapsedRealtime() - samples.first().elapsedRealtimeMs)
+            .coerceAtLeast(30_000L)
+        DevelopUgandaMetricReadouts.show(
+            activity = this,
+            readout = DevelopUgandaMetricReadout(
+                id = "live_uplink_full_history",
+                label = "UPLINK HISTORY",
+                value = latest.value,
+                format = { String.format(Locale.US, "%.2f Mbps", it / 1_000_000.0) },
+                meaning = "Actual bitrate delivered to the RTMPS sender. Blank time is unmeasured.",
+                action = "Inspect step-down marks and reduce competing network traffic if bitrate falls.",
+                origin = DevelopUgandaMetricOrigin.MEASURED,
+                source = "RootEncoder RTMPS send-queue statistics",
+                warning = latest.value < tiers[tierIndex].bitrate * 0.75,
+            ),
+            samples = samples,
+            barHistory = true,
+            markers = uplinkStepMarkers.toList(),
+            targetValue = null,
+            windowLabel = "FULL SESSION HISTORY • GAPS ARE UNMEASURED",
+            windowMs = span,
+        )
+    }
 
     private fun showSetup() {
         if (broadcasting) {
@@ -444,6 +548,12 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
             return
         }
         broadcasting = true
+        uplinkThirtySeconds.clear()
+        uplinkFullSession.clear()
+        uplinkStepMarkers.clear()
+        if (::uplinkTrendView.isInitialized) {
+            uplinkTrendView.setBarHistory(emptyList(), emptyList(), (tiers[tierIndex].bitrate + audioBitrate).toDouble(), 30_000L)
+        }
         f12ProtectionStopRequested = false
         f12AudioRouteStopped = false
         f12LastAudioRouteCheckMs = 0L
@@ -641,6 +751,13 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         cumulativeDropped += stream?.getStreamClient()?.getDroppedVideoFrames() ?: 0L
         tierIndex += 1
         val next = tiers[tierIndex]
+        uplinkStepMarkers.addLast(
+            DevelopUgandaMetricMarker(
+                SystemClock.elapsedRealtime(),
+                "STEP ${previous.label}→${next.label}",
+            ),
+        )
+        while (uplinkStepMarkers.size > 256) uplinkStepMarkers.removeFirst()
         state("DEGRADED • ${previous.label} → ${next.label}", DevelopUgandaFivemods8Theme.warning)
         val config = configuration
         runCatching { stream?.stopStream() }
@@ -768,6 +885,11 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     override fun onStreamingStats(report: StreamingStatsReport) {
         lastReport = report
         adapter.onStreamingStats(report)
+        val sampledAt = SystemClock.elapsedRealtime()
+        uplinkThirtySeconds.offer(report.smoothedBitrate.toDouble(), sampledAt)
+        uplinkFullSession.offer(report.smoothedBitrate.toDouble(), sampledAt)
+        val shortHistory = uplinkThirtySeconds.snapshot(sampledAt)
+        val markers = uplinkStepMarkers.toList()
         val active = stream ?: return
         val dropped: Long = cumulativeDropped + active.getStreamClient().getDroppedVideoFrames()
         val elapsedMs = (SystemClock.elapsedRealtime() - segmentStartedElapsed).coerceAtLeast(0L)
@@ -795,6 +917,14 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
             }
         }
         runOnUiThread {
+            if (::uplinkTrendView.isInitialized && uplinkTrendView.visibility == View.VISIBLE) {
+                uplinkTrendView.setBarHistory(
+                    shortHistory,
+                    markers,
+                    (tiers[tierIndex].bitrate + audioBitrate).toDouble(),
+                    30_000L,
+                )
+            }
             DevelopUgandaMetricReadouts.bind(
                 this,
                 bitrateView,

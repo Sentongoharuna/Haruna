@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.hardware.SensorManager
 import android.view.Gravity
 import android.view.OrientationEventListener
@@ -60,6 +61,7 @@ object DevelopUgandaBroadcastCameraChrome {
         private lateinit var nightButton: TextView
         private lateinit var dimButton: TextView
         private lateinit var markButton: TextView
+        private lateinit var moreButton: TextView
         private var clean = false
         private var locked = false
         private var recording = false
@@ -80,7 +82,7 @@ object DevelopUgandaBroadcastCameraChrome {
                 orientationDegrees = target
                 // Rotate controls in place. The FIVEMODS 12 status strip is
                 // the sole owner of camera readouts.
-                listOf(cleanButton, lockButton).forEach { it.rotation = target }
+                listOf(cleanButton, markButton, lockButton, moreButton).forEach { it.rotation = target }
             }
         }
 
@@ -89,6 +91,7 @@ object DevelopUgandaBroadcastCameraChrome {
                 root.getChildAt(index).let { originalVisibility[it] = it.visibility }
             }
             guide = GuideView(activity, profile).apply {
+                tag = "gi4_optional_broadcast_guides"
                 isClickable = false
                 visibility = if (prefs.getBoolean("guides", false)) View.VISIBLE else View.GONE
                 contentDescription = "Screen-only framing guides for ${profile.displayName}"
@@ -114,6 +117,7 @@ object DevelopUgandaBroadcastCameraChrome {
             controlRail = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
+                tag = "gi3_quick_rail"
                 setBackgroundColor(DevelopUgandaFivemods8Theme.transparent)
             }
             cleanButton = control("CLEAN") { toggleClean() }
@@ -153,8 +157,9 @@ object DevelopUgandaBroadcastCameraChrome {
                     onMark.invoke()
                 }
             }
-            listOf(cleanButton, lockButton, markButton, guideButton, handButton, nightButton, dimButton).forEach {
-                controlRail.addView(it, LinearLayout.LayoutParams(unit() * 11, unit() * 6).apply {
+            moreButton = control("MORE") { showMoreControls() }
+            listOf(cleanButton, markButton, lockButton, moreButton).forEach {
+                controlRail.addView(it, LinearLayout.LayoutParams(unit() * 9, unit() * 5).apply {
                     bottomMargin = unit()
                 })
             }
@@ -211,7 +216,35 @@ object DevelopUgandaBroadcastCameraChrome {
                 DevelopUgandaButtonWeight.TERTIARY,
                 profile.chromeAccentColor,
             )
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(DevelopUgandaFivemods8Theme.transparent)
+                cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
+                setStroke(maxOf(1, resources.displayMetrics.density.toInt()), DevelopUgandaFivemods8Theme.outline)
+            }
             setOnClickListener { action() }
+        }
+
+        private fun showMoreControls() {
+            val items = arrayOf(
+                "FRAMING GUIDES • ${if (guide.visibility == View.VISIBLE) "ON" else "OFF"}",
+                "CONTROL SIDE • ${if (leftHanded) "LEFT" else "RIGHT"}",
+                "NIGHT CHROME • ${if (night) "ON" else "OFF"}",
+                "SCREEN DIM • ${if (dimmed) "ON" else "OFF"}",
+            )
+            val dialog = android.app.AlertDialog.Builder(activity)
+                .setTitle("${profile.displayName} • VIEWFINDER")
+                .setItems(items) { _, index ->
+                    when (index) {
+                        0 -> guideButton.performClick()
+                        1 -> handButton.performClick()
+                        2 -> nightButton.performClick()
+                        3 -> dimButton.performClick()
+                    }
+                }
+                .setNegativeButton("CLOSE", null)
+                .create()
+            DevelopUgandaDialogStyler.show(dialog, profile.page)
         }
 
         private fun toggleClean() {
@@ -221,7 +254,7 @@ object DevelopUgandaBroadcastCameraChrome {
             }
             guide.visibility = if (clean) View.GONE else if (prefs.getBoolean("guides", false)) View.VISIBLE else View.GONE
             shield.visibility = if (locked) View.VISIBLE else View.GONE
-            listOf(lockButton, markButton, guideButton, handButton, nightButton, dimButton).forEach {
+            listOf(lockButton, markButton, moreButton, guideButton, handButton, nightButton, dimButton).forEach {
                 it.visibility = if (clean) View.GONE else View.VISIBLE
             }
             cleanButton.text = if (clean) "RESTORE" else "CLEAN"
@@ -252,19 +285,18 @@ object DevelopUgandaBroadcastCameraChrome {
 
         private fun placeRail() {
             controlRail.layoutParams = FrameLayout.LayoutParams(
-                unit() * 12,
+                unit() * 10,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 (if (leftHanded) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL,
             ).apply {
                 marginStart = unit()
                 marginEnd = unit()
-                topMargin = unit() * 5
             }
         }
 
         private fun applyChromeColor() {
             val color = chromeContent()
-            listOf(cleanButton, lockButton, markButton, guideButton, handButton, nightButton, dimButton).forEach {
+            listOf(cleanButton, markButton, lockButton, moreButton, guideButton, handButton, nightButton, dimButton).forEach {
                 it.setTextColor(color)
             }
             guide.night = night

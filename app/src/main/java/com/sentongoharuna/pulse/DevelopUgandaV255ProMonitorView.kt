@@ -9,16 +9,14 @@ import android.view.View
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * V261 screen-only Director Monitor.
  *
- * Waveform, false colour, RGB parade, vectorscope and advanced guides are
+ * Waveform, false colour, RGB parade and advanced guides are
  * generated only from PreviewView snapshots / Canvas drawing. They are never
  * connected to CameraX video or image output, so Clean Master stays clean.
  */
@@ -33,8 +31,6 @@ class DevelopUgandaV255ProMonitorView(
     @Volatile private var falseColorEnabled = false
     @Volatile private var falseColorStrength = 0.40f
     @Volatile private var rgbParadeEnabled = false
-    @Volatile private var vectorscopeEnabled = false
-    @Volatile private var skinToneReferenceEnabled = true
     @Volatile private var highlightShadowAssistEnabled = true
     @Volatile private var frameGuidesEnabled = true
     @Volatile private var frameGuideAspect = "2.39:1"
@@ -55,10 +51,6 @@ class DevelopUgandaV255ProMonitorView(
     @Volatile private var paradeG = IntArray(paradeCols * paradeRows)
     @Volatile private var paradeB = IntArray(paradeCols * paradeRows)
     @Volatile private var paradeMax = 1
-
-    private val scopeSize = 52
-    @Volatile private var vectorScope = IntArray(scopeSize * scopeSize)
-    @Volatile private var vectorMax = 1
 
     @Volatile private var highlightPct = 0f
     @Volatile private var shadowPct = 0f
@@ -120,15 +112,12 @@ class DevelopUgandaV255ProMonitorView(
         postInvalidateOnAnimation()
     }
 
-    fun setVectorscopeEnabled(value: Boolean) {
-        vectorscopeEnabled = value
-        postInvalidateOnAnimation()
-    }
+    /** Compatibility shims for old callers; Part 10F intentionally has no vectorscope path. */
+    @Suppress("UNUSED_PARAMETER")
+    fun setVectorscopeEnabled(value: Boolean) = Unit
 
-    fun setSkinToneReferenceEnabled(value: Boolean) {
-        skinToneReferenceEnabled = value
-        postInvalidateOnAnimation()
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun setSkinToneReferenceEnabled(value: Boolean) = Unit
 
     fun setHighlightShadowAssistEnabled(value: Boolean) {
         highlightShadowAssistEnabled = value
@@ -155,7 +144,7 @@ class DevelopUgandaV255ProMonitorView(
     }
 
     fun needsFrames(): Boolean =
-        waveformEnabled || falseColorEnabled || rgbParadeEnabled || vectorscopeEnabled || highlightShadowAssistEnabled
+        waveformEnabled || falseColorEnabled || rgbParadeEnabled || highlightShadowAssistEnabled
 
     fun submitFrame(source: Bitmap) {
         if (!needsFrames() || source.width <= 0 || source.height <= 0 || !busy.compareAndSet(false, true)) {
@@ -188,10 +177,8 @@ class DevelopUgandaV255ProMonitorView(
         val pr = IntArray(paradeCols * paradeRows)
         val pg = IntArray(paradeCols * paradeRows)
         val pb = IntArray(paradeCols * paradeRows)
-        val vector = IntArray(scopeSize * scopeSize)
         var maxWave = 1
         var maxParade = 1
-        var maxVector = 1
         var highlight = 0L
         var shadow = 0L
         var mid = 0L
@@ -237,17 +224,6 @@ class DevelopUgandaV255ProMonitorView(
                     add(b, pb)
                 }
 
-                if (vectorscopeEnabled) {
-                    // BT.601-style chroma projection for a truthful preview scope.
-                    val u = (-0.14713 * r - 0.28886 * g + 0.43600 * b + 128.0).roundToInt().coerceIn(0, 255)
-                    val v = ( 0.61500 * r - 0.51499 * g - 0.10001 * b + 128.0).roundToInt().coerceIn(0, 255)
-                    val sx = (u * scopeSize / 256).coerceIn(0, scopeSize - 1)
-                    val sy = ((255 - v) * scopeSize / 256).coerceIn(0, scopeSize - 1)
-                    val i = sy * scopeSize + sx
-                    vector[i] += 1
-                    if (vector[i] > maxVector) maxVector = vector[i]
-                }
-
                 if (highlightShadowAssistEnabled) {
                     samples += 1
                     when {
@@ -277,10 +253,6 @@ class DevelopUgandaV255ProMonitorView(
             paradeG = pg
             paradeB = pb
             paradeMax = maxParade.coerceAtLeast(1)
-        }
-        if (vectorscopeEnabled) {
-            vectorScope = vector
-            vectorMax = maxVector.coerceAtLeast(1)
         }
         if (highlightShadowAssistEnabled && samples > 0) {
             highlightPct = highlight.toFloat() * 100f / samples.toFloat()
@@ -378,54 +350,6 @@ class DevelopUgandaV255ProMonitorView(
         smallPaint.color = 0xFFB8CBD6.toInt()
     }
 
-    private fun drawVectorscope(canvas: Canvas, w: Float, h: Float) {
-        val size = minOf(220f, w * 0.36f)
-        val left = w - size - 18f
-        val top = 72f
-        val right = left + size
-        val bottom = top + size
-        canvas.drawRoundRect(left, top, right, bottom, 18f, 18f, panelPaint)
-        canvas.drawRoundRect(left, top, right, bottom, 18f, 18f, borderPaint)
-        val cx = (left + right) / 2f
-        val cy = (top + bottom) / 2f + 7f
-        val radius = size * 0.39f
-        canvas.drawCircle(cx, cy, radius, guideSoftPaint)
-        canvas.drawLine(cx - radius, cy, cx + radius, cy, gridPaint)
-        canvas.drawLine(cx, cy - radius, cx, cy + radius, gridPaint)
-
-        if (skinToneReferenceEnabled) {
-            // Conventional skin-tone reference direction, shown as an app-gold guide.
-            val angle = Math.toRadians(-57.0)
-            val ex = cx + cos(angle).toFloat() * radius * 0.92f
-            val ey = cy + sin(angle).toFloat() * radius * 0.92f
-            guidePaint.strokeWidth = 1.6f
-            canvas.drawLine(cx, cy, ex, ey, guidePaint)
-            guidePaint.strokeWidth = 2f
-        }
-
-        val data = vectorScope
-        val maxV = vectorMax.coerceAtLeast(1)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF73B7D9.toInt(); style = Paint.Style.FILL }
-        val cell = radius * 2f / scopeSize.toFloat()
-        for (sy in 0 until scopeSize) {
-            for (sx in 0 until scopeSize) {
-                val value = data[sy * scopeSize + sx]
-                if (value <= 0) continue
-                val frac = (value.toFloat() / maxV.toFloat()).coerceIn(0f, 1f)
-                p.alpha = (45 + frac * 210f).roundToInt().coerceIn(45, 255)
-                val x = cx - radius + sx * cell
-                val y = cy - radius + sy * cell
-                canvas.drawCircle(x, y, max(1.2f, cell * 0.38f), p)
-            }
-        }
-        canvas.drawText("VECTORSCOPE", left + 10f, top + 21f, labelPaint)
-        if (skinToneReferenceEnabled) {
-            smallPaint.color = 0xFFD0B06F.toInt()
-            canvas.drawText("SKIN LINE", left + 10f, bottom - 10f, smallPaint)
-            smallPaint.color = 0xFFB8CBD6.toInt()
-        }
-    }
-
     private fun guideRatio(label: String): Float =
         when (label.uppercase(Locale.US)) {
             "1.85:1" -> 1.85f
@@ -520,7 +444,6 @@ class DevelopUgandaV255ProMonitorView(
 
         if (frameGuidesEnabled) drawFrameGuides(canvas, w, h)
         drawExposureAssist(canvas, w)
-        if (vectorscopeEnabled) drawVectorscope(canvas, w, h)
         if (waveformEnabled) drawWaveform(canvas, w, h)
         if (rgbParadeEnabled) drawRgbParade(canvas, w, h)
 

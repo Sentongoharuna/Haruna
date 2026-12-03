@@ -11,8 +11,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 23
         targetSdk = 36
-        versionCode = 28500
-        versionName = "285.00-fivemods12.1-field-reliability-assembly"
+        versionCode = 28650
+        versionName = "286.50-general-improve-4"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -58,6 +58,10 @@ dependencies {
     implementation(files("libs/rootencoder-rtmp-2.8.1.aar"))
     implementation(files("libs/rootencoder-common-2.8.1.aar"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Stable Jetpack WindowManager: real fold/hinge/posture information and
+    // current app-window metrics. This is presentation-only; capture remains
+    // owned by the existing CameraX and RootEncoder paths.
+    implementation("androidx.window:window:1.5.1")
     // Keep the instrumented-test graph on modern AndroidX artifacts instead
     // of the obsolete transitive 1.0/1.1 variants requested by old metadata.
     androidTestImplementation("androidx.collection:collection:1.4.2")

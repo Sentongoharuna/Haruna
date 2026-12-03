@@ -60,13 +60,18 @@ object DevelopUgandaAdaptiveFormatUi {
     ) {
         private val handler = Handler(Looper.getMainLooper())
         private var lastKey = ""
+        private var windowState = DevelopUgandaResponsiveDeviceLayout.state(activity)
+        private var windowObservation: DevelopUgandaResponsiveDeviceLayout.Observation? = null
 
         private val tick = object : Runnable {
             override fun run() {
                 val formatId =
                     DevelopUgandaFieldIntelligencePanel.activeFormatId(activity)
                 val orientation = activity.resources.configuration.orientation
-                val key = "$formatId:$orientation:${activity.resources.displayMetrics.widthPixels}x${activity.resources.displayMetrics.heightPixels}"
+                val devicePreference = DevelopUgandaResponsiveDeviceLayout.selected(activity)
+                val state = DevelopUgandaResponsiveDeviceLayout.state(activity)
+                windowState = state
+                val key = "$formatId:$orientation:${state.widthDp}x${state.heightDp}:${devicePreference.name}:${state.resolved.name}:${state.posture.name}:${state.foldBounds}"
 
                 if (key != lastKey) {
                     lastKey = key
@@ -78,11 +83,18 @@ object DevelopUgandaAdaptiveFormatUi {
         }
 
         fun start() {
+            windowObservation = DevelopUgandaResponsiveDeviceLayout.observe(activity) { state ->
+                windowState = state
+                lastKey = ""
+                root.post { apply(DevelopUgandaFieldIntelligencePanel.activeFormatId(activity)) }
+            }
             marker.addOnAttachStateChangeListener(
                 object : View.OnAttachStateChangeListener {
                     override fun onViewAttachedToWindow(v: View) = Unit
                     override fun onViewDetachedFromWindow(v: View) {
                         handler.removeCallbacksAndMessages(null)
+                        windowObservation?.close()
+                        windowObservation = null
                     }
                 }
             )
@@ -96,10 +108,35 @@ object DevelopUgandaAdaptiveFormatUi {
                     formatId == "CINEMA_239" ||
                     formatId == "DUAL_SAFE" ||
                     activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val state = windowState
+            // A manual phone preference can keep a single-column workflow,
+            // but a real separating hinge still requires the compact camera
+            // console so active controls never sit under hardware.
+            val deviceLayout = if (state.hasPhysicalFold) {
+                DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE
+            } else {
+                state.resolved
+            }
+
+            val deck = when (role) {
+                Role.REPORT -> view<LinearLayout>("v237_camera_deck")
+                Role.LIVE -> view<LinearLayout>("v237_live_deck")
+            }
+            deck?.let {
+                DevelopUgandaResponsiveDeviceLayout.applyDeckGeometry(
+                    activity,
+                    root,
+                    it,
+                    state,
+                )
+            }
+            view<ViewGroup>("f12_status_strip")?.let {
+                DevelopUgandaResponsiveDeviceLayout.applyStatusGeometry(activity, root, it, state)
+            }
 
             when (role) {
-                Role.REPORT -> applyReport(formatId, landscape)
-                Role.LIVE -> applyLive(formatId, landscape)
+                Role.REPORT -> applyReport(formatId, landscape, deviceLayout)
+                Role.LIVE -> applyLive(formatId, landscape, deviceLayout)
             }
 
             placeSideChips(landscape)
@@ -107,7 +144,8 @@ object DevelopUgandaAdaptiveFormatUi {
 
         private fun applyReport(
             formatId: String,
-            landscape: Boolean
+            landscape: Boolean,
+            deviceLayout: DevelopUgandaResponsiveDeviceLayout.Resolved,
         ) {
             val deck = view<LinearLayout>("v237_camera_deck") ?: return
             val mode = view<View>("v237_camera_mode_row")
@@ -136,6 +174,23 @@ object DevelopUgandaAdaptiveFormatUi {
             listOf(scene, look, quality, capture, color).forEach { it?.visibility = View.VISIBLE }
             action?.visibility = View.VISIBLE
             mode?.visibility = View.VISIBLE
+
+            if (deviceLayout == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE) {
+                // Open Fold: one compact operator console in the bottom-right.
+                // Detailed controls stay available through SETTINGS instead of
+                // stretching every row across the inner display.
+                deck.setPadding(dp(8), dp(4), dp(8), dp(8))
+                tools?.visibility = View.VISIBLE
+                advanced?.visibility = View.GONE
+                display?.visibility = View.GONE
+                output?.visibility = View.GONE
+                director?.visibility = View.GONE
+                zoom?.visibility = View.VISIBLE
+                exposure?.visibility = View.VISIBLE
+                summary?.visibility = View.GONE
+                toolsChip()?.visibility = View.GONE
+                return
+            }
 
             if (!landscape) {
                 deck.setPadding(dp(10), dp(4), dp(10), dp(10))
@@ -196,12 +251,15 @@ object DevelopUgandaAdaptiveFormatUi {
             }
 
             compactChildren(mode, dp(38))
-            compactChildren(action, dp(54))
+            // The single circular record tally needs its full touch target;
+            // the removed Lens/Light neighbours no longer consume this row.
+            compactChildren(action, dp(94))
         }
 
         private fun applyLive(
             formatId: String,
-            landscape: Boolean
+            landscape: Boolean,
+            deviceLayout: DevelopUgandaResponsiveDeviceLayout.Resolved,
         ) {
             val deck = view<LinearLayout>("v237_live_deck") ?: return
             val outputStatus = view<View>("v237_live_output_status")
@@ -220,6 +278,25 @@ object DevelopUgandaAdaptiveFormatUi {
             row1?.visibility = View.VISIBLE
             row2?.visibility = View.VISIBLE
             recordArea?.visibility = View.VISIBLE
+
+            if (deviceLayout == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE) {
+                // Open Fold: keep shooting controls and the settings route in a
+                // compact console. Output/craft controls remain in SETTINGS.
+                deck.setPadding(dp(8), dp(4), dp(8), dp(8))
+                outputStatus?.visibility = View.GONE
+                row3?.visibility = View.GONE
+                row4?.visibility = View.VISIBLE
+                // Countdown, MARK and lock are active shooting controls, so
+                // they remain directly reachable on the Fold console.
+                row5?.visibility = View.VISIBLE
+                display?.visibility = View.GONE
+                output?.visibility = View.GONE
+                subtitle?.visibility = View.GONE
+                autoView?.visibility = View.GONE
+                timer?.visibility = View.GONE
+                resizeRecordArea(recordArea, 88, 78)
+                return
+            }
 
             if (!landscape) {
                 deck.setPadding(dp(10), dp(9), dp(10), dp(10))
@@ -298,7 +375,14 @@ object DevelopUgandaAdaptiveFormatUi {
             lp.gravity = Gravity.TOP or (if (start) Gravity.START else Gravity.END)
             lp.leftMargin = if (start) dp(if (landscape) 5 else 8) else 0
             lp.rightMargin = if (!start) dp(if (landscape) 5 else 8) else 0
-            lp.topMargin = dp(if (landscape) 8 else 10)
+            lp.topMargin =
+                if (tag == GRADE_CHIP_TAG) {
+                    // Keep the restored LUT control below the measured
+                    // highlight/shadow monitor at the top-left edge.
+                    dp(if (landscape) 50 else 64)
+                } else {
+                    dp(if (landscape) 8 else 10)
+                }
             lp.bottomMargin = 0
             chip.layoutParams = lp
             if (chip is Button) {

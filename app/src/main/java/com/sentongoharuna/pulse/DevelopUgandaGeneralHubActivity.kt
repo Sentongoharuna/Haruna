@@ -345,7 +345,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V285 FIELD MASTER", 13f, white, true).apply {
+                text("develop.uganda • V286.50 FIELD", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -383,6 +383,20 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = space(2) }
             )
             addView(settingsRow)
+            addView(
+                v267ActionButton(
+                    "DISPLAY • ${DevelopUgandaResponsiveDeviceLayout.summary(this@DevelopUgandaGeneralHubActivity)}",
+                    muted,
+                ) {
+                    DevelopUgandaResponsiveDeviceLayout.showChooser(
+                        this@DevelopUgandaGeneralHubActivity,
+                        onChanged = { this@DevelopUgandaGeneralHubActivity.recreate() },
+                    )
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)).apply {
+                    bottomMargin = space(3)
+                },
+            )
             addView(
                 text("FIELD RELIABILITY • PRODUCTION QA • LIVE OPERATOR CORE", 12f, gold, true).apply {
                     setPadding(0, space(2), 0, 0)
@@ -458,10 +472,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         page.addView(
             routeCard(
                 "LOCAL DIRECTOR MONITOR",
-                "Open the professional camera with preserved V261 RGB Parade, vectorscope, skin-tone reference, highlight/shadow assist, frame guides, shutter angle and anamorphic desqueeze. Monitor overlays stay screen-only.",
+                "Open the professional camera with the existing V255 waveform, V261 RGB Parade, highlight/shadow assist, frame guides, shutter angle and anamorphic desqueeze. Part 10 deliberately adds no vectorscope. Monitor overlays stay screen-only.",
                 cyan,
                 DevelopUgandaModeProfiles.selected(this).destination
-            ) { "V261 MONITOR • RGB / VECTOR / GUIDES • CLEAN MASTER SAFE" }
+            ) { "V261 MONITOR • WAVEFORM / RGB / GUIDES • NO VECTOR • CLEAN MASTER SAFE" }
         )
         page.addView(
             routeCard(
@@ -613,6 +627,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         scroll.addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 2)
         DevelopUgandaFivemods8Theme.enforceTouchTargets(scroll)
         scroll.post { animateEntrance(hero) }
         return scroll
@@ -752,6 +767,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             showFullCrashReport()
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, space(50)).apply { topMargin = space(8) })
         scroll.addView(page)
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 1)
         DevelopUgandaFivemods8Theme.enforceTouchTargets(scroll)
         return scroll
     }

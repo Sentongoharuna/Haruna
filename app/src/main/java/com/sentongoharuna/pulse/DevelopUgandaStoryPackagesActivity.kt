@@ -49,7 +49,7 @@ class DevelopUgandaStoryPackagesActivity : AppCompatActivity() {
         root.addView(
             label(
                 "develop.uganda • V259 MEDIA INTELLIGENCE",
-                18f,
+                13f,
                 gold,
                 true
             )
@@ -86,6 +86,7 @@ class DevelopUgandaStoryPackagesActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(8), 0, dp(20))
         }
+        DevelopUgandaAdaptivePageLayout.attachDynamic(this, host)
         scroll.addView(host)
 
         root.addView(
@@ -97,11 +98,14 @@ class DevelopUgandaStoryPackagesActivity : AppCompatActivity() {
             )
         )
 
-        setContentView(root)
+        setContentView(DevelopUgandaAdaptivePageLayout.wrap(this, root))
     }
 
     private fun refreshPackages() {
         host.removeAllViews()
+        host.post {
+            DevelopUgandaAdaptivePageLayout.rebalanceDynamic(this, host)
+        }
 
         val inbox =
             DevelopUgandaMediaInbox.findUnpackaged(

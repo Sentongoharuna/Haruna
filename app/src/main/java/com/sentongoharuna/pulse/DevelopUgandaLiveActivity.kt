@@ -1999,10 +1999,11 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
                 append("SIGNALS: NET • GPS • MIC • CAM • REC • BAT\n")
                 append("RECORD GRAPHICS: develop.uganda LIVE + profile + reporter + story + lower third\n")
-                append("STREAMING: destination may be stored, but internet streaming remains inactive until an RTMP/SRT/WebRTC engine is connected.")
+                append("STREAMING: destination may be stored, but internet streaming remains inactive until an RTMP/SRT/WebRTC engine is connected.\n")
+                append("DISPLAY LAYOUT: ${DevelopUgandaResponsiveDeviceLayout.summary(this@DevelopUgandaLiveActivity)}")
             }
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(
                 "LIVE STUDIO SETTINGS"
             )
@@ -2013,7 +2014,40 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 "OK",
                 null
             )
-            .show()
+            .setNegativeButton("DISPLAY LAYOUT") { _, _ ->
+                DevelopUgandaResponsiveDeviceLayout.showChooser(
+                    this,
+                    DevelopUgandaCameraPage.LIVE,
+                ) { root.requestLayout() }
+            }
+            .setNeutralButton("CRAFT CONTROLS") { _, _ ->
+                showLiveCraftSettings()
+            }
+            .create()
+        DevelopUgandaDialogStyler.show(dialog, DevelopUgandaCameraPage.LIVE)
+    }
+
+    private fun showLiveCraftSettings() {
+        val actions = listOf<Pair<String, () -> Unit>>(
+            "STREAM OUTPUT" to { showOutputSetup() },
+            "LOWER THIRD" to { showLowerThirdEditor() },
+            "SIGNAL DETAILS" to { showSignalInfo() },
+            "HUD SIZE" to { showLiveHudSizeDropdown(settingsButton) },
+            "HUD CONTRAST" to { showLiveHudContrastDropdown(settingsButton) },
+            "HUD BACKING" to { showLiveHudBackingDropdown(settingsButton) },
+            "LIVE PRESET" to { showLivePresetDropdown(settingsButton) },
+            "VIDEO FX" to { showLiveEffectDropdown(settingsButton) },
+            "COLOR" to { showV233LiveColorDropdown(settingsButton) },
+            "OUTPUT SAFE" to { showLiveSafeAreaInfo() },
+        )
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("LIVE CRAFT CONTROLS")
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+                actions[which].second.invoke()
+            }
+            .setNegativeButton("BACK") { _, _ -> showLiveDetailedSettings() }
+            .create()
+        DevelopUgandaDialogStyler.show(dialog, DevelopUgandaCameraPage.LIVE)
     }
 
     private fun requestNeededPermissions() {

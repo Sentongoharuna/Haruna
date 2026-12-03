@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -63,6 +64,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private lateinit var endLabel: TextView
     private lateinit var previewCutButton: Button
     private lateinit var assemblyView: TextView
+    private lateinit var filmstripView: DevelopUgandaFilmstripView
+    private lateinit var filmstripToggle: TextView
+    private lateinit var resultStateView: DevelopUgandaResultStateView
 
     private var player: ExoPlayer? = null
     private var transformer: Transformer? = null
@@ -77,6 +81,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private var firstFrameRendered = false
     private val assemblyClips = mutableListOf<AssemblySelection>()
     private var assemblySelectedIndex = -1
+    private var filmstripMode = DevelopUgandaCameraPage.MAIN
 
     private data class AssemblySelection(
         val uri: Uri,
@@ -165,26 +170,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
             }
 
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars =
-                insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars()
-                )
-
-            view.setPadding(
-                dp(12),
-                bars.top + dp(8),
-                dp(12),
-                bars.bottom + dp(8)
-            )
-
-            insets
-        }
-
         root.addView(
             label(
                 "develop.uganda  EDITOR V221.1",
-                21f,
+                13f,
                 DevelopUgandaFivemods8Theme.accent,
                 true
             )
@@ -381,6 +370,45 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
         root.addView(statusView)
 
+        resultStateView = DevelopUgandaResultStateView(this).apply {
+            visibility = View.GONE
+        }
+        root.addView(resultStateView)
+
+        filmstripToggle =
+            label(
+                "FILMSTRIP • ON • TAP TO DISABLE",
+                11f,
+                DevelopUgandaFivemods8Theme.contentDim,
+                true,
+            ).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = DevelopUgandaFivemods8Theme.touchMinimumPx
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    DevelopUgandaParts9And10Settings.toggle(
+                        this@DevelopUgandaEditorActivity,
+                        filmstripMode,
+                        DevelopUgandaParts9And10Settings.FILMSTRIP,
+                        true,
+                    )
+                    updateFilmstripVisibility()
+                }
+            }
+        root.addView(filmstripToggle)
+
+        filmstripView = DevelopUgandaFilmstripView(this).apply {
+            setOnSeekListener { position -> seekPreview(position) }
+        }
+        root.addView(
+            filmstripView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72)).apply {
+                topMargin = dp(2)
+                bottomMargin = dp(4)
+            },
+        )
+
         startLabel =
             label(
                 "IN 00:00",
@@ -434,6 +462,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 seekPreview(currentEndMs())
             }
         )
+
+        updateFilmstripVisibility()
 
         val markRow =
             LinearLayout(this).apply {
@@ -619,8 +649,49 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             )
         )
 
-        DevelopUgandaBroadcastPresentation.decorate(root)
-        setContentView(root)
+        // Viewer and assembly tools are separate workspaces. On an ordinary
+        // phone they stack; on a wide/book window they occupy separate panes;
+        // in tabletop posture the physical fold separates viewer and tools.
+        listOf(sourceView, playerView, statusView, resultStateView).forEach(root::removeView)
+        val viewerPane = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+            addView(sourceView)
+            addView(
+                playerView,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                    topMargin = dp(4)
+                    bottomMargin = dp(4)
+                },
+            )
+            addView(statusView)
+            addView(resultStateView)
+        }
+        val controlsScroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            addView(
+                root,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+        val workspace = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+            addView(viewerPane)
+            addView(controlsScroll)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(workspace) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(dp(12), bars.top + dp(8), dp(12), bars.bottom + dp(8))
+            insets
+        }
+        DevelopUgandaBroadcastPresentation.decorate(workspace)
+        setContentView(workspace)
+        DevelopUgandaAdaptivePageLayout.attachEditor(this, workspace, viewerPane, controlsScroll)
     }
 
     private fun addAssemblyClip(uri: Uri) {
@@ -755,6 +826,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         assemblyExporter?.cancel()
         assemblyExporter = exporter
         statusView.text = "ASSEMBLY • VERIFYING CLEAN SOURCES AND REVIEWED CAPTIONS"
+        resultStateView.setWorking(
+            null,
+            null,
+            "BRAND EXPORT",
+            "frame progress unavailable • CLEAN sources remain untouched",
+        )
         exporter.assembleBrand(
             assemblyClips.map { clip ->
                 DevelopUgandaFivemods9DualOutputExporter.AssemblyClip(
@@ -770,6 +847,17 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             assemblyExporter = null
             exportedUri = outcome.brandUri
             statusView.text = outcome.detail
+            if (outcome.complete) {
+                resultStateView.setSuccess(
+                    "BRAND COMPLETE",
+                    "the assembled BRAND copy was rendered and verified",
+                )
+            } else {
+                resultStateView.setFailure(
+                    "BRAND FAILED",
+                    outcome.detail.lowercase(Locale.US),
+                )
+            }
             toast(if (outcome.complete) "Assembly BRAND saved" else "Assembly failed; clean clips preserved")
         }
     }
@@ -803,6 +891,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                         }
 
                                     updateTrimLabels()
+                                    sourceUri?.let(::refreshFilmstrip)
 
                                     statusView.text =
                                         "READY • ${formatTime(durationMs)} • tap PLAY or set IN/OUT"
@@ -846,6 +935,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         firstFrameRendered = false
         startSeek.progress = 0
         endSeek.progress = 1000
+        if (::filmstripView.isInitialized) filmstripView.visibility = View.INVISIBLE
 
         sourceView.text =
             "LOADING • $source • ${displayName(uri)}"
@@ -2002,6 +2092,55 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
         endLabel.text =
             "OUT ${formatTime(currentEndMs())}"
+
+        if (::filmstripView.isInitialized) {
+            filmstripView.setCut(currentStartMs(), currentEndMs())
+        }
+    }
+
+    private fun updateFilmstripVisibility() {
+        if (!::filmstripView.isInitialized || !::startSeek.isInitialized || !::endSeek.isInitialized) return
+        val enabled = DevelopUgandaParts9And10Settings.enabled(
+            this,
+            filmstripMode,
+            DevelopUgandaParts9And10Settings.FILMSTRIP,
+            true,
+        )
+        filmstripView.visibility = if (enabled) View.VISIBLE else View.GONE
+        startSeek.visibility = if (enabled) View.GONE else View.VISIBLE
+        endSeek.visibility = if (enabled) View.GONE else View.VISIBLE
+        if (::filmstripToggle.isInitialized) {
+            filmstripToggle.text = if (enabled) {
+                "FILMSTRIP • ON • TAP TO DISABLE"
+            } else {
+                "FILMSTRIP • OFF • TAP TO ENABLE"
+            }
+            filmstripToggle.setTextColor(
+                if (enabled) DevelopUgandaFivemods8Theme.content
+                else DevelopUgandaFivemods8Theme.contentDim,
+            )
+        }
+    }
+
+    private fun refreshFilmstrip(uri: Uri) {
+        if (!::filmstripView.isInitialized || durationMs <= 0L) return
+        val name = displayName(uri)
+        filmstripMode = DevelopUgandaV274MediaVaultStore.modeForMedia(this, uri.toString(), name)
+            ?: DevelopUgandaFivemods12Identity.forModeText(name)?.page
+            ?: DevelopUgandaCameraPage.MAIN
+        updateFilmstripVisibility()
+        val marks = DevelopUgandaTakeMarks.forClip(this, name.substringBeforeLast('.'))
+            .map { it.elapsedMs }
+        val confirmed = DevelopUgandaTranscriptArchive.confirmedForMedia(this, uri, name)
+        filmstripView.bind(
+            uri = uri,
+            displayName = name,
+            durationMs = durationMs,
+            inMs = currentStartMs(),
+            outMs = currentEndMs(),
+            marks = marks,
+            cues = confirmed?.cues.orEmpty(),
+        )
     }
 
     private fun displayName(

@@ -471,6 +471,15 @@ object DevelopUgandaFivemods12HomeShell {
             rightMargin = dp(12)
             bottomMargin = dp(12)
         })
+        val windowObservation = DevelopUgandaResponsiveDeviceLayout.observe(activity) { state ->
+            card.post {
+                DevelopUgandaResponsiveDeviceLayout.applyBottomCardGeometry(activity, host, card, state)
+            }
+        }
+        host.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) = windowObservation.close()
+        })
         val main = Handler(Looper.getMainLooper())
         val refresh = object : Runnable {
             override fun run() {
@@ -577,6 +586,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         addSettingsState()
         addDiagnostics()
         addIdentityOutputReport()
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 2)
         return scroll
     }
 
@@ -622,7 +632,6 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         if (!::page.isInitialized) return
         val old = page.findViewWithTag<ViewGroup>("f12_preflight_block")
         val index = old?.let { page.indexOfChild(it) } ?: -1
-        if (old != null) page.removeView(old)
         val block = LinearLayout(this).apply {
             tag = "f12_preflight_block"
             orientation = LinearLayout.VERTICAL
@@ -631,6 +640,8 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         val snapshot = DevelopUgandaFivemods12Preflight.snapshot(this, selected)
         block.addView(card("${DevelopUgandaFivemods12Identity.forPage(selected).badge} • ${snapshot.summary}", if (snapshot.mayRecord) "No critical local-recording block." else "Resolve every UNAVAILABLE critical item before REC.", DevelopUgandaFivemods12Identity.forPage(selected).accent))
         snapshot.items.forEach { item -> block.addView(preflightCard(item)) }
+        if (old != null && DevelopUgandaAdaptivePageLayout.replace(page, old, block)) return
+        (old?.parent as? ViewGroup)?.removeView(old)
         if (index >= 0) page.addView(block, index) else page.addView(block)
     }
 
@@ -663,6 +674,16 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
                 val state = DevelopUgandaFivemods12Recovery.state(result)
                 val identity = DevelopUgandaFivemods12Identity.forModeText(result.takeId)
                 DevelopUgandaFivemods12SessionLog.recordRecovery(this, state, result.playableSegments, result.unfinishedSegments)
+                page.addView(DevelopUgandaResultStateView(this).apply {
+                    when (state) {
+                        DevelopUgandaFivemods12RecoveryState.RECOVERED ->
+                            setSuccess("RECOVERED", "all finalized segments are playable; originals are preserved")
+                        DevelopUgandaFivemods12RecoveryState.PARTLY_RECOVERED ->
+                            setFailure("PARTLY RECOVERED", result.message.ifBlank { "some segments remain unfinished; originals are preserved" })
+                        DevelopUgandaFivemods12RecoveryState.COULD_NOT_RECOVER ->
+                            setFailure("COULD NOT RECOVER", result.message.ifBlank { "no playable finalized segment was found; originals are preserved" })
+                    }
+                })
                 page.addView(card(
                     "${identity?.badge ?: "MODE UNKNOWN"} • ${state.label}",
                     "RECOVERY 100% • PLAYABLE ${result.playableSegments} • UNFINISHED ${result.unfinishedSegments} • RAW PRESERVED ${result.rawFragmentsPreserved}\nOriginals remain untouched until any recovery copy is independently verified.",
@@ -706,6 +727,10 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
     private fun addSettingsState() {
         section("SETTINGS STATE")
         val motion = DevelopUgandaBroadcastPresentation.motionLevel(this)
+        page.addView(settingCard("DISPLAY LAYOUT", DevelopUgandaResponsiveDeviceLayout.summary(this), "AUTO follows compact, wide, book and tabletop windows. It never changes capture or media."))
+        page.addView(button("CHANGE PHONE / FOLD / WIDE LAYOUT", DevelopUgandaFivemods12Identity.forPage(selected).accent) {
+            DevelopUgandaResponsiveDeviceLayout.showChooser(this, selected, onChanged = ::recreate)
+        })
         page.addView(settingCard("MOTION LEVEL", motion.name, if (motion == DevelopUgandaMotionLevel.OFF) "OFF because the app setting or phone Remove animations setting is off." else "Real changing digits roll; UNKNOWN and UNAVAILABLE stay still."))
         page.addView(settingCard("HEALTH MONITOR", onOff(DevelopUgandaV276RecordingSafety.bool(this, "health_monitor", true)), "Battery, measured storage and Android thermal status."))
         page.addView(settingCard("SESSION JOURNAL", onOff(DevelopUgandaV276RecordingSafety.bool(this, "session_journal", true)), "Interrupted-session state for recovery; CLEAN media is never rewritten."))

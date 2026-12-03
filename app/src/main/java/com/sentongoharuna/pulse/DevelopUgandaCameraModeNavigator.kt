@@ -2,7 +2,6 @@ package com.sentongoharuna.pulse
 
 import android.app.Activity
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
@@ -57,7 +56,10 @@ object DevelopUgandaCameraModeNavigator {
         val outer =
             FrameLayout(activity).apply {
                 tag = "fivemods_8_icon_strip"
-                setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceScrim(240))
+                // GENERAL IMPROVE 3: the mode navigator is part of the
+                // viewfinder, not a blue app-style card. The thin top rule and
+                // selected-mode dot carry structure without covering preview.
+                setBackgroundColor(DevelopUgandaFivemods8Theme.transparent)
                 // Main and Live's existing decks retain a 10dp lower pad. This
                 // cancels that legacy pad while this strip supplies the real
                 // system-bar inset below its own icon row.
@@ -204,20 +206,6 @@ private class DevelopUgandaCameraModeGlyphView(
             } else {
                 DevelopUgandaFivemods8Theme.contentDim
             }
-        val body = RectF(
-            width * 0.13f,
-            height * 0.13f,
-            width * 0.87f,
-            height * 0.87f
-        )
-        backgroundPaint.color =
-            if (active) {
-                DevelopUgandaFivemods8Theme.surfaceRaised
-            } else {
-                DevelopUgandaFivemods8Theme.transparent
-            }
-        canvas.drawRoundRect(body, unit * 0.20f, unit * 0.20f, backgroundPaint)
-
         iconPaint.color = color
         iconPaint.strokeWidth = unit * 0.065f
         // Selection changes colour/backing, never glyph weight.

@@ -180,7 +180,7 @@ class DevelopUgandaFivemods8Application : Application() {
     }
 }
 
-/** Adds only the system top inset; immersive camera layouts remain untouched. */
+/** Keeps ordinary pages clear of status bars, cutouts, navigation and the IME. */
 object DevelopUgandaFivemods12StatusInsets {
     private val originalPadding = WeakHashMap<View, IntArray>()
 
@@ -192,8 +192,17 @@ object DevelopUgandaFivemods12StatusInsets {
             intArrayOf(content.paddingLeft, content.paddingTop, content.paddingRight, content.paddingBottom)
         }
         ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-            val statusTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            view.setPadding(base[0], base[1] + statusTop, base[2], base[3])
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout(),
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(
+                base[0] + safe.left,
+                base[1] + safe.top,
+                base[2] + safe.right,
+                base[3] + maxOf(safe.bottom, ime.bottom),
+            )
             insets
         }
         ViewCompat.requestApplyInsets(content)

@@ -1,5 +1,5 @@
 name: 00 - DU 286.50 GENERAL IMPROVE 4 APK
-# Unique workflow and source names keep Android/GitHub phone pickers distinct.
+# Builds the ordinary committed source directly; no generated overlay or archive.
 
 on:
   workflow_dispatch:
@@ -7,8 +7,16 @@ on:
     branches:
       - main
     paths:
-      - "Develop-Uganda-28650-General-Improve-4-source.zip"
       - ".github/workflows/00-GENERAL-IMPROVE-4-DU28650-APK.yml"
+      - "app/**"
+      - "ci/**"
+      - "baseline/**"
+      - "archive/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "SOURCE-MANIFEST-SHA256.txt"
+      - "GENERAL-IMPROVE-4-RELEASE-NOTES.md"
 
 permissions:
   contents: read
@@ -23,19 +31,14 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: Check out uploaded files
+      - name: Check out ordinary committed source
         uses: actions/checkout@v6
 
-      - name: Extract and identify General Improve 4 source
+      - name: Identify General Improve 4 source
         shell: bash
         run: |
           set -euo pipefail
-          archive="Develop-Uganda-28650-General-Improve-4-source.zip"
-          project="_du28650_source/Develop-Uganda-28600-Parts-9-10"
-          test -f "$archive"
-          unzip -tq "$archive"
-          mkdir -p "_du28650_source"
-          unzip -q "$archive" -d "_du28650_source"
+          project="."
           test -f "$project/settings.gradle.kts"
           test -f "$project/app/build.gradle.kts"
           test -f "$project/ci/verify_source_contracts.py"
@@ -54,18 +57,16 @@ jobs:
           gradle-version: "8.13"
 
       - name: Verify protected source contracts
-        working-directory: _du28650_source/Develop-Uganda-28600-Parts-9-10
         run: python3 ci/verify_source_contracts.py
 
       - name: Build app, unit tests and instrumentation APK
-        working-directory: _du28650_source/Develop-Uganda-28600-Parts-9-10
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
 
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
           name: 00-DU28650-GENERAL-IMPROVE-4-COMPILED-APK-${{ github.run_number }}
-          path: _du28650_source/Develop-Uganda-28600-Parts-9-10/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -82,7 +83,6 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          working-directory: _du28650_source/Develop-Uganda-28600-Parts-9-10
           emulator-boot-timeout: 600
           disable-animations: true
           script: timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace
@@ -93,8 +93,8 @@ jobs:
         with:
           name: DU28650-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
-            _du28650_source/Develop-Uganda-28600-Parts-9-10/app/build/outputs/androidTest-results/connected/**
-            _du28650_source/Develop-Uganda-28600-Parts-9-10/app/build/reports/androidTests/connected/**
+            app/build/outputs/androidTest-results/connected/**
+            app/build/reports/androidTests/connected/**
           if-no-files-found: warn
           retention-days: 14
 
@@ -102,6 +102,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 00-DU28650-GENERAL-IMPROVE-4-DEVICE-VERIFIED-APK-${{ github.run_number }}
-          path: _du28650_source/Develop-Uganda-28600-Parts-9-10/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

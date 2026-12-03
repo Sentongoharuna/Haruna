@@ -90,6 +90,20 @@ object DevelopUgandaV275ControlSurface {
             .putBoolean("ghost_overlay", false)
             .apply()
 
+        val activeMode = DevelopUgandaParts9And10Settings.activeMode(context)
+        DevelopUgandaParts9And10Settings.setEnabled(
+            context,
+            activeMode,
+            DevelopUgandaParts9And10Settings.GHOST_FRAME,
+            false,
+        )
+        DevelopUgandaParts9And10Settings.setEnabled(
+            context,
+            activeMode,
+            DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON,
+            true,
+        )
+
         DevelopUgandaV273MotionShotControl.setShotMode(context, shot)
         context.duSharedPreferences(DevelopUgandaV273MotionShotControl.PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("movement_coach", true)
@@ -181,20 +195,14 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         DevelopUgandaFivemods8Theme.applyTypeScale(search, 13f)
         search.doAfterTextChanged { editable ->
             val query = editable?.toString()?.trim().orEmpty()
-            for (index in 2 until page.childCount) {
-                val child = page.getChildAt(index)
-                child.visibility = if (query.isBlank() || viewText(child).contains(query, ignoreCase = true)) {
-                    View.VISIBLE
-                } else {
-                    View.GONE
-                }
-            }
+            DevelopUgandaAdaptivePageLayout.filter(page, query, ::viewText)
         }
         page.addView(search, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = space(8); bottomMargin = space(8) })
         scroll.addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 2)
         return scroll to page
     }
 
@@ -395,8 +403,32 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "CAMERA SETTINGS • V277",
+            "CAMERA SETTINGS • V286.50",
             "Capture, output, sound, continuity and motion controls. Full legacy Pro Settings remain available inside the Field Camera."
+        )
+
+        section(page, "DISPLAY LAYOUT")
+        action(
+            page,
+            "PHONE / FOLD / WIDE WORKSPACE",
+            "Current: ${DevelopUgandaResponsiveDeviceLayout.summary(this)} • AUTO follows the active window and physical hinge without changing capture.",
+            gold,
+        ) {
+            DevelopUgandaResponsiveDeviceLayout.showChooser(this, onChanged = ::recreate)
+        }
+        action(
+            page,
+            "FOLD HUD PANE",
+            "Current: ${DevelopUgandaResponsiveDeviceLayout.controlPaneSummary(this)} • place status and operator controls LEFT, RIGHT or automatically in the safest pane.",
+            cyan,
+        ) {
+            DevelopUgandaResponsiveDeviceLayout.showControlPaneChooser(this, onChanged = ::recreate)
+        }
+        info(
+            page,
+            "LIVE WINDOW",
+            DevelopUgandaResponsiveDeviceLayout.diagnosticSummary(this),
+            muted,
         )
 
         action(page, "OPEN FULL PRO CAMERA SETTINGS", "Opens the actual Field/Cinema camera with its complete cumulative settings drawer already open.", cyan) {
@@ -511,8 +543,32 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "WORKFLOW + SYSTEM SETTINGS • V277",
+            "WORKFLOW + SYSTEM SETTINGS • V286.50",
             "First-page behavior, guidance, story/vault organization, recovery and accessibility remain separated from capture controls."
+        )
+
+        section(page, "DISPLAY LAYOUT")
+        action(
+            page,
+            "PHONE / FOLD / WIDE WORKSPACE",
+            "Current: ${DevelopUgandaResponsiveDeviceLayout.summary(this)} • one shared selection controls the hub, cameras, settings, recovery, vault and editor.",
+            gold,
+        ) {
+            DevelopUgandaResponsiveDeviceLayout.showChooser(this, onChanged = ::recreate)
+        }
+        action(
+            page,
+            "FOLD HUD PANE",
+            "Current: ${DevelopUgandaResponsiveDeviceLayout.controlPaneSummary(this)} • shared with all five camera modes; ordinary-phone layouts remain full width.",
+            cyan,
+        ) {
+            DevelopUgandaResponsiveDeviceLayout.showControlPaneChooser(this, onChanged = ::recreate)
+        }
+        info(
+            page,
+            "LIVE WINDOW",
+            DevelopUgandaResponsiveDeviceLayout.diagnosticSummary(this),
+            muted,
         )
 
         section(page, "FIRST PAGE CONTROL SURFACE")

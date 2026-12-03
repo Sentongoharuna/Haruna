@@ -668,6 +668,19 @@ class DevelopUgandaV276RecoveryCenterActivity : DevelopUgandaV275SettingsBaseAct
             },
             if (recovered.isEmpty()) green else gold
         )
+        recovered.forEach { result ->
+            val state = DevelopUgandaFivemods12Recovery.state(result)
+            page.addView(DevelopUgandaResultStateView(this).apply {
+                when (state) {
+                    DevelopUgandaFivemods12RecoveryState.RECOVERED ->
+                        setSuccess("RECOVERED", "all finalized segments are playable; originals are preserved")
+                    DevelopUgandaFivemods12RecoveryState.PARTLY_RECOVERED ->
+                        setFailure("PARTLY RECOVERED", result.message.ifBlank { "some segments remain unfinished; originals are preserved" })
+                    DevelopUgandaFivemods12RecoveryState.COULD_NOT_RECOVER ->
+                        setFailure("COULD NOT RECOVER", result.message.ifBlank { "no playable finalized segment was found; originals are preserved" })
+                }
+            })
+        }
         if (DevelopUgandaV276RecordingSafety.needsRecoveryReview(this)) {
             action(page, "MARK RECOVERY REVIEWED", "Acknowledges the interrupted/needs-check state. It does not delete, rename or modify any media.", gold) {
                 DevelopUgandaV276RecordingSafety.markRecoveryReviewed(this)

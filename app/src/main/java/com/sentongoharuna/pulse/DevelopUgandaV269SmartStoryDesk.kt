@@ -242,7 +242,10 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
     private fun buildUi() {
         val scroll=ScrollView(this).apply{setBackgroundColor(ink);isFillViewport=true}
         host=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(14),dp(12),dp(28));setBackgroundColor(ink)}
-        scroll.addView(host); setContentView(scroll); refresh()
+        scroll.addView(host)
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, host, fullSpanCount = 3)
+        setContentView(scroll)
+        refresh()
     }
 
     private fun refresh() {
@@ -252,7 +255,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        top.addView(text("develop.uganda • V273 PRO CAM",20f,white,true), LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+        top.addView(text("develop.uganda • V273 PRO CAM",13f,white,true), LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
         top.addView(action("ⓘ GUIDE",gold) {
             DevelopUgandaV270Guidance.showFeature(
                 this,
@@ -371,6 +374,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
         a2.addView(action("SHARE STORY SUMMARY",gold){shareSummary()},LinearLayout.LayoutParams(0,dp(46),1f).apply{rightMargin=dp(3)})
         a2.addView(action("RESET PROGRESS",red){confirmReset()},LinearLayout.LayoutParams(0,dp(46),1f).apply{leftMargin=dp(3)})
         host.addView(a2)
+        DevelopUgandaAdaptivePageLayout.recapture(host)
     }
 
     private fun shotRow(shot:String):View {
@@ -391,7 +395,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
 
     private fun shareSummary(){ val text="${DevelopUgandaV269StoryDeskStore.storyTitle(this).ifBlank{"develop.uganda story"}}\n${DevelopUgandaV269StoryDeskStore.statusSummary(this)}\n${DevelopUgandaV269StoryDeskStore.storyLocation(this)}"; startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,text)},"Share story summary")) }
     private fun confirmReset(){AlertDialog.Builder(this).setTitle("Reset story progress?").setMessage("Story title stays, but shot completion, clip counters, rating and notes reset.").setPositiveButton("RESET"){_,_->DevelopUgandaV269StoryDeskStore.resetStoryProgress(this);refresh()}.setNegativeButton("CANCEL",null).show()}
-    private fun section(title:String){host.addView(text(title,9f,gold,true).apply{setPadding(dp(2),dp(14),0,dp(6))})}
+    private fun section(title:String){host.addView(text(title,9f,gold,true).apply{tag="du_section_label";setPadding(dp(2),dp(14),0,dp(6))})}
     private fun panelBlock()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(11),dp(10),dp(11),dp(10));background=rounded(panel,line,18,1)}
     private fun text(value:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=value;textSize=size;setTextColor(color);if(bold)typeface=Typeface.DEFAULT_BOLD}
     private fun input(hintText:String,value:String)=EditText(this).apply{hint=hintText;setHintTextColor(muted);setTextColor(white);textSize=9.5f;setText(value);setSingleLine(true);background=rounded(card,line,12,1);setPadding(dp(10),0,dp(10),0)}
