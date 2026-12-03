@@ -1872,11 +1872,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     ?: intArrayOf()
 
             val colorCorrectionModes =
-                info.getCameraCharacteristic(
-                    CameraCharacteristics
-                        .COLOR_CORRECTION_AVAILABLE_MODES
-                )
-                    ?: intArrayOf()
+                v246AvailableColorCorrectionModes(info)
 
             var detailLabel =
                 "ISP"
@@ -2051,6 +2047,27 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "IMAGE ENGINE • PHONE ISP FALLBACK"
         }
     }
+
+    private fun v246AvailableColorCorrectionModes(
+        info: Camera2CameraInfo,
+    ): IntArray {
+        // COLOR_CORRECTION_AVAILABLE_MODES was added in API 36. Keep the
+        // field reference in a separate guarded method so API 35 and older
+        // phones honestly report no exposed mode instead of linking/crashing.
+        return if (Build.VERSION.SDK_INT >= 36) {
+            v246Api36ColorCorrectionModes(info)
+        } else {
+            intArrayOf()
+        }
+    }
+
+    @android.annotation.TargetApi(36)
+    private fun v246Api36ColorCorrectionModes(
+        info: Camera2CameraInfo,
+    ): IntArray =
+        info.getCameraCharacteristic(
+            CameraCharacteristics.COLOR_CORRECTION_AVAILABLE_MODES,
+        ) ?: intArrayOf()
 
     internal fun v247DetailLabel(): String {
         return if (v247AdaptiveDetailEnabled) {

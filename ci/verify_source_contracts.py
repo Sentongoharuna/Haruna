@@ -883,6 +883,11 @@ need("override fun onCreate(arguments: Bundle?)" in instrumentation_text and
      "super.onCreate(arguments)" in instrumentation_text and
      "start()" in instrumentation_text,
      "device gate runner does not start its Instrumentation lifecycle")
+need("v246AvailableColorCorrectionModes(info)" in camera and
+     "Build.VERSION.SDK_INT >= 36" in camera and
+     "v246Api36ColorCorrectionModes" in camera and
+     camera.count("CameraCharacteristics.COLOR_CORRECTION_AVAILABLE_MODES") == 1,
+     "API 36 color-correction characteristic is not isolated from older phones")
 for anchor in (
     "modeProfilesAreExactlyFiveInNavigatorOrder",
     "modeDestinationsResolveAndLaunch",
