@@ -10230,6 +10230,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             lightAdvisorView.visibility = View.GONE
             return
         }
+        if (lastLightWarningRecommendation == null) {
+            lastLightWarningRecommendation = recommendation
+            lightAdvisorView.visibility = View.GONE
+            return
+        }
         if (recommendation == lastLightWarningRecommendation) return
 
         lastLightWarningRecommendation = recommendation

@@ -603,6 +603,7 @@ for anchor in (
 need("lightWarningStabilizeMs = 2_000L" in camera and
      "lightWarningVisibleMs = 2_200L" in camera and
      "ambientLightRecommendation() != recommendation" in camera and
+     "if (lastLightWarningRecommendation == null)" in camera and
      "lastLightWarningRecommendation = recommendation" in camera,
      "light warning can permanently cover preview instead of behaving transiently")
 
