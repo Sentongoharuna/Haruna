@@ -387,6 +387,10 @@ need('tag = "f12_status_strip"' in field_ui12,
      "single FIVEMODS 12 camera-status owner missing")
 need(field_ui12.count("setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1") >= 4,
      "large-font camera header can truncate instead of fitting its measured width")
+need("val maximumAccessibilityText = fontScale >= 1.8f" in field_ui12 and
+     field_ui12.count("setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)") >= 4 and
+     field_ui12.count("setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 6f)") >= 4,
+     "maximum-accessibility camera status still depends on late Android autosize")
 need("text = identity.burnLabel.uppercase(Locale.US)" in field_ui12,
      "camera status identity regained a redundant icon word at large font scale")
 need("orientation = if (largeSystemText) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL" in field_ui12 and

@@ -328,7 +328,9 @@ object DevelopUgandaFivemods12CameraShell {
             elevation = 0f
             tag = "f12_status_strip"
         }
-        val largeSystemText = activity.resources.configuration.fontScale >= 1.3f
+        val fontScale = activity.resources.configuration.fontScale
+        val largeSystemText = fontScale >= 1.3f
+        val maximumAccessibilityText = fontScale >= 1.8f
         val header = LinearLayout(activity).apply {
             orientation = if (largeSystemText) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -345,6 +347,10 @@ object DevelopUgandaFivemods12CameraShell {
             maxLines = 1
             isSingleLine = true
             setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            if (maximumAccessibilityText) {
+                setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 6f)
+            }
             isClickable = true
             isFocusable = true
             tag = "f12_identity_badge"
@@ -362,6 +368,10 @@ object DevelopUgandaFivemods12CameraShell {
             maxLines = 1
             isSingleLine = true
             setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            if (maximumAccessibilityText) {
+                setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 6f)
+            }
         }
         if (largeSystemText) {
             header.addView(badge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
@@ -381,6 +391,10 @@ object DevelopUgandaFivemods12CameraShell {
             maxLines = 1
             isSingleLine = true
             setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            if (maximumAccessibilityText) {
+                setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 6f)
+            }
         }
         val mode = metric()
         val format = metric()
@@ -413,6 +427,10 @@ object DevelopUgandaFivemods12CameraShell {
             maxLines = 1
             isSingleLine = true
             setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            if (maximumAccessibilityText) {
+                setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 6f)
+            }
         }
         panel.addView(device, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
         root.addView(
