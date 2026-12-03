@@ -509,9 +509,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         waitForIdleSync()
-        SystemClock.sleep(700L)
-        waitForIdleSync()
         val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        awaitTagged(root, "fivemods_8_icon_strip", 4_000L)
 
         val navigator = findTagged(root, "fivemods_8_icon_strip").single()
         val navigatorBackground = navigator.background as? ColorDrawable

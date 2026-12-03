@@ -1034,6 +1034,7 @@ for anchor in (
     "warningThresholdRequiresRecordedOverride",
     "cameraStatusHasOneOwnerAtLargestFontScale",
     'awaitTagged(root, "f12_status_strip", 4_000L)',
+    'awaitTagged(root, "fivemods_8_icon_strip", 4_000L)',
     "foldableAndPhoneLayoutsAreSelectableAndHonest",
     "awaitCompactTagged",
     "adaptiveWindowClassesAndSharedDisplayControl",
