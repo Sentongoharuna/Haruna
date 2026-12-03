@@ -685,6 +685,8 @@ safe_ui = selected(
 )
 need("visibility = View.GONE" not in safe_ui,
      "a successful refresh can silently hide a recorded runtime fault")
+need("faultAnchor(key) ?: v28012RibbonView ?: cards.firstOrNull()?.shell" in hub,
+     "orphaned panel faults can be recorded without a visible hub owner")
 flow = selected(
     hub,
     "    private fun buildFlowTrack(): View {",

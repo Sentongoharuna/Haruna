@@ -646,7 +646,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun showUiFault(fault: DevelopUgandaV28012RuntimeGuard.UiFault) {
         val key = faultAreaKey(fault.area)
-        val marker = uiFaultMarkers[key] ?: faultAnchor(key)?.let { anchor ->
+        // Some legacy panels are intentionally absent from the dense hub. Their
+        // faults still need a visible owner, so attach them to the always-present
+        // Field Reliability console instead of recording them silently.
+        val markerAnchor = faultAnchor(key) ?: v28012RibbonView ?: cards.firstOrNull()?.shell
+        val marker = uiFaultMarkers[key] ?: markerAnchor?.let { anchor ->
             val parent = anchor.parent as? ViewGroup ?: return@let null
             text("⚠ $key • DATA UNKNOWN", 8f, muted, true).apply {
                 alpha = 0.72f
