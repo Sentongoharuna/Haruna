@@ -393,6 +393,10 @@ need("val maximumAccessibilityText = fontScale >= 1.8f" in field_ui12 and
      "maximum-accessibility camera status still depends on late Android autosize")
 need("text = identity.burnLabel.uppercase(Locale.US)" in field_ui12,
      "camera status identity regained a redundant icon word at large font scale")
+need("compactGpsHud(DevelopUgandaFivemods12Preflight.shortGpsLabel(activity))" in field_ui12 and
+     "compactStateHud(DevelopUgandaFivemods12Preflight.shortNetworkLabel(activity))" in field_ui12 and
+     'append(" • WARN ").append(warnings.size)' in field_ui12,
+     "camera device HUD regained verbose reasons that cannot fit one measured line")
 need("orientation = if (largeSystemText) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL" in field_ui12 and
      field_ui12.count("LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22))") >= 2,
      "large-font camera identity and preview state lost their full-width rows")

@@ -257,15 +257,28 @@ object DevelopUgandaFivemods12CameraShell {
             } ?: statusText(audioView, "AUDIO", broadcastStatus.audio)
 
             val warnings = protection.warnings
+            val gpsHud = compactGpsHud(DevelopUgandaFivemods12Preflight.shortGpsLabel(activity))
+            val networkHud = compactStateHud(DevelopUgandaFivemods12Preflight.shortNetworkLabel(activity))
             deviceView.text = buildString {
-                append("THERM ").append(protection.thermalStatus)
-                append(" • GPS ").append(DevelopUgandaFivemods12Preflight.shortGpsLabel(activity))
-                append(" • NET ").append(DevelopUgandaFivemods12Preflight.shortNetworkLabel(activity))
-                if (warnings.isNotEmpty()) append(" • ").append(warnings.joinToString(" • "))
+                append("THM ").append(protection.thermalStatus)
+                append(" • GPS ").append(gpsHud)
+                append(" • NET ").append(networkHud)
+                if (warnings.isNotEmpty()) append(" • WARN ").append(warnings.size)
             }
             val warning = warnings.isNotEmpty()
             deviceView.setTextColor(if (warning) DevelopUgandaFivemods8Theme.warning else DevelopUgandaFivemods8Theme.contentDim)
             DevelopUgandaStatusMotion.setBreathing(activity, deviceView, warning)
+        }
+
+        private fun compactStateHud(value: String): String =
+            value.substringBefore(" • ").trim().uppercase(Locale.US)
+
+        private fun compactGpsHud(value: String): String {
+            val age = Regex("""\b(now|\d+\s+s|\d+\s+min)\s+old\b""", RegexOption.IGNORE_CASE)
+                .find(value)?.groupValues?.getOrNull(1)?.replace(" ", "")?.uppercase(Locale.US)
+            val accuracy = Regex("""±\d+\s*m""", RegexOption.IGNORE_CASE)
+                .find(value)?.value?.replace(" ", "")?.uppercase(Locale.US)
+            return listOfNotNull(compactStateHud(value), age, accuracy).joinToString("/")
         }
 
         private fun bind(
