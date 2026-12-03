@@ -1,4 +1,5 @@
 name: 00 - DU 286.40 GENERAL IMPROVE 3 APK
+# Registered separately so this new workflow can receive its first push run.
 
 on:
   workflow_dispatch:
