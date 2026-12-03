@@ -902,7 +902,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     @Volatile private var ambientLux: Float? = null
     private var lightWarningGeneration = 0L
     private var lastLightWarningRecommendation: String? = null
-    private val lightWarningStabilizeMs = 1_000L
+    private val lightWarningStabilizeMs = 2_000L
     private val lightWarningVisibleMs = 2_200L
     @Volatile private var gnssSatellitesVisible = -1
     @Volatile private var gnssSatellitesUsed = -1

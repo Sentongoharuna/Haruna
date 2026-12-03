@@ -600,7 +600,7 @@ for anchor in (
     'if (isThermalSevereOrWorse()) View.VISIBLE else View.GONE',
 ):
     need(anchor in camera, f"actionable-warning-only camera contract missing: {anchor}")
-need("lightWarningStabilizeMs = 1_000L" in camera and
+need("lightWarningStabilizeMs = 2_000L" in camera and
      "lightWarningVisibleMs = 2_200L" in camera and
      "ambientLightRecommendation() != recommendation" in camera and
      "lastLightWarningRecommendation = recommendation" in camera,
