@@ -166,6 +166,10 @@ class DevelopUgandaFivemods8Application : Application() {
                 if (!DevelopUgandaFivemods12StatusInsets.isImmersiveCamera(activity)) {
                     activity.findViewById<View>(android.R.id.content)?.let { content ->
                         DevelopUgandaBroadcastPresentation.applyReadability(content)
+                        DevelopUgandaBroadcastPresentation.unifyButtons(
+                            content,
+                            DevelopUgandaModeProfiles.selected(activity),
+                        )
                         DevelopUgandaFivemods12LiveDigits.attach(activity, content)
                     }
                 }

@@ -73,6 +73,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
             "cameraOwnsTheFirstVisibleFrame" to ::cameraOwnsTheFirstVisibleFrame,
             "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow" to ::cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow,
+            "cameraReleasesOnBackgroundAndReopens" to ::cameraReleasesOnBackgroundAndReopens,
             "foldableAndPhoneLayoutsAreSelectableAndHonest" to ::foldableAndPhoneLayoutsAreSelectableAndHonest,
             "adaptiveWindowClassesAndSharedDisplayControl" to ::adaptiveWindowClassesAndSharedDisplayControl,
             "sharedAdaptiveObserverAndHudPaneAreLive" to ::sharedAdaptiveObserverAndHudPaneAreLive,
@@ -517,6 +518,20 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "The optional side rail returned to the default camera surface"
         }
         for (tag in listOf(
+            "v237_camera_mode_row",
+            "v237_camera_zoom_row",
+            "v237_camera_exposure_row",
+        )) {
+            val view = findTagged(root, tag).single()
+            require(view.visibility == View.GONE) {
+                "$tag returned as a floating camera control"
+            }
+        }
+        val tools = findTagged(root, "v237_camera_tools_row").single() as ViewGroup
+        require(tools.visibility == View.GONE) {
+            "Settings controls returned as floating buttons over the preview"
+        }
+        for (tag in listOf(
             "develop_uganda_v236_field_intelligence",
             "v244_cinema_status_strip",
             "gi3_ready_chip",
@@ -569,8 +584,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val lut = findTagged(root, "develop_uganda_v235_live_grade_panel").single()
         require(lut.visibility == View.VISIBLE) { "LUT control was not restored" }
         val settings = findTagged(root, "gi5_camera_settings").single() as TextView
-        require(settings.visibility == View.VISIBLE && settings.text.toString().contains("SETTINGS")) {
-            "Settings control is not explicit and visible"
+        require(settings.text.toString().contains("SETTINGS") &&
+            (settings.parent as? View)?.visibility == View.GONE) {
+            "Settings route was deleted instead of moved off the preview"
         }
 
         val actionRow = findTagged(root, "v237_camera_action_row").single() as ViewGroup
@@ -646,7 +662,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
         for (tag in listOf(
             "develop_uganda_v235_live_grade_panel",
-            "gi5_camera_settings",
             "gi4_professional_record_tally",
             "fivemods_8_icon_strip",
         )) {
@@ -671,6 +686,50 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
 
         runOnMainSync { activity.finish() }
+        waitForIdleSync()
+    }
+
+    private fun cameraReleasesOnBackgroundAndReopens() {
+        val cameraActivity = startActivitySync(
+            Intent(app, DevelopUgandaInterviewCameraActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        waitForIdleSync()
+        SystemClock.sleep(1_000L)
+
+        val hub = startActivitySync(
+            Intent(app, DevelopUgandaGeneralHubActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        waitForIdleSync()
+        SystemClock.sleep(350L)
+        waitForIdleSync()
+
+        val providerField = DevelopUgandaCameraActivity::class.java
+            .getDeclaredField("provider")
+            .apply { isAccessible = true }
+        require(providerField.get(cameraActivity) == null) {
+            "CameraActivity retained ProcessCameraProvider ownership while backgrounded"
+        }
+
+        runOnMainSync { hub.finish() }
+        waitForIdleSync()
+        SystemClock.sleep(900L)
+        waitForIdleSync()
+
+        require(!cameraActivity.isFinishing && !cameraActivity.isDestroyed) {
+            "CameraActivity crashed while reacquiring the camera"
+        }
+        val root = cameraActivity.findViewById<ViewGroup>(android.R.id.content)
+        val state = findTagged(root, "gi5_camera_startup_state").single() as TextView
+        require(
+            findTagged(root, "gi4_professional_record_tally").isNotEmpty() &&
+                (state.visibility != View.VISIBLE || state.text.isNotBlank()),
+        ) {
+            "CameraActivity returned to a blank page after background release"
+        }
+
+        runOnMainSync { cameraActivity.finish() }
         waitForIdleSync()
     }
 

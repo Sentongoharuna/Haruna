@@ -221,8 +221,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28652' in gradle and 'versionName = "286.52-camera-first-frame"' in gradle,
-     "camera-first-frame version identity changed")
+need('versionCode = 28653' in gradle and 'versionName = "286.53-clean-camera-controls"' in gradle,
+     "clean-camera-controls version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -535,7 +535,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V286.52 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V286.53 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 
 # General Improve 4 restores the two requested routes while keeping one owner
@@ -559,7 +559,7 @@ need('tag = "gi3_ready_chip"' in operator_experience and
 need('if (readyChip.visibility != View.VISIBLE || !hudVisible) return' in operator_experience,
      "hidden restore chip can still auto-hide the camera HUD")
 
-# V286.52: the camera must attach a real first frame before expensive UI
+# V286.53: the camera must attach a real first frame before expensive UI
 # construction, observe CameraX's stream state, and expose a bounded recovery
 # state instead of Android's uniform window background.
 styles = (ROOT / "app/src/main/res/values/styles.xml").read_text(encoding="utf-8")
@@ -588,6 +588,34 @@ need(camera.index("installCameraLaunchShell()") < camera.index("initialiseCamera
      "device services can block before the app owns the first camera frame")
 need('tag = "gi5_camera_settings"' in camera,
      "minimal camera Settings route missing")
+for anchor in (
+    "modeRow.visibility = View.GONE",
+    "reportToolsRow.visibility = View.GONE",
+    "zoomRow.visibility = View.GONE",
+    "exposureRow.visibility = View.GONE",
+    '"CAMERA CONTROLS"',
+    'tag = "gi4_professional_record_tally"',
+):
+    need(anchor in camera, f"clean camera control surface missing: {anchor}")
+need("fun unifyButtons(root: View" in presentation and
+     "private fun styleButtonChromeOnly(" in presentation and
+     "DevelopUgandaBroadcastPresentation.unifyButtons(" in read("DevelopUgandaFivemods8Theme.kt"),
+     "workflow-page button chrome is not shared app-wide")
+for anchor in (
+    "cameraProviderRequestInFlight",
+    "cameraOwnershipGeneration",
+    "cameraBindInProgress",
+    "releaseAfterRecordingFinalizes",
+    "private fun releaseIdleCameraOwnership(",
+    "private fun bindCameraSession()",
+    '"CAMERA RELEASED • TAP TO RETRY"',
+    "override fun onStop()",
+):
+    need(anchor in camera, f"camera ownership containment missing: {anchor}")
+need(camera.index("!cameraActivityResumed") < camera.index("private fun bindCameraSession()"),
+     "CameraX bind is not lifecycle guarded")
+need(camera.count("releaseIdleCameraOwnership(clearProvider = true)") >= 5,
+     "camera ownership is not released across failure/background/destroy paths")
 need('getBoolean("advanced_hud", false)' in camera and
      camera.index("attachAdvancedCameraHudIfEnabled()") < camera.index("private fun attachAdvancedCameraHudIfEnabled()"),
      "optional camera overlays are not gated off the default startup path")
@@ -677,8 +705,8 @@ for anchor in (
     "timeout-minutes: 60",
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
-    "Run all 28 bounded device tests",
-    "00-DOWNLOAD-DU28652-CAMERA-FIRST-FRAME-APK-",
+    "Run all 29 bounded device tests",
+    "00-DOWNLOAD-DU28653-CLEAN-CAMERA-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -688,18 +716,18 @@ need("base64" not in workflow.lower() and "F12_OVERLAY" not in workflow,
 need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
      "source_hash was not updated for the packaged ordinary source")
 
-recovery_workflow_path = ROOT / ".github/workflows/00-DU28652-CAMERA-FIRST-FRAME-APK.yml"
-need(recovery_workflow_path.is_file(), "push-triggered camera-first-frame workflow missing")
+recovery_workflow_path = ROOT / ".github/workflows/00-DU28653-CLEAN-CAMERA-CONTROLS-APK.yml"
+need(recovery_workflow_path.is_file(), "push-triggered clean-camera-controls workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28652',
-    'versionName = "286.52-camera-first-frame"',
-    "Run all 28 bounded API 35 device tests",
+    'versionCode = 28653',
+    'versionName = "286.53-clean-camera-controls"',
+    "Run all 29 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28652-CAMERA-FIRST-FRAME-APK-",
+    "00-DOWNLOAD-DU28653-CLEAN-CAMERA-APK-",
 ):
-    need(anchor in recovery_workflow, f"camera-first-frame workflow missing: {anchor}")
+    need(anchor in recovery_workflow, f"clean-camera-controls workflow missing: {anchor}")
 
 # SAFE HOME regression gate: every printf-style call has an explicit fixed
 # locale. There are no translated string resources containing raw percent
@@ -1002,6 +1030,7 @@ for anchor in (
     "generalImprove4RecordControlsAndGuidesStayProfessional",
     "cameraOwnsTheFirstVisibleFrame",
     "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow",
+    "cameraReleasesOnBackgroundAndReopens",
     "TEST_TIMEOUT_SECONDS = 90L",
     "future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)",
     'wm size 1768x2208',
@@ -1014,7 +1043,7 @@ for anchor in (
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "286.52-camera-first-frame",
+    "release": "286.53-clean-camera-controls",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),
@@ -1025,7 +1054,7 @@ report = {
     "rtmps_key_storage": "ANDROID_KEYSTORE_AES_GCM",
     "delivery_arrival_proof": "SHA-256",
     "device_gate": instrumentation.name,
-    "device_test_count": 28,
+    "device_test_count": 29,
     "fivemods12_preflight_checks": 8,
     "fivemods12_preview_restart_limit": 2,
     "parts_9_detection_overlay": "SCREEN_ONLY_MEASURED",

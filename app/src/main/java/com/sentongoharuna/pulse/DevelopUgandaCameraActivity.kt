@@ -189,6 +189,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var cameraPreviewRecoveryAttempts = 0
     private var cameraRecoveryView: TextView? = null
     private var advancedCameraHudAttached = false
+    private var cameraProviderRequestInFlight = false
+    private var cameraProviderRequestGeneration = 0L
+    private var cameraOwnershipGeneration = 0L
+    private var cameraBindInProgress = false
+    private var cameraBindRequested = false
+    private var releaseAfterRecordingFinalizes = false
 
     // V187: dedicated screen-space narration. This is visible to the
     // operator but is NOT burned into the recording. The recorded overlay
@@ -950,24 +956,45 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun isInterviewCamera(): Boolean =
         additiveModeProfile()?.page == DevelopUgandaCameraPage.INTERVIEW
 
-    /** Release only while idle, before the shared navigator opens another mode. */
-    private fun releaseCameraForModeSwitch() {
-        if (recording != null) return
+    /**
+     * Release this Activity's CameraX ownership while it is idle.  The
+     * generation invalidates any ProcessCameraProvider callback that was
+     * queued before a Fold transition, app background, or mode hand-off.
+     */
+    private fun releaseIdleCameraOwnership(clearProvider: Boolean = true) {
+        if (recording != null) {
+            releaseAfterRecordingFinalizes = true
+            return
+        }
+        cameraOwnershipGeneration += 1L
+        cameraProviderRequestInFlight = false
+        cameraProviderRequestGeneration = cameraOwnershipGeneration
+        cameraBindRequested = false
+        cameraPreviewStreaming = false
+        uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
+
+        val ownedProvider = provider
+        if (clearProvider) provider = null
         try {
-            provider?.unbindAll()
+            ownedProvider?.unbindAll()
         } catch (_: Exception) {
         }
         try {
             overlayEffect?.close()
         } catch (_: Exception) {
         }
-        // ProcessCameraProvider is process-wide. Clear this Activity's handle
-        // so its later onDestroy cannot unbind the destination's new session.
-        provider = null
         overlayEffect = null
         camera = null
         videoCapture = null
         imageCapture = null
+    }
+
+    /** Release only while idle, before the shared navigator opens another mode. */
+    private fun releaseCameraForModeSwitch() {
+        if (recording != null) return
+        // ProcessCameraProvider is process-wide. Clear this Activity's handle
+        // so its later onDestroy cannot unbind the destination's new session.
+        releaseIdleCameraOwnership(clearProvider = true)
     }
 
     private var reportDisplayMode = "FIELD REPORT"
@@ -1187,7 +1214,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU 286.52\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU 286.53\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -3743,15 +3770,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             DevelopUgandaFivemods8Theme.accent
         )
 
-        // ORBIT DECK: a custom floating control system. No large black panel.
+        // CAMERA INSTRUMENT DECK: one aligned edge console. Optional controls
+        // live in Settings instead of floating independently over the frame.
         bottomDeck = LinearLayout(this).apply {
             tag = "v237_camera_deck"
             orientation = LinearLayout.VERTICAL
             setPadding(
-                dp(10),
+                dp(8),
                 dp(4),
-                dp(10),
-                dp(10)
+                dp(8),
+                dp(6)
             )
             setBackgroundColor(DevelopUgandaFivemods8Theme.transparent)
         }
@@ -3815,6 +3843,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 )
             }
         }
+        modeRow.visibility = View.GONE
         bottomDeck.addView(modeRow)
 
         identityRow = row().apply {
@@ -3854,7 +3883,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         )
 
         settingsButton = deckButton(
-            "SETTINGS\nREPORT",
+            "SETTINGS • CAMERA",
             DevelopUgandaFivemods8Theme.accent
         ).apply { tag = "gi5_camera_settings" }
 
@@ -3868,25 +3897,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             DevelopUgandaFivemods8Theme.accent
         )
 
-        listOf(
-            viewModeButton,
+        reportToolsRow.addView(
             settingsButton,
-            guidesButton,
-            resetButton
-        ).forEachIndexed { index, button ->
-            reportToolsRow.addView(
-                button,
-                LinearLayout.LayoutParams(
-                    0,
-                    dp(34),
-                    1f
-                ).apply {
-                    if (index > 0) {
-                        marginStart = dp(5)
-                    }
-                }
-            )
-        }
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(44),
+            ),
+        )
+        reportToolsRow.visibility = View.GONE
 
         bottomDeck.addView(reportToolsRow)
 
@@ -4234,7 +4252,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 1f
             )
         )
-        bottomDeck.addView(zoomRow)
+        zoomRow.visibility = View.GONE
 
         exposureRow = row().apply { tag = "v237_camera_exposure_row" }
         exposureRow.addView(
@@ -4259,7 +4277,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 1f
             )
         )
-        bottomDeck.addView(exposureRow)
+        exposureRow.visibility = View.GONE
 
         actionRow = row().apply {
             tag = "v237_camera_action_row"
@@ -5005,6 +5023,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun showReportSettingsSections() {
         val choices = mutableListOf(
             "DISPLAY LAYOUT • ${DevelopUgandaResponsiveDeviceLayout.summary(this)}",
+            "CAMERA CONTROLS",
             "OPERATING CONTROLS",
             "DISPLAY & OUTPUT",
             "DIRECTOR & METADATA",
@@ -5021,6 +5040,21 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         currentCameraPage(),
                     ) { root.requestLayout() }
                     1 -> showReportControlMenu(
+                        "CAMERA CONTROLS",
+                        listOf(
+                            "SCENE • ${sceneModes[sceneIndex]}" to { showReportSceneDropdown(settingsButton) },
+                            "LOOK • ${lookModes[lookIndex]}" to { showReportLookDropdown(settingsButton) },
+                            "FORMAT • ${qualityDeckLabel()}" to { showReportQualityDropdown(settingsButton) },
+                            "CAPTURE • ${captureModes[captureModeIndex]}" to { showReportCaptureDropdown(settingsButton) },
+                            "COLOR • ${v229ColorDeckLabel()}" to { showV233ColorDropdown(settingsButton) },
+                            "LENS • ${currentLensDeckLabel()}" to { showReportLensDropdown(settingsButton) },
+                            "LIGHT" to { showReportLightDropdown(settingsButton) },
+                            "ZOOM / EXPOSURE GESTURES" to {
+                                toast("SWIPE UP/DOWN FOR ZOOM • LEFT/RIGHT FOR EXPOSURE")
+                            },
+                        ),
+                    )
+                    2 -> showReportControlMenu(
                         "OPERATING CONTROLS",
                         listOf(
                             "AUTO UI" to { showReportAutoUiDropdown(settingsButton) },
@@ -5029,7 +5063,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             "SHOT ASSIST" to { cycleShotAssist() },
                         ),
                     )
-                    2 -> showReportControlMenu(
+                    3 -> showReportControlMenu(
                         "DISPLAY & OUTPUT",
                         listOf(
                             "ADVANCED HUD • ${if (advancedCameraHudEnabled()) "ON" else "OFF"}" to { toggleAdvancedCameraHud() },
@@ -5041,7 +5075,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             "REPORT PRESET" to { showReportPresetDropdown(settingsButton) },
                         ),
                     )
-                    3 -> showReportControlMenu(
+                    4 -> showReportControlMenu(
                         "DIRECTOR & METADATA",
                         listOf(
                             "AUTO DIRECTOR" to { toggleAutoDirector() },
@@ -5051,8 +5085,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             "BRAND TAGS" to { openV228BrandMetadataStudio() },
                         ),
                     )
-                    4 -> showParts9And10OverlaySettings()
-                    5 -> f9ShowInterviewSettingsSheet()
+                    5 -> showParts9And10OverlaySettings()
+                    6 -> f9ShowInterviewSettingsSheet()
                 }
             }
             .setNegativeButton("CANCEL", null)
@@ -11150,28 +11184,113 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun startCamera() {
-        val future = ProcessCameraProvider.getInstance(this)
+        if (
+            !cameraUiReady ||
+            !cameraActivityResumed ||
+            isFinishing ||
+            isDestroyed
+        ) {
+            return
+        }
+        if (provider != null) {
+            bindCamera()
+            return
+        }
+        if (cameraProviderRequestInFlight) return
+
+        cameraOwnershipGeneration += 1L
+        val requestGeneration = cameraOwnershipGeneration
+        cameraProviderRequestGeneration = requestGeneration
+        cameraProviderRequestInFlight = true
+
+        val future = try {
+            ProcessCameraProvider.getInstance(this)
+        } catch (failure: Throwable) {
+            cameraProviderRequestInFlight = false
+            cameraStartFailure("CAMERA PROVIDER", failure)
+            return
+        }
 
         future.addListener({
+            if (cameraProviderRequestGeneration == requestGeneration) {
+                cameraProviderRequestInFlight = false
+            }
+            if (
+                requestGeneration != cameraOwnershipGeneration ||
+                !cameraActivityResumed ||
+                isFinishing ||
+                isDestroyed
+            ) {
+                return@addListener
+            }
             try {
                 provider = future.get()
                 bindCamera()
-            } catch (e: Exception) {
-                toast("Camera could not start")
-                DevelopUgandaV28012RuntimeGuard.recordUiFault(
-                    this,
-                    "CAMERA START",
-                    e,
-                )
-                showCameraRecoveryState(
-                    "CAMERA COULD NOT START • TAP TO RETRY",
-                    actionable = true,
-                )
+            } catch (failure: Throwable) {
+                cameraStartFailure("CAMERA START", failure)
             }
         }, ContextCompat.getMainExecutor(this))
     }
 
+    private fun cameraStartFailure(area: String, failure: Throwable) {
+        releaseIdleCameraOwnership(clearProvider = true)
+        toast("Camera could not start")
+        DevelopUgandaV28012RuntimeGuard.recordUiFault(
+            this,
+            area,
+            failure,
+        )
+        showCameraRecoveryState(
+            "CAMERA COULD NOT START • TAP TO RETRY",
+            actionable = true,
+        )
+    }
+
     private fun bindCamera() {
+        if (
+            !cameraUiReady ||
+            !cameraActivityResumed ||
+            isFinishing ||
+            isDestroyed ||
+            recording != null
+        ) {
+            return
+        }
+        if (cameraBindInProgress) {
+            cameraBindRequested = true
+            return
+        }
+
+        cameraBindInProgress = true
+        try {
+            bindCameraSession()
+        } catch (failure: Throwable) {
+            cameraBindRequested = false
+            releaseIdleCameraOwnership(clearProvider = false)
+            DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                this,
+                "CAMERA BIND",
+                failure,
+            )
+            showCameraRecoveryState(
+                "CAMERA RELEASED • TAP TO RETRY",
+                actionable = true,
+            )
+        } finally {
+            cameraBindInProgress = false
+            if (
+                cameraBindRequested &&
+                cameraActivityResumed &&
+                !isFinishing &&
+                !isDestroyed
+            ) {
+                cameraBindRequested = false
+                uiHandler.post { bindCamera() }
+            }
+        }
+    }
+
+    private fun bindCameraSession() {
         val p = provider ?: return
 
         // Never tear down an active CameraX recording because a UI preference,
@@ -13570,6 +13689,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     false
             }
         }
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED &&
+            !cameraPreviewStreaming
+        ) {
+            if (provider == null) startCamera() else bindCamera()
+        }
         if (!cameraPreviewStreaming) {
             scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
         }
@@ -13583,6 +13709,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
         if (recording != null) {
+            releaseAfterRecordingFinalizes = true
             cancelCrashSafeContinuation()
             cancelStatusSegmentation()
             runCatching {
@@ -13592,6 +13719,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 recordButton.isEnabled = false
                 recording?.stop()
             }
+        } else {
+            releaseIdleCameraOwnership(clearProvider = true)
         }
         f12CameraShell?.onPause()
         broadcastCameraChrome?.onPause()
@@ -13618,6 +13747,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
         super.onPause()
+    }
+
+    override fun onStop() {
+        // onPause normally performs this release before another Activity can
+        // acquire the process-wide provider. Keep this second idle guard for
+        // device-specific multi-window/Fold lifecycle ordering.
+        if (cameraUiReady && recording == null && provider != null) {
+            releaseIdleCameraOwnership(clearProvider = true)
+        }
+        super.onStop()
     }
 
     override fun onAccuracyChanged(
@@ -14833,6 +14972,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }
 
                             recording = null
+                            val releaseCameraNow =
+                                releaseAfterRecordingFinalizes ||
+                                    !cameraActivityResumed
+                            releaseAfterRecordingFinalizes = false
+                            if (releaseCameraNow) {
+                                releaseIdleCameraOwnership(clearProvider = true)
+                            }
                             recordButton.text = "● RECORD"
                             recordButton.isEnabled = true
                             reportRecordState.setRecordingState(false)
@@ -14953,6 +15099,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             crashSafeTakeRoot = ""
             cancelCrashSafeContinuation()
             recording = null
+            if (releaseAfterRecordingFinalizes || !cameraActivityResumed) {
+                releaseAfterRecordingFinalizes = false
+                releaseIdleCameraOwnership(clearProvider = true)
+            }
             recorderCoreFailure("START", failure)
             recordButton.text = "● RECORD"
             recordButton.isEnabled = true
@@ -19473,22 +19623,22 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             accentColor
         ).apply {
             text = value
-            textSize = 5.7f
+            textSize = 11f
             isAllCaps = false
             setTextColor(DevelopUgandaFivemods8Theme.content)
             gravity = Gravity.CENTER
             includeFontPadding = false
-            minHeight = dp(34)
+            minHeight = dp(40)
 
             setPadding(
-                dp(5),
+                dp(6),
                 0,
-                dp(5),
+                dp(6),
                 0
             )
 
-            // V191: the custom button itself draws the thick bright ring.
-            // It becomes fully filled only when isSelected == true.
+            // The custom button draws the same thin, square instrument chrome
+            // as the workflow pages. Selection changes state colour, not size.
             background =
                 ColorDrawable(
                     DevelopUgandaFivemods8Theme.transparent
@@ -20712,7 +20862,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     Paint.Style.STROKE
 
                 strokeWidth =
-                    3.8f *
+                    1f *
                         density
 
                 color =
@@ -20788,16 +20938,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             canvas: Canvas
         ) {
             val inset =
-                4.5f *
+                0.5f *
                     density
 
             val radius =
-                (
-                    height -
-                        inset *
-                            2f
-                    ) /
-                    2f
+                5f * density
 
             // Dark/transparent centre until a real selection is active.
             canvas.drawRoundRect(
@@ -21218,19 +21363,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         stopGnssMonitor()
 
+        releaseAfterRecordingFinalizes = recording != null
         try {
             recording?.stop()
         } catch (_: Exception) {
         }
-
-        try {
-            overlayEffect?.close()
-        } catch (_: Exception) {
-        }
-
-        try {
-            provider?.unbindAll()
-        } catch (_: Exception) {
+        if (recording == null) {
+            releaseIdleCameraOwnership(clearProvider = true)
         }
 
         try {

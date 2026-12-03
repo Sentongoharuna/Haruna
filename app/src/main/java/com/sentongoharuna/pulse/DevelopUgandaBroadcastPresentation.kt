@@ -92,6 +92,74 @@ object DevelopUgandaBroadcastPresentation {
         }
     }
 
+    /**
+     * Gives every ordinary app Button the same flat workflow-page chrome
+     * without replacing its click or touch behaviour. Camera record tallies
+     * remain specialised transport controls.
+     */
+    fun unifyButtons(root: View, profile: DevelopUgandaModeProfile? = null) {
+        val buttons = mutableListOf<Button>()
+        walk(root) { view ->
+            if (
+                view is Button &&
+                view.text?.isNotBlank() == true &&
+                view.tag != "gi4_professional_record_tally"
+            ) {
+                buttons += view
+            }
+        }
+        val primary = buttons.firstOrNull { it.tag == "du_primary_action" }
+            ?: buttons.firstOrNull { isPrimaryVerb(it.text?.toString().orEmpty()) }
+        buttons.forEach { button ->
+            val value = button.text?.toString().orEmpty()
+            val weight = when {
+                button === primary -> DevelopUgandaButtonWeight.PRIMARY
+                isDestructive(value) -> DevelopUgandaButtonWeight.DESTRUCTIVE
+                looksLikeStage(value) -> DevelopUgandaButtonWeight.TERTIARY
+                else -> DevelopUgandaButtonWeight.SECONDARY
+            }
+            styleButtonChromeOnly(
+                button,
+                weight,
+                profile?.chromeAccentColor ?: DevelopUgandaFivemods8Theme.accent,
+                button.isSelected || button.isActivated,
+            )
+        }
+    }
+
+    private fun styleButtonChromeOnly(
+        button: Button,
+        weight: DevelopUgandaButtonWeight,
+        accent: Int,
+        latched: Boolean,
+    ) {
+        val fill = when (weight) {
+            DevelopUgandaButtonWeight.PRIMARY -> accent
+            DevelopUgandaButtonWeight.SECONDARY -> DevelopUgandaFivemods8Theme.surfaceRaised
+            DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
+            DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
+        }
+        val resolvedFill = if (latched) accent else fill
+        val border = if (latched) accent else DevelopUgandaFivemods8Theme.outline
+        button.background = RippleDrawable(
+            ColorStateList.valueOf(ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.content, 56)),
+            rounded(resolvedFill, border),
+            null,
+        )
+        button.setTextColor(
+            if (latched || weight == DevelopUgandaButtonWeight.PRIMARY || weight == DevelopUgandaButtonWeight.DESTRUCTIVE) {
+                DevelopUgandaFivemods8Theme.surface
+            } else {
+                DevelopUgandaFivemods8Theme.content
+            }
+        )
+        val pad = DevelopUgandaFivemods8Theme.spacingUnitPx
+        button.setPadding(pad, maxOf(1, pad / 2), pad, maxOf(1, pad / 2))
+        button.isAllCaps = false
+        button.stateListAnimator = null
+        button.elevation = 0f
+    }
+
     fun styleButton(
         view: TextView,
         weight: DevelopUgandaButtonWeight,
