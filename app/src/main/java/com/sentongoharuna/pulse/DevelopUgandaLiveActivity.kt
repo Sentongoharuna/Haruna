@@ -51,6 +51,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
+import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.Recorder
 import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
@@ -2172,8 +2173,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     DynamicRange.SDR
                 var enableVideoStabilization =
                     false
-                var selectedQuality =
+                val requestedQuality =
                     liveSelectedQuality()
+                var selectedQuality =
+                    requestedQuality
+                var qualityMeasured =
+                    false
 
                 if (selectedCameraInfo != null) {
                     try {
@@ -2233,6 +2238,29 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                             } else {
                                 "STAB OFF"
                             }
+
+                        val supportedQualities =
+                            capabilities.getSupportedQualities(
+                                selectedDynamicRange
+                            )
+                        val measuredQuality =
+                            listOf(
+                                selectedQuality,
+                                Quality.UHD,
+                                Quality.FHD,
+                                Quality.HD,
+                                Quality.SD
+                            )
+                                .distinct()
+                                .firstOrNull {
+                                    supportedQualities.contains(it)
+                                }
+                        if (measuredQuality != null) {
+                            selectedQuality =
+                                measuredQuality
+                            qualityMeasured =
+                                true
+                        }
                     } catch (_: Exception) {
                         liveActiveDynamicRangeLabel =
                             if (liveWantsHdr()) {
@@ -2248,8 +2276,17 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 val recorder =
                     Recorder.Builder()
                         .setQualitySelector(
-                            QualitySelector.from(
-                                selectedQuality
+                            QualitySelector.fromOrderedList(
+                                listOf(
+                                    selectedQuality,
+                                    Quality.UHD,
+                                    Quality.FHD,
+                                    Quality.HD,
+                                    Quality.SD
+                                ).distinct(),
+                                FallbackStrategy.lowerQualityOrHigherThan(
+                                    Quality.SD
+                                )
                             )
                         )
                         .setAspectRatio(
@@ -2405,9 +2442,15 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 quality =
                     selectedQuality
                 qualityLabel =
-                    liveQualityProfiles[
-                        liveQualityIndex
-                    ]
+                    liveQualityProfiles[liveQualityIndex] +
+                        when {
+                            !qualityMeasured ->
+                                " • DEVICE FALLBACK"
+                            selectedQuality != requestedQuality ->
+                                " • ${liveQualityToken(selectedQuality)} FALLBACK"
+                            else ->
+                                ""
+                        }
 
                 camLamp.setTextColor(
                     DevelopUgandaFivemods8Theme.accent
@@ -3814,6 +3857,15 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             else -> Quality.FHD
         }
     }
+
+    private fun liveQualityToken(value: Quality): String =
+        when (value) {
+            Quality.UHD -> "UHD"
+            Quality.FHD -> "FHD"
+            Quality.HD -> "HD"
+            Quality.SD -> "SD"
+            else -> "DEVICE"
+        }
 
     private fun liveEstimatedRecordingTimeText(): String {
         val minutes = DevelopUgandaV276RecordingSafety.estimatedRecordMinutes(

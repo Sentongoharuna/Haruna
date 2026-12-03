@@ -888,6 +888,12 @@ need("v246AvailableColorCorrectionModes(info)" in camera and
      "v246Api36ColorCorrectionModes" in camera and
      camera.count("CameraCharacteristics.COLOR_CORRECTION_AVAILABLE_MODES") == 1,
      "API 36 color-correction characteristic is not isolated from older phones")
+need("QualitySelector.fromOrderedList" in live and
+     "FallbackStrategy.lowerQualityOrHigherThan" in live and
+     "Quality.SD" in live and
+     "DEVICE FALLBACK" in live and
+     "liveQualityToken(selectedQuality)" in live,
+     "LIVE quality selection can still crash instead of using an honest supported fallback")
 for anchor in (
     "modeProfilesAreExactlyFiveInNavigatorOrder",
     "modeDestinationsResolveAndLaunch",
