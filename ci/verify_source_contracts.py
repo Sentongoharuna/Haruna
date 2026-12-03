@@ -387,6 +387,8 @@ need('tag = "f12_status_strip"' in field_ui12,
      "single FIVEMODS 12 camera-status owner missing")
 need(field_ui12.count("setAutoSizeTextTypeUniformWithConfiguration(6, 11, 1") >= 4,
      "large-font camera header can truncate instead of fitting its measured width")
+need("text = identity.burnLabel.uppercase(Locale.US)" in field_ui12,
+     "camera status identity regained a redundant icon word at large font scale")
 for field in ("mode", "format", "codec", "timecode", "storage", "battery", "audio"):
     need(field_ui12.count(f"val {field} = metric()") == 1,
          f"{field} status is not created from exactly one call site")

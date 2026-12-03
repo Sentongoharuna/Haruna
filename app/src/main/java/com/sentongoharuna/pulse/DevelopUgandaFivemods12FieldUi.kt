@@ -333,7 +333,10 @@ object DevelopUgandaFivemods12CameraShell {
             gravity = Gravity.CENTER_VERTICAL
         }
         val badge = TextView(activity).apply {
-            text = identity.badge.uppercase(Locale.US)
+            // The navigator already owns the icon word. Keep this compact owner
+            // to the required fixed code + name so it remains legible at 200%
+            // system text without dropping identity information.
+            text = identity.burnLabel.uppercase(Locale.US)
             setTextColor(identity.accent)
             DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
             typeface = Typeface.MONOSPACE
