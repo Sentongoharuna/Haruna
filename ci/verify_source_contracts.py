@@ -596,11 +596,15 @@ for anchor in (
     'tag = "gi3_light_warning"',
     'tag = "gi3_audio_warning"',
     'tag = "gi3_thermal_warning"',
-    'if (recommendation == "EXPOSURE OK") View.GONE else View.VISIBLE',
     'if (label == "SHAKE") View.VISIBLE else View.GONE',
     'if (isThermalSevereOrWorse()) View.VISIBLE else View.GONE',
 ):
     need(anchor in camera, f"actionable-warning-only camera contract missing: {anchor}")
+need("lightWarningStabilizeMs = 1_000L" in camera and
+     "lightWarningVisibleMs = 2_200L" in camera and
+     "ambientLightRecommendation() != recommendation" in camera and
+     "lastLightWarningRecommendation = recommendation" in camera,
+     "light warning can permanently cover preview instead of behaving transiently")
 
 # Flat instrument chrome is enforced both at runtime and in source. Solid
 # GradientDrawable rectangles are allowed; shader gradients, depth shadows,

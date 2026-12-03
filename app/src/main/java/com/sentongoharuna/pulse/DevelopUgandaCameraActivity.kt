@@ -900,6 +900,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     @Volatile private var cameraShakeScore = 0f
     @Volatile private var lastMotionSampleMs = 0L
     @Volatile private var ambientLux: Float? = null
+    private var lightWarningGeneration = 0L
+    private var lastLightWarningRecommendation: String? = null
+    private val lightWarningStabilizeMs = 1_000L
+    private val lightWarningVisibleMs = 2_200L
     @Volatile private var gnssSatellitesVisible = -1
     @Volatile private var gnssSatellitesUsed = -1
     @Volatile private var audioAmplitude = 0.0
@@ -10202,65 +10206,71 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun updateLightAdvisor() {
-        if (
-            !::lightAdvisorView.isInitialized
-        ) {
+        if (!::lightAdvisorView.isInitialized) return
+
+        if (operatorControlsHidden || cleanModeEnabled) {
+            lightWarningGeneration += 1L
+            lastLightWarningRecommendation = null
+            lightAdvisorView.visibility = View.GONE
             return
         }
 
-        if (
-            operatorControlsHidden ||
-            cleanModeEnabled
-        ) {
-            lightAdvisorView.visibility =
-                View.GONE
-
-            return
-        }
-
-        val lux =
-            ambientLux
-
-        if (
-            lux ==
-                null
-        ) {
+        val lux = ambientLux
+        if (lux == null) {
+            lightWarningGeneration += 1L
+            lastLightWarningRecommendation = null
             lightAdvisorView.visibility = View.GONE
             return
         }
 
         val recommendation = ambientLightRecommendation()
-        lightAdvisorView.visibility =
-            if (recommendation == "EXPOSURE OK") View.GONE else View.VISIBLE
-        if (lightAdvisorView.visibility != View.VISIBLE) return
+        if (recommendation == "EXPOSURE OK") {
+            lightWarningGeneration += 1L
+            lastLightWarningRecommendation = recommendation
+            lightAdvisorView.visibility = View.GONE
+            return
+        }
+        if (recommendation == lastLightWarningRecommendation) return
 
-        val label =
-            ambientLightLabel()
+        lastLightWarningRecommendation = recommendation
+        lightAdvisorView.visibility = View.GONE
+        val generation = ++lightWarningGeneration
+        uiHandler.postDelayed(lightAdvisor@{
+            if (
+                generation != lightWarningGeneration ||
+                isFinishing ||
+                isDestroyed ||
+                operatorControlsHidden ||
+                cleanModeEnabled ||
+                ambientLux == null ||
+                ambientLightRecommendation() != recommendation
+            ) {
+                return@lightAdvisor
+            }
 
-        lightAdvisorView.text =
-            String.format(
+            val confirmedLux = ambientLux ?: return@lightAdvisor
+            val label = ambientLightLabel()
+            lightAdvisorView.text = String.format(
                 Locale.US,
                 "LIGHT • %s • %.0f LUX • %s",
                 label,
-                lux,
-                recommendation
+                confirmedLux,
+                recommendation,
             )
-
-        lightAdvisorView.setTextColor(
-            when (label) {
-                "BRIGHT" ->
-                    DevelopUgandaFivemods8Theme.accent
-
-                "NORMAL" ->
+            lightAdvisorView.setTextColor(
+                if (label == "NORMAL") {
                     DevelopUgandaFivemods8Theme.contentDim
-
-                "DIM" ->
+                } else {
                     DevelopUgandaFivemods8Theme.accent
-
-                else ->
-                    DevelopUgandaFivemods8Theme.accent
-            }
-        )
+                },
+            )
+            lightAdvisorView.visibility = View.VISIBLE
+            uiHandler.postDelayed({
+                if (generation == lightWarningGeneration && ::lightAdvisorView.isInitialized) {
+                    lightAdvisorView.visibility = View.GONE
+                }
+            }, lightWarningVisibleMs)
+        }, lightWarningStabilizeMs)
     }
 
     private fun motionGuardLabel(): String {
