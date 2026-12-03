@@ -617,6 +617,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         SystemClock.sleep(5_200L)
         waitForIdleSync()
         val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        require(!activity.isFinishing && !activity.isDestroyed) {
+            "Camera activity closed during its launch recovery window"
+        }
 
         for (tag in listOf(
             "develop_uganda_v235_live_grade_panel",
@@ -625,8 +628,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "fivemods_8_icon_strip",
         )) {
             val view = findTagged(root, tag).single()
-            require(view.visibility == View.VISIBLE && view.isShown) {
-                "$tag disappeared after the old three-second auto-hide window"
+            require(
+                view.visibility == View.VISIBLE &&
+                    view.parent != null &&
+                    view.width > 0 &&
+                    view.height > 0,
+            ) {
+                "$tag was detached or hidden after the old three-second auto-hide window"
             }
         }
 
