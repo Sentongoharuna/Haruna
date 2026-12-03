@@ -68,7 +68,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "parts9And10SettingsStayModeScoped" to ::parts9And10SettingsStayModeScoped,
             "ghostReferencesStayProjectScoped" to ::ghostReferencesStayProjectScoped,
             "measuredBandsUseOnlyInstrumentTokens" to ::measuredBandsUseOnlyInstrumentTokens,
-            "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
             "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
             "cameraOwnsTheFirstVisibleFrame" to ::cameraOwnsTheFirstVisibleFrame,
@@ -78,6 +77,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "adaptiveWindowClassesAndSharedDisplayControl" to ::adaptiveWindowClassesAndSharedDisplayControl,
             "sharedAdaptiveObserverAndHudPaneAreLive" to ::sharedAdaptiveObserverAndHudPaneAreLive,
             "foldHudPaneChoiceControlsGeometry" to ::foldHudPaneChoiceControlsGeometry,
+            // Global font-scale changes can restart Android activities. Keep
+            // this disruptive configuration test last so no later camera test
+            // inherits a pending process or resource reconfiguration.
+            "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         )
         grantRuntimePermissions()
         val executor = Executors.newSingleThreadExecutor { runnable ->
@@ -470,6 +473,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         ).bufferedReader().use { it.readText().trim().ifBlank { "1.0" } }
         try {
             uiAutomation.executeShellCommand("settings put system font_scale 2.0").close()
+            awaitFontScale(2.0f, 4_000L)
             for (destination in listOf(
                 DevelopUgandaLiveActivity::class.java,
                 DevelopUgandaInterviewCameraActivity::class.java,
@@ -500,6 +504,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
         } finally {
             uiAutomation.executeShellCommand("settings put system font_scale $previous").close()
+            awaitFontScale(previous.toFloatOrNull() ?: 1.0f, 4_000L)
         }
     }
 
@@ -991,6 +996,19 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
         val count = findTagged(root, tag).size
         throw AssertionError("$tag did not attach exactly once within ${timeoutMs}ms; found $count")
+    }
+
+    private fun awaitFontScale(expected: Float, timeoutMs: Long) {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            waitForIdleSync()
+            val current = app.resources.configuration.fontScale
+            if (current in (expected - 0.01f)..(expected + 0.01f)) return
+            SystemClock.sleep(50L)
+        }
+        throw AssertionError(
+            "Android did not apply font scale $expected; current ${app.resources.configuration.fontScale}",
+        )
     }
 
     private fun <T : View> findViews(view: View, type: Class<T>): List<T> {

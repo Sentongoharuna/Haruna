@@ -1035,6 +1035,8 @@ for anchor in (
     "cameraStatusHasOneOwnerAtLargestFontScale",
     'awaitTagged(root, "f12_status_strip", 4_000L)',
     'awaitTagged(root, "fivemods_8_icon_strip", 4_000L)',
+    "awaitFontScale(2.0f, 4_000L)",
+    "awaitFontScale(previous.toFloatOrNull() ?: 1.0f, 4_000L)",
     "foldableAndPhoneLayoutsAreSelectableAndHonest",
     "awaitCompactTagged",
     "adaptiveWindowClassesAndSharedDisplayControl",
@@ -1053,6 +1055,17 @@ for anchor in (
     '"v237_camera_deck"',
 ):
     need(anchor in instrumentation_text, f"device test missing: {anchor}")
+test_inventory = selected(
+    instrumentation_text,
+    "val tests = listOf<Pair<String, () -> Unit>>(",
+    "        grantRuntimePermissions()\n",
+    "device test inventory",
+)
+need(
+    test_inventory.rfind('"cameraStatusHasOneOwnerAtLargestFontScale"') >
+    test_inventory.rfind('"foldHudPaneChoiceControlsGeometry"'),
+    "global font-scale device test must remain last",
+)
 
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
