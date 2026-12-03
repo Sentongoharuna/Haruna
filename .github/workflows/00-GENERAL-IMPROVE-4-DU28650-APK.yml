@@ -1,0 +1,107 @@
+name: 00 - DU 286.50 GENERAL IMPROVE 4 APK
+# Unique workflow and source names keep Android/GitHub phone pickers distinct.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "Develop-Uganda-28650-General-Improve-4-source.zip"
+      - ".github/workflows/00-GENERAL-IMPROVE-4-DU28650-APK.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: du28650-general-improve-4-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out uploaded files
+        uses: actions/checkout@v6
+
+      - name: Extract and identify General Improve 4 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="Develop-Uganda-28650-General-Improve-4-source.zip"
+          project="_du28650_source/Develop-Uganda-28600-Parts-9-10"
+          test -f "$archive"
+          unzip -tq "$archive"
+          mkdir -p "_du28650_source"
+          unzip -q "$archive" -d "_du28650_source"
+          test -f "$project/settings.gradle.kts"
+          test -f "$project/app/build.gradle.kts"
+          test -f "$project/ci/verify_source_contracts.py"
+          grep -F 'versionCode = 28650' "$project/app/build.gradle.kts"
+          grep -F 'versionName = "286.50-general-improve-4"' "$project/app/build.gradle.kts"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.13"
+
+      - name: Verify protected source contracts
+        working-directory: _du28650_source/Develop-Uganda-28600-Parts-9-10
+        run: python3 ci/verify_source_contracts.py
+
+      - name: Build app, unit tests and instrumentation APK
+        working-directory: _du28650_source/Develop-Uganda-28600-Parts-9-10
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+
+      - name: Upload compiled APK immediately
+        uses: actions/upload-artifact@v4
+        with:
+          name: 00-DU28650-GENERAL-IMPROVE-4-COMPILED-APK-${{ github.run_number }}
+          path: _du28650_source/Develop-Uganda-28600-Parts-9-10/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Enable KVM for the bounded device gate
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run all 26 bounded API 35 device tests
+        timeout-minutes: 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          working-directory: _du28650_source/Develop-Uganda-28600-Parts-9-10
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace
+
+      - name: Upload device-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU28650-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          path: |
+            _du28650_source/Develop-Uganda-28600-Parts-9-10/app/build/outputs/androidTest-results/connected/**
+            _du28650_source/Develop-Uganda-28600-Parts-9-10/app/build/reports/androidTests/connected/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload device-verified APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 00-DU28650-GENERAL-IMPROVE-4-DEVICE-VERIFIED-APK-${{ github.run_number }}
+          path: _du28650_source/Develop-Uganda-28600-Parts-9-10/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
