@@ -1145,7 +1145,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         lateinit var unknown: TextView
         lateinit var telemetry: TextView
         lateinit var action: Button
-        lateinit var dialog: android.app.AlertDialog
+        var shownDialog: android.app.AlertDialog? = null
         try {
             runOnMainSync {
                 critical = TextView(activity).apply {
@@ -1171,12 +1171,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         primary = true,
                     )
                 }
-                dialog = android.app.AlertDialog.Builder(activity)
+                val dialog = android.app.AlertDialog.Builder(activity)
                     .setTitle("INSTRUMENT DETAIL")
                     .setMessage("Compact body text and one shared action language.")
                     .setNegativeButton("CANCEL", null)
                     .setPositiveButton("APPLY", null)
                     .create()
+                shownDialog = dialog
                 DevelopUgandaDialogStyler.show(dialog)
             }
             waitForIdleSync()
@@ -1196,6 +1197,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 "Compact outlined dialog action contract is missing"
             }
 
+            val dialog = checkNotNull(shownDialog)
             val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
             val title = dialog.findViewById<TextView>(titleId)
                 ?: throw AssertionError("Dialog title is missing")
@@ -1216,7 +1218,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
         } finally {
             runOnMainSync {
-                if (::dialog.isInitialized && dialog.isShowing) dialog.dismiss()
+                shownDialog?.dismiss()
                 activity.finish()
             }
             waitForIdleSync()
