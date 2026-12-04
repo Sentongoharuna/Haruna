@@ -283,7 +283,7 @@ object DevelopUgandaV242QualityMatchPro {
             }
             header.addView(
                 TextView(activity).apply {
-                    text = "V287 • MAIN CAMERA Q CONTROL"
+                    text = "V287.10 • MAIN CAMERA Q CONTROL"
                     textSize = 11.4f
                     setTextColor(DevelopUgandaFivemods8Theme.content)
                     typeface = Typeface.DEFAULT_BOLD
@@ -296,7 +296,7 @@ object DevelopUgandaV242QualityMatchPro {
             )
             drawer.addView(header)
             drawer.addView(TextView(activity).apply {
-                text = "A7 V operating ideas: touch/face tracking and recall. EOS R5 Mark II operating ideas: Q control, zebra, false colour and waveform. Every switch below is mapped to the active phone Camera2/CameraX capability; this is not Sony or Canon hardware."
+                text = "A7 V operating ideas: touch/face tracking, live exposure status and recall. EOS R5 Mark II operating ideas: Q control, zebra, false colour, waveform and lens truth. Every value below comes from the active phone Camera2/CameraX session; this is not Sony or Canon hardware."
                 textSize = 7.3f
                 setTextColor(DevelopUgandaFivemods8Theme.accent)
                 setPadding(dp(2), 0, dp(2), dp(7))
@@ -332,6 +332,19 @@ object DevelopUgandaV242QualityMatchPro {
             })
 
             v253Section(body, "MAIN CAMERA • QUICK CONTROL")
+            val v288Console = v253LiveValue(activity.v288OperatorConsole()).apply {
+                tag = "v288_main_camera_console"
+                setTextColor(DevelopUgandaFivemods8Theme.content)
+            }
+            body.addView(v288Console)
+            val v288ConsoleRunner = object : Runnable {
+                override fun run() {
+                    if (activity.isFinishing || activity.isDestroyed) return
+                    if (v288Console.isShown) v288Console.text = activity.v288OperatorConsole()
+                    handler.postDelayed(this, 500L)
+                }
+            }
+            handler.post(v288ConsoleRunner)
             val v287QuickControl = v253Panel(
                 v253ExpandableRow(
                     "Focus / Subject",
@@ -390,6 +403,42 @@ object DevelopUgandaV242QualityMatchPro {
                         ),
                         { activity.v254WhiteBalanceLabel() }
                     ) { value -> activity.v254SetWhiteBalance(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Recording Format",
+                    { activity.v253QualityLabel() },
+                    "Select the real CameraX recording profile. The active delivered profile remains visible in the measured capability readout."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf(
+                            "4K MASTER" to "MASTER UHD",
+                            "4K 60" to "UHD 60",
+                            "4K HDR" to "MASTER HDR",
+                            "1080 SOCIAL" to "SOCIAL FHD",
+                            "1080 60" to "SOCIAL 60",
+                            "NIGHT" to "LOW LIGHT"
+                        ),
+                        { activity.v253QualityLabel() }
+                    ) { value -> activity.v253SetQuality(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Picture Look",
+                    { activity.v253LookLabel() },
+                    "Select the existing develop.uganda look. CLEAN remains available and the CLEAN Master overlay contract is unchanged."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf(
+                            "CLEAN" to "CLEAN",
+                            "NATURAL" to "NATURAL",
+                            "WARM" to "WARM",
+                            "COOL" to "COOL",
+                            "GOLD" to "GOLD",
+                            "MONO" to "MONO"
+                        ),
+                        { activity.v253LookLabel() }
+                    ) { value -> activity.v253SetLook(value); refresh() }
                 },
                 v253ExpandableRow(
                     "Monitor Assist",
@@ -459,6 +508,13 @@ object DevelopUgandaV242QualityMatchPro {
                         )
                         box.addView(row)
                     }
+                },
+                v253ExpandableRow(
+                    "Active Lens / Sensor Truth",
+                    { "MEASURED" },
+                    "Shows only the focal lengths, apertures, sensor size, zoom range and near-focus information exposed by the active phone lens."
+                ) { box, _ ->
+                    box.addView(v253LiveValue(activity.v288ActiveLensSummary()))
                 },
                 v253ExpandableRow(
                     "Phone Capability Truth",

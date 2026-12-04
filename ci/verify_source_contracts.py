@@ -223,8 +223,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28700' in gradle and 'versionName = "287.00-hybrid-pro-camera"' in gradle,
-     "hybrid-pro-camera version identity changed")
+need('versionCode = 28710' in gradle and 'versionName = "287.10-main-camera-console"' in gradle,
+     "main-camera-console version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -537,7 +537,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V287.00 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V287.10 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 
 # General Improve 4 restores the two requested routes while keeping one owner
@@ -641,15 +641,21 @@ need('settingsTab = proButton("Q • MAIN\\nPRO")' in quality_pro and
      "explicit camera Settings route missing")
 for anchor in (
     '"MAIN CAMERA • QUICK CONTROL"',
+    'tag = "v288_main_camera_console"',
     'tag = "v287_hybrid_quick_control"',
     '"Focus / Subject"',
     '"Exposure Triangle"',
+    '"Recording Format"',
+    '"Picture Look"',
     '"Monitor Assist"',
     '"Memory Recall M1 / M2 / M3"',
+    '"Active Lens / Sensor Truth"',
     '"Phone Capability Truth"',
+    'activity.v288OperatorConsole()',
+    'activity.v288ActiveLensSummary()',
     'activity.v287CameraCapabilitySummary()',
 ):
-    need(anchor in quality_pro, f"V287 MAIN Q control missing: {anchor}")
+    need(anchor in quality_pro, f"V287.10 MAIN Q control missing: {anchor}")
 for anchor in (
     'if (cameraExperienceId == "V210_ALL_PRO")',
     '"MAIN CAMERA Q CONTROL"',
@@ -658,9 +664,15 @@ for anchor in (
     '"PRE-RECORD UNAVAILABLE: CAMERAX EXPOSES NO BUFFER API"',
     'internal fun v287SetFocusMode(',
     'internal fun v287SetAssistMode(',
+    'internal fun v288OperatorConsole()',
+    'internal fun v288ActiveLensSummary()',
+    'CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS',
+    'CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES',
+    'CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE',
+    'MEASUREMENT UNAVAILABLE • NO SONY/CANON LENS CLAIM',
     '"preset_c" to "M3"',
 ):
-    need(anchor in camera, f"V287 measured camera control missing: {anchor}")
+    need(anchor in camera, f"V287.10 measured camera control missing: {anchor}")
 need('tag = "v244_cinema_status_strip"' in cinema_control and
      'strip.visibility = View.VISIBLE' not in cinema_control,
      "duplicate cinema status strip can return")
@@ -746,7 +758,7 @@ for anchor in (
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
     "Run all 30 bounded device tests",
-    "00-DOWNLOAD-DU28700-HYBRID-PRO-CAMERA-APK-",
+    "00-DOWNLOAD-DU28710-MAIN-CAMERA-CONSOLE-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -760,14 +772,14 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28700',
-    'versionName = "287.00-hybrid-pro-camera"',
+    'versionCode = 28710',
+    'versionName = "287.10-main-camera-console"',
     "Run all 30 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28700-HYBRID-PRO-CAMERA-APK-",
+    "00-DOWNLOAD-DU28710-MAIN-CAMERA-CONSOLE-APK-",
 ):
-    need(anchor in recovery_workflow, f"hybrid-pro-camera workflow missing: {anchor}")
+    need(anchor in recovery_workflow, f"main-camera-console workflow missing: {anchor}")
 
 # V286.60: the responsive layer may resize the remaining LIVE record control,
 # but no device shape may re-enable legacy rows, duplicate preview graphics or
@@ -1099,6 +1111,9 @@ for anchor in (
     "mainCameraHasMeasuredHybridQuickControl",
     'awaitTagged(root, "v287_main_q_button", 4_000L)',
     'awaitTagged(root, "v287_hybrid_quick_control", 4_000L)',
+    'awaitTagged(root, "v288_main_camera_console", 4_000L)',
+    'activity.v288ActiveLensSummary()',
+    'lens.contains("ACTIVE PHONE LENS")',
     'activity.v260SaveCameraPreset("M3")',
     'activity.v260ApplyCameraPreset("M3")',
     "cameraOwnsTheFirstVisibleFrame",
@@ -1127,7 +1142,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "287.00-hybrid-pro-camera",
+    "release": "287.10-main-camera-console",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

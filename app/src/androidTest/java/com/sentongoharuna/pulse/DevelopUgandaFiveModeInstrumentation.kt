@@ -717,10 +717,20 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
         require(drawer.visibility == View.VISIBLE) { "MAIN Q panel did not open" }
 
+        val console = awaitTagged(root, "v288_main_camera_console", 4_000L) as TextView
+        require(console.text.toString().contains("TV ") && console.text.toString().contains("AF ")) {
+            "Measured exposure/focus console is missing from MAIN Q"
+        }
+
         val capability = activity.v287CameraCapabilitySummary()
         require(capability.contains("PHONE CAMERA")) { "Capability truth did not identify phone hardware" }
         require(capability.contains("PRE-RECORD UNAVAILABLE")) {
             "Unsupported pre-record was presented as available"
+        }
+        val lens = activity.v288ActiveLensSummary()
+        require(lens.contains("ACTIVE PHONE LENS")) { "Active phone lens truth is missing" }
+        require(!lens.contains("SONY α7 V") && !lens.contains("EOS R5")) {
+            "Reference-camera lens hardware was falsely claimed"
         }
 
         var saved = ""

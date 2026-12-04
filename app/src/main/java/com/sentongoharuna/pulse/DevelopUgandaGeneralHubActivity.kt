@@ -345,7 +345,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V287.00 FIELD", 13f, white, true).apply {
+                text("develop.uganda • V287.10 FIELD", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true

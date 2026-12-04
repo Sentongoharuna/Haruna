@@ -1,4 +1,8 @@
-# develop.uganda 287.00 • Hybrid Pro Camera
+# develop.uganda 287.10 • Main Camera Console
+
+- Adds a live mirrorless-style operator console behind the single `Q • MAIN` control: record state, requested/delivered format, look, shutter angle, measured aperture availability, ISO, white balance, autofocus, zoom, exposure compensation and stabilization.
+- Adds an active-lens truth page reporting only Camera2 focal lengths, available apertures, physical sensor size, CameraX zoom range and measured near-focus limit.
+- Moves real recording-format and picture-look selection into the first Quick Control section, reducing the need to search through the cumulative settings pages.
 
 - MAIN CAM keeps the clean viewfinder: LUT, one outlined `Q • MAIN` control, record tally and mode navigator.
 - The Q control applies the strongest shared operating ideas from the Sony α7 V and Canon EOS R5 Mark II without claiming that a phone has either camera's sensor, processor, lens mount or codec hardware.
@@ -11,4 +15,4 @@
 - Camera memories M1, M2 and M3 save and recall scene, look, quality, capture mode, shutter, ISO, white balance, bitrate, timecode, tracking and stabilization; recall is blocked during recording.
 - LIVE, TIK, STAT and INTV surfaces, capture profiles, CLEAN-master policy, telemetry, exposure policy, raw-fragment preservation and the 850 ms mode handoff are unchanged.
 
-Verification is gated by `ci/verify_source_contracts.py`, compilation, unit tests and all 30 bounded API 35 device tests. The new device test opens MAIN CAM, asserts exactly one Q/settings owner, opens the measured quick-control panel, checks the honest pre-record state and verifies M3 save/recall.
+Verification is gated by `ci/verify_source_contracts.py`, compilation, unit tests and all 30 bounded API 35 device tests. The MAIN CAM test asserts exactly one Q/settings owner, checks the live exposure/focus console, validates the active-phone-lens truth, checks the honest pre-record state and verifies M3 save/recall.

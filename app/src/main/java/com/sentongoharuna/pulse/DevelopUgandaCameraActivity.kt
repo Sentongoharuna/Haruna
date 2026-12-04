@@ -1214,7 +1214,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU 287.00\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU 287.10\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -15754,6 +15754,124 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun v287MonitorStatus(): String =
         "${v287AssistModeLabel()} • WAVEFORM ${if (v255WaveformOn) "ON" else "OFF"} • " +
             "FALSE COLOR ${if (v255FalseColorOn) "ON" else "OFF"}"
+
+    /**
+     * V287.10 keeps the permanent viewfinder sparse and moves the dense
+     * mirrorless-camera information page behind the single Q control. Values
+     * are read from the active CameraX/Camera2 session; unavailable values are
+     * shown as such rather than copied from the reference cameras.
+     */
+    internal fun v288OperatorConsole(): String {
+        val cam = camera
+        val zoom = cam?.cameraInfo?.zoomState?.value?.zoomRatio
+        val exposure = cam?.cameraInfo?.exposureState
+        val ev = exposure
+            ?.takeIf { it.isExposureCompensationSupported }
+            ?.let { it.exposureCompensationIndex * it.exposureCompensationStep.toFloat() }
+        val recordState = when {
+            recording != null -> "ROLLING"
+            ::recordButton.isInitialized && !recordButton.isEnabled -> "FINALISING"
+            else -> "STANDBY"
+        }
+        val aperture = v288AvailableApertureLabel()
+        return buildString {
+            append("VIDEO • ")
+            append(recordState)
+            append(" • ")
+            append(v253QualityLabel())
+            append(" • LOOK ")
+            append(v253LookLabel())
+            append('\n')
+            append("TV ")
+            append(v254ShutterLabel())
+            append(" • ")
+            append(aperture)
+            append(" • ")
+            append(v254IsoLabel())
+            append(" • WB ")
+            append(v254WhiteBalanceLabel())
+            append('\n')
+            append("AF ")
+            append(v287FocusModeLabel())
+            append(" • ZOOM ")
+            append(zoom?.let { String.format(Locale.US, "%.2f×", it) } ?: "UNAVAILABLE")
+            append(" • EV ")
+            append(ev?.let { String.format(Locale.US, "%+.1f", it) } ?: "UNAVAILABLE")
+            append(" • STAB ")
+            append(v254StabilizationPolicy())
+        }
+    }
+
+    internal fun v288ActiveLensSummary(): String {
+        val cam = camera ?: return "ACTIVE PHONE LENS • CAMERA NOT READY • NO LENS CLAIM"
+        return try {
+            val info = Camera2CameraInfo.from(cam.cameraInfo)
+            val facing = when (
+                info.getCameraCharacteristic(CameraCharacteristics.LENS_FACING)
+            ) {
+                CameraCharacteristics.LENS_FACING_BACK -> "BACK"
+                CameraCharacteristics.LENS_FACING_FRONT -> "FRONT"
+                CameraCharacteristics.LENS_FACING_EXTERNAL -> "EXTERNAL"
+                else -> "UNKNOWN"
+            }
+            val focalLengths = info.getCameraCharacteristic(
+                CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS
+            ) ?: floatArrayOf()
+            val apertures = info.getCameraCharacteristic(
+                CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES
+            ) ?: floatArrayOf()
+            val sensor = info.getCameraCharacteristic(
+                CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE
+            )
+            val minimumFocusDiopters = info.getCameraCharacteristic(
+                CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE
+            ) ?: 0f
+            val zoom = cam.cameraInfo.zoomState.value
+            val focalText = focalLengths
+                .joinToString("/") { String.format(Locale.US, "%.1f", it) }
+                .ifBlank { "UNAVAILABLE" }
+            val apertureText = apertures
+                .joinToString("/") { String.format(Locale.US, "f/%.1f", it) }
+                .ifBlank { "UNAVAILABLE" }
+            val sensorText = sensor?.let {
+                String.format(Locale.US, "%.2f×%.2fmm", it.width, it.height)
+            } ?: "UNAVAILABLE"
+            val focusText = if (minimumFocusDiopters > 0f) {
+                String.format(Locale.US, "%.2fm NEAR LIMIT", 1f / minimumFocusDiopters)
+            } else {
+                "DEVICE FIXED / UNAVAILABLE"
+            }
+            val zoomText = zoom?.let {
+                String.format(Locale.US, "%.2f–%.2f×", it.minZoomRatio, it.maxZoomRatio)
+            } ?: "UNAVAILABLE"
+            "ACTIVE PHONE LENS • $facing • CAMERA2 ID ${info.cameraId}\n" +
+                "FOCAL $focalText mm • APERTURE $apertureText • SENSOR $sensorText\n" +
+                "ZOOM $zoomText • FOCUS $focusText"
+        } catch (_: Exception) {
+            "ACTIVE PHONE LENS • MEASUREMENT UNAVAILABLE • NO SONY/CANON LENS CLAIM"
+        }
+    }
+
+    private fun v288AvailableApertureLabel(): String {
+        val cam = camera ?: return "F UNAVAILABLE"
+        return try {
+            val values = Camera2CameraInfo.from(cam.cameraInfo).getCameraCharacteristic(
+                CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES
+            ) ?: floatArrayOf()
+            when (values.size) {
+                0 -> "F UNAVAILABLE"
+                1 -> String.format(Locale.US, "F%.1f", values[0])
+                else -> String.format(
+                    Locale.US,
+                    "F%.1f–F%.1f AVAILABLE",
+                    values.minOrNull() ?: values[0],
+                    values.maxOrNull() ?: values[0]
+                )
+            }
+        } catch (_: Exception) {
+            "F UNAVAILABLE"
+        }
+    }
 
     internal fun v257OpenMediaManager(): String {
         return try {
