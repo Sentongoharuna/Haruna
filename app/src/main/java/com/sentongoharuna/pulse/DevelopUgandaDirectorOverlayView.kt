@@ -167,7 +167,16 @@ class DevelopUgandaDirectorOverlayView(
     @Volatile
     private var trackingMode = "OFF"
 
-    private fun isObjectTracking() = trackingMode == "TAP OBJECT" || trackingMode == "AUTO OBJECT"
+    private fun isTypedTracking() = trackingMode == "PERSON" || trackingMode == "VEHICLE"
+
+    private fun isObjectTracking() =
+        trackingMode == "TAP OBJECT" || trackingMode == "AUTO OBJECT" || isTypedTracking()
+
+    private val typedDetector = lazy { DevelopUgandaTypedDetector(context.applicationContext) }
+    private var typedTarget: DevelopUgandaTypedDetector.Subject? = null
+    private var typedTrackSerial = 0
+    private var typedTrackModeGeneration = 0
+    private var trackedTypeLabel: String? = null
 
     private var compactTrackId: Int? = null
     private var compactTrackSeenAt = 0L
@@ -321,6 +330,9 @@ class DevelopUgandaDirectorOverlayView(
         val next = value.trim().uppercase()
         if (compactSubjectGuide && trackingMode != next) {
             compactTrackId = null
+            typedTarget = null
+            trackedTypeLabel = null
+            typedTrackModeGeneration += 1
             compactTrackSeenAt = 0L
             compactFaceCount = 0
             compactPoiNumber = 0
@@ -341,6 +353,9 @@ class DevelopUgandaDirectorOverlayView(
     fun setTrackingAnchor(normalizedX: Float, normalizedY: Float) {
         if (compactSubjectGuide) {
             compactTrackId = null
+            typedTarget = null
+            trackedTypeLabel = null
+            typedTrackModeGeneration += 1
             compactTrackSeenAt = 0L
             clearDetectionBoxes()
         }
@@ -495,6 +510,33 @@ class DevelopUgandaDirectorOverlayView(
 
                 val imageForClose =
                     scaled
+
+                if (compactSubjectGuide && isTypedTracking()) {
+                    val generation = typedTrackModeGeneration
+                    try {
+                        val subjects = typedDetector.value.detect(imageForClose)
+                        post {
+                            if (isTypedTracking() && generation == typedTrackModeGeneration) {
+                                updateTypedSubjects(subjects)
+                            }
+                        }
+                    } catch (error: Exception) {
+                        android.util.Log.w("DU_TYPED_TRACKER", "Typed detection unavailable", error)
+                        post {
+                            if (isTypedTracking() && generation == typedTrackModeGeneration) {
+                                objectAnalysisFailed = true
+                                compactFrameAt = 0L
+                                clearDetectionBoxes()
+                                onCompactSubjectLost?.invoke()
+                                postInvalidateOnAnimation()
+                            }
+                        }
+                    } finally {
+                        imageForClose.recycle()
+                        busy.set(false)
+                    }
+                    return@execute
+                }
 
                 if (compactSubjectGuide && isObjectTracking()) {
                     objectDetector.value.process(image)
@@ -678,6 +720,33 @@ class DevelopUgandaDirectorOverlayView(
         }
     }
 
+    private fun updateTypedSubjects(subjects: List<DevelopUgandaTypedDetector.Subject>) {
+        val now = SystemClock.uptimeMillis()
+        val candidates = subjects.filter { (it.label == "PERSON") == (trackingMode == "PERSON") }
+        val previous = typedTarget
+        val followed = previous?.let { DevelopUgandaTypedDetector.follow(it, candidates) }
+        val x = trackingAnchorX
+        val y = trackingAnchorY
+        val selected = when {
+            followed != null -> followed
+            previous != null && now - compactTrackSeenAt < TrackerControls.holdMs(context) -> null
+            x != null && y != null -> candidates
+                .filter { it.bounds.contains((x * inputWidth).toInt(), (y * inputHeight).toInt()) }
+                .minByOrNull { it.bounds.width() * it.bounds.height() }
+            else -> chooseCandidate(candidates) { it.bounds }
+        }
+        if (selected == null) {
+            updateCompactObjectSelection(now, candidates.size, null, null)
+            return
+        }
+        if (followed == null || compactTrackId == null) typedTrackSerial += 1
+        typedTarget = selected
+        trackedTypeLabel = selected.label
+        trackingAnchorX = null
+        trackingAnchorY = null
+        updateCompactObjectSelection(now, candidates.size, typedTrackSerial, selected.bounds)
+    }
+
     private fun updateCompactObjects(objects: List<DetectedObject>) {
         val now = SystemClock.uptimeMillis()
         objectAnalysisFailed = false
@@ -697,8 +766,14 @@ class DevelopUgandaDirectorOverlayView(
             trackingMode == "AUTO OBJECT" -> chooseCandidate(candidates) { it.boundingBox }
             else -> null
         }
-        val id = selected?.trackingId
-        if (selected == null || id == null) {
+        updateCompactObjectSelection(now, objects.size, selected?.trackingId, selected?.boundingBox)
+    }
+
+    private fun updateCompactObjectSelection(now: Long, count: Int, id: Int?, box: android.graphics.Rect?) {
+        compactFrameAt = now
+        compactFaceCount = count
+        objectAnalysisFailed = false
+        if (box == null || id == null) {
             clearDetectionBoxes()
             onCompactSubjectLost?.invoke()
         } else {
@@ -708,7 +783,6 @@ class DevelopUgandaDirectorOverlayView(
                 compactPoiLabels.remove(compactPoiLabels.keys.first())
             }
             compactPoiLabels.getOrPut(id) { ++compactPoiNumber }
-            val box = selected.boundingBox
             val target = RectF(
                 box.left.toFloat() / inputWidth, box.top.toFloat() / inputHeight,
                 box.right.toFloat() / inputWidth, box.bottom.toFloat() / inputHeight,
@@ -1104,7 +1178,11 @@ class DevelopUgandaDirectorOverlayView(
             detectionBoxes.firstOrNull { it.primary }
         }
         val readout = TrackerControls.get(context, TrackerControls.Setting.READOUT)
-        val noun = if (isObjectTracking()) "OBJECTS" else "FACES"
+        val noun = when (trackingMode) {
+            "PERSON" -> "PEOPLE"
+            "VEHICLE" -> "VEHICLES"
+            else -> if (isObjectTracking()) "OBJECTS" else "FACES"
+        }
         val count = if (compactFrameAt > 0L && now - compactFrameAt < 1550L) {
             "$noun IN FRAME • $compactFaceCount"
         } else {
@@ -1121,6 +1199,8 @@ class DevelopUgandaDirectorOverlayView(
             if (readout == "OFF") return
             val hint = when {
                 isObjectTracking() && objectAnalysisFailed -> "OBJECT DETECTOR NOT READY"
+                trackingMode == "PERSON" -> "LOOKING FOR PERSON"
+                trackingMode == "VEHICLE" -> "LOOKING FOR VEHICLE"
                 trackingMode == "AUTO OBJECT" -> "LOOKING FOR OBJECT"
                 trackingMode == "TAP OBJECT" && compactTrackId == null -> "TAP AN OBJECT"
                 trackingMode == "TAP OBJECT" -> "OBJECT LOST • TAP TO SELECT"
@@ -1162,9 +1242,10 @@ class DevelopUgandaDirectorOverlayView(
         }
         detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
         val poi = compactTrackId?.let(compactPoiLabels::get)?.let { "POI $it" } ?: "SUBJECT TRACK"
+        val subjectLabel = trackedTypeLabel?.let { "$poi • $it" } ?: poi
         val label = if (readout == "FULL") {
-            "$poi • ${(subject.measuredAreaRatio * 100).roundToInt()}% FRAME"
-        } else poi
+            "$subjectLabel • ${(subject.measuredAreaRatio * 100).roundToInt()}% FRAME"
+        } else subjectLabel
         val labelLeft = left.coerceAtMost((width - detectionTextPaint.measureText(label)).coerceAtLeast(0f))
         if (readout != "OFF") canvas.drawText(
             label, labelLeft,
@@ -1479,7 +1560,8 @@ class DevelopUgandaDirectorOverlayView(
         }
 
         try {
-            worker.shutdownNow()
+            worker.execute { if (typedDetector.isInitialized()) typedDetector.value.close() }
+            worker.shutdown()
         } catch (_: Exception) {
         }
 

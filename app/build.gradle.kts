@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 23
         targetSdk = 36
-        versionCode = 28810
-        versionName = "288.10-tracker-controls"
+        versionCode = 28820
+        versionName = "288.20-person-vehicle"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -52,6 +55,7 @@ dependencies {
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.mlkit:object-detection:17.0.2")
+    implementation("com.google.mediapipe:tasks-vision:0.10.26")
     // RootEncoder owns the LIVE-only RTMPS encoder and muxer. CameraX remains
     // untouched for the other four modes and for their guarded capture path.
     implementation(files("libs/rootencoder-library-2.8.1.aar"))
@@ -68,4 +72,48 @@ dependencies {
     androidTestImplementation("androidx.collection:collection:1.4.2")
     androidTestImplementation("androidx.exifinterface:exifinterface:1.4.2")
     androidTestImplementation("androidx.arch.core:core-runtime:2.2.0")
+}
+
+fun prepareTrackerAsset(destination: File, temporary: File, url: String, checksum: String) {
+    destination.parentFile.mkdirs()
+    val connection = URI(url).toURL().openConnection()
+    connection.connectTimeout = 15_000
+    connection.readTimeout = 30_000
+    connection.getInputStream().use { source -> temporary.outputStream().use { source.copyTo(it) } }
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest(temporary.readBytes()).joinToString("") { "%02x".format(it) }
+    check(digest == checksum) { "Checksum mismatch for ${destination.name}" }
+    temporary.copyTo(destination, overwrite = true)
+}
+
+val typedTrackerAssets = layout.buildDirectory.dir("generated/typed-tracker/assets")
+val prepareTypedTracker by tasks.registering {
+    val model = typedTrackerAssets.map { it.file("efficientdet_lite0.tflite") }
+    outputs.file(model)
+    doLast {
+        prepareTrackerAsset(
+            model.get().asFile, temporaryDir.resolve("model.tflite"),
+            "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
+            "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb",
+        )
+    }
+}
+
+val typedTrackerTestAssets = layout.buildDirectory.dir("generated/typed-tracker/test-assets")
+val prepareTypedTrackerTest by tasks.registering {
+    val photo = typedTrackerTestAssets.map { it.file("tracker-bus.jpg") }
+    outputs.file(photo)
+    doLast {
+        prepareTrackerAsset(
+            photo.get().asFile, temporaryDir.resolve("bus.jpg"),
+            "https://raw.githubusercontent.com/ultralytics/assets/main/im/bus.jpg",
+            "c02019c4979c191eb739ddd944445ef408dad5679acab6fd520ef9d434bfbc63",
+        )
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(typedTrackerAssets)
+android.sourceSets.getByName("androidTest").assets.srcDir(typedTrackerTestAssets)
+tasks.named("preBuild") { dependsOn(prepareTypedTracker) }
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }.configureEach {
+    dependsOn(prepareTypedTrackerTest)
 }

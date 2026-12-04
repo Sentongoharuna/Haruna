@@ -82,6 +82,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "foldHudPaneChoiceControlsGeometry" to ::foldHudPaneChoiceControlsGeometry,
             "ordinaryPagesShareOneInstrumentChrome" to ::ordinaryPagesShareOneInstrumentChrome,
             "instrumentDetailsStayCompactAndStateHonest" to ::instrumentDetailsStayCompactAndStateHonest,
+            "typedTrackerDetectsPeopleAndVehicle" to ::typedTrackerDetectsPeopleAndVehicle,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
@@ -1133,6 +1134,29 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
             runOnMainSync { activity.finish() }
             waitForIdleSync()
+        }
+    }
+
+    private fun typedTrackerDetectsPeopleAndVehicle() {
+        val image = context.assets.open("tracker-bus.jpg").use {
+            checkNotNull(android.graphics.BitmapFactory.decodeStream(it))
+        }
+        val sampled = android.graphics.Bitmap.createScaledBitmap(
+            image, 420, (image.height.toFloat() * 420 / image.width).toInt(), false,
+        )
+        try {
+            DevelopUgandaTypedDetector(app).use { detector ->
+                val subjects = detector.detect(sampled)
+                val bus = subjects.firstOrNull { it.label == "BUS" }
+                    ?: error("Vehicle detector missed the bus fixture")
+                require(subjects.any { it.label == "PERSON" }) { "Person detector missed the fixture" }
+                val slightlyMoved = bus.copy(bounds = android.graphics.Rect(bus.bounds).apply { offset(5, 0) })
+                require(DevelopUgandaTypedDetector.follow(bus, listOf(slightlyMoved)) == slightlyMoved)
+                require(DevelopUgandaTypedDetector.follow(bus, listOf(slightlyMoved.copy(label = "PERSON"))) == null)
+            }
+        } finally {
+            sampled.recycle()
+            image.recycle()
         }
     }
 

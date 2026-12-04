@@ -351,7 +351,7 @@ object DevelopUgandaV242QualityMatchPro {
                 v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
-                    "Choose continuous AF, Face, Touch or AF Lock. Face and Touch show moving subject brackets on Main Camera. Tracking Response changes how often focus and metering update."
+                    "Main Camera can follow a face, a person, a vehicle or a general object. Tap to select a target or let automatic modes choose. Tracking Response changes how often metering updates."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,
@@ -361,6 +361,8 @@ object DevelopUgandaV242QualityMatchPro {
                             "TOUCH" to "TAP FACE",
                             "TAP OBJECT" to "TAP OBJECT",
                             "AUTO OBJECT" to "AUTO OBJECT",
+                            "PERSON" to "PERSON",
+                            "VEHICLE" to "VEHICLE",
                             "LOCK" to "AF LOCK"
                         ),
                         { activity.v287FocusModeLabel() }
