@@ -17,6 +17,7 @@ import com.google.mlkit.vision.objects.DetectedObject
 import com.google.mlkit.vision.objects.ObjectDetection
 import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -83,7 +84,21 @@ class DevelopUgandaDirectorOverlayView(
     private val busy =
         AtomicBoolean(false)
 
-    private val faceDetector: FaceDetector =
+    private val disposed = AtomicBoolean(false)
+
+    @Volatile
+    private var frameGeneration = 0
+
+    fun invalidatePendingFrames() {
+        frameGeneration += 1
+        clearDetectionBoxes()
+        compactFrameAt = 0L
+    }
+
+    private fun frameIsCurrent(generation: Int): Boolean =
+        !disposed.get() && enabled && generation == frameGeneration
+
+    private val faceDetector = lazy<FaceDetector> {
         FaceDetection.getClient(
             FaceDetectorOptions.Builder()
                 .setPerformanceMode(
@@ -105,6 +120,7 @@ class DevelopUgandaDirectorOverlayView(
                 }
                 .build()
         )
+    }
 
     @Volatile
     private var enabled =
@@ -414,7 +430,7 @@ class DevelopUgandaDirectorOverlayView(
         enablePeopleGuidance: Boolean
     ) {
         if (
-            !enabled ||
+            disposed.get() || !isAttachedToWindow || !enabled || source.isRecycled ||
             source.width <=
                 0 ||
             source.height <=
@@ -430,293 +446,308 @@ class DevelopUgandaDirectorOverlayView(
         peopleMode =
             enablePeopleGuidance
 
-        worker.execute {
-            var scaled: Bitmap? =
-                null
+        val frame = frameGeneration
+        try {
+            worker.execute { analyseFrame(source, enablePeopleGuidance, frame) }
+        } catch (_: RejectedExecutionException) {
+            busy.set(false)
+        }
+    }
 
-            try {
-                val targetWidth =
-                    minOf(
-                        420,
-                        source.width
-                    )
-                        .coerceAtLeast(
-                            96
-                        )
-
-                val targetHeight =
-                    max(
-                        96,
-                        (
-                            source.height.toFloat() *
-                                targetWidth.toFloat() /
-                                source.width.toFloat()
-                            ).roundToInt()
-                    )
-
-                scaled =
-                    Bitmap.createScaledBitmap(
-                        source,
-                        targetWidth,
-                        targetHeight,
-                        false
+    private fun analyseFrame(source: Bitmap, enablePeopleGuidance: Boolean, frame: Int) {
+        if (!frameIsCurrent(frame)) {
+            busy.set(false)
+            return
+        }
+        var scaled: Bitmap? = null
+        try {
+            val targetWidth =
+                minOf(
+                    420,
+                    source.width
+                )
+                    .coerceAtLeast(
+                        96
                     )
 
-                inputWidth =
-                    scaled.width
-
-                inputHeight =
-                    scaled.height
-
-                calculateHistogram(
-                    scaled
+            val targetHeight =
+                max(
+                    96,
+                    (
+                        source.height.toFloat() *
+                            targetWidth.toFloat() /
+                            source.width.toFloat()
+                        ).roundToInt()
                 )
 
-                if (
-                    !enablePeopleGuidance
-                ) {
+            scaled =
+                Bitmap.createScaledBitmap(
+                    source,
+                    targetWidth,
+                    targetHeight,
+                    false
+                )
+
+            inputWidth =
+                scaled.width
+
+            inputHeight =
+                scaled.height
+
+            calculateHistogram(
+                scaled
+            )
+
+            if (
+                !enablePeopleGuidance
+            ) {
+                faces =
+                    emptyList()
+
+                clearDetectionBoxes()
+
+                compositionMessage =
+                    "DIRECTOR • GRID / HISTOGRAM"
+
+                val finished =
+                    scaled
+
+                post {
+                    postInvalidateOnAnimation()
+                }
+
+                try {
+                    if (finished !== source) finished.recycle()
+                } catch (_: Exception) {
+                }
+
+                busy.set(
+                    false
+                )
+
+                return
+            }
+
+            val image =
+                InputImage.fromBitmap(
+                    scaled,
+                    0
+                )
+
+            val imageForClose =
+                scaled
+
+            if (compactSubjectGuide && isTypedTracking()) {
+                val generation = typedTrackModeGeneration
+                try {
+                    val subjects = typedDetector.value.detect(imageForClose)
+                    post {
+                        if (frameIsCurrent(frame) && isTypedTracking() && generation == typedTrackModeGeneration) {
+                            updateTypedSubjects(subjects)
+                        }
+                    }
+                } catch (error: Throwable) {
+                    if (error !is Exception && error !is LinkageError) throw error
+                    android.util.Log.w("DU_TYPED_TRACKER", "Typed detection unavailable", error)
+                    post {
+                        if (frameIsCurrent(frame) && isTypedTracking() && generation == typedTrackModeGeneration) {
+                            objectAnalysisFailed = true
+                            compactFrameAt = 0L
+                            clearDetectionBoxes()
+                            onCompactSubjectLost?.invoke()
+                            postInvalidateOnAnimation()
+                        }
+                    }
+                } finally {
+                    if (imageForClose !== source) imageForClose.recycle()
+                    busy.set(false)
+                }
+                return
+            }
+
+            if (compactSubjectGuide && isObjectTracking()) {
+                objectDetector.value.process(image)
+                    .addOnSuccessListener { objects ->
+                        if (frameIsCurrent(frame) && isObjectTracking() && !isTypedTracking()) updateCompactObjects(objects)
+                    }
+                    .addOnFailureListener {
+                        if (frameIsCurrent(frame) && isObjectTracking() && !isTypedTracking()) {
+                            objectAnalysisFailed = true
+                            compactFrameAt = 0L
+                            clearDetectionBoxes()
+                            onCompactSubjectLost?.invoke()
+                            postInvalidateOnAnimation()
+                        }
+                    }
+                    .addOnCompleteListener {
+                        if (imageForClose !== source) imageForClose.recycle()
+                        busy.set(false)
+                    }
+                return
+            }
+
+            faceDetector.value
+                .process(
+                    image
+                )
+                .addOnSuccessListener {
+                        detected ->
+                    if (!frameIsCurrent(frame)) return@addOnSuccessListener
+                    val sorted =
+                        detected
+                            .sortedByDescending {
+                                it.boundingBox.width() *
+                                    it.boundingBox.height()
+                            }
+
+                    if (compactSubjectGuide && isObjectTracking()) return@addOnSuccessListener
+                    val compactTracking = compactSubjectGuide && trackingMode != "OFF"
+                    val selected =
+                        if (compactTracking) selectCompactSubject(sorted)
+                        else when (trackingMode) {
+                            "TAP FACE" -> {
+                                val ax = trackingAnchorX
+                                val ay = trackingAnchorY
+                                if (ax != null && ay != null && inputWidth > 0 && inputHeight > 0) {
+                                    sorted.minByOrNull { face ->
+                                        val box = face.boundingBox
+                                        val cx = (box.left + box.right) / 2f / inputWidth.toFloat()
+                                        val cy = (box.top + box.bottom) / 2f / inputHeight.toFloat()
+                                        val dx = cx - ax
+                                        val dy = cy - ay
+                                        dx * dx + dy * dy
+                                    }
+                                } else {
+                                    sorted.firstOrNull()
+                                }
+                            }
+
+                            "PRIMARY FACE" ->
+                                sorted.firstOrNull()
+
+                            else ->
+                                sorted.firstOrNull()
+                        }
+
+                    faces =
+                        if (compactTracking) {
+                            listOfNotNull(selected)
+                        } else if (trackingMode != "OFF" && selected != null) {
+                            listOf(selected) + sorted.filterNot { it === selected }
+                        } else {
+                            sorted
+                        }
+
+                    if (compactTracking) {
+                        compactFaceCount = sorted.size
+                        val frameAt = SystemClock.uptimeMillis()
+                        compactFrameAt = frameAt
+                        postDelayed({
+                            if (compactFrameAt == frameAt) postInvalidateOnAnimation()
+                        }, 1600L)
+                        selected?.trackingId?.let { id ->
+                            if (id !in compactPoiLabels && compactPoiLabels.size >= 64) {
+                                compactPoiLabels.remove(compactPoiLabels.keys.first())
+                            }
+                            compactPoiLabels.getOrPut(id) { ++compactPoiNumber }
+                        }
+                        if (selected == null) onCompactSubjectLost?.invoke()
+                    }
+                    updateDetectionBoxes(faces)
+
+                    val primary = faces.firstOrNull()
+
+                    compositionMessage =
+                        if (trackingMode != "OFF") {
+                            if (primary != null) {
+                                "TRACK • FACE LOCK • ${trackingMode}"
+                            } else {
+                                "TRACK • SEARCHING FOR FACE"
+                            }
+                        } else {
+                            compositionFor(primary)
+                        }
+
+                    if (
+                        primary != null &&
+                        inputWidth > 0 &&
+                        inputHeight > 0
+                    ) {
+                        val box = primary.boundingBox
+                        val centerX = (box.left + box.right) / 2f / inputWidth.toFloat()
+                        val centerY = (box.top + box.bottom) / 2f / inputHeight.toFloat()
+                        val areaRatio =
+                            (box.width().toFloat() * box.height().toFloat()) /
+                                (inputWidth.toFloat() * inputHeight.toFloat())
+
+                        if (trackingMode == "TAP FACE" && !compactTracking) {
+                            trackingAnchorX = centerX.coerceIn(0f, 1f)
+                            trackingAnchorY = centerY.coerceIn(0f, 1f)
+                        }
+
+                        primaryFaceListener?.invoke(
+                            centerX.coerceIn(0f, 1f),
+                            centerY.coerceIn(0f, 1f),
+                            areaRatio.coerceIn(0f, 1f)
+                        )
+
+                        if (interviewObservationsEnabled) {
+                            interviewObservationListener?.invoke(
+                                DevelopUgandaFaceObservation(
+                                    observedAtMs = android.os.SystemClock.elapsedRealtime(),
+                                    subjectId = primary.trackingId?.toString() ?: "face-0",
+                                    centerX = centerX.coerceIn(0f, 1f),
+                                    centerY = centerY.coerceIn(0f, 1f),
+                                    areaRatio = areaRatio.coerceIn(0f, 1f),
+                                    yawDegrees = primary.headEulerAngleY,
+                                    rollDegrees = primary.headEulerAngleZ,
+                                    leftEyeOpen = primary.leftEyeOpenProbability,
+                                    rightEyeOpen = primary.rightEyeOpenProbability,
+                                    smileProbability = primary.smilingProbability,
+                                    faceCount = sorted.size
+                                )
+                            )
+                        }
+                    }
+
+                    postInvalidateOnAnimation()
+                }
+                .addOnFailureListener {
+                    if (!frameIsCurrent(frame)) return@addOnFailureListener
                     faces =
                         emptyList()
 
                     clearDetectionBoxes()
 
                     compositionMessage =
-                        "DIRECTOR • GRID / HISTOGRAM"
+                        "DIRECTOR • FACE CHECK UNAVAILABLE"
 
-                    val finished =
-                        scaled
-
-                    post {
-                        postInvalidateOnAnimation()
-                    }
-
+                    postInvalidateOnAnimation()
+                }
+                .addOnCompleteListener {
                     try {
-                        finished.recycle()
+                        if (imageForClose !== source) imageForClose.recycle()
                     } catch (_: Exception) {
                     }
 
                     busy.set(
                         false
                     )
-
-                    return@execute
                 }
-
-                val image =
-                    InputImage.fromBitmap(
-                        scaled,
-                        0
-                    )
-
-                val imageForClose =
-                    scaled
-
-                if (compactSubjectGuide && isTypedTracking()) {
-                    val generation = typedTrackModeGeneration
-                    try {
-                        val subjects = typedDetector.value.detect(imageForClose)
-                        post {
-                            if (isTypedTracking() && generation == typedTrackModeGeneration) {
-                                updateTypedSubjects(subjects)
-                            }
-                        }
-                    } catch (error: Exception) {
-                        android.util.Log.w("DU_TYPED_TRACKER", "Typed detection unavailable", error)
-                        post {
-                            if (isTypedTracking() && generation == typedTrackModeGeneration) {
-                                objectAnalysisFailed = true
-                                compactFrameAt = 0L
-                                clearDetectionBoxes()
-                                onCompactSubjectLost?.invoke()
-                                postInvalidateOnAnimation()
-                            }
-                        }
-                    } finally {
-                        imageForClose.recycle()
-                        busy.set(false)
-                    }
-                    return@execute
+        } catch (error: Throwable) {
+            if (error !is Exception && error !is LinkageError) throw error
+            scaled?.takeUnless { it === source }?.recycle()
+            busy.set(false)
+            post {
+                if (frameIsCurrent(frame)) {
+                    clearDetectionBoxes()
+                    compactFrameAt = 0L
+                    if (isObjectTracking()) objectAnalysisFailed = true
+                    compositionMessage = "DIRECTOR • ANALYSIS UNAVAILABLE"
+                    postInvalidateOnAnimation()
                 }
-
-                if (compactSubjectGuide && isObjectTracking()) {
-                    objectDetector.value.process(image)
-                        .addOnSuccessListener { objects ->
-                            if (isObjectTracking()) updateCompactObjects(objects)
-                        }
-                        .addOnFailureListener {
-                            if (isObjectTracking()) {
-                                objectAnalysisFailed = true
-                                compactFrameAt = 0L
-                                clearDetectionBoxes()
-                                onCompactSubjectLost?.invoke()
-                                postInvalidateOnAnimation()
-                            }
-                        }
-                        .addOnCompleteListener {
-                            imageForClose.recycle()
-                            busy.set(false)
-                        }
-                    return@execute
-                }
-
-                faceDetector
-                    .process(
-                        image
-                    )
-                    .addOnSuccessListener {
-                            detected ->
-                        val sorted =
-                            detected
-                                .sortedByDescending {
-                                    it.boundingBox.width() *
-                                        it.boundingBox.height()
-                                }
-
-                        if (compactSubjectGuide && isObjectTracking()) return@addOnSuccessListener
-                        val compactTracking = compactSubjectGuide && trackingMode != "OFF"
-                        val selected =
-                            if (compactTracking) selectCompactSubject(sorted)
-                            else when (trackingMode) {
-                                "TAP FACE" -> {
-                                    val ax = trackingAnchorX
-                                    val ay = trackingAnchorY
-                                    if (ax != null && ay != null && inputWidth > 0 && inputHeight > 0) {
-                                        sorted.minByOrNull { face ->
-                                            val box = face.boundingBox
-                                            val cx = (box.left + box.right) / 2f / inputWidth.toFloat()
-                                            val cy = (box.top + box.bottom) / 2f / inputHeight.toFloat()
-                                            val dx = cx - ax
-                                            val dy = cy - ay
-                                            dx * dx + dy * dy
-                                        }
-                                    } else {
-                                        sorted.firstOrNull()
-                                    }
-                                }
-
-                                "PRIMARY FACE" ->
-                                    sorted.firstOrNull()
-
-                                else ->
-                                    sorted.firstOrNull()
-                            }
-
-                        faces =
-                            if (compactTracking) {
-                                listOfNotNull(selected)
-                            } else if (trackingMode != "OFF" && selected != null) {
-                                listOf(selected) + sorted.filterNot { it === selected }
-                            } else {
-                                sorted
-                            }
-
-                        if (compactTracking) {
-                            compactFaceCount = sorted.size
-                            val frameAt = SystemClock.uptimeMillis()
-                            compactFrameAt = frameAt
-                            postDelayed({
-                                if (compactFrameAt == frameAt) postInvalidateOnAnimation()
-                            }, 1600L)
-                            selected?.trackingId?.let { id ->
-                                if (id !in compactPoiLabels && compactPoiLabels.size >= 64) {
-                                    compactPoiLabels.remove(compactPoiLabels.keys.first())
-                                }
-                                compactPoiLabels.getOrPut(id) { ++compactPoiNumber }
-                            }
-                            if (selected == null) onCompactSubjectLost?.invoke()
-                        }
-                        updateDetectionBoxes(faces)
-
-                        val primary = faces.firstOrNull()
-
-                        compositionMessage =
-                            if (trackingMode != "OFF") {
-                                if (primary != null) {
-                                    "TRACK • FACE LOCK • ${trackingMode}"
-                                } else {
-                                    "TRACK • SEARCHING FOR FACE"
-                                }
-                            } else {
-                                compositionFor(primary)
-                            }
-
-                        if (
-                            primary != null &&
-                            inputWidth > 0 &&
-                            inputHeight > 0
-                        ) {
-                            val box = primary.boundingBox
-                            val centerX = (box.left + box.right) / 2f / inputWidth.toFloat()
-                            val centerY = (box.top + box.bottom) / 2f / inputHeight.toFloat()
-                            val areaRatio =
-                                (box.width().toFloat() * box.height().toFloat()) /
-                                    (inputWidth.toFloat() * inputHeight.toFloat())
-
-                            if (trackingMode == "TAP FACE" && !compactTracking) {
-                                trackingAnchorX = centerX.coerceIn(0f, 1f)
-                                trackingAnchorY = centerY.coerceIn(0f, 1f)
-                            }
-
-                            primaryFaceListener?.invoke(
-                                centerX.coerceIn(0f, 1f),
-                                centerY.coerceIn(0f, 1f),
-                                areaRatio.coerceIn(0f, 1f)
-                            )
-
-                            if (interviewObservationsEnabled) {
-                                interviewObservationListener?.invoke(
-                                    DevelopUgandaFaceObservation(
-                                        observedAtMs = android.os.SystemClock.elapsedRealtime(),
-                                        subjectId = primary.trackingId?.toString() ?: "face-0",
-                                        centerX = centerX.coerceIn(0f, 1f),
-                                        centerY = centerY.coerceIn(0f, 1f),
-                                        areaRatio = areaRatio.coerceIn(0f, 1f),
-                                        yawDegrees = primary.headEulerAngleY,
-                                        rollDegrees = primary.headEulerAngleZ,
-                                        leftEyeOpen = primary.leftEyeOpenProbability,
-                                        rightEyeOpen = primary.rightEyeOpenProbability,
-                                        smileProbability = primary.smilingProbability,
-                                        faceCount = sorted.size
-                                    )
-                                )
-                            }
-                        }
-
-                        postInvalidateOnAnimation()
-                    }
-                    .addOnFailureListener {
-                        faces =
-                            emptyList()
-
-                        clearDetectionBoxes()
-
-                        compositionMessage =
-                            "DIRECTOR • FACE CHECK UNAVAILABLE"
-
-                        postInvalidateOnAnimation()
-                    }
-                    .addOnCompleteListener {
-                        try {
-                            imageForClose.recycle()
-                        } catch (_: Exception) {
-                        }
-
-                        busy.set(
-                            false
-                        )
-                    }
-            } catch (_: Exception) {
-                try {
-                    scaled?.recycle()
-                } catch (_: Exception) {
-                }
-
-                clearDetectionBoxes()
-
-                busy.set(
-                    false
-                )
             }
+            android.util.Log.w("DU_CAMERA_ANALYSIS", "Preview analysis unavailable", error)
         }
     }
 
@@ -1552,19 +1583,19 @@ class DevelopUgandaDirectorOverlayView(
         )
     }
 
+    fun dispose() {
+        if (!disposed.compareAndSet(false, true)) return
+        invalidatePendingFrames()
+        worker.execute {
+            runCatching { if (faceDetector.isInitialized()) faceDetector.value.close() }
+            runCatching { if (objectDetector.isInitialized()) objectDetector.value.close() }
+            runCatching { if (typedDetector.isInitialized()) typedDetector.value.close() }
+        }
+        worker.shutdown()
+    }
+
     override fun onDetachedFromWindow() {
-        try {
-            faceDetector.close()
-            if (objectDetector.isInitialized()) objectDetector.value.close()
-        } catch (_: Exception) {
-        }
-
-        try {
-            worker.execute { if (typedDetector.isInitialized()) typedDetector.value.close() }
-            worker.shutdown()
-        } catch (_: Exception) {
-        }
-
+        invalidatePendingFrames()
         super.onDetachedFromWindow()
     }
 }

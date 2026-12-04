@@ -452,6 +452,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::liveDirectorOverlayView.isInitialized) liveDirectorOverlayView.dispose()
         broadcastCameraChrome?.onPause()
         uiHandler.removeCallbacksAndMessages(
             null

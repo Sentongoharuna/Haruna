@@ -1375,7 +1375,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         showRecordingRecoveryNoticeIfNeeded()
         startAutoViewDescription()
         startShotAssistLoop()
-        startDirectorLoop()
         requestPermissionsAndStart()
         v267ConsumePendingQuickPreset()
         uiHandler.post(tick)
@@ -3137,6 +3136,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     setCompactSubjectLostListener { updateSubjectZoom(null, null, null) }
                 }
                 setPrimaryFaceListener { x, y, area ->
+                    if (!cameraActivityResumed || !cameraPreviewStreaming) return@setPrimaryFaceListener
                     if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
                         updateSubjectZoom(x, y, area)
                     }
@@ -11300,6 +11300,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
         cameraPreviewStreaming = false
+        if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
         subjectZoomBaseline = null
         subjectZoomLastSeen = 0L
         coreFocusGeneration += 1L
@@ -13645,6 +13646,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun resumeCameraRuntime() {
+        startDirectorLoop()
         DevelopUgandaV272FieldSoundContinuity.setActiveProject(
             this,
             v260ProjectName(),
@@ -13711,6 +13713,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     override fun onPause() {
         cameraActivityResumed = false
+        uiHandler.removeCallbacks(directorRunnable)
+        if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
         uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
         if (!cameraUiReady) {
             super.onPause()
@@ -21645,6 +21649,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onDestroy() {
+        if (::directorOverlayView.isInitialized) directorOverlayView.dispose()
         // Invalidate any queued focus callback before views/camera are torn down.
         coreFocusGeneration += 1L
         uiHandler.removeCallbacksAndMessages(

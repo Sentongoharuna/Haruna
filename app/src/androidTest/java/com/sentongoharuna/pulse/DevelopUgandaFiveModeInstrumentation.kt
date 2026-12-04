@@ -85,6 +85,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "typedTrackerDetectsPeopleAndVehicle" to ::typedTrackerDetectsPeopleAndVehicle,
             "cornerReplayIsPackaged" to ::cornerReplayIsPackaged,
             "nightPreviewEffectsCompile" to ::nightPreviewEffectsCompile,
+            "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
@@ -1136,6 +1137,21 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
             runOnMainSync { activity.finish() }
             waitForIdleSync()
+        }
+    }
+
+    private fun directorDisposalRejectsLateFramesSafely() {
+        runOnMainSync {
+            val overlay = DevelopUgandaDirectorOverlayView(app)
+            val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                overlay.dispose()
+                overlay.dispose()
+                overlay.submitFrame(bitmap, enablePeopleGuidance = true)
+                require(!bitmap.isRecycled)
+            } finally {
+                bitmap.recycle()
+            }
         }
     }
 
