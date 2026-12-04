@@ -11,8 +11,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 23
         targetSdk = 36
-        versionCode = 28660
-        versionName = "286.60-unlazy-instrument"
+        versionCode = 28700
+        versionName = "287.00-hybrid-pro-camera"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

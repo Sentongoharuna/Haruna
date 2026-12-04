@@ -1214,7 +1214,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU 286.60\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU 287.00\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -4400,6 +4400,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 scopeProvider = { v229ColorScope() },
                 hintProvider = { v229ColorHint() }
             )
+        }
+        // V287: MAIN CAM keeps the clean viewfinder, but restores one
+        // camera-style Q route beside the LUT control.  The complete panel is
+        // built off the preview and reports real Camera2/CameraX support; it
+        // never claims that the phone contains Sony or Canon camera hardware.
+        if (cameraExperienceId == "V210_ALL_PRO") {
+            DevelopUgandaV28012SafeActions.run(this, "MAIN CAMERA Q CONTROL") {
+                DevelopUgandaV242QualityMatchPro.attach(this, root)
+            }
         }
         DevelopUgandaV28012SafeActions.run(this, "CAMERA FORMAT CONTROL") {
             DevelopUgandaAdaptiveFormatUi.attach(
@@ -15628,6 +15637,124 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    /**
+     * V287 professional operating model.
+     *
+     * The UI borrows proven operating ideas from current hybrid cameras, but
+     * every line below comes from the active Android camera.  Missing Camera2
+     * capabilities stay UNKNOWN/UNAVAILABLE instead of inheriting a desktop
+     * camera specification.
+     */
+    internal fun v287CameraCapabilitySummary(): String {
+        val cam = camera ?: return "PHONE CAMERA • NOT READY • NO CAPABILITY CLAIM\nPRE-RECORD UNAVAILABLE: CAMERAX EXPOSES NO BUFFER API"
+        return try {
+            val info = Camera2CameraInfo.from(cam.cameraInfo)
+            val level = when (
+                info.getCameraCharacteristic(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)
+            ) {
+                CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3 -> "LEVEL 3"
+                CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL -> "FULL"
+                CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED -> "LIMITED"
+                CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_EXTERNAL -> "EXTERNAL"
+                CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY -> "LEGACY"
+                else -> "UNKNOWN"
+            }
+            val capabilities = info.getCameraCharacteristic(
+                CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES
+            ) ?: intArrayOf()
+            val afModes = info.getCameraCharacteristic(
+                CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES
+            ) ?: intArrayOf()
+            val videoStabilization = info.getCameraCharacteristic(
+                CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES
+            ) ?: intArrayOf()
+            val opticalStabilization = info.getCameraCharacteristic(
+                CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION
+            ) ?: intArrayOf()
+            val manualSensor = capabilities.contains(
+                CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR
+            )
+            val continuousAf = afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) ||
+                afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+            val minimumFocusDistance = info.getCameraCharacteristic(
+                CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE
+            ) ?: 0f
+            val stabilization =
+                videoStabilization.any { it != CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF } ||
+                    opticalStabilization.any { it != CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF }
+
+            "PHONE CAMERA2 $level • MANUAL SENSOR ${yesNo(manualSensor)} • CONT AF ${yesNo(continuousAf)} • " +
+                "MANUAL FOCUS ${yesNo(minimumFocusDistance > 0f)} • STABILIZATION ${yesNo(stabilization)}\n" +
+                "${v257DeviceRecordingCaps()}\n" +
+                "SUBJECT RECOGNITION • HUMAN FACE ONLY • PRE-RECORD UNAVAILABLE: CAMERAX EXPOSES NO BUFFER API"
+        } catch (_: Exception) {
+            "PHONE CAMERA • CAPABILITY QUERY UNAVAILABLE • NO SONY/CANON HARDWARE CLAIM\n" +
+                "PRE-RECORD UNAVAILABLE: CAMERAX EXPOSES NO BUFFER API"
+        }
+    }
+
+    private fun yesNo(value: Boolean): String = if (value) "SUPPORTED" else "UNAVAILABLE"
+
+    internal fun v287FocusModeLabel(): String = when {
+        focusLockActive -> "AF LOCK"
+        v255SubjectTracking == "PRIMARY FACE" -> "FACE TRACK"
+        v255SubjectTracking == "TAP FACE" -> "TOUCH TRACK"
+        else -> "CONTINUOUS"
+    }
+
+    internal fun v287SetFocusMode(value: String): String {
+        val mode = value.trim().uppercase(Locale.US)
+        if (mode != "AF LOCK") releaseFocusLockForTap()
+        return when (mode) {
+            "PRIMARY FACE", "FACE TRACK" -> v255SetSubjectTrackingMode("PRIMARY FACE")
+            "TAP FACE", "TOUCH TRACK" -> v255SetSubjectTrackingMode("TAP FACE")
+            "AF LOCK" -> {
+                v255SetSubjectTrackingMode("OFF")
+                if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) {
+                    "AF LOCK UNAVAILABLE • PREVIEW NOT READY"
+                } else {
+                    togglePersistentFocusLock(previewView.width / 2f, previewView.height / 2f)
+                    if (focusLockActive) "AF + METER LOCK" else "AF LOCK REQUESTED • CHECK SUBJECT"
+                }
+            }
+            else -> {
+                v255SetSubjectTrackingMode("OFF")
+                v255RestoreAutoFocus()
+                "CONTINUOUS VIDEO AF • DEVICE SUPPORTED MODE"
+            }
+        }
+    }
+
+    internal fun v287AssistModeLabel(): String = when (shotAssistModeIndex) {
+        DevelopUgandaShotAssistView.MODE_PEAK -> "PEAK"
+        DevelopUgandaShotAssistView.MODE_ZEBRA -> "ZEBRA"
+        DevelopUgandaShotAssistView.MODE_BOTH -> "PEAK + ZEBRA"
+        else -> "OFF"
+    }
+
+    internal fun v287SetAssistMode(value: String): String {
+        shotAssistModeIndex = when (value.trim().uppercase(Locale.US)) {
+            "PEAK" -> DevelopUgandaShotAssistView.MODE_PEAK
+            "ZEBRA" -> DevelopUgandaShotAssistView.MODE_ZEBRA
+            "PEAK + ZEBRA", "BOTH" -> DevelopUgandaShotAssistView.MODE_BOTH
+            else -> DevelopUgandaShotAssistView.MODE_OFF
+        }
+        v251ProAssistEnabled = shotAssistModeIndex != DevelopUgandaShotAssistView.MODE_OFF
+        if (::shotAssistView.isInitialized) shotAssistView.setAssistMode(shotAssistModeIndex)
+        if (::assistButton.isInitialized) {
+            assistButton.text = "ASSIST ▾\n${shotAssistModeLabels[shotAssistModeIndex]}"
+            assistButton.isSelected = v251ProAssistEnabled
+        }
+        saveV251ProAssistPreferences()
+        val result = "MONITOR ASSIST • ${v287AssistModeLabel()} • SCREEN ONLY"
+        toast(result)
+        return result
+    }
+
+    internal fun v287MonitorStatus(): String =
+        "${v287AssistModeLabel()} • WAVEFORM ${if (v255WaveformOn) "ON" else "OFF"} • " +
+            "FALSE COLOR ${if (v255FalseColorOn) "ON" else "OFF"}"
+
     internal fun v257OpenMediaManager(): String {
         return try {
             startActivity(Intent(this, DevelopUgandaStoryPackagesActivity::class.java))
@@ -16612,7 +16739,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     internal fun v260SaveCameraPreset(slot: String): String {
-        val key = if (slot.trim().uppercase(Locale.US) == "B") "preset_b" else "preset_a"
+        val (key, label) = v287PresetSlot(slot)
         val json = JSONObject()
             .put("scene", sceneIndex)
             .put("look", lookIndex)
@@ -16627,15 +16754,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .put("stabilization", v254StabilizationPolicy())
             .put("saved_utc", Instant.now().toString())
         v260Prefs().edit().putString(key, json.toString()).apply()
-        val label = if (key == "preset_b") "B" else "A"
         toast("CAMERA PRESET $label SAVED")
         return "PRESET $label SAVED"
     }
 
     internal fun v260ApplyCameraPreset(slot: String): String {
         if (recording != null) return "STOP RECORDING BEFORE APPLYING CAMERA PRESET"
-        val key = if (slot.trim().uppercase(Locale.US) == "B") "preset_b" else "preset_a"
-        val raw = v260Prefs().getString(key, null) ?: return "PRESET ${if (key == "preset_b") "B" else "A"} EMPTY"
+        val (key, label) = v287PresetSlot(slot)
+        val raw = v260Prefs().getString(key, null) ?: return "PRESET $label EMPTY"
         return try {
             val json = JSONObject(raw)
             sceneIndex = json.optInt("scene", sceneIndex).coerceIn(0, sceneModes.lastIndex)
@@ -16655,13 +16781,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             refreshReportPillStates()
             bindCamera()
             v244ApplyCamera2Controls()
-            val label = if (key == "preset_b") "B" else "A"
             toast("CAMERA PRESET $label APPLIED")
             "PRESET $label APPLIED"
         } catch (_: Exception) {
             "PRESET DATA INVALID"
         }
     }
+
+    private fun v287PresetSlot(slot: String): Pair<String, String> =
+        when (slot.trim().uppercase(Locale.US)) {
+            "B", "2", "M2" -> "preset_b" to "M2"
+            "C", "3", "M3" -> "preset_c" to "M3"
+            else -> "preset_a" to "M1"
+        }
 
     internal fun v260ProjectStatus(): String = buildString {
         append(v260SlateLabel())

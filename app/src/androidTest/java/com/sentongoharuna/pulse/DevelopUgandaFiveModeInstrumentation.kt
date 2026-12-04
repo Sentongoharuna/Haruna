@@ -70,6 +70,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "measuredBandsUseOnlyInstrumentTokens" to ::measuredBandsUseOnlyInstrumentTokens,
             "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
+            "mainCameraHasMeasuredHybridQuickControl" to ::mainCameraHasMeasuredHybridQuickControl,
             "cameraOwnsTheFirstVisibleFrame" to ::cameraOwnsTheFirstVisibleFrame,
             "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow" to ::cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow,
             "cameraReleasesOnBackgroundAndReopens" to ::cameraReleasesOnBackgroundAndReopens,
@@ -680,6 +681,50 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             .getBoolean("frame_guides", true))
         require(!app.duSharedPreferences(DevelopUgandaV273MotionShotControl.PREFS, Context.MODE_PRIVATE)
             .getBoolean("horizon_assist", true))
+
+        runOnMainSync { activity.finish() }
+        waitForIdleSync()
+    }
+
+    private fun mainCameraHasMeasuredHybridQuickControl() {
+        val activity = startActivitySync(
+            Intent(app, DevelopUgandaAllProCameraActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as DevelopUgandaAllProCameraActivity
+        waitForIdleSync()
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        awaitTagged(root, "f12_status_strip", 4_000L)
+
+        val q = awaitTagged(root, "v287_main_q_button", 4_000L) as TextView
+        require(q.visibility == View.VISIBLE && q.text.toString().contains("Q • MAIN")) {
+            "MAIN Q control is missing from the clean viewfinder"
+        }
+        require(findTagged(root, "develop_uganda_v235_live_grade_panel").single().visibility == View.VISIBLE)
+        require(findTagged(root, "v287_main_q_button").size == 1) {
+            "MAIN camera has more than one Q/settings owner"
+        }
+        require(findTagged(root, "v237_camera_mode_row").none { it.visibility == View.VISIBLE }) {
+            "Legacy camera button rows returned with the Q control"
+        }
+
+        runOnMainSync { q.performClick() }
+        awaitTagged(root, "v287_hybrid_quick_control", 4_000L)
+        val drawer = awaitTagged(root, "v242_settings_drawer", 4_000L)
+        val deadline = SystemClock.uptimeMillis() + 2_000L
+        while (drawer.visibility != View.VISIBLE && SystemClock.uptimeMillis() < deadline) {
+            waitForIdleSync()
+            SystemClock.sleep(50L)
+        }
+        require(drawer.visibility == View.VISIBLE) { "MAIN Q panel did not open" }
+
+        val capability = activity.v287CameraCapabilitySummary()
+        require(capability.contains("PHONE CAMERA")) { "Capability truth did not identify phone hardware" }
+        require(capability.contains("PRE-RECORD UNAVAILABLE")) {
+            "Unsupported pre-record was presented as available"
+        }
+
+        require(activity.v260SaveCameraPreset("M3").contains("M3 SAVED"))
+        require(activity.v260ApplyCameraPreset("M3").contains("M3 APPLIED"))
 
         runOnMainSync { activity.finish() }
         waitForIdleSync()

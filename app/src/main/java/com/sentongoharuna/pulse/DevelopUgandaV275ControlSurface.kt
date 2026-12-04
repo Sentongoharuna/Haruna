@@ -402,7 +402,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "CAMERA SETTINGS • V286.60",
+            "CAMERA SETTINGS • V287.00",
             "CAPTURE • OUTPUT • SOUND • CONTINUITY • MOTION"
         )
 
@@ -430,7 +430,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
             muted,
         )
 
-        action(page, "OPEN FULL PRO CAMERA SETTINGS", "Field/Cinema controls • cumulative settings drawer open.", cyan) {
+        action(page, "OPEN MAIN CAMERA Q CONTROL", "Focus, exposure, monitor assist, stabilization and M1/M2/M3 recall.", cyan) {
             startActivity(Intent(this, DevelopUgandaAllProCameraActivity::class.java).putExtra("v275_open_pro_settings", true))
         }
         action(page, "OPEN LIVE CAMERA SETTINGS", "LIVE profile, quality, audio, graphics, lens and craft controls.", cyan) {
@@ -548,7 +548,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "WORKFLOW + SYSTEM SETTINGS • V286.60",
+            "WORKFLOW + SYSTEM SETTINGS • V287.00",
             "WORKFLOW • GUIDANCE • STORY • RECOVERY • ACCESSIBILITY"
         )
 

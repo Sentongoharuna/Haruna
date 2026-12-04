@@ -145,8 +145,9 @@ object DevelopUgandaV242QualityMatchPro {
         }
 
         private fun buildSettingsTab() {
-            settingsTab = proButton("SETTINGS").apply {
-                tag = "v242_settings_tab"
+            settingsTab = proButton("Q • MAIN\nPRO").apply {
+                tag = "v287_main_q_button"
+                contentDescription = "Open Main Camera quick control"
                 setOnClickListener { setDrawer(true) }
             }
 
@@ -282,7 +283,7 @@ object DevelopUgandaV242QualityMatchPro {
             }
             header.addView(
                 TextView(activity).apply {
-                    text = "V280 • SMART DIRECTOR + ACTIVE SHOOTING + SHOT MEMORY"
+                    text = "V287 • MAIN CAMERA Q CONTROL"
                     textSize = 11.4f
                     setTextColor(DevelopUgandaFivemods8Theme.content)
                     typeface = Typeface.DEFAULT_BOLD
@@ -295,7 +296,7 @@ object DevelopUgandaV242QualityMatchPro {
             )
             drawer.addView(header)
             drawer.addView(TextView(activity).apply {
-                text = "Same develop.uganda colours + clean shooting interface • V280 preserves the complete V279/V278/V277/V276/V275/V274/V273/V272/V271 stack. Smart Director now adds planned shot sequences, coverage and Next Shot guidance while Active Shooting Intelligence, Shot Memory, lighting/exposure, recording safety, recovery and Pro Settings remain intact."
+                text = "A7 V operating ideas: touch/face tracking and recall. EOS R5 Mark II operating ideas: Q control, zebra, false colour and waveform. Every switch below is mapped to the active phone Camera2/CameraX capability; this is not Sony or Canon hardware."
                 textSize = 7.3f
                 setTextColor(DevelopUgandaFivemods8Theme.accent)
                 setPadding(dp(2), 0, dp(2), dp(7))
@@ -324,11 +325,155 @@ object DevelopUgandaV242QualityMatchPro {
             })
 
             drawer.addView(TextView(activity).apply {
-                text = "GUIDED ORDER • 1 PREPARE → 2 SOUND → 3 CONTINUITY → 4 FRAME → 5 REHEARSE → 6 FOCUS/TRACK → 7 RECORD → 8 REVIEW → 9 ORGANIZE/EDIT → 10 DELIVER\nTap a row to use it • touch ⓘ for WHAT / HOW / RESULT."
+                text = "Q CONTROL FIRST • complete cumulative settings continue below. Tap a row to operate it; unsupported hardware stays unavailable."
                 textSize = 7.1f
                 setTextColor(DevelopUgandaFivemods8Theme.contentDim)
                 setPadding(dp(5), dp(4), dp(5), dp(7))
             })
+
+            v253Section(body, "MAIN CAMERA • QUICK CONTROL")
+            val v287QuickControl = v253Panel(
+                v253ExpandableRow(
+                    "Focus / Subject",
+                    { activity.v287FocusModeLabel() },
+                    "Continuous video AF, human-face tracking, touch tracking or a measured centre AF/meter lock. Tracking response changes the real CameraX metering refresh interval; it does not claim control of a lens motor speed the phone does not expose."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf(
+                            "CONT AF" to "CONTINUOUS",
+                            "FACE" to "PRIMARY FACE",
+                            "TOUCH" to "TAP FACE",
+                            "LOCK" to "AF LOCK"
+                        ),
+                        { activity.v287FocusModeLabel() }
+                    ) { value ->
+                        activity.v287SetFocusMode(value)
+                        refresh()
+                    }
+                    box.addView(v253SubLabel("TRACK RESPONSE"))
+                    v253ChoiceGrid(
+                        box,
+                        listOf("SMOOTH" to "SMOOTH", "NORMAL" to "NORMAL", "FAST" to "FAST"),
+                        { activity.v255TrackingResponse() }
+                    ) { value ->
+                        activity.v255SetTrackingResponse(value)
+                        refresh()
+                    }
+                },
+                v253ExpandableRow(
+                    "Exposure Triangle",
+                    { "${activity.v254ShutterLabel()} • ${activity.v254IsoLabel()} • WB ${activity.v254WhiteBalanceLabel()}" },
+                    "Real Camera2 shutter angle, sensor ISO and white balance where the active phone exposes them. Unsupported manual sensor requests return to AUTO."
+                ) { box, refresh ->
+                    box.addView(v253SubLabel("SHUTTER ANGLE"))
+                    v253ChoiceGrid(
+                        box,
+                        listOf("AUTO" to "AUTO", "360°" to "360", "180°" to "180", "90°" to "90", "45°" to "45"),
+                        { activity.v254ShutterLabel() }
+                    ) { value -> activity.v254SetShutter(value); refresh() }
+                    box.addView(v253SubLabel("ISO / SENSOR GAIN"))
+                    v253ChoiceGrid(
+                        box,
+                        listOf("AUTO" to "AUTO", "100" to "100", "200" to "200", "400" to "400", "800" to "800", "1600" to "1600"),
+                        { activity.v254IsoLabel() }
+                    ) { value -> activity.v254SetIso(value); refresh() }
+                    box.addView(v253SubLabel("WHITE BALANCE"))
+                    v253ChoiceGrid(
+                        box,
+                        listOf(
+                            "AUTO" to "AUTO",
+                            "DAY" to "DAYLIGHT",
+                            "CLOUD" to "CLOUDY",
+                            "TUNG" to "TUNGSTEN",
+                            "FLUOR" to "FLUORESCENT"
+                        ),
+                        { activity.v254WhiteBalanceLabel() }
+                    ) { value -> activity.v254SetWhiteBalance(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Monitor Assist",
+                    { activity.v287MonitorStatus() },
+                    "Zebra, peaking, false colour and waveform are screen-only measuring aids. CLEAN Master pixels remain untouched."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf(
+                            "OFF" to "OFF",
+                            "ZEBRA" to "ZEBRA",
+                            "PEAK" to "PEAK",
+                            "BOTH" to "BOTH"
+                        ),
+                        { activity.v287AssistModeLabel() }
+                    ) { value -> activity.v287SetAssistMode(value); refresh() }
+                    box.addView(v253MiniAction(
+                        if (activity.v255WaveformEnabled()) "WAVEFORM • ON" else "WAVEFORM • OFF"
+                    ) { activity.v255ToggleWaveform(); refresh() })
+                    box.addView(v253MiniAction(
+                        if (activity.v255FalseColorEnabled()) "FALSE COLOR • ON" else "FALSE COLOR • OFF"
+                    ) { activity.v255ToggleFalseColor(); refresh() })
+                },
+                v253ExpandableRow(
+                    "Stabilization",
+                    { activity.v254StabilizationPolicy() },
+                    "DEVICE follows the recorder profile. ON requests an exposed hardware/video stabilization path. OFF disables the app request."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf("DEVICE" to "DEVICE", "ON" to "ON", "OFF" to "OFF"),
+                        { activity.v254StabilizationPolicy() }
+                    ) { value -> activity.v254SetStabilizationPolicy(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Shoot Profile",
+                    { activity.v254ShootPreset() },
+                    "Fast operating presets reuse the app's existing real scene, quality, look and stabilization policies."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf(
+                            "NEWS" to "NEWS",
+                            "INTV" to "INTERVIEW",
+                            "CINEMA" to "CINEMA",
+                            "NIGHT" to "NIGHT",
+                            "SOCIAL" to "SOCIAL",
+                            "CUSTOM" to "CUSTOM"
+                        ),
+                        { activity.v254ShootPreset() }
+                    ) { value -> activity.v254ApplyShootPreset(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Memory Recall M1 / M2 / M3",
+                    { "3 SLOTS" },
+                    "Save or recall scene, look, quality, capture mode, shutter, ISO, white balance, bitrate, timecode, tracking and stabilization. Recall is blocked while recording."
+                ) { box, refresh ->
+                    listOf("M1", "M2", "M3").forEach { slot ->
+                        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+                        row.addView(
+                            v253MiniAction("SAVE $slot") { activity.v260SaveCameraPreset(slot); refresh() },
+                            LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3); topMargin = dp(4) }
+                        )
+                        row.addView(
+                            v253MiniAction("RECALL $slot") { activity.v260ApplyCameraPreset(slot); refresh() },
+                            LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(3); topMargin = dp(4) }
+                        )
+                        box.addView(row)
+                    }
+                },
+                v253ExpandableRow(
+                    "Phone Capability Truth",
+                    { "MEASURED" },
+                    "The reference cameras have hardware a phone cannot inherit. This readout names only what Android exposes on the active lens."
+                ) { box, _ ->
+                    box.addView(v253LiveValue(activity.v287CameraCapabilitySummary()))
+                }
+            )
+            v287QuickControl.addView(
+                View(activity).apply { tag = "v287_hybrid_quick_control" },
+                0,
+                LinearLayout.LayoutParams(1, 1)
+            )
+            body.addView(v287QuickControl)
 
             v253Section(body, "V274 MEDIA VAULT + DELIVERY")
             body.addView(v253Panel(

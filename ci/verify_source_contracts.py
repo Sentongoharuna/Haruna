@@ -223,8 +223,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28660' in gradle and 'versionName = "286.60-unlazy-instrument"' in gradle,
-     "unlazy-instrument version identity changed")
+need('versionCode = 28700' in gradle and 'versionName = "287.00-hybrid-pro-camera"' in gradle,
+     "hybrid-pro-camera version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -537,7 +537,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V286.60 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V287.00 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 
 # General Improve 4 restores the two requested routes while keeping one owner
@@ -636,8 +636,31 @@ need('getBoolean("advanced_hud", false)' in camera and
 need(quality_pro.count('root.findViewWithTag<View>(LUT_TAG)?.visibility = View.VISIBLE') == 1 and
      quality_pro.count('root.findViewWithTag<View>(ASPECT_TAG)?.visibility = View.GONE') == 1,
      "PRO refresh does not preserve the single LUT/format ownership rule")
-need('settingsTab = proButton("SETTINGS")' in quality_pro,
+need('settingsTab = proButton("Q • MAIN\\nPRO")' in quality_pro and
+     'tag = "v287_main_q_button"' in quality_pro,
      "explicit camera Settings route missing")
+for anchor in (
+    '"MAIN CAMERA • QUICK CONTROL"',
+    'tag = "v287_hybrid_quick_control"',
+    '"Focus / Subject"',
+    '"Exposure Triangle"',
+    '"Monitor Assist"',
+    '"Memory Recall M1 / M2 / M3"',
+    '"Phone Capability Truth"',
+    'activity.v287CameraCapabilitySummary()',
+):
+    need(anchor in quality_pro, f"V287 MAIN Q control missing: {anchor}")
+for anchor in (
+    'if (cameraExperienceId == "V210_ALL_PRO")',
+    '"MAIN CAMERA Q CONTROL"',
+    'internal fun v287CameraCapabilitySummary()',
+    '"SUBJECT RECOGNITION • HUMAN FACE ONLY',
+    '"PRE-RECORD UNAVAILABLE: CAMERAX EXPOSES NO BUFFER API"',
+    'internal fun v287SetFocusMode(',
+    'internal fun v287SetAssistMode(',
+    '"preset_c" to "M3"',
+):
+    need(anchor in camera, f"V287 measured camera control missing: {anchor}")
 need('tag = "v244_cinema_status_strip"' in cinema_control and
      'strip.visibility = View.VISIBLE' not in cinema_control,
      "duplicate cinema status strip can return")
@@ -722,8 +745,8 @@ for anchor in (
     "timeout-minutes: 60",
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
-    "Run all 29 bounded device tests",
-    "00-DOWNLOAD-DU28660-UNLAZY-INSTRUMENT-APK-",
+    "Run all 30 bounded device tests",
+    "00-DOWNLOAD-DU28700-HYBRID-PRO-CAMERA-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -733,18 +756,18 @@ need("base64" not in workflow.lower() and "F12_OVERLAY" not in workflow,
 need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
      "source_hash was not updated for the packaged ordinary source")
 
-recovery_workflow_path = ROOT / ".github/workflows/00-DU28660-UNLAZY-INSTRUMENT-APK.yml"
-need(recovery_workflow_path.is_file(), "push-triggered unlazy-instrument workflow missing")
+recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
+need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28660',
-    'versionName = "286.60-unlazy-instrument"',
-    "Run all 29 bounded API 35 device tests",
+    'versionCode = 28700',
+    'versionName = "287.00-hybrid-pro-camera"',
+    "Run all 30 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28660-UNLAZY-INSTRUMENT-APK-",
+    "00-DOWNLOAD-DU28700-HYBRID-PRO-CAMERA-APK-",
 ):
-    need(anchor in recovery_workflow, f"unlazy-instrument workflow missing: {anchor}")
+    need(anchor in recovery_workflow, f"hybrid-pro-camera workflow missing: {anchor}")
 
 # V286.60: the responsive layer may resize the remaining LIVE record control,
 # but no device shape may re-enable legacy rows, duplicate preview graphics or
@@ -1073,6 +1096,11 @@ for anchor in (
     "findTagged(root, tag).none { it.visibility == View.VISIBLE }",
     'findTagged(root, "v237_camera_tools_row").none { it.visibility == View.VISIBLE }',
     "generalImprove4RecordControlsAndGuidesStayProfessional",
+    "mainCameraHasMeasuredHybridQuickControl",
+    'awaitTagged(root, "v287_main_q_button", 4_000L)',
+    'awaitTagged(root, "v287_hybrid_quick_control", 4_000L)',
+    'activity.v260SaveCameraPreset("M3")',
+    'activity.v260ApplyCameraPreset("M3")',
     "cameraOwnsTheFirstVisibleFrame",
     "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow",
     "cameraReleasesOnBackgroundAndReopens",
@@ -1099,7 +1127,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "286.60-unlazy-instrument",
+    "release": "287.00-hybrid-pro-camera",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),
@@ -1110,7 +1138,7 @@ report = {
     "rtmps_key_storage": "ANDROID_KEYSTORE_AES_GCM",
     "delivery_arrival_proof": "SHA-256",
     "device_gate": instrumentation.name,
-    "device_test_count": 29,
+    "device_test_count": 30,
     "fivemods12_preflight_checks": 8,
     "fivemods12_preview_restart_limit": 2,
     "parts_9_detection_overlay": "SCREEN_ONLY_MEASURED",

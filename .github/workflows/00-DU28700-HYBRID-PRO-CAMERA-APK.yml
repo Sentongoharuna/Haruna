@@ -1,4 +1,4 @@
-name: 00 - DU 286.60 UNLAZY INSTRUMENT APK
+name: 00 - DU 287.00 HYBRID PRO CAMERA APK
 # Builds ordinary committed source directly; no generated overlay or archive.
 
 on:
@@ -7,7 +7,7 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/00-DU28660-UNLAZY-INSTRUMENT-APK.yml"
+      - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
       - "app/**"
       - "ci/**"
@@ -17,13 +17,13 @@ on:
       - "settings.gradle.kts"
       - "gradle.properties"
       - "SOURCE-MANIFEST-SHA256.txt"
-      - "UNLAZY-INSTRUMENT-RELEASE-NOTES.md"
+      - "HYBRID-PRO-CAMERA-RELEASE-NOTES.md"
 
 permissions:
   contents: read
 
 concurrency:
-  group: du28660-unlazy-instrument-${{ github.ref }}
+  group: du28700-hybrid-pro-camera-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,15 +35,15 @@ jobs:
       - name: Check out ordinary committed source
         uses: actions/checkout@v6
 
-      - name: Identify unlazy-instrument source
+      - name: Identify hybrid-pro-camera source
         shell: bash
         run: |
           set -euo pipefail
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 28660' app/build.gradle.kts
-          grep -F 'versionName = "286.60-unlazy-instrument"' app/build.gradle.kts
+          grep -F 'versionCode = 28700' app/build.gradle.kts
+          grep -F 'versionName = "287.00-hybrid-pro-camera"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -65,7 +65,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28660-UNLAZY-INSTRUMENT-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28700-HYBRID-PRO-CAMERA-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -76,7 +76,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 29 bounded API 35 device tests
+      - name: Run all 30 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -91,7 +91,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28660-UNLAZY-INSTRUMENT-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28700-HYBRID-PRO-CAMERA-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -101,7 +101,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28660-UNLAZY-INSTRUMENT-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28700-HYBRID-PRO-CAMERA-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
