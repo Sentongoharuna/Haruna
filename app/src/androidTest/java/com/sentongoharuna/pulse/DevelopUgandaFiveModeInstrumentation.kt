@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
@@ -15,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.camera.view.PreviewView
@@ -78,6 +80,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "adaptiveWindowClassesAndSharedDisplayControl" to ::adaptiveWindowClassesAndSharedDisplayControl,
             "sharedAdaptiveObserverAndHudPaneAreLive" to ::sharedAdaptiveObserverAndHudPaneAreLive,
             "foldHudPaneChoiceControlsGeometry" to ::foldHudPaneChoiceControlsGeometry,
+            "ordinaryPagesShareOneInstrumentChrome" to ::ordinaryPagesShareOneInstrumentChrome,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
@@ -1081,6 +1084,52 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 activity,
                 DevelopUgandaResponsiveDeviceLayout.ControlPane.AUTO,
             )
+            runOnMainSync { activity.finish() }
+            waitForIdleSync()
+        }
+    }
+
+    private fun ordinaryPagesShareOneInstrumentChrome() {
+        for (destination in listOf(
+            DevelopUgandaGeneralHubActivity::class.java,
+            DevelopUgandaV275CameraSettingsActivity::class.java,
+            DevelopUgandaV275WorkflowSettingsActivity::class.java,
+        )) {
+            val activity = startActivitySync(
+                Intent(app, destination).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            waitForIdleSync()
+            SystemClock.sleep(250L)
+            waitForIdleSync()
+            val root = activity.findViewById<ViewGroup>(android.R.id.content)
+            val buttons = findViews(root, Button::class.java).filter {
+                it.visibility == View.VISIBLE && it.text?.isNotBlank() == true
+            }
+            require(buttons.isNotEmpty()) { "${destination.simpleName} has no visible instrument actions" }
+            buttons.forEach { button ->
+                val textSp = button.textSize / button.resources.displayMetrics.scaledDensity
+                require(textSp <= 11.25f) { "Oversized action ${button.text}: ${textSp}sp" }
+                require(button.elevation == 0f && button.translationZ == 0f) {
+                    "Depth chrome returned on ${button.text}"
+                }
+                require(button.background is RippleDrawable) {
+                    "${button.text} bypassed shared outlined action chrome"
+                }
+                require(!button.isAllCaps) { "Android all-caps styling returned on ${button.text}" }
+            }
+
+            if (destination == DevelopUgandaGeneralHubActivity::class.java) {
+                val shell = awaitTagged(root, "du_instrument_home_shell", 4_000L) as ViewGroup
+                val footer = awaitTagged(root, "du_instrument_status_footer", 4_000L)
+                waitForIdleSync()
+                require(footer.parent === shell && shell.indexOfChild(footer) == shell.childCount - 1) {
+                    "Hub status is floating over the page instead of owning a footer row"
+                }
+                val content = shell.getChildAt(0)
+                require(content.bottom <= footer.top + 1) {
+                    "Hub footer overlaps workflow content"
+                }
+            }
             runOnMainSync { activity.finish() }
             waitForIdleSync()
         }

@@ -1,4 +1,4 @@
-name: 00 - DU 287.10 MAIN CAMERA CONSOLE APK
+name: 00 - DU 287.20 UNIFIED INSTRUMENT UI APK
 # Builds ordinary committed source directly; no generated overlay or archive.
 
 on:
@@ -18,12 +18,13 @@ on:
       - "gradle.properties"
       - "SOURCE-MANIFEST-SHA256.txt"
       - "HYBRID-PRO-CAMERA-RELEASE-NOTES.md"
+      - "UNIFIED-INSTRUMENT-UI-RELEASE-NOTES.md"
 
 permissions:
   contents: read
 
 concurrency:
-  group: du28710-main-camera-console-${{ github.ref }}
+  group: du28720-unified-instrument-ui-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,15 +36,15 @@ jobs:
       - name: Check out ordinary committed source
         uses: actions/checkout@v6
 
-      - name: Identify hybrid-pro-camera source
+      - name: Identify unified instrument source
         shell: bash
         run: |
           set -euo pipefail
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 28710' app/build.gradle.kts
-          grep -F 'versionName = "287.10-main-camera-console"' app/build.gradle.kts
+          grep -F 'versionCode = 28720' app/build.gradle.kts
+          grep -F 'versionName = "287.20-unified-instrument-ui"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -65,7 +66,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28710-MAIN-CAMERA-CONSOLE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28720-UNIFIED-INSTRUMENT-UI-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -76,7 +77,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 30 bounded API 35 device tests
+      - name: Run all 31 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -91,7 +92,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28710-MAIN-CAMERA-CONSOLE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28720-UNIFIED-INSTRUMENT-UI-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -101,7 +102,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28710-MAIN-CAMERA-CONSOLE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28720-UNIFIED-INSTRUMENT-UI-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

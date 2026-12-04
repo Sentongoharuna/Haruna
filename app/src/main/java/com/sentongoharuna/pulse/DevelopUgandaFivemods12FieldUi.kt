@@ -490,17 +490,29 @@ object DevelopUgandaFivemods12CameraShell {
     }
 }
 
-/** Floating first-page status. It wraps but never resizes or reorders the existing home. */
+/** Fixed instrument footer. It reserves its own row and never covers home content. */
 object DevelopUgandaFivemods12HomeShell {
     fun wrap(activity: AppCompatActivity, existing: View): View {
         val density = activity.resources.displayMetrics.density
         fun dp(value: Int) = (value * density + 0.5f).toInt()
-        val host = FrameLayout(activity).apply { setBackgroundColor(DevelopUgandaFivemods8Theme.surface) }
-        host.addView(existing, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val host = LinearLayout(activity).apply {
+            tag = "du_instrument_home_shell"
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+        }
+        host.addView(
+            existing,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
+        )
+        val footer = FrameLayout(activity).apply {
+            tag = "du_instrument_status_footer"
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+        }
         val card = TextView(activity).apply {
+            tag = "f12_home_status_footer"
             setPadding(dp(8), dp(6), dp(8), dp(6))
             setTextColor(DevelopUgandaFivemods8Theme.content)
-            textSize = 13f
+            DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.START
             isClickable = true
@@ -510,15 +522,20 @@ object DevelopUgandaFivemods12HomeShell {
             setOnClickListener { activity.startActivity(Intent(activity, DevelopUgandaFivemods12FieldConsoleActivity::class.java)) }
         }
         val identity = DevelopUgandaFivemods12Identity.forPage(DevelopUgandaModeProfiles.selected(activity).page)
-        card.background = rounded(DevelopUgandaFivemods8Theme.surface, identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
-        host.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+        card.background = rounded(DevelopUgandaFivemods8Theme.surfaceRaised, identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
+        footer.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
             leftMargin = dp(12)
             rightMargin = dp(12)
             bottomMargin = dp(12)
         })
+        host.addView(
+            footer,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
         val windowObservation = DevelopUgandaResponsiveDeviceLayout.observe(activity) { state ->
             card.post {
-                DevelopUgandaResponsiveDeviceLayout.applyBottomCardGeometry(activity, host, card, state)
+                DevelopUgandaResponsiveDeviceLayout.applyBottomCardGeometry(activity, footer, card, state)
+                footer.requestLayout()
             }
         }
         host.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {

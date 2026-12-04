@@ -40,6 +40,7 @@ object DevelopUgandaBroadcastPresentation {
     }
 
     fun decorate(root: View, profile: DevelopUgandaModeProfile? = null) {
+        root.setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
         val clickables = mutableListOf<TextView>()
         walk(root) { view ->
             view.elevation = 0f
@@ -63,7 +64,12 @@ object DevelopUgandaBroadcastPresentation {
                 looksLikeStage(text) -> DevelopUgandaButtonWeight.TERTIARY
                 else -> DevelopUgandaButtonWeight.SECONDARY
             }
-            styleButton(view, weight, profile?.chromeAccentColor ?: DevelopUgandaFivemods8Theme.accent)
+            stylePageAction(
+                view,
+                weight,
+                profile?.chromeAccentColor ?: DevelopUgandaFivemods8Theme.accent,
+                view.isSelected || view.isActivated,
+            )
         }
         DevelopUgandaFivemods8Theme.enforceTouchTargets(root)
     }
@@ -88,6 +94,28 @@ object DevelopUgandaBroadcastPresentation {
         walk(root) { view ->
             if (view is TextView) {
                 applyTypography(view)
+            }
+        }
+    }
+
+    /**
+     * One ordinary-page instrument pass. Camera activities never call this:
+     * their preview and transport remain owned by the dedicated camera UI.
+     */
+    fun applyInstrumentPage(root: View) {
+        root.setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+        flattenChrome(root)
+        walk(root) { view ->
+            if (view is TextView) applyTypography(view)
+            if (view is EditText) {
+                view.background = rounded(
+                    DevelopUgandaFivemods8Theme.surfaceRaised,
+                    DevelopUgandaFivemods8Theme.outline,
+                )
+                view.setTextColor(DevelopUgandaFivemods8Theme.content)
+                view.setHintTextColor(DevelopUgandaFivemods8Theme.contentDim)
+                val pad = DevelopUgandaFivemods8Theme.spacingUnitPx
+                view.setPadding(pad, maxOf(1, pad / 2), pad, maxOf(1, pad / 2))
             }
         }
     }
@@ -133,31 +161,46 @@ object DevelopUgandaBroadcastPresentation {
         accent: Int,
         latched: Boolean,
     ) {
+        stylePageAction(button, weight, accent, latched)
+    }
+
+    /** Clear-LUT-style chrome shared by every ordinary-page action. */
+    private fun stylePageAction(
+        view: TextView,
+        weight: DevelopUgandaButtonWeight,
+        accent: Int,
+        latched: Boolean,
+    ) {
         val fill = when (weight) {
-            DevelopUgandaButtonWeight.PRIMARY -> accent
-            DevelopUgandaButtonWeight.SECONDARY -> DevelopUgandaFivemods8Theme.surfaceRaised
             DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
-            DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
+            else -> DevelopUgandaFivemods8Theme.surfaceRaised
         }
-        val resolvedFill = if (latched) accent else fill
-        val border = if (latched) accent else DevelopUgandaFivemods8Theme.outline
-        button.background = RippleDrawable(
+        val border = when {
+            latched || weight == DevelopUgandaButtonWeight.PRIMARY -> accent
+            weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
+            else -> DevelopUgandaFivemods8Theme.outline
+        }
+        val content = when {
+            !view.isEnabled -> DevelopUgandaFivemods8Theme.contentDim
+            latched || weight == DevelopUgandaButtonWeight.PRIMARY -> accent
+            weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
+            weight == DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.contentDim
+            else -> DevelopUgandaFivemods8Theme.content
+        }
+        view.background = RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.content, 56)),
-            rounded(resolvedFill, border),
+            rounded(fill, border),
             null,
         )
-        button.setTextColor(
-            if (latched || weight == DevelopUgandaButtonWeight.PRIMARY || weight == DevelopUgandaButtonWeight.DESTRUCTIVE) {
-                DevelopUgandaFivemods8Theme.surface
-            } else {
-                DevelopUgandaFivemods8Theme.content
-            }
-        )
+        view.setTextColor(content)
+        DevelopUgandaFivemods8Theme.applyTypeScale(view, 11f)
         val pad = DevelopUgandaFivemods8Theme.spacingUnitPx
-        button.setPadding(pad, maxOf(1, pad / 2), pad, maxOf(1, pad / 2))
-        button.isAllCaps = false
-        button.stateListAnimator = null
-        button.elevation = 0f
+        view.setPadding(pad, maxOf(1, pad / 2), pad, maxOf(1, pad / 2))
+        view.isAllCaps = false
+        view.stateListAnimator = null
+        view.elevation = 0f
+        view.translationZ = 0f
+        DevelopUgandaFivemods8Theme.expandTouchTarget(view)
     }
 
     fun styleButton(
@@ -168,6 +211,7 @@ object DevelopUgandaBroadcastPresentation {
         latched: Boolean = false,
         busy: Boolean = false,
     ) {
+        view.isSelected = latched
         val content = when (weight) {
             DevelopUgandaButtonWeight.PRIMARY,
             DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.surface

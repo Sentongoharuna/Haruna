@@ -345,7 +345,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V287.10 FIELD", 13f, white, true).apply {
+                text("develop.uganda • V287.20 INSTRUMENT", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -419,7 +419,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(buildFlowTrack())
             addView(
                 text(
-                    "V280/19 keeps the working V280/18 operator stack intact and adds field-session diagnostics, route-return tracking and production QA. PREPARE → SHOOT → DIRECT / MONITOR → REVIEW / COLOR → EDIT / DELIVER remains the same protected chronological workflow.",
+                    "V287.20 • ONE FLAT CONTROL LANGUAGE • CAMERA / WORKFLOW / REVIEW / DELIVERY",
                     8.7f,
                     muted,
                     false

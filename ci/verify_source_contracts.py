@@ -223,8 +223,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28710' in gradle and 'versionName = "287.10-main-camera-console"' in gradle,
-     "main-camera-console version identity changed")
+need('versionCode = 28720' in gradle and 'versionName = "287.20-unified-instrument-ui"' in gradle,
+     "unified-instrument-ui version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -537,8 +537,25 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V287.10 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V287.20 INSTRUMENT' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
+for anchor in (
+    "fun applyInstrumentPage(root: View)",
+    "root.setBackgroundColor(DevelopUgandaFivemods8Theme.surface)",
+    "Clear-LUT-style chrome shared by every ordinary-page action",
+    "DevelopUgandaButtonWeight.PRIMARY -> accent",
+    "DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record",
+):
+    need(anchor in presentation, f"shared ordinary-page instrument chrome missing: {anchor}")
+need("DevelopUgandaBroadcastPresentation.applyInstrumentPage(content)" in theme12,
+     "ordinary activities do not receive the shared instrument pass")
+for anchor in (
+    'tag = "du_instrument_home_shell"',
+    'tag = "du_instrument_status_footer"',
+    'tag = "f12_home_status_footer"',
+    "Fixed instrument footer. It reserves its own row and never covers home content.",
+):
+    need(anchor in field_ui12, f"non-floating hub footer contract missing: {anchor}")
 
 # General Improve 4 restores the two requested routes while keeping one owner
 # for guides and one primary transport control. CameraX/RootEncoder are outside
@@ -757,8 +774,8 @@ for anchor in (
     "timeout-minutes: 60",
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
-    "Run all 30 bounded device tests",
-    "00-DOWNLOAD-DU28710-MAIN-CAMERA-CONSOLE-APK-",
+    "Run all 31 bounded device tests",
+    "00-DOWNLOAD-DU28720-UNIFIED-INSTRUMENT-UI-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -772,14 +789,14 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28710',
-    'versionName = "287.10-main-camera-console"',
-    "Run all 30 bounded API 35 device tests",
+    'versionCode = 28720',
+    'versionName = "287.20-unified-instrument-ui"',
+    "Run all 31 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28710-MAIN-CAMERA-CONSOLE-APK-",
+    "00-DOWNLOAD-DU28720-UNIFIED-INSTRUMENT-UI-APK-",
 ):
-    need(anchor in recovery_workflow, f"main-camera-console workflow missing: {anchor}")
+    need(anchor in recovery_workflow, f"unified-instrument-ui workflow missing: {anchor}")
 
 # V286.60: the responsive layer may resize the remaining LIVE record control,
 # but no device shape may re-enable legacy rows, duplicate preview graphics or
@@ -1104,6 +1121,7 @@ for anchor in (
     "adaptiveWindowClassesAndSharedDisplayControl",
     "sharedAdaptiveObserverAndHudPaneAreLive",
     "foldHudPaneChoiceControlsGeometry",
+    "ordinaryPagesShareOneInstrumentChrome",
     "generalImprove3CameraSurfaceStaysMinimal",
     "findTagged(root, tag).none { it.visibility == View.VISIBLE }",
     'findTagged(root, "v237_camera_tools_row").none { it.visibility == View.VISIBLE }',
@@ -1142,7 +1160,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "287.10-main-camera-console",
+    "release": "287.20-unified-instrument-ui",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),
@@ -1153,7 +1171,7 @@ report = {
     "rtmps_key_storage": "ANDROID_KEYSTORE_AES_GCM",
     "delivery_arrival_proof": "SHA-256",
     "device_gate": instrumentation.name,
-    "device_test_count": 30,
+    "device_test_count": 31,
     "fivemods12_preflight_checks": 8,
     "fivemods12_preview_restart_limit": 2,
     "parts_9_detection_overlay": "SCREEN_ONLY_MEASURED",
