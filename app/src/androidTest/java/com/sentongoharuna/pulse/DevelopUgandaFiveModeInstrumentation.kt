@@ -723,8 +723,14 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "Unsupported pre-record was presented as available"
         }
 
-        require(activity.v260SaveCameraPreset("M3").contains("M3 SAVED"))
-        require(activity.v260ApplyCameraPreset("M3").contains("M3 APPLIED"))
+        var saved = ""
+        var applied = ""
+        runOnMainSync {
+            saved = activity.v260SaveCameraPreset("M3")
+            applied = activity.v260ApplyCameraPreset("M3")
+        }
+        require(saved.contains("M3 SAVED"))
+        require(applied.contains("M3 APPLIED"))
 
         runOnMainSync { activity.finish() }
         waitForIdleSync()
