@@ -402,7 +402,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "CAMERA SETTINGS • V288.20",
+            "CAMERA SETTINGS • V288.30",
             "CAPTURE • OUTPUT • SOUND • CONTINUITY • MOTION"
         )
 
@@ -432,6 +432,9 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
 
         action(page, "OPEN MAIN CAMERA Q CONTROL", "Focus, exposure, monitor assist, stabilization and M1/M2/M3 recall.", cyan) {
             startActivity(Intent(this, DevelopUgandaAllProCameraActivity::class.java).putExtra("v275_open_pro_settings", true))
+        }
+        action(page, "TOOL 01 • SEE AROUND CORNERS", "Open a recorded LiDAR reconstruction replay.", cyan) {
+            DevelopUgandaCornerReplay.show(this)
         }
         action(page, "OPEN LIVE CAMERA SETTINGS", "LIVE profile, quality, audio, graphics, lens and craft controls.", cyan) {
             startActivity(
@@ -548,7 +551,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "WORKFLOW + SYSTEM SETTINGS • V288.20",
+            "WORKFLOW + SYSTEM SETTINGS • V288.30",
             "WORKFLOW • GUIDANCE • STORY • RECOVERY • ACCESSIBILITY"
         )
 

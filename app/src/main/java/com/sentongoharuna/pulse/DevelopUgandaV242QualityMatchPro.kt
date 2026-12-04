@@ -347,6 +347,11 @@ object DevelopUgandaV242QualityMatchPro {
                 }
             }
             handler.post(v288ConsoleRunner)
+            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                body.addView(v253MiniAction("TOOL 01 • SEE AROUND CORNERS • REPLAY") {
+                    DevelopUgandaCornerReplay.show(activity)
+                }.apply { tag = "du_corner_replay_action" }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+            }
             val v287QuickControl = v253Panel(
                 v253ExpandableRow(
                     "Focus / Subject",

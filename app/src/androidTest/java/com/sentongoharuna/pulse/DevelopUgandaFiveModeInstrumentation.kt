@@ -83,6 +83,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "ordinaryPagesShareOneInstrumentChrome" to ::ordinaryPagesShareOneInstrumentChrome,
             "instrumentDetailsStayCompactAndStateHonest" to ::instrumentDetailsStayCompactAndStateHonest,
             "typedTrackerDetectsPeopleAndVehicle" to ::typedTrackerDetectsPeopleAndVehicle,
+            "cornerReplayIsPackaged" to ::cornerReplayIsPackaged,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
@@ -1134,6 +1135,25 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
             runOnMainSync { activity.finish() }
             waitForIdleSync()
+        }
+    }
+
+    private fun cornerReplayIsPackaged() {
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            app.resources.openRawResourceFd(R.raw.around_corner_replay).use { media ->
+                retriever.setDataSource(media.fileDescriptor, media.startOffset, media.length)
+                val duration = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION,
+                )?.toLongOrNull()
+                require(duration != null && duration in 33_000L..35_000L) {
+                    "Around-the-corner replay did not contain the expected video"
+                }
+                val frame = checkNotNull(retriever.getFrameAtTime(1_000_000L))
+                frame.recycle()
+            }
+        } finally {
+            retriever.release()
         }
     }
 
