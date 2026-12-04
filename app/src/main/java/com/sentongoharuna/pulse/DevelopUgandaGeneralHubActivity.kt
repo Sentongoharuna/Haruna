@@ -169,7 +169,19 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             v28012SafeUi("V280 DIRECTOR TICK") { refreshV280SmartDirector(animated = true) }
             v28012SafeUi("V28012 CONSOLE TICK") { refreshV28012ProWorkflowConsole(animated = true) }
             v28012SafeUi("V275 CONTROL TICK") { refreshV275ControlSurface(animated = true) }
-            lastRefreshView?.text = "READOUT UPDATE • ${refreshClock.format(java.util.Date())}"
+            lastRefreshView?.apply {
+                val firstUpdate = compoundDrawablesRelative[0] == null
+                text = "READOUT UPDATE • ${refreshClock.format(java.util.Date())}"
+                if (firstUpdate) {
+                    val indicator = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(androidx.core.content.ContextCompat.getColor(context, R.color.du_signal_update))
+                        setBounds(0, 0, dp(7), dp(7))
+                    }
+                    compoundDrawablePadding = dp(6)
+                    setCompoundDrawablesRelative(indicator, null, null, null)
+                }
+            }
             handler.postDelayed(this, if (v267AutoRefreshEnabled()) 1600L else 3200L)
         }
     }
@@ -357,7 +369,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V288.50 INSTRUMENT", 13f, white, true).apply {
+                text("develop.uganda • V288.60 INSTRUMENT", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -436,7 +448,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(lastRefreshView)
             addView(
                 text(
-                    "V288.50 • CAMERA STABILITY • CAPTURE SAFETY • PHONE / FOLD / WIDE",
+                    "V288.60 • SIGNAL FEEDBACK • CAPTURE SAFETY • PHONE / FOLD / WIDE",
                     8.7f,
                     muted,
                     false
@@ -2801,6 +2813,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             false
         }
         shell.setOnClickListener {
+            shell.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             lastOpenedCard = shell
             beforeOpen?.invoke()
             if (workflowMotionEnabled()) {

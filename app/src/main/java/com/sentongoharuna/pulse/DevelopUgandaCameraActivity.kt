@@ -14830,6 +14830,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 }
                             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)
                             recordButton.text = "■ STOP"
+                            DevelopUgandaCaptureFeedback.recordingStarted(recordButton)
                             recordButton.isEnabled = true
                             reportRecordState.setRecordingState(true)
                             if (isStatusCamera()) {
@@ -14987,6 +14988,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 v272SaveReferenceFromTake(cleanUri, diagnosticName, recordStartUtc)
                             }
 
+                            if (hadError || safetyResult != null) {
+                                DevelopUgandaCaptureFeedback.recordingFinished(
+                                    recordButton, !hadError && safetyResult?.ok == true,
+                                )
+                            }
                             recording = null
                             val releaseCameraNow =
                                 releaseAfterRecordingFinalizes ||
@@ -21069,6 +21075,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 invalidate()
             }
 
+        private val readySignal = ContextCompat.getColor(context, R.color.du_signal_ready)
         private val density = resources.displayMetrics.density
         private val scaledDensity = resources.displayMetrics.scaledDensity
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -21108,7 +21115,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 when {
                     isRecording -> DevelopUgandaFivemods8Theme.record
                     isSaving || isWaiting -> DevelopUgandaFivemods8Theme.warning
-                    else -> DevelopUgandaFivemods8Theme.content
+                    else -> readySignal
                 }
             ring.alpha = if (isEnabled) 255 else 120
             canvas.drawCircle(cx, cy, radius, ring)

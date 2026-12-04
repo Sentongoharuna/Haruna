@@ -1206,7 +1206,7 @@ object DevelopUgandaV242QualityMatchPro {
                 ) { activity.v257ToggleRecordingWatchdog() },
                 v253ToggleRow(
                     "Clip Safe Feedback",
-                    "After CameraX finalizes a successful clip, show CLIP SAFE with the recorded size while QC begins.",
+                    "Feel a confirmation when clip checks pass, or a distinct alert when the clip needs checking.",
                     { activity.v257ClipSafeFeedbackEnabled() }
                 ) { activity.v257ToggleClipSafeFeedback() },
                 v253ExpandableRow(
