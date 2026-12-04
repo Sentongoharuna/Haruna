@@ -1,5 +1,6 @@
 package com.sentongoharuna.pulse
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -143,6 +144,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val bar: DevelopUgandaEasedMetricBar?,
     )
 
+    private val workloadNumber = Regex(
+        """(?<![\w.:])([+-]?\d+(?:[.]\d+)?)(?=\s*(?:%|(?:GB|MB|FPS|DBFS|DB|MS)\b))""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val workloadRolls = mutableMapOf<TextView, ValueAnimator>()
+    private var lastRefreshView: TextView? = null
+    private val refreshClock = java.text.SimpleDateFormat("HH:mm:ss", Locale.US)
+
     private val liveTick = object : Runnable {
         override fun run() {
             if (isFinishing || isDestroyed) return
@@ -160,6 +169,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             v28012SafeUi("V280 DIRECTOR TICK") { refreshV280SmartDirector(animated = true) }
             v28012SafeUi("V28012 CONSOLE TICK") { refreshV28012ProWorkflowConsole(animated = true) }
             v28012SafeUi("V275 CONTROL TICK") { refreshV275ControlSurface(animated = true) }
+            lastRefreshView?.text = "READOUT UPDATE • ${refreshClock.format(java.util.Date())}"
             handler.postDelayed(this, if (v267AutoRefreshEnabled()) 1600L else 3200L)
         }
     }
@@ -262,6 +272,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(liveTick)
+        workloadRolls.values.toList().forEach(ValueAnimator::end)
+        workloadRolls.clear()
         DevelopUgandaStatusMotion.stopAll(this)
     }
 
@@ -345,7 +357,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V287.50 INSTRUMENT", 13f, white, true).apply {
+                text("develop.uganda • V287.60 INSTRUMENT", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -417,9 +429,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 })
             }
             addView(buildFlowTrack())
+            lastRefreshView = text("READOUT UPDATE • —", 9f, muted, false).apply {
+                typeface = Typeface.MONOSPACE
+                setPadding(0, space(5), 0, 0)
+            }
+            addView(lastRefreshView)
             addView(
                 text(
-                    "V287.50 • SHOOTING OPTIONS • CAPTURE SAFETY • PHONE / FOLD / WIDE",
+                    "V287.60 • WORKLOAD MOTION • CAPTURE SAFETY • PHONE / FOLD / WIDE",
                     8.7f,
                     muted,
                     false
@@ -2402,6 +2419,43 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         v267SetLiveText(v267RecommendationView, v267Recommendation(score), animated)
     }
 
+    private fun rollWorkloadNumbers(view: TextView, next: String): Boolean {
+        if (!view.getLocalVisibleRect(android.graphics.Rect())) return false
+        val current = view.text.toString()
+        val previousValues = workloadNumber.findAll(current).map { it.value.toDoubleOrNull() }.toList()
+        val nextMatches = workloadNumber.findAll(next).toList()
+        if (nextMatches.isEmpty() || previousValues.size != nextMatches.size ||
+            workloadNumber.replace(current, "#") != workloadNumber.replace(next, "#")
+        ) return false
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (DevelopUgandaMotionPreferences.level(this@DevelopUgandaGeneralHubActivity) ==
+                DevelopUgandaMotionLevel.FULL) 460L else 300L
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { animation ->
+                val progress = animation.animatedValue as Float
+                if (progress >= 1f) {
+                    view.text = next
+                    workloadRolls.remove(view)
+                } else {
+                    val frame = StringBuilder(next)
+                    for (index in nextMatches.indices.reversed()) {
+                        val match = nextMatches[index]
+                        val start = previousValues[index] ?: continue
+                        val end = match.value.toDoubleOrNull() ?: continue
+                        val decimals = match.value.substringAfter('.', "").length
+                        val sign = if (match.value.startsWith("+")) "+" else ""
+                        val number = String.format(Locale.US, "%$sign.${decimals}f", start + (end - start) * progress)
+                        frame.replace(match.range.first, match.range.last + 1, number)
+                    }
+                    view.text = frame.toString()
+                }
+            }
+        }
+        workloadRolls[view] = animator
+        animator.start()
+        return true
+    }
+
     private fun v267SetLiveText(view: TextView?, value: String, animated: Boolean) {
         val target = view ?: return
         val status = value.uppercase(Locale.US)
@@ -2411,7 +2465,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             return
         }
         DevelopUgandaStatusMotion.setBreathing(this, target, false)
-        if (!animated || !v267CommandMotionEnabled()) {
+        if (!animated || !v267CommandMotionEnabled() || !target.getLocalVisibleRect(android.graphics.Rect())) {
+            workloadRolls.remove(target)?.cancel()
+            target.animate().cancel()
             target.text = value
             target.alpha = 1f
             target.scaleX = 1f
@@ -2419,7 +2475,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             DevelopUgandaStatusMotion.setBreathing(this, target, emphasis)
             return
         }
+        workloadRolls.remove(target)?.cancel()
         target.animate().cancel()
+        if (rollWorkloadNumbers(target, value)) {
+            DevelopUgandaStatusMotion.setBreathing(this, target, emphasis)
+            return
+        }
         target.animate()
             .alpha(0f)
             .useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity)
@@ -2817,8 +2878,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 "STATUS • UNKNOWN • READ FAILED"
             }
             if (view.text.toString() != next) {
+                val canAnimate = animated && view.getLocalVisibleRect(android.graphics.Rect()) && workflowMotionEnabled()
+                workloadRolls.remove(view)?.cancel()
+                if (canAnimate && rollWorkloadNumbers(view, next)) return@forEach
                 view.text = next
-                if (animated && workflowMotionEnabled()) {
+                if (canAnimate) {
                     view.animate().cancel()
                     view.alpha = 0.48f
                     view.translationX = dp(3).toFloat()

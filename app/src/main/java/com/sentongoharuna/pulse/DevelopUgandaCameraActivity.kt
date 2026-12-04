@@ -2245,6 +2245,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             CameraCharacteristics.COLOR_CORRECTION_AVAILABLE_MODES,
         ) ?: intArrayOf()
 
+    internal fun v247DetailProfile(): String = v254Text("detail_profile", "AUTO")
+
+    internal fun v247SetDetailProfile(profile: String): String {
+        if (recording != null) return "STOP RECORDING BEFORE CHANGING IMAGE DETAIL"
+        if (!cameraPreviewStreaming || captureModes[captureModeIndex] == "PHOTO") {
+            return "OPEN A LIVE VIDEO PREVIEW TO CHANGE IMAGE DETAIL"
+        }
+        require(profile in setOf("AUTO", "TEXTURE", "LOW LIGHT", "MOTION"))
+        v254PutText("detail_profile", profile)
+        v247AdaptiveDetailEnabled = true
+        return v247ApplyAdaptiveDetail(applyHighlightProtection = false)
+    }
+
+    internal fun v247ActiveDetailSummary(): String = when {
+        captureModes[captureModeIndex] == "PHOTO" -> "IMAGE DETAIL PROFILES APPLY TO VIDEO"
+        !cameraPreviewStreaming -> "WAITING FOR PREVIEW"
+        !v247AdaptiveDetailEnabled -> "PHONE ISP / BASE PROFILE"
+        else -> v247LastDetailStatus
+    }
+
     internal fun v247DetailLabel(): String {
         return if (v247AdaptiveDetailEnabled) {
             when {
@@ -2346,7 +2366,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
-    internal fun v247ApplyAdaptiveDetail(): String {
+    internal fun v247ApplyAdaptiveDetail(applyHighlightProtection: Boolean = true): String {
         val cam =
             camera
                 ?: return "ADAPTIVE DETAIL • CAMERA NOT READY"
@@ -2386,12 +2406,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 )
                     ?: intArrayOf()
 
-            val lowLight =
-                v247IsLowLightScene()
-
-            val motion =
-                cameraShakeScore >=
-                    0.35f
+            val profile = v247DetailProfile()
+            val lowLight = profile == "LOW LIGHT" || (profile == "AUTO" && v247IsLowLightScene())
+            val motion = profile == "MOTION" || (profile == "AUTO" && cameraShakeScore >= 0.35f)
 
             var noiseLabel =
                 "NR ISP"
@@ -2524,6 +2541,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             if (
+                applyHighlightProtection &&
                 v246HighlightProtectEnabled &&
                 !isInterviewCamera() &&
                 v244ShutterAngle == 0 &&
@@ -15787,6 +15805,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val recordState = when {
             recording != null -> "ROLLING"
             ::recordButton.isInitialized && !recordButton.isEnabled -> "FINALISING"
+            !cameraPreviewStreaming -> "WAITING FOR PREVIEW"
             else -> "STANDBY"
         }
         val aperture = v288AvailableApertureLabel()

@@ -333,6 +333,8 @@ object DevelopUgandaV242QualityMatchPro {
 
             v253Section(body, "MAIN CAMERA • QUICK CONTROL")
             val v288Console = v253LiveValue(activity.v288OperatorConsole()).apply {
+                textSize = 12f
+                setTextColor(DevelopUgandaFivemods8Theme.content)
                 tag = "v288_main_camera_console"
                 setTextColor(DevelopUgandaFivemods8Theme.content)
             }
@@ -513,6 +515,30 @@ object DevelopUgandaV242QualityMatchPro {
                     box.addView(v253MiniAction(
                         if (activity.v255FalseColorEnabled()) "FALSE COLOR • ON" else "FALSE COLOR • OFF"
                     ) { activity.v255ToggleFalseColor(); refresh() })
+                },
+                v253ExpandableRow(
+                    "Image Detail",
+                    { activity.v247DetailProfile() },
+                    "Choose how the camera balances fine detail, noise and motion in video. Processing requests use modes reported by the active lens."
+                ) { box, refresh ->
+                    val detail = v253LiveValue(activity.v247ActiveDetailSummary()).apply { textSize = 11f }
+                    val guide = v253LiveValue(activity.v247MotionShutterGuide()).apply { textSize = 11f }
+                    v253ChoiceGrid(
+                        box,
+                        listOf("AUTO" to "AUTO", "TEXTURE" to "TEXTURE", "LOW LIGHT" to "LOW LIGHT", "MOTION" to "MOTION"),
+                        { activity.v247DetailProfile() }
+                    ) { value ->
+                        Toast.makeText(activity, activity.v247SetDetailProfile(value), Toast.LENGTH_SHORT).show()
+                        detail.text = activity.v247ActiveDetailSummary()
+                        guide.text = activity.v247MotionShutterGuide()
+                        refresh()
+                    }
+                    box.addView(detail)
+                    box.addView(guide)
+                    box.addView(v253MiniAction("REFRESH DETAIL READOUT") {
+                        detail.text = activity.v247ActiveDetailSummary()
+                        guide.text = activity.v247MotionShutterGuide()
+                    }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
                 },
                 v253ExpandableRow(
                     "Stabilization",

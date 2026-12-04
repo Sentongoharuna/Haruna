@@ -1,4 +1,4 @@
-name: 00 - DU 287.50 SHOOTING OPTIONS MANUAL GATE
+name: 00 - DU 287.60 WORKLOAD MOTION MANUAL GATE
 
 on:
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28750-SHOOTING-OPTIONS-DEVICE-EVIDENCE-${{ github.run_number }}
+          name: DU28760-WORKLOAD-MOTION-DEVICE-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -52,6 +52,6 @@ jobs:
       - name: Upload verified baseline APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28750-SHOOTING-OPTIONS-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28760-WORKLOAD-MOTION-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
