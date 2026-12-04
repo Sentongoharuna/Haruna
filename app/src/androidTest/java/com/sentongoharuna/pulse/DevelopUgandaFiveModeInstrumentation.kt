@@ -185,6 +185,56 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         require(activity is DevelopUgandaLiveActivity)
         runOnMainSync { activity.finish() }
         waitForIdleSync()
+
+        // Simulate an upgraded phone whose old LIVE preset persisted every
+        // preview graphic as ON. Launch must migrate it and still expose only
+        // the record transport, LUT route, status strip and navigator.
+        app.duSharedPreferences("develop_uganda_live_camera", Context.MODE_PRIVATE)
+            .edit().putBoolean("graphics", true).commit()
+        app.duSharedPreferences("develop_uganda_general_improve_6", Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        val liveActivity = startActivitySync(
+            Intent(app, DevelopUgandaLiveActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        waitForIdleSync()
+        val liveRoot = liveActivity.findViewById<ViewGroup>(android.R.id.content)
+        awaitTagged(liveRoot, "f12_status_strip", 4_000L)
+        awaitTagged(liveRoot, "v237_live_deck", 4_000L)
+        SystemClock.sleep(700L)
+
+        for (tag in listOf(
+            "v237_live_output_status",
+            "v237_live_row1",
+            "v237_live_row2",
+            "v237_live_row3",
+            "v237_live_row4",
+            "v237_live_row5",
+            "v237_live_display_row",
+            "v237_live_output_row",
+            "v237_live_subtitle",
+            "v237_live_autoview",
+            "v237_live_timer",
+            "gi6_retired_live_director",
+        )) {
+            require(findTagged(liveRoot, tag).none { it.visibility == View.VISIBLE }) {
+                "$tag returned to the default LIVE viewfinder"
+            }
+        }
+        val liveDeck = findTagged(liveRoot, "v237_live_deck").single()
+        require((liveDeck.background as? ColorDrawable)?.color == DevelopUgandaFivemods8Theme.transparent) {
+            "LIVE control deck regained a blue backing plate"
+        }
+        require(findTagged(liveRoot, "gi3_quick_rail").isEmpty()) {
+            "LIVE legacy CLEAN/MARK/LOCK/MORE rail returned"
+        }
+        require(!app.duSharedPreferences("develop_uganda_live_camera", Context.MODE_PRIVATE)
+            .getBoolean("graphics", true)) {
+            "Existing LIVE screen graphics were not migrated to the clean default"
+        }
+
+        runOnMainSync { liveActivity.finish() }
+        waitForIdleSync()
     }
 
     private fun measuredStorageIsPositive() {

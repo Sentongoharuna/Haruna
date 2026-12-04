@@ -1,4 +1,4 @@
-name: 00 - DU 286.55 CLEAN CAMERA VERIFIED MANUAL GATE
+name: 00 - DU 286.60 UNLAZY INSTRUMENT MANUAL GATE
 
 on:
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28655-CLEAN-CAMERA-DEVICE-EVIDENCE-${{ github.run_number }}
+          name: DU28660-UNLAZY-INSTRUMENT-DEVICE-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -52,6 +52,6 @@ jobs:
       - name: Upload verified baseline APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28655-CLEAN-CAMERA-VERIFIED-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28660-UNLAZY-INSTRUMENT-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

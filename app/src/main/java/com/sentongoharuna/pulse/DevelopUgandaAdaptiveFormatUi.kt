@@ -207,67 +207,37 @@ object DevelopUgandaAdaptiveFormatUi {
             val autoView = view<View>("v237_live_autoview")
             val timer = view<View>("v237_live_timer")
 
-            row1?.visibility = View.VISIBLE
-            row2?.visibility = View.VISIBLE
+            // V286.60 has one default LIVE transport owner: Record.  Profile,
+            // quality, audio, graphics, lens, display and craft controls remain
+            // available from Camera Settings, but responsive reflow must never
+            // revive their retired preview rows after rotation or Fold posture.
+            listOf(
+                outputStatus,
+                row1,
+                row2,
+                row3,
+                row4,
+                row5,
+                display,
+                output,
+                subtitle,
+                autoView,
+                timer,
+            ).forEach { it?.visibility = View.GONE }
             recordArea?.visibility = View.VISIBLE
-
-            if (deviceLayout == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE) {
-                // Open Fold: keep shooting controls and the settings route in a
-                // compact console. Output/craft controls remain in SETTINGS.
-                deck.setPadding(dp(8), dp(4), dp(8), dp(8))
-                outputStatus?.visibility = View.GONE
-                row3?.visibility = View.GONE
-                row4?.visibility = View.VISIBLE
-                // Countdown, MARK and lock are active shooting controls, so
-                // they remain directly reachable on the Fold console.
-                row5?.visibility = View.VISIBLE
-                display?.visibility = View.GONE
-                output?.visibility = View.GONE
-                subtitle?.visibility = View.GONE
-                autoView?.visibility = View.GONE
-                timer?.visibility = View.GONE
-                resizeRecordArea(recordArea, 88, 78)
-                return
-            }
-
-            if (!landscape) {
-                deck.setPadding(dp(10), dp(9), dp(10), dp(10))
-                outputStatus?.visibility = View.VISIBLE
-                subtitle?.visibility = View.VISIBLE
-                autoView?.visibility = View.VISIBLE
-                timer?.visibility = View.VISIBLE
-
-                if (formatId == "INSTAGRAM_4_5" || formatId == "SQUARE_1_1") {
-                    row3?.visibility = View.GONE
-                    row4?.visibility = View.VISIBLE
-                    row5?.visibility = View.GONE
-                    display?.visibility = View.GONE
-                    output?.visibility = View.GONE
-                } else {
-                    row3?.visibility = View.VISIBLE
-                    row4?.visibility = View.VISIBLE
-                    row5?.visibility = View.VISIBLE
-                    display?.visibility = View.VISIBLE
-                    output?.visibility = View.VISIBLE
-                }
-                resizeRecordArea(recordArea, 118, 108)
-                return
-            }
-
-            // LIVE landscape keeps source/profile, lens/light and record only.
-            deck.setPadding(dp(8), dp(3), dp(8), dp(5))
-            outputStatus?.visibility = View.GONE
-            row3?.visibility = View.GONE
-            row4?.visibility = View.GONE
-            row5?.visibility = View.GONE
-            display?.visibility = View.GONE
-            output?.visibility = View.GONE
-            subtitle?.visibility = View.GONE
-            autoView?.visibility = View.GONE
-            timer?.visibility = View.GONE
-            resizeRecordArea(recordArea, 72, 64)
-            compactChildren(row1, dp(38))
-            compactChildren(row2, dp(38))
+            deck.setBackgroundColor(Color.TRANSPARENT)
+            deck.setPadding(
+                dp(if (deviceLayout == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE) 8 else 10),
+                dp(if (landscape) 2 else 4),
+                dp(if (deviceLayout == DevelopUgandaResponsiveDeviceLayout.Resolved.FOLDABLE) 8 else 10),
+                dp(if (landscape) 4 else 8),
+            )
+            resizeRecordArea(
+                recordArea,
+                if (landscape) 88 else 104,
+                if (landscape) 78 else 94,
+            )
+            view<View>("fivemods_8_icon_strip")?.setBackgroundColor(Color.TRANSPARENT)
         }
 
         private fun placeSideChips(landscape: Boolean) {

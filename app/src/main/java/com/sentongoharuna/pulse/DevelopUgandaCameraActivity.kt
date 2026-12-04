@@ -790,7 +790,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var interviewBurnInEnabled = false
     private var interviewTwoShotEnabled = false
     private var selectedCameraDeviceId: String? = null
-    private var directorEnabled = true
+    private var directorEnabled = false
     private var lastV233ColorMonitorKey = ""
     private var v229ColorOverlayLabel = "AUTO"
     private var useFront = false
@@ -1214,7 +1214,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU 286.55\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU 286.60\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -3044,9 +3044,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 this,
                 interviewObservationsEnabled = isInterviewCamera()
             ).apply {
+                tag = "gi6_optional_camera_director"
                 setDirectorEnabled(
                     directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
                 )
+                visibility = if (directorEnabled || v255SubjectTracking != "OFF") View.VISIBLE else View.GONE
 
                 setTrackingMode(
                     if (isInterviewCamera()) {
@@ -9642,9 +9644,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     /**
      * One-time migration for phones that previously saved every viewfinder aid
-     * as ON. It removes the stacked grids on upgrade while preserving every
-     * control: the operator can explicitly re-enable the one guide system from
-     * Settings after this migration.
+     * as ON. It removes stacked grids and the legacy Director histogram while
+     * preserving every control: the operator can explicitly re-enable an aid
+     * from Settings after this migration.
      */
     private fun applyGeneralImprove4ViewfinderDefaults() {
         val migration =
@@ -9653,11 +9655,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 Context.MODE_PRIVATE
             )
 
-        if (migration.getBoolean("minimal_viewfinder_migrated_v2", false)) {
+        if (migration.getBoolean("minimal_viewfinder_migrated_v3", false)) {
             return
         }
 
         previewGuidesEnabled = false
+        directorEnabled = false
         saveReportCameraPreferences()
 
         v257ReadyPulseOn = false
@@ -9706,6 +9709,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .edit()
             .putBoolean("minimal_viewfinder_migrated", true)
             .putBoolean("minimal_viewfinder_migrated_v2", true)
+            .putBoolean("minimal_viewfinder_migrated_v3", true)
             .apply()
     }
 
@@ -10296,83 +10300,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
 
-        if (!v254AudioMeterEnabled()) {
-            audioGuardView.visibility = View.GONE
-            return
-        }
-
-        if (
-            operatorControlsHidden ||
-            cleanModeEnabled
-        ) {
-            audioGuardView.visibility =
-                View.GONE
-
-            return
-        }
-
-        val label =
-            audioGuardLabel()
-
-        val actionable =
-            recording != null &&
-                label in setOf("LOW", "HEADROOM", "HOT", "CLIP RISK", "MIC ERROR")
-        audioGuardView.visibility = if (actionable) View.VISIBLE else View.GONE
-        if (!actionable) return
-
-        val percent =
-            (
-                audioAmplitude
-                    .coerceIn(
-                        0.0,
-                        1.0
-                    ) *
-                    100.0
-                ).roundToInt()
-
-        val peakPercent =
-            (
-                audioPeakAmplitude
-                    .coerceIn(
-                        0.0,
-                        1.0
-                    ) *
-                    100.0
-                ).roundToInt()
-
-        audioGuardView.text =
-            when (label) {
-                "MIC READY",
-                "MIC OFF",
-                "MIC ERROR" ->
-                    "AUDIO • $label"
-
-                else ->
-                    "AUDIO • $label • ${percent}% • PEAK ${peakPercent}% • ${v255AudioDbfsText()}"
-            }
-
-        audioGuardView.setTextColor(
-            when (label) {
-                "GOOD" ->
-                    DevelopUgandaFivemods8Theme.contentDim
-
-                "HOT" ->
-                    DevelopUgandaFivemods8Theme.accent
-
-                "HEADROOM" ->
-                    DevelopUgandaFivemods8Theme.accent
-
-                "CLIP RISK",
-                "MIC ERROR" ->
-                    DevelopUgandaFivemods8Theme.accent
-
-                "LOW" ->
-                    DevelopUgandaFivemods8Theme.accent
-
-                else ->
-                    DevelopUgandaFivemods8Theme.contentDim
-            }
-        )
+        // FIVEMODS 12 is the single visible audio-state owner. Keep this
+        // legacy view and tag for compatibility, but it may never float back
+        // over the subject after a meter update.
+        audioGuardView.visibility = View.GONE
     }
 
     private fun ambientLightLabel(): String {
@@ -18613,45 +18544,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
 
-        if (
-            operatorControlsHidden ||
-            cleanModeEnabled
-        ) {
-            thermalGuardView.visibility =
-                View.GONE
-
-            return
-        }
-
-        thermalGuardView.visibility =
-            if (isThermalSevereOrWorse()) View.VISIBLE else View.GONE
-        if (thermalGuardView.visibility != View.VISIBLE) return
-
-        val label =
-            thermalStateLabel()
-
-        thermalGuardView.text =
-            "THERMAL • $label"
-
-        thermalGuardView.setTextColor(
-            when (label) {
-                "NORMAL",
-                "LIGHT" ->
-                    DevelopUgandaFivemods8Theme.contentDim
-
-                "MODERATE" ->
-                    DevelopUgandaFivemods8Theme.accent
-
-                "SEVERE",
-                "CRITICAL",
-                "EMERGENCY",
-                "SHUTDOWN" ->
-                    DevelopUgandaFivemods8Theme.accent
-
-                else ->
-                    DevelopUgandaFivemods8Theme.contentDim
-            }
-        )
+        // The FIVEMODS 12 strip already reports the measured thermal state and
+        // warning count. A second centre-screen pill is duplicate information.
+        thermalGuardView.visibility = View.GONE
     }
 
     private fun applyThermalSafeProfileIfNeeded() {

@@ -145,8 +145,10 @@ need(re.search(r"0x[0-9A-Fa-f]{6,8}|#[0-9A-Fa-f]{6,8}", chrome) is None,
      "camera chrome introduced a colour literal")
 need("DevelopUgandaBroadcastCameraChrome.attach(" in camera,
      "shared chrome is detached from CameraActivity")
-need("DevelopUgandaBroadcastCameraChrome.attach(" in read("DevelopUgandaLiveActivity.kt"),
-     "shared chrome is detached from LiveActivity")
+live = read("DevelopUgandaLiveActivity.kt")
+need("DevelopUgandaBroadcastCameraChrome.attach(" not in live and
+     "broadcastCameraChrome = null" in live,
+     "legacy LIVE side rail returned to the default viewfinder")
 for duplicate in ("statusStrip", 'field("MODE"', 'field("FORMAT"', 'field("CODEC"',
                   'field("TC"', 'field("BAT"', 'field("FREE"', 'field("AUDIO"'):
     need(duplicate not in chrome, f"legacy duplicate camera readout returned: {duplicate}")
@@ -221,8 +223,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28655' in gradle and 'versionName = "286.55-clean-camera-verified"' in gradle,
-     "clean-camera-verified version identity changed")
+need('versionCode = 28660' in gradle and 'versionName = "286.60-unlazy-instrument"' in gradle,
+     "unlazy-instrument version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -535,7 +537,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V286.55 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V286.60 FIELD' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 
 # General Improve 4 restores the two requested routes while keeping one owner
@@ -672,9 +674,12 @@ for anchor in (
     'tag = "gi3_audio_warning"',
     'tag = "gi3_thermal_warning"',
     'if (label == "SHAKE") View.VISIBLE else View.GONE',
-    'if (isThermalSevereOrWorse()) View.VISIBLE else View.GONE',
+    'audioGuardView.visibility = View.GONE',
+    'thermalGuardView.visibility = View.GONE',
+    'tag = "gi6_optional_camera_director"',
+    'minimal_viewfinder_migrated_v3',
 ):
-    need(anchor in camera, f"actionable-warning-only camera contract missing: {anchor}")
+    need(anchor in camera, f"minimal camera ownership contract missing: {anchor}")
 need("lightWarningStabilizeMs = 2_000L" in camera and
      "lightWarningVisibleMs = 2_200L" in camera and
      "ambientLightRecommendation() != recommendation" in camera and
@@ -718,7 +723,7 @@ for anchor in (
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
     "Run all 29 bounded device tests",
-    "00-DOWNLOAD-DU28655-CLEAN-CAMERA-VERIFIED-APK-",
+    "00-DOWNLOAD-DU28660-UNLAZY-INSTRUMENT-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -728,18 +733,40 @@ need("base64" not in workflow.lower() and "F12_OVERLAY" not in workflow,
 need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
      "source_hash was not updated for the packaged ordinary source")
 
-recovery_workflow_path = ROOT / ".github/workflows/00-DU28655-CLEAN-CAMERA-VERIFIED-APK.yml"
-need(recovery_workflow_path.is_file(), "push-triggered clean-camera-verified workflow missing")
+recovery_workflow_path = ROOT / ".github/workflows/00-DU28660-UNLAZY-INSTRUMENT-APK.yml"
+need(recovery_workflow_path.is_file(), "push-triggered unlazy-instrument workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28655',
-    'versionName = "286.55-clean-camera-verified"',
+    'versionCode = 28660',
+    'versionName = "286.60-unlazy-instrument"',
     "Run all 29 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28655-CLEAN-CAMERA-VERIFIED-APK-",
+    "00-DOWNLOAD-DU28660-UNLAZY-INSTRUMENT-APK-",
 ):
-    need(anchor in recovery_workflow, f"clean-camera-verified workflow missing: {anchor}")
+    need(anchor in recovery_workflow, f"unlazy-instrument workflow missing: {anchor}")
+
+# V286.60: the responsive layer may resize the remaining LIVE record control,
+# but no device shape may re-enable legacy rows, duplicate preview graphics or
+# the old CLEAN/MARK/LOCK/MORE rail.
+for anchor in (
+    "V286.60 has one default LIVE transport owner: Record",
+    'view<View>("fivemods_8_icon_strip")?.setBackgroundColor(Color.TRANSPARENT)',
+    'tag = "gi6_retired_live_director"',
+    'setDirectorEnabled(false)',
+    'minimal_live_viewfinder_migrated',
+    '.putBoolean("graphics", false)',
+    'EXTRA_OPEN_SETTINGS',
+):
+    need(anchor in (adaptive + "\n" + live), f"V286.60 LIVE cleanup contract missing: {anchor}")
+for forbidden in (
+    "row1?.visibility = View.VISIBLE",
+    "row2?.visibility = View.VISIBLE",
+    "row3?.visibility = View.VISIBLE",
+    "row4?.visibility = View.VISIBLE",
+    "row5?.visibility = View.VISIBLE",
+):
+    need(forbidden not in adaptive, f"responsive LIVE clutter can return: {forbidden}")
 
 # SAFE HOME regression gate: every printf-style call has an explicit fixed
 # locale. There are no translated string resources containing raw percent
@@ -1072,7 +1099,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "286.55-clean-camera-verified",
+    "release": "286.60-unlazy-instrument",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

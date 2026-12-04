@@ -51,11 +51,11 @@ object DevelopUgandaV275ControlSurface {
         prefs(context).getString("quick_profile", "CUSTOM") ?: "CUSTOM"
 
     fun profileDescription(profile: String): String = when (profile.uppercase(Locale.US)) {
-        "INTERVIEW" -> "CLEAN MASTER • TRIPOD • Live Coach ON • Audio Coach/Lock ON • Continuity ON • Horizon ON"
-        "NEWS" -> "REPORTER MASTER • HANDHELD • Live Coach ON • Audio Coach/Lock ON • Continuity ON • Movement Coach ON"
-        "NIGHT" -> "CLEAN MASTER • HANDHELD • Live Coach ON • Audio Coach ON • Continuity ON • Horizon ON"
-        "SOCIAL" -> "BRANDED MASTER • HANDHELD • Live Coach ON • Audio Coach ON • Movement/Horizon ON"
-        "CINEMA" -> "CLEAN MASTER • GIMBAL • Live Coach ON • Continuity ON • Movement/Horizon ON • Ghost OFF"
+        "INTERVIEW" -> "CLEAN • TRIPOD • AUDIO LOCK • CONTINUITY • HORIZON"
+        "NEWS" -> "REPORTER • HANDHELD • AUDIO LOCK • CONTINUITY • MOVEMENT"
+        "NIGHT" -> "CLEAN • HANDHELD • AUDIO COACH • CONTINUITY • HORIZON"
+        "SOCIAL" -> "BRANDED • HANDHELD • AUDIO COACH • MOVEMENT • HORIZON"
+        "CINEMA" -> "CLEAN • GIMBAL • CONTINUITY • MOVEMENT • HORIZON"
         else -> "CUSTOM • keeps your current manual camera choices"
     }
 
@@ -170,16 +170,15 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(space(12), space(12), space(12), space(28))
+            setPadding(space(10), space(10), space(10), space(20))
             setBackgroundColor(ink)
         }
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(space(14), space(12), space(14), space(12))
+            setPadding(space(12), space(10), space(12), space(10))
             background = rounded(panel, gold, 18, 1)
             addView(label(title, 13f, white, true).apply { tag = "du_page_title" })
             addView(label(subtitle, 8.4f, muted, false).apply { setPadding(0, space(4), 0, 0) })
-            addView(label("ON = highlighted • OFF = quiet • disabled/limited features explain why", 7.8f, green, true).apply { setPadding(0, space(7), 0, 0) })
         }
         page.addView(hero)
         val search = EditText(this).apply {
@@ -251,10 +250,10 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             addView(label(detail, 7.7f, muted, false).apply { setPadding(0, space(2), 0, 0) })
         }
         row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(label("›", 22f, accent, true).apply {
+        row.addView(label("›", 13f, accent, true).apply {
             gravity = Gravity.CENTER
             DevelopUgandaFivemods8Theme.expandTouchTarget(this)
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        }, LinearLayout.LayoutParams(dp(34), dp(42)))
         row.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             DevelopUgandaV28012SafeActions.run(it.context, "V275 SETTINGS ACTION • $title") { onClick() }
@@ -403,15 +402,15 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "CAMERA SETTINGS • V286.50",
-            "Capture, output, sound, continuity and motion controls. Full legacy Pro Settings remain available inside the Field Camera."
+            "CAMERA SETTINGS • V286.60",
+            "CAPTURE • OUTPUT • SOUND • CONTINUITY • MOTION"
         )
 
         section(page, "DISPLAY LAYOUT")
         action(
             page,
             "PHONE / FOLD / WIDE WORKSPACE",
-            "Current: ${DevelopUgandaResponsiveDeviceLayout.summary(this)} • AUTO follows the active window and physical hinge without changing capture.",
+            "${DevelopUgandaResponsiveDeviceLayout.summary(this)} • AUTO follows window and hinge; capture is unchanged.",
             gold,
         ) {
             DevelopUgandaResponsiveDeviceLayout.showChooser(this, onChanged = ::recreate)
@@ -419,7 +418,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
         action(
             page,
             "FOLD HUD PANE",
-            "Current: ${DevelopUgandaResponsiveDeviceLayout.controlPaneSummary(this)} • place status and operator controls LEFT, RIGHT or automatically in the safest pane.",
+            "${DevelopUgandaResponsiveDeviceLayout.controlPaneSummary(this)} • LEFT, RIGHT or safest pane automatically.",
             cyan,
         ) {
             DevelopUgandaResponsiveDeviceLayout.showControlPaneChooser(this, onChanged = ::recreate)
@@ -431,8 +430,14 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
             muted,
         )
 
-        action(page, "OPEN FULL PRO CAMERA SETTINGS", "Opens the actual Field/Cinema camera with its complete cumulative settings drawer already open.", cyan) {
+        action(page, "OPEN FULL PRO CAMERA SETTINGS", "Field/Cinema controls • cumulative settings drawer open.", cyan) {
             startActivity(Intent(this, DevelopUgandaAllProCameraActivity::class.java).putExtra("v275_open_pro_settings", true))
+        }
+        action(page, "OPEN LIVE CAMERA SETTINGS", "LIVE profile, quality, audio, graphics, lens and craft controls.", cyan) {
+            startActivity(
+                Intent(this, DevelopUgandaLiveActivity::class.java)
+                    .putExtra(DevelopUgandaLiveActivity.EXTRA_OPEN_SETTINGS, true)
+            )
         }
 
         section(page, "QUICK SETUP PROFILES • PREVIEW BEFORE APPLY")
@@ -543,8 +548,8 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "WORKFLOW + SYSTEM SETTINGS • V286.50",
-            "First-page behavior, guidance, story/vault organization, recovery and accessibility remain separated from capture controls."
+            "WORKFLOW + SYSTEM SETTINGS • V286.60",
+            "WORKFLOW • GUIDANCE • STORY • RECOVERY • ACCESSIBILITY"
         )
 
         section(page, "DISPLAY LAYOUT")

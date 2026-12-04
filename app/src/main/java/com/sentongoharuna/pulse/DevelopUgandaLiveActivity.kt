@@ -74,6 +74,10 @@ import kotlin.math.sin
 
 class DevelopUgandaLiveActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_SETTINGS = "develop_uganda_open_live_settings"
+    }
+
     private lateinit var root: FrameLayout
     private lateinit var previewView: PreviewView
     private lateinit var livePreviewToneView: View
@@ -193,7 +197,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     private var useFront = false
     private var audioEnabled = true
-    private var graphicsEnabled = true
+    private var graphicsEnabled = false
 
     private var quality = Quality.FHD
     private var qualityLabel = "SOCIAL 30"
@@ -416,13 +420,13 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
         loadLiveIdentity()
         loadLiveCameraPreferences()
+        applyMinimalLiveViewfinderDefaults()
         buildLiveUi()
+        if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
+            root.post { showLiveDetailedSettings() }
+        }
         showLiveRecoveryNoticeIfNeeded()
         startLiveAutoViewDescription()
-        uiHandler.postDelayed(
-            liveDirectorRunnable,
-            1200L
-        )
         requestNeededPermissions()
 
         uiHandler.post(
@@ -704,7 +708,11 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         liveDirectorOverlayView =
             DevelopUgandaDirectorOverlayView(
                 this
-            )
+            ).apply {
+                tag = "gi6_retired_live_director"
+                setDirectorEnabled(false)
+                visibility = View.GONE
+            }
 
         root.addView(
             liveDirectorOverlayView,
@@ -1624,13 +1632,10 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             root = root,
             role = DevelopUgandaOperatorExperience.Role.LIVE
         )
-        broadcastCameraChrome = DevelopUgandaBroadcastCameraChrome.attach(
-            activity = this,
-            root = root,
-            preview = previewView,
-            profile = DevelopUgandaModeProfiles.live,
-            onMark = ::addLiveMarker,
-        )
+        // The default LIVE surface is now the same clean instrument as the
+        // other cameras. The legacy side rail stays detached; its settings and
+        // craft actions remain available through Camera Settings.
+        broadcastCameraChrome = null
         f12CameraShell = DevelopUgandaFivemods12CameraShell.attach(
             activity = this,
             root = root,
@@ -1802,7 +1807,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         quality = Quality.FHD
         qualityLabel = "FHD"
         audioEnabled = true
-        graphicsEnabled = true
+        graphicsEnabled = false
         useFront = false
         halfPreviewMode = false
 
@@ -1816,7 +1821,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             "AUDIO\\nON"
 
         graphicsButton.text =
-            "GRAPHICS\\nON"
+            "GRAPHICS\\nOFF"
 
         lensButton.text =
             "LENS\\nBACK"
@@ -2030,6 +2035,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     private fun showLiveCraftSettings() {
         val actions = listOf<Pair<String, () -> Unit>>(
+            "LIVE PROFILE" to { showLiveProfileDropdown(recordButton) },
+            "QUALITY" to { showLiveQualityDropdown(recordButton) },
+            "AUDIO" to { showLiveAudioDropdown(recordButton) },
+            "SCREEN GRAPHICS" to { showLiveGraphicsDropdown(recordButton) },
+            "LENS" to { showLiveLensDropdown(recordButton) },
+            "COUNTDOWN" to { showLiveCountdownDropdown(recordButton) },
             "STREAM OUTPUT" to { showOutputSetup() },
             "LOWER THIRD" to { showLowerThirdEditor() },
             "SIGNAL DETAILS" to { showSignalInfo() },
@@ -2049,6 +2060,28 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             .setNegativeButton("BACK") { _, _ -> showLiveDetailedSettings() }
             .create()
         DevelopUgandaDialogStyler.show(dialog, DevelopUgandaCameraPage.LIVE)
+    }
+
+    /**
+     * Repairs existing phones whose previous LIVE preset left every preview
+     * graphic enabled. The controls remain available in Camera Settings; this
+     * migration changes only the default screen presentation, never capture.
+     */
+    private fun applyMinimalLiveViewfinderDefaults() {
+        val migration = duSharedPreferences(
+            "develop_uganda_general_improve_6",
+            Context.MODE_PRIVATE,
+        )
+        if (migration.getBoolean("minimal_live_viewfinder_migrated", false)) return
+
+        graphicsEnabled = false
+        duSharedPreferences("develop_uganda_live_camera", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("graphics", false)
+            .apply()
+        migration.edit()
+            .putBoolean("minimal_live_viewfinder_migrated", true)
+            .apply()
     }
 
     private fun requestNeededPermissions() {
