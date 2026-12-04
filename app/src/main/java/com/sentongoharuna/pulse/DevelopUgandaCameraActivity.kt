@@ -639,7 +639,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 uiHandler.postDelayed(
                     this,
                     when {
-                        v255SubjectTracking == "TAP OBJECT" -> 340L
+                        objectTrackingActive() -> 340L
                         v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
                         else -> 1100L
@@ -3111,7 +3111,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
                         updateSubjectZoom(x, y, area)
                     }
-                    if (v255SubjectTracking == "TAP OBJECT") {
+                    if (objectTrackingActive()) {
                         v255ApplyTrackedFaceMetering(x, y, area)
                         return@setPrimaryFaceListener
                     }
@@ -15746,11 +15746,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun yesNo(value: Boolean): String = if (value) "SUPPORTED" else "UNAVAILABLE"
 
+    private fun objectTrackingActive() =
+        v255SubjectTracking == "TAP OBJECT" || v255SubjectTracking == "AUTO OBJECT"
+
     internal fun v287FocusModeLabel(): String = when {
         focusLockActive -> "AF LOCK"
         v255SubjectTracking == "PRIMARY FACE" -> "FACE TRACK"
         v255SubjectTracking == "TAP FACE" -> "TOUCH TRACK"
-        v255SubjectTracking == "TAP OBJECT" -> "TAP OBJECT"
+        objectTrackingActive() -> v255SubjectTracking
         else -> "CONTINUOUS"
     }
 
@@ -15760,7 +15763,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return when (mode) {
             "PRIMARY FACE", "FACE TRACK" -> v255SetSubjectTrackingMode("PRIMARY FACE")
             "TAP FACE", "TOUCH TRACK" -> v255SetSubjectTrackingMode("TAP FACE")
-            "TAP OBJECT" -> v255SetSubjectTrackingMode("TAP OBJECT")
+            "TAP OBJECT", "AUTO OBJECT" -> v255SetSubjectTrackingMode(mode)
             "AF LOCK" -> {
                 v255SetSubjectTrackingMode("OFF")
                 if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) {
@@ -16946,7 +16949,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             v257BitrateModeState = json.optString("bitrate", v257BitrateModeState)
             v256TimecodeModeState = json.optString("timecode", v256TimecodeModeState)
             v255SubjectTracking = json.optString("tracking", v255SubjectTracking)
-            if (v255SubjectTracking == "TAP OBJECT" && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
+            if (objectTrackingActive() && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
                 v255SubjectTracking = "OFF"
             }
             v257Prefs().edit().putString("bitrate_mode", v257BitrateModeState).apply()
@@ -17184,7 +17187,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun loadV255ProMonitorPreferences() {
         val p = v255Prefs()
         v255SubjectTracking = p.getString("subject_tracking", "OFF") ?: "OFF"
-        if (v255SubjectTracking == "TAP OBJECT" && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
+        if (objectTrackingActive() && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
             v255SubjectTracking = "OFF"
         }
         v255TrackingResponseState = p.getString("tracking_response", "NORMAL") ?: "NORMAL"
@@ -17241,7 +17244,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val mode = when (value.trim().uppercase(Locale.US)) {
             "PRIMARY FACE" -> "PRIMARY FACE"
             "TAP FACE" -> "TAP FACE"
-            "TAP OBJECT" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) "TAP OBJECT" else "OFF"
+            "TAP OBJECT", "AUTO OBJECT" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
             else -> "OFF"
         }
         if (mode != "OFF" && v255FocusPullOn) {
@@ -17287,7 +17290,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
     private fun v255ArmTapTracking(x: Float, y: Float) {
-        if ((v255SubjectTracking != "TAP FACE" && v255SubjectTracking != "TAP OBJECT") ||
+        if ((v255SubjectTracking != "TAP FACE" && !objectTrackingActive()) ||
             !::previewView.isInitialized
         ) return
         if (previewView.width <= 0 || previewView.height <= 0) return
@@ -17332,11 +17335,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         ) return
         val now = SystemClock.elapsedRealtime()
         if (x == null || y == null || area == null) {
-            if (subjectZoomBaseline != null && now - subjectZoomLastSeen >= 1400L) resetSubjectZoom()
+            if (subjectZoomBaseline != null && now - subjectZoomLastSeen >= maxOf(1400L, TrackerControls.holdMs(this)) &&
+                TrackerControls.get(this, TrackerControls.Setting.LOST_ZOOM) == "RETURN"
+            ) resetSubjectZoom()
             return
         }
         subjectZoomLastSeen = now
-        if (now - subjectZoomLastChange < 650L) return
+        val pace = TrackerControls.get(this, TrackerControls.Setting.ZOOM_PACE)
+        val interval = when (pace) { "SMOOTH" -> 850L; "FAST" -> 380L; else -> 650L }
+        val step = when (pace) { "SMOOTH" -> 1.06f; "FAST" -> 1.16f; else -> 1.10f }
+        if (now - subjectZoomLastChange < interval) return
         val cam = camera ?: return
         val state = cam.cameraInfo.zoomState.value ?: return
         val baseline = subjectZoomBaseline ?: state.zoomRatio
@@ -17344,9 +17352,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val cap = baseline * if (mode == "CLOSE") 2f else 1.5f
         val centered = x in 0.34f..0.66f && y in 0.32f..0.68f
         val target = when {
-            !centered -> maxOf(baseline, current / 1.10f)
-            area < (if (v255SubjectTracking == "TAP OBJECT") 0.085f else 0.034f) -> minOf(cap, current * 1.10f)
-            area > (if (v255SubjectTracking == "TAP OBJECT") 0.18f else 0.067f) -> maxOf(baseline, current / 1.10f)
+            !centered -> maxOf(baseline, current / step)
+            area < (if (objectTrackingActive()) 0.085f else 0.034f) -> minOf(cap, current * step)
+            area > (if (objectTrackingActive()) 0.18f else 0.067f) -> maxOf(baseline, current / step)
             else -> current
         }.coerceIn(state.minZoomRatio, state.maxZoomRatio)
         if (kotlin.math.abs(target - current) < 0.025f) return
@@ -17379,10 +17387,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         try {
             val point = previewView.meteringPointFactory.createPoint(x, y, 0.20f)
-            val action = FocusMeteringAction.Builder(
-                point,
-                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
-            )
+            val flags = when (TrackerControls.get(this, TrackerControls.Setting.METERING)) {
+                "AF" -> FocusMeteringAction.FLAG_AF
+                "AF + AE" -> FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
+                else -> FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
+            }
+            val action = FocusMeteringAction.Builder(point, flags)
                 .setAutoCancelDuration(2, TimeUnit.SECONDS)
                 .build()
             cam.cameraControl.startFocusAndMetering(action)

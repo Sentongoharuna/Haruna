@@ -360,6 +360,7 @@ object DevelopUgandaV242QualityMatchPro {
                             "FACE" to "PRIMARY FACE",
                             "TOUCH" to "TAP FACE",
                             "TAP OBJECT" to "TAP OBJECT",
+                            "AUTO OBJECT" to "AUTO OBJECT",
                             "LOCK" to "AF LOCK"
                         ),
                         { activity.v287FocusModeLabel() }
@@ -387,6 +388,25 @@ object DevelopUgandaV242QualityMatchPro {
                         listOf("OFF" to "OFF", "GENTLE 1.5×" to "GENTLE", "CLOSE 2×" to "CLOSE"),
                         { activity.subjectZoomMode() }
                     ) { value -> activity.setSubjectZoomMode(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Tracking Behavior",
+                    { TrackerControls.get(activity, TrackerControls.Setting.PRIORITY) },
+                    "Choose the first automatic subject, how long to hold it through an obstruction, and which camera controls follow it."
+                ) { box, refresh ->
+                    trackerChoices(box, "AUTO SUBJECT PRIORITY", TrackerControls.Setting.PRIORITY, refresh)
+                    trackerChoices(box, "LOST SUBJECT HOLD", TrackerControls.Setting.HOLD, refresh)
+                    trackerChoices(box, "TRACKED METERING", TrackerControls.Setting.METERING, refresh)
+                    trackerChoices(box, "ZOOM RESPONSE", TrackerControls.Setting.ZOOM_PACE, refresh)
+                    trackerChoices(box, "ZOOM WHEN SUBJECT IS LOST", TrackerControls.Setting.LOST_ZOOM, refresh)
+                },
+                v253ExpandableRow(
+                    "Tracking Effects",
+                    { TrackerControls.get(activity, TrackerControls.Setting.EFFECT) },
+                    "Preview controls for the tracking marker, POI labels, frame coverage and live detector count."
+                ) { box, refresh ->
+                    trackerChoices(box, "TRACK MARKER", TrackerControls.Setting.EFFECT, refresh)
+                    trackerChoices(box, "TRACKER READOUT", TrackerControls.Setting.READOUT, refresh)
                 },
                 v253ExpandableRow(
                     "Exposure Triangle",
@@ -2578,10 +2598,24 @@ object DevelopUgandaV242QualityMatchPro {
             }
         }
 
+        private fun trackerChoices(
+            box: LinearLayout,
+            label: String,
+            setting: TrackerControls.Setting,
+            refresh: () -> Unit,
+        ) {
+            box.addView(v253SubLabel(label))
+            v253ChoiceGrid(box, setting.choices.map { it to it }, { TrackerControls.get(activity, setting) }, exact = true) {
+                TrackerControls.set(activity, setting, it)
+                refresh()
+            }
+        }
+
         private fun v253ChoiceGrid(
             parent: LinearLayout,
             options: List<Pair<String, String>>,
             selected: () -> String,
+            exact: Boolean = false,
             onSelect: (String) -> Unit
         ) {
             val views = mutableListOf<Pair<TextView, String>>()
@@ -2605,7 +2639,7 @@ object DevelopUgandaV242QualityMatchPro {
                     val chip = pair.first
                     val value = pair.second
                     val option = options[i]
-                    val isActive = active == value || active.contains(option.first, ignoreCase = true)
+                    val isActive = active == value || (!exact && active.contains(option.first, ignoreCase = true))
                     chip.text = (if (isActive) "✓ " else "") + option.first
                     chip.setTextColor(if (isActive) DevelopUgandaFivemods8Theme.content else DevelopUgandaFivemods8Theme.accent)
                     chip.background = rounded(

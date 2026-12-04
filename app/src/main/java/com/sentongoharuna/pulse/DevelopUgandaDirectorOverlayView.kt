@@ -21,6 +21,35 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+internal object TrackerControls {
+    enum class Setting(val default: String, val choices: List<String>) {
+        PRIORITY("CENTER", listOf("CENTER", "LARGEST")),
+        HOLD("NORMAL", listOf("QUICK", "NORMAL", "LONG")),
+        EFFECT("CORNERS", listOf("CORNERS", "BOX", "DOT", "OFF")),
+        READOUT("FULL", listOf("FULL", "TARGET ONLY", "OFF")),
+        METERING("AF + AE + WB", listOf("AF", "AF + AE", "AF + AE + WB")),
+        ZOOM_PACE("NORMAL", listOf("SMOOTH", "NORMAL", "FAST")),
+        LOST_ZOOM("RETURN", listOf("RETURN", "HOLD ZOOM"))
+    }
+
+    private fun preferences(context: Context) =
+        context.duSharedPreferences("develop_uganda_tracker_controls", Context.MODE_PRIVATE)
+
+    fun get(context: Context, setting: Setting): String =
+        preferences(context).getString(setting.name, setting.default)
+            ?.takeIf { it in setting.choices } ?: setting.default
+
+    fun set(context: Context, setting: Setting, value: String) {
+        if (value in setting.choices) preferences(context).edit().putString(setting.name, value).apply()
+    }
+
+    fun holdMs(context: Context): Long = when (get(context, Setting.HOLD)) {
+        "QUICK" -> 450L
+        "LONG" -> 2200L
+        else -> 900L
+    }
+}
+
 /** A strictly physical, on-device face observation for Interview Cam. */
 data class DevelopUgandaFaceObservation(
     val observedAtMs: Long,
@@ -137,6 +166,8 @@ class DevelopUgandaDirectorOverlayView(
 
     @Volatile
     private var trackingMode = "OFF"
+
+    private fun isObjectTracking() = trackingMode == "TAP OBJECT" || trackingMode == "AUTO OBJECT"
 
     private var compactTrackId: Int? = null
     private var compactTrackSeenAt = 0L
@@ -465,13 +496,13 @@ class DevelopUgandaDirectorOverlayView(
                 val imageForClose =
                     scaled
 
-                if (compactSubjectGuide && trackingMode == "TAP OBJECT") {
+                if (compactSubjectGuide && isObjectTracking()) {
                     objectDetector.value.process(image)
                         .addOnSuccessListener { objects ->
-                            if (trackingMode == "TAP OBJECT") updateCompactObjects(objects)
+                            if (isObjectTracking()) updateCompactObjects(objects)
                         }
                         .addOnFailureListener {
-                            if (trackingMode == "TAP OBJECT") {
+                            if (isObjectTracking()) {
                                 objectAnalysisFailed = true
                                 compactFrameAt = 0L
                                 clearDetectionBoxes()
@@ -499,7 +530,7 @@ class DevelopUgandaDirectorOverlayView(
                                         it.boundingBox.height()
                                 }
 
-                        if (compactSubjectGuide && trackingMode == "TAP OBJECT") return@addOnSuccessListener
+                        if (compactSubjectGuide && isObjectTracking()) return@addOnSuccessListener
                         val compactTracking = compactSubjectGuide && trackingMode != "OFF"
                         val selected =
                             if (compactTracking) selectCompactSubject(sorted)
@@ -655,11 +686,15 @@ class DevelopUgandaDirectorOverlayView(
         val heldId = compactTrackId
         val x = trackingAnchorX
         val y = trackingAnchorY
+        val held = heldId?.let { id -> objects.firstOrNull { it.trackingId == id } }
+        val candidates = objects.filter { it.trackingId != null }
         val selected = when {
-            heldId != null -> objects.firstOrNull { it.trackingId == heldId }
-            x != null && y != null -> objects.asSequence()
-                .filter { it.trackingId != null && it.boundingBox.contains((x * inputWidth).toInt(), (y * inputHeight).toInt()) }
+            held != null -> held
+            heldId != null && (trackingMode == "TAP OBJECT" || now - compactTrackSeenAt < TrackerControls.holdMs(context)) -> null
+            x != null && y != null && heldId == null -> candidates
+                .filter { it.boundingBox.contains((x * inputWidth).toInt(), (y * inputHeight).toInt()) }
                 .minByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+            trackingMode == "AUTO OBJECT" -> chooseCandidate(candidates) { it.boundingBox }
             else -> null
         }
         val id = selected?.trackingId
@@ -668,6 +703,7 @@ class DevelopUgandaDirectorOverlayView(
             onCompactSubjectLost?.invoke()
         } else {
             compactTrackId = id
+            compactTrackSeenAt = now
             if (id !in compactPoiLabels && compactPoiLabels.size >= 64) {
                 compactPoiLabels.remove(compactPoiLabels.keys.first())
             }
@@ -706,7 +742,7 @@ class DevelopUgandaDirectorOverlayView(
                 compactTrackSeenAt = now
                 return face
             }
-            if (touch || now - compactTrackSeenAt < 900L) return null
+            if (touch || now - compactTrackSeenAt < TrackerControls.holdMs(context)) return null
         }
 
         val subject = if (touch) {
@@ -719,11 +755,24 @@ class DevelopUgandaDirectorOverlayView(
                     y * inputHeight >= box.top && y * inputHeight <= box.bottom
             }
         } else {
-            orderedFaces.firstOrNull()
+            chooseCandidate(orderedFaces) { it.boundingBox }
         }
         compactTrackId = subject?.trackingId
         if (subject != null) compactTrackSeenAt = now
         return subject
+    }
+
+    private fun <T> chooseCandidate(candidates: List<T>, bounds: (T) -> android.graphics.Rect): T? {
+        return if (TrackerControls.get(context, TrackerControls.Setting.PRIORITY) == "CENTER") {
+            candidates.minByOrNull {
+                val box = bounds(it)
+                val dx = box.exactCenterX() / inputWidth - 0.5f
+                val dy = box.exactCenterY() / inputHeight - 0.5f
+                dx * dx + dy * dy
+            }
+        } else {
+            candidates.maxByOrNull { bounds(it).let { box -> box.width() * box.height() } }
+        }
     }
 
     private fun clearDetectionBoxes() {
@@ -1054,22 +1103,25 @@ class DevelopUgandaDirectorOverlayView(
         val subject = synchronized(detectionLock) {
             detectionBoxes.firstOrNull { it.primary }
         }
-        val noun = if (trackingMode == "TAP OBJECT") "OBJECTS" else "FACES"
+        val readout = TrackerControls.get(context, TrackerControls.Setting.READOUT)
+        val noun = if (isObjectTracking()) "OBJECTS" else "FACES"
         val count = if (compactFrameAt > 0L && now - compactFrameAt < 1550L) {
             "$noun IN FRAME • $compactFaceCount"
         } else {
             "$noun IN FRAME • —"
         }
         detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
-        canvas.drawText(
+        if (readout == "FULL") canvas.drawText(
             count,
             ((width - detectionTextPaint.measureText(count)) / 2f).coerceAtLeast(0f),
             height * 0.17f,
             detectionTextPaint,
         )
         if (subject == null) {
+            if (readout == "OFF") return
             val hint = when {
-                trackingMode == "TAP OBJECT" && objectAnalysisFailed -> "OBJECT DETECTOR NOT READY"
+                isObjectTracking() && objectAnalysisFailed -> "OBJECT DETECTOR NOT READY"
+                trackingMode == "AUTO OBJECT" -> "LOOKING FOR OBJECT"
                 trackingMode == "TAP OBJECT" && compactTrackId == null -> "TAP AN OBJECT"
                 trackingMode == "TAP OBJECT" -> "OBJECT LOST • TAP TO SELECT"
                 trackingMode != "TAP FACE" -> "LOOKING FOR FACE"
@@ -1102,11 +1154,19 @@ class DevelopUgandaDirectorOverlayView(
             left, bottom, left + corner, bottom, left, bottom, left, bottom - corner,
             right, bottom, right - corner, bottom, right, bottom, right, bottom - corner,
         )
-        canvas.drawLines(brackets, detectionPaint)
+        val effect = TrackerControls.get(context, TrackerControls.Setting.EFFECT)
+        when (effect) {
+            "CORNERS" -> canvas.drawLines(brackets, detectionPaint)
+            "BOX" -> canvas.drawRoundRect(left, top, right, bottom, 4f * density, 4f * density, detectionPaint)
+            "DOT" -> canvas.drawCircle((left + right) / 2f, (top + bottom) / 2f, 5f * density, detectionPaint)
+        }
         detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
-        val label = compactTrackId?.let(compactPoiLabels::get)?.let { "POI $it" } ?: "SUBJECT TRACK"
+        val poi = compactTrackId?.let(compactPoiLabels::get)?.let { "POI $it" } ?: "SUBJECT TRACK"
+        val label = if (readout == "FULL") {
+            "$poi • ${(subject.measuredAreaRatio * 100).roundToInt()}% FRAME"
+        } else poi
         val labelLeft = left.coerceAtMost((width - detectionTextPaint.measureText(label)).coerceAtLeast(0f))
-        canvas.drawText(
+        if (readout != "OFF") canvas.drawText(
             label, labelLeft,
             (top - 4f * density).coerceAtLeast(detectionTextPaint.textSize),
             detectionTextPaint,
