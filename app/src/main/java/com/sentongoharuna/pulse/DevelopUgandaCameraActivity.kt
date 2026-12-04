@@ -17267,7 +17267,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             directorOverlayView.setTrackingAnchor(nx, ny)
             directorOverlayView.setTrackingMode("TAP FACE")
         }
-        toast("TRACK TARGET ARMED • LOOKING FOR NEAREST FACE")
+        if (currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
+            toast("TRACK TARGET ARMED • LOOKING FOR NEAREST FACE")
+        }
     }
 
     private fun v255ApplyTrackedFaceMetering(

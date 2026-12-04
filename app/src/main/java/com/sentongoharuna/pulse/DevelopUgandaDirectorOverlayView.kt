@@ -135,6 +135,9 @@ class DevelopUgandaDirectorOverlayView(
     @Volatile
     private var trackingMode = "OFF"
 
+    private var compactTrackId: Int? = null
+    private var compactTrackSeenAt = 0L
+
     @Volatile
     private var trackingAnchorX: Float? = null
 
@@ -263,9 +266,16 @@ class DevelopUgandaDirectorOverlayView(
 
 
     fun setTrackingMode(value: String) {
-        trackingMode = value.trim().uppercase()
+        val next = value.trim().uppercase()
+        if (compactSubjectGuide && trackingMode != next) {
+            compactTrackId = null
+            compactTrackSeenAt = 0L
+            trackingAnchorX = null
+            trackingAnchorY = null
+            clearDetectionBoxes()
+        }
+        trackingMode = next
         if (trackingMode == "OFF") {
-            if (compactSubjectGuide) clearDetectionBoxes()
             trackingAnchorX = null
             trackingAnchorY = null
         }
@@ -273,6 +283,11 @@ class DevelopUgandaDirectorOverlayView(
     }
 
     fun setTrackingAnchor(normalizedX: Float, normalizedY: Float) {
+        if (compactSubjectGuide) {
+            compactTrackId = null
+            compactTrackSeenAt = 0L
+            clearDetectionBoxes()
+        }
         trackingAnchorX = normalizedX.coerceIn(0f, 1f)
         trackingAnchorY = normalizedY.coerceIn(0f, 1f)
         postInvalidateOnAnimation()
@@ -438,8 +453,10 @@ class DevelopUgandaDirectorOverlayView(
                                         it.boundingBox.height()
                                 }
 
+                        val compactTracking = compactSubjectGuide && trackingMode != "OFF"
                         val selected =
-                            when (trackingMode) {
+                            if (compactTracking) selectCompactSubject(sorted)
+                            else when (trackingMode) {
                                 "TAP FACE" -> {
                                     val ax = trackingAnchorX
                                     val ay = trackingAnchorY
@@ -465,7 +482,9 @@ class DevelopUgandaDirectorOverlayView(
                             }
 
                         faces =
-                            if (trackingMode != "OFF" && selected != null) {
+                            if (compactTracking) {
+                                listOfNotNull(selected)
+                            } else if (trackingMode != "OFF" && selected != null) {
                                 listOf(selected) + sorted.filterNot { it === selected }
                             } else {
                                 sorted
@@ -498,7 +517,7 @@ class DevelopUgandaDirectorOverlayView(
                                 (box.width().toFloat() * box.height().toFloat()) /
                                     (inputWidth.toFloat() * inputHeight.toFloat())
 
-                            if (trackingMode == "TAP FACE") {
+                            if (trackingMode == "TAP FACE" && !compactTracking) {
                                 trackingAnchorX = centerX.coerceIn(0f, 1f)
                                 trackingAnchorY = centerY.coerceIn(0f, 1f)
                             }
@@ -564,6 +583,34 @@ class DevelopUgandaDirectorOverlayView(
                 )
             }
         }
+    }
+
+    private fun selectCompactSubject(orderedFaces: List<Face>): Face? {
+        val now = SystemClock.uptimeMillis()
+        val touch = trackingMode == "TAP FACE"
+        compactTrackId?.let { id ->
+            orderedFaces.firstOrNull { it.trackingId == id }?.let { face ->
+                compactTrackSeenAt = now
+                return face
+            }
+            if (touch || now - compactTrackSeenAt < 900L) return null
+        }
+
+        val subject = if (touch) {
+            val x = trackingAnchorX ?: return null
+            val y = trackingAnchorY ?: return null
+            orderedFaces.firstOrNull {
+                val box = it.boundingBox
+                it.trackingId != null &&
+                    x * inputWidth >= box.left && x * inputWidth <= box.right &&
+                    y * inputHeight >= box.top && y * inputHeight <= box.bottom
+            }
+        } else {
+            orderedFaces.firstOrNull()
+        }
+        compactTrackId = subject?.trackingId
+        if (subject != null) compactTrackSeenAt = now
+        return subject
     }
 
     private fun clearDetectionBoxes() {
@@ -892,7 +939,22 @@ class DevelopUgandaDirectorOverlayView(
         val now = SystemClock.uptimeMillis()
         val subject = synchronized(detectionLock) {
             detectionBoxes.firstOrNull { it.primary }
-        } ?: return
+        }
+        if (subject == null) {
+            val hint = when {
+                trackingMode != "TAP FACE" -> "LOOKING FOR FACE"
+                compactTrackId == null -> "TAP A FACE"
+                else -> "SUBJECT LOST • TAP TO SELECT"
+            }
+            detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
+            canvas.drawText(
+                hint,
+                ((width - detectionTextPaint.measureText(hint)) / 2f).coerceAtLeast(0f),
+                height * 0.22f,
+                detectionTextPaint,
+            )
+            return
+        }
         val motion = DevelopUgandaMotionPreferences.level(context) != DevelopUgandaMotionLevel.OFF
         val normalized = if (motion) interpolatedRect(subject, now) else subject.to
         val left = (normalized.left * width).coerceIn(0f, width)
@@ -912,7 +974,7 @@ class DevelopUgandaDirectorOverlayView(
         )
         canvas.drawLines(brackets, detectionPaint)
         detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
-        val label = "SUBJECT TRACK"
+        val label = if (trackingMode == "TAP FACE") "TOUCH TRACK" else "FACE TRACK"
         val labelLeft = left.coerceAtMost((width - detectionTextPaint.measureText(label)).coerceAtLeast(0f))
         canvas.drawText(
             label, labelLeft,
