@@ -3098,7 +3098,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     ),
                 )
 
+                if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
+                    setCompactSubjectLostListener { updateSubjectZoom(null, null, null) }
+                }
                 setPrimaryFaceListener { x, y, area ->
+                    if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
+                        updateSubjectZoom(x, y, area)
+                    }
                     v277PrimaryFaceX = x
                     v277PrimaryFaceY = y
                     v277PrimaryFaceArea = area
@@ -11257,6 +11263,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
         cameraPreviewStreaming = false
+        subjectZoomBaseline = null
+        subjectZoomLastSeen = 0L
         coreFocusGeneration += 1L
 
         applyThermalSafeProfileIfNeeded()
@@ -17226,7 +17234,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         v255SubjectTracking = mode
         v255Prefs().edit().putString("subject_tracking", mode).apply()
-        if (mode == "OFF") v255LastTrackMeterMs = 0L
+        if (mode == "OFF") {
+            v255LastTrackMeterMs = 0L
+            resetSubjectZoom()
+        }
         v255SyncMonitorViews()
         val message = if (mode == "TAP FACE") {
             "TAP FACE TRACKING ON • TAP A FACE TO ARM AF/AE/AWB FOLLOW"
@@ -17270,6 +17281,59 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
             toast("TRACK TARGET ARMED • LOOKING FOR NEAREST FACE")
         }
+    }
+
+    private var subjectZoomBaseline: Float? = null
+    private var subjectZoomLastSeen = 0L
+    private var subjectZoomLastChange = 0L
+
+    internal fun subjectZoomMode(): String = v254Text("subject_zoom", "OFF")
+
+    internal fun setSubjectZoomMode(mode: String) {
+        if (mode !in setOf("OFF", "GENTLE", "CLOSE")) return
+        v254PutText("subject_zoom", mode)
+        if (mode == "OFF") resetSubjectZoom()
+    }
+
+    private fun resetSubjectZoom() {
+        val original = subjectZoomBaseline
+        subjectZoomBaseline = null
+        subjectZoomLastSeen = 0L
+        val cam = camera ?: return
+        val state = cam.cameraInfo.zoomState.value ?: return
+        if (original != null) {
+            cam.cameraControl.setZoomRatio(original.coerceIn(state.minZoomRatio, state.maxZoomRatio))
+        }
+    }
+
+    private fun updateSubjectZoom(x: Float?, y: Float?, area: Float?) {
+        val mode = subjectZoomMode()
+        if (mode == "OFF" || !cameraPreviewStreaming || cleanModeEnabled || operatorLocked ||
+            focusLockActive || v255SubjectTracking == "OFF"
+        ) return
+        val now = SystemClock.elapsedRealtime()
+        if (x == null || y == null || area == null) {
+            if (subjectZoomBaseline != null && now - subjectZoomLastSeen >= 1400L) resetSubjectZoom()
+            return
+        }
+        subjectZoomLastSeen = now
+        if (now - subjectZoomLastChange < 650L) return
+        val cam = camera ?: return
+        val state = cam.cameraInfo.zoomState.value ?: return
+        val baseline = subjectZoomBaseline ?: state.zoomRatio
+        val current = state.zoomRatio
+        val cap = baseline * if (mode == "CLOSE") 2f else 1.5f
+        val centered = x in 0.34f..0.66f && y in 0.32f..0.68f
+        val target = when {
+            !centered -> maxOf(baseline, current / 1.10f)
+            area < 0.034f -> minOf(cap, current * 1.10f)
+            area > 0.067f -> maxOf(baseline, current / 1.10f)
+            else -> current
+        }.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+        if (kotlin.math.abs(target - current) < 0.025f) return
+        subjectZoomBaseline = baseline
+        subjectZoomLastChange = now
+        cam.cameraControl.setZoomRatio(target)
     }
 
     private fun v255ApplyTrackedFaceMetering(

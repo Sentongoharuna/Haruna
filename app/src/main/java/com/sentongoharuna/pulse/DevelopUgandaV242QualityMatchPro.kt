@@ -377,6 +377,17 @@ object DevelopUgandaV242QualityMatchPro {
                     }
                 },
                 v253ExpandableRow(
+                    "Auto Subject Zoom",
+                    { activity.subjectZoomMode() },
+                    "Main Camera • Select Face or Touch tracking first. A centered face can trigger gentle zoom. Camera zoom also affects recorded footage."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf("OFF" to "OFF", "GENTLE 1.5×" to "GENTLE", "CLOSE 2×" to "CLOSE"),
+                        { activity.subjectZoomMode() }
+                    ) { value -> activity.setSubjectZoomMode(value); refresh() }
+                },
+                v253ExpandableRow(
                     "Exposure Triangle",
                     { "${activity.v254ShutterLabel()} • ${activity.v254IsoLabel()} • WB ${activity.v254WhiteBalanceLabel()}" },
                     "Real Camera2 shutter angle, sensor ISO and white balance where the active phone exposes them. Unsupported manual sensor requests return to AUTO."

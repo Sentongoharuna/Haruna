@@ -137,6 +137,15 @@ class DevelopUgandaDirectorOverlayView(
 
     private var compactTrackId: Int? = null
     private var compactTrackSeenAt = 0L
+    private var compactFaceCount = 0
+    private var compactPoiNumber = 0
+    private val compactPoiLabels = linkedMapOf<Int, Int>()
+    private var compactFrameAt = 0L
+    private var onCompactSubjectLost: (() -> Unit)? = null
+
+    fun setCompactSubjectLostListener(listener: () -> Unit) {
+        onCompactSubjectLost = listener
+    }
 
     @Volatile
     private var trackingAnchorX: Float? = null
@@ -270,6 +279,10 @@ class DevelopUgandaDirectorOverlayView(
         if (compactSubjectGuide && trackingMode != next) {
             compactTrackId = null
             compactTrackSeenAt = 0L
+            compactFaceCount = 0
+            compactPoiNumber = 0
+            compactPoiLabels.clear()
+            compactFrameAt = 0L
             trackingAnchorX = null
             trackingAnchorY = null
             clearDetectionBoxes()
@@ -490,6 +503,21 @@ class DevelopUgandaDirectorOverlayView(
                                 sorted
                             }
 
+                        if (compactTracking) {
+                            compactFaceCount = sorted.size
+                            val frameAt = SystemClock.uptimeMillis()
+                            compactFrameAt = frameAt
+                            postDelayed({
+                                if (compactFrameAt == frameAt) postInvalidateOnAnimation()
+                            }, 1600L)
+                            selected?.trackingId?.let { id ->
+                                if (id !in compactPoiLabels && compactPoiLabels.size >= 64) {
+                                    compactPoiLabels.remove(compactPoiLabels.keys.first())
+                                }
+                                compactPoiLabels.getOrPut(id) { ++compactPoiNumber }
+                            }
+                            if (selected == null) onCompactSubjectLost?.invoke()
+                        }
                         updateDetectionBoxes(faces)
 
                         val primary = faces.firstOrNull()
@@ -657,6 +685,7 @@ class DevelopUgandaDirectorOverlayView(
         postDelayed(
             {
                 if (lastDetectionAtMs == now) {
+                    if (compactSubjectGuide) compactFaceCount = 0
                     clearDetectionBoxes()
                     postInvalidateOnAnimation()
                 }
@@ -940,6 +969,18 @@ class DevelopUgandaDirectorOverlayView(
         val subject = synchronized(detectionLock) {
             detectionBoxes.firstOrNull { it.primary }
         }
+        val count = if (compactFrameAt > 0L && now - compactFrameAt < 1550L) {
+            "FACES IN FRAME • $compactFaceCount"
+        } else {
+            "FACES IN FRAME • —"
+        }
+        detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
+        canvas.drawText(
+            count,
+            ((width - detectionTextPaint.measureText(count)) / 2f).coerceAtLeast(0f),
+            height * 0.17f,
+            detectionTextPaint,
+        )
         if (subject == null) {
             val hint = when {
                 trackingMode != "TAP FACE" -> "LOOKING FOR FACE"
@@ -974,7 +1015,7 @@ class DevelopUgandaDirectorOverlayView(
         )
         canvas.drawLines(brackets, detectionPaint)
         detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
-        val label = if (trackingMode == "TAP FACE") "TOUCH TRACK" else "FACE TRACK"
+        val label = compactTrackId?.let(compactPoiLabels::get)?.let { "POI $it" } ?: "SUBJECT TRACK"
         val labelLeft = left.coerceAtMost((width - detectionTextPaint.measureText(label)).coerceAtLeast(0f))
         canvas.drawText(
             label, labelLeft,
