@@ -186,6 +186,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var cameraUiReady = false
     private var cameraActivityResumed = false
     private var cameraPreviewStreaming = false
+        set(value) {
+            field = value
+            if (::recordButton.isInitialized) recordButton.waitingForPreview = !value
+        }
     private var cameraPreviewRecoveryAttempts = 0
     private var cameraRecoveryView: TextView? = null
     private var advancedCameraHudAttached = false
@@ -276,7 +280,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private lateinit var locationView: TextView
     private lateinit var weatherView: TextView
     private lateinit var systemView: TextView
-    private lateinit var recordButton: Button
+    private lateinit var recordButton: ProfessionalRecordButton
     private lateinit var lensButton: Button
     private lateinit var torchButton: Button
     private lateinit var zoomSeek: SeekBar
@@ -11017,7 +11021,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 PreviewView.StreamState.IDLE -> {
                     cameraPreviewStreaming = false
                     if (cameraUiReady && cameraActivityResumed) {
-                        showCameraRecoveryState("STARTING CAMERA", actionable = false)
+                        val message = if (recording != null) {
+                            "PREVIEW INTERRUPTED • RECORDING REMAINS PROTECTED"
+                        } else {
+                            "STARTING CAMERA"
+                        }
+                        showCameraRecoveryState(message, actionable = false)
                         scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
                     }
                 }
@@ -11228,6 +11237,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // Never tear down an active CameraX recording because a UI preference,
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
+        cameraPreviewStreaming = false
         coreFocusGeneration += 1L
 
         applyThermalSafeProfileIfNeeded()
@@ -11532,7 +11542,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             refreshHud()
+            if (!cameraPreviewStreaming) {
+                scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+            }
         } catch (e: Exception) {
+            releaseIdleCameraOwnership(clearProvider = false)
             if (
                 selectedCameraDeviceId !=
                     null
@@ -11549,9 +11563,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     "Camera ID $failedId cannot use this capture profile • returning to ${if (useFront) "front" else "back"} camera"
                 )
 
-                uiHandler.post {
-                    bindCamera()
-                }
+                uiHandler.post { bindCamera() }
             } else {
                 toast(
                     "Selected camera is unavailable"
@@ -14518,6 +14530,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun toggleRecording() {
+        if (recording == null && (!cameraActivityResumed || !cameraPreviewStreaming)) {
+            toast("Wait for the camera preview before capturing")
+            return
+        }
         if (captureModes[captureModeIndex] == "PHOTO") {
             takePhoto()
             return
@@ -20822,7 +20838,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun handleRecordControlTap() {
-        if (!::recordButton.isInitialized || !recordButton.isEnabled) {
+        if (!::recordButton.isInitialized) return
+        if (!recordButton.isEnabled) {
             recordButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             return
         }
@@ -20838,11 +20855,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         toggleRecording()
     }
 
-    private fun makeRecordButton(): Button {
+    private fun makeRecordButton(): ProfessionalRecordButton {
         return ProfessionalRecordButton(this).apply {
             tag = "gi4_professional_record_tally"
             text = "● RECORD"
-            contentDescription = "Start recording"
+            contentDescription = "Waiting for camera preview"
             isAllCaps = false
             minWidth = dp(64)
             minHeight = dp(64)
@@ -20892,6 +20909,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private class ProfessionalRecordButton(
         context: Context
     ) : Button(context) {
+        var waitingForPreview = true
+            set(value) {
+                if (field == value) return
+                field = value
+                invalidate()
+            }
+
         private val density = resources.displayMetrics.density
         private val scaledDensity = resources.displayMetrics.scaledDensity
         private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -20919,6 +20943,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val isSaving = state.contains("SAVING")
             val isRecording = state.contains("STOP")
             val isPhoto = state.contains("PHOTO")
+            val isWaiting = waitingForPreview && !isRecording && !isSaving
             val labelBand = 14f * density
             val cx = width / 2f
             val cy = (height - labelBand) / 2f
@@ -20929,42 +20954,36 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ring.color =
                 when {
                     isRecording -> DevelopUgandaFivemods8Theme.record
-                    isSaving -> DevelopUgandaFivemods8Theme.warning
+                    isSaving || isWaiting -> DevelopUgandaFivemods8Theme.warning
                     else -> DevelopUgandaFivemods8Theme.content
                 }
             ring.alpha = if (isEnabled) 255 else 120
             canvas.drawCircle(cx, cy, radius, ring)
 
-            centre.alpha = if (isEnabled) 255 else 120
-            when {
-                isRecording -> {
-                    centre.color = DevelopUgandaFivemods8Theme.record
-                    val half = radius * 0.48f
-                    canvas.drawRoundRect(
-                        RectF(cx - half, cy - half, cx + half, cy + half),
-                        3.5f * density,
-                        3.5f * density,
-                        centre
-                    )
-                }
-                isSaving -> {
-                    centre.color = DevelopUgandaFivemods8Theme.warning
-                    canvas.drawCircle(cx, cy, radius * 0.28f, centre)
-                }
-                isPhoto -> {
-                    centre.color = DevelopUgandaFivemods8Theme.content
-                    canvas.drawCircle(cx, cy, radius * 0.72f, centre)
-                }
-                else -> {
-                    centre.color = DevelopUgandaFivemods8Theme.record
-                    canvas.drawCircle(cx, cy, radius * 0.72f, centre)
-                }
+            centre.color = when {
+                isSaving || isWaiting -> DevelopUgandaFivemods8Theme.warning
+                isPhoto && !isRecording -> DevelopUgandaFivemods8Theme.content
+                else -> DevelopUgandaFivemods8Theme.record
+            }
+            centre.alpha = ring.alpha
+            if (isRecording) {
+                val half = radius * 0.48f
+                canvas.drawRoundRect(
+                    RectF(cx - half, cy - half, cx + half, cy + half),
+                    3.5f * density,
+                    3.5f * density,
+                    centre
+                )
+            } else {
+                val dotRadius = if (isSaving || isWaiting) radius * 0.28f else radius * 0.72f
+                canvas.drawCircle(cx, cy, dotRadius, centre)
             }
 
             val word =
                 when {
                     isRecording -> "STOP"
                     isSaving -> "SAVING"
+                    isWaiting -> "WAIT"
                     isPhoto -> "PHOTO"
                     else -> "REC"
                 }
@@ -20975,6 +20994,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 when {
                     isRecording -> "Stop recording"
                     isSaving -> "Finalising recording"
+                    isWaiting -> "Waiting for camera preview"
                     isPhoto -> "Take photo"
                     else -> "Start recording"
                 }

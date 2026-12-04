@@ -402,7 +402,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "CAMERA SETTINGS • V287.30",
+            "CAMERA SETTINGS • V287.40",
             "CAPTURE • OUTPUT • SOUND • CONTINUITY • MOTION"
         )
 
@@ -548,7 +548,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "WORKFLOW + SYSTEM SETTINGS • V287.30",
+            "WORKFLOW + SYSTEM SETTINGS • V287.40",
             "WORKFLOW • GUIDANCE • STORY • RECOVERY • ACCESSIBILITY"
         )
 
