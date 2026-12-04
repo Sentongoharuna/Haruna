@@ -11,8 +11,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 23
         targetSdk = 36
-        versionCode = 28790
-        versionName = "287.90-subject-zoom"
+        versionCode = 28800
+        versionName = "288.00-object-tracking"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -51,6 +51,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.4.0")
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.mlkit:object-detection:17.0.2")
     // RootEncoder owns the LIVE-only RTMPS encoder and muxer. CameraX remains
     // untouched for the other four modes and for their guarded capture path.
     implementation(files("libs/rootencoder-library-2.8.1.aar"))

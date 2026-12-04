@@ -359,6 +359,7 @@ object DevelopUgandaV242QualityMatchPro {
                             "CONT AF" to "CONTINUOUS",
                             "FACE" to "PRIMARY FACE",
                             "TOUCH" to "TAP FACE",
+                            "TAP OBJECT" to "TAP OBJECT",
                             "LOCK" to "AF LOCK"
                         ),
                         { activity.v287FocusModeLabel() }
@@ -379,7 +380,7 @@ object DevelopUgandaV242QualityMatchPro {
                 v253ExpandableRow(
                     "Auto Subject Zoom",
                     { activity.subjectZoomMode() },
-                    "Main Camera • Select Face or Touch tracking first. A centered face can trigger gentle zoom. Camera zoom also affects recorded footage."
+                    "Main Camera • Select Face, Touch or Tap Object first. A centered subject can trigger gradual zoom. Camera zoom also affects recorded footage."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,

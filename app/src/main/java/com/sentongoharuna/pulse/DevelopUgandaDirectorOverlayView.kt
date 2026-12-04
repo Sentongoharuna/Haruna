@@ -13,6 +13,9 @@ import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetector
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import com.google.mlkit.vision.objects.DetectedObject
+import com.google.mlkit.vision.objects.ObjectDetection
+import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
@@ -141,6 +144,15 @@ class DevelopUgandaDirectorOverlayView(
     private var compactPoiNumber = 0
     private val compactPoiLabels = linkedMapOf<Int, Int>()
     private var compactFrameAt = 0L
+    private var objectAnalysisFailed = false
+    private val objectDetector = lazy {
+        ObjectDetection.getClient(
+            ObjectDetectorOptions.Builder()
+                .setDetectorMode(ObjectDetectorOptions.STREAM_MODE)
+                .enableMultipleObjects()
+                .build(),
+        )
+    }
     private var onCompactSubjectLost: (() -> Unit)? = null
 
     fun setCompactSubjectLostListener(listener: () -> Unit) {
@@ -453,6 +465,27 @@ class DevelopUgandaDirectorOverlayView(
                 val imageForClose =
                     scaled
 
+                if (compactSubjectGuide && trackingMode == "TAP OBJECT") {
+                    objectDetector.value.process(image)
+                        .addOnSuccessListener { objects ->
+                            if (trackingMode == "TAP OBJECT") updateCompactObjects(objects)
+                        }
+                        .addOnFailureListener {
+                            if (trackingMode == "TAP OBJECT") {
+                                objectAnalysisFailed = true
+                                compactFrameAt = 0L
+                                clearDetectionBoxes()
+                                onCompactSubjectLost?.invoke()
+                                postInvalidateOnAnimation()
+                            }
+                        }
+                        .addOnCompleteListener {
+                            imageForClose.recycle()
+                            busy.set(false)
+                        }
+                    return@execute
+                }
+
                 faceDetector
                     .process(
                         image
@@ -466,6 +499,7 @@ class DevelopUgandaDirectorOverlayView(
                                         it.boundingBox.height()
                                 }
 
+                        if (compactSubjectGuide && trackingMode == "TAP OBJECT") return@addOnSuccessListener
                         val compactTracking = compactSubjectGuide && trackingMode != "OFF"
                         val selected =
                             if (compactTracking) selectCompactSubject(sorted)
@@ -611,6 +645,57 @@ class DevelopUgandaDirectorOverlayView(
                 )
             }
         }
+    }
+
+    private fun updateCompactObjects(objects: List<DetectedObject>) {
+        val now = SystemClock.uptimeMillis()
+        objectAnalysisFailed = false
+        compactFrameAt = now
+        compactFaceCount = objects.size
+        val heldId = compactTrackId
+        val x = trackingAnchorX
+        val y = trackingAnchorY
+        val selected = when {
+            heldId != null -> objects.firstOrNull { it.trackingId == heldId }
+            x != null && y != null -> objects.asSequence()
+                .filter { it.trackingId != null && it.boundingBox.contains((x * inputWidth).toInt(), (y * inputHeight).toInt()) }
+                .minByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+            else -> null
+        }
+        val id = selected?.trackingId
+        if (selected == null || id == null) {
+            clearDetectionBoxes()
+            onCompactSubjectLost?.invoke()
+        } else {
+            compactTrackId = id
+            if (id !in compactPoiLabels && compactPoiLabels.size >= 64) {
+                compactPoiLabels.remove(compactPoiLabels.keys.first())
+            }
+            compactPoiLabels.getOrPut(id) { ++compactPoiNumber }
+            val box = selected.boundingBox
+            val target = RectF(
+                box.left.toFloat() / inputWidth, box.top.toFloat() / inputHeight,
+                box.right.toFloat() / inputWidth, box.bottom.toFloat() / inputHeight,
+            )
+            val area = (target.width() * target.height()).coerceIn(0f, 1f)
+            synchronized(detectionLock) {
+                val previous = detectionBoxes.firstOrNull { it.id == id.toString() }
+                detectionBoxes = listOf(DetectionBoxMotion(
+                    id.toString(), previous?.let { interpolatedRect(it, now) } ?: RectF(target),
+                    target, now, true, area, "OBJECT TRACK",
+                ))
+                lastDetectionAtMs = now
+            }
+            primaryFaceListener?.invoke(target.centerX(), target.centerY(), area)
+        }
+        postInvalidateOnAnimation()
+        postDelayed({
+            if (compactFrameAt == now) {
+                clearDetectionBoxes()
+                onCompactSubjectLost?.invoke()
+                postInvalidateOnAnimation()
+            }
+        }, 1600L)
     }
 
     private fun selectCompactSubject(orderedFaces: List<Face>): Face? {
@@ -969,10 +1054,11 @@ class DevelopUgandaDirectorOverlayView(
         val subject = synchronized(detectionLock) {
             detectionBoxes.firstOrNull { it.primary }
         }
+        val noun = if (trackingMode == "TAP OBJECT") "OBJECTS" else "FACES"
         val count = if (compactFrameAt > 0L && now - compactFrameAt < 1550L) {
-            "FACES IN FRAME • $compactFaceCount"
+            "$noun IN FRAME • $compactFaceCount"
         } else {
-            "FACES IN FRAME • —"
+            "$noun IN FRAME • —"
         }
         detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
         canvas.drawText(
@@ -983,6 +1069,9 @@ class DevelopUgandaDirectorOverlayView(
         )
         if (subject == null) {
             val hint = when {
+                trackingMode == "TAP OBJECT" && objectAnalysisFailed -> "OBJECT DETECTOR NOT READY"
+                trackingMode == "TAP OBJECT" && compactTrackId == null -> "TAP AN OBJECT"
+                trackingMode == "TAP OBJECT" -> "OBJECT LOST • TAP TO SELECT"
                 trackingMode != "TAP FACE" -> "LOOKING FOR FACE"
                 compactTrackId == null -> "TAP A FACE"
                 else -> "SUBJECT LOST • TAP TO SELECT"
@@ -1325,6 +1414,7 @@ class DevelopUgandaDirectorOverlayView(
     override fun onDetachedFromWindow() {
         try {
             faceDetector.close()
+            if (objectDetector.isInitialized()) objectDetector.value.close()
         } catch (_: Exception) {
         }
 

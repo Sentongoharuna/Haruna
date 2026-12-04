@@ -590,6 +590,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (
                     (directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     !cleanModeEnabled &&
+                    cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
                     ::directorOverlayView.isInitialized &&
                     previewView.width > 0 &&
@@ -637,7 +638,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                 uiHandler.postDelayed(
                     this,
-                    if (v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) 620L else 1100L
+                    when {
+                        v255SubjectTracking == "TAP OBJECT" -> 340L
+                        v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
+                            DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
+                        else -> 1100L
+                    }
                 )
             }
         }
@@ -3105,6 +3111,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
                         updateSubjectZoom(x, y, area)
                     }
+                    if (v255SubjectTracking == "TAP OBJECT") {
+                        v255ApplyTrackedFaceMetering(x, y, area)
+                        return@setPrimaryFaceListener
+                    }
                     v277PrimaryFaceX = x
                     v277PrimaryFaceY = y
                     v277PrimaryFaceArea = area
@@ -4825,9 +4835,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 )
                             }
 
-                            if (v255SubjectTracking == "TAP FACE") {
-                                v255ArmTapTracking(event.x, event.y)
-                            }
+                            v255ArmTapTracking(event.x, event.y)
 
                             tapToFocus(
                                 event.x,
@@ -15742,6 +15750,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         focusLockActive -> "AF LOCK"
         v255SubjectTracking == "PRIMARY FACE" -> "FACE TRACK"
         v255SubjectTracking == "TAP FACE" -> "TOUCH TRACK"
+        v255SubjectTracking == "TAP OBJECT" -> "TAP OBJECT"
         else -> "CONTINUOUS"
     }
 
@@ -15751,6 +15760,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return when (mode) {
             "PRIMARY FACE", "FACE TRACK" -> v255SetSubjectTrackingMode("PRIMARY FACE")
             "TAP FACE", "TOUCH TRACK" -> v255SetSubjectTrackingMode("TAP FACE")
+            "TAP OBJECT" -> v255SetSubjectTrackingMode("TAP OBJECT")
             "AF LOCK" -> {
                 v255SetSubjectTrackingMode("OFF")
                 if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) {
@@ -16936,6 +16946,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             v257BitrateModeState = json.optString("bitrate", v257BitrateModeState)
             v256TimecodeModeState = json.optString("timecode", v256TimecodeModeState)
             v255SubjectTracking = json.optString("tracking", v255SubjectTracking)
+            if (v255SubjectTracking == "TAP OBJECT" && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
+                v255SubjectTracking = "OFF"
+            }
             v257Prefs().edit().putString("bitrate_mode", v257BitrateModeState).apply()
             v256Prefs().edit().putString("timecode_mode", v256TimecodeModeState).apply()
             v255Prefs().edit().putString("subject_tracking", v255SubjectTracking).apply()
@@ -17171,6 +17184,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun loadV255ProMonitorPreferences() {
         val p = v255Prefs()
         v255SubjectTracking = p.getString("subject_tracking", "OFF") ?: "OFF"
+        if (v255SubjectTracking == "TAP OBJECT" && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
+            v255SubjectTracking = "OFF"
+        }
         v255TrackingResponseState = p.getString("tracking_response", "NORMAL") ?: "NORMAL"
         v255WaveformOn = p.getBoolean("waveform", false)
         v255FalseColorOn = p.getBoolean("false_color", false)
@@ -17225,6 +17241,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val mode = when (value.trim().uppercase(Locale.US)) {
             "PRIMARY FACE" -> "PRIMARY FACE"
             "TAP FACE" -> "TAP FACE"
+            "TAP OBJECT" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) "TAP OBJECT" else "OFF"
             else -> "OFF"
         }
         if (mode != "OFF" && v255FocusPullOn) {
@@ -17270,13 +17287,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
     private fun v255ArmTapTracking(x: Float, y: Float) {
-        if (v255SubjectTracking != "TAP FACE" || !::previewView.isInitialized) return
+        if ((v255SubjectTracking != "TAP FACE" && v255SubjectTracking != "TAP OBJECT") ||
+            !::previewView.isInitialized
+        ) return
         if (previewView.width <= 0 || previewView.height <= 0) return
         val nx = (x / previewView.width.toFloat()).coerceIn(0f, 1f)
         val ny = (y / previewView.height.toFloat()).coerceIn(0f, 1f)
         if (::directorOverlayView.isInitialized) {
             directorOverlayView.setTrackingAnchor(nx, ny)
-            directorOverlayView.setTrackingMode("TAP FACE")
+            directorOverlayView.setTrackingMode(v255SubjectTracking)
         }
         if (currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
             toast("TRACK TARGET ARMED • LOOKING FOR NEAREST FACE")
@@ -17326,8 +17345,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val centered = x in 0.34f..0.66f && y in 0.32f..0.68f
         val target = when {
             !centered -> maxOf(baseline, current / 1.10f)
-            area < 0.034f -> minOf(cap, current * 1.10f)
-            area > 0.067f -> maxOf(baseline, current / 1.10f)
+            area < (if (v255SubjectTracking == "TAP OBJECT") 0.085f else 0.034f) -> minOf(cap, current * 1.10f)
+            area > (if (v255SubjectTracking == "TAP OBJECT") 0.18f else 0.067f) -> maxOf(baseline, current / 1.10f)
             else -> current
         }.coerceIn(state.minZoomRatio, state.maxZoomRatio)
         if (kotlin.math.abs(target - current) < 0.025f) return
