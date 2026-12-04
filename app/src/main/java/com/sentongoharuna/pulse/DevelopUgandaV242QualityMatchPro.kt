@@ -382,15 +382,32 @@ object DevelopUgandaV242QualityMatchPro {
                     box.addView(v253SubLabel("SHUTTER ANGLE"))
                     v253ChoiceGrid(
                         box,
-                        listOf("AUTO" to "AUTO", "360°" to "360", "180°" to "180", "90°" to "90", "45°" to "45"),
+                        listOf(
+                            "AUTO" to "AUTO", "360°" to "360", "270°" to "270",
+                            "180°" to "180", "144°" to "144", "90°" to "90", "45°" to "45"
+                        ),
                         { activity.v254ShutterLabel() }
                     ) { value -> activity.v254SetShutter(value); refresh() }
                     box.addView(v253SubLabel("ISO / SENSOR GAIN"))
-                    v253ChoiceGrid(
-                        box,
-                        listOf("AUTO" to "AUTO", "100" to "100", "200" to "200", "400" to "400", "800" to "800", "1600" to "1600"),
-                        { activity.v254IsoLabel() }
-                    ) { value -> activity.v254SetIso(value); refresh() }
+                    val isoButton = v253MiniAction("SELECT ISO • ${activity.v254IsoLabel()}") {}
+                    isoButton.setOnClickListener {
+                        val values = listOf("AUTO") + activity.supportedManualIsoChoices().map { "ISO $it" }
+                        val dialog = android.app.AlertDialog.Builder(activity)
+                            .setTitle("ISO • ACTIVE LENS")
+                            .setSingleChoiceItems(values.toTypedArray(), values.indexOf(activity.v254IsoLabel())) { picker, index ->
+                                val result = activity.v254SetIso(values[index])
+                                isoButton.text = "SELECT ISO • ${activity.v254IsoLabel()}"
+                                refresh()
+                                if (result.startsWith("STOP RECORDING") || result == "CAMERA NOT READY") {
+                                    Toast.makeText(activity, result, Toast.LENGTH_SHORT).show()
+                                }
+                                picker.dismiss()
+                            }
+                            .setNegativeButton("CANCEL", null)
+                            .create()
+                        DevelopUgandaDialogStyler.show(dialog)
+                    }
+                    box.addView(isoButton, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
                     box.addView(v253SubLabel("WHITE BALANCE"))
                     v253ChoiceGrid(
                         box,
@@ -421,6 +438,41 @@ object DevelopUgandaV242QualityMatchPro {
                         ),
                         { activity.v253QualityLabel() }
                     ) { value -> activity.v253SetQuality(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Encoder Bitrate",
+                    { "${activity.v257BitrateMode()} • ${activity.v257BitrateTargetMbps()} Mbps target" },
+                    "SAFE reduces the requested bitrate and file size. STANDARD follows the profile. HIGH and MAX request more bits for detail and motion."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf("SAFE" to "SAFE", "STANDARD" to "STANDARD", "HIGH" to "HIGH", "MAX" to "MAX"),
+                        { activity.v257BitrateMode() }
+                    ) { value -> activity.v257SetBitrateMode(value); refresh() }
+                },
+                v253ExpandableRow(
+                    "Audio Monitoring",
+                    { if (activity.v254AudioMeterEnabled()) "METER ON" else "METER OFF" },
+                    "Show the mic meter, flag clipping and choose a warning target. These controls monitor the signal; microphone gain follows the device."
+                ) { box, refresh ->
+                    box.addView(v253ToggleRow(
+                        "Live Meter", "Show microphone level while shooting.",
+                        { activity.v254AudioMeterEnabled() }
+                    ) { activity.v254ToggleAudioMeter(); refresh() })
+                    box.addView(v253ToggleRow(
+                        "Clip Warning", "Show a warning when the microphone signal approaches clipping.",
+                        { activity.v254AudioClipWarningEnabled() }
+                    ) { activity.v254ToggleAudioClipWarning() })
+                    box.addView(v253ToggleRow(
+                        "Headroom Warning", "Warn when the approximate signal exceeds the chosen target.",
+                        { activity.v255AudioHeadroomEnabled() }
+                    ) { activity.v255ToggleAudioHeadroom() })
+                    box.addView(v253SubLabel("HEADROOM TARGET"))
+                    v253ChoiceGrid(
+                        box,
+                        listOf("−15 dBFS" to "-15", "−12 dBFS" to "-12", "−9 dBFS" to "-9", "−6 dBFS" to "-6"),
+                        { activity.v255AudioHeadroomTargetDb().toString() }
+                    ) { value -> activity.v255SetAudioHeadroomTarget(value); refresh() }
                 },
                 v253ExpandableRow(
                     "Picture Look",

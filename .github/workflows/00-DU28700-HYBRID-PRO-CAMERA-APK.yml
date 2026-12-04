@@ -1,4 +1,4 @@
-name: 00 - DU 287.40 PREVIEW READINESS APK
+name: 00 - DU 287.50 SHOOTING OPTIONS APK
 # Builds ordinary committed source directly; no generated overlay or archive.
 
 on:
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: du28740-preview-readiness-${{ github.ref }}
+  group: du28750-shooting-options-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 28740' app/build.gradle.kts
-          grep -F 'versionName = "287.40-preview-readiness"' app/build.gradle.kts
+          grep -F 'versionCode = 28750' app/build.gradle.kts
+          grep -F 'versionName = "287.50-shooting-options"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -68,7 +68,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28740-PREVIEW-READINESS-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28750-SHOOTING-OPTIONS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28740-PREVIEW-READINESS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28750-SHOOTING-OPTIONS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -104,7 +104,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28740-PREVIEW-READINESS-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28750-SHOOTING-OPTIONS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

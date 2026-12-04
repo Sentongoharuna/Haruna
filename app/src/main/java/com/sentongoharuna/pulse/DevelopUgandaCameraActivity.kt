@@ -17780,6 +17780,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return v244ApplyCamera2Controls()
     }
 
+    internal fun supportedManualIsoChoices(): List<Int> =
+        if (v244ManualSensorSupported()) v244SupportedIsoValues() else emptyList()
+
     internal fun v254IsoLabel(): String =
         if (v244Iso > 0) "ISO $v244Iso" else "AUTO"
 
