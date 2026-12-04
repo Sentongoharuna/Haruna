@@ -351,7 +351,7 @@ object DevelopUgandaV242QualityMatchPro {
                 v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
-                    "Continuous video AF, human-face tracking, touch tracking or a measured centre AF/meter lock. Tracking response changes the real CameraX metering refresh interval; it does not claim control of a lens motor speed the phone does not expose."
+                    "Choose continuous AF, Face, Touch or AF Lock. Face and Touch show moving subject brackets on Main Camera. Tracking Response changes how often focus and metering update."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,

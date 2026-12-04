@@ -41,7 +41,8 @@ data class DevelopUgandaFaceObservation(
  */
 class DevelopUgandaDirectorOverlayView(
     context: Context,
-    private val interviewObservationsEnabled: Boolean = false
+    private val interviewObservationsEnabled: Boolean = false,
+    private val compactSubjectGuide: Boolean = false,
 ) : View(context) {
 
     private val worker =
@@ -67,8 +68,8 @@ class DevelopUgandaDirectorOverlayView(
                         setClassificationMode(
                             FaceDetectorOptions.CLASSIFICATION_MODE_ALL
                         )
-                        enableTracking()
                     }
+                    if (interviewObservationsEnabled || compactSubjectGuide) enableTracking()
                 }
                 .build()
         )
@@ -264,6 +265,7 @@ class DevelopUgandaDirectorOverlayView(
     fun setTrackingMode(value: String) {
         trackingMode = value.trim().uppercase()
         if (trackingMode == "OFF") {
+            if (compactSubjectGuide) clearDetectionBoxes()
             trackingAnchorX = null
             trackingAnchorY = null
         }
@@ -572,7 +574,10 @@ class DevelopUgandaDirectorOverlayView(
     }
 
     private fun updateDetectionBoxes(orderedFaces: List<Face>) {
-        if (!detectionBoxesEnabled || inputWidth <= 0 || inputHeight <= 0 || orderedFaces.isEmpty()) {
+        val guideActive = compactSubjectGuide && trackingMode != "OFF"
+        if ((!detectionBoxesEnabled && !guideActive) ||
+            inputWidth <= 0 || inputHeight <= 0 || orderedFaces.isEmpty()
+        ) {
             clearDetectionBoxes()
             return
         }
@@ -883,6 +888,42 @@ class DevelopUgandaDirectorOverlayView(
         }
     }
 
+    private fun drawCompactSubjectGuide(canvas: Canvas, width: Float, height: Float) {
+        val now = SystemClock.uptimeMillis()
+        val subject = synchronized(detectionLock) {
+            detectionBoxes.firstOrNull { it.primary }
+        } ?: return
+        val motion = DevelopUgandaMotionPreferences.level(context) != DevelopUgandaMotionLevel.OFF
+        val normalized = if (motion) interpolatedRect(subject, now) else subject.to
+        val left = (normalized.left * width).coerceIn(0f, width)
+        val right = (normalized.right * width).coerceIn(0f, width)
+        val top = (normalized.top * height).coerceIn(0f, height)
+        val bottom = (normalized.bottom * height).coerceIn(0f, height)
+        val density = resources.displayMetrics.density
+        val corner = minOf((right - left) / 3f, (bottom - top) / 3f, 16f * density)
+        if (corner <= 0f) return
+
+        detectionPaint.color = DevelopUgandaFivemods8Theme.accent
+        val brackets = floatArrayOf(
+            left, top, left + corner, top, left, top, left, top + corner,
+            right, top, right - corner, top, right, top, right, top + corner,
+            left, bottom, left + corner, bottom, left, bottom, left, bottom - corner,
+            right, bottom, right - corner, bottom, right, bottom, right, bottom - corner,
+        )
+        canvas.drawLines(brackets, detectionPaint)
+        detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
+        val label = "SUBJECT TRACK"
+        val labelLeft = left.coerceAtMost((width - detectionTextPaint.measureText(label)).coerceAtLeast(0f))
+        canvas.drawText(
+            label, labelLeft,
+            (top - 4f * density).coerceAtLeast(detectionTextPaint.textSize),
+            detectionTextPaint,
+        )
+        if (motion && now - subject.startedAtMs < DevelopUgandaFivemods8Theme.motionDurationMs) {
+            postInvalidateOnAnimation()
+        }
+    }
+
     override fun onDraw(
         canvas: Canvas
     ) {
@@ -908,6 +949,11 @@ class DevelopUgandaDirectorOverlayView(
             h <=
                 0f
         ) {
+            return
+        }
+
+        if (compactSubjectGuide && trackingMode != "OFF") {
+            drawCompactSubjectGuide(canvas, w, h)
             return
         }
 

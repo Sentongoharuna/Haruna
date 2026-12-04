@@ -1,4 +1,4 @@
-name: 00 - DU 287.60 WORKLOAD MOTION APK
+name: 00 - DU 287.70 SUBJECT GUIDE APK
 # Builds ordinary committed source directly; no generated overlay or archive.
 
 on:
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: du28760-workload-motion-${{ github.ref }}
+  group: du28770-subject-guide-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 28760' app/build.gradle.kts
-          grep -F 'versionName = "287.60-workload-motion"' app/build.gradle.kts
+          grep -F 'versionCode = 28770' app/build.gradle.kts
+          grep -F 'versionName = "287.70-subject-guide"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -68,7 +68,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28760-WORKLOAD-MOTION-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28770-SUBJECT-GUIDE-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28760-WORKLOAD-MOTION-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28770-SUBJECT-GUIDE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -104,7 +104,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28760-WORKLOAD-MOTION-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28770-SUBJECT-GUIDE-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

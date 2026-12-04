@@ -3064,7 +3064,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         directorOverlayView =
             DevelopUgandaDirectorOverlayView(
                 this,
-                interviewObservationsEnabled = isInterviewCamera()
+                interviewObservationsEnabled = isInterviewCamera(),
+                compactSubjectGuide = currentCameraPage() == DevelopUgandaCameraPage.MAIN,
             ).apply {
                 tag = "gi6_optional_camera_director"
                 setDirectorEnabled(
