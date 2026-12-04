@@ -345,7 +345,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V287.20 INSTRUMENT", 13f, white, true).apply {
+                text("develop.uganda • V287.30 INSTRUMENT", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -419,7 +419,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(buildFlowTrack())
             addView(
                 text(
-                    "V287.20 • ONE FLAT CONTROL LANGUAGE • CAMERA / WORKFLOW / REVIEW / DELIVERY",
+                    "V287.30 • PRECISE STATES • COMPACT ACTIONS • PHONE / FOLD / WIDE",
                     8.7f,
                     muted,
                     false
@@ -2691,7 +2691,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 "STATUS • UNKNOWN • READ FAILED"
             }
             text(initialLive, 7.4f, accent, true).apply {
-                tag = "v258_live_card_data"
+                tag = "du_state_value"
                 setPadding(0, space(6), 0, 0)
                 visibility = if (liveCardDataEnabled()) View.VISIBLE else View.GONE
                 initialFault?.let { fault ->

@@ -1,6 +1,7 @@
 package com.sentongoharuna.pulse
 
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 
@@ -17,9 +18,12 @@ object DevelopUgandaDialogStyler {
             android.app.AlertDialog.BUTTON_POSITIVE,
             android.app.AlertDialog.BUTTON_NEGATIVE,
             android.app.AlertDialog.BUTTON_NEUTRAL,
-        ).mapNotNull(dialog::getButton).forEach { action ->
-            action.setTextColor(accent)
-            DevelopUgandaFivemods8Theme.applyTypeScale(action, 11f)
+        ).mapNotNull { id -> dialog.getButton(id)?.let { id to it } }.forEach { (id, action) ->
+            DevelopUgandaBroadcastPresentation.styleDialogAction(
+                action,
+                accent,
+                primary = id == android.app.AlertDialog.BUTTON_POSITIVE,
+            )
             action.typeface = Typeface.DEFAULT_BOLD
         }
         dialog.findViewById<TextView>(android.R.id.message)?.let { body ->
@@ -31,6 +35,7 @@ object DevelopUgandaDialogStyler {
             DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
             title.setTextColor(DevelopUgandaFivemods8Theme.content)
         }
+        styleWindow(dialog.window)
         DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
     }
@@ -46,9 +51,12 @@ object DevelopUgandaDialogStyler {
             AlertDialog.BUTTON_POSITIVE,
             AlertDialog.BUTTON_NEGATIVE,
             AlertDialog.BUTTON_NEUTRAL,
-        ).mapNotNull(dialog::getButton).forEach { action ->
-            action.setTextColor(accent)
-            DevelopUgandaFivemods8Theme.applyTypeScale(action, 11f)
+        ).mapNotNull { id -> dialog.getButton(id)?.let { id to it } }.forEach { (id, action) ->
+            DevelopUgandaBroadcastPresentation.styleDialogAction(
+                action,
+                accent,
+                primary = id == AlertDialog.BUTTON_POSITIVE,
+            )
             action.typeface = Typeface.DEFAULT_BOLD
         }
         dialog.findViewById<TextView>(android.R.id.message)?.let { body ->
@@ -60,7 +68,20 @@ object DevelopUgandaDialogStyler {
             DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
             title.setTextColor(DevelopUgandaFivemods8Theme.content)
         }
+        styleWindow(dialog.window)
         DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
+    }
+
+    private fun styleWindow(window: android.view.Window?) {
+        window ?: return
+        window.decorView.elevation = 0f
+        window.decorView.translationZ = 0f
+        window.setBackgroundDrawable(GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(DevelopUgandaFivemods8Theme.surfaceRaised)
+            cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
+            setStroke(maxOf(1, DevelopUgandaFivemods8Theme.spacingUnitPx / 8), DevelopUgandaFivemods8Theme.outline)
+        })
     }
 }

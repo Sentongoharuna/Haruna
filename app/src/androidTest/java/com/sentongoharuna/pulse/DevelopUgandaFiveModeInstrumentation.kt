@@ -81,6 +81,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "sharedAdaptiveObserverAndHudPaneAreLive" to ::sharedAdaptiveObserverAndHudPaneAreLive,
             "foldHudPaneChoiceControlsGeometry" to ::foldHudPaneChoiceControlsGeometry,
             "ordinaryPagesShareOneInstrumentChrome" to ::ordinaryPagesShareOneInstrumentChrome,
+            "instrumentDetailsStayCompactAndStateHonest" to ::instrumentDetailsStayCompactAndStateHonest,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
@@ -1131,6 +1132,93 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 }
             }
             runOnMainSync { activity.finish() }
+            waitForIdleSync()
+        }
+    }
+
+    private fun instrumentDetailsStayCompactAndStateHonest() {
+        val activity = startActivitySync(
+            Intent(app, DevelopUgandaGeneralHubActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        lateinit var critical: TextView
+        lateinit var unknown: TextView
+        lateinit var telemetry: TextView
+        lateinit var action: Button
+        lateinit var dialog: android.app.AlertDialog
+        try {
+            runOnMainSync {
+                critical = TextView(activity).apply {
+                    tag = "du_state_value"
+                    text = "THERMAL CRITICAL"
+                    DevelopUgandaBroadcastPresentation.refreshDynamicText(this)
+                }
+                unknown = TextView(activity).apply {
+                    tag = "du_state_value"
+                    text = "STORAGE UNKNOWN"
+                    DevelopUgandaBroadcastPresentation.refreshDynamicText(this)
+                }
+                telemetry = TextView(activity).apply {
+                    tag = "du_telemetry_value"
+                    text = "164GB"
+                    DevelopUgandaBroadcastPresentation.refreshDynamicText(this)
+                }
+                action = Button(activity).apply {
+                    text = "APPLY"
+                    DevelopUgandaBroadcastPresentation.styleDialogAction(
+                        this,
+                        DevelopUgandaFivemods8Theme.accent,
+                        primary = true,
+                    )
+                }
+                dialog = android.app.AlertDialog.Builder(activity)
+                    .setTitle("INSTRUMENT DETAIL")
+                    .setMessage("Compact body text and one shared action language.")
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("APPLY", null)
+                    .create()
+                DevelopUgandaDialogStyler.show(dialog)
+            }
+            waitForIdleSync()
+
+            require(critical.currentTextColor == DevelopUgandaFivemods8Theme.record) {
+                "Measured critical state is not using record colour"
+            }
+            require(unknown.currentTextColor == DevelopUgandaFivemods8Theme.contentDim) {
+                "Unknown state is not honestly dimmed"
+            }
+            val telemetrySp = telemetry.textSize / telemetry.resources.displayMetrics.scaledDensity
+            require(telemetrySp in 12.75f..13.25f) { "Telemetry left the 13sp instrument step" }
+            require(telemetry.typeface == android.graphics.Typeface.MONOSPACE) {
+                "Telemetry is not using tabular monospace figures"
+            }
+            require(action.background is RippleDrawable && action.minHeight == 0) {
+                "Compact outlined dialog action contract is missing"
+            }
+
+            val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
+            val title = dialog.findViewById<TextView>(titleId)
+                ?: throw AssertionError("Dialog title is missing")
+            val body = dialog.findViewById<TextView>(android.R.id.message)
+                ?: throw AssertionError("Dialog body is missing")
+            val positive = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+            val titleSp = title.textSize / title.resources.displayMetrics.scaledDensity
+            val bodySp = body.textSize / body.resources.displayMetrics.scaledDensity
+            val actionSp = positive.textSize / positive.resources.displayMetrics.scaledDensity
+            require(titleSp <= 13.25f && bodySp <= 11.25f && actionSp <= 11.25f) {
+                "Dialog typography escaped the 13/11/11 instrument scale"
+            }
+            require(positive.background is RippleDrawable) {
+                "Dialog action bypassed shared outlined chrome"
+            }
+            require(dialog.window?.decorView?.elevation == 0f) {
+                "Dialog depth shadow returned"
+            }
+        } finally {
+            runOnMainSync {
+                if (::dialog.isInitialized && dialog.isShowing) dialog.dismiss()
+                activity.finish()
+            }
             waitForIdleSync()
         }
     }

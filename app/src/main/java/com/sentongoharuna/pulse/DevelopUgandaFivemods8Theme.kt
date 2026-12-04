@@ -247,6 +247,9 @@ object DevelopUgandaFivemods12LiveDigits {
                 val previous = values.put(view, current)
                 val upper = current.uppercase(java.util.Locale.US)
                 val known = "UNKNOWN" !in upper && "UNAVAILABLE" !in upper
+                if (previous == null || previous != current) {
+                    DevelopUgandaBroadcastPresentation.refreshDynamicText(view)
+                }
                 if (previous != null && previous != current && known && numeric.containsMatchIn(current)) {
                     roll(activity, view)
                 }

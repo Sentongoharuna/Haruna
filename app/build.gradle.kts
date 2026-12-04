@@ -11,8 +11,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 23
         targetSdk = 36
-        versionCode = 28720
-        versionName = "287.20-unified-instrument-ui"
+        versionCode = 28730
+        versionName = "287.30-instrument-detail-pass"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

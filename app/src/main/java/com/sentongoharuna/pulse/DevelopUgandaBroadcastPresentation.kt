@@ -3,8 +3,11 @@ package com.sentongoharuna.pulse
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.provider.Settings
 import android.text.Spannable
 import android.text.SpannableString
@@ -80,8 +83,7 @@ object DevelopUgandaBroadcastPresentation {
             view.elevation = 0f
             view.translationZ = 0f
             view.stateListAnimator = null
-            (view.background as? GradientDrawable)?.cornerRadius =
-                DevelopUgandaFivemods8Theme.radiusPx.toFloat()
+            flattenDrawable(view.background)
             if (view is TextView) {
                 view.setShadowLayer(0f, 0f, 0f, DevelopUgandaFivemods8Theme.transparent)
             }
@@ -116,8 +118,16 @@ object DevelopUgandaBroadcastPresentation {
                 view.setHintTextColor(DevelopUgandaFivemods8Theme.contentDim)
                 val pad = DevelopUgandaFivemods8Theme.spacingUnitPx
                 view.setPadding(pad, maxOf(1, pad / 2), pad, maxOf(1, pad / 2))
+                view.minHeight = 0
+                view.minimumHeight = 0
             }
         }
+    }
+
+    /** Re-applies instrument semantics after a live ordinary-page value changes. */
+    fun refreshDynamicText(view: TextView) {
+        if (view is EditText) return
+        applyTypography(view)
     }
 
     /**
@@ -187,20 +197,57 @@ object DevelopUgandaBroadcastPresentation {
             weight == DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.contentDim
             else -> DevelopUgandaFivemods8Theme.content
         }
+        val focusedBorder = when (weight) {
+            DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
+            else -> accent
+        }
+        val disabledBorder = ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.outline, 108)
+        val states = StateListDrawable().apply {
+            addState(
+                intArrayOf(-android.R.attr.state_enabled),
+                rounded(fill, disabledBorder),
+            )
+            addState(
+                intArrayOf(android.R.attr.state_pressed),
+                rounded(fill, focusedBorder),
+            )
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                rounded(fill, focusedBorder),
+            )
+            addState(
+                intArrayOf(android.R.attr.state_selected),
+                rounded(fill, focusedBorder),
+            )
+            addState(intArrayOf(), rounded(fill, border))
+        }
         view.background = RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.content, 56)),
-            rounded(fill, border),
+            states,
             null,
         )
         view.setTextColor(content)
         DevelopUgandaFivemods8Theme.applyTypeScale(view, 11f)
         val pad = DevelopUgandaFivemods8Theme.spacingUnitPx
         view.setPadding(pad, maxOf(1, pad / 2), pad, maxOf(1, pad / 2))
+        view.minHeight = 0
+        view.minimumHeight = 0
         view.isAllCaps = false
         view.stateListAnimator = null
         view.elevation = 0f
         view.translationZ = 0f
         DevelopUgandaFivemods8Theme.expandTouchTarget(view)
+    }
+
+    /** Dialog actions use the same outlined control language as workflow pages. */
+    fun styleDialogAction(view: TextView, accent: Int, primary: Boolean) {
+        val text = view.text?.toString().orEmpty()
+        val weight = when {
+            isDestructive(text) -> DevelopUgandaButtonWeight.DESTRUCTIVE
+            primary -> DevelopUgandaButtonWeight.PRIMARY
+            else -> DevelopUgandaButtonWeight.SECONDARY
+        }
+        stylePageAction(view, weight, accent, latched = false)
     }
 
     fun styleButton(
@@ -349,6 +396,30 @@ object DevelopUgandaBroadcastPresentation {
                 styled.setSpan(ForegroundColorSpan(DevelopUgandaFivemods8Theme.contentDim), match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             view.text = styled
+        }
+        if (view.tag == "du_state_value") applyStateColor(view, raw)
+    }
+
+    private fun applyStateColor(view: TextView, raw: String) {
+        val upper = raw.uppercase(Locale.US)
+        val color = when {
+            listOf("CRITICAL", "EMERGENCY", "SHUTDOWN", "FAILED", "FAILURE", "REFUSED", "ERROR", "CORRUPT", "UNSAFE")
+                .any(upper::contains) -> DevelopUgandaFivemods8Theme.record
+            listOf("SEVERE", "WARNING", "WARN", "MODERATE", "LOW", "DEGRADED", "NEEDS CHECK", "INCOMPLETE", "INTERRUPTED")
+                .any(upper::contains) -> DevelopUgandaFivemods8Theme.warning
+            listOf("UNKNOWN", "UNAVAILABLE", "ABSENT", "NO DATA", "NOT RUN")
+                .any(upper::contains) -> DevelopUgandaFivemods8Theme.contentDim
+            else -> DevelopUgandaFivemods8Theme.content
+        }
+        view.setTextColor(color)
+    }
+
+    private fun flattenDrawable(drawable: Drawable?) {
+        when (drawable) {
+            is GradientDrawable -> drawable.cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
+            is LayerDrawable -> for (index in 0 until drawable.numberOfLayers) {
+                flattenDrawable(drawable.getDrawable(index))
+            }
         }
     }
 
