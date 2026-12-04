@@ -20862,7 +20862,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return ProfessionalRecordButton(this).apply {
             tag = "gi4_professional_record_tally"
             text = "● RECORD"
-            contentDescription = "Waiting for camera preview"
+            contentDescription = "Record control. Waiting for camera preview"
             isAllCaps = false
             minWidth = dp(64)
             minHeight = dp(64)
@@ -20997,7 +20997,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 when {
                     isRecording -> "Stop recording"
                     isSaving -> "Finalising recording"
-                    isWaiting -> "Waiting for camera preview"
+                    isWaiting -> "Record control. Waiting for camera preview"
                     isPhoto -> "Take photo"
                     else -> "Start recording"
                 }
