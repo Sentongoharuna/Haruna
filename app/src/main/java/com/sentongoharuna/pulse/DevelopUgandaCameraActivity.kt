@@ -2947,6 +2947,32 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private var nightPreviewModeApplied = "OFF"
+
+    internal fun nightPreviewMode(): String = when {
+        Build.VERSION.SDK_INT < 33 -> "UNAVAILABLE"
+        else -> nightPreviewModeApplied
+    }
+
+    internal fun setNightPreviewMode(mode: String) {
+        if (Build.VERSION.SDK_INT < 33 || !::previewView.isInitialized) return
+        if (mode !in setOf("OFF", "SOFT", "STRONG", "MONO")) return
+        if (applyNightPreview(mode)) {
+            v254PutText("night_preview", mode)
+            toast("NIGHT VIEW • $mode • PREVIEW ONLY")
+        } else {
+            toast("NIGHT VIEW UNAVAILABLE ON THIS DEVICE")
+        }
+    }
+
+    private fun applyNightPreview(mode: String): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        return runCatching {
+            previewView.setRenderEffect(DevelopUgandaNightPreview.create(mode))
+            nightPreviewModeApplied = mode
+        }.isSuccess
+    }
+
     private fun buildUi() {
         root = FrameLayout(this).apply {
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
@@ -2969,6 +2995,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             )
         )
 
+        if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
+            applyNightPreview(v254Text("night_preview", "OFF"))
+        }
         v261ApplyAnamorphicPreview()
 
         previewModeToneView =
@@ -15835,6 +15864,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return buildString {
             append("VIDEO • ")
             append(recordState)
+            if (nightPreviewModeApplied != "OFF") append(" • NIGHT VIEW ${nightPreviewModeApplied}")
             append(" • ")
             append(v253QualityLabel())
             append(" • LOOK ")

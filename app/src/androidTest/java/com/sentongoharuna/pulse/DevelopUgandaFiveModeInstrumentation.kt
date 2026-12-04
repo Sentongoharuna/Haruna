@@ -84,6 +84,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "instrumentDetailsStayCompactAndStateHonest" to ::instrumentDetailsStayCompactAndStateHonest,
             "typedTrackerDetectsPeopleAndVehicle" to ::typedTrackerDetectsPeopleAndVehicle,
             "cornerReplayIsPackaged" to ::cornerReplayIsPackaged,
+            "nightPreviewEffectsCompile" to ::nightPreviewEffectsCompile,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
@@ -1135,6 +1136,16 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
             runOnMainSync { activity.finish() }
             waitForIdleSync()
+        }
+    }
+
+    private fun nightPreviewEffectsCompile() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        runOnMainSync {
+            require(DevelopUgandaNightPreview.create("OFF") == null)
+            for (mode in listOf("SOFT", "STRONG", "MONO")) {
+                require(DevelopUgandaNightPreview.create(mode) != null) { "Missing $mode night preview effect" }
+            }
         }
     }
 

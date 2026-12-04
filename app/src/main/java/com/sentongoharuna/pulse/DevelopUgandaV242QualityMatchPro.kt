@@ -354,6 +354,21 @@ object DevelopUgandaV242QualityMatchPro {
             }
             val v287QuickControl = v253Panel(
                 v253ExpandableRow(
+                    "Tool 02 • Night View",
+                    { activity.nightPreviewMode() },
+                    "Lift shadows in the viewfinder to frame a dark scene. Recorded footage keeps the camera's original exposure and color."
+                ) { box, refresh ->
+                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                        v253ChoiceGrid(
+                            box,
+                            listOf("OFF" to "OFF", "SOFT" to "SOFT", "STRONG" to "STRONG", "MONO" to "MONO"),
+                            { activity.nightPreviewMode() },
+                        ) { mode -> activity.setNightPreviewMode(mode); refresh() }
+                    } else {
+                        box.addView(v253LiveValue("NIGHT VIEW REQUIRES ANDROID 13 OR LATER"))
+                    }
+                },
+                v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
                     "Main Camera can follow a face, a person, a vehicle or a general object. Tap to select a target or let automatic modes choose. Tracking Response changes how often metering updates."
