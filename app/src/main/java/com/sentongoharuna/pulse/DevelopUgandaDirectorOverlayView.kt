@@ -354,6 +354,8 @@ class DevelopUgandaDirectorOverlayView(
             )
         }
 
+    var onFrontFacePose: ((Int?, Float, Float, Float, Float, Float) -> Unit)? = null
+
     fun setPrimaryFaceListener(
         listener: ((Float, Float, Float) -> Unit)?
     ) {
@@ -722,6 +724,10 @@ class DevelopUgandaDirectorOverlayView(
                             trackingAnchorY = centerY.coerceIn(0f, 1f)
                         }
 
+                        onFrontFacePose?.invoke(
+                            primary.trackingId, centerX, centerY, areaRatio,
+                            primary.headEulerAngleY, primary.headEulerAngleX,
+                        )
                         primaryFaceListener?.invoke(
                             centerX.coerceIn(0f, 1f),
                             centerY.coerceIn(0f, 1f),

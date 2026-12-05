@@ -189,6 +189,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         set(value) {
             field = value
             if (!value) {
+                headFocusCandidate = null
+                headFocusSamples = 0
                 lightScopeSample = null
                 motionEventsView?.reset()
             }
@@ -582,7 +584,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                     directorOverlayView.setDirectorEnabled(
-                        directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                        headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
                     )
                 }
 
@@ -592,7 +594,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 if (
-                    (motionEventsEnabled() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (motionEventsEnabled() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     !cleanModeEnabled &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
@@ -610,7 +612,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (
                         bitmap != null
                     ) {
-                        if (directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF") {
+                        if (headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF") {
                             directorOverlayView.submitFrame(
                                 bitmap,
                                 isDirectorPeopleMode()
@@ -645,7 +647,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     this,
                     when {
                         objectTrackingActive() -> 340L
-                        motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
+                        headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
                         else -> 1100L
                     }
@@ -2951,6 +2953,50 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private var headFocusOn = false
+    private var headFocusCandidate: Int? = null
+    private var headFocusSamples = 0
+    private var headFocusLastSample = 0L
+    private var headFocusLastRequest = 0L
+
+    private fun headFocusActive(): Boolean =
+        headFocusOn && useFront && v255SubjectTracking == "OFF"
+
+    internal fun headFocusStatus(): String = when {
+        !headFocusOn -> "OFF"
+        !useFront -> "SWITCH TO FRONT CAMERA"
+        !headFocusActive() -> "PAUSED BY SUBJECT TRACKING"
+        !cameraPreviewStreaming -> "WAITING FOR PREVIEW"
+        else -> "LOOK TOWARD CAMERA"
+    }
+
+    internal fun setHeadFocusEnabled(enabled: Boolean) {
+        headFocusOn = enabled && currentCameraPage() == DevelopUgandaCameraPage.MAIN
+        headFocusCandidate = null
+        headFocusSamples = 0
+    }
+
+    private fun acceptFrontFacePose(id: Int?, x: Float, y: Float, area: Float, yaw: Float, pitch: Float) {
+        if (!headFocusActive() || !cameraActivityResumed || !cameraPreviewStreaming ||
+            cleanModeEnabled || focusLockActive || operatorLocked
+        ) return
+        val now = SystemClock.elapsedRealtime()
+        if (id == null || !isHeadFocusPose(x, y, area, yaw, pitch)) {
+            headFocusSamples = 0
+            return
+        }
+        if (headFocusCandidate != id || now - headFocusLastSample > 1900L) {
+            headFocusCandidate = id
+            headFocusSamples = 0
+        }
+        headFocusLastSample = now
+        headFocusSamples += 1
+        if (headFocusSamples >= 2 && now - headFocusLastRequest >= 2700L) {
+            headFocusLastRequest = now
+            tapToFocus(x * previewView.width, y * previewView.height)
+        }
+    }
+
     private var motionEventsView: DevelopUgandaMotionEventsView? = null
 
     private fun motionEventsEnabled() = motionSensitivity() != "OFF"
@@ -3148,7 +3194,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ).apply {
                 tag = "gi6_optional_camera_director"
                 setDirectorEnabled(
-                    directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                    headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
                 )
                 visibility = if (directorEnabled || v255SubjectTracking != "OFF") View.VISIBLE else View.GONE
 
@@ -3179,6 +3225,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                 if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
                     setCompactSubjectLostListener { updateSubjectZoom(null, null, null) }
+                }
+                if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
+                    onFrontFacePose = this@DevelopUgandaCameraActivity::acceptFrontFacePose
                 }
                 setPrimaryFaceListener { x, y, area ->
                     if (!cameraActivityResumed || !cameraPreviewStreaming) return@setPrimaryFaceListener
@@ -8711,7 +8760,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun isDirectorPeopleMode(): Boolean {
-        if (v255SubjectTracking != "OFF" || v251FaceExposurePriority || v259SmartExposureAssistOn) {
+        if (headFocusActive() || v255SubjectTracking != "OFF" || v251FaceExposurePriority || v259SmartExposureAssistOn) {
             return true
         }
 
@@ -8745,7 +8794,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ::directorOverlayView.isInitialized
         ) {
             directorOverlayView.setDirectorEnabled(
-                directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
 
             directorOverlayView.visibility =
@@ -17099,7 +17148,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         v259Prefs().edit().putBoolean("smart_exposure", v259SmartExposureAssistOn).apply()
         if (::directorOverlayView.isInitialized) {
             directorOverlayView.setDirectorEnabled(
-                directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
         }
         val message = if (v259SmartExposureAssistOn) {
@@ -17312,7 +17361,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (::directorOverlayView.isInitialized) {
             directorOverlayView.setTrackingMode(v255SubjectTracking)
             directorOverlayView.setDirectorEnabled(
-                directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
         }
     }
@@ -21755,3 +21804,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         super.onDestroy()
     }
 }
+
+internal fun isHeadFocusPose(x: Float, y: Float, area: Float, yaw: Float, pitch: Float): Boolean =
+    x in 0.12f..0.88f && y in 0.12f..0.88f && area in 0.025f..0.45f &&
+        yaw in -16f..16f && pitch in -16f..16f

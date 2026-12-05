@@ -86,6 +86,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cornerReplayIsPackaged" to ::cornerReplayIsPackaged,
             "nightPreviewEffectsCompile" to ::nightPreviewEffectsCompile,
             "motionEventsRespectPolarityAndReset" to ::motionEventsRespectPolarityAndReset,
+            "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
@@ -1180,6 +1181,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
         require(DevelopUgandaTypedDetector.restoreAtCameraLaunch("PRIMARY FACE") == "PRIMARY FACE")
         require(DevelopUgandaTypedDetector.restoreAtCameraLaunch(null) == "OFF")
+    }
+
+    private fun headAlignFocusRejectsProfileAndTinyFaces() {
+        require(isHeadFocusPose(0.5f, 0.5f, 0.08f, 5f, -8f))
+        require(!isHeadFocusPose(0.5f, 0.5f, 0.08f, 35f, 0f))
+        require(!isHeadFocusPose(0.5f, 0.5f, 0.005f, 0f, 0f))
+        require(!isHeadFocusPose(0.5f, 0.5f, 0.08f, 0f, Float.NaN))
     }
 
     private fun actionPriorityRejectsSharedMotion() {

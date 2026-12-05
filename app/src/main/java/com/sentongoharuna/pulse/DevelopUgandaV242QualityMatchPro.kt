@@ -470,6 +470,20 @@ object DevelopUgandaV242QualityMatchPro {
                     })
                 },
                 v253ExpandableRow(
+                    "Tool 07 • Head-Align AF",
+                    { activity.headFocusStatus() },
+                    "Front camera only. Face the camera steadily and it will request focus on your face. Uses head pose as the trigger."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box, listOf("OFF" to "OFF", "ON" to "ON"),
+                        { if (activity.headFocusStatus() == "OFF") "OFF" else "ON" },
+                        exact = true,
+                    ) { value ->
+                        activity.setHeadFocusEnabled(value == "ON")
+                        refresh()
+                    }
+                },
+                v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
                     "Main Camera can follow a face, a person, a vehicle or a general object. Tap to select a target or let automatic modes choose. Tracking Response changes how often metering updates."
