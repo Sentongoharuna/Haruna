@@ -1,5 +1,5 @@
-name: 00 - DU 290.53 SPATIAL SCENE APK
-# Builds V290.53 from the committed Android project.
+name: 00 - DU 290.54 SPATIAL CONTROLS APK
+# Builds V290.54 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29053-spatial-scene'
+      - 'codex/du29054-spatial-controls'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29053' app/build.gradle.kts
-          grep -F 'versionName = "290.53-spatial-scene"' app/build.gradle.kts
+          grep -F 'versionCode = 29054' app/build.gradle.kts
+          grep -F 'versionName = "290.54-spatial-controls"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29053-SPATIAL-SCENE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29054-SPATIAL-CONTROLS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -100,7 +100,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29053-SPATIAL-SCENE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29054-SPATIAL-CONTROLS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -110,7 +110,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29053-SPATIAL-SCENE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29054-SPATIAL-CONTROLS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

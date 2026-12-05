@@ -529,7 +529,7 @@ object DevelopUgandaV242QualityMatchPro {
                         "Tool 10 • Turn a filmed location into a 3D scene",
                         { "SPATIAL CAPTURE" },
                         "Reconstruct matching features in two views as a colored 3D point cloud. Drag to revisit the captured area from another angle.",
-                        "Film a static scene while sliding right with a level camera. Open the clip, select two overlapping views, then orbit or save a PLY point cloud. Scale is relative."
+                        "Slide a level camera sideways across a still scene. Select two overlapping views. In Capture settings choose travel direction, sampling and filtering. Enter measured travel and the lens field of view for approximate metric depth. Inspect the points, then save a PLY."
                     ) { box, _ ->
                         box.addView(Button(activity).apply {
                             text = "Build 3D scene from video"

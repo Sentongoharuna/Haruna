@@ -17,6 +17,13 @@ try {
  const dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob('${fixture}'),ch=>ch.charCodeAt(0))],'scene.mp4',{type:'video/mp4'}));
  el('file').files=dt.files;el('file').dispatchEvent(new Event('change'));await until(()=>!left.disabled);left.click();seek.value=400;seek.dispatchEvent(new Event('input'));await until(()=>!right.disabled);right.click();
  if(save.disabled)throw Error(JSON.stringify([msg.textContent,v.videoWidth,v.videoHeight,frame.width,frame.height,firstTime,v.currentTime,Array.from(first.slice(0,12)),Array.from(presented.slice(0,12))]));let data='';window.Output={begin:()=>true,append:s=>{data+=atob(s);return true},finish:()=>done('saved')};save.click();
+ const referenceZ=points[0][2],initialCount=points.length;
+ el('baseline').value='20';right.click();if(Math.abs(points[0][2]-referenceZ*.2)>1e-5)throw Error('Metric scaling failed');
+ el('step').value='3';right.click();if(points.length<=initialCount)throw Error('Dense sampling failed');
+ el('view').value='Side';el('view').onchange();if(yaw===0)throw Error('Side view failed');
+ el('home').click();if(yaw!==0)throw Error('View reset failed');
+ data='';save.click();if(!data.includes('comment units meters')||!data.includes('comment travel_cm 20'))throw Error('Export calibration missing');
+ el('baseline').value='';el('step').value='5';right.click();data='';save.click();
  const near=points.filter(p=>p[2]>-23).length,far=points.filter(p=>p[2]<-27).length;
  return [points.length,near,far,data.startsWith('ply'),data.includes('element vertex '+points.length),msg.textContent];
  })()`);
