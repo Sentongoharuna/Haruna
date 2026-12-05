@@ -86,6 +86,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cornerReplayIsPackaged" to ::cornerReplayIsPackaged,
             "nightPreviewEffectsCompile" to ::nightPreviewEffectsCompile,
             "motionEventsRespectPolarityAndReset" to ::motionEventsRespectPolarityAndReset,
+            "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
@@ -1154,6 +1155,19 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 bitmap.recycle()
             }
         }
+    }
+
+    private fun actionPriorityRejectsSharedMotion() {
+        fun person(x: Int) = DevelopUgandaTypedDetector.Subject(
+            "PERSON", android.graphics.Rect(x, 60, x + 85, 220),
+        )
+        val before = listOf(person(10), person(145), person(285))
+        val pan = listOf(person(20), person(155), person(295))
+        require(DevelopUgandaTypedDetector.actionCandidate(before, pan, null, 420, 420) == null)
+        val mover = person(185)
+        val action = listOf(pan[0], mover, pan[2])
+        require(DevelopUgandaTypedDetector.actionCandidate(before, action, pan[0], 420, 420) == mover)
+        require(DevelopUgandaTypedDetector.actionCandidate(before, action, mover, 420, 420) == null)
     }
 
     private fun motionEventsRespectPolarityAndReset() {

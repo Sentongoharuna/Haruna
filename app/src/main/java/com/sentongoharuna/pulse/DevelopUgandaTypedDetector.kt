@@ -49,6 +49,30 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
                 .maxByOrNull { it.second }
                 ?.first
 
+        fun actionCandidate(
+            previous: List<Subject>, current: List<Subject>, held: Subject?,
+            width: Int, height: Int,
+        ): Subject? {
+            if (width <= 0 || height <= 0) return null
+            val matches = previous.mapNotNull { before ->
+                val after = follow(before, current) ?: return@mapNotNull null
+                if (follow(after, previous) != before) return@mapNotNull null
+                Triple(after,
+                    (after.bounds.exactCenterX() - before.bounds.exactCenterX()) / width,
+                    (after.bounds.exactCenterY() - before.bounds.exactCenterY()) / height)
+            }
+            if (matches.isEmpty()) return null
+            val driftX = if (matches.size >= 3) matches.map { it.second }.sorted()[matches.size / 2] else 0f
+            val driftY = if (matches.size >= 3) matches.map { it.third }.sorted()[matches.size / 2] else 0f
+            val motion = matches.associate { (subject, x, y) ->
+                subject to kotlin.math.hypot(x - driftX, y - driftY)
+            }
+            val strongest = motion.maxByOrNull { it.value } ?: return null
+            val heldMotion = held?.let { motion[it] } ?: 0f
+            return strongest.key.takeIf { it != held && strongest.value >= 0.022f &&
+                strongest.value >= heldMotion + 0.015f }
+        }
+
         private fun overlap(a: Rect, b: Rect): Float {
             val intersectionWidth = (minOf(a.right, b.right) - maxOf(a.left, b.left)).coerceAtLeast(0)
             val intersectionHeight = (minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)).coerceAtLeast(0)

@@ -91,6 +91,8 @@ class DevelopUgandaDirectorOverlayView(
 
     fun invalidatePendingFrames() {
         frameGeneration += 1
+        actionPrevious = emptyList()
+        actionChallenger = null
         clearDetectionBoxes()
         compactFrameAt = 0L
     }
@@ -183,12 +185,16 @@ class DevelopUgandaDirectorOverlayView(
     @Volatile
     private var trackingMode = "OFF"
 
-    private fun isTypedTracking() = trackingMode == "PERSON" || trackingMode == "VEHICLE"
+    private fun isTypedTracking() = trackingMode in setOf("PERSON", "VEHICLE", "ACTION")
 
     private fun isObjectTracking() =
         trackingMode == "TAP OBJECT" || trackingMode == "AUTO OBJECT" || isTypedTracking()
 
     private val typedDetector = lazy { DevelopUgandaTypedDetector(context.applicationContext) }
+    private var actionPrevious = emptyList<DevelopUgandaTypedDetector.Subject>()
+    private var actionChallenger: DevelopUgandaTypedDetector.Subject? = null
+    private var actionTapLock = false
+
     private var typedTarget: DevelopUgandaTypedDetector.Subject? = null
     private var typedTrackSerial = 0
     private var typedTrackModeGeneration = 0
@@ -347,6 +353,9 @@ class DevelopUgandaDirectorOverlayView(
         if (compactSubjectGuide && trackingMode != next) {
             compactTrackId = null
             typedTarget = null
+            actionPrevious = emptyList()
+            actionChallenger = null
+            actionTapLock = false
             trackedTypeLabel = null
             typedTrackModeGeneration += 1
             compactTrackSeenAt = 0L
@@ -370,6 +379,9 @@ class DevelopUgandaDirectorOverlayView(
         if (compactSubjectGuide) {
             compactTrackId = null
             typedTarget = null
+            actionPrevious = emptyList()
+            actionChallenger = null
+            actionTapLock = false
             trackedTypeLabel = null
             typedTrackModeGeneration += 1
             compactTrackSeenAt = 0L
@@ -753,26 +765,41 @@ class DevelopUgandaDirectorOverlayView(
 
     private fun updateTypedSubjects(subjects: List<DevelopUgandaTypedDetector.Subject>) {
         val now = SystemClock.uptimeMillis()
-        val candidates = subjects.filter { (it.label == "PERSON") == (trackingMode == "PERSON") }
+        val candidates = subjects.filter { (it.label == "PERSON") == (trackingMode != "VEHICLE") }
         val previous = typedTarget
         val followed = previous?.let { DevelopUgandaTypedDetector.follow(it, candidates) }
         val x = trackingAnchorX
         val y = trackingAnchorY
+        val actionMode = trackingMode == "ACTION"
+        val waitingForHeld = previous != null && followed == null &&
+            now - compactTrackSeenAt < TrackerControls.holdMs(context)
+        if (followed == null && !waitingForHeld) actionTapLock = false
+        val proposal = if (actionMode && x == null && !waitingForHeld && !actionTapLock) {
+            DevelopUgandaTypedDetector.actionCandidate(actionPrevious, candidates, followed, inputWidth, inputHeight)
+        } else null
+        val followAction = proposal != null && actionChallenger?.let {
+            DevelopUgandaTypedDetector.follow(it, candidates) == proposal
+        } == true
+        actionPrevious = if (actionMode) candidates else emptyList()
+        actionChallenger = if (followAction) null else proposal
         val selected = when {
+            followAction -> proposal
             followed != null -> followed
-            previous != null && now - compactTrackSeenAt < TrackerControls.holdMs(context) -> null
+            waitingForHeld -> null
             x != null && y != null -> candidates
                 .filter { it.bounds.contains((x * inputWidth).toInt(), (y * inputHeight).toInt()) }
                 .minByOrNull { it.bounds.width() * it.bounds.height() }
+            actionMode -> null
             else -> chooseCandidate(candidates) { it.bounds }
         }
         if (selected == null) {
             updateCompactObjectSelection(now, candidates.size, null, null)
             return
         }
-        if (followed == null || compactTrackId == null) typedTrackSerial += 1
+        if (selected != followed || compactTrackId == null) typedTrackSerial += 1
+        if (actionMode && x != null && y != null) actionTapLock = true
         typedTarget = selected
-        trackedTypeLabel = selected.label
+        trackedTypeLabel = if (actionMode && !actionTapLock) "ACTION" else selected.label
         trackingAnchorX = null
         trackingAnchorY = null
         updateCompactObjectSelection(now, candidates.size, typedTrackSerial, selected.bounds)
@@ -1210,7 +1237,7 @@ class DevelopUgandaDirectorOverlayView(
         }
         val readout = TrackerControls.get(context, TrackerControls.Setting.READOUT)
         val noun = when (trackingMode) {
-            "PERSON" -> "PEOPLE"
+            "PERSON", "ACTION" -> "PEOPLE"
             "VEHICLE" -> "VEHICLES"
             else -> if (isObjectTracking()) "OBJECTS" else "FACES"
         }
@@ -1230,6 +1257,7 @@ class DevelopUgandaDirectorOverlayView(
             if (readout == "OFF") return
             val hint = when {
                 isObjectTracking() && objectAnalysisFailed -> "OBJECT DETECTOR NOT READY"
+                trackingMode == "ACTION" -> "WAITING FOR ACTION • TAP TO SELECT"
                 trackingMode == "PERSON" -> "LOOKING FOR PERSON"
                 trackingMode == "VEHICLE" -> "LOOKING FOR VEHICLE"
                 trackingMode == "AUTO OBJECT" -> "LOOKING FOR OBJECT"

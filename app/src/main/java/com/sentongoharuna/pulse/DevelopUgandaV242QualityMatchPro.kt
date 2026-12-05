@@ -418,6 +418,21 @@ object DevelopUgandaV242QualityMatchPro {
                     })
                 },
                 v253ExpandableRow(
+                    "Tool 05 • Action Priority",
+                    { if (activity.v255SubjectTrackingMode() == "ACTION") "ON" else "OFF" },
+                    "Follows the person showing the strongest sustained movement. Tap a person to hold focus on them. Camera movement can affect detection."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box, listOf("OFF" to "OFF", "ACTION" to "ACTION"),
+                        { if (activity.v255SubjectTrackingMode() == "ACTION") "ACTION" else "OFF" },
+                    ) { value ->
+                        if (value == "ACTION" || activity.v255SubjectTrackingMode() == "ACTION") {
+                            activity.v287SetFocusMode(value)
+                        }
+                        refresh()
+                    }
+                },
+                v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
                     "Main Camera can follow a face, a person, a vehicle or a general object. Tap to select a target or let automatic modes choose. Tracking Response changes how often metering updates."
