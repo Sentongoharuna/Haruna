@@ -1,5 +1,5 @@
 name: 00 - DU 289.50 RECORDING ADVISORIES APK
-# Builds ordinary committed source directly; no generated overlay or archive.
+# Builds V289.50 from the committed Android project.
 
 on:
   workflow_dispatch:
