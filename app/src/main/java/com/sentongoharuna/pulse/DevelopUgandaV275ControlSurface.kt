@@ -617,7 +617,51 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
                 DevelopUgandaDialogStyler.show(chooser)
             }
         }
-        action(page, "Reset appearance", "Restore all five default colors and clear saved selections.", cyan) {
+        section(page, "TEXT, SPACING AND SHAPE")
+        val sizes = DevelopUgandaAppearance.TextSize.entries
+        choices(page, "Interface text size", "Scale UI text in addition to Android's text preference.",
+            sizes.map { it.label }, { DevelopUgandaAppearance.textSize(this).label }) { selected ->
+            DevelopUgandaAppearance.setTextSize(this, sizes.first { it.label == selected })
+            recreate()
+        }
+        val spacings = DevelopUgandaAppearance.Spacing.entries
+        choices(page, "Interface spacing", "Adjust padding and gaps. Touch targets keep their minimum size.",
+            spacings.map { it.label }, { DevelopUgandaAppearance.spacing(this).label }) { selected ->
+            DevelopUgandaAppearance.setSpacing(this, spacings.first { it.label == selected })
+            recreate()
+        }
+        val corners = DevelopUgandaAppearance.Corners.entries
+        choices(page, "Panel and button corners", "Choose square, standard or softer corners for shared controls.",
+            corners.map { it.label }, { DevelopUgandaAppearance.corners(this).label }) { selected ->
+            DevelopUgandaAppearance.setCorners(this, corners.first { it.label == selected })
+            recreate()
+        }
+
+        section(page, "CAMERA MODE ACCENTS")
+        val modeColors = DevelopUgandaAppearance.Surface.ACCENT.options
+        DevelopUgandaCameraPage.entries.forEach { cameraPage ->
+            val profile = DevelopUgandaModeProfiles.forPage(cameraPage)
+            val current = DevelopUgandaAppearance.modeChoice(this, cameraPage)
+            action(page, "${profile.displayName} accent", current?.label ?: "Use mode default", profile.chromeAccentColor) {
+                val labels = listOf<CharSequence>("Use mode default") + modeColors.map(::colorSwatch)
+                val chooser = androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("${profile.displayName} accent")
+                    .setSingleChoiceItems(labels.toTypedArray(), (current?.let(modeColors::indexOf) ?: -1) + 1) { dialog, index ->
+                        DevelopUgandaAppearance.setModeChoice(this, cameraPage, modeColors.getOrNull(index - 1))
+                        dialog.dismiss()
+                        recreate()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .create()
+                DevelopUgandaDialogStyler.show(chooser)
+            }
+        }
+
+        section(page, "OTHER CUSTOMIZATION")
+        action(page, "Camera controls", "Open the existing settings for shooting, audio, monitoring and output.", cyan) {
+            DevelopUgandaV270Guidance.safeOpen(this, DevelopUgandaV275CameraSettingsActivity::class.java)
+        }
+        action(page, "Reset appearance", "Restore default colors, camera accents, text size, spacing and corners.", cyan) {
             DevelopUgandaAppearance.reset(this)
             recreate()
         }

@@ -63,7 +63,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private var flowTrack: LinearLayout? = null
     private var lastOpenedCard: View? = null
     private var hasResumedOnce = false
-    private lateinit var initialAppearance: List<Int>
+    private lateinit var initialAppearance: DevelopUgandaAppearance.Snapshot
     private val uiFaultMarkers = mutableMapOf<String, TextView>()
 
     private var v267ReadyView: TextView? = null
@@ -199,7 +199,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        initialAppearance = DevelopUgandaAppearance.appliedColors(this)
+        initialAppearance = DevelopUgandaAppearance.snapshot(this)
         runCatching { DevelopUgandaV28019FieldReliability.beginSession(this) }
             .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V28019 SESSION START", it) }
         val recoveryNeedsReview = runCatching {
@@ -264,7 +264,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (initialAppearance != DevelopUgandaAppearance.appliedColors(this)) {
+        if (initialAppearance != DevelopUgandaAppearance.snapshot(this)) {
             recreate()
             return
         }

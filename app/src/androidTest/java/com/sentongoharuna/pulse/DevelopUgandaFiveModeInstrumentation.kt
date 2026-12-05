@@ -475,6 +475,24 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             require(DevelopUgandaAppearance.resource(app, page) == page.standard)
             require(DevelopUgandaAppearance.choice(app, page) == page.options[1])
             require(DevelopUgandaAppearance.resource(app, accent) == accent.options[2].resource)
+            val mode = DevelopUgandaCameraPage.MAIN
+            val profile = DevelopUgandaModeProfiles.forPage(mode)
+            val baseAccent = profile.defaultChromeAccentColor
+            DevelopUgandaAppearance.setModeChoice(app, mode, accent.options[1])
+            require(profile.chromeAccentColor == app.getColor(accent.options[1].resource))
+            require(DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.LIVE).let {
+                it.chromeAccentColor == it.defaultChromeAccentColor
+            })
+            DevelopUgandaAppearance.setModeChoice(app, mode, null)
+            require(profile.chromeAccentColor == baseAccent)
+            DevelopUgandaAppearance.setTextSize(app, DevelopUgandaAppearance.TextSize.LARGE)
+            DevelopUgandaAppearance.setSpacing(app, DevelopUgandaAppearance.Spacing.ROOMY)
+            DevelopUgandaAppearance.setCorners(app, DevelopUgandaAppearance.Corners.SQUARE)
+            require(DevelopUgandaAppearance.snapshot(app).let {
+                it.textSize == DevelopUgandaAppearance.TextSize.LARGE &&
+                    it.spacing == DevelopUgandaAppearance.Spacing.ROOMY &&
+                    it.corners == DevelopUgandaAppearance.Corners.SQUARE
+            })
             DevelopUgandaAppearance.Preset.entries.forEach { preset ->
                 DevelopUgandaAppearance.applyPreset(app, preset)
                 require(DevelopUgandaAppearance.Surface.entries.all { surface ->

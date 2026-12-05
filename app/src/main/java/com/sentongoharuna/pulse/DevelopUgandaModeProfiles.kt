@@ -65,7 +65,7 @@ data class DevelopUgandaModeProfile(
     /** Preserved capture/burn-in semantic; presentation repair must not change it. */
     val accentColor: Int,
     /** Chrome-only identity for route cards, headers and mode strips. */
-    val chromeAccentColor: Int,
+    val defaultChromeAccentColor: Int,
     val qualityName: String,
     val sceneName: String,
     val lookName: String,
@@ -76,6 +76,7 @@ data class DevelopUgandaModeProfile(
     val portraitOutput: Boolean = true,
     val profileData: DevelopUgandaModeDataAvailability = DevelopUgandaModeDataAvailability.PRESENT,
 ) {
+    val chromeAccentColor: Int get() = DevelopUgandaFivemods8Theme.modeAccent(page, defaultChromeAccentColor)
     val hasProfileData: Boolean get() = profileData == DevelopUgandaModeDataAvailability.PRESENT
 }
 
@@ -94,7 +95,7 @@ object DevelopUgandaModeProfiles {
         bestFor = "ABSENT",
         instruction = "PROFILE DATA ABSENT",
         accentColor = DevelopUgandaFivemods8Theme.accent,
-        chromeAccentColor = DevelopUgandaFivemods8Theme.modeMain,
+        defaultChromeAccentColor = DevelopUgandaFivemods8Theme.modeMain,
         qualityName = "ABSENT",
         sceneName = "ABSENT",
         lookName = "ABSENT",
@@ -121,7 +122,7 @@ object DevelopUgandaModeProfiles {
         bestFor = "ABSENT",
         instruction = "PROFILE DATA ABSENT",
         accentColor = DevelopUgandaFivemods8Theme.accent,
-        chromeAccentColor = DevelopUgandaFivemods8Theme.modeLive,
+        defaultChromeAccentColor = DevelopUgandaFivemods8Theme.modeLive,
         qualityName = "ABSENT",
         sceneName = "ABSENT",
         lookName = "ABSENT",
@@ -148,7 +149,7 @@ object DevelopUgandaModeProfiles {
         bestFor = "TIKTOK / REELS / SHORTS",
         instruction = "CLEAN MASTER + TIKTOK UPLOAD COPY",
         accentColor = DevelopUgandaFivemods8Theme.accent,
-        chromeAccentColor = DevelopUgandaFivemods8Theme.modeTikTok,
+        defaultChromeAccentColor = DevelopUgandaFivemods8Theme.modeTikTok,
         qualityName = "SOCIAL FHD",
         sceneName = "REPORTER",
         lookName = "NATURAL",
@@ -176,7 +177,7 @@ object DevelopUgandaModeProfiles {
         bestFor = "WHATSAPP STATUS",
         instruction = "CLEAN MASTER + WHATSAPP STATUS COPY",
         accentColor = DevelopUgandaFivemods8Theme.accent,
-        chromeAccentColor = DevelopUgandaFivemods8Theme.modeStatus,
+        defaultChromeAccentColor = DevelopUgandaFivemods8Theme.modeStatus,
         qualityName = "SOCIAL FHD",
         sceneName = "REPORTER",
         lookName = "NATURAL",
@@ -204,7 +205,7 @@ object DevelopUgandaModeProfiles {
         bestFor = "SINGLE-SUBJECT INTERVIEWS",
         instruction = "16:9 ARCHIVE • ON-DEVICE OBSERVATION HUD • CLEAN MASTER",
         accentColor = DevelopUgandaFivemods8Theme.accent,
-        chromeAccentColor = DevelopUgandaFivemods8Theme.modeInterview,
+        defaultChromeAccentColor = DevelopUgandaFivemods8Theme.modeInterview,
         qualityName = "MASTER UHD",
         sceneName = "INTERVIEW",
         lookName = "CLEAN",

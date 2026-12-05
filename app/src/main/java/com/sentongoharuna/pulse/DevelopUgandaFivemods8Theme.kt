@@ -57,9 +57,17 @@ object DevelopUgandaFivemods8Theme {
     @get:ColorInt val systemChrome: Int get() = color(R.color.du_system_chrome)
     @get:ColorInt val transparent: Int get() = color(R.color.du_transparent)
 
-    val spacingUnitPx: Int get() = applicationContext.resources.getDimensionPixelSize(R.dimen.du_spacing_unit)
+    fun modeAccent(page: DevelopUgandaCameraPage, fallback: Int): Int =
+        DevelopUgandaAppearance.modeChoice(applicationContext, page)?.let { color(it.resource) } ?: fallback
+
+    val spacingUnitPx: Int
+        get() = (applicationContext.resources.getDimensionPixelSize(R.dimen.du_spacing_unit) *
+            DevelopUgandaAppearance.spacing(applicationContext).scale + 0.5f).toInt().coerceAtLeast(1)
     val touchMinimumPx: Int get() = applicationContext.resources.getDimensionPixelSize(R.dimen.du_touch_minimum)
-    val radiusPx: Int get() = applicationContext.resources.getDimensionPixelSize(R.dimen.du_radius)
+    val radiusPx: Int
+        get() = DevelopUgandaAppearance.corners(applicationContext).radiusDp?.let { dp ->
+            (dp * applicationContext.resources.displayMetrics.density + 0.5f).toInt()
+        } ?: applicationContext.resources.getDimensionPixelSize(R.dimen.du_radius)
     val motionDurationMs: Long
         get() = applicationContext.resources.getInteger(R.integer.du_motion_fast_out_slow_in_duration).toLong()
 
@@ -79,6 +87,10 @@ object DevelopUgandaFivemods8Theme {
 
     fun applyTypeScale(view: TextView, requestedSp: Float) {
         view.setTextAppearance(typeStyleFor(requestedSp))
+        val scale = DevelopUgandaAppearance.textSize(applicationContext).scale
+        if (scale != 1f) {
+            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, view.textSize * scale)
+        }
     }
 
     fun spacingPx(requestedDp: Int): Int {

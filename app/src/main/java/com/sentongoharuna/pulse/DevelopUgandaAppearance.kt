@@ -49,6 +49,26 @@ internal object DevelopUgandaAppearance {
         )),
     }
 
+    enum class TextSize(val label: String, val scale: Float) {
+        STANDARD("Standard", 1f), LARGE("Large", 1.12f), EXTRA_LARGE("Extra large", 1.22f),
+    }
+
+    enum class Spacing(val label: String, val scale: Float) {
+        COMPACT("Compact", 0.75f), STANDARD("Standard", 1f), ROOMY("Roomy", 1.25f),
+    }
+
+    enum class Corners(val label: String, val radiusDp: Int?) {
+        SQUARE("Square", 0), STANDARD("Standard", null), SOFT("Soft", 18),
+    }
+
+    data class Snapshot(
+        val surfaces: List<Int>,
+        val modeColors: List<Int?>,
+        val textSize: TextSize,
+        val spacing: Spacing,
+        val corners: Corners,
+    )
+
     enum class Preset(val label: String, val detail: String, val colors: Map<Surface, Int>) {
         ORIGINAL("Original", "Navy, white and hot pink", emptyMap()),
         GRAPHITE("Graphite & Gold", "Graphite, charcoal, ivory, gold and silver", mapOf(
@@ -113,6 +133,51 @@ internal object DevelopUgandaAppearance {
             .putBoolean("${surface.name}_enabled", true)
             .apply()
     }
+
+    fun textSize(context: Context): TextSize =
+        prefs(context).getString("text_size", null).let { saved ->
+            TextSize.entries.firstOrNull { it.name == saved } ?: TextSize.STANDARD
+        }
+
+    fun spacing(context: Context): Spacing =
+        prefs(context).getString("spacing", null).let { saved ->
+            Spacing.entries.firstOrNull { it.name == saved } ?: Spacing.STANDARD
+        }
+
+    fun corners(context: Context): Corners =
+        prefs(context).getString("corners", null).let { saved ->
+            Corners.entries.firstOrNull { it.name == saved } ?: Corners.STANDARD
+        }
+
+    fun setTextSize(context: Context, choice: TextSize) {
+        prefs(context).edit().putString("text_size", choice.name).apply()
+    }
+
+    fun setSpacing(context: Context, choice: Spacing) {
+        prefs(context).edit().putString("spacing", choice.name).apply()
+    }
+
+    fun setCorners(context: Context, choice: Corners) {
+        prefs(context).edit().putString("corners", choice.name).apply()
+    }
+
+    fun modeChoice(context: Context, page: DevelopUgandaCameraPage): ColorChoice? {
+        val saved = prefs(context).getString("mode_accent_${page.name}", null)
+        return Surface.ACCENT.options.firstOrNull { it.label == saved }
+    }
+
+    fun setModeChoice(context: Context, page: DevelopUgandaCameraPage, choice: ColorChoice?) {
+        require(choice == null || choice in Surface.ACCENT.options)
+        prefs(context).edit().putString("mode_accent_${page.name}", choice?.label).apply()
+    }
+
+    fun snapshot(context: Context) = Snapshot(
+        surfaces = appliedColors(context),
+        modeColors = DevelopUgandaCameraPage.entries.map { modeChoice(context, it)?.resource },
+        textSize = textSize(context),
+        spacing = spacing(context),
+        corners = corners(context),
+    )
 
     fun reset(context: Context) {
         prefs(context).edit().clear().apply()
