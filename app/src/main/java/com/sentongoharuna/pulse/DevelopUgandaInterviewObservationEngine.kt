@@ -43,7 +43,12 @@ class DevelopUgandaInterviewObservationEngine(
         val label: String,
         val degree: Int,
         val channels: Map<String, Int?>,
-        val drivingChannels: List<String>
+        val drivingChannels: List<String>,
+        val subject: String = "--",
+        val faceCount: Int? = null,
+        val areaPercent: Float? = null,
+        val yaw: Float? = null,
+        val roll: Float? = null
     )
 
     /**
@@ -341,6 +346,11 @@ class DevelopUgandaInterviewObservationEngine(
                     label = snapshot.label,
                     degree = snapshot.degree,
                     channels = LinkedHashMap(snapshot.channels),
+                    subject = observation.subjectId,
+                    faceCount = observation.faceCount,
+                    areaPercent = observation.areaRatio * 100f,
+                    yaw = observation.yawDegrees,
+                    roll = observation.rollDegrees,
                     drivingChannels = snapshot.drivingChannels.toList()
                 )
             if (baseline.ready && abs(physicalComposure - lastComposure) > 25) {
@@ -383,6 +393,9 @@ class DevelopUgandaInterviewObservationEngine(
                 .put("degree", snapshot.degree)
                 .put("channels", values)
                 .put("driving_channels", JSONArray(snapshot.drivingChannels))
+                .put("face_area_percent", observation.areaRatio * 100.0)
+                .put("head_yaw_degrees", observation.yawDegrees.toDouble())
+                .put("head_roll_degrees", observation.rollDegrees.toDouble())
                 .put("face_count", observation.faceCount)
                 .put("baseline_ready", snapshot.baselineReady)
         )

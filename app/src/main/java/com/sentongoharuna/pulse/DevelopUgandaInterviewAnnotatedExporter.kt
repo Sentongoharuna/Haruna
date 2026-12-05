@@ -64,7 +64,18 @@ class DevelopUgandaInterviewAnnotatedExporter(
         timeline: DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary
     ) {
         pending.addLast(Request(inputUri, recordingId, timeline))
-        startNext()
+        launchNext()
+    }
+
+    private fun launchNext() {
+        try {
+            startNext()
+        } catch (error: Exception) {
+            transformer = null
+            active = false
+            onResult("Interview review export could not start • " + (error.message ?: "encoder unavailable"))
+            if (pending.isNotEmpty()) android.os.Handler(android.os.Looper.getMainLooper()).post { launchNext() }
+        }
     }
 
     private fun startNext() {
@@ -83,9 +94,9 @@ class DevelopUgandaInterviewAnnotatedExporter(
             StaticOverlaySettings.Builder()
                 .setBackgroundFrameAnchor(-0.97f, -0.90f)
                 .setOverlayFrameAnchor(-1f, -1f)
-                .setScale(0.72f, 0.72f)
+                .setScale(1f, 1f)
                 .build()
-        val positionedOverlay = InterviewTimelineTextOverlay(request.timeline, overlaySettings)
+        val positionedOverlay = InterviewReadingPanel(request.timeline, overlaySettings)
 
         val effects =
             Effects(
@@ -191,7 +202,7 @@ class DevelopUgandaInterviewAnnotatedExporter(
     private fun complete(message: String) {
         active = false
         onResult(message)
-        startNext()
+        launchNext()
     }
 
     private fun publish(temp: File, recordingId: String): Uri {
@@ -241,53 +252,6 @@ class DevelopUgandaInterviewAnnotatedExporter(
             runCatching { context.contentResolver.delete(uri, null, null) }
             throw failure
         }
-    }
-
-    private class InterviewTimelineTextOverlay(
-        private val timeline: DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary,
-        private val settings: StaticOverlaySettings = StaticOverlaySettings.Builder().build()
-    ) : TextOverlay() {
-
-        override fun getText(presentationTimeUs: Long): SpannableString {
-            val elapsedMs = (presentationTimeUs / 1_000L).coerceAtLeast(0L)
-            val sample =
-                timeline.samples.lastOrNull { it.elapsedMs <= elapsedMs }
-                    ?: timeline.samples.firstOrNull()
-
-            val contents =
-                if (sample == null) {
-                    if (timeline.analysisWasEnabled) {
-                        "INTERVIEW OBSERVATION • NO FACE SAMPLE\n" +
-                            "See the sidecar JSON for timestamped available channels."
-                    } else {
-                        "INTERVIEW OBSERVATION • ANALYSIS OFF\n" +
-                            "Framing continued without observation read-out."
-                    }
-                } else {
-                    fun value(name: String): String =
-                        sample.channels[name]?.toString()?.padStart(2, '0') ?: "--"
-
-                    buildString {
-                        append("OBSERVED ")
-                        append(sample.label)
-                        append(' ')
-                        append(sample.degree.toString().padStart(2, '0'))
-                        append('\n')
-                        append("MOVE ").append(value("MOVEMENT ENERGY"))
-                        append("  POST ").append(value("POSTURAL SHIFT"))
-                        append("  GAZE ").append(value("GAZE"))
-                        append('\n')
-                        append("BLINK ").append(value("BLINK RATE"))
-                        append("  EXP ").append(value("EXPRESSION MIX"))
-                        append("  COMP ").append(value("COMPOSURE INDEX"))
-                        append('\n')
-                        append("SIDE-CAR: TIMESTAMPED CHANNEL LOG")
-                    }
-                }
-            return styled(contents)
-        }
-
-        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = settings
     }
 
     private companion object {

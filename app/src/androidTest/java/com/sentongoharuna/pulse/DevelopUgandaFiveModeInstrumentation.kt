@@ -1238,6 +1238,16 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     private fun subjectRecognitionRoutesSupportedTypes() {
+        val sample = DevelopUgandaInterviewObservationEngine.InterviewOverlaySample(
+            1000L, "", 0, emptyMap(), emptyList(), "A", 2, 17f, -12f, 4f)
+        val panel = InterviewReadingPanel(
+            DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(listOf(sample), true, true),
+            androidx.media3.effect.StaticOverlaySettings.Builder().build())
+        val before = panel.getBitmap(0L)
+        val measured = panel.getBitmap(1_000_000L)
+        require(!before.sameAs(measured))
+        require(measured === panel.getBitmap(1_500_000L))
+        require(!measured.sameAs(panel.getBitmap(4_000_000L)))
         val input = listOf("PERSON", "TRAIN", "DOG", "BIRD", "AIRPLANE", "CHAIR").map {
             DevelopUgandaTypedDetector.Subject(it, android.graphics.Rect(0, 0, 20, 20))
         }

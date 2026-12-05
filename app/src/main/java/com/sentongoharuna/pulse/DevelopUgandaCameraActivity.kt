@@ -438,6 +438,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_EXPOSURE_COMPENSATION),
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_MODE),
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_LOCK))
+                interviewLensDistance = result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE)
                 f9ActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
                 f9ActualShutterNs =
@@ -453,6 +454,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 f12CameraShell?.onFrame()
             }
         }
+    private var interviewMeterAt = 0L
+    private var interviewSmooth = false
+    private var interviewRack = false
+    private var interviewRackToken = 0
+    private var interviewLensOwner: androidx.camera.core.Camera? = null
+    @Volatile private var interviewLensDistance: Float? = null
+    private val interviewDistances = mutableMapOf<Int, Float>()
+    private var interviewAeLock = false
+    private var interviewWbLock = false
     private var interviewHudView: DevelopUgandaInterviewHudView? = null
     private lateinit var v255MonitorView: DevelopUgandaV255ProMonitorView
     private lateinit var focusReticleView: TextView
@@ -758,7 +768,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ) {
                     directorOverlayView.visibility =
                         if (
-                            (directorEnabled || v255SubjectTracking != "OFF") &&
+                            (isInterviewCamera() || directorEnabled || v255SubjectTracking != "OFF") &&
                             !cleanModeEnabled
                         ) {
                             View.VISIBLE
@@ -767,7 +777,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                     directorOverlayView.setDirectorEnabled(
-                        headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                        isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
                     )
                 }
 
@@ -777,7 +787,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 if (
-                    (motionEventsEnabled() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     !cleanModeEnabled &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
@@ -795,10 +805,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (
                         bitmap != null
                     ) {
-                        if (headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF") {
+                        if (isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF") {
                             directorOverlayView.submitFrame(
                                 bitmap,
-                                isDirectorPeopleMode()
+                                isInterviewCamera() || isDirectorPeopleMode()
                             )
                         }
 
@@ -1911,10 +1921,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     CaptureRequest.CONTROL_AE_MODE_ON
                 )
                 if (isInterviewCamera()) {
-                    // Release a stale metering lock only when Interview returns to AUTO.
+                    // Restore the operator’s lock choice when applying a complete request.
                     builder.setCaptureRequestOption(
                         CaptureRequest.CONTROL_AE_LOCK,
-                        false
+                        interviewAeLock
                     )
                 }
             }
@@ -1945,6 +1955,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 CaptureRequest.CONTROL_AWB_MODE,
                 finalWb
             )
+
+            if (isInterviewCamera() && info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE) == true)
+                builder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_LOCK, interviewWbLock)
 
             // Keep focus responsive while shooting.  This is hardware-gated
             // and deliberately leaves a manual focus pull in control.
@@ -3386,7 +3399,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ).apply {
                 tag = "gi6_optional_camera_director"
                 setDirectorEnabled(
-                    headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                    isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
                 )
                 visibility = if (directorEnabled || v255SubjectTracking != "OFF") View.VISIBLE else View.GONE
 
@@ -3426,6 +3439,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
                         updateSubjectZoom(x, y, area)
                     }
+                    if (isInterviewCamera()) {
+                        interviewMeterFace(x, y)
+                        return@setPrimaryFaceListener
+                    }
                     if (objectTrackingActive()) {
                         v255ApplyTrackedFaceMetering(x, y, area)
                         return@setPrimaryFaceListener
@@ -3442,6 +3459,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 if (isInterviewCamera()) {
+                    interviewSwitchListener = { interviewMeterAt = 0L; interviewObservationEngine?.armTappedSubjectSelection(); interviewSwitchFocus() }
                     setInterviewObservationListener { observation ->
                         interviewObservationEngine?.observe(observation)
                     }
@@ -3463,10 +3481,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 (event.x / view.width.toFloat()).coerceIn(0f, 1f)
                             val normalizedY =
                                 (event.y / view.height.toFloat()).coerceIn(0f, 1f)
-                            setTrackingMode("TAP FACE")
-                            setTrackingAnchor(normalizedX, normalizedY)
-                            interviewObservationEngine?.armTappedSubjectSelection()
-                            toast("Interview subject selected")
+                            if (!tapInterviewFace(normalizedX, normalizedY)) toast("Tap inside a visible face")
                         }
                         true
                     }
@@ -8986,7 +9001,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ::directorOverlayView.isInitialized
         ) {
             directorOverlayView.setDirectorEnabled(
-                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
 
             directorOverlayView.visibility =
@@ -11193,7 +11208,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "OPERATOR SAFETY",
             "DIRECTOR / METADATA",
             "INTERVIEW READ-OUT OPTIONS",
-            "RESET CAMERA"
+            "RESET CAMERA",
+            "GUEST FOCUS • EXPOSURE • COLOUR • FRAMING"
         )
         AlertDialog.Builder(this)
             .setTitle("INTERVIEW SETTINGS")
@@ -11205,10 +11221,127 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     3 -> f9ShowInterviewDirectorSettings()
                     4 -> f9ShowInterviewReadoutOptions()
                     5 -> resetReportCameraSettings()
+                    6 -> interviewPictureControls()
                 }
             }
             .setPositiveButton("DONE", null)
             .show()
+    }
+
+    private fun interviewSwitchFocus() {
+        val cam = camera ?: return
+        val token = ++interviewRackToken
+        val control = Camera2CameraControl.from(cam.cameraControl)
+        fun restore() {
+            if (camera !== cam || token != interviewRackToken) return
+            val config = androidx.camera.core.impl.MutableOptionsBundle.from(control.getCaptureRequestOptions())
+            for (key in listOf(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.LENS_FOCUS_DISTANCE)) {
+                config.listOptions().firstOrNull { it.token == key }?.let { config.removeOption(it) }
+            }
+            control.setCaptureRequestOptions(CaptureRequestOptions.Builder.from(config).build())
+            interviewRack = false
+            interviewMeterAt = 0L
+        }
+        if (interviewRack) restore()
+        if (!interviewSmooth) return
+        val from = interviewLensDistance ?: return
+        val to = directorOverlayView.interviewTargetId?.let { interviewDistances[it] } ?: return
+        val info = Camera2CameraInfo.from(cam.cameraInfo)
+        if (info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.contains(CaptureRequest.CONTROL_AF_MODE_OFF) != true) return
+        interviewRack = true
+        fun step(i: Int) {
+            if (camera !== cam || token != interviewRackToken) return
+            val t = i / 8f
+            val blend = t * t * (3f - 2f * t)
+            val future = control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, from + (to-from) * blend).build())
+            future.addListener({
+                if (token == interviewRackToken && camera === cam) {
+                    if (!runCatching { future.get() }.isSuccess || i == 8) restore()
+                    else uiHandler.postDelayed({ step(i + 1) }, 50L)
+                }
+            }, ContextCompat.getMainExecutor(this))
+        }
+        step(0)
+    }
+
+    private fun interviewMeterFace(x: Float, y: Float) {
+        val cam = camera ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (interviewLensOwner !== cam) {
+            if (interviewLensOwner != null) directorOverlayView.resetInterviewGuests()
+            interviewLensOwner = cam
+            interviewDistances.clear()
+            interviewRackToken++
+            interviewRack = false
+        }
+        if (interviewRack || now - interviewMeterAt < 1800L) return
+        interviewMeterAt = now
+        val point = previewView.meteringPointFactory.createPoint(x * previewView.width, y * previewView.height, 0.16f)
+        val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE).disableAutoCancel().build()
+        if (!cam.cameraInfo.isFocusMeteringSupported(action)) return
+        val future = cam.cameraControl.startFocusAndMetering(action)
+        directorOverlayView.interviewFocus = "Focusing"
+        future.addListener({
+            if (cam === camera && interviewMeterAt == now) {
+                val confirmed = runCatching { future.get().isFocusSuccessful }.getOrDefault(false)
+                if (confirmed) directorOverlayView.interviewTargetId?.let { id ->
+                    interviewLensDistance?.let { distance -> interviewDistances[id] = distance }
+                }
+                directorOverlayView.interviewFocus = if (confirmed)
+                    "Focus confirmed" else "Focus unconfirmed"
+                directorOverlayView.invalidate()
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun interviewPictureControls() {
+        val cam = camera ?: return
+        val info = Camera2CameraInfo.from(cam.cameraInfo)
+        val controls = mutableListOf("Select / assign A", "Select / assign B", "Framing guide")
+        if ((info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f) > 0f &&
+            info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.contains(CaptureRequest.CONTROL_AF_MODE_OFF) == true)
+            controls += if (interviewSmooth) "Focus transition: smooth" else "Focus transition: direct"
+        val exposure = cam.cameraInfo.exposureState
+        if (exposure.isExposureCompensationSupported) controls += "Face brightness"
+        if (info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true)
+            controls += if (interviewAeLock) "Unlock exposure" else "Lock exposure"
+        if (info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE) == true)
+            controls += if (interviewWbLock) "Unlock colour" else "Lock colour"
+        AlertDialog.Builder(this).setTitle("Interview picture").setItems(controls.toTypedArray()) { _, index ->
+            when (val option = controls[index]) {
+                "Select / assign A", "Select / assign B" -> directorOverlayView.chooseInterviewSlot(index)
+                "Focus transition: smooth", "Focus transition: direct" -> { interviewSmooth = !interviewSmooth; toast(if (interviewSmooth) "Smooth after both faces have confirmed focus" else "Direct focus") }
+                "Framing guide" -> AlertDialog.Builder(this).setTitle("Preview framing")
+                    .setItems(arrayOf("Hidden", "Guest left", "Guest right", "Two people")) { _, guide ->
+                        directorOverlayView.interviewGuide = guide
+                        directorOverlayView.invalidate()
+                    }.show()
+                "Face brightness" -> {
+                    val range = exposure.exposureCompensationRange
+                    val slider = android.widget.SeekBar(this).apply {
+                        max = range.upper - range.lower
+                        progress = exposure.exposureCompensationIndex - range.lower
+                    }
+                    AlertDialog.Builder(this).setTitle("Face exposure compensation").setView(slider)
+                        .setPositiveButton("Apply") { _, _ -> cam.cameraControl.setExposureCompensationIndex(range.lower + slider.progress) }.show()
+                }
+                else -> {
+                    val ae = option.endsWith("exposure")
+                    val locked = option.startsWith("Lock")
+                    val key = if (ae) CaptureRequest.CONTROL_AE_LOCK else CaptureRequest.CONTROL_AWB_LOCK
+                    val future = Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(
+                        CaptureRequestOptions.Builder().setCaptureRequestOption(key, locked).build())
+                    future.addListener({
+                        if (cam === camera && runCatching { future.get() }.isSuccess) {
+                            if (ae) interviewAeLock = locked else interviewWbLock = locked
+                            toast(option + " applied")
+                        }
+                    }, ContextCompat.getMainExecutor(this))
+                }
+            }
+        }.show()
     }
 
     private fun f9ShowInterviewCameraSettings() {
@@ -15304,6 +15437,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                         diagnosticName
                                     )
                                 }
+                                if (interviewRecordingSummary != null) interviewAnnotatedExporter?.enqueue(event.outputResults.outputUri, diagnosticName, interviewRecordingSummary)
                                 val f9Take = f9ActiveTake?.let {
                                     f9FinishTakeMetadata(it, interviewRecordingSummary)
                                 }
@@ -17306,7 +17440,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         v259Prefs().edit().putBoolean("smart_exposure", v259SmartExposureAssistOn).apply()
         if (::directorOverlayView.isInitialized) {
             directorOverlayView.setDirectorEnabled(
-                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
         }
         val message = if (v259SmartExposureAssistOn) {
@@ -17517,9 +17651,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
         if (::directorOverlayView.isInitialized) {
-            directorOverlayView.setTrackingMode(v255SubjectTracking)
+            if (!isInterviewCamera()) directorOverlayView.setTrackingMode(v255SubjectTracking)
             directorOverlayView.setDirectorEnabled(
-                headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+                isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
             )
         }
     }
@@ -17607,7 +17741,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val ny = (y / previewView.height.toFloat()).coerceIn(0f, 1f)
         if (::directorOverlayView.isInitialized) {
             directorOverlayView.setTrackingAnchor(nx, ny)
-            directorOverlayView.setTrackingMode(v255SubjectTracking)
+            if (!isInterviewCamera()) directorOverlayView.setTrackingMode(v255SubjectTracking)
         }
         if (currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
             toast("TRACK TARGET ARMED • LOOKING FOR NEAREST FACE")

@@ -184,6 +184,69 @@ class DevelopUgandaDirectorOverlayView(
 
 
     @Volatile
+    private val interviewSlots = arrayOfNulls<Int>(2)
+    private var interviewSlot = 0
+    private var interviewPinned = false
+    private var interviewCandidates = emptyList<Face>()
+    private var interviewFrameAt = 0L
+    var interviewGuide = 0
+    val interviewTargetId: Int? get() = if (interviewPinned) interviewSlots[interviewSlot] else null
+    var interviewFocus = ""
+    var interviewSwitchListener: (() -> Unit)? = null
+    private val interviewPen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.CYAN; strokeWidth = 2f }
+
+    fun resetInterviewGuests() {
+        interviewSlots.fill(null)
+        interviewCandidates = emptyList()
+        interviewPinned = false
+        interviewFocus = ""
+    }
+
+    fun chooseInterviewSlot(slot: Int) {
+        interviewSlot = slot
+        interviewPinned = true
+        interviewFocus = ""
+        interviewSwitchListener?.invoke()
+        invalidate()
+    }
+
+    fun tapInterviewFace(x: Float, y: Float): Boolean {
+        if (SystemClock.uptimeMillis() - interviewFrameAt > 1500L) return false
+        val face = interviewCandidates.filter { it.trackingId != null &&
+            it.boundingBox.contains((x * inputWidth).toInt(), (y * inputHeight).toInt()) }
+            .minByOrNull { it.boundingBox.width() * it.boundingBox.height() } ?: return false
+        val existing = interviewSlots.indexOf(face.trackingId)
+        if (existing >= 0) interviewSlot = existing else interviewSlots[interviewSlot] = face.trackingId
+        chooseInterviewSlot(interviewSlot)
+        return true
+    }
+
+    private fun drawInterviewGuide(canvas: Canvas, w: Float, h: Float) {
+        val pen = interviewPen
+        pen.style = Paint.Style.STROKE
+        if (interviewGuide != 0) {
+            val centers = when (interviewGuide) { 1 -> listOf(0.33f); 2 -> listOf(0.67f); else -> listOf(0.3f,0.7f) }
+            canvas.drawLine(w*0.08f,h*0.31f,w*0.92f,h*0.31f,pen)
+            for (x in centers) canvas.drawOval(w*(x-0.11f),h*0.15f,w*(x+0.11f),h*0.48f,pen)
+        }
+        if (!interviewPinned) return
+        val face = interviewCandidates.firstOrNull { it.trackingId != null && it.trackingId == interviewSlots[interviewSlot] }
+        val fresh = SystemClock.uptimeMillis() - interviewFrameAt <= 1500L
+        val name = if (interviewSlot == 0) "A" else "B"
+        val status = when {
+            interviewSlots[interviewSlot] == null -> "Tap a face for $name"
+            !fresh || face == null -> "Searching for $name"
+            else -> "$name  $interviewFocus"
+        }
+        if (fresh && face != null) {
+            val r = face.boundingBox
+            canvas.drawRect(r.left*w/inputWidth,r.top*h/inputHeight,r.right*w/inputWidth,r.bottom*h/inputHeight,pen)
+        }
+        pen.style = Paint.Style.FILL
+        pen.textSize = 16f * resources.displayMetrics.scaledDensity
+        canvas.drawText(status, w*0.06f, h*0.64f, pen)
+    }
+
     private var trackingMode = "OFF"
 
     private fun isTypedTracking() = DevelopUgandaTypedDetector.isTypedMode(trackingMode)
@@ -685,8 +748,14 @@ class DevelopUgandaDirectorOverlayView(
 
                     if (compactSubjectGuide && isObjectTracking()) return@addOnSuccessListener
                     val compactTracking = compactSubjectGuide && trackingMode != "OFF"
+                    if (interviewObservationsEnabled) {
+                        interviewCandidates = sorted
+                        interviewFrameAt = SystemClock.uptimeMillis()
+                    }
                     val selected =
-                        if (compactTracking) selectCompactSubject(sorted)
+                        if (interviewObservationsEnabled && interviewPinned)
+                            sorted.firstOrNull { it.trackingId != null && it.trackingId == interviewSlots[interviewSlot] }
+                        else if (compactTracking) selectCompactSubject(sorted)
                         else when (trackingMode) {
                             "TAP FACE" -> {
                                 val ax = trackingAnchorX
@@ -738,7 +807,7 @@ class DevelopUgandaDirectorOverlayView(
                     }
                     updateDetectionBoxes(faces)
 
-                    val primary = faces.firstOrNull()
+                    val primary = if (interviewObservationsEnabled && interviewPinned) selected else faces.firstOrNull()
 
                     compositionMessage =
                         if (trackingMode != "OFF") {
@@ -1436,6 +1505,7 @@ class DevelopUgandaDirectorOverlayView(
             return
         }
 
+        if (interviewObservationsEnabled) drawInterviewGuide(canvas, w, h)
         if (compactSubjectGuide && trackingMode != "OFF") {
             drawCompactSubjectGuide(canvas, w, h)
             return
