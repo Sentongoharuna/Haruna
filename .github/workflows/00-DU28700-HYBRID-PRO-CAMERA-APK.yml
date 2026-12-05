@@ -1,5 +1,5 @@
-name: 00 - DU 290.00 STARTUP RESILIENCE APK
-# Builds V290.00 from the committed Android project.
+name: 00 - DU 290.10 CUSTOM COLORS APK
+# Builds V290.10 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29000-startup-resilience'
+      - 'codex/du29010-custom-colors'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: du29000-startup-resilience-${{ github.ref }}
+  group: du29010-custom-colors-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29000' app/build.gradle.kts
-          grep -F 'versionName = "290.00-startup-resilience"' app/build.gradle.kts
+          grep -F 'versionCode = 29010' app/build.gradle.kts
+          grep -F 'versionName = "290.10-custom-colors"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -68,7 +68,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29000-STARTUP-RESILIENCE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29010-CUSTOM-COLORS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29000-STARTUP-RESILIENCE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29010-CUSTOM-COLORS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -104,7 +104,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29000-STARTUP-RESILIENCE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29010-CUSTOM-COLORS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

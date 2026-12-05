@@ -463,6 +463,23 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     private fun parts9And10SettingsStayModeScoped() {
+        val page = DevelopUgandaAppearance.Surface.PAGE
+        val accent = DevelopUgandaAppearance.Surface.ACCENT
+        val before = DevelopUgandaAppearance.appliedColors(app)
+        try {
+            DevelopUgandaAppearance.select(app, page, page.options[1])
+            DevelopUgandaAppearance.select(app, accent, accent.options[2])
+            require(DevelopUgandaAppearance.resource(app, page) == page.options[1].resource)
+            require(DevelopUgandaAppearance.resource(app, accent) == accent.options[2].resource)
+            DevelopUgandaAppearance.setEnabled(app, page, false)
+            require(DevelopUgandaAppearance.resource(app, page) == page.standard)
+            require(DevelopUgandaAppearance.choice(app, page) == page.options[1])
+            require(DevelopUgandaAppearance.resource(app, accent) == accent.options[2].resource)
+        } finally {
+            DevelopUgandaAppearance.reset(app)
+        }
+        require(DevelopUgandaAppearance.appliedColors(app) == before)
+
         app.getSharedPreferences("develop_uganda_parts_9_10", Context.MODE_PRIVATE)
             .edit().clear().commit()
         DevelopUgandaParts9And10Settings.setEnabled(

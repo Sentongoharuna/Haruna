@@ -38,11 +38,14 @@ object DevelopUgandaFivemods8Theme {
     fun color(@ColorRes resourceId: Int): Int =
         applicationContext.getColor(resourceId)
 
-    @get:ColorInt val surface: Int get() = color(R.color.du_surface)
-    @get:ColorInt val surfaceRaised: Int get() = color(R.color.du_surface_raised)
-    @get:ColorInt val content: Int get() = color(R.color.du_content)
-    @get:ColorInt val contentDim: Int get() = color(R.color.du_content_dim)
-    @get:ColorInt val accent: Int get() = color(R.color.du_accent)
+    @get:ColorInt val surface: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.PAGE)
+    @get:ColorInt val surfaceRaised: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.CARD)
+    @get:ColorInt val content: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.TEXT)
+    @get:ColorInt val contentDim: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.TEXT, muted = true)
+    @get:ColorInt val accent: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.ACCENT)
+    private fun appearanceColor(surface: DevelopUgandaAppearance.Surface, muted: Boolean = false): Int =
+        color(DevelopUgandaAppearance.resource(applicationContext, surface, muted))
+
     @get:ColorInt val modeMain: Int get() = color(R.color.du_mode_main)
     @get:ColorInt val modeLive: Int get() = color(R.color.du_mode_live)
     @get:ColorInt val modeTikTok: Int get() = color(R.color.du_mode_tiktok)

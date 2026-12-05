@@ -551,9 +551,39 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "WORKFLOW + SYSTEM SETTINGS • V289.30",
+            "WORKFLOW + SYSTEM SETTINGS",
             "WORKFLOW • GUIDANCE • STORY • RECOVERY • ACCESSIBILITY"
         )
+
+        section(page, "APPEARANCE")
+        DevelopUgandaAppearance.Surface.entries.forEach { surface ->
+            val active = DevelopUgandaAppearance.enabled(this, surface)
+            val choice = DevelopUgandaAppearance.choice(this, surface)
+            toggle(page, "Customize ${surface.label}", "Off uses the default color.", {
+                DevelopUgandaAppearance.enabled(this, surface)
+            }) {
+                DevelopUgandaAppearance.setEnabled(this, surface, !active)
+                recreate()
+            }
+            action(page, "Choose ${surface.label} color",
+                if (active) "Applied: ${choice.label}" else "Default active • saved choice: ${choice.label}", cyan) {
+                val chooser = androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle(surface.label)
+                    .setSingleChoiceItems(surface.options.map { it.label }.toTypedArray(),
+                        surface.options.indexOf(choice)) { dialog, index ->
+                        DevelopUgandaAppearance.select(this, surface, surface.options[index])
+                        dialog.dismiss()
+                        recreate()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .create()
+                DevelopUgandaDialogStyler.show(chooser)
+            }
+        }
+        action(page, "Reset appearance", "Restore all four default colors.", cyan) {
+            DevelopUgandaAppearance.reset(this)
+            recreate()
+        }
 
         section(page, "DISPLAY LAYOUT")
         action(

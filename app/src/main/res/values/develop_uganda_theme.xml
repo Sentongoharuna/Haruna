@@ -16,6 +16,20 @@
     <color name="du_content">#FFFFFF</color>
     <color name="du_content_dim">#C0CBE2</color>
     <color name="du_accent">#FF3D8B</color>
+    <color name="du_custom_graphite">#181C23</color>
+    <color name="du_custom_forest">#102C25</color>
+    <color name="du_custom_plum">#2C1831</color>
+    <color name="du_custom_charcoal">#292E38</color>
+    <color name="du_custom_deep_teal">#123A3D</color>
+    <color name="du_custom_aubergine">#402A49</color>
+    <color name="du_custom_ivory">#FFF4DD</color>
+    <color name="du_custom_ivory_muted">#DBCBAE</color>
+    <color name="du_custom_ice">#E5F5FF</color>
+    <color name="du_custom_ice_muted">#BBDAEA</color>
+    <color name="du_custom_mint">#67E9BE</color>
+    <color name="du_custom_gold">#FFD278</color>
+    <color name="du_custom_sky">#83CFFF</color>
+
     <!-- Mode identity only: never use these for preview, analysis or recorded pixels. -->
     <color name="du_mode_main">#D0B06F</color>
     <color name="du_mode_live">#7FAFC9</color>
