@@ -279,7 +279,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val manager = getSystemService(android.hardware.camera2.CameraManager::class.java)
                 val physical = manager?.getCameraCharacteristics(key.substringAfter('/'))
                     ?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)
-                logical.filter { physical?.contains(it) == true }
+                logical.filter { candidate -> physical?.any { it == candidate } == true }
             }
         }.getOrDefault(emptyList())
         irisCacheLens = key
