@@ -1092,7 +1092,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             else -> {
                 set(0, "EDIT") { v267Open(DevelopUgandaEditorActivity::class.java) }
                 set(1, "STORY") { v267Open(DevelopUgandaV269SmartStoryDeskActivity::class.java) }
-                set(2, "QUEUE") { v267Open(DevelopUgandaV274MediaVaultActivity::class.java) }
+                set(2, "QUEUE") { v267Open(DevelopUgandaDeliveryQueueActivity::class.java) }
                 set(3, "PACKAGES") { v267Open(DevelopUgandaStoryPackagesActivity::class.java) }
             }
         }
@@ -1827,33 +1827,36 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         titleRow.addView(text("GUIDED WORKFLOW • NEXT ACTION", 13.2f, white, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        titleRow.addView(text(audit.shortLabel(), 7.4f, if (audit.ok) green else red, true).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(132), ViewGroup.LayoutParams.WRAP_CONTENT))
+        titleRow.addView(v267ActionButton("VERIFY ACTIONS", if (audit.ok) green else red) {
+            DevelopUgandaV270Guidance.showAudit(this)
+        }.apply { contentDescription = "Verify actions. ${audit.shortLabel()}" }, LinearLayout.LayoutParams(-2, dp(48)))
         shell.addView(titleRow)
 
         val clipCount = DevelopUgandaV269StoryDeskStore.clipCount(this)
         val progress = DevelopUgandaV269StoryDeskStore.progress(this)
         val score = workflowConfidenceScore()
         val next = when {
-            score < 75 -> "1 • PREPARE • fix health warnings before recording"
+            score < 75 -> "1 • PREPARE • review camera readiness"
             clipCount == 0 -> "2 • SHOOT • record ${DevelopUgandaV269StoryDeskStore.activeShot(this)}"
             DevelopUgandaV269StoryDeskStore.lastRating(this) == "UNRATED" -> "3 • REVIEW • rate the latest take"
             progress < 100 -> "2 • SHOOT • next ${DevelopUgandaV269StoryDeskStore.activeShot(this)}"
             else -> "5 • DELIVER • story shot list is complete"
         }
         shell.addView(text(next, 9f, gold, true).apply { setPadding(0, space(5), 0, space(8)) })
-        shell.addView(text("Recommended order: PREPARE → SHOOT → REVIEW → COLOR/EDIT → PACKAGE/SHARE. Touch ⓘ anywhere you see it for plain-language help.", 8f, muted, false))
 
-        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row1.addView(v267ActionButton("1 PREPARE", green) { v267Open(DevelopUgandaCameraHealthActivity::class.java) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = space(3) })
-        row1.addView(v267ActionButton("2 SHOOT", cyan) { v267OpenSelectedMode() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = space(3); rightMargin = space(3) })
-        row1.addView(v267ActionButton("3 REVIEW", gold) { v267Open(DevelopUgandaV265ProxySyncReviewActivity::class.java) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = space(3) })
-        shell.addView(row1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = space(8) })
 
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(v267ActionButton("4 COLOR / EDIT", violet) { v267Open(DevelopUgandaColorStudioActivity::class.java) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = space(3) })
-        row2.addView(v267ActionButton("5 DELIVER", gold) { v267Open(DevelopUgandaV269SmartStoryDeskActivity::class.java) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = space(3); rightMargin = space(3) })
-        row2.addView(v267ActionButton("VERIFY\nACTIONS", if (audit.ok) green else red) { DevelopUgandaV270Guidance.showAudit(this) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = space(3) })
-        shell.addView(row2, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = space(6) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun stage(label: String, accent: Int, action: () -> Unit) {
+            row.addView(v267ActionButton(label, accent, action), LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (row.childCount > 0) marginStart = dp(4)
+            })
+        }
+        stage("Prepare", green) { v267Open(DevelopUgandaCameraHealthActivity::class.java) }
+        stage("Shoot", cyan) { v267OpenSelectedMode() }
+        stage("Review", gold) { v267Open(DevelopUgandaV274MediaVaultActivity::class.java) }
+        stage("Edit", violet) { v267Open(DevelopUgandaEditorActivity::class.java) }
+        stage("Deliver", gold) { v267Open(DevelopUgandaDeliveryQueueActivity::class.java) }
+        shell.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(4) })
         return shell
     }
 

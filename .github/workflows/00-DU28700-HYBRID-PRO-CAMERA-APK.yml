@@ -1,5 +1,5 @@
-name: 00 - DU 290.50 VIDEO EXPORT DETAILS APK
-# Builds V290.50 from the committed Android project.
+name: 00 - DU 290.51 EXISTING SCREENS APK
+# Builds V290.51 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29050-video-export-details'
+      - 'codex/du29051-existing-screens'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29050' app/build.gradle.kts
-          grep -F 'versionName = "290.50-video-export-details"' app/build.gradle.kts
+          grep -F 'versionCode = 29051' app/build.gradle.kts
+          grep -F 'versionName = "290.51-existing-screens"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -68,7 +68,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29050-VIDEO-EXPORT-DETAILS-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29051-EXISTING-SCREENS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29050-VIDEO-EXPORT-DETAILS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29051-EXISTING-SCREENS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -104,7 +104,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29050-VIDEO-EXPORT-DETAILS-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29051-EXISTING-SCREENS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
