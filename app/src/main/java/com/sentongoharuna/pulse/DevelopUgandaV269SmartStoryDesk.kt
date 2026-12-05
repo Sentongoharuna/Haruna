@@ -34,6 +34,7 @@ object DevelopUgandaV269StoryDeskStore {
     fun recentActivityEnabled(context: Context) = prefs(context).getBoolean("recent_activity_enabled", true)
     fun autoCompleteShot(context: Context) = prefs(context).getBoolean("auto_complete_shot", true)
     fun storyTitle(context: Context) = prefs(context).getString("story_title", "") ?: ""
+    fun storyStartedAt(context: Context) = prefs(context).getLong("story_started_at", 0L)
     fun storyLocation(context: Context) = prefs(context).getString("story_location", "") ?: ""
     fun storyReporter(context: Context) = prefs(context).getString("story_reporter", "") ?: ""
     fun storyDeadline(context: Context) = prefs(context).getString("story_deadline", "") ?: ""
@@ -50,6 +51,9 @@ object DevelopUgandaV269StoryDeskStore {
 
     fun saveStory(context: Context, title: String, location: String, reporter: String, deadline: String) {
         prefs(context).edit()
+            .apply {
+                if (title.trim() != storyTitle(context)) putLong("story_started_at", System.currentTimeMillis())
+            }
             .putString("story_title", title.trim())
             .putString("story_location", location.trim())
             .putString("story_reporter", reporter.trim())

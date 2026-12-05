@@ -409,7 +409,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
         page.addView(DevelopUgandaProductionWorkflow.stepLabel(this, DevelopUgandaProductionWorkflow.Stage.SETUP))
         action(page, "NEXT · OPEN ${DevelopUgandaModeProfiles.selected(this).displayName}",
             "Check your camera settings below, then open the selected mode to shoot.", gold) {
-            DevelopUgandaProductionWorkflow.open(this, DevelopUgandaProductionWorkflow.Stage.SHOOT)
+            DevelopUgandaProductionWorkflow.finishSetupAndShoot(this)
         }
 
         section(page, "DISPLAY LAYOUT")

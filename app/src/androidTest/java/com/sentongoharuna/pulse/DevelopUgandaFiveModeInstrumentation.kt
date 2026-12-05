@@ -1187,6 +1187,24 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 val expectedStages = listOf("1  Plan", "2  Set up", "3  Shoot", "4  Review", "5  Edit", "6  Deliver")
                 val stageButtons = buttons.map { it.text.toString() }.filter { it in expectedStages }
                 require(stageButtons == expectedStages) { "Production workflow stages are missing or out of order" }
+                val destinations = listOf(
+                    DevelopUgandaV269SmartStoryDeskActivity::class.java,
+                    DevelopUgandaV275CameraSettingsActivity::class.java,
+                    DevelopUgandaModeProfiles.selected(activity).destination,
+                    DevelopUgandaV274MediaVaultActivity::class.java,
+                    DevelopUgandaEditorActivity::class.java,
+                    DevelopUgandaDeliveryQueueActivity::class.java,
+                )
+                expectedStages.zip(destinations).forEach { (stage, expected) ->
+                    val monitor = addMonitor(expected.name, android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null), true)
+                    try {
+                        runOnMainSync { buttons.first { it.text.toString() == stage }.performClick() }
+                        require(monitor.hits == 1) { "$stage did not open ${expected.simpleName}" }
+                    } finally {
+                        removeMonitor(monitor)
+                        DevelopUgandaV28012RuntimeGuard.clearPendingRoute(activity)
+                    }
+                }
                 require(buttons.any { it.text.toString() == "FIND A TOOL" })
                 require(buttons.any { it.text.toString() == "WORKFLOW GUIDE" })
                 require(buttons.any { it.text.toString() == "FULL DASHBOARD" })

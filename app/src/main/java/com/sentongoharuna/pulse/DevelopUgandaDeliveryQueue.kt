@@ -694,7 +694,7 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
             isFillViewport = true
             addView(content)
         }
-        DevelopUgandaAdaptivePageLayout.attach(this, scroll, content, fullSpanCount = 4)
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, content, fullSpanCount = 6)
         setContentView(scroll)
         render()
     }
@@ -715,6 +715,15 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
         content.removeAllViews()
         content.post { DevelopUgandaAdaptivePageLayout.recapture(content) }
         content.addView(DevelopUgandaProductionWorkflow.stepLabel(this, DevelopUgandaProductionWorkflow.Stage.DELIVER))
+        val export = DevelopUgandaProductionWorkflow.lastExport(this)
+        if (export != null) {
+            content.addView(action("SHARE LAST SAVED EXPORT") {
+                if (!DevelopUgandaProductionWorkflow.shareExport(this, export)) render()
+            })
+        }
+        content.addView(action(if (export == null) "OPEN EDIT TO EXPORT A VIDEO" else "OPEN EDIT") {
+            DevelopUgandaProductionWorkflow.open(this, DevelopUgandaProductionWorkflow.Stage.EDIT)
+        })
         content.addView(action("OPEN MEDIA VAULT") {
             DevelopUgandaProductionWorkflow.open(this, DevelopUgandaProductionWorkflow.Stage.REVIEW)
         })
