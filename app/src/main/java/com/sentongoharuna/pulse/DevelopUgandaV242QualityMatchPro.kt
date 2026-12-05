@@ -648,6 +648,11 @@ object DevelopUgandaV242QualityMatchPro {
                             override fun onViewDetachedFromWindow(v: View) { v.removeCallbacks(update) }
                         })
                         if (readout.isAttachedToWindow) readout.post(update)
+                    },
+                    v253CameraTool("Tool 12 • Metalens Color Fringe Correction", { "COLOR ALIGN" },
+                        "Reduce colored outlines near the edges of a still image by aligning red and blue with green.",
+                        "Freeze a camera frame or open a photo. Try Auto, fine-tune the red and blue sliders, compare the original, then save a corrected PNG.") { box, _ ->
+                        box.addView(v253MiniAction("OPEN FRINGE CORRECTION") { FringeDialog().show(activity.supportFragmentManager, "du_metalens_fringe") })
                     }
                 ))
             }

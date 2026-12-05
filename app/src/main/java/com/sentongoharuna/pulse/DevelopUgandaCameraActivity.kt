@@ -296,6 +296,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }.getOrDefault(false)
     }
 
+    internal fun fringePreview(): android.graphics.Bitmap? =
+        if (::previewView.isInitialized && cameraPreviewStreaming) previewView.bitmap else null
+
     internal fun irisSummary(): String {
         val cam = camera ?: return "CAMERA NOT READY"
         val stops = irisStops()
