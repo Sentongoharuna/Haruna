@@ -283,7 +283,10 @@ object DevelopUgandaV242QualityMatchPro {
             }
             header.addView(
                 TextView(activity).apply {
-                    text = "V287.10 • MAIN CAMERA Q CONTROL"
+                    val version = runCatching {
+                        activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
+                    }.getOrNull()?.substringBefore('-')
+                    text = listOfNotNull(version?.let { "V$it" }, "MAIN CAMERA Q CONTROL").joinToString(" • ")
                     textSize = 11.4f
                     setTextColor(DevelopUgandaFivemods8Theme.content)
                     typeface = Typeface.DEFAULT_BOLD
@@ -303,6 +306,10 @@ object DevelopUgandaV242QualityMatchPro {
             })
 
             val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            val scroll = ScrollView(activity).apply {
+                isFillViewport = false
+                addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
 
             val v260Search = android.widget.EditText(activity).apply {
                 hint = "Search settings • audio, LUT, tracking, project, thermal…"
@@ -331,6 +338,17 @@ object DevelopUgandaV242QualityMatchPro {
                 setPadding(dp(5), dp(4), dp(5), dp(7))
             })
 
+            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                v253Section(body, "CAMERA TOOLS")
+                body.addView(cameraToolsGrid { tool ->
+                    v260Search.text.clear()
+                    if (tool.number == 1) {
+                        DevelopUgandaCornerReplay.show(activity)
+                    } else {
+                        openCameraToolRow(scroll, body, tool.number)
+                    }
+                })
+            }
             v253Section(body, "MAIN CAMERA • QUICK CONTROL")
             val v288Console = v253LiveValue(activity.v288OperatorConsole()).apply {
                 textSize = 12f
@@ -2322,10 +2340,6 @@ object DevelopUgandaV242QualityMatchPro {
                 }
             ))
 
-            val scroll = ScrollView(activity).apply {
-                isFillViewport = false
-                addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            }
             drawer.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             drawer.addView(TextView(activity).apply {
                 text = "V273 is cumulative: it preserves V272 Field Sound + Continuity, V271 Output Master + Live Coach, V269 Story Desk, V262→V264 director work, V265 proxy review, the established palette and clean deck. Motion/rehearsal controls are added without removing earlier builds; old bottom bars remain removed."
@@ -2560,6 +2574,117 @@ object DevelopUgandaV242QualityMatchPro {
                     .start()
             } else {
                 thumb.translationX = target
+            }
+        }
+
+        private data class CameraToolGuide(
+            val number: Int,
+            val name: String,
+            val purpose: String,
+            val instructions: String,
+            val available: Boolean = true,
+        ) {
+            val id: String get() = number.toString().padStart(2, '0')
+        }
+
+        private val cameraToolGuides
+            get() = listOf(
+                CameraToolGuide(1, "See Around Corners",
+                    "Replays a real LiDAR experiment showing the estimated position of a hidden subject.",
+                    "Tap Play Replay. Use Pause or Restart to inspect the signal and estimate. Live sensing requires an external LiDAR sensor."),
+                CameraToolGuide(2, "Night View",
+                    "Lifts dark areas on the viewfinder so you can frame in low light. Saved footage keeps its original exposure and color.",
+                    "Choose Soft, Strong, or Mono. Close Q to see the effect. Choose Off to clear it. Android 13 or later is required."),
+                CameraToolGuide(3, "Light Scope",
+                    "Shows preview brightness, near-black and near-white areas, and possible flicker.",
+                    "Open the controls while the live preview is running. Enable Lighting Coach if prompted. Tap Hold Reading to freeze the numbers and Resume Live to update them."),
+                CameraToolGuide(4, "Motion Events",
+                    "Highlights changes between sampled frames. Cyan marks brighter cells and amber marks darker cells.",
+                    "Choose a sensitivity and which polarity to show, then close Q. A steady camera makes subject changes easier to see. Choose Off to remove the overlay."),
+                CameraToolGuide(5, "Action Priority",
+                    "Gives focus priority to a detected person whose movement stands out across consecutive samples.",
+                    "Choose Action, close Q, and frame the people you want in view. Tap a person to take over selection. Choose Off to return to continuous focus."),
+                CameraToolGuide(6, "Subject Recognition",
+                    "Tracks supported subjects by type and shows a detection count and model score.",
+                    "Choose Person, Vehicle, Animal, Bird, Aircraft, or Auto Type. Tap a detected subject to select it. Use Strict to exclude weaker detections."),
+                CameraToolGuide(7, "Head-Align AF",
+                    "Requests focus on a steady, front-facing face. It uses head orientation.",
+                    "Switch to the front camera. Under Focus / Subject, choose Continuous AF. Turn this tool On, close Q, face the lens, and hold still for about two seconds."),
+                CameraToolGuide(8, "Global Shutter",
+                    "Captures the whole frame at once to reduce skew on fast motion.",
+                    "This feature requires a compatible image sensor. This slot has no camera controls yet.", false),
+                CameraToolGuide(9, "360° Reframe",
+                    "Lets you choose a viewing direction after capturing a spherical video.",
+                    "Full spherical capture requires a compatible 360° camera. This slot has no camera controls yet.", false),
+                CameraToolGuide(10, "Spatial Capture",
+                    "Reconstructs a 3D scene from multiple views of a location.",
+                    "This slot will contain capture instructions when Spatial Capture is available.", false),
+                CameraToolGuide(11, "Variable Aperture",
+                    "Changes the physical lens opening to control light and depth of field.",
+                    "A compatible variable-aperture lens is required. This slot has no camera controls yet.", false),
+                CameraToolGuide(12, "Metalens",
+                    "A flat optical element made from patterned nanostructures bends light.",
+                    "This research technology requires dedicated optics. This slot has no camera controls yet.", false),
+            )
+
+        private fun cameraToolsGrid(onOpen: (CameraToolGuide) -> Unit): LinearLayout =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                tag = "du_camera_tools_grid"
+                cameraToolGuides.chunked(3).forEach { tools ->
+                    val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+                    tools.forEach { tool ->
+                        val button = proButton("${tool.id}  ${tool.name}").apply {
+                            tag = "du_camera_tool_${tool.id}"
+                            textSize = 9f
+                            maxLines = 3
+                            contentDescription = "Tool ${tool.id}, ${tool.name}" + if (tool.available) "" else ", planned"
+                            if (!tool.available) alpha = 0.7f
+                            setOnClickListener {
+                                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                showCameraToolGuide(tool, onOpen)
+                            }
+                        }
+                        row.addView(button, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                            marginEnd = dp(3)
+                            bottomMargin = dp(4)
+                        })
+                    }
+                    addView(row)
+                }
+            }
+
+        private fun showCameraToolGuide(tool: CameraToolGuide, onOpen: (CameraToolGuide) -> Unit) {
+            val message = "WHAT IT DOES\n${tool.purpose}\n\nHOW TO USE IT\n${tool.instructions}"
+            val builder = android.app.AlertDialog.Builder(activity)
+                .setTitle("TOOL ${tool.id} • ${tool.name}")
+                .setMessage(message)
+                .setNegativeButton("CLOSE", null)
+            if (tool.available) {
+                builder.setPositiveButton(if (tool.number == 1) "PLAY REPLAY" else "OPEN CONTROLS") { _, _ ->
+                    onOpen(tool)
+                }
+            }
+            DevelopUgandaDialogStyler.show(builder.create(), DevelopUgandaCameraPage.MAIN)
+        }
+
+        private fun openCameraToolRow(scroll: ScrollView, body: LinearLayout, number: Int) {
+            val prefix = "v260_setting_row|tool ${number.toString().padStart(2, '0')} "
+            fun findRow(group: ViewGroup): LinearLayout? {
+                for (index in 0 until group.childCount) {
+                    val child = group.getChildAt(index)
+                    if (child is LinearLayout && child.tag?.toString()?.startsWith(prefix) == true) return child
+                    if (child is ViewGroup) findRow(child)?.let { return it }
+                }
+                return null
+            }
+            val row = findRow(body) ?: return
+            val header = row.getChildAt(0)
+            if (row.getChildAt(1)?.visibility != View.VISIBLE) header?.performClick()
+            scroll.post {
+                val bounds = android.graphics.Rect(0, 0, row.width, row.height)
+                scroll.offsetDescendantRectToMyCoords(row, bounds)
+                scroll.smoothScrollTo(0, bounds.top)
             }
         }
 

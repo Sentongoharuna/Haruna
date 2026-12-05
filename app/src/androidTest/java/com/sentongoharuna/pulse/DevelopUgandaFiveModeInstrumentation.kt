@@ -734,6 +734,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "Measured exposure/focus console is missing from MAIN Q"
         }
 
+        awaitTagged(root, "du_camera_tools_grid", 4_000L)
+        for (number in 1..12) {
+            val id = number.toString().padStart(2, '0')
+            val tool = awaitTagged(root, "du_camera_tool_$id", 4_000L)
+            require(tool.isClickable && tool.contentDescription.toString().contains("Tool $id"))
+        }
+
         val capability = activity.v287CameraCapabilitySummary()
         require(capability.contains("PHONE CAMERA")) { "Capability truth did not identify phone hardware" }
         require(capability.contains("PRE-RECORD UNAVAILABLE")) {
