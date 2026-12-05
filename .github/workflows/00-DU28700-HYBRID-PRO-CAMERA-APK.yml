@@ -1,5 +1,5 @@
-name: 00 - DU 289.60 LIVE WORKFLOW APK
-# Builds ordinary committed source directly; no generated overlay or archive.
+name: 00 - DU 289.50 RECORDING ADVISORIES APK
+# Builds V289.50 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du28960-live-workflow'
+      - 'codex/du28950-recording-advisories'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: du28960-live-workflow-${{ github.ref }}
+  group: du28950-recording-advisories-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 28960' app/build.gradle.kts
-          grep -F 'versionName = "289.60-live-workflow"' app/build.gradle.kts
+          grep -F 'versionCode = 28950' app/build.gradle.kts
+          grep -F 'versionName = "289.50-recording-advisories"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -68,7 +68,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28960-LIVE-WORKFLOW-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28950-RECORDING-ADVISORIES-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28960-LIVE-WORKFLOW-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28950-RECORDING-ADVISORIES-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -104,7 +104,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28960-LIVE-WORKFLOW-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28950-RECORDING-ADVISORIES-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

@@ -190,7 +190,7 @@ object DevelopUgandaFivemods12Preflight {
             .maxByOrNull { it.time }
     }.getOrNull()
 
-    internal fun network(context: Context): DevelopUgandaFivemods12PreflightItem {
+    private fun network(context: Context): DevelopUgandaFivemods12PreflightItem {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return item("network", "NETWORK", DevelopUgandaFivemods12Availability.UNKNOWN, "Connectivity service is unavailable.", DevelopUgandaFivemods12Fix.OPEN_NETWORK_SETTINGS)
         val capabilities = runCatching { manager.getNetworkCapabilities(manager.activeNetwork) }.getOrNull()
