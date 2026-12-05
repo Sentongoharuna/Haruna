@@ -11629,19 +11629,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         // Resolve the UI's FORMAT / HDR / stabilization choices against the
         // camera's actual CameraX capabilities before opening an encoder.
-        // A recovered interrupted session starts safely in HD rather than
-        // attempting the previous high-demand profile again.
-        val recoverySafeProfile =
-            runCatching {
-                DevelopUgandaV276RecordingSafety.needsRecoveryReview(this)
-            }.getOrDefault(false)
-        val preferredQualities =
-            if (recoverySafeProfile) {
-                listOf(Quality.HD, Quality.FHD, Quality.UHD)
-            } else {
-                buildQualityOrder()
-            }
-        var selectedQuality = Quality.HD
+        val preferredQualities = buildQualityOrder()
+        var selectedQuality = Quality.HIGHEST
+        var sdrProfiles: List<Quality> = emptyList()
         var selectedDynamicRange = DynamicRange.SDR
         var enableVideoStabilization = false
 
@@ -11649,21 +11639,20 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             try {
                 val capabilities =
                     Recorder.getVideoCapabilities(selectedCameraInfo)
-                val sdrQualities =
-                    capabilities.getSupportedQualities(DynamicRange.SDR)
+                val sdrQualities = capabilities.getSupportedQualities(DynamicRange.SDR)
+                sdrProfiles = sdrQualities
 
                 fun selectFrom(available: List<Quality>): Quality {
                     return preferredQualities.firstOrNull { it in available }
                         ?: listOf(Quality.FHD, Quality.HD, Quality.UHD)
                             .firstOrNull { it in available }
                         ?: available.firstOrNull()
-                        ?: Quality.HD
+                        ?: Quality.HIGHEST
                 }
 
                 selectedQuality = selectFrom(sdrQualities)
 
                 if (
-                    !recoverySafeProfile &&
                     wantsVideoHdr() &&
                     capabilities.supportedDynamicRanges.contains(DynamicRange.HLG_10_BIT)
                 ) {
@@ -11676,12 +11665,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 enableVideoStabilization =
-                    !recoverySafeProfile &&
                         wantsVideoStabilization() &&
                         capabilities.isStabilizationSupported
             } catch (_: Exception) {
-                // Keep the known-compatible SDR/HD profile below.
-                selectedQuality = Quality.HD
+                // Delegate to CameraX when the vendor omits profile metadata.
+                selectedQuality = Quality.HIGHEST
                 selectedDynamicRange = DynamicRange.SDR
                 enableVideoStabilization = false
             }
@@ -11690,7 +11678,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         coreDeliveredBitrateBps = coreBitrateFor(selectedQuality)
         val deliveredQualityLabel = coreQualityLabel(selectedQuality)
         coreDeliveredProfileLabel = when {
-            recoverySafeProfile -> "RECOVERY SAFE • $deliveredQualityLabel"
             preferredQualities.firstOrNull() == selectedQuality ->
                 "$deliveredQualityLabel DEVICE"
             else -> "${qualityDeckLabel()} → $deliveredQualityLabel"
@@ -11732,6 +11719,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         if (photoMode) {
             imageCapture = ImageCapture.Builder()
+                .setResolutionSelector(androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+                    .setResolutionStrategy(androidx.camera.core.resolutionselector.ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                    .build())
                 .setCaptureMode(
                     ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
                 )
@@ -11787,20 +11777,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     coreDeliveredBitrateBps
                 )
             } catch (_: Exception) {
-                // An encoder/profile negotiation failure gets one isolated
-                // fallback to SDR HD. It does not alter the UI or any project
-                // setting; it only protects the next REC attempt.
-                coreDeliveredBitrateBps = coreBitrateFor(Quality.HD)
-                coreDeliveredProfileLabel = "SAFE FALLBACK • 720"
-                activeVideoFpsLabel = "AUTO FPS"
-                activeVideoStabilizationLabel = "STAB OFF"
-                activeVideoDynamicRangeLabel = "SDR SAFE"
-                buildCoreVideoCapture(
-                    Quality.HD,
-                    DynamicRange.SDR,
-                    false,
-                    coreDeliveredBitrateBps
-                )
+                VideoCapture.withOutput(Recorder.Builder().build()).also {
+                    coreDeliveredProfileLabel = "DEVICE AUTO"
+                    activeVideoFpsLabel = "AUTO FPS"
+                    activeVideoStabilizationLabel = "STAB OFF"
+                    activeVideoDynamicRangeLabel = "SDR"
+                }
             }
         }
 
@@ -11844,21 +11826,46 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
         try {
-            camera =
-                if (photoMode) {
-                    p.bindToLifecycle(
-                        this,
-                        selector,
-                        session
-                    )
-                } else {
-                    p.bindToLifecycle(
-                        this,
-                        selector,
-                        preview,
-                        videoCapture!!
-                    )
+            camera = if (photoMode) {
+                try {
+                    p.bindToLifecycle(this, selector, session)
+                } catch (unsupported: IllegalArgumentException) {
+                    p.unbindAll()
+                    overlayEffect?.close()
+                    overlayEffect = null
+                    imageCapture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
+                    p.bindToLifecycle(this, selector, preview, imageCapture!!).also {
+                        toast("Device photo mode • image overlay unavailable")
+                    }
                 }
+            } else {
+                try {
+                    p.bindToLifecycle(this, selector, preview, videoCapture!!)
+                } catch (unsupported: IllegalArgumentException) {
+                    // Retry this lens with device-managed bitrate, FPS, SDR and stabilization.
+                    var bound: androidx.camera.core.Camera? = null
+                    for (profile in (preferredQualities + sdrProfiles).distinct().filter { it in sdrProfiles } + Quality.HIGHEST) {
+                        p.unbindAll()
+                        try {
+                            val builder = Recorder.Builder()
+                            if (profile != Quality.HIGHEST) builder.setQualitySelector(QualitySelector.from(profile))
+                            val attempt = VideoCapture.withOutput(builder.build())
+                            bound = p.bindToLifecycle(this, selector, preview, attempt)
+                            videoCapture = attempt
+                            coreDeliveredProfileLabel = "DEVICE AUTO"
+                            activeVideoFpsLabel = "AUTO FPS"
+                            activeVideoStabilizationLabel = "STAB OFF"
+                            activeVideoDynamicRangeLabel = "SDR"
+                            break
+                        } catch (_: IllegalArgumentException) {
+                            // Try the next advertised profile before switching lenses.
+                        }
+                    }
+                    bound ?: throw unsupported
+                }
+            }
+            val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
+            if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"
 
             torchOn = false
             torchButton.text = "LIGHT\nOFF"
@@ -11879,7 +11886,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             statusView.text =
-                if (photoMode) "PHOTO READY" else "STBY • $coreDeliveredProfileLabel"
+                if (photoMode) "PHOTO READY" + (deliveredSize?.let { " • ${it.width}×${it.height}" } ?: "") else "STBY • $coreDeliveredProfileLabel"
             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)
             recordButton.text =
                 if (photoMode) "● PHOTO" else "● RECORD"
