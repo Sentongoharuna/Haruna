@@ -524,6 +524,19 @@ object DevelopUgandaV242QualityMatchPro {
                                 SphericalReframeDialog().show(activity.supportFragmentManager, "du_spherical_reframe")
                             }
                         })
+                    },
+                    v253CameraTool(
+                        "Tool 10 • Turn a filmed location into a 3D scene",
+                        { "SPATIAL CAPTURE" },
+                        "Reconstruct matching features in two views as a colored 3D point cloud. Drag to revisit the captured area from another angle.",
+                        "Film a static scene while sliding right with a level camera. Open the clip, select two overlapping views, then orbit or save a PLY point cloud. Scale is relative."
+                    ) { box, _ ->
+                        box.addView(Button(activity).apply {
+                            text = "Build 3D scene from video"
+                            setOnClickListener {
+                                SpatialSceneDialog().show(activity.supportFragmentManager, "du_spatial_scene")
+                            }
+                        })
                     }
                 ))
             }
