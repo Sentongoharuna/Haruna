@@ -543,6 +543,7 @@ object DevelopUgandaV242QualityMatchPro {
                         { activity.irisSummary() },
                         "Check the active lens aperture and compare supported stops."
                     ) { box, refreshHeader ->
+                        box.addView(v253MiniAction("USE ON CAMERA") { setDrawer(false); showIrisBar() })
                         val readout = v253LiveValue(activity.irisReading())
                         box.addView(readout)
                         val guide = v253LiveValue("")
@@ -580,9 +581,9 @@ object DevelopUgandaV242QualityMatchPro {
                                 refreshHeader()
                                 guide.text = when {
                                     key == null -> "Wait for the camera preview to start."
-                                    support.startsWith("FIXED") -> "This lens exposes one aperture. You can record normally."
+                                    support.startsWith("FIXED") -> "Tap Use on camera to adjust exposure brightness on the live preview. The physical aperture stays fixed."
                                     support.endsWith(" STOPS") -> "Choose a stop before recording. Wait for Confirmed, capture A, then select a different stop and capture B to compare."
-                                    else -> "Use the live lens reading below to check aperture. Manual stops and A/B comparison are unavailable on this lens."
+                                    else -> "Tap Use on camera for live EV controls when supported. EV changes brightness while the physical aperture remains under camera control."
                                 }
                                 lastKey = key
                                 lastSupport = support
@@ -3057,7 +3058,90 @@ object DevelopUgandaV242QualityMatchPro {
             )
         }
 
+        private var irisBar: LinearLayout? = null
+
+        private fun showIrisBar() {
+            irisBar?.let { root.removeView(it) }
+            val panel = v253Panel()
+            irisBar = panel
+            panel.tag = "du_iris_preview_controls"
+            val status = v253LiveValue("")
+            panel.addView(status)
+            val row = LinearLayout(activity)
+            panel.addView(row)
+            var lens: String? = null
+            var mode = ""
+            var sampleA: DevelopUgandaCameraActivity.IrisSample? = null
+            fun message(value: String) = Toast.makeText(activity, value, Toast.LENGTH_SHORT).show()
+            fun action(label: String, description: String, run: () -> Unit) {
+                row.addView(v253MiniAction(label, run).apply { contentDescription = description },
+                    LinearLayout.LayoutParams(0, dp(44), 1f))
+            }
+            fun refresh() {
+                val current = activity.irisLensKey()
+                val stops = activity.irisStops()
+                val adjustable = stops.size > 1 && activity.irisWritable()
+                val ev = !adjustable && activity.irisEvState() != null
+                val kind = if (adjustable) "IRIS" else if (ev) "EXPOSURE EV" else "READ ONLY"
+                status.text = kind + " · " + (if (ev) activity.irisEvReading() else activity.irisReading())
+                if (lens == current && mode == kind) return
+                lens = current
+                mode = kind
+                sampleA = null
+                row.removeAllViews()
+                fun change(delta: Int) {
+                    if (ev) message(activity.adjustIrisEv(delta)) else {
+                        val applied = activity.irisAppliedStop()
+                        val index = stops.indexOfFirst { applied != null && kotlin.math.abs(it - applied) < .01f }
+                        val next = if (index < 0) (if (delta > 0) stops.lastIndex else 0) else (index + delta).coerceIn(stops.indices)
+                        message(activity.selectIris(stops[next]))
+                    }
+                }
+                if (adjustable || ev) {
+                    action("−", if (ev) "Darker exposure" else "Lower f-number") { change(-1) }
+                    action("+", if (ev) "Brighter exposure" else "Higher f-number") { change(1) }
+                    action(if (ev) "0 EV" else "Auto", "Reset adjustment") {
+                        message(if (ev) activity.adjustIrisEv(0, true) else activity.selectIris(null))
+                    }
+                    action("A", "Capture comparison A") {
+                        sampleA = activity.irisSample(ev)
+                        message(if (sampleA != null) "A captured. Adjust the setting, then tap B." else "Wait for readback before recording.")
+                    }
+                    action("B", "Capture and compare B") {
+                        val a = sampleA
+                        val b = activity.irisSample(ev)
+                        if (a == null || b == null || a.lens != b.lens) message("Capture A and B on the same lens before recording.")
+                        else if (if (ev) a.evIndex == b.evIndex else a.stop == b.stop) message("Change the setting and wait for the lens reading.")
+                        else {
+                            val pair = LinearLayout(activity)
+                            listOf("A" to a, "B" to b).forEach { (title, sample) ->
+                                val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                                col.addView(android.widget.ImageView(activity).apply { setImageBitmap(sample.bitmap) }, LinearLayout.LayoutParams(-1, dp(120)))
+                                col.addView(v253LiveValue(title + " · " + sample.label))
+                                pair.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                            }
+                            androidx.appcompat.app.AlertDialog.Builder(activity).setTitle(kind + " comparison")
+                                .setView(pair).setPositiveButton("Close", null).show()
+                        }
+                    }
+                }
+                action("×", "Hide Tool 11 controls") { root.removeView(panel); irisBar = null }
+            }
+            root.addView(panel, FrameLayout.LayoutParams(minOf(dp(360), (root.width - dp(24)).coerceAtLeast(dp(160))), -2,
+                Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(12) })
+            refresh()
+            val tick = object : Runnable {
+                override fun run() {
+                    if (irisBar !== panel || !panel.isAttachedToWindow) return
+                    if (panel.isShown) refresh()
+                    panel.postDelayed(this, 400L)
+                }
+            }
+            panel.postDelayed(tick, 400L)
+        }
+
         private fun setDrawer(open: Boolean) {
+            if (open) { irisBar?.let { root.removeView(it) }; irisBar = null }
             if (::exposureRuler.isInitialized) {
                 exposureRuler.visibility = View.GONE
             }

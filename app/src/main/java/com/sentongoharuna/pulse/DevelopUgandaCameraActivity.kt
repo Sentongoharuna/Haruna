@@ -248,7 +248,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var f9SilenceStartedAtMs = 0L
 
     private data class IrisFrame(val cameraId: String, val physicalId: String?, val stop: Float?,
-        val requested: Float?, val iso: Int?, val exposure: Long?, val received: Long)
+        val requested: Float?, val iso: Int?, val exposure: Long?, val received: Long,
+        val evIndex: Int?, val aeMode: Int?, val aeLock: Boolean?)
     @Volatile private var irisFrame: IrisFrame? = null
     private var irisOwner: androidx.camera.core.Camera? = null
     private var irisTarget: Float? = null
@@ -342,12 +343,38 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             (measured?.let { "Lens reports f/" + it } ?: "Awaiting lens readback")
     }
 
-    internal data class IrisSample(val lens: String, val stop: Float, val bitmap: android.graphics.Bitmap, val label: String)
+    internal fun irisEvState() = camera?.cameraInfo?.exposureState?.takeIf {
+        it.isExposureCompensationSupported && it.exposureCompensationStep.toFloat() > 0f
+    }
 
-    internal fun irisSample(): IrisSample? {
+    internal fun irisEvReading(): String {
+        val state = irisEvState() ?: return "Exposure control unavailable"
+        val frame = freshIrisFrame()
+        if (frame?.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF) return "Enable auto exposure to adjust EV"
+        if (frame?.aeLock == true) return "Unlock auto exposure to adjust EV"
+        val actual = frame?.evIndex ?: return "Waiting for EV readback"
+        return java.lang.String.format(java.util.Locale.US, "Lens reports %+.2f EV", actual * state.exposureCompensationStep.toFloat())
+    }
+
+    internal fun adjustIrisEv(delta: Int, reset: Boolean = false): String {
+        val state = irisEvState() ?: return "Exposure control unavailable"
+        val frame = freshIrisFrame() ?: return "Waiting for camera"
+        if (frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF || frame.aeLock == true) return irisEvReading()
+        val target = (if (reset) 0 else state.exposureCompensationIndex + delta)
+            .coerceIn(state.exposureCompensationRange.lower, state.exposureCompensationRange.upper)
+        v249SetExposureEv(target * state.exposureCompensationStep.toFloat())
+        return java.lang.String.format(java.util.Locale.US, "Requested %+.2f EV", target * state.exposureCompensationStep.toFloat())
+    }
+
+    internal data class IrisSample(val lens: String, val stop: Float?, val bitmap: android.graphics.Bitmap, val label: String, val evIndex: Int? = null)
+
+    internal fun irisSample(exposureComparison: Boolean = false): IrisSample? {
         if (!::previewView.isInitialized || recording != null) return null
         val frame = freshIrisFrame() ?: return null
-        val stop = irisAppliedStop() ?: return null
+        val stop = irisAppliedStop()
+        if (stop == null && !exposureComparison) return null
+        val ev = if (exposureComparison) irisEvState() ?: return null else null
+        if (ev != null && (frame.evIndex != ev.exposureCompensationIndex || frame.aeLock == true || frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF)) return null
         val lens = irisLensKey() ?: return null
         val image = previewView.bitmap ?: return null
         val scale = minOf(1f, 480f / maxOf(image.width, image.height))
@@ -355,7 +382,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             maxOf(1, (image.height * scale).toInt()), true)
         if (image !== thumb) image.recycle()
         val shutter = frame.exposure?.let { java.lang.String.format(java.util.Locale.US, "%.2f ms", it / 1e6) } ?: "unknown"
-        return IrisSample(lens, stop, thumb, "f/" + stop + " · Shutter " + shutter + " · ISO " + (frame.iso ?: "unknown"))
+        val evLabel = if (ev != null) java.lang.String.format(java.util.Locale.US, " · %+.2f EV", ev.exposureCompensationIndex * ev.exposureCompensationStep.toFloat()) else ""
+        return IrisSample(lens, stop, thumb, (stop?.let { "f/" + it } ?: "Aperture unreported") + evLabel + " · Shutter " + shutter + " · ISO " + (frame.iso ?: "unknown"), frame.evIndex)
     }
 
     internal fun selectIris(stop: Float?): String {
@@ -403,7 +431,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result.get(android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) else null
                 irisFrame = IrisFrame(session.device.id, physical, result.get(android.hardware.camera2.CaptureResult.LENS_APERTURE),
                     request.get(CaptureRequest.LENS_APERTURE), result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY),
-                    result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME), android.os.SystemClock.elapsedRealtime())
+                    result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME), android.os.SystemClock.elapsedRealtime(),
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_EXPOSURE_COMPENSATION),
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_MODE),
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_LOCK))
                 f9ActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
                 f9ActualShutterNs =

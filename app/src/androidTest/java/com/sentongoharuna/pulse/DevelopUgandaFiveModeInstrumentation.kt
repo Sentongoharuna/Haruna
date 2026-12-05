@@ -798,6 +798,15 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
         require(saved.contains("M3 SAVED"))
         require(applied.contains("M3 APPLIED"))
+        runOnMainSync {
+            val use = findViews(root, TextView::class.java).first { it.text.toString() == "USE ON CAMERA" }
+            use.performClick()
+        }
+        val irisBar = awaitTagged(root, "du_iris_preview_controls", 4_000L) as ViewGroup
+        val hide = findViews(irisBar, TextView::class.java).first { it.contentDescription == "Hide Tool 11 controls" }
+        runOnMainSync { hide.performClick() }
+        require(findTagged(root, "du_iris_preview_controls").isEmpty())
+
 
         runOnMainSync { activity.finish() }
         waitForIdleSync()
