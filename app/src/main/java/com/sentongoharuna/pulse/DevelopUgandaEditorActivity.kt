@@ -76,6 +76,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private var sourceUri: Uri? = null
     private var exportedUri: Uri? = null
+    private var finishedExportUri: Uri? = null
     private var socialMasterUri: Uri? = null
     private var socialMasterLabel: String = ""
     private lateinit var customOutputSummary: TextView
@@ -230,12 +231,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         buildPlayer()
 
         val directUri =
-            intent.getStringExtra("develop_uganda_edit_uri")
+            intent.getStringExtra(DevelopUgandaProductionWorkflow.EDIT_URI)
                 ?.takeIf { it.isNotBlank() }
                 ?.let { Uri.parse(it) }
 
         if (directUri != null) {
-            loadVideo(directUri, "RECENT CLIP")
+            loadVideo(directUri, intent.getStringExtra(DevelopUgandaProductionWorkflow.EDIT_LABEL) ?: "RECENT CLIP")
         } else {
             statusView.text =
                 "Choose a clip • edit it or create a TikTok / Reels master • V221"
@@ -271,16 +272,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             )
         )
 
-        root.addView(
-            label(
-                "OPTIONAL EDITOR SOCIAL MASTER • V222 SM CAMERA IS PRIMARY",
-                9.5f,
-                DevelopUgandaFivemods8Theme.contentDim,
-                true
-            ).apply {
-                setPadding(0, dp(2), 0, dp(7))
-            }
-        )
+        root.addView(DevelopUgandaProductionWorkflow.stepLabel(this, DevelopUgandaProductionWorkflow.Stage.EDIT))
 
         val pickerRow =
             LinearLayout(this).apply {
@@ -772,6 +764,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         applyWorkspaceOptions()
 
+        root.addView(action("NEXT · SHARE FINISHED VIDEO", DevelopUgandaFivemods8Theme.accent) {
+            shareFinishedExport()
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+
         // Viewer and assembly tools are separate workspaces. On an ordinary
         // phone they stack; on a wide/book window they occupy separate panes;
         // in tabletop posture the physical fold separates viewer and tools.
@@ -969,6 +965,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         ) { outcome ->
             assemblyExporter = null
             exportedUri = outcome.brandUri
+            finishedExportUri = outcome.brandUri
             statusView.text = outcome.detail
             if (outcome.complete) {
                 resultStateView.setSuccess(
@@ -1052,6 +1049,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
         if (!keepExport) {
             exportedUri = null
+            finishedExportUri = null
         }
 
         durationMs = 0L
@@ -1450,6 +1448,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
                             temp.delete()
                             exportedUri = uri
+                            finishedExportUri = uri
 
                             runOnUiThread {
                                 statusView.text =
@@ -1948,6 +1947,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 platform
 
                             runOnUiThread {
+                                finishedExportUri = uri
                                 statusView.text =
                                     "$platform MASTER SAVED • FORCED RE-ENCODE VERIFIED • $verification • original preserved"
 
@@ -2233,6 +2233,19 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
             throw e
         }
+    }
+
+    private fun shareFinishedExport() {
+        val uri = finishedExportUri ?: run {
+            toast("Export or save your edit before sharing")
+            return
+        }
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "video/mp4"
+            clipData = android.content.ClipData.newRawUri("Finished video", uri)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }, "Share finished video"))
     }
 
     private fun shareSocialMaster() {

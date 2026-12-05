@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -114,16 +115,11 @@ class DevelopUgandaStoryPlayerActivity :
                 )
             }
 
-        root.addView(
-            statusView,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                gravity =
-                    Gravity.TOP
-            }
-        )
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(statusView)
+        }
+        root.addView(header, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.TOP })
 
         reviewPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -162,6 +158,19 @@ class DevelopUgandaStoryPlayerActivity :
                 null
         ) {
             startPositionMs = intent.getLongExtra(EXTRA_START_MS, 0L).coerceAtLeast(0L)
+            val clipName = intent.getStringExtra(EXTRA_DIRECT_LABEL) ?: "Recorded video"
+            header.addView(Button(this).apply {
+                text = "NEXT · EDIT THIS CLIP"
+                isAllCaps = false
+                minimumHeight = dp(48)
+                DevelopUgandaBroadcastPresentation.styleButton(
+                    this, DevelopUgandaButtonWeight.PRIMARY, DevelopUgandaFivemods8Theme.accent,
+                )
+                setOnClickListener {
+                    player?.pause()
+                    DevelopUgandaProductionWorkflow.editClip(this@DevelopUgandaStoryPlayerActivity, directUri, clipName)
+                }
+            }, LinearLayout.LayoutParams(-1, -2))
             val takeId = intent.getStringExtra(EXTRA_TAKE_ID).orEmpty()
             buildReviewTimeline(takeId, directUri)
             playUri(

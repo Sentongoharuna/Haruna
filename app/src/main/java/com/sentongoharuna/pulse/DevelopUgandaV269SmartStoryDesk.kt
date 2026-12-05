@@ -265,6 +265,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
             )
         }, LinearLayout.LayoutParams(dp(82),dp(40)))
         host.addView(top)
+        host.addView(DevelopUgandaProductionWorkflow.stepLabel(this, DevelopUgandaProductionWorkflow.Stage.PLAN))
         host.addView(text("SMART STORY + FIELD DESK • GUIDED ORDER",11f,gold,true).apply{setPadding(0,dp(2),0,dp(6))})
         host.addView(text("Follow the numbered sections. Small instructions tell you what each step achieves. Nothing on this page burns into the recorded video.",8.5f,muted,false))
 
@@ -279,10 +280,18 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
         story.addView(locationInput, fieldLp())
         story.addView(reporterInput, fieldLp())
         story.addView(deadlineInput, fieldLp())
-        story.addView(action("SAVE STORY",gold){
-            DevelopUgandaV269StoryDeskStore.saveStory(this,titleInput.text.toString(),locationInput.text.toString(),reporterInput.text.toString(),deadlineInput.text.toString())
+        fun saveStory() {
+            DevelopUgandaV269StoryDeskStore.saveStory(this, titleInput.text.toString(),
+                locationInput.text.toString(), reporterInput.text.toString(), deadlineInput.text.toString())
+        }
+        story.addView(action("SAVE STORY", gold) {
+            saveStory()
             toast("STORY SAVED")
             refresh()
+        }, fullButtonLp())
+        story.addView(action("SAVE STORY & OPEN CAMERA SETTINGS", cyan) {
+            saveStory()
+            DevelopUgandaProductionWorkflow.open(this, DevelopUgandaProductionWorkflow.Stage.SETUP)
         }, fullButtonLp())
         host.addView(story)
 

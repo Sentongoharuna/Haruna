@@ -567,6 +567,7 @@ object DevelopUgandaV242QualityMatchPro {
             })
             body.addView(toolsPanel)
             applyToolLayout()
+            body.addView(v253MiniAction("NEXT · REVIEW LAST TAKE") { activity.openWorkflowReview() })
             body.addView(v253MiniAction("NAMED RECORDING PROFILES") {
                 showNamedRecordingProfiles()
             })

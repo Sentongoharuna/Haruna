@@ -479,6 +479,17 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(lastRefreshView)
         }
         page.addView(hero)
+        section(page, "PRODUCTION WORKFLOW")
+        val workflow = panelBlock().apply { tag = DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN }
+        DevelopUgandaProductionWorkflow.Stage.entries.forEach { stage ->
+            workflow.addView(v267ActionButton("${stage.ordinal + 1}  ${stage.title}", gold) {
+                DevelopUgandaProductionWorkflow.open(this, stage)
+            }, LinearLayout.LayoutParams(-1, dp(44)))
+            workflow.addView(text(stage.detail, 11f, muted, false).apply {
+                setPadding(0, 0, 0, space(7))
+            })
+        }
+        page.addView(workflow)
         page.addView(v267ActionButton("CUSTOMIZE HOME", gold) {
             DevelopUgandaWorkspaceOptions.show(this, DevelopUgandaWorkspaceOptions.Area.HOME, ::recreate)
         }, LinearLayout.LayoutParams(-1, dp(48)))

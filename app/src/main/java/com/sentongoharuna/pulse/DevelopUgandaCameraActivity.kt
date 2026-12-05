@@ -17013,6 +17013,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         v260Prefs().edit().putBoolean("profile_audio_${currentCameraPage().name}", enabled).apply()
     }
 
+    internal fun openWorkflowReview() {
+        if (recording != null) {
+            toast("Finish the recording before opening review")
+            return
+        }
+        val latest = DevelopUgandaV274MediaVaultStore.lastClipForMode(this, currentCameraPage())
+        if (latest != null) DevelopUgandaProductionWorkflow.reviewClip(this, latest)
+        else DevelopUgandaProductionWorkflow.open(this, DevelopUgandaProductionWorkflow.Stage.REVIEW)
+    }
+
     internal fun v260NamedProfileLabel(slot: Int): String {
         val key = v287PresetSlot("NAMED_$slot").first
         return v260Prefs().getString("${key}_name", null) ?: "Profile $slot · Empty"

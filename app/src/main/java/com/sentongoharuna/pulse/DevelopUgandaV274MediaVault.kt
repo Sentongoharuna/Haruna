@@ -445,6 +445,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
             addView(text("Original CameraX masters are never overwritten here. Social aspect-changing presets clearly say RENDER REQUIRED until a renderer creates a new file.", 8.1f, muted, false).apply { setPadding(0, dp(6), 0, 0) })
         }
         root.addView(hero)
+        root.addView(DevelopUgandaProductionWorkflow.stepLabel(this, DevelopUgandaProductionWorkflow.Stage.REVIEW))
 
         root.addView(settingsPanel())
         root.addView(deliveryPanel())
@@ -730,6 +731,10 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
 
         val actionRow = LinearLayout(this@DevelopUgandaV274MediaVaultActivity).apply { orientation = LinearLayout.HORIZONTAL }
         actionRow.addView(button("REVIEW", cyan) { openClip(c) }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        actionRow.addView(button("EDIT", gold) {
+            DevelopUgandaProductionWorkflow.editClip(this@DevelopUgandaV274MediaVaultActivity,
+                Uri.parse(c.uri), c.displayTitle.ifBlank { c.name })
+        }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(4) })
         actionRow.addView(button("FRAME GRAB", violet) { frameGrab(c) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(4) })
         actionRow.addView(button("SHARE", green) { shareClip(c) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(4) })
         addView(actionRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(5) })
@@ -805,11 +810,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
     }
 
     private fun openClip(c: DevelopUgandaV274MediaVaultStore.Clip) {
-        startActivity(Intent(this, DevelopUgandaStoryPlayerActivity::class.java).apply {
-            putExtra(DevelopUgandaStoryPlayerActivity.EXTRA_DIRECT_URI, c.uri)
-            putExtra(DevelopUgandaStoryPlayerActivity.EXTRA_DIRECT_LABEL, c.name)
-            putExtra(DevelopUgandaStoryPlayerActivity.EXTRA_TAKE_ID, c.name)
-        })
+        DevelopUgandaProductionWorkflow.reviewClip(this, c)
     }
 
     private fun shareClip(c: DevelopUgandaV274MediaVaultStore.Clip) {

@@ -714,7 +714,10 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
         if (!::content.isInitialized) return
         content.removeAllViews()
         content.post { DevelopUgandaAdaptivePageLayout.recapture(content) }
-        content.addView(label("DELIVERY QUEUE", 13f, DevelopUgandaFivemods8Theme.content, true))
+        content.addView(DevelopUgandaProductionWorkflow.stepLabel(this, DevelopUgandaProductionWorkflow.Stage.DELIVER))
+        content.addView(action("OPEN MEDIA VAULT") {
+            DevelopUgandaProductionWorkflow.open(this, DevelopUgandaProductionWorkflow.Stage.REVIEW)
+        })
         content.addView(label(
             "REAL OFFSETS • SHA-256 REQUIRED ON ARRIVAL • UPLOADS YIELD TO CAPTURE",
             11f,
