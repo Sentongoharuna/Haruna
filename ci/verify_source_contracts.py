@@ -223,8 +223,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28870' in gradle and 'versionName = "288.70-light-scope"' in gradle,
-     "light-scope version identity changed")
+need('versionCode = 28880' in gradle and 'versionName = "288.80-motion-events"' in gradle,
+     "motion-events version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -558,7 +558,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V288.70 INSTRUMENT' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V288.80 INSTRUMENT' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 for anchor in (
     "fun applyInstrumentPage(root: View)",
@@ -800,8 +800,8 @@ for anchor in (
     "timeout-minutes: 60",
     "timeout 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace",
     "00-1-FIVEMODS12-RUN4-SOURCE.zip",
-    "Run all 36 bounded device tests",
-    "00-DOWNLOAD-DU28870-LIGHT-SCOPE-APK-",
+    "Run all 37 bounded device tests",
+    "00-DOWNLOAD-DU28880-MOTION-EVENTS-APK-",
 ):
     need(anchor in workflow, f"gated ordinary-source workflow missing: {anchor}")
 need("continue-on-error" not in workflow,
@@ -815,14 +815,14 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28870',
-    'versionName = "288.70-light-scope"',
-    "Run all 36 bounded API 35 device tests",
+    'versionCode = 28880',
+    'versionName = "288.80-motion-events"',
+    "Run all 37 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28870-LIGHT-SCOPE-APK-",
+    "00-DOWNLOAD-DU28880-MOTION-EVENTS-APK-",
 ):
-    need(anchor in recovery_workflow, f"light-scope workflow missing: {anchor}")
+    need(anchor in recovery_workflow, f"motion-events workflow missing: {anchor}")
 
 # V286.60: the responsive layer may resize the remaining LIVE record control,
 # but no device shape may re-enable legacy rows, duplicate preview graphics or
@@ -1187,7 +1187,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "288.70-light-scope",
+    "release": "288.80-motion-events",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

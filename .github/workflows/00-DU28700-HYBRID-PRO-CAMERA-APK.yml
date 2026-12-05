@@ -1,4 +1,4 @@
-name: 00 - DU 288.70 LIGHT SCOPE APK
+name: 00 - DU 288.80 MOTION EVENTS APK
 # Builds ordinary committed source directly; no generated overlay or archive.
 
 on:
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: du28870-light-scope-${{ github.ref }}
+  group: du28880-motion-events-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 28870' app/build.gradle.kts
-          grep -F 'versionName = "288.70-light-scope"' app/build.gradle.kts
+          grep -F 'versionCode = 28880' app/build.gradle.kts
+          grep -F 'versionName = "288.80-motion-events"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -68,7 +68,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28870-LIGHT-SCOPE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28880-MOTION-EVENTS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -79,7 +79,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 36 bounded API 35 device tests
+      - name: Run all 37 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28870-LIGHT-SCOPE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28880-MOTION-EVENTS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -104,7 +104,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28870-LIGHT-SCOPE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28880-MOTION-EVENTS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

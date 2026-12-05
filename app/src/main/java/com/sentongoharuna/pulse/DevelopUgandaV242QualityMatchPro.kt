@@ -392,6 +392,32 @@ object DevelopUgandaV242QualityMatchPro {
                     })
                 },
                 v253ExpandableRow(
+                    "Tool 04 • Motion Events",
+                    { activity.motionSensitivity() },
+                    "Cyan marks brighter cells and amber marks darker cells. Changes are inferred from sampled camera frames. Camera movement and exposure shifts can also trigger markers."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf("OFF" to "OFF", "SUBTLE CHANGES" to "SUBTLE", "BALANCED" to "BALANCED", "LARGE CHANGES" to "LARGE"),
+                        { activity.motionSensitivity() },
+                    ) { value -> activity.setMotionSensitivity(value); refresh() }
+                    box.addView(v253SubLabel("POLARITY DISPLAY"))
+                    v253ChoiceGrid(
+                        box,
+                        listOf("BOTH" to "BOTH", "BRIGHTER ONLY" to "BRIGHTER", "DARKER ONLY" to "DARKER"),
+                        { activity.motionPolarity() },
+                    ) { value -> activity.setMotionPolarity(value) }
+                    val readout = v253LiveValue(activity.motionEventsReading()).apply { textSize = 12f }
+                    box.addView(readout)
+                    handler.post(object : Runnable {
+                        override fun run() {
+                            if (activity.isFinishing || activity.isDestroyed) return
+                            if (readout.isShown) readout.text = activity.motionEventsReading()
+                            handler.postDelayed(this, 650L)
+                        }
+                    })
+                },
+                v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
                     "Main Camera can follow a face, a person, a vehicle or a general object. Tap to select a target or let automatic modes choose. Tracking Response changes how often metering updates."

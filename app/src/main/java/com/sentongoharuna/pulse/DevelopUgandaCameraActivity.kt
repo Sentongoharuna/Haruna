@@ -188,7 +188,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var cameraPreviewStreaming = false
         set(value) {
             field = value
-            if (!value) lightScopeSample = null
+            if (!value) {
+                lightScopeSample = null
+                motionEventsView?.reset()
+            }
             if (::recordButton.isInitialized) recordButton.waitingForPreview = !value
         }
     private var cameraPreviewRecoveryAttempts = 0
@@ -589,7 +592,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 if (
-                    (directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (motionEventsEnabled() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     !cleanModeEnabled &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
@@ -625,6 +628,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         // screen-only exposure/light reading. No CameraX use case is
                         // added and no V277 guide can be burned into the saved master.
                         try {
+                            motionEventsView?.submitFrame(bitmap)
                             lightScopeSample = DevelopUgandaV277LightingExposure.analysePreview(
                                 this@DevelopUgandaCameraActivity,
                                 bitmap,
@@ -641,7 +645,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     this,
                     when {
                         objectTrackingActive() -> 340L
-                        v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
+                        motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
                         else -> 1100L
                     }
@@ -2947,6 +2951,22 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private var motionEventsView: DevelopUgandaMotionEventsView? = null
+
+    private fun motionEventsEnabled() = motionSensitivity() != "OFF"
+
+    internal fun motionSensitivity(): String = motionEventsView?.sensitivity ?: "OFF"
+    internal fun motionPolarity(): String = motionEventsView?.polarity ?: "BOTH"
+    internal fun setMotionSensitivity(value: String) { motionEventsView?.configure(nextSensitivity = value) }
+    internal fun setMotionPolarity(value: String) { motionEventsView?.configure(nextPolarity = value) }
+
+    internal fun motionEventsReading(): String = when {
+        !motionEventsEnabled() -> "MOTION EVENTS OFF"
+        cleanModeEnabled -> "MOTION EVENTS PAUSED IN CLEAN VIEW"
+        !cameraPreviewStreaming -> "WAITING FOR LIVE PREVIEW"
+        else -> motionEventsView?.readout().orEmpty()
+    }
+
     private var lightScopeSample: DevelopUgandaV277LightingExposure.Snapshot? = null
 
     internal fun lightScopeReading(): String {
@@ -3015,6 +3035,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
             applyNightPreview(v254Text("night_preview", "OFF"))
+            motionEventsView = DevelopUgandaMotionEventsView(this).also {
+                root.addView(it, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ))
+            }
         }
         v261ApplyAnamorphicPreview()
 
@@ -13732,6 +13758,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     override fun onPause() {
         cameraActivityResumed = false
+        motionEventsView?.reset()
         uiHandler.removeCallbacks(directorRunnable)
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
         uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)

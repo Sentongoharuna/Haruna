@@ -85,6 +85,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "typedTrackerDetectsPeopleAndVehicle" to ::typedTrackerDetectsPeopleAndVehicle,
             "cornerReplayIsPackaged" to ::cornerReplayIsPackaged,
             "nightPreviewEffectsCompile" to ::nightPreviewEffectsCompile,
+            "motionEventsRespectPolarityAndReset" to ::motionEventsRespectPolarityAndReset,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
@@ -1153,6 +1154,20 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 bitmap.recycle()
             }
         }
+    }
+
+    private fun motionEventsRespectPolarityAndReset() {
+        val model = DevelopUgandaContrastEvents(3)
+        val events = ByteArray(3)
+        model.update(intArrayOf(40, 80, 25), 0.25f, events)
+        require(events.contentEquals(byteArrayOf(0, 0, 0)))
+        model.update(intArrayOf(65, 42, 27), 0.25f, events)
+        require(events.contentEquals(byteArrayOf(1, -1, 0)))
+        model.update(intArrayOf(65, 42, 38), 0.25f, events)
+        require(events.contentEquals(byteArrayOf(0, 0, 1)))
+        model.reset()
+        model.update(intArrayOf(220, 0, 50), 0.25f, events)
+        require(events.contentEquals(byteArrayOf(0, 0, 0)))
     }
 
     private fun nightPreviewEffectsCompile() {
