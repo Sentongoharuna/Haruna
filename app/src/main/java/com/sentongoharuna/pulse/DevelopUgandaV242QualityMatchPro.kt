@@ -542,28 +542,95 @@ object DevelopUgandaV242QualityMatchPro {
                         "Tool 11 • Physical Iris",
                         { activity.irisSummary() },
                         "A smaller f-number opens a variable iris wider to admit more light. A larger f-number closes it and can keep more of the scene in focus.",
-                        "Choose a reported f-stop before recording. Compare Requested with Lens reports to see what the camera applied. Auto returns aperture control to the camera. Fixed lenses show their single f-stop."
+                        "Before recording, choose a stop and wait for Confirmed. Tap Capture A, keep the camera still, then select another stop and capture B. Compare the previews, shutter time and ISO. Auto releases the aperture override. Switching lenses clears the comparison."
                     ) { box, _ ->
-                        val stops = activity.irisStops()
                         val readout = v253LiveValue(activity.irisReading())
                         box.addView(readout)
-                        if (stops.size > 1 && activity.irisWritable()) {
-                            (listOf<Float?>(null) + stops).forEach { stop ->
-                                box.addView(Button(activity).apply {
-                                    text = stop?.let { "f/$it" } ?: "Auto"
-                                    setOnClickListener {
-                                        val status = activity.selectIris(stop)
-                                        readout.text = status
-                                        Toast.makeText(activity, status, Toast.LENGTH_SHORT).show()
-                                    }
-                                })
+                        val strip = android.widget.HorizontalScrollView(activity)
+                        val stopsRow = LinearLayout(activity)
+                        strip.addView(stopsRow)
+                        box.addView(strip)
+                        val compare = LinearLayout(activity)
+                        box.addView(compare)
+                        val photos = LinearLayout(activity)
+                        box.addView(photos)
+                        val buttons = mutableMapOf<Float, Button>()
+                        val slots = arrayOfNulls<DevelopUgandaCameraActivity.IrisSample>(2)
+                        var lastKey: String? = null
+                        var lastSupport: String? = null
+                        fun drawPhotos() {
+                            photos.removeAllViews()
+                            slots.forEachIndexed { index, sample ->
+                                if (sample != null) {
+                                    val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+                                    column.addView(android.widget.ImageView(activity).apply {
+                                        setImageBitmap(sample.bitmap)
+                                        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                                    }, LinearLayout.LayoutParams(-1, dp(108)))
+                                    column.addView(v253LiveValue((if (index == 0) "A · " else "B · ") + sample.label))
+                                    photos.addView(column, LinearLayout.LayoutParams(0, -2, 1f))
+                                }
                             }
+                        }
+                        fun populate() {
+                            val key = activity.irisLensKey()
+                            val support = activity.irisSummary()
+                            if (lastKey != key || lastSupport != support) {
+                                lastKey = key
+                                lastSupport = support
+                                stopsRow.removeAllViews()
+                                compare.removeAllViews()
+                                buttons.clear()
+                                slots.fill(null)
+                                drawPhotos()
+                                val stops = activity.irisStops()
+                                if (stops.size > 1 && activity.irisWritable()) {
+                                    (listOf<Float?>(null) + stops).forEach { stop ->
+                                        val button = Button(activity).apply {
+                                            text = stop?.let { "f/" + it } ?: "Auto"
+                                            setOnClickListener {
+                                                Toast.makeText(activity, activity.selectIris(stop), Toast.LENGTH_SHORT).show()
+                                                readout.text = activity.irisReading()
+                                            }
+                                        }
+                                        stopsRow.addView(button)
+                                        if (stop != null) buttons[stop] = button
+                                    }
+                                    listOf("Capture A", "Capture B").forEachIndexed { index, title ->
+                                        compare.addView(Button(activity).apply {
+                                            text = title
+                                            setOnClickListener {
+                                                val sample = activity.irisSample()
+                                                val error = when {
+                                                    sample == null || sample.lens != lastKey -> "Wait for a fresh aperture and live preview before recording."
+                                                    index == 1 && slots[0] == null -> "Capture A first."
+                                                    index == 1 && slots[0]?.stop == sample.stop -> "Choose another f-stop and wait for confirmation."
+                                                    else -> null
+                                                }
+                                                if (error != null) Toast.makeText(activity, error, Toast.LENGTH_SHORT).show()
+                                                else {
+                                                    if (index == 0) slots[1] = null
+                                                    slots[index] = sample
+                                                    drawPhotos()
+                                                }
+                                            }
+                                        }, LinearLayout.LayoutParams(0, -2, 1f))
+                                    }
+                                }
+                            }
+                            val applied = activity.irisAppliedStop()
+                            buttons.forEach { (stop, button) ->
+                                val confirmed = applied != null && kotlin.math.abs(applied - stop) < .01f
+                                button.text = (if (confirmed) "✓ " else "") + "f/" + stop
+                                button.isSelected = confirmed
+                            }
+                            readout.text = support + " · " + activity.irisReading()
                         }
                         val update = object : Runnable {
                             override fun run() {
                                 if (!readout.isAttachedToWindow) return
-                                if (readout.isShown) readout.text = activity.irisReading()
-                                readout.postDelayed(this, 750L)
+                                if (readout.isShown) populate()
+                                readout.postDelayed(this, 500L)
                             }
                         }
                         readout.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
