@@ -1,5 +1,5 @@
-name: 00 - DU 290.63 INTERVIEW REVIEW APK
-# Builds V290.63 from the committed Android project.
+name: 00 - DU 290.64 INTERVIEW GRAPHS APK
+# Builds V290.64 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29063-interview-review'
+      - 'codex/du29064-interview-graphs'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29063' app/build.gradle.kts
-          grep -F 'versionName = "290.63-interview-review"' app/build.gradle.kts
+          grep -F 'versionCode = 29064' app/build.gradle.kts
+          grep -F 'versionName = "290.64-interview-graphs"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29063-INTERVIEW-REVIEW-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29064-INTERVIEW-GRAPHS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 40 bounded API 35 device tests
+      - name: Run all 41 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -94,13 +94,22 @@ jobs:
           arch: x86_64
           emulator-boot-timeout: 600
           disable-animations: true
-          script: timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace
+          script: |
+            timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace
+            adb pull /sdcard/Movies/develop.uganda/INTERVIEW_GRAPH_FIXTURE_BRAND.mp4 Interview-Graph-Export-Test.mp4
+
+      - name: Upload decoded-frame verified graph example
+        uses: actions/upload-artifact@v4
+        with:
+          name: Interview-Graph-Export-Test
+          path: Interview-Graph-Export-Test.mp4
+          if-no-files-found: error
 
       - name: Upload device-test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29063-INTERVIEW-REVIEW-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29064-INTERVIEW-GRAPHS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -110,7 +119,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29063-INTERVIEW-REVIEW-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29064-INTERVIEW-GRAPHS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

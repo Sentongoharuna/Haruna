@@ -74,7 +74,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val iso: Int?,
         val interviewDisclaimer: Boolean,
         val composureTrend: List<Int> = emptyList(),
-        val statusSegment: Boolean = false
+        val statusSegment: Boolean = false,
+        val interviewReadings: DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary? = null
     )
 
     data class Outcome(
@@ -307,6 +308,18 @@ class DevelopUgandaFivemods9DualOutputExporter(
             // overlay. CLEAN remains the finalized CameraX MediaStore file and
             // is never opened for writing.
             overlays += DevelopUgandaReviewedCaptionOverlay(cues)
+        }
+
+        if (request.take.interviewDisclaimer) {
+            val readings = request.take.interviewReadings ?:
+                DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(emptyList(), false, false)
+            val shortEdge = minOf(cleanProbe.width, cleanProbe.height).takeIf { it > 0 } ?: 1080
+            val scale = shortEdge * 0.95f / 1024f
+            overlays += InterviewReadingPanel(readings, StaticOverlaySettings.Builder()
+                .setBackgroundFrameAnchor(0f, -0.95f)
+                .setOverlayFrameAnchor(0f, -1f)
+                .setScale(scale, scale)
+                .build())
         }
 
         val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(request.cleanUri).build())

@@ -87,6 +87,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "motionEventsRespectPolarityAndReset" to ::motionEventsRespectPolarityAndReset,
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
+            "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
             "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
             // Global font-scale changes can restart Android activities. Keep
@@ -1235,6 +1236,47 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 bitmap.recycle()
             }
         }
+    }
+
+    private fun interviewBrandContainsRecordedGraphTrace() {
+        val input = java.io.File.createTempFile("brand-source-", ".mp4", app.cacheDir)
+        val completed = java.util.concurrent.CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
+        try {
+            context.assets.open("interview-brand-test.mp4").use { stream ->
+                input.outputStream().use { stream.copyTo(it) }
+            }
+            val samples = (1..3).map { i -> DevelopUgandaInterviewObservationEngine.InterviewOverlaySample(
+                i * 1000L, "", 0, emptyMap(), emptyList(), "DEMO", 1, i * 23f, i * 11f, 0f) }
+            val metadata = DevelopUgandaFivemods9DualOutputExporter.TakeMetadata(
+                takeId = "INTERVIEW_GRAPH_FIXTURE", mode = "INTERVIEW", capturedAtMs = 0L, operator = "",
+                locationName = null, latitude = null, longitude = null, altitudeM = null, weather = null,
+                shutterNs = null, iso = null, interviewDisclaimer = true,
+                interviewReadings = DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(samples, true, true))
+            runOnMainSync {
+                DevelopUgandaFivemods9DualOutputExporter(app, { false }) { completed.complete(it) }
+                    .enqueue(android.net.Uri.fromFile(input), metadata)
+            }
+            val outcome = completed.get(75L, TimeUnit.SECONDS)
+            val uri = requireNotNull(outcome.brandUri) { outcome.detail }
+            val reader = android.media.MediaMetadataRetriever()
+            try {
+                reader.setDataSource(app, uri)
+                fun amberPixels(timeUs: Long): Int {
+                    val frame = requireNotNull(reader.getFrameAtTime(timeUs, android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                    var count = 0
+                    for (y in frame.height * 3 / 4 until frame.height) for (x in frame.width / 2 until frame.width) {
+                        val c = frame.getPixel(x, y)
+                        if (android.graphics.Color.red(c) > 175 && android.graphics.Color.green(c) > 125 &&
+                            android.graphics.Color.blue(c) < android.graphics.Color.green(c) - 35) count++
+                    }
+                    frame.recycle()
+                    return count
+                }
+                val before = amberPixels(120_000)
+                val after = amberPixels(3_200_000)
+                require(after > before + 20) { "Timed BRAND graph trace missing: $before -> $after" }
+            } finally { reader.release() }
+        } finally { input.delete() }
     }
 
     private fun subjectRecognitionRoutesSupportedTypes() {

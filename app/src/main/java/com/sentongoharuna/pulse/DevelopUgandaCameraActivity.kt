@@ -11160,6 +11160,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return initial.copy(
             shutterNs = f9ActualShutterNs ?: initial.shutterNs,
             iso = f9ActualIso ?: initial.iso,
+            interviewReadings = interview,
             composureTrend = trend
         )
     }
@@ -11193,7 +11194,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             toast("${outcome.take.takeId}: BRAND MISSING • CLEAN is in Gallery")
             return
         }
-        toast("${outcome.take.takeId}: CLEAN + BRAND saved to Gallery")
+        if (outcome.take.interviewDisclaimer && outcome.brandUri != null) {
+            interviewCameraPrefs().edit()
+                .putString("last_graph_video", outcome.brandUri.toString()).apply()
+            toast("Interview graph video ready • open it in Interview Settings")
+        } else toast("${outcome.take.takeId}: CLEAN + BRAND saved to Gallery")
         when (outcome.take.mode) {
             "STATUS" -> outcome.brandUri?.let {
                 exportAdditiveDelivery(it, "${outcome.take.takeId}_BRAND")
@@ -11209,7 +11214,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "DIRECTOR / METADATA",
             "INTERVIEW READ-OUT OPTIONS",
             "RESET CAMERA",
-            "GUEST FOCUS • EXPOSURE • COLOUR • FRAMING"
+            "GUEST FOCUS • EXPOSURE • COLOUR • FRAMING",
+            "OPEN LAST GRAPH VIDEO"
         )
         AlertDialog.Builder(this)
             .setTitle("INTERVIEW SETTINGS")
@@ -11222,6 +11228,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     4 -> f9ShowInterviewReadoutOptions()
                     5 -> resetReportCameraSettings()
                     6 -> interviewPictureControls()
+                    7 -> {
+                        val uri = interviewCameraPrefs().getString("last_graph_video", null)
+                        if (uri == null) toast("Record an interview and wait for graph export to finish")
+                        else runCatching {
+                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
+                                .setDataAndType(Uri.parse(uri), "video/mp4")
+                                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                        }.onFailure { toast("Graph video could not be opened") }
+                    }
                 }
             }
             .setPositiveButton("DONE", null)
