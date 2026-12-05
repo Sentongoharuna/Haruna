@@ -451,6 +451,10 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
 
         val searchPanel = block(panel, cyan).apply {
             addView(text("FIND + FILTER MEDIA", 10f, white, true))
+            addView(button("CUSTOMIZE CLIP CARDS", cyan) {
+                DevelopUgandaWorkspaceOptions.show(this@DevelopUgandaV274MediaVaultActivity,
+                    DevelopUgandaWorkspaceOptions.Area.VAULT, ::refresh)
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
             addView(button("ORGANIZE VAULT", gold) { showOrganization() },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
             searchBox = EditText(this@DevelopUgandaV274MediaVaultActivity).apply {
@@ -688,12 +692,31 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         titleRow.addView(text(c.displayTitle.ifBlank { DevelopUgandaV274MediaVaultStore.shortName(c.name) }, 10.5f, white, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         titleRow.addView(text(if (c.isProtected) "🔒" else c.rating, 8.5f, if (c.isProtected) gold else green, true).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(titleRow)
-        addView(text(identity?.badge ?: "MODE UNKNOWN • IDENTITY UNAVAILABLE", 8.6f, identity?.accent ?: muted, true).apply { setPadding(0, dp(3), 0, 0) })
-        val sceneCode = c.scene.coerceIn(0, 999).toString().padStart(3, '0')
-val takeCode = c.take.coerceIn(0, 999).toString().padStart(3, '0')
-addView(text("${c.project} • ${c.camera} • MODE ${c.mode?.name ?: "UNKNOWN"} • S$sceneCode T$takeCode", 8.3f, cyan, true).apply { setPadding(0, dp(3), 0, 0) })
-        addView(text("MODE ${c.mode?.name ?: "UNKNOWN"} • ${DevelopUgandaV274MediaVaultStore.formatDuration(c.durationMs)} • ${DevelopUgandaV274MediaVaultStore.formatBytes(c.bytes)} • ${c.outputMode} • ${c.health}", 8.1f, muted, false).apply { setPadding(0, dp(3), 0, 0) })
-        if (c.warnings.isNotEmpty()) addView(text("WARN • ${c.warnings.joinToString(" • ").take(160)}", 7.7f, red, false).apply { setPadding(0, dp(3), 0, 0) })
+        fun show(option: DevelopUgandaWorkspaceOptions.Option): Boolean =
+            DevelopUgandaWorkspaceOptions.visible(this@DevelopUgandaV274MediaVaultActivity, option)
+        if (show(DevelopUgandaWorkspaceOptions.Option.VAULT_IDENTITY)) {
+            addView(text(identity?.badge ?: "Mode unknown", 8.6f, identity?.accent ?: muted, true)
+                .apply { setPadding(0, dp(3), 0, 0) })
+        }
+        if (show(DevelopUgandaWorkspaceOptions.Option.VAULT_SLATE)) {
+            val scene = c.scene.coerceIn(0, 999).toString().padStart(3, '0')
+            val take = c.take.coerceIn(0, 999).toString().padStart(3, '0')
+            addView(text("${c.project} • ${c.camera} • S$scene T$take", 8.3f, cyan, true)
+                .apply { setPadding(0, dp(3), 0, 0) })
+        }
+        if (show(DevelopUgandaWorkspaceOptions.Option.VAULT_STATS)) {
+            val duration = DevelopUgandaV274MediaVaultStore.formatDuration(c.durationMs)
+            val size = DevelopUgandaV274MediaVaultStore.formatBytes(c.bytes)
+            addView(text("$duration • $size • ${c.outputMode}", 8.1f, muted, false)
+                .apply { setPadding(0, dp(3), 0, 0) })
+        }
+        if (show(DevelopUgandaWorkspaceOptions.Option.VAULT_WARNINGS)) {
+            addView(text(c.health, 8.1f, muted, false).apply { setPadding(0, dp(3), 0, 0) })
+            if (c.warnings.isNotEmpty()) {
+                addView(text("WARN • ${c.warnings.joinToString(" • ").take(160)}", 7.7f, red, false)
+                    .apply { setPadding(0, dp(3), 0, 0) })
+            }
+        }
 
         val ratingRow = LinearLayout(this@DevelopUgandaV274MediaVaultActivity).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("KEEP" to green, "BEST" to gold, "RETAKE" to red).forEachIndexed { index, (value, tint) ->

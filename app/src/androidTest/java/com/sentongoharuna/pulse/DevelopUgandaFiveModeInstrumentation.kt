@@ -1162,6 +1162,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
 
             if (destination == DevelopUgandaGeneralHubActivity::class.java) {
+                require(buttons.any { it.text.toString() == "CUSTOMIZE HOME" })
                 val shell = awaitTagged(root, "du_instrument_home_shell", 4_000L) as ViewGroup
                 val footer = awaitTagged(root, "du_instrument_status_footer", 4_000L)
                 waitForIdleSync()

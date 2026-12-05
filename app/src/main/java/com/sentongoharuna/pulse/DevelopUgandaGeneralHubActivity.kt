@@ -64,6 +64,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private var lastOpenedCard: View? = null
     private var hasResumedOnce = false
     private lateinit var initialAppearance: DevelopUgandaAppearance.Snapshot
+    private lateinit var initialHomeVisibility: List<Boolean>
     private val uiFaultMarkers = mutableMapOf<String, TextView>()
 
     private var v267ReadyView: TextView? = null
@@ -200,6 +201,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initialAppearance = DevelopUgandaAppearance.snapshot(this)
+        initialHomeVisibility = DevelopUgandaWorkspaceOptions.snapshot(this, DevelopUgandaWorkspaceOptions.Area.HOME)
         runCatching { DevelopUgandaV28019FieldReliability.beginSession(this) }
             .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V28019 SESSION START", it) }
         val recoveryNeedsReview = runCatching {
@@ -264,7 +266,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (initialAppearance != DevelopUgandaAppearance.snapshot(this)) {
+        if (initialAppearance != DevelopUgandaAppearance.snapshot(this) ||
+            initialHomeVisibility != DevelopUgandaWorkspaceOptions.snapshot(this, DevelopUgandaWorkspaceOptions.Area.HOME)
+        ) {
             recreate()
             return
         }
@@ -475,7 +479,24 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(lastRefreshView)
         }
         page.addView(hero)
-        page.addView(buildV28012ProWorkflowConsole())
+        page.addView(v267ActionButton("CUSTOMIZE HOME", gold) {
+            DevelopUgandaWorkspaceOptions.show(this, DevelopUgandaWorkspaceOptions.Area.HOME, ::recreate)
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        val shortcuts = listOf(
+            Triple(DevelopUgandaWorkspaceOptions.Option.HOME_CAMERA, "MAIN CAMERA", DevelopUgandaAllProCameraActivity::class.java),
+            Triple(DevelopUgandaWorkspaceOptions.Option.HOME_EDITOR, "VIDEO EDITOR", DevelopUgandaEditorActivity::class.java),
+            Triple(DevelopUgandaWorkspaceOptions.Option.HOME_VAULT, "MEDIA VAULT", DevelopUgandaV274MediaVaultActivity::class.java),
+        ).filter { DevelopUgandaWorkspaceOptions.visible(this, it.first) }
+        if (shortcuts.isNotEmpty()) {
+            section(page, "PINNED SHORTCUTS")
+            shortcuts.forEach { (_, title, destination) ->
+                page.addView(v267ActionButton(title, cyan) { v267Open(destination) },
+                    LinearLayout.LayoutParams(-1, dp(48)))
+            }
+        }
+        if (DevelopUgandaWorkspaceOptions.visible(this, DevelopUgandaWorkspaceOptions.Option.HOME_CONSOLE)) {
+            page.addView(buildV28012ProWorkflowConsole())
+        }
 
         section(page, "1 • PREPARE • PROJECT / HEALTH / AUDIO / CAMERA")
         page.addView(
@@ -621,39 +642,45 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ) { "DELIVERY ${DevelopUgandaV269StoryDeskStore.socialPreset(this)} • ${DevelopUgandaV269StoryDeskStore.brandMode(this)}" }
         )
 
-        section(page, "DEEP PRO STATUS + INTELLIGENCE • PRESERVED / CONNECTED")
-        page.addView(buildV280SmartDirector())
-        page.addView(buildV279ActiveShootingHome())
-        page.addView(buildV275ControlSurface())
-        page.addView(buildV277LightingStrip())
-        page.addView(buildV276SafetyStrip())
-        page.addView(text("LIVE SYSTEM STATUS • V271–V276", 8.4f, muted, true).apply { setPadding(space(3), space(4), 0, space(6)) })
-        page.addView(buildV271LiveStrip())
-        page.addView(buildV272SoundStrip())
-        page.addView(buildV273MotionStrip())
-        page.addView(buildV274VaultStrip())
-        page.addView(buildV270GuidedWorkflow())
-        page.addView(buildV267CommandCenter())
-        page.addView(buildV269StoryCommand())
+        if (DevelopUgandaWorkspaceOptions.visible(this, DevelopUgandaWorkspaceOptions.Option.HOME_TELEMETRY)) {
+            section(page, "DEEP PRO STATUS + INTELLIGENCE • PRESERVED / CONNECTED")
+            page.addView(buildV280SmartDirector())
+            page.addView(buildV279ActiveShootingHome())
+            page.addView(buildV275ControlSurface())
+            page.addView(buildV277LightingStrip())
+            page.addView(buildV276SafetyStrip())
+            page.addView(text("LIVE SYSTEM STATUS • V271–V276", 8.4f, muted, true).apply { setPadding(space(3), space(4), 0, space(6)) })
+            page.addView(buildV271LiveStrip())
+            page.addView(buildV272SoundStrip())
+            page.addView(buildV273MotionStrip())
+            page.addView(buildV274VaultStrip())
+            page.addView(buildV270GuidedWorkflow())
+            page.addView(buildV267CommandCenter())
+            page.addView(buildV269StoryCommand())
+        }
 
-        section(page, "SPECIALIZED PRO CAMERAS • USE WHEN NEEDED")
-        page.addView(routeCard("PEOPLE / PORTRAIT FOCUS", "V205 • people, portraits and interviews • AF emphasis", cyan, DevelopUgandaFocusAssistCameraActivity::class.java) { "AF EMPHASIS • PEOPLE" })
-        page.addView(routeCard("SUBJECT METERING", "V206 • backlight, windows and mixed-light metering", gold, DevelopUgandaMeteringLockCameraActivity::class.java) { "AE / AWB • SUBJECT" })
-        page.addView(routeCard("BUILDINGS / LEVEL", "V207 • architecture, rooms, level and horizon work", green, DevelopUgandaHorizonCameraActivity::class.java) { "LEVEL / HORIZON • READY" })
-        page.addView(routeCard("WALK / ACTION STEADY", "V208 • movement, vehicles and stabilization-aware shooting", green, DevelopUgandaSteadyShotCameraActivity::class.java) { "STABILIZATION PATH • READY" })
-        page.addView(routeCard("NIGHT / LOW LIGHT", "V209 • dark interiors and night streets • lux-aware guidance", violet, DevelopUgandaNightIntelligenceCameraActivity::class.java) { "LOW LIGHT • LUX AWARE" })
-        page.addView(routeCard(DevelopUgandaModeProfiles.interview) { modeRouteStatus(DevelopUgandaModeProfiles.interview) })
-        page.addView(routeCard("VERIFIED REPORT", "V212 • site reports / incidents / telemetry / integrity workflow", cyan, DevelopUgandaVerifiedCameraActivity::class.java) { "REPORT / TELEMETRY • READY" })
-        page.addView(routeCard("LONG RECORD / THERMAL SAFE", "V213 • long takes and hot-condition protection", red, DevelopUgandaThermalSafeCameraActivity::class.java) { thermalStatusLabel() })
-        page.addView(routeCard("CINEMATIC LOOKS", "V214 • cinematic people / travel / creative shooting", violet, DevelopUgandaModeSignatureCameraActivity::class.java) { "CINEMA LOOK PATH • READY" })
-        page.addView(routeCard("SMART AUTO", "V215 • automatic guidance when you do not want to choose every mode manually", cyan, DevelopUgandaAutoDirectorCameraActivity::class.java) { "AUTO DIRECTOR • READY" })
+        if (DevelopUgandaWorkspaceOptions.visible(this, DevelopUgandaWorkspaceOptions.Option.HOME_SPECIALIST)) {
+            section(page, "SPECIALIZED PRO CAMERAS • USE WHEN NEEDED")
+            page.addView(routeCard("PEOPLE / PORTRAIT FOCUS", "V205 • people, portraits and interviews • AF emphasis", cyan, DevelopUgandaFocusAssistCameraActivity::class.java) { "AF EMPHASIS • PEOPLE" })
+            page.addView(routeCard("SUBJECT METERING", "V206 • backlight, windows and mixed-light metering", gold, DevelopUgandaMeteringLockCameraActivity::class.java) { "AE / AWB • SUBJECT" })
+            page.addView(routeCard("BUILDINGS / LEVEL", "V207 • architecture, rooms, level and horizon work", green, DevelopUgandaHorizonCameraActivity::class.java) { "LEVEL / HORIZON • READY" })
+            page.addView(routeCard("WALK / ACTION STEADY", "V208 • movement, vehicles and stabilization-aware shooting", green, DevelopUgandaSteadyShotCameraActivity::class.java) { "STABILIZATION PATH • READY" })
+            page.addView(routeCard("NIGHT / LOW LIGHT", "V209 • dark interiors and night streets • lux-aware guidance", violet, DevelopUgandaNightIntelligenceCameraActivity::class.java) { "LOW LIGHT • LUX AWARE" })
+            page.addView(routeCard(DevelopUgandaModeProfiles.interview) { modeRouteStatus(DevelopUgandaModeProfiles.interview) })
+            page.addView(routeCard("VERIFIED REPORT", "V212 • site reports / incidents / telemetry / integrity workflow", cyan, DevelopUgandaVerifiedCameraActivity::class.java) { "REPORT / TELEMETRY • READY" })
+            page.addView(routeCard("LONG RECORD / THERMAL SAFE", "V213 • long takes and hot-condition protection", red, DevelopUgandaThermalSafeCameraActivity::class.java) { thermalStatusLabel() })
+            page.addView(routeCard("CINEMATIC LOOKS", "V214 • cinematic people / travel / creative shooting", violet, DevelopUgandaModeSignatureCameraActivity::class.java) { "CINEMA LOOK PATH • READY" })
+            page.addView(routeCard("SMART AUTO", "V215 • automatic guidance when you do not want to choose every mode manually", cyan, DevelopUgandaAutoDirectorCameraActivity::class.java) { "AUTO DIRECTOR • READY" })
+        }
 
-        section(page, "PHOTO CAMERAS")
-        page.addView(routeCard("PHOTO PRO", "Professional still-photo path", cyan, DevelopUgandaPhotoProCameraActivity::class.java) { "STILL • PRO" })
-        page.addView(routeCard("BUILDING PHOTO", "Architecture and building stills", green, DevelopUgandaBuildingPhotoCameraActivity::class.java) { "STILL • ARCHITECTURE" })
-        page.addView(routeCard("PEOPLE PHOTO", "Portrait and people stills", gold, DevelopUgandaPeoplePhotoCameraActivity::class.java) { "STILL • PORTRAIT" })
-        page.addView(routeCard("NIGHT PHOTO", "Low-light still photography", violet, DevelopUgandaNightPhotoCameraActivity::class.java) { "STILL • LOW LIGHT" })
-        page.addView(routeCard("VERIFIED PHOTO", "Evidence / site / documented still-photo path", cyan, DevelopUgandaVerifiedPhotoCameraActivity::class.java) { "STILL • VERIFIED" })
+        if (DevelopUgandaWorkspaceOptions.visible(this, DevelopUgandaWorkspaceOptions.Option.HOME_PHOTO)) {
+            section(page, "PHOTO CAMERAS")
+            page.addView(routeCard("PHOTO PRO", "Professional still-photo path", cyan, DevelopUgandaPhotoProCameraActivity::class.java) { "STILL • PRO" })
+            page.addView(routeCard("BUILDING PHOTO", "Architecture and building stills", green, DevelopUgandaBuildingPhotoCameraActivity::class.java) { "STILL • ARCHITECTURE" })
+            page.addView(routeCard("PEOPLE PHOTO", "Portrait and people stills", gold, DevelopUgandaPeoplePhotoCameraActivity::class.java) { "STILL • PORTRAIT" })
+            page.addView(routeCard("NIGHT PHOTO", "Low-light still photography", violet, DevelopUgandaNightPhotoCameraActivity::class.java) { "STILL • LOW LIGHT" })
+            page.addView(routeCard("VERIFIED PHOTO", "Evidence / site / documented still-photo path", cyan, DevelopUgandaVerifiedPhotoCameraActivity::class.java) { "STILL • VERIFIED" })
+        }
 
         section(page, "ADVANCED + COMPLETE DECK")
         page.addView(

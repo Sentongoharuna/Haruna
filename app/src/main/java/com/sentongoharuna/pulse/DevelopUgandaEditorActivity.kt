@@ -671,21 +671,20 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             )
         )
 
-        root.addView(
-            label(
-                "SOCIAL MASTER • FORCED RE-ENCODE • 1080×1920 • H.264 • AAC • 30 FPS MAX • 2s KEYFRAMES",
-                8.5f,
-                DevelopUgandaFivemods8Theme.contentDim,
-                true
-            ).apply {
-                setPadding(
-                    0,
-                    dp(7),
-                    0,
-                    dp(3)
-                )
-            }
-        )
+        val socialHeading = label(
+            "SOCIAL MASTER • FORCED RE-ENCODE • 1080×1920 • H.264 • AAC • 30 FPS MAX • 2s KEYFRAMES",
+            8.5f,
+            DevelopUgandaFivemods8Theme.contentDim,
+            true
+        ).apply {
+            setPadding(
+                0,
+                dp(7),
+                0,
+                dp(3)
+            )
+        }
+        root.addView(socialHeading)
 
         val socialRow =
             LinearLayout(this).apply {
@@ -758,6 +757,20 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             val options = customOutput()
             exportSocialMaster("CUSTOM", options.videoMbps * 1_000_000, options)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+
+        fun applyWorkspaceOptions() {
+            fun apply(option: DevelopUgandaWorkspaceOptions.Option, vararg views: View) {
+                val visibility = if (DevelopUgandaWorkspaceOptions.visible(this, option)) View.VISIBLE else View.GONE
+                views.forEach { it.visibility = visibility }
+            }
+            apply(DevelopUgandaWorkspaceOptions.Option.EDITOR_ASSEMBLY, assemblyControlRow, assemblyActionRow, assemblyView)
+            apply(DevelopUgandaWorkspaceOptions.Option.EDITOR_SAVED, outputRow)
+            apply(DevelopUgandaWorkspaceOptions.Option.EDITOR_SOCIAL, socialHeading, socialRow)
+        }
+        root.addView(action("CUSTOMIZE EDITOR WORKSPACE", DevelopUgandaFivemods8Theme.accent) {
+            DevelopUgandaWorkspaceOptions.show(this, DevelopUgandaWorkspaceOptions.Area.EDITOR, ::applyWorkspaceOptions)
+        }, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        applyWorkspaceOptions()
 
         // Viewer and assembly tools are separate workspaces. On an ordinary
         // phone they stack; on a wide/book window they occupy separate panes;
