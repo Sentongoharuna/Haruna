@@ -91,7 +91,7 @@ class DevelopUgandaTimedBrandTextOverlay(
 ) : TextOverlay() {
     override fun getText(presentationTimeUs: Long): SpannableString {
         val timeMs = presentationTimeUs / 1_000L
-        val visible = if (timeMs in startMs until endMs) value else ""
+        val visible = if (timeMs in startMs until endMs) value else "\u00a0"
         return SpannableString(visible).apply {
             if (isEmpty()) return@apply
             setSpan(ForegroundColorSpan(DevelopUgandaFivemods8Theme.content), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

@@ -396,7 +396,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
                             request.take,
                             request.cleanUri,
                             null,
-                            "CLEAN SAVED • BRAND MISSING • render failed"
+                            "CLEAN SAVED • BRAND MISSING • render failed: " + generateSequence<Throwable>(exception) { it.cause }.joinToString(" / ") { it.message ?: it.javaClass.simpleName }
                         )
                     )
                 }
