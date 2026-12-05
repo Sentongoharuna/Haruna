@@ -51,7 +51,7 @@ object DevelopUgandaFivemods8Theme {
     @get:ColorInt val modeTikTok: Int get() = color(R.color.du_mode_tiktok)
     @get:ColorInt val modeStatus: Int get() = color(R.color.du_mode_status)
     @get:ColorInt val modeInterview: Int get() = color(R.color.du_mode_interview)
-    @get:ColorInt val outline: Int get() = color(R.color.du_outline)
+    @get:ColorInt val outline: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.BORDER)
     @get:ColorInt val record: Int get() = color(R.color.du_record)
     @get:ColorInt val warning: Int get() = color(R.color.du_warning)
     @get:ColorInt val systemChrome: Int get() = color(R.color.du_system_chrome)

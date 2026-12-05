@@ -30,6 +30,16 @@
     <color name="du_custom_gold">#FFD278</color>
     <color name="du_custom_sky">#83CFFF</color>
 
+    <color name="du_custom_midnight">#11182E</color>
+    <color name="du_custom_indigo">#252D50</color>
+    <color name="du_custom_rose_white">#FFF0F7</color>
+    <color name="du_custom_rose_muted">#D8BACB</color>
+    <color name="du_custom_coral">#FF927F</color>
+    <color name="du_custom_lavender">#C8AAFF</color>
+    <color name="du_custom_silver">#8E9DB2</color>
+    <color name="du_custom_teal_outline">#578C85</color>
+    <color name="du_custom_violet_outline">#967CB1</color>
+
     <!-- Mode identity only: never use these for preview, analysis or recorded pixels. -->
     <color name="du_mode_main">#D0B06F</color>
     <color name="du_mode_live">#7FAFC9</color>

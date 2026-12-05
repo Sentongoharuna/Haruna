@@ -548,6 +548,15 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
 }
 
 class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseActivity() {
+    private fun colorSwatch(choice: DevelopUgandaAppearance.ColorChoice): CharSequence {
+        val color = getColor(choice.resource)
+        val hex = String.format(java.util.Locale.ROOT, "#%06X", color and 0xFFFFFF)
+        return android.text.SpannableString("■  ${choice.label}  $hex").apply {
+            setSpan(android.text.style.ForegroundColorSpan(color), 0, 1,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
@@ -556,10 +565,38 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
         )
 
         section(page, "APPEARANCE")
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(space(10), space(10), space(10), space(10))
+            background = rounded(ink, line, 16, 1)
+            addView(label("Appearance preview", 14f, white, true))
+            addView(label("Text and secondary labels", 12f, muted, false).apply {
+                background = rounded(card, line, 12, 1)
+                setPadding(space(8), space(8), space(8), space(8))
+            })
+            addView(label("Primary action", 12f, ink, true).apply {
+                background = rounded(gold, gold, 12, 1)
+                setPadding(space(8), space(8), space(8), space(8))
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(5) })
+        }
+        page.addView(preview)
+        action(page, "Color presets", "Apply matching colors to all five surfaces in one step.", gold) {
+            val presets = DevelopUgandaAppearance.Preset.entries
+            val chooser = androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Color presets")
+                .setItems(presets.map { "${it.label} · ${it.detail}" }.toTypedArray()) { _, index ->
+                    DevelopUgandaAppearance.applyPreset(this, presets[index])
+                    recreate()
+                }
+                .setNegativeButton("Cancel", null)
+                .create()
+            DevelopUgandaDialogStyler.show(chooser)
+        }
+
         DevelopUgandaAppearance.Surface.entries.forEach { surface ->
             val active = DevelopUgandaAppearance.enabled(this, surface)
             val choice = DevelopUgandaAppearance.choice(this, surface)
-            toggle(page, "Customize ${surface.label}", "Off uses the default color.", {
+            toggle(page, "Customize ${surface.label}", "${surface.description} Off uses the default color.", {
                 DevelopUgandaAppearance.enabled(this, surface)
             }) {
                 DevelopUgandaAppearance.setEnabled(this, surface, !active)
@@ -569,7 +606,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
                 if (active) "Applied: ${choice.label}" else "Default active • saved choice: ${choice.label}", cyan) {
                 val chooser = androidx.appcompat.app.AlertDialog.Builder(this)
                     .setTitle(surface.label)
-                    .setSingleChoiceItems(surface.options.map { it.label }.toTypedArray(),
+                    .setSingleChoiceItems(surface.options.map(::colorSwatch).toTypedArray(),
                         surface.options.indexOf(choice)) { dialog, index ->
                         DevelopUgandaAppearance.select(this, surface, surface.options[index])
                         dialog.dismiss()
@@ -580,7 +617,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
                 DevelopUgandaDialogStyler.show(chooser)
             }
         }
-        action(page, "Reset appearance", "Restore all four default colors.", cyan) {
+        action(page, "Reset appearance", "Restore all five default colors and clear saved selections.", cyan) {
             DevelopUgandaAppearance.reset(this)
             recreate()
         }

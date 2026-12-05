@@ -475,6 +475,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             require(DevelopUgandaAppearance.resource(app, page) == page.standard)
             require(DevelopUgandaAppearance.choice(app, page) == page.options[1])
             require(DevelopUgandaAppearance.resource(app, accent) == accent.options[2].resource)
+            DevelopUgandaAppearance.Preset.entries.forEach { preset ->
+                DevelopUgandaAppearance.applyPreset(app, preset)
+                require(DevelopUgandaAppearance.Surface.entries.all { surface ->
+                    DevelopUgandaAppearance.resource(app, surface) ==
+                        (preset.colors[surface] ?: surface.standard)
+                })
+            }
         } finally {
             DevelopUgandaAppearance.reset(app)
         }

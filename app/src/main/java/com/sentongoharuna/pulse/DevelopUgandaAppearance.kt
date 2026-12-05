@@ -9,32 +9,81 @@ internal object DevelopUgandaAppearance {
 
     enum class Surface(
         val label: String,
+        val description: String,
         @ColorRes val standard: Int,
         val options: List<ColorChoice>,
     ) {
-        PAGE("Page background", R.color.du_surface, listOf(
+        PAGE("Page background", "The canvas behind workflow pages and settings.", R.color.du_surface, listOf(
             ColorChoice("Navy", R.color.du_surface),
             ColorChoice("Graphite", R.color.du_custom_graphite),
             ColorChoice("Forest", R.color.du_custom_forest),
             ColorChoice("Plum", R.color.du_custom_plum),
+            ColorChoice("Midnight", R.color.du_custom_midnight),
         )),
-        CARD("Cards and panels", R.color.du_surface_raised, listOf(
+        CARD("Cards and panels", "Raised panels, cards and list backgrounds.", R.color.du_surface_raised, listOf(
             ColorChoice("Slate blue", R.color.du_surface_raised),
             ColorChoice("Charcoal", R.color.du_custom_charcoal),
             ColorChoice("Deep teal", R.color.du_custom_deep_teal),
             ColorChoice("Aubergine", R.color.du_custom_aubergine),
+            ColorChoice("Indigo", R.color.du_custom_indigo),
         )),
-        TEXT("Text", R.color.du_content, listOf(
+        TEXT("Text", "Main labels and their matching secondary text.", R.color.du_content, listOf(
             ColorChoice("White", R.color.du_content, R.color.du_content_dim),
             ColorChoice("Ivory", R.color.du_custom_ivory, R.color.du_custom_ivory_muted),
             ColorChoice("Ice blue", R.color.du_custom_ice, R.color.du_custom_ice_muted),
+            ColorChoice("Rose white", R.color.du_custom_rose_white, R.color.du_custom_rose_muted),
         )),
-        ACCENT("Buttons and highlights", R.color.du_accent, listOf(
+        ACCENT("Buttons and highlights", "Primary buttons, active choices and highlights.", R.color.du_accent, listOf(
             ColorChoice("Hot pink", R.color.du_accent),
             ColorChoice("Mint", R.color.du_custom_mint),
             ColorChoice("Gold", R.color.du_custom_gold),
             ColorChoice("Sky blue", R.color.du_custom_sky),
+            ColorChoice("Coral", R.color.du_custom_coral),
+            ColorChoice("Lavender", R.color.du_custom_lavender),
         )),
+        BORDER("Borders and dividers", "Outlines around panels and secondary controls.", R.color.du_outline, listOf(
+            ColorChoice("Steel blue", R.color.du_outline),
+            ColorChoice("Silver", R.color.du_custom_silver),
+            ColorChoice("Teal", R.color.du_custom_teal_outline),
+            ColorChoice("Violet", R.color.du_custom_violet_outline),
+        )),
+    }
+
+    enum class Preset(val label: String, val detail: String, val colors: Map<Surface, Int>) {
+        ORIGINAL("Original", "Navy, white and hot pink", emptyMap()),
+        GRAPHITE("Graphite & Gold", "Graphite, charcoal, ivory, gold and silver", mapOf(
+            Surface.PAGE to R.color.du_custom_graphite, Surface.CARD to R.color.du_custom_charcoal,
+            Surface.TEXT to R.color.du_custom_ivory, Surface.ACCENT to R.color.du_custom_gold,
+            Surface.BORDER to R.color.du_custom_silver,
+        )),
+        FOREST("Forest & Mint", "Forest, deep teal, ivory, mint and teal", mapOf(
+            Surface.PAGE to R.color.du_custom_forest, Surface.CARD to R.color.du_custom_deep_teal,
+            Surface.TEXT to R.color.du_custom_ivory, Surface.ACCENT to R.color.du_custom_mint,
+            Surface.BORDER to R.color.du_custom_teal_outline,
+        )),
+        PLUM("Plum & Lavender", "Plum, aubergine, rose white, lavender and violet", mapOf(
+            Surface.PAGE to R.color.du_custom_plum, Surface.CARD to R.color.du_custom_aubergine,
+            Surface.TEXT to R.color.du_custom_rose_white, Surface.ACCENT to R.color.du_custom_lavender,
+            Surface.BORDER to R.color.du_custom_violet_outline,
+        )),
+        MIDNIGHT("Midnight & Sky", "Midnight, indigo, ice blue, sky blue and steel blue", mapOf(
+            Surface.PAGE to R.color.du_custom_midnight, Surface.CARD to R.color.du_custom_indigo,
+            Surface.TEXT to R.color.du_custom_ice, Surface.ACCENT to R.color.du_custom_sky,
+            Surface.BORDER to R.color.du_outline,
+        )),
+    }
+
+    fun applyPreset(context: Context, preset: Preset) {
+        val editor = prefs(context).edit()
+        Surface.entries.forEach { surface ->
+            val resource = preset.colors[surface]
+            editor.putBoolean("${surface.name}_enabled", resource != null)
+            if (resource != null) {
+                val choice = surface.options.single { it.resource == resource }
+                editor.putString("${surface.name}_color", choice.label)
+            }
+        }
+        editor.apply()
     }
 
     private fun prefs(context: Context) = context.duSharedPreferences("du_appearance", Context.MODE_PRIVATE)
