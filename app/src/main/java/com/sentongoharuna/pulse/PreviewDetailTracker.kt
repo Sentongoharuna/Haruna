@@ -31,6 +31,13 @@ internal class PreviewDetailTracker {
             samples = patch
         }
         val reference = samples ?: return null
+        // Bulk-copy only the bounded search window to avoid thousands of JNI calls per frame.
+        val left = maxOf(0, cx - 7 * stride)
+        val top = maxOf(0, cy - 7 * stride)
+        val w = minOf(width, cx + 7 * stride + 1) - left
+        val h = minOf(height, cy + 7 * stride + 1) - top
+        val pixels = IntArray(w * h)
+        frame.getPixels(pixels, 0, w, left, top, w, h)
         var best = Int.MAX_VALUE
         var bestX = cx
         var bestY = cy
@@ -43,7 +50,9 @@ internal class PreviewDetailTracker {
                 if (!inside(tx, ty)) continue
                 var error = 0
                 for (i in reference.indices) {
-                    error += abs(sample(frame, tx, ty, i) - reference[i])
+                    val px = tx - left + (i % 7 - 3) * stride
+                    val py = ty - top + (i / 7 - 3) * stride
+                    error += abs(luminance(pixels[py * w + px]) - reference[i])
                     if (error >= best) break
                 }
                 if (error < best) {
@@ -67,6 +76,10 @@ internal class PreviewDetailTracker {
 
     private fun sample(frame: Bitmap, x: Int, y: Int, i: Int): Int {
         val pixel = frame.getPixel(x + (i % 7 - 3) * stride, y + (i / 7 - 3) * stride)
+        return luminance(pixel)
+    }
+
+    private fun luminance(pixel: Int): Int {
         return (77 * (pixel ushr 16 and 255) + 150 * (pixel ushr 8 and 255) + 29 * (pixel and 255)) ushr 8
     }
 }
