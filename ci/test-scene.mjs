@@ -1,0 +1,24 @@
+import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import assert from 'node:assert/strict';
+const chrome = spawn('google-chrome', ['--headless','--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=9222','--user-data-dir=/tmp/du-scene-browser','about:blank'],{stdio:'ignore'});
+try {
+ let tab;
+ for(let i=0;i<60&&!tab;i++){try{tab=(await (await fetch('http://localhost:9222/json/list')).json()).find(t=>t.type==='page')}catch{} if(!tab)await new Promise(r=>setTimeout(r,250))}
+ assert(tab,'Chrome did not start');
+ const ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
+ let seq=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id)pending.get(m.id)?.(m)};
+ async function evalJS(expression){const id=++seq;const result=new Promise(r=>pending.set(id,r));ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true,timeout:35000}}));const m=await result;assert(!m.error&&!m.result.exceptionDetails,JSON.stringify(m));return m.result.result.value}
+ const html=readFileSync('app/src/main/assets/spatial_scene.html','utf8');
+ await evalJS('document.open();document.write('+JSON.stringify(html)+');document.close()');
+ const fixture=readFileSync('ci/spatial-test.mp4').toString('base64');
+ const result=await evalJS(`(async()=>{
+ const until=async f=>{for(let i=0;i<150&&!f();i++)await new Promise(r=>setTimeout(r,40));if(!f())throw Error(msg.textContent)};
+ const dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob('${fixture}'),ch=>ch.charCodeAt(0))],'scene.mp4',{type:'video/mp4'}));
+ el('file').files=dt.files;el('file').dispatchEvent(new Event('change'));await until(()=>!left.disabled);left.click();seek.value=400;seek.dispatchEvent(new Event('input'));await until(()=>!right.disabled);right.click();
+ if(save.disabled)throw Error(msg.textContent);let data='';window.Output={begin:()=>true,append:s=>{data+=atob(s);return true},finish:()=>done('saved')};save.click();
+ const near=points.filter(p=>p[2]>-23).length,far=points.filter(p=>p[2]<-27).length;
+ return [points.length,near,far,data.startsWith('ply'),data.includes('element vertex '+points.length),msg.textContent];
+ })()`);
+ assert(result[0]>50&&result[1]>15&&result[2]>15&&result[3]&&result[4]&&result[5]==='saved',JSON.stringify(result));console.log('Two-depth filmed location and PLY export passed:',result);ws.close();
+}finally{chrome.kill()}

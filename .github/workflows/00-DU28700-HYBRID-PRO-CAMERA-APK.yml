@@ -65,6 +65,9 @@ jobs:
       - name: Verify spherical import and video export
         run: timeout 75s node ci/test-reframe.mjs
 
+      - name: Verify filmed scene reconstruction and PLY export
+        run: timeout 75s node ci/test-scene.mjs
+
       - name: Build app, unit tests and instrumentation APK
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
 
