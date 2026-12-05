@@ -199,10 +199,26 @@ class DevelopUgandaDirectorOverlayView(
     private var actionTapLock = false
 
     private var typedTarget: DevelopUgandaTypedDetector.Subject? = null
+    private var pinnedMissing = false
+    private var pinAfterTap = false
+    internal var recognitionFocus = "AF pending"
+    internal fun recognitionTargetKey(): Int? = compactTrackId?.takeIf { detectionBoxes.isNotEmpty() }
+    private val recognitionWidth by lazy {
+        val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        if (manager.isLowRamDevice) 288 else 420
+    }
+    internal fun setRecognitionHold(enabled: Boolean) {
+        pinAfterTap = enabled
+        pinnedMissing = false
+        postInvalidateOnAnimation()
+    }
+    internal fun recognitionHold() = pinAfterTap
     private var typedTrackSerial = 0
     private var typedTrackModeGeneration = 0
     private var trackedTypeLabel: String? = null
     private var typedCounts = emptyMap<String, Int>()
+
+    private fun previouslySeenWithoutBox() = typedTarget != null && detectionBoxes.isEmpty()
 
     fun subjectRecognitionReading(): String {
         if (!isTypedTracking() || trackingMode == "ACTION") return "SELECT A RECOGNITION MODE"
@@ -213,8 +229,11 @@ class DevelopUgandaDirectorOverlayView(
         val counts = typedCounts.entries.joinToString("  •  ") { "${it.key} ${it.value}" }
         val target = typedTarget?.takeIf { detectionBoxes.isNotEmpty() }
         return buildString {
+            if (pinnedMissing) append("HELD SUBJECT LOST • TAP TO SELECT AGAIN\n")
+            else if (previouslySeenWithoutBox()) append("SEARCHING FOR SUBJECT\n")
             append(counts.ifEmpty { "NO MATCHING SUBJECTS IN FRAME" })
             if (target != null) {
+                append("\n$recognitionFocus")
                 append("\nTRACKED  ${target.label}  •  SCORE ${(target.score * 100f).roundToInt()}%")
             }
         }
@@ -373,6 +392,8 @@ class DevelopUgandaDirectorOverlayView(
     fun setTrackingMode(value: String) {
         val next = value.trim().uppercase()
         if (compactSubjectGuide && trackingMode != next) {
+            setRecognitionHold(false)
+            recognitionFocus = "AF pending"
             compactTrackId = null
             typedTarget = null
             actionPrevious = emptyList()
@@ -398,6 +419,8 @@ class DevelopUgandaDirectorOverlayView(
     }
 
     fun setTrackingAnchor(normalizedX: Float, normalizedY: Float) {
+        pinnedMissing = false
+        recognitionFocus = "AF pending"
         if (compactSubjectGuide) {
             compactTrackId = null
             typedTarget = null
@@ -498,7 +521,7 @@ class DevelopUgandaDirectorOverlayView(
         try {
             val targetWidth =
                 minOf(
-                    420,
+                    if (isTypedTracking()) recognitionWidth else 420,
                     source.width
                 )
                     .coerceAtLeast(
@@ -817,7 +840,9 @@ class DevelopUgandaDirectorOverlayView(
         } == true
         actionPrevious = if (actionMode) candidates else emptyList()
         actionChallenger = if (followAction) null else proposal
+        if (!actionMode && pinAfterTap && previous != null && followed == null && !waitingForHeld) pinnedMissing = true
         val selected = when {
+            !actionMode && pinnedMissing -> null
             followAction -> proposal
             followed != null -> followed
             waitingForHeld -> null
@@ -1297,6 +1322,8 @@ class DevelopUgandaDirectorOverlayView(
             val hint = when {
                 isTypedTracking() && typedAnalysisUnavailable -> "SUBJECT DETECTOR UNAVAILABLE"
                 isObjectTracking() && objectAnalysisFailed -> "OBJECT DETECTOR NOT READY"
+                isTypedTracking() && pinnedMissing -> "HELD SUBJECT LOST • TAP TO SELECT"
+                isTypedTracking() && previouslySeenWithoutBox() -> "SEARCHING FOR SUBJECT"
                 trackingMode == "ACTION" -> "WAITING FOR ACTION • TAP TO SELECT"
                 trackingMode == "PERSON" -> "LOOKING FOR PERSON"
                 trackingMode == "VEHICLE" -> "LOOKING FOR VEHICLE"
@@ -1345,7 +1372,7 @@ class DevelopUgandaDirectorOverlayView(
         }
         detectionTextPaint.color = DevelopUgandaFivemods8Theme.content
         val poi = compactTrackId?.let(compactPoiLabels::get)?.let { "POI $it" } ?: "SUBJECT TRACK"
-        val subjectLabel = trackedTypeLabel?.let { "$poi • $it" } ?: poi
+        val subjectLabel = trackedTypeLabel?.let { if (isTypedTracking() && trackingMode != "ACTION") "$it • $recognitionFocus" else "$poi • $it" } ?: poi
         val label = if (readout == "FULL") {
             "$subjectLabel • ${(subject.measuredAreaRatio * 100).roundToInt()}% FRAME"
         } else subjectLabel

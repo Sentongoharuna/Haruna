@@ -473,6 +473,20 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                         refresh()
                     }
+                    box.addView(v253MiniAction("USE SUBJECT CONTROLS ON CAMERA") {
+                        if (activity.v255SubjectTrackingMode() == "OFF") activity.v287SetFocusMode("AUTO TYPE")
+                        setDrawer(false)
+                        showSubjectBar()
+                    })
+                    box.addView(v253LiveValue("Tap a subject on the preview to follow it. Hold keeps Auto from choosing a replacement after loss. Tap again to select a new target."))
+                    box.addView(v253SubLabel("FOCUS RESPONSE • HOW OFTEN THE CAMERA REMETERS"))
+                    v253ChoiceGrid(box, listOf("STEADY" to "SMOOTH", "BALANCED" to "NORMAL", "FAST" to "FAST"), { activity.v255TrackingResponse() }) {
+                        activity.v255SetTrackingResponse(it)
+                        refresh()
+                    }
+                    trackerChoices(box, "LOST SUBJECT • HOW LONG TO SEARCH", TrackerControls.Setting.HOLD, refresh)
+                    trackerChoices(box, "PREVIEW MARKER • SCREEN ONLY", TrackerControls.Setting.EFFECT, refresh)
+                    trackerChoices(box, "PREVIEW LABEL • SCREEN ONLY", TrackerControls.Setting.READOUT, refresh)
                     trackerChoices(box, "DETECTION SCORE FILTER", TrackerControls.Setting.RECOGNITION_SCORE, refresh)
                     val readout = v253LiveValue(activity.subjectRecognitionReading()).apply { textSize = 12f }
                     box.addView(readout)
@@ -3064,6 +3078,27 @@ object DevelopUgandaV242QualityMatchPro {
         }
 
         private var irisBar: LinearLayout? = null
+
+        private fun showSubjectBar() {
+            root.findViewWithTag<View>("du_subject_preview_controls")?.let { root.removeView(it) }
+            val panel = v253Panel().apply { tag = "du_subject_preview_controls" }
+            val status = v253LiveValue("")
+            panel.addView(status)
+            val row = LinearLayout(activity)
+            panel.addView(row)
+            val hold = v253MiniAction("HOLD") { activity.toggleSubjectHold() }
+            row.addView(hold, LinearLayout.LayoutParams(0, dp(44), 2f))
+            row.addView(v253MiniAction("×") { root.removeView(panel) }.apply { contentDescription = "Hide subject controls" }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            root.addView(panel, FrameLayout.LayoutParams(minOf(dp(290), root.width.coerceAtLeast(dp(160))), -2, Gravity.START or Gravity.CENTER_VERTICAL))
+            panel.post(object : Runnable {
+                override fun run() {
+                    if (!panel.isAttachedToWindow) return
+                    status.text = activity.subjectRecognitionReading()
+                    hold.text = if (activity.subjectHold()) "HOLD ON • RELEASE" else "HOLD SUBJECT"
+                    panel.postDelayed(this, 450L)
+                }
+            })
+        }
 
         private fun showIrisBar() {
             irisBar?.let { root.removeView(it) }

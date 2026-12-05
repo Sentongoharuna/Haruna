@@ -17534,6 +17534,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun v261MonitorVisible(): Boolean =
         v255MonitorNeedsFrames() || v261FrameGuidesOn
 
+    internal fun subjectHold() = ::directorOverlayView.isInitialized && directorOverlayView.recognitionHold()
+    internal fun toggleSubjectHold() {
+        if (::directorOverlayView.isInitialized) directorOverlayView.setRecognitionHold(!subjectHold())
+    }
+
     internal fun subjectRecognitionReading(): String = when {
         !DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) || v255SubjectTracking == "ACTION" ->
             "SELECT A RECOGNITION MODE"
@@ -17699,8 +17704,28 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val action = FocusMeteringAction.Builder(point, flags)
                 .setAutoCancelDuration(2, TimeUnit.SECONDS)
                 .build()
-            cam.cameraControl.startFocusAndMetering(action)
             v255LastTrackMeterMs = now
+            if (!::directorOverlayView.isInitialized || !DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) || v255SubjectTracking == "ACTION") {
+                cam.cameraControl.startFocusAndMetering(action)
+                return
+            }
+            val overlay = directorOverlayView
+            val key = overlay.recognitionTargetKey()
+            val mode = v255SubjectTracking
+            val minimum = Camera2CameraInfo.from(cam.cameraInfo)
+                .getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)
+            if (minimum == 0f || !cam.cameraInfo.isFocusMeteringSupported(action)) {
+                overlay.recognitionFocus = if (minimum == 0f) "Fixed focus" else "AF unavailable"
+                return
+            }
+            val future = cam.cameraControl.startFocusAndMetering(action)
+            overlay.recognitionFocus = "Focusing"
+            future.addListener({
+                if (camera === cam && v255SubjectTracking == mode && v255LastTrackMeterMs == now && key == overlay.recognitionTargetKey()) {
+                    overlay.recognitionFocus = if (runCatching { future.get().isFocusSuccessful }.getOrDefault(false)) "Focus confirmed" else "Focus unconfirmed"
+                    overlay.invalidate()
+                }
+            }, ContextCompat.getMainExecutor(this))
         } catch (_: Exception) {
         }
     }
