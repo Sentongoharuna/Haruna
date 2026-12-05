@@ -19,7 +19,6 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
             .setRunningMode(RunningMode.IMAGE)
             .setScoreThreshold(0.30f)
             .setMaxResults(20)
-            .setCategoryAllowlist(allTypedLabels.map { it.lowercase(Locale.US) })
             .build(),
     )
 
@@ -48,7 +47,6 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
         private val animals = setOf("CAT", "DOG", "HORSE", "SHEEP", "COW", "ELEPHANT", "BEAR", "ZEBRA", "GIRAFFE")
         private val birds = setOf("BIRD")
         private val aircraft = setOf("AIRPLANE")
-        private val allTypedLabels = people + vehicles + animals + birds + aircraft
 
         fun isTypedMode(mode: String): Boolean = mode in setOf(
             "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE",
@@ -68,7 +66,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
                 "ANIMAL" -> animals
                 "BIRD" -> birds
                 "AIRCRAFT" -> aircraft
-                "AUTO TYPE" -> allTypedLabels
+                "AUTO TYPE" -> return detections.filter { it.score >= minimumScore }
                 else -> emptySet()
             }
             return detections.filter { it.label in labels && it.score >= minimumScore }

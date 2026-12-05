@@ -480,7 +480,7 @@ object DevelopUgandaV242QualityMatchPro {
                         setDrawer(false)
                         showSubjectBar()
                     })
-                    box.addView(v253LiveValue("Tap a subject on the preview to follow it. Hold keeps Auto from choosing a replacement after loss. Tap again to select a new target."))
+                    box.addView(v253LiveValue("Auto Type scans every category in the installed model. Tap a textured detail on an unnamed subject, such as a carpet pattern or an insect, to follow that patch. Move closer if the detail is too small. A Visual Detail label means the patch is tracked without identifying its species or material. Hold keeps Auto from choosing a replacement after loss. Tap again to select a new target."))
                     box.addView(v253SubLabel("FOCUS RESPONSE • HOW OFTEN THE CAMERA REMETERS"))
                     v253ChoiceGrid(box, listOf("STEADY" to "SMOOTH", "BALANCED" to "NORMAL", "FAST" to "FAST"), { activity.v255TrackingResponse() }) {
                         activity.v255SetTrackingResponse(it)

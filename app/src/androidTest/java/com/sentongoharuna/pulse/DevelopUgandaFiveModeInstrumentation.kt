@@ -1245,11 +1245,25 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "PERSON" to listOf("PERSON"), "ACTION" to listOf("PERSON"),
             "VEHICLE" to listOf("TRAIN"), "ANIMAL" to listOf("DOG"),
             "BIRD" to listOf("BIRD"), "AIRCRAFT" to listOf("AIRPLANE"),
-            "AUTO TYPE" to listOf("PERSON", "TRAIN", "DOG", "BIRD", "AIRPLANE"),
+            "AUTO TYPE" to listOf("PERSON", "TRAIN", "DOG", "BIRD", "AIRPLANE", "CHAIR"),
             "OFF" to emptyList(),
         )
         expected.forEach { (mode, labels) ->
             require(DevelopUgandaTypedDetector.subjectsFor(mode, input).map { it.label } == labels)
+        }
+        val texture = android.graphics.Bitmap.createBitmap(100, 100, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            val tracker = PreviewDetailTracker()
+            texture.eraseColor(android.graphics.Color.BLACK)
+            require(tracker.update(texture, 1, 0.5f, 0.5f, emptyList()) == null)
+            for (y in 47..53) for (x in 47..53) {
+                if ((x * 3 + y * 7) % 5 < 2) texture.setPixel(x, y, android.graphics.Color.WHITE)
+            }
+            require(tracker.update(texture, 2, 0.5f, 0.5f, emptyList())?.label == "VISUAL DETAIL")
+            texture.eraseColor(android.graphics.Color.BLACK)
+            require(tracker.update(texture, 2, null, null, emptyList()) == null)
+        } finally {
+            texture.recycle()
         }
         val held = input.first()
         val near = held.copy(bounds = android.graphics.Rect(1, 1, 21, 21))

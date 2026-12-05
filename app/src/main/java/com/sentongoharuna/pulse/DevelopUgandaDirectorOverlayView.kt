@@ -193,6 +193,7 @@ class DevelopUgandaDirectorOverlayView(
 
     @Volatile
     private var typedAnalysisUnavailable = false
+    private val detailTracker = PreviewDetailTracker()
     private val typedDetector = lazy { DevelopUgandaTypedDetector(context.applicationContext) }
     private var actionPrevious = emptyList<DevelopUgandaTypedDetector.Subject>()
     private var actionChallenger: DevelopUgandaTypedDetector.Subject? = null
@@ -600,7 +601,23 @@ class DevelopUgandaDirectorOverlayView(
                 val generation = typedTrackModeGeneration
                 try {
                     val started = SystemClock.uptimeMillis()
-                    val subjects = typedDetector.value.detect(imageForClose)
+                    val named = typedDetector.value.detect(imageForClose)
+                    val detail = if (trackingMode == "AUTO TYPE") {
+                        detailTracker.update(imageForClose, generation, trackingAnchorX, trackingAnchorY, named)
+                    } else null
+                    val subjects = when {
+                        detail != null -> named + detail
+                        trackingMode == "AUTO TYPE" && named.isEmpty() -> {
+                            try {
+                                com.google.android.gms.tasks.Tasks.await(objectDetector.value.process(image))
+                                    .map { DevelopUgandaTypedDetector.Subject("OBJECT", android.graphics.Rect(it.boundingBox)) }
+                            } catch (failure: java.util.concurrent.ExecutionException) {
+                                android.util.Log.d("DU_TYPED_TRACKER", "Generic detection unavailable", failure)
+                                emptyList()
+                            }
+                        }
+                        else -> named
+                    }
                     val elapsed = SystemClock.uptimeMillis() - started
                     nextRecognitionFrameAt = SystemClock.uptimeMillis() + if (elapsed > 180L) elapsed.coerceAtMost(350L) else 0L
                     post {
