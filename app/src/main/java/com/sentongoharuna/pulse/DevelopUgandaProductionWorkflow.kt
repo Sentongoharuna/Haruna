@@ -2,6 +2,7 @@ package com.sentongoharuna.pulse
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.LinearLayout
@@ -30,7 +31,91 @@ internal object DevelopUgandaProductionWorkflow {
             Stage.EDIT -> DevelopUgandaEditorActivity::class.java
             Stage.DELIVER -> DevelopUgandaDeliveryQueueActivity::class.java
         }
-        DevelopUgandaV270Guidance.safeOpen(activity, destination)
+        if (DevelopUgandaV270Guidance.safeOpen(activity, destination) && stage == Stage.SETUP) {
+            prefs(activity).edit().putString("last_setup_story",
+                DevelopUgandaV269StoryDeskStore.storyTitle(activity)).apply()
+        }
+    }
+
+    private fun prefs(context: Context) =
+        context.duSharedPreferences("du_workflow_coach", Context.MODE_PRIVATE)
+
+    data class Suggestion(
+        val stage: Stage,
+        val explanation: String,
+        val clip: DevelopUgandaV274MediaVaultStore.Clip? = null,
+        val exportUri: Uri? = null,
+    )
+
+    fun rememberExport(context: Context, source: Uri?, export: Uri) {
+        if (source == null) return
+        prefs(context).edit().putString("source_uri", source.toString())
+            .putString("export_uri", export.toString()).apply()
+    }
+
+    fun suggestion(context: Context): Suggestion {
+        val latest = DevelopUgandaV274MediaVaultStore.clips(context).firstOrNull()
+        val state = prefs(context)
+        val savedExport = state.getString("export_uri", null)?.takeIf { it.isNotBlank() }
+        if (latest != null && savedExport != null && state.getString("source_uri", null) == latest.uri) {
+            return Suggestion(Stage.DELIVER, "Your latest take has a finished export.", exportUri = Uri.parse(savedExport))
+        }
+        if (DevelopUgandaDeliveryQueue.items(context).any { it.state != DevelopUgandaDeliveryState.DELIVERED }) {
+            return Suggestion(Stage.DELIVER, "There is a delivery in your queue.")
+        }
+        if (latest != null) {
+            return when (latest.rating) {
+                "KEEP", "BEST" -> Suggestion(Stage.EDIT, "Open your rated take in the editor.", clip = latest)
+                "RETAKE" -> Suggestion(Stage.SHOOT, "Your latest take is marked for a retake.")
+                else -> Suggestion(Stage.REVIEW, "Review and rate your latest take in Media Vault.")
+            }
+        }
+        val storyTitle = DevelopUgandaV269SmartStoryDeskStore.storyTitle(context)
+        if (storyTitle.isBlank()) return Suggestion(Stage.PLAN, "Name your story and choose your first shot.")
+        if (state.getString("last_setup_story", null) != storyTitle) {
+            return Suggestion(Stage.SETUP, "Your story is saved. Check camera and audio settings.")
+        }
+        return Suggestion(Stage.SHOOT, "Open ${DevelopUgandaModeProfiles.selected(context).displayName} to record the next shot.")
+    }
+
+    fun follow(activity: Activity, suggestion: Suggestion) {
+        val export = suggestion.exportUri
+        val clip = suggestion.clip
+        if (export != null) {
+            // Never share the original if the saved copy has been moved or deleted.
+            val readable = runCatching {
+                activity.contentResolver.openAssetFileDescriptor(export, "r")?.use { true } ?: false
+            }.getOrDefault(false)
+            if (readable) {
+                activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "video/mp4"
+                    clipData = ClipData.newRawUri("Finished video", export)
+                    putExtra(Intent.EXTRA_STREAM, export)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }, "Share finished video"))
+                return
+            }
+            prefs(activity).edit().remove("source_uri").remove("export_uri").apply()
+            Toast.makeText(activity, "Export is unavailable. Open the editor to make a copy.",
+                Toast.LENGTH_SHORT).show()
+            open(activity, Stage.EDIT)
+        } else if (clip != null) {
+            editClip(activity, Uri.parse(clip.uri), clip.displayTitle.ifBlank { clip.name })
+        } else {
+            open(activity, suggestion.stage)
+        }
+    }
+
+    fun showGuide(activity: Activity) {
+        val stages = Stage.entries
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(activity)
+            .setTitle("Workflow guide")
+            .setItems(stages.map { "${it.ordinal + 1}. ${it.title} — ${it.detail}" }.toTypedArray()) { _, index ->
+                open(activity, stages[index])
+            }
+            .setNegativeButton("Close", null)
+            .create()
+        DevelopUgandaDialogStyler.show(dialog)
     }
 
     fun editClip(activity: Activity, uri: Uri, label: String) {

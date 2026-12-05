@@ -10,6 +10,8 @@ internal object DevelopUgandaWorkspaceOptions {
     }
 
     enum class Option(val area: Area, val title: String, val default: Boolean = true) {
+        HOME_DETAILED(Area.HOME, "Use full dashboard on Home", false),
+        HOME_COACH(Area.HOME, "Show the next-step coach"),
         HOME_CAMERA(Area.HOME, "Main Camera shortcut", false),
         HOME_EDITOR(Area.HOME, "Video Editor shortcut", false),
         HOME_VAULT(Area.HOME, "Media Vault shortcut", false),
@@ -30,6 +32,10 @@ internal object DevelopUgandaWorkspaceOptions {
 
     fun visible(context: Context, option: Option): Boolean =
         prefs(context).getBoolean(option.name, option.default)
+
+    fun setVisible(context: Context, option: Option, visible: Boolean) {
+        prefs(context).edit().putBoolean(option.name, visible).apply()
+    }
 
     fun snapshot(context: Context, area: Area): List<Boolean> =
         Option.entries.filter { it.area == area }.map { visible(context, it) }

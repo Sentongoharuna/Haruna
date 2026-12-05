@@ -1449,6 +1449,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                             temp.delete()
                             exportedUri = uri
                             finishedExportUri = uri
+                            DevelopUgandaProductionWorkflow.rememberExport(this@DevelopUgandaEditorActivity, input, uri)
 
                             runOnUiThread {
                                 statusView.text =
@@ -1948,6 +1949,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
                             runOnUiThread {
                                 finishedExportUri = uri
+                                DevelopUgandaProductionWorkflow.rememberExport(this@DevelopUgandaEditorActivity, input, uri)
                                 statusView.text =
                                     "$platform MASTER SAVED • FORCED RE-ENCODE VERIFIED • $verification • original preserved"
 

@@ -1187,6 +1187,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 val expectedStages = listOf("1  Plan", "2  Set up", "3  Shoot", "4  Review", "5  Edit", "6  Deliver")
                 val stageButtons = buttons.map { it.text.toString() }.filter { it in expectedStages }
                 require(stageButtons == expectedStages) { "Production workflow stages are missing or out of order" }
+                require(buttons.any { it.text.toString() == "FIND A TOOL" })
+                require(buttons.any { it.text.toString() == "WORKFLOW GUIDE" })
+                require(buttons.any { it.text.toString() == "FULL DASHBOARD" })
                 val shell = awaitTagged(root, "du_instrument_home_shell", 4_000L) as ViewGroup
                 val footer = awaitTagged(root, "du_instrument_status_footer", 4_000L)
                 waitForIdleSync()

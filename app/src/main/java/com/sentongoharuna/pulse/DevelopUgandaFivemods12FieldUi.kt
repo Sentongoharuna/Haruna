@@ -492,7 +492,7 @@ object DevelopUgandaFivemods12CameraShell {
 
 /** Fixed instrument footer. It reserves its own row and never covers home content. */
 object DevelopUgandaFivemods12HomeShell {
-    fun wrap(activity: AppCompatActivity, existing: View): View {
+    fun wrap(activity: AppCompatActivity, existing: View, compact: Boolean = false): View {
         val density = activity.resources.displayMetrics.density
         fun dp(value: Int) = (value * density + 0.5f).toInt()
         val host = LinearLayout(activity).apply {
@@ -542,6 +542,10 @@ object DevelopUgandaFivemods12HomeShell {
             override fun onViewAttachedToWindow(v: View) = Unit
             override fun onViewDetachedFromWindow(v: View) = windowObservation.close()
         })
+        if (compact) {
+            card.text = "FIELD STATUS  ›"
+            return host
+        }
         val main = Handler(Looper.getMainLooper())
         val refresh = object : Runnable {
             override fun run() {

@@ -65,6 +65,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private var hasResumedOnce = false
     private lateinit var initialAppearance: DevelopUgandaAppearance.Snapshot
     private lateinit var initialHomeVisibility: List<Boolean>
+    private var compactHome = true
+    private var compactHeading: TextView? = null
+    private var coachTip: TextView? = null
+    private var coachAction: Button? = null
+    private var shootAction: Button? = null
+    private var coachSuggestion: DevelopUgandaProductionWorkflow.Suggestion? = null
     private val uiFaultMarkers = mutableMapOf<String, TextView>()
 
     private var v267ReadyView: TextView? = null
@@ -202,10 +208,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         initialAppearance = DevelopUgandaAppearance.snapshot(this)
         initialHomeVisibility = DevelopUgandaWorkspaceOptions.snapshot(this, DevelopUgandaWorkspaceOptions.Area.HOME)
+        compactHome = !DevelopUgandaWorkspaceOptions.visible(this, DevelopUgandaWorkspaceOptions.Option.HOME_DETAILED)
         runCatching { DevelopUgandaV28019FieldReliability.beginSession(this) }
             .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V28019 SESSION START", it) }
         try {
-            setContentView(present(buildHome()))
+            setContentView(present(if (compactHome) buildCompactHome() else buildHome()))
         } catch (t: Throwable) {
             runCatching { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "GENERAL HUB BUILD", t) }
             try {
@@ -232,15 +239,17 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 setContentView(fallback)
             }
         }
-        handler.postDelayed({
-            runCatching { DevelopUgandaV270Guidance.maybeShowFirstUse(this) }
-                .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "FIRST USE GUIDE", it) }
-        }, 450L)
+        if (!compactHome) {
+            handler.postDelayed({
+                runCatching { DevelopUgandaV270Guidance.maybeShowFirstUse(this) }
+                    .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "FIRST USE GUIDE", it) }
+            }, 450L)
+        }
     }
 
     private fun present(view: View): View {
         DevelopUgandaBroadcastPresentation.decorate(view, DevelopUgandaModeProfiles.selected(this))
-        return DevelopUgandaFivemods12HomeShell.wrap(this, view)
+        return DevelopUgandaFivemods12HomeShell.wrap(this, view, compact = compactHome)
     }
 
     override fun onResume() {
@@ -249,6 +258,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             initialHomeVisibility != DevelopUgandaWorkspaceOptions.snapshot(this, DevelopUgandaWorkspaceOptions.Area.HOME)
         ) {
             recreate()
+            return
+        }
+        if (compactHome) {
+            v28012SafeUi("WORKFLOW COACH") {
+                refreshCompactHome()
+                DevelopUgandaV28019FieldReliability.markHubResume(this)
+                DevelopUgandaV28012RuntimeGuard.markReturnedToHub(this)
+            }
             return
         }
         v28012SafeUi("LIVE CARDS") { refreshLiveCards(animated = false) }
@@ -362,6 +379,100 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private fun liveCardDataEnabled(): Boolean =
         v258Prefs().getBoolean("live_card_data", true)
 
+    private fun refreshCompactHome() {
+        val mode = DevelopUgandaModeProfiles.selected(this)
+        shootAction?.contentDescription = "3 Shoot with ${mode.displayName}"
+        if (coachTip == null) return
+        val suggestion = DevelopUgandaProductionWorkflow.suggestion(this)
+        coachSuggestion = suggestion
+        coachTip?.text = suggestion.explanation
+        coachAction?.text = "Continue · ${suggestion.stage.title}"
+        coachAction?.contentDescription = "Continue to ${suggestion.stage.title}. ${suggestion.explanation}"
+    }
+
+    private fun buildCompactHome(): View {
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(ink)
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(space(12), space(12), space(12), space(16))
+        }
+        scroll.addView(page)
+        compactHeading = text("Develop Uganda", 21f, white, true).apply { tag = "du_page_title" }
+        page.addView(compactHeading)
+        fun buttons(items: List<Pair<String, () -> Unit>>) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            items.forEachIndexed { index, (title, action) ->
+                row.addView(v267ActionButton(title, cyan, action), LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    if (index > 0) marginStart = dp(5)
+                })
+            }
+            page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+        }
+
+        section(page, "Production Workflow")
+        DevelopUgandaProductionWorkflow.Stage.entries.chunked(3).forEach { stages ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            stages.forEachIndexed { index, stage ->
+                val action = v267ActionButton("${stage.ordinal + 1}  ${stage.title}", gold) {
+                    DevelopUgandaProductionWorkflow.open(this, stage)
+                }.apply { contentDescription = "${stage.title}. ${stage.detail}" }
+                if (stage == DevelopUgandaProductionWorkflow.Stage.SHOOT) shootAction = action
+                row.addView(action, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    if (index > 0) marginStart = dp(5)
+                })
+            }
+            page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+        }
+        if (DevelopUgandaWorkspaceOptions.visible(this, DevelopUgandaWorkspaceOptions.Option.HOME_COACH)) {
+            val coach = panelBlock().apply {
+                tag = DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+                addView(text("Workflow Coach", 13f, white, true))
+                coachTip = text("Choose any stage to get started.", 11f, muted, false)
+                addView(coachTip)
+                coachAction = v267ActionButton("Continue · Plan", gold) {
+                    coachSuggestion?.let { DevelopUgandaProductionWorkflow.follow(this@DevelopUgandaGeneralHubActivity, it) }
+                }.apply { tag = "du_primary_action" }
+                addView(coachAction, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
+            }
+            page.addView(coach)
+        }
+        buttons(listOf(
+            "FIND A TOOL" to { DevelopUgandaToolFinder.show(this) },
+            "WORKFLOW GUIDE" to { DevelopUgandaProductionWorkflow.showGuide(this) },
+        ))
+        buttons(listOf(
+            "WORKFLOW ⚙" to { v267Open(DevelopUgandaV275WorkflowSettingsActivity::class.java) },
+            "CUSTOMIZE HOME" to { DevelopUgandaWorkspaceOptions.show(this, DevelopUgandaWorkspaceOptions.Area.HOME, ::recreate) },
+        ))
+        val shortcuts: List<Pair<String, () -> Unit>> = buildList {
+            if (DevelopUgandaWorkspaceOptions.visible(this@DevelopUgandaGeneralHubActivity, DevelopUgandaWorkspaceOptions.Option.HOME_CAMERA)) {
+                add("MAIN CAMERA" to { v267Open(DevelopUgandaAllProCameraActivity::class.java) })
+            }
+            if (DevelopUgandaWorkspaceOptions.visible(this@DevelopUgandaGeneralHubActivity, DevelopUgandaWorkspaceOptions.Option.HOME_EDITOR)) {
+                add("VIDEO EDITOR" to { v267Open(DevelopUgandaEditorActivity::class.java) })
+            }
+            if (DevelopUgandaWorkspaceOptions.visible(this@DevelopUgandaGeneralHubActivity, DevelopUgandaWorkspaceOptions.Option.HOME_VAULT)) {
+                add("MEDIA VAULT" to { v267Open(DevelopUgandaV274MediaVaultActivity::class.java) })
+            }
+        }
+        if (shortcuts.isNotEmpty()) buttons(shortcuts)
+        buttons(listOf(
+            "FULL DASHBOARD" to {
+                DevelopUgandaWorkspaceOptions.setVisible(this, DevelopUgandaWorkspaceOptions.Option.HOME_DETAILED, true)
+                recreate()
+            },
+            "DISPLAY • ${DevelopUgandaResponsiveDeviceLayout.selected(this).name.replace('_', ' ')}" to {
+                DevelopUgandaResponsiveDeviceLayout.showChooser(this, onChanged = ::recreate)
+            },
+        ))
+        DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 4)
+        return scroll
+    }
+
     private fun buildHome(): View {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(ink)
@@ -458,6 +569,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(lastRefreshView)
         }
         page.addView(hero)
+        page.addView(v267ActionButton("COMPACT HOME", gold) {
+            DevelopUgandaWorkspaceOptions.setVisible(this, DevelopUgandaWorkspaceOptions.Option.HOME_DETAILED, false)
+            recreate()
+        }, LinearLayout.LayoutParams(-1, dp(48)))
         section(page, "PRODUCTION WORKFLOW")
         val workflow = panelBlock().apply { tag = DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN }
         DevelopUgandaProductionWorkflow.Stage.entries.forEach { stage ->
@@ -750,7 +865,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         "V275 CONTROL" -> v275ReadyView
         "V276 SAFETY" -> v276SafetyStripView
         "V277 LIGHT" -> v277LightStripView
-        "V278 WORKFLOW" -> v278LiveStatusView
+        "V278 WORKFLOW", "WORKFLOW COACH" -> v278LiveStatusView ?: compactHeading
         "V279 SHOOTING" -> v279HealthView
         "V280 DIRECTOR" -> v280CoverageView
         "V28012 CONSOLE" -> v28012RibbonView
