@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29056
-        versionName = "290.56-iris-comparison"
+        versionCode = 29057
+        versionName = "290.57-live-lens-status"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

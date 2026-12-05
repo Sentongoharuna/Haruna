@@ -298,7 +298,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun irisSummary(): String {
         val cam = camera ?: return "CAMERA NOT READY"
         val stops = irisStops()
-        if (stops.isEmpty()) return "APERTURE UNREPORTED"
+        if (stops.isEmpty()) return freshIrisFrame()?.stop?.let { "READ ONLY · f/" + it } ?: "STOPS UNKNOWN"
         if (stops.size == 1) return "FIXED · f/${stops.first()}"
         return if (irisWritable()) "${stops.size} STOPS" else "READ ONLY"
     }

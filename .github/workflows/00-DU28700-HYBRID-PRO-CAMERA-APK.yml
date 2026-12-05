@@ -1,5 +1,5 @@
-name: 00 - DU 290.56 IRIS COMPARISON APK
-# Builds V290.56 from the committed Android project.
+name: 00 - DU 290.57 LIVE LENS STATUS APK
+# Builds V290.57 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29056-iris-comparison'
+      - 'codex/du29057-live-lens-status'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29056' app/build.gradle.kts
-          grep -F 'versionName = "290.56-iris-comparison"' app/build.gradle.kts
+          grep -F 'versionCode = 29057' app/build.gradle.kts
+          grep -F 'versionName = "290.57-live-lens-status"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29056-IRIS-COMPARISON-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29057-LIVE-LENS-STATUS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -100,7 +100,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29056-IRIS-COMPARISON-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29057-LIVE-LENS-STATUS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -110,7 +110,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29056-IRIS-COMPARISON-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29057-LIVE-LENS-STATUS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

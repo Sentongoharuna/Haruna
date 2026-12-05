@@ -538,14 +538,15 @@ object DevelopUgandaV242QualityMatchPro {
                             }
                         })
                     },
-                    v253CameraTool(
+                    v253ExpandableRow(
                         "Tool 11 • Physical Iris",
                         { activity.irisSummary() },
-                        "A smaller f-number opens a variable iris wider to admit more light. A larger f-number closes it and can keep more of the scene in focus.",
-                        "Before recording, choose a stop and wait for Confirmed. Tap Capture A, keep the camera still, then select another stop and capture B. Compare the previews, shutter time and ISO. Auto releases the aperture override. Switching lenses clears the comparison."
-                    ) { box, _ ->
+                        "Check the active lens aperture and compare supported stops."
+                    ) { box, refreshHeader ->
                         val readout = v253LiveValue(activity.irisReading())
                         box.addView(readout)
+                        val guide = v253LiveValue("")
+                        box.addView(guide)
                         val strip = android.widget.HorizontalScrollView(activity)
                         val stopsRow = LinearLayout(activity)
                         strip.addView(stopsRow)
@@ -576,6 +577,13 @@ object DevelopUgandaV242QualityMatchPro {
                             val key = activity.irisLensKey()
                             val support = activity.irisSummary()
                             if (lastKey != key || lastSupport != support) {
+                                refreshHeader()
+                                guide.text = when {
+                                    key == null -> "Wait for the camera preview to start."
+                                    support.startsWith("FIXED") -> "This lens exposes one aperture. You can record normally."
+                                    support.endsWith(" STOPS") -> "Choose a stop before recording. Wait for Confirmed, capture A, then select a different stop and capture B to compare."
+                                    else -> "Use the live lens reading below to check aperture. Manual stops and A/B comparison are unavailable on this lens."
+                                }
                                 lastKey = key
                                 lastSupport = support
                                 stopsRow.removeAllViews()
@@ -630,6 +638,7 @@ object DevelopUgandaV242QualityMatchPro {
                             override fun run() {
                                 if (!readout.isAttachedToWindow) return
                                 if (readout.isShown) populate()
+                                else if ((box.parent as? View)?.isShown == true) refreshHeader()
                                 readout.postDelayed(this, 500L)
                             }
                         }
