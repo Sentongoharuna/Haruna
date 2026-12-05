@@ -76,6 +76,36 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private var exportedUri: Uri? = null
     private var socialMasterUri: Uri? = null
     private var socialMasterLabel: String = ""
+    private lateinit var customOutputSummary: TextView
+
+    private enum class OutputFrame(val label: String, val width: Int, val height: Int) {
+        PORTRAIT_HD("Portrait HD · 720×1280", 720, 1280),
+        PORTRAIT_FULL_HD("Portrait Full HD · 1080×1920", 1080, 1920),
+        LANDSCAPE_HD("Landscape HD · 1280×720", 1280, 720),
+        LANDSCAPE_FULL_HD("Landscape Full HD · 1920×1080", 1920, 1080),
+        SQUARE("Square · 1080×1080", 1080, 1080),
+    }
+
+    private data class CustomOutput(val frame: OutputFrame, val videoMbps: Int, val audioKbps: Int) {
+        val summary: String
+            get() = "${frame.label} • H.264/AAC • Video $videoMbps Mbps • Audio $audioKbps kbps"
+    }
+
+    private val videoRates = listOf(4, 8, 12, 16)
+    private val audioRates = listOf(96, 128, 192, 256)
+
+    private fun outputPrefs() = duSharedPreferences("du_editor_custom_output", MODE_PRIVATE)
+
+    private fun customOutput(): CustomOutput {
+        val prefs = outputPrefs()
+        val frame = prefs.getString("frame", null)
+        return CustomOutput(
+            OutputFrame.entries.firstOrNull { it.name == frame } ?: OutputFrame.PORTRAIT_FULL_HD,
+            prefs.getInt("video_mbps", 8).takeIf { it in videoRates } ?: 8,
+            prefs.getInt("audio_kbps", 128).takeIf { it in audioRates } ?: 128,
+        )
+    }
+
     private var durationMs = 0L
     private var previewingCut = false
     private var firstFrameRendered = false
@@ -648,6 +678,18 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 dp(48)
             )
         )
+
+        customOutputSummary = label(customOutput().summary, 12f, DevelopUgandaFivemods8Theme.content, false).apply {
+            setPadding(0, dp(12), 0, dp(6))
+        }
+        root.addView(customOutputSummary)
+        root.addView(action("CUSTOM VIDEO OUTPUT", DevelopUgandaFivemods8Theme.accent) {
+            showCustomOutput()
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        root.addView(action("EXPORT CUSTOM VIDEO", DevelopUgandaFivemods8Theme.accent) {
+            val options = customOutput()
+            exportSocialMaster("CUSTOM", options.videoMbps * 1_000_000, options)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
 
         // Viewer and assembly tools are separate workspaces. On an ordinary
         // phone they stack; on a wide/book window they occupy separate panes;
@@ -1377,10 +1419,56 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     }
 
 
+    private fun showCustomOutput() {
+        val selected = customOutput()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+        fun picker(title: String, options: List<String>, selection: Int): android.widget.Spinner {
+            form.addView(label(title, 12f, DevelopUgandaFivemods8Theme.content, true).apply {
+                setPadding(0, dp(8), 0, dp(4))
+            })
+            return android.widget.Spinner(this).apply {
+                contentDescription = title
+                minimumHeight = dp(48)
+                adapter = android.widget.ArrayAdapter(
+                    this@DevelopUgandaEditorActivity, android.R.layout.simple_spinner_dropdown_item, options,
+                )
+                setSelection(selection.coerceAtLeast(0))
+                form.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+            }
+        }
+        val frame = picker("Frame size", OutputFrame.entries.map { it.label }, selected.frame.ordinal)
+        val video = picker("Video bitrate target", videoRates.map { "$it Mbps" }, videoRates.indexOf(selected.videoMbps))
+        val audio = picker("Audio bitrate target", audioRates.map { "$it kbps" }, audioRates.indexOf(selected.audioKbps))
+        form.addView(label("Exports an MP4 copy of the selected cut. The entire picture fits inside the frame.", 12f,
+            DevelopUgandaFivemods8Theme.contentDim, false).apply { setPadding(0, dp(12), 0, 0) })
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Custom video output")
+            .setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save options") { _, _ ->
+                outputPrefs().edit()
+                    .putString("frame", OutputFrame.entries[frame.selectedItemPosition].name)
+                    .putInt("video_mbps", videoRates[video.selectedItemPosition])
+                    .putInt("audio_kbps", audioRates[audio.selectedItemPosition])
+                    .apply()
+                customOutputSummary.text = customOutput().summary
+            }
+            .create()
+        DevelopUgandaDialogStyler.show(dialog)
+    }
+
     private fun exportSocialMaster(
         platform: String,
-        bitrate: Int
+        bitrate: Int,
+        custom: CustomOutput? = null,
     ) {
+        if (custom != null && transformer != null) {
+            toast("Wait for the current export to finish")
+            return
+        }
         val input =
             sourceUri ?: run {
                 toast(
@@ -1455,8 +1543,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 emptyList(),
                 listOf(
                     Presentation.createForWidthAndHeight(
-                        1080,
-                        1920,
+                        custom?.frame?.width ?: 1080,
+                        custom?.frame?.height ?: 1920,
                         Presentation.LAYOUT_SCALE_TO_FIT
                     ),
 
@@ -1474,9 +1562,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             EditedMediaItem.Builder(
                 clipped
             )
-                .setFrameRate(
-                    30
-                )
+                .apply { if (custom == null) setFrameRate(30) }
                 .setEffects(
                     socialEffects
                 )
@@ -1522,7 +1608,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val audioSettings =
             AudioEncoderSettings.Builder()
                 .setBitrate(
-                    256_000
+                    custom?.audioKbps?.times(1_000) ?: 256_000
                 )
                 .build()
 
@@ -1538,8 +1624,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 )
                 .build()
 
-        statusView.text =
+        statusView.text = if (custom != null) {
+            "EXPORTING • ${custom.summary}"
+        } else {
             "$platform MASTER • FORCED RE-ENCODE • 1080×1920 H.264/AAC • ${bitrate / 1_000_000} Mbps target"
+        }
 
         val listener =
             object :
@@ -1559,7 +1648,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                     temp =
                                         temp,
                                     requestedBitrate =
-                                        bitrate
+                                        bitrate,
+                                    custom = custom,
                                 )
 
                             val uri =
@@ -1589,6 +1679,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         } catch (
                             e: Exception
                         ) {
+                            temp.delete()
                             runOnUiThread {
                                 statusView.text =
                                     "$platform PUBLISH FAILED • ${e.message ?: "unknown error"}"
@@ -1648,7 +1739,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private fun verifySocialEncode(
         temp: File,
-        requestedBitrate: Int
+        requestedBitrate: Int,
+        custom: CustomOutput? = null,
     ): String {
         if (
             !temp.exists() ||
@@ -1689,15 +1781,22 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     ?.toLongOrNull()
                     ?: 0L
 
-            if (
-                width !=
-                    1080 ||
-                height !=
-                    1920
-            ) {
-                error(
-                    "Social master dimensions are ${width}×${height}, expected 1080×1920"
-                )
+            val expectedWidth = custom?.frame?.width ?: 1080
+            val expectedHeight = custom?.frame?.height ?: 1920
+            // The encoder may store a rotated track. Verify its displayed dimensions.
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val displayWidth = if (rotation % 180 == 0) width else height
+            val displayHeight = if (rotation % 180 == 0) height else width
+            require(displayWidth == expectedWidth && displayHeight == expectedHeight) {
+                "Output is ${displayWidth}×${displayHeight}, expected ${expectedWidth}×${expectedHeight}"
+            }
+            if (custom != null) {
+                val rate = if (totalBitrate > 0) {
+                    String.format(Locale.US, "%.1f Mbps measured", totalBitrate / 1_000_000.0)
+                } else {
+                    "bitrate unavailable"
+                }
+                return "${displayWidth}×${displayHeight} • $rate"
             }
 
             val maxAllowed =

@@ -607,7 +607,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         page.addView(
             routeCard(
                 "EDIT VIDEO",
-                "Open the editor after capture/review • assemble and finish the selected material",
+                "Trim or assemble clips, then export a custom portrait, landscape or square MP4.",
                 cyan,
                 DevelopUgandaEditorActivity::class.java
             ) { "EDITOR • READY" }
