@@ -474,7 +474,9 @@ object DevelopUgandaV242QualityMatchPro {
                         refresh()
                     }
                     box.addView(v253MiniAction("USE SUBJECT CONTROLS ON CAMERA") {
-                        if (activity.v255SubjectTrackingMode() == "OFF") activity.v287SetFocusMode("AUTO TYPE")
+                        val current = activity.v255SubjectTrackingMode()
+                        if (!DevelopUgandaTypedDetector.isTypedMode(current) || current == "ACTION") activity.v287SetFocusMode("AUTO TYPE")
+                        if (!DevelopUgandaTypedDetector.isTypedMode(activity.v255SubjectTrackingMode())) return@v253MiniAction
                         setDrawer(false)
                         showSubjectBar()
                     })
@@ -487,6 +489,7 @@ object DevelopUgandaV242QualityMatchPro {
                     trackerChoices(box, "LOST SUBJECT • HOW LONG TO SEARCH", TrackerControls.Setting.HOLD, refresh)
                     trackerChoices(box, "PREVIEW MARKER • SCREEN ONLY", TrackerControls.Setting.EFFECT, refresh)
                     trackerChoices(box, "PREVIEW LABEL • SCREEN ONLY", TrackerControls.Setting.READOUT, refresh)
+                    box.addView(v253LiveValue("Standard includes more candidates. Strict requires a higher detector score. Corners and Box show position. Readout controls the label and count. Focus confirmed appears only after the lens reports success."))
                     trackerChoices(box, "DETECTION SCORE FILTER", TrackerControls.Setting.RECOGNITION_SCORE, refresh)
                     val readout = v253LiveValue(activity.subjectRecognitionReading()).apply { textSize = 12f }
                     box.addView(readout)

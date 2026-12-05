@@ -82,6 +82,11 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
                 .maxByOrNull { it.second }
                 ?.first
 
+        fun followHeld(previous: Subject, candidates: List<Subject>): Subject? {
+            val plausible = candidates.filter { it.label == previous.label && overlap(previous.bounds, it.bounds) >= 0.35f }
+            return plausible.singleOrNull()
+        }
+
         fun actionCandidate(
             previous: List<Subject>, current: List<Subject>, held: Subject?,
             width: Int, height: Int,

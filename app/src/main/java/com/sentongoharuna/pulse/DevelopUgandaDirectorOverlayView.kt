@@ -199,6 +199,7 @@ class DevelopUgandaDirectorOverlayView(
     private var actionTapLock = false
 
     private var typedTarget: DevelopUgandaTypedDetector.Subject? = null
+    @Volatile private var nextRecognitionFrameAt = 0L
     private var pinnedMissing = false
     private var pinAfterTap = false
     internal var recognitionFocus = "AF pending"
@@ -488,7 +489,7 @@ class DevelopUgandaDirectorOverlayView(
     ) {
         if (
             disposed.get() || !isAttachedToWindow || !enabled || source.isRecycled ||
-            (typedAnalysisUnavailable && isTypedTracking()) ||
+            (isTypedTracking() && (typedAnalysisUnavailable || SystemClock.uptimeMillis() < nextRecognitionFrameAt)) ||
             source.width <=
                 0 ||
             source.height <=
@@ -598,7 +599,10 @@ class DevelopUgandaDirectorOverlayView(
             if (compactSubjectGuide && isTypedTracking()) {
                 val generation = typedTrackModeGeneration
                 try {
+                    val started = SystemClock.uptimeMillis()
                     val subjects = typedDetector.value.detect(imageForClose)
+                    val elapsed = SystemClock.uptimeMillis() - started
+                    nextRecognitionFrameAt = SystemClock.uptimeMillis() + if (elapsed > 180L) elapsed.coerceAtMost(350L) else 0L
                     post {
                         if (frameIsCurrent(frame) && isTypedTracking() && generation == typedTrackModeGeneration) {
                             updateTypedSubjects(subjects)
@@ -825,7 +829,7 @@ class DevelopUgandaDirectorOverlayView(
         val candidates = DevelopUgandaTypedDetector.subjectsFor(trackingMode, subjects, minimumScore)
         typedCounts = candidates.groupingBy { it.label }.eachCount().toSortedMap()
         val previous = typedTarget
-        val followed = previous?.let { DevelopUgandaTypedDetector.follow(it, candidates) }
+        val followed = previous?.let { if (pinAfterTap) DevelopUgandaTypedDetector.followHeld(it, candidates) else DevelopUgandaTypedDetector.follow(it, candidates) }
         val x = trackingAnchorX
         val y = trackingAnchorY
         val actionMode = trackingMode == "ACTION"

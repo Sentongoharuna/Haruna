@@ -1251,6 +1251,12 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         expected.forEach { (mode, labels) ->
             require(DevelopUgandaTypedDetector.subjectsFor(mode, input).map { it.label } == labels)
         }
+        val held = input.first()
+        val near = held.copy(bounds = android.graphics.Rect(1, 1, 21, 21))
+        val crossing = held.copy(bounds = android.graphics.Rect(4, 1, 24, 21))
+        require(DevelopUgandaTypedDetector.followHeld(held, listOf(near)) == near)
+        require(DevelopUgandaTypedDetector.followHeld(held, listOf(near, crossing)) == null)
+        require(DevelopUgandaTypedDetector.followHeld(held, listOf(input[1])) == null)
         val lowerScore = input.first().copy(score = 0.40f)
         require(DevelopUgandaTypedDetector.subjectsFor("PERSON", listOf(lowerScore)) == listOf(lowerScore))
         require(DevelopUgandaTypedDetector.subjectsFor("PERSON", listOf(lowerScore), 0.55f).isEmpty())
