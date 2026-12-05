@@ -198,7 +198,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DevelopUgandaV28012RuntimeGuard.install(this)
         runCatching { DevelopUgandaV28019FieldReliability.beginSession(this) }
             .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V28019 SESSION START", it) }
         val recoveryNeedsReview = runCatching {
@@ -279,10 +278,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         v28012SafeUi("V275 CONTROL") { refreshV275ControlSurface(animated = false) }
         runCatching { DevelopUgandaV28019FieldReliability.markHubResume(this) }
             .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V28019 HUB RESUME", it) }
-        DevelopUgandaV28012RuntimeGuard.markReturnedToHub(this)
+        v28012SafeUi("HUB ROUTE STATE") { DevelopUgandaV28012RuntimeGuard.markReturnedToHub(this) }
         handler.removeCallbacks(liveTick)
-        if (liveCardDataEnabled()) handler.postDelayed(liveTick, 500L)
-        restartFlowMotion()
+        v28012SafeUi("HUB LIVE STATUS") {
+            if (liveCardDataEnabled()) handler.postDelayed(liveTick, 500L)
+        }
+        v28012SafeUi("HUB STAGES") { restartFlowMotion() }
 
         if (hasResumedOnce) {
             lastOpenedCard?.let { card ->

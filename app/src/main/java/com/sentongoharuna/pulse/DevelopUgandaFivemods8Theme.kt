@@ -153,24 +153,30 @@ class DevelopUgandaFivemods8Application : Application() {
         DevelopUgandaFivemods8Theme.install(this)
         // Runs before any Activity reads LIVE/safety settings. The migration
         // is idempotent and repairs legacy String ON/OFF values in place.
-        DevelopUgandaPreferenceMigration.run(this)
+        runOptionalStartupStep("RUNTIME DIAGNOSTICS") { DevelopUgandaV28012RuntimeGuard.install(this) }
+        runOptionalStartupStep("PREFERENCE MIGRATION") { DevelopUgandaPreferenceMigration.run(this) }
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
-                DevelopUgandaFivemods12StatusInsets.apply(activity)
+                runOptionalStartupStep("WINDOW INSETS") {
+                    DevelopUgandaFivemods12StatusInsets.apply(activity)
+                }
             }
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
-                activity.findViewById<View>(android.R.id.content)?.let {
-                    DevelopUgandaBroadcastPresentation.flattenChrome(it)
-                }
-                if (!DevelopUgandaFivemods12StatusInsets.isImmersiveCamera(activity)) {
-                    activity.findViewById<View>(android.R.id.content)?.let { content ->
+                val content = activity.findViewById<View>(android.R.id.content) ?: return
+                runOptionalStartupStep("PAGE CHROME") {
+                    DevelopUgandaBroadcastPresentation.flattenChrome(content)
+                    if (!DevelopUgandaFivemods12StatusInsets.isImmersiveCamera(activity)) {
                         DevelopUgandaBroadcastPresentation.applyReadability(content)
                         DevelopUgandaBroadcastPresentation.applyInstrumentPage(content)
                         DevelopUgandaBroadcastPresentation.unifyButtons(
                             content,
                             DevelopUgandaModeProfiles.selected(activity),
                         )
+                    }
+                }
+                runOptionalStartupStep("LIVE READOUTS") {
+                    if (!DevelopUgandaFivemods12StatusInsets.isImmersiveCamera(activity)) {
                         DevelopUgandaFivemods12LiveDigits.attach(activity, content)
                     }
                 }
@@ -182,6 +188,15 @@ class DevelopUgandaFivemods8Application : Application() {
                 DevelopUgandaFivemods12LiveDigits.detach(activity)
             }
         })
+    }
+
+    private fun runOptionalStartupStep(name: String, action: () -> Unit) {
+        try {
+            action()
+        } catch (error: Exception) {
+            android.util.Log.e("DU_STARTUP", name, error)
+            runCatching { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, name, error) }
+        }
     }
 }
 
