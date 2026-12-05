@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 28980
-        versionName = "289.80-fast-motion-shutter"
+        versionCode = 28990
+        versionName = "289.90-whole-frame-capture"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
