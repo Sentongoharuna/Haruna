@@ -399,7 +399,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 request: android.hardware.camera2.CaptureRequest,
                 result: android.hardware.camera2.TotalCaptureResult
             ) {
-                val physical = if (android.os.Build.VERSION.SDK_INT >= 28)
+                val physical = if (android.os.Build.VERSION.SDK_INT >= 29)
                     result.get(android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) else null
                 irisFrame = IrisFrame(session.device.id, physical, result.get(android.hardware.camera2.CaptureResult.LENS_APERTURE),
                     request.get(CaptureRequest.LENS_APERTURE), result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY),
