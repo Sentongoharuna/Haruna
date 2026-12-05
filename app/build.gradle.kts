@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 28970
-        versionName = "289.70-workflow-appearance"
+        versionCode = 28980
+        versionName = "289.80-fast-motion-shutter"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

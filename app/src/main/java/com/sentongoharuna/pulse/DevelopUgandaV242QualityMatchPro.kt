@@ -348,6 +348,38 @@ object DevelopUgandaV242QualityMatchPro {
             }
             handler.post(v288ConsoleRunner)
             v253Section(body, "CAMERA TOOLS")
+            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                body.addView(v253Panel(
+                    v253CameraTool(
+                        "Tool 08 • Fast Motion Shutter",
+                        { activity.v254ShutterLabel() },
+                        "Uses a shorter exposure to reduce motion blur on supported lenses. Whole-frame global shutter requires sensor hardware; fast shutter cannot remove rolling-shutter skew.",
+                        "In bright light, try Fast 90° or Freeze 45° before recording. Check the preview for brightness. Choose Auto Angle to clear the preset; set ISO to Auto separately if you want automatic exposure."
+                    ) { box, refresh ->
+                        val feedback = v253LiveValue(
+                            if (activity.supportedManualIsoChoices().isEmpty()) {
+                                "Manual exposure is unavailable on this lens or the preview is still starting."
+                            } else {
+                                "Current angle: ${activity.v254ShutterLabel()} • ISO: ${activity.v254IsoLabel()}"
+                            }
+                        ).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+                        v253ChoiceGrid(
+                            box,
+                            listOf("AUTO ANGLE" to "AUTO", "FAST 90°" to "90°", "FREEZE 45°" to "45°"),
+                            { activity.v254ShutterLabel() },
+                            exact = true,
+                        ) { angle ->
+                            feedback.text = if (angle != "AUTO" && activity.supportedManualIsoChoices().isEmpty()) {
+                                "Manual exposure is unavailable on this lens or the preview is still starting."
+                            } else {
+                                activity.v254SetShutter(angle)
+                            }
+                            refresh()
+                        }
+                        box.addView(feedback)
+                    }.apply { getChildAt(0).tag = "du_tool_08_fast_motion_shutter" }
+                ))
+            }
             body.addView(v253Panel(
                 v253CameraTool(
                     "Tool 01 • See Around Corners • Replay",
@@ -2678,7 +2710,7 @@ object DevelopUgandaV242QualityMatchPro {
             }
             top.addView(TextView(activity).apply {
                 text = title
-                textSize = 8.6f
+                textSize = if (title.startsWith("Tool ")) 12f else 8.6f
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
