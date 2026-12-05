@@ -511,7 +511,20 @@ object DevelopUgandaV242QualityMatchPro {
                         box.addView(v253LiveValue(
                             "UNAVAILABLE IN THIS CAMERA PATH • No verified global-shutter capture source."
                         ).apply { textSize = 12f })
-                    }.apply { getChildAt(0).tag = "du_tool_08_whole_frame_capture" }
+                    }.apply { getChildAt(0).tag = "du_tool_08_whole_frame_capture" },
+                    v253CameraTool(
+                        "Tool 09 • Shoot in every direction and reframe later",
+                        { "360° REFRAME" },
+                        "Choose the direction of view after filming with a 360° camera.",
+                        "Record and stitch on your 360° camera first. Open its 2:1 video here, drag to frame, then record the view to save a silent 720p WebM."
+                    ) { box, _ ->
+                        box.addView(Button(activity).apply {
+                            text = "Open 360° video"
+                            setOnClickListener {
+                                SphericalReframeDialog().show(activity.supportFragmentManager, "du_spherical_reframe")
+                            }
+                        })
+                    }
                 ))
             }
             if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {

@@ -1,0 +1,35 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{background:#101b32;color:white;font:15px sans-serif;margin:12px}canvas{width:100%;touch-action:none;background:black}button,input{margin:4px 0;padding:6px}video{display:none}</style>
+<p>Open a stitched 2:1 spherical video. Drag to look around. Save records your chosen view from the current position in silent 720p WebM.</p>
+<input id="file" type="file" accept="video/*"><canvas id="screen" width="1280" height="720"></canvas>
+<video id="video" playsinline muted></video>
+<button id="play" disabled>Play / pause</button> <button id="save" disabled>Record view</button>
+<label>Position <input id="seek" type="range" min="0" max="1000" value="0"></label><p id="msg" role="status"></p>
+<script>
+const el=id=>document.getElementById(id),c=el('screen'),v=el('video'),play=el('play'),save=el('save'),file=el('file'),seek=el('seek'),msg=el('msg');
+const gl=c.getContext('webgl',{alpha:false,preserveDrawingBuffer:true});let yaw=0,pitch=0,url,rec,chain,failed,drag;
+function done(text){msg.textContent=text;rec=null;save.textContent='Record view';file.disabled=seek.disabled=play.disabled=false;save.disabled=!window.MediaRecorder||!c.captureStream}
+function init(){
+if(!gl)throw Error('360° rendering is unavailable on this device');
+const p=gl.createProgram();
+for(const [kind,source] of [[gl.VERTEX_SHADER,'attribute vec2 xy;varying vec2 uv;void main(){uv=xy;gl_Position=vec4(xy,0.,1.);}'],[gl.FRAGMENT_SHADER,`precision highp float;varying vec2 uv;uniform sampler2D frame;uniform vec2 angle;
+void main(){vec3 d=normalize(vec3(uv.x*1.77778,uv.y,1.));float a=angle.y;d=vec3(d.x,d.y*cos(a)+d.z*sin(a),d.z*cos(a)-d.y*sin(a));
+vec2 st=vec2(fract(0.5+(atan(d.x,d.z)+angle.x)/6.2831853),0.5-asin(clamp(d.y,-1.,1.))/3.14159265);gl_FragColor=texture2D(frame,st);}`]]){
+const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('360° shader unavailable');gl.attachShader(p,s)}
+gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error('360° shader unavailable');gl.useProgram(p);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const xy=gl.getAttribLocation(p,'xy');gl.enableVertexAttribArray(xy);gl.vertexAttribPointer(xy,2,gl.FLOAT,false,0,0);
+gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
+for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+const angle=gl.getUniformLocation(p,'angle');let last=-1;
+function draw(){if(v.readyState>=2){if(last!==v.currentTime){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,v);last=v.currentTime}gl.uniform2f(angle,yaw,pitch);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(v.duration)seek.value=1000*v.currentTime/v.duration}requestAnimationFrame(draw)}draw();
+file.onchange=()=>{if(!file.files.length)return;v.pause();play.disabled=save.disabled=true;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(file.files[0]);last=-1;yaw=pitch=0;v.src=url};
+v.onloadeddata=()=>{if(Math.abs(v.videoWidth/v.videoHeight-2)>.05||Math.max(v.videoWidth,v.videoHeight)>gl.getParameter(gl.MAX_TEXTURE_SIZE)){msg.textContent='Choose a stitched 2:1 video within this device’s texture limit.';return}done('Drag to choose your view.')};v.onerror=()=>{msg.textContent='This video could not be decoded.'};
+c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(drag){yaw+=(drag[0]-e.clientX)*3/c.clientWidth;pitch=Math.max(-1.55,Math.min(1.55,pitch+(e.clientY-drag[1])*2/c.clientHeight));drag=[e.clientX,e.clientY]}};c.onpointerup=c.onpointercancel=()=>drag=null;
+seek.oninput=()=>{if(v.duration)v.currentTime=seek.value*v.duration/1000};play.onclick=()=>v.paused?v.play():v.pause();
+const stop=()=>{if(rec&&rec.state==='recording'){save.disabled=true;v.pause();rec.stop()}};v.onended=stop;
+save.onclick=async()=>{if(rec){stop();return}try{if(v.ended)v.currentTime=0;const stream=c.captureStream(30);rec=new MediaRecorder(stream,{mimeType:'video/webm'});if(!Output.begin())throw Error('No temporary storage');chain=Promise.resolve();failed=false;
+rec.ondataavailable=e=>{chain=chain.then(async()=>{if(failed)return;const bytes=new Uint8Array(await e.data.arrayBuffer());for(let i=0;i<bytes.length;i+=32768){if(!Output.append(btoa(String.fromCharCode(...bytes.subarray(i,i+32768)))))throw Error('Write failed')}}).catch(()=>{failed=true;stop()})};
+rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());await chain;if(failed)done('Could not save recording');else Output.finish()};await v.play();rec.start(500);file.disabled=seek.disabled=play.disabled=true;save.textContent='Stop and save';msg.textContent='Recording your view. Drag to pan.'}catch(e){done('Recording unavailable: '+e.message)}}}
+try{init()}catch(e){msg.textContent=e.message}
+</script>
