@@ -10,7 +10,7 @@ import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import java.util.Locale
 
 internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
-    data class Subject(val label: String, val bounds: Rect)
+    data class Subject(val label: String, val bounds: Rect, val score: Float = 1f)
 
     private val detector = ObjectDetector.createFromOptions(
         context,
@@ -27,11 +27,12 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
         val image = BitmapImageBuilder(bitmap).build()
         try {
             return detector.detect(image).detections().mapNotNull { detection ->
-                val label = detection.categories().firstOrNull()?.categoryName() ?: return@mapNotNull null
+                val category = detection.categories().firstOrNull() ?: return@mapNotNull null
+                val label = category.categoryName()
                 val bounds = Rect()
                 detection.boundingBox().roundOut(bounds)
                 if (!bounds.intersect(0, 0, bitmap.width, bitmap.height)) return@mapNotNull null
-                Subject(label.uppercase(Locale.US), bounds)
+                Subject(label.uppercase(Locale.US), bounds, category.score())
             }
         } finally {
             image.close()
@@ -52,7 +53,9 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
             "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE",
         )
 
-        fun subjectsFor(mode: String, detections: List<Subject>): List<Subject> {
+        fun subjectsFor(
+            mode: String, detections: List<Subject>, minimumScore: Float = 0.30f,
+        ): List<Subject> {
             val labels = when (mode) {
                 "PERSON", "ACTION" -> people
                 "VEHICLE" -> vehicles
@@ -62,7 +65,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
                 "AUTO TYPE" -> allTypedLabels
                 else -> emptySet()
             }
-            return detections.filter { it.label in labels }
+            return detections.filter { it.label in labels && it.score >= minimumScore }
         }
 
         fun follow(previous: Subject, candidates: List<Subject>): Subject? =

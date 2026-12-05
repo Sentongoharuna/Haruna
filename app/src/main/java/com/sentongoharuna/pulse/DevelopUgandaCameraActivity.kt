@@ -17325,6 +17325,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun v261MonitorVisible(): Boolean =
         v255MonitorNeedsFrames() || v261FrameGuidesOn
 
+    internal fun subjectRecognitionReading(): String = when {
+        !DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) || v255SubjectTracking == "ACTION" ->
+            "SELECT A RECOGNITION MODE"
+        cleanModeEnabled -> "RECOGNITION PAUSED IN CLEAN VIEW"
+        !cameraPreviewStreaming || !::directorOverlayView.isInitialized -> "WAITING FOR LIVE PREVIEW"
+        else -> directorOverlayView.subjectRecognitionReading()
+    }
+
     internal fun v255SubjectTrackingMode(): String = v255SubjectTracking
 
     internal fun v255SetSubjectTrackingMode(value: String): String {

@@ -30,6 +30,7 @@ internal object TrackerControls {
         READOUT("FULL", listOf("FULL", "TARGET ONLY", "OFF")),
         METERING("AF + AE + WB", listOf("AF", "AF + AE", "AF + AE + WB")),
         ZOOM_PACE("NORMAL", listOf("SMOOTH", "NORMAL", "FAST")),
+        RECOGNITION_SCORE("STANDARD", listOf("STANDARD", "STRICT")),
         LOST_ZOOM("RETURN", listOf("RETURN", "HOLD ZOOM"))
     }
 
@@ -199,6 +200,23 @@ class DevelopUgandaDirectorOverlayView(
     private var typedTrackSerial = 0
     private var typedTrackModeGeneration = 0
     private var trackedTypeLabel: String? = null
+    private var typedCounts = emptyMap<String, Int>()
+
+    fun subjectRecognitionReading(): String {
+        if (!isTypedTracking() || trackingMode == "ACTION") return "SELECT A RECOGNITION MODE"
+        if (objectAnalysisFailed) return "DETECTOR UNAVAILABLE"
+        if (compactFrameAt == 0L || SystemClock.uptimeMillis() - compactFrameAt >= 1550L) {
+            return "WAITING FOR A FRESH PREVIEW SAMPLE"
+        }
+        val counts = typedCounts.entries.joinToString("  •  ") { "${it.key} ${it.value}" }
+        val target = typedTarget?.takeIf { detectionBoxes.isNotEmpty() }
+        return buildString {
+            append(counts.ifEmpty { "NO MATCHING SUBJECTS IN FRAME" })
+            if (target != null) {
+                append("\nTRACKED  ${target.label}  •  SCORE ${(target.score * 100f).roundToInt()}%")
+            }
+        }
+    }
 
     private var compactTrackId: Int? = null
     private var compactTrackSeenAt = 0L
@@ -765,7 +783,11 @@ class DevelopUgandaDirectorOverlayView(
 
     private fun updateTypedSubjects(subjects: List<DevelopUgandaTypedDetector.Subject>) {
         val now = SystemClock.uptimeMillis()
-        val candidates = DevelopUgandaTypedDetector.subjectsFor(trackingMode, subjects)
+        val minimumScore = if (trackingMode != "ACTION" &&
+            TrackerControls.get(context, TrackerControls.Setting.RECOGNITION_SCORE) == "STRICT"
+        ) 0.55f else 0.30f
+        val candidates = DevelopUgandaTypedDetector.subjectsFor(trackingMode, subjects, minimumScore)
+        typedCounts = candidates.groupingBy { it.label }.eachCount().toSortedMap()
         val previous = typedTarget
         val followed = previous?.let { DevelopUgandaTypedDetector.follow(it, candidates) }
         val x = trackingAnchorX

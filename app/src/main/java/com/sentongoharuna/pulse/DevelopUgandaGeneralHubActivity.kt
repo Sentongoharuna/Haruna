@@ -369,7 +369,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V289.00 INSTRUMENT", 13f, white, true).apply {
+                text("develop.uganda • V289.10 INSTRUMENT", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -448,7 +448,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(lastRefreshView)
             addView(
                 text(
-                    "V289.00 • SUBJECT RECOGNITION • CAPTURE SAFETY • PHONE / FOLD / WIDE",
+                    "V289.10 • RECOGNITION READOUT • CAPTURE SAFETY • PHONE / FOLD / WIDE",
                     8.7f,
                     muted,
                     false

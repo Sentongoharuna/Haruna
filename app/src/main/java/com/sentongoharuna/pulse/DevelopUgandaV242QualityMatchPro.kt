@@ -458,6 +458,16 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                         refresh()
                     }
+                    trackerChoices(box, "DETECTION SCORE FILTER", TrackerControls.Setting.RECOGNITION_SCORE, refresh)
+                    val readout = v253LiveValue(activity.subjectRecognitionReading()).apply { textSize = 12f }
+                    box.addView(readout)
+                    handler.post(object : Runnable {
+                        override fun run() {
+                            if (activity.isFinishing || activity.isDestroyed) return
+                            if (readout.isShown) readout.text = activity.subjectRecognitionReading()
+                            handler.postDelayed(this, 650L)
+                        }
+                    })
                 },
                 v253ExpandableRow(
                     "Focus / Subject",

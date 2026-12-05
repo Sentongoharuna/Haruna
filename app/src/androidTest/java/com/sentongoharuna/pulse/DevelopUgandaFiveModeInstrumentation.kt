@@ -1172,6 +1172,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         expected.forEach { (mode, labels) ->
             require(DevelopUgandaTypedDetector.subjectsFor(mode, input).map { it.label } == labels)
         }
+        val lowerScore = input.first().copy(score = 0.40f)
+        require(DevelopUgandaTypedDetector.subjectsFor("PERSON", listOf(lowerScore)) == listOf(lowerScore))
+        require(DevelopUgandaTypedDetector.subjectsFor("PERSON", listOf(lowerScore), 0.55f).isEmpty())
     }
 
     private fun actionPriorityRejectsSharedMotion() {
