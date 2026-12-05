@@ -183,7 +183,6 @@ class DevelopUgandaDirectorOverlayView(
         ((DevelopUgandaFaceObservation) -> Unit)? = null
 
 
-    @Volatile
     private val interviewSlots = arrayOfNulls<Int>(2)
     private var interviewSlot = 0
     private var interviewPinned = false
@@ -247,6 +246,7 @@ class DevelopUgandaDirectorOverlayView(
         canvas.drawText(status, w*0.06f, h*0.64f, pen)
     }
 
+    @Volatile
     private var trackingMode = "OFF"
 
     private fun isTypedTracking() = DevelopUgandaTypedDetector.isTypedMode(trackingMode)
