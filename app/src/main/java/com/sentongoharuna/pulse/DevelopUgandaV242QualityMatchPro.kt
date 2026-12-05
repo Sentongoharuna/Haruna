@@ -369,6 +369,29 @@ object DevelopUgandaV242QualityMatchPro {
                     }
                 },
                 v253ExpandableRow(
+                    "Tool 03 • Light Scope",
+                    { "PREVIEW METER" },
+                    "Check scene brightness, shadows and highlights. Readings come from the phone preview. Photon counts and arrival times require a dedicated sensor."
+                ) { box, _ ->
+                    val readout = v253LiveValue(activity.lightScopeReading()).apply { textSize = 12f }
+                    box.addView(readout)
+                    var held = false
+                    box.addView(v253MiniAction("HOLD READING") {}.apply {
+                        setOnClickListener {
+                            held = !held
+                            text = if (held) "RESUME LIVE" else "HOLD READING"
+                            if (!held) readout.text = activity.lightScopeReading()
+                        }
+                    })
+                    handler.post(object : Runnable {
+                        override fun run() {
+                            if (activity.isFinishing || activity.isDestroyed) return
+                            if (!held && readout.isShown) readout.text = activity.lightScopeReading()
+                            handler.postDelayed(this, 650L)
+                        }
+                    })
+                },
+                v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
                     "Main Camera can follow a face, a person, a vehicle or a general object. Tap to select a target or let automatic modes choose. Tracking Response changes how often metering updates."

@@ -188,6 +188,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var cameraPreviewStreaming = false
         set(value) {
             field = value
+            if (!value) lightScopeSample = null
             if (::recordButton.isInitialized) recordButton.waitingForPreview = !value
         }
     private var cameraPreviewRecoveryAttempts = 0
@@ -624,7 +625,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         // screen-only exposure/light reading. No CameraX use case is
                         // added and no V277 guide can be burned into the saved master.
                         try {
-                            DevelopUgandaV277LightingExposure.analysePreview(
+                            lightScopeSample = DevelopUgandaV277LightingExposure.analysePreview(
                                 this@DevelopUgandaCameraActivity,
                                 bitmap,
                                 v277PrimaryFaceX.takeIf { SystemClock.elapsedRealtime() - v277LastFaceSeenMs < 1800L },
@@ -2943,6 +2944,24 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         if (hasFocus) {
             enforceImmersiveCameraWindow()
+        }
+    }
+
+    private var lightScopeSample: DevelopUgandaV277LightingExposure.Snapshot? = null
+
+    internal fun lightScopeReading(): String {
+        if (!cameraPreviewStreaming) return "WAITING FOR LIVE PREVIEW"
+        if (!DevelopUgandaV277LightingExposure.bool(this, "lighting_coach", true)) {
+            return "ENABLE LIGHTING COACH TO SAMPLE THE PREVIEW"
+        }
+        if (cleanModeEnabled) return "PREVIEW SAMPLING PAUSED IN CLEAN VIEW"
+        val sample = lightScopeSample?.takeIf { it.meanLuma >= 0 && it.isFresh() }
+            ?: return "WAITING FOR LIGHT SAMPLE"
+        return buildString {
+            append("PREVIEW LUMA  ${sample.meanLuma} / 255")
+            if (sample.centerLuma >= 0) append("   CENTER  ${sample.centerLuma} / 255")
+            append("\nNEAR BLACK  ${sample.shadowPct}%    NEAR WHITE  ${sample.highlightPct}%")
+            if (sample.flickerRisk) append("\nPOSSIBLE FLICKER")
         }
     }
 
