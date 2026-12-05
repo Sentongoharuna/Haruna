@@ -11,23 +11,23 @@
     -->
 
     <!-- Approved FIVEMODS 8 chrome palette: nine colours plus transparent. -->
-    <color name="du_surface">#031829</color>
-    <color name="du_surface_raised">#092236</color>
-    <color name="du_content">#F1F3F8</color>
-    <color name="du_content_dim">#AEB7C7</color>
-    <color name="du_accent">#D0B06F</color>
+    <color name="du_surface">#0F1B3D</color>
+    <color name="du_surface_raised">#19294F</color>
+    <color name="du_content">#FFFFFF</color>
+    <color name="du_content_dim">#C0CBE2</color>
+    <color name="du_accent">#FF3D8B</color>
     <!-- Mode identity only: never use these for preview, analysis or recorded pixels. -->
     <color name="du_mode_main">#D0B06F</color>
     <color name="du_mode_live">#7FAFC9</color>
     <color name="du_mode_tiktok">#BE9250</color>
     <color name="du_mode_status">#9BB7C5</color>
     <color name="du_mode_interview">#E0C98F</color>
-    <color name="du_outline">#456983</color>
+    <color name="du_outline">#53698E</color>
     <color name="du_signal_ready">#50D993</color>
     <color name="du_signal_update">#62D8F5</color>
     <color name="du_record">#F15252</color>
     <color name="du_warning">#FF8A00</color>
-    <color name="du_system_chrome">#02070B</color>
+    <color name="du_system_chrome">#0A122A</color>
     <color name="du_transparent">#00000000</color>
 
     <!-- Local backing for indicators drawn over the live viewfinder. -->

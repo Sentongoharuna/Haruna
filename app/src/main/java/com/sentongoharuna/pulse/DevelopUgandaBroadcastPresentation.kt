@@ -182,6 +182,7 @@ object DevelopUgandaBroadcastPresentation {
         latched: Boolean,
     ) {
         val fill = when (weight) {
+            DevelopUgandaButtonWeight.PRIMARY -> if (view.isEnabled) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.surfaceRaised
             DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
             else -> DevelopUgandaFivemods8Theme.surfaceRaised
         }
@@ -192,13 +193,15 @@ object DevelopUgandaBroadcastPresentation {
         }
         val content = when {
             !view.isEnabled -> DevelopUgandaFivemods8Theme.contentDim
-            latched || weight == DevelopUgandaButtonWeight.PRIMARY -> accent
+            weight == DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.surface
+            latched -> accent
             weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
             weight == DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.contentDim
             else -> DevelopUgandaFivemods8Theme.content
         }
         val focusedBorder = when (weight) {
             DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
+            DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.content
             else -> accent
         }
         val disabledBorder = ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.outline, 108)
@@ -359,8 +362,8 @@ object DevelopUgandaBroadcastPresentation {
             view.tag == "du_record_tally" -> 40f
             view.tag == "du_hero_value" -> 22f
             view is Button -> 11f
-            view.tag == "du_page_title" -> 13f
-            view.tag == "du_section_label" -> 11f
+            view.tag == "du_page_title" -> 21f
+            view.tag == "du_section_label" -> 12f
             raw.startsWith("develop.uganda", ignoreCase = true) -> 13f
             telemetry -> 13f
             view.typeface?.isBold == true && raw.length < 54 -> 13f

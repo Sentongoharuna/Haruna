@@ -391,7 +391,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V289.50 INSTRUMENT", 13f, white, true).apply {
+                text("Develop Uganda", 21f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -411,6 +411,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             titleRow.addView(help, LinearLayout.LayoutParams(dp(42), dp(42)))
             addView(titleRow)
 
+            addView(text("Camera and production workflow", 12f, muted, false).apply {
+                setPadding(0, 0, 0, space(8))
+            })
             val settingsRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -444,11 +447,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 },
             )
             addView(
-                text("FIELD RELIABILITY • PRODUCTION QA • LIVE OPERATOR CORE", 12f, gold, true).apply {
-                    setPadding(0, space(2), 0, 0)
-                }
-            )
-            addView(
                 text(
                     "PREPARE → SHOOT → DIRECT / MONITOR → REVIEW / COLOR → EDIT / DELIVER",
                     9.2f,
@@ -468,14 +466,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 setPadding(0, space(5), 0, 0)
             }
             addView(lastRefreshView)
-            addView(
-                text(
-                    "V289.30 • HEAD ALIGN AF • CAPTURE SAFETY • PHONE / FOLD / WIDE",
-                    8.7f,
-                    muted,
-                    false
-                ).apply { setPadding(0, space(7), 0, 0) }
-            )
         }
         page.addView(hero)
         page.addView(buildV28012ProWorkflowConsole())
@@ -2677,16 +2667,16 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(14), space(14), space(14), space(14))
-            background = rounded(panel, cyan, 22, 1)
+            background = rounded(card, line, 16, 1)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = space(10)
             }
         }
 
     private fun section(host: LinearLayout, value: String) {
-        val label = text(value, 10f, gold, true).apply {
+        val label = text(value, 12f, gold, true).apply {
             tag = "du_section_label"
-            setPadding(space(2), space(8), 0, space(4))
+            setPadding(space(4), space(16), 0, space(7))
         }
         sections.add(label)
         host.addView(label)
