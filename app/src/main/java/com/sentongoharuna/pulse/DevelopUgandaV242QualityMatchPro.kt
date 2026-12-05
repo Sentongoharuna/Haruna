@@ -283,7 +283,7 @@ object DevelopUgandaV242QualityMatchPro {
             }
             header.addView(
                 TextView(activity).apply {
-                    text = "V287.10 • MAIN CAMERA Q CONTROL"
+                    text = "MAIN CAMERA • Q CONTROL"
                     textSize = 11.4f
                     setTextColor(DevelopUgandaFivemods8Theme.content)
                     typeface = Typeface.DEFAULT_BOLD
@@ -347,16 +347,27 @@ object DevelopUgandaV242QualityMatchPro {
                 }
             }
             handler.post(v288ConsoleRunner)
-            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
-                body.addView(v253MiniAction("TOOL 01 • SEE AROUND CORNERS • REPLAY") {
-                    DevelopUgandaCornerReplay.show(activity)
-                }.apply { tag = "du_corner_replay_action" }, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
-            }
-            val v287QuickControl = v253Panel(
-                v253ExpandableRow(
+            v253Section(body, "CAMERA TOOLS")
+            body.addView(v253Panel(
+                v253CameraTool(
+                    "Tool 01 • See Around Corners • Replay",
+                    { "REPLAY" },
+                    "Shows a recorded LiDAR reconstruction of a hidden subject. Live sensing requires compatible external LiDAR hardware.",
+                    "Tap Open Replay, then use the playback controls to play, pause or restart the demonstration."
+                ) { box, _ ->
+                    if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                        box.addView(v253MiniAction("OPEN REPLAY") {
+                            DevelopUgandaCornerReplay.show(activity)
+                        }.apply { tag = "du_corner_replay_action" })
+                    } else {
+                        box.addView(v253LiveValue("Open Main Camera to use the replay."))
+                    }
+                },
+                v253CameraTool(
                     "Tool 02 • Night View",
                     { activity.nightPreviewMode() },
-                    "Lift shadows in the viewfinder to frame a dark scene. Recorded footage keeps the camera's original exposure and color."
+                    "Lift shadows in the viewfinder to frame a dark scene. Recorded footage keeps the camera's original exposure and color.",
+                    "Choose Soft to lift shadows, Strong for a brighter preview, or Mono for black-and-white framing. Choose Off for the standard preview. Requires Android 13 or later."
                 ) { box, refresh ->
                     if (android.os.Build.VERSION.SDK_INT >= 33) {
                         v253ChoiceGrid(
@@ -368,10 +379,11 @@ object DevelopUgandaV242QualityMatchPro {
                         box.addView(v253LiveValue("NIGHT VIEW REQUIRES ANDROID 13 OR LATER"))
                     }
                 },
-                v253ExpandableRow(
+                v253CameraTool(
                     "Tool 03 • Light Scope",
                     { "PREVIEW METER" },
-                    "Check scene brightness, shadows and highlights. Readings come from the phone preview. Photon counts and arrival times require a dedicated sensor."
+                    "Check scene brightness, shadows and highlights. Readings come from the phone preview. Photon counts and arrival times require a dedicated sensor.",
+                    "Aim at the scene and watch the meter as you change exposure or lighting. Tap Hold Reading to freeze the values, then Resume Live to continue."
                 ) { box, _ ->
                     val readout = v253LiveValue(activity.lightScopeReading()).apply { textSize = 12f }
                     box.addView(readout)
@@ -391,10 +403,11 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                     })
                 },
-                v253ExpandableRow(
+                v253CameraTool(
                     "Tool 04 • Motion Events",
                     { activity.motionSensitivity() },
-                    "Cyan marks brighter cells and amber marks darker cells. Changes are inferred from sampled camera frames. Camera movement and exposure shifts can also trigger markers."
+                    "Cyan marks brighter cells and amber marks darker cells. Changes are inferred from sampled camera frames. Camera movement and exposure shifts can also trigger markers.",
+                    "Choose Balanced to start, then close Q and watch for cyan and amber markers. Use Subtle Changes or Large Changes to adjust sensitivity. Use Polarity Display to choose which markers appear."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,
@@ -417,10 +430,11 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                     })
                 },
-                v253ExpandableRow(
+                v253CameraTool(
                     "Tool 05 • Action Priority",
                     { if (activity.v255SubjectTrackingMode() == "ACTION") "ON" else "OFF" },
-                    "Follows the person showing the strongest sustained movement. Tap a person to hold focus on them. Camera movement can affect detection."
+                    "Follows the person showing the strongest sustained movement. Tap a person to hold focus on them. Camera movement can affect detection.",
+                    "Select Action, close Q, and frame the people in the scene. Tap a person to override the automatic choice. Select Off to leave Action mode."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box, listOf("OFF" to "OFF", "ACTION" to "ACTION"),
@@ -432,13 +446,14 @@ object DevelopUgandaV242QualityMatchPro {
                         refresh()
                     }
                 },
-                v253ExpandableRow(
+                v253CameraTool(
                     "Tool 06 • Subject Recognition",
                     {
                         val mode = activity.v255SubjectTrackingMode()
                         if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
                     },
-                    "Choose a subject type for tracking and focus. Auto can select among supported types. Tap a detected subject to choose it yourself."
+                    "Choose a subject type for tracking and focus. Auto can select among supported types. Tap a detected subject to choose it yourself.",
+                    "Select Auto Type or a subject type, then frame the subject. Tap a detected subject to select it. Adjust Detection Score Filter if you want to change which detections qualify."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,
@@ -469,10 +484,11 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                     })
                 },
-                v253ExpandableRow(
+                v253CameraTool(
                     "Tool 07 • Head-Align AF",
                     { activity.headFocusStatus() },
-                    "Front camera only. Face the camera steadily and it will request focus on your face. Uses head pose as the trigger."
+                    "Front camera only. Face the camera steadily and it will request focus on your face. Uses head pose as the trigger.",
+                    "Switch to the front camera, select On, and close Q. Face the camera steadily for about two seconds and watch for the focus marker. If focus is paused, choose CONT AF under Focus / Subject."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box, listOf("OFF" to "OFF", "ON" to "ON"),
@@ -483,6 +499,8 @@ object DevelopUgandaV242QualityMatchPro {
                         refresh()
                     }
                 },
+            ))
+            val v287QuickControl = v253Panel(
                 v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
@@ -2561,6 +2579,20 @@ object DevelopUgandaV242QualityMatchPro {
             } else {
                 thumb.translationX = target
             }
+        }
+
+        private fun v253CameraTool(
+            title: String,
+            status: () -> String,
+            description: String,
+            instructions: String,
+            controls: (LinearLayout, () -> Unit) -> Unit
+        ): LinearLayout = v253ExpandableRow(title, status, description) { box, refresh ->
+            box.addView(v253SubLabel("WHAT IT DOES"))
+            box.addView(v253LiveValue(description).apply { textSize = 12f })
+            box.addView(v253SubLabel("HOW TO USE IT"))
+            box.addView(v253LiveValue(instructions).apply { textSize = 12f })
+            controls(box, refresh)
         }
 
         private fun v253ExpandableRow(

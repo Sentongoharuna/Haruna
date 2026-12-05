@@ -223,7 +223,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28930' in gradle and 'versionName = "289.30-head-align-af"' in gradle,
+need('versionCode = 28940' in gradle and 'versionName = "289.40-camera-tool-guides"' in gradle,
      "head-align-af version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -558,7 +558,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V289.30 INSTRUMENT' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V289.40 INSTRUMENT' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 for anchor in (
     "fun applyInstrumentPage(root: View)",
@@ -815,12 +815,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28930',
-    'versionName = "289.30-head-align-af"',
+    'versionCode = 28940',
+    'versionName = "289.40-camera-tool-guides"',
     "Run all 40 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28930-HEAD-ALIGN-AF-APK-",
+    "00-DOWNLOAD-DU28940-CAMERA-TOOL-GUIDES-APK-",
 ):
     need(anchor in recovery_workflow, f"head-align-af workflow missing: {anchor}")
 
@@ -1187,7 +1187,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "289.30-head-align-af",
+    "release": "289.40-camera-tool-guides",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),
