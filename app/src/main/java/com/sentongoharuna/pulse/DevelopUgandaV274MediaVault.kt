@@ -215,7 +215,7 @@ object DevelopUgandaV274MediaVaultStore {
         existing.add(
             0,
             Clip(
-                id = "V274_${System.currentTimeMillis()}",
+                id = "V274_${java.util.UUID.randomUUID()}",
                 name = name.ifBlank { "DU_${System.currentTimeMillis()}" },
                 uri = uri,
                 durationMs = durationMs.coerceAtLeast(0L),
@@ -243,8 +243,12 @@ object DevelopUgandaV274MediaVaultStore {
         saveClips(context, updated)
     }
 
-    fun setDisplayTitle(context: Context, id: String, title: String) =
-        updateClip(context, id) { it.copy(displayTitle = title.trim().take(64)) }
+    fun setDisplayTitle(context: Context, uri: String, title: String) {
+        if (uri.isBlank()) return
+        val value = title.trim().take(64)
+        val updated = clips(context).map { if (it.uri == uri) it.copy(displayTitle = value) else it }
+        saveClips(context, updated)
+    }
 
     private fun namingPrefs(context: Context) =
         context.duSharedPreferences("develop_uganda_v254_field_controls", Context.MODE_PRIVATE)
@@ -630,7 +634,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
             .setView(input)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save title") { _, _ ->
-                DevelopUgandaV274MediaVaultStore.setDisplayTitle(this, clip.id, input.text.toString())
+                DevelopUgandaV274MediaVaultStore.setDisplayTitle(this, clip.uri, input.text.toString())
                 refresh()
             }
             .create()
