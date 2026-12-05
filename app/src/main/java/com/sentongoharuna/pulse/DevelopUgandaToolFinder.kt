@@ -76,7 +76,7 @@ internal object DevelopUgandaToolFinder {
         }
         list.adapter = adapter
         fun render(query: String) {
-            val terms = query.trim().split(Regex("\s+")).filter(String::isNotEmpty)
+            val terms = query.trim().split(Regex("""\s+""")).filter(String::isNotEmpty)
             adapter.clear()
             adapter.addAll(tools.filter { tool ->
                 terms.all { term -> tool.name.contains(term, true) || tool.keywords.contains(term, true) }

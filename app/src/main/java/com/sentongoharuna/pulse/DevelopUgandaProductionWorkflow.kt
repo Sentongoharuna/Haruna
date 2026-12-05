@@ -70,7 +70,7 @@ internal object DevelopUgandaProductionWorkflow {
                 else -> Suggestion(Stage.REVIEW, "Review and rate your latest take in Media Vault.")
             }
         }
-        val storyTitle = DevelopUgandaV269SmartStoryDeskStore.storyTitle(context)
+        val storyTitle = DevelopUgandaV269StoryDeskStore.storyTitle(context)
         if (storyTitle.isBlank()) return Suggestion(Stage.PLAN, "Name your story and choose your first shot.")
         if (state.getString("last_setup_story", null) != storyTitle) {
             return Suggestion(Stage.SETUP, "Your story is saved. Check camera and audio settings.")
