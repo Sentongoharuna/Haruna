@@ -311,12 +311,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    internal fun irisFrameConfirms(target: Float, measured: Float?, requested: Float?, acknowledged: Boolean,
+        receivedMs: Long, submittedMs: Long): Boolean =
+        acknowledged && receivedMs > submittedMs && requested == target &&
+            measured != null && kotlin.math.abs(measured - target) < 0.01f
+
     internal fun irisAppliedStop(): Float? {
         val frame = freshIrisFrame() ?: return null
         val target = irisTarget.takeIf { irisOwner === camera && irisRequestLens == irisLensKey() }
         return if (target == null) frame.stop else frame.stop?.takeIf {
-            irisAcknowledged && frame.received > irisSubmittedAt && frame.requested == target &&
-                kotlin.math.abs(it - target) < 0.01f
+            irisFrameConfirms(target, it, frame.requested, irisAcknowledged, frame.received, irisSubmittedAt)
         }
     }
 
@@ -327,9 +331,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val measured = frame?.stop
         val status = when {
             irisOwner === camera && irisError != null -> irisError.orEmpty()
+            selected == null && irisTarget != null -> "Active lens readback"
             selected == null -> "Camera auto"
             irisAppliedStop() != null -> "Confirmed f/" + measured
-            measured != null && android.os.SystemClock.elapsedRealtime() - irisSubmittedAt >= 1500L ->
+            measured != null && frame.received > irisSubmittedAt && android.os.SystemClock.elapsedRealtime() - irisSubmittedAt >= 1500L ->
                 "Requested f/" + selected + " · Still at f/" + measured
             else -> "Requested f/" + selected + " · Waiting for confirmation"
         }

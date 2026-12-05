@@ -771,6 +771,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val status = activity.irisSummary()
             if (stops.size == 1) require(status.startsWith("FIXED"))
             if (stops.size > 1 && !activity.irisWritable()) require(status == "READ ONLY")
+            require(activity.irisFrameConfirms(2.8f, 2.8f, 2.8f, true, 102L, 100L))
+            require(!activity.irisFrameConfirms(2.8f, 2.8f, 2.8f, true, 99L, 100L))
+            require(!activity.irisFrameConfirms(2.8f, 1.8f, 2.8f, true, 102L, 100L))
+            require(!activity.irisFrameConfirms(2.8f, 2.8f, null, true, 102L, 100L))
+            require(!activity.irisFrameConfirms(2.8f, 2.8f, 2.8f, false, 102L, 100L))
             val invalid = activity.selectIris(-9f)
             require(invalid.contains("does not offer") || invalid.contains("starting"))
         }
