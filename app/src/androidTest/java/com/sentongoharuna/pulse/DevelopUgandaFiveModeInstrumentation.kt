@@ -798,6 +798,30 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
         require(saved.contains("M3 SAVED"))
         require(applied.contains("M3 APPLIED"))
+        require(findViews(root, TextView::class.java).any { it.text.toString().startsWith("Tool 12") })
+        val side = 96
+        val gray = IntArray(side * side) { index ->
+            val level = if ((index % side / 7 + index / side / 8) % 2 == 0) 40 else 220
+            android.graphics.Color.rgb(level, level, level)
+        }
+        val neutral = FringeCorrection.Source(side, side, gray)
+        val displaced = IntArray(gray.size) { i ->
+            val x = i % side
+            val y = i / side
+            android.graphics.Color.rgb(neutral.sample(x,y,2.5,16), gray[i] and 255, neutral.sample(x,y,-2.0,0))
+        }
+        val scene = FringeCorrection.Source(side, side, displaced)
+        val fit = requireNotNull(scene.estimate())
+        require(fit.first < 0 && fit.second > 0)
+        fun error(pixels: IntArray): Int = pixels.sumOf { pixel ->
+            val g = android.graphics.Color.green(pixel)
+            kotlin.math.abs(android.graphics.Color.red(pixel) - g) + kotlin.math.abs(android.graphics.Color.blue(pixel) - g)
+        }
+        val corrected = FringeCorrection.Source.from(scene.render(fit.first, fit.second))
+        require(error(corrected.pixels) < error(displaced))
+        require(FringeCorrection.Source.from(scene.render(0.0, 0.0)).pixels.contentEquals(displaced))
+        require(FringeCorrection.Source(side, side, IntArray(gray.size)).estimate() == null)
+
         runOnMainSync {
             val use = findViews(root, TextView::class.java).first { it.text.toString() == "USE ON CAMERA" }
             use.performClick()

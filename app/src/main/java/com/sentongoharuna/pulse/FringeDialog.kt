@@ -49,6 +49,7 @@ class FringeDialog : DialogFragment() {
     }
     private fun load(uri:Uri){
         val resolver=requireContext().contentResolver
+        autoBusy=false
         val n=revision.incrementAndGet()
         status.text="Opening image…"
         worker.execute {
@@ -58,7 +59,7 @@ class FringeDialog : DialogFragment() {
                 var sample=1
                 while(max(bounds.outWidth,bounds.outHeight)/sample>2400)sample*=2
                 val decoded=requireNotNull(resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply { inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888 }) })
-                val exif=if(android.os.Build.VERSION.SDK_INT < 24) 1 else resolver.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1) } ?: 1
+                val exif=if(android.os.Build.VERSION.SDK_INT < 24) 1 else runCatching { resolver.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1) } }.getOrNull() ?: 1
                 val m=android.graphics.Matrix()
                 when(exif){2->m.setScale(-1f,1f);3->m.setRotate(180f);4->m.setScale(1f,-1f);5->{m.setRotate(90f);m.postScale(-1f,1f)};6->m.setRotate(90f);7->{m.setRotate(-90f);m.postScale(-1f,1f)};8->m.setRotate(-90f)}
                 val small=bounded(decoded)
