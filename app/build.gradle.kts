@@ -36,6 +36,11 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation("com.google.flogger:flogger:0.8")
+        implementation("com.google.flogger:flogger-system-backend:0.8")
+        implementation("com.google.protobuf:protobuf-javalite:4.29.3")
+    }
     val camerax = "1.6.1"
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.core:core-ktx:1.17.0")
