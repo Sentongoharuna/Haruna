@@ -433,6 +433,33 @@ object DevelopUgandaV242QualityMatchPro {
                     }
                 },
                 v253ExpandableRow(
+                    "Tool 06 • Subject Recognition",
+                    {
+                        val mode = activity.v255SubjectTrackingMode()
+                        if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
+                    },
+                    "Choose a subject type for tracking and focus. Auto can select among supported types. Tap a detected subject to choose it yourself."
+                ) { box, refresh ->
+                    v253ChoiceGrid(
+                        box,
+                        listOf(
+                            "OFF" to "OFF", "AUTO TYPE" to "AUTO TYPE", "PERSON" to "PERSON",
+                            "VEHICLE" to "VEHICLE", "ANIMAL" to "ANIMAL", "BIRD" to "BIRD",
+                            "AIRCRAFT" to "AIRCRAFT",
+                        ),
+                        {
+                            val mode = activity.v255SubjectTrackingMode()
+                            if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
+                        },
+                    ) { value ->
+                        val current = activity.v255SubjectTrackingMode()
+                        if (value != "OFF" || (current != "ACTION" && DevelopUgandaTypedDetector.isTypedMode(current))) {
+                            activity.v287SetFocusMode(value)
+                        }
+                        refresh()
+                    }
+                },
+                v253ExpandableRow(
                     "Focus / Subject",
                     { activity.v287FocusModeLabel() },
                     "Main Camera can follow a face, a person, a vehicle or a general object. Tap to select a target or let automatic modes choose. Tracking Response changes how often metering updates."

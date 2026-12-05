@@ -15833,7 +15833,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun objectTrackingActive() =
         v255SubjectTracking == "TAP OBJECT" || v255SubjectTracking == "AUTO OBJECT" ||
-            v255SubjectTracking in setOf("PERSON", "VEHICLE", "ACTION")
+            DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking)
 
     internal fun v287FocusModeLabel(): String = when {
         focusLockActive -> "AF LOCK"
@@ -15849,7 +15849,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return when (mode) {
             "PRIMARY FACE", "FACE TRACK" -> v255SetSubjectTrackingMode("PRIMARY FACE")
             "TAP FACE", "TOUCH TRACK" -> v255SetSubjectTrackingMode("TAP FACE")
-            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION" -> v255SetSubjectTrackingMode(mode)
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE" -> v255SetSubjectTrackingMode(mode)
             "AF LOCK" -> {
                 v255SetSubjectTrackingMode("OFF")
                 if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) {
@@ -17331,7 +17331,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val mode = when (value.trim().uppercase(Locale.US)) {
             "PRIMARY FACE" -> "PRIMARY FACE"
             "TAP FACE" -> "TAP FACE"
-            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
             else -> "OFF"
         }
         if (mode != "OFF" && v255FocusPullOn) {

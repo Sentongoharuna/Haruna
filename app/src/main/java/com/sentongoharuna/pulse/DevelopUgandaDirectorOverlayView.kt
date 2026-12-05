@@ -185,7 +185,7 @@ class DevelopUgandaDirectorOverlayView(
     @Volatile
     private var trackingMode = "OFF"
 
-    private fun isTypedTracking() = trackingMode in setOf("PERSON", "VEHICLE", "ACTION")
+    private fun isTypedTracking() = DevelopUgandaTypedDetector.isTypedMode(trackingMode)
 
     private fun isObjectTracking() =
         trackingMode == "TAP OBJECT" || trackingMode == "AUTO OBJECT" || isTypedTracking()
@@ -765,7 +765,7 @@ class DevelopUgandaDirectorOverlayView(
 
     private fun updateTypedSubjects(subjects: List<DevelopUgandaTypedDetector.Subject>) {
         val now = SystemClock.uptimeMillis()
-        val candidates = subjects.filter { (it.label == "PERSON") == (trackingMode != "VEHICLE") }
+        val candidates = DevelopUgandaTypedDetector.subjectsFor(trackingMode, subjects)
         val previous = typedTarget
         val followed = previous?.let { DevelopUgandaTypedDetector.follow(it, candidates) }
         val x = trackingAnchorX
@@ -1239,6 +1239,10 @@ class DevelopUgandaDirectorOverlayView(
         val noun = when (trackingMode) {
             "PERSON", "ACTION" -> "PEOPLE"
             "VEHICLE" -> "VEHICLES"
+            "ANIMAL" -> "ANIMALS"
+            "BIRD" -> "BIRDS"
+            "AIRCRAFT" -> "AIRCRAFT"
+            "AUTO TYPE" -> "SUBJECTS"
             else -> if (isObjectTracking()) "OBJECTS" else "FACES"
         }
         val count = if (compactFrameAt > 0L && now - compactFrameAt < 1550L) {
@@ -1260,6 +1264,10 @@ class DevelopUgandaDirectorOverlayView(
                 trackingMode == "ACTION" -> "WAITING FOR ACTION • TAP TO SELECT"
                 trackingMode == "PERSON" -> "LOOKING FOR PERSON"
                 trackingMode == "VEHICLE" -> "LOOKING FOR VEHICLE"
+                trackingMode == "ANIMAL" -> "LOOKING FOR ANIMAL"
+                trackingMode == "BIRD" -> "LOOKING FOR BIRD"
+                trackingMode == "AIRCRAFT" -> "LOOKING FOR AIRCRAFT"
+                trackingMode == "AUTO TYPE" -> "LOOKING FOR SUPPORTED SUBJECT"
                 trackingMode == "AUTO OBJECT" -> "LOOKING FOR OBJECT"
                 trackingMode == "TAP OBJECT" && compactTrackId == null -> "TAP AN OBJECT"
                 trackingMode == "TAP OBJECT" -> "OBJECT LOST • TAP TO SELECT"

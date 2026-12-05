@@ -87,6 +87,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "nightPreviewEffectsCompile" to ::nightPreviewEffectsCompile,
             "motionEventsRespectPolarityAndReset" to ::motionEventsRespectPolarityAndReset,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
+            "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
@@ -1154,6 +1155,22 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             } finally {
                 bitmap.recycle()
             }
+        }
+    }
+
+    private fun subjectRecognitionRoutesSupportedTypes() {
+        val input = listOf("PERSON", "TRAIN", "DOG", "BIRD", "AIRPLANE", "CHAIR").map {
+            DevelopUgandaTypedDetector.Subject(it, android.graphics.Rect(0, 0, 20, 20))
+        }
+        val expected = mapOf(
+            "PERSON" to listOf("PERSON"), "ACTION" to listOf("PERSON"),
+            "VEHICLE" to listOf("TRAIN"), "ANIMAL" to listOf("DOG"),
+            "BIRD" to listOf("BIRD"), "AIRCRAFT" to listOf("AIRPLANE"),
+            "AUTO TYPE" to listOf("PERSON", "TRAIN", "DOG", "BIRD", "AIRPLANE"),
+            "OFF" to emptyList(),
+        )
+        expected.forEach { (mode, labels) ->
+            require(DevelopUgandaTypedDetector.subjectsFor(mode, input).map { it.label } == labels)
         }
     }
 

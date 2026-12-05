@@ -1,4 +1,4 @@
-name: 00 - DU 288.90 ACTION PRIORITY APK
+name: 00 - DU 289.00 SUBJECT RECOGNITION APK
 # Builds ordinary committed source directly; no generated overlay or archive.
 
 on:
@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: du28890-action-priority-${{ github.ref }}
+  group: du28900-subject-recognition-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 28890' app/build.gradle.kts
-          grep -F 'versionName = "288.90-action-priority"' app/build.gradle.kts
+          grep -F 'versionCode = 28900' app/build.gradle.kts
+          grep -F 'versionName = "289.00-subject-recognition"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -68,7 +68,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU28890-ACTION-PRIORITY-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU28900-SUBJECT-RECOGNITION-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -79,7 +79,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 38 bounded API 35 device tests
+      - name: Run all 39 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU28890-ACTION-PRIORITY-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU28900-SUBJECT-RECOGNITION-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -104,7 +104,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU28890-ACTION-PRIORITY-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU28900-SUBJECT-RECOGNITION-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
