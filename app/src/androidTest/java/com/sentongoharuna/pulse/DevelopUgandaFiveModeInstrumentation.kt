@@ -1187,6 +1187,14 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 val expectedStages = listOf("1  Plan", "2  Set up", "3  Shoot", "4  Review", "5  Edit", "6  Deliver")
                 val stageButtons = buttons.map { it.text.toString() }.filter { it in expectedStages }
                 require(stageButtons == expectedStages) { "Production workflow stages are missing or out of order" }
+                val workflow = awaitTagged(root, "du_home_workflow_strip", 4_000L) as android.widget.HorizontalScrollView
+                val row = workflow.getChildAt(0) as android.widget.LinearLayout
+                require(row.orientation == android.widget.LinearLayout.HORIZONTAL && row.childCount == expectedStages.size) {
+                    "Workflow must use one row with the Coach off by default"
+                }
+                require(DevelopUgandaWorkspaceOptions.Option.entries.none {
+                    it.area == DevelopUgandaWorkspaceOptions.Area.HOME && it.default
+                }) { "Home customization must be opt-in" }
                 require(buttons.any { it.text.toString() == "FIND A TOOL" })
                 require(buttons.any { it.text.toString() == "WORKFLOW GUIDE" })
                 require(buttons.any { it.text.toString() == "FULL DASHBOARD" })

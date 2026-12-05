@@ -1,5 +1,5 @@
-name: 00 - DU 291.00 COMPACT WORKFLOW COACH APK
-# Builds V291.00 from the committed Android project.
+name: 00 - DU 291.20 COMPACT HOME OPT-IN APK
+# Builds V291.20 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29100' app/build.gradle.kts
-          grep -F 'versionName = "291.00-compact-workflow-coach"' app/build.gradle.kts
+          grep -F 'versionCode = 29120' app/build.gradle.kts
+          grep -F 'versionName = "291.20-compact-home-opt-in"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -68,7 +68,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29100-COMPACT-WORKFLOW-COACH-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29120-COMPACT-HOME-OPT-IN-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -94,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29100-COMPACT-WORKFLOW-COACH-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29120-COMPACT-HOME-OPT-IN-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
@@ -104,7 +104,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29100-COMPACT-WORKFLOW-COACH-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29120-COMPACT-HOME-OPT-IN-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

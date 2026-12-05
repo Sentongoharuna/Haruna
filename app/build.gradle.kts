@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29100
-        versionName = "291.00-compact-workflow-coach"
+        versionCode = 29120
+        versionName = "291.20-compact-home-opt-in"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

@@ -67,7 +67,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private lateinit var initialHomeVisibility: List<Boolean>
     private var compactHome = true
     private var compactHeading: TextView? = null
-    private var coachTip: TextView? = null
     private var coachAction: Button? = null
     private var shootAction: Button? = null
     private var coachSuggestion: DevelopUgandaProductionWorkflow.Suggestion? = null
@@ -382,11 +381,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private fun refreshCompactHome() {
         val mode = DevelopUgandaModeProfiles.selected(this)
         shootAction?.contentDescription = "3 Shoot with ${mode.displayName}"
-        if (coachTip == null) return
+        if (coachAction == null) return
         val suggestion = DevelopUgandaProductionWorkflow.suggestion(this)
         coachSuggestion = suggestion
-        coachTip?.text = suggestion.explanation
-        coachAction?.text = "Continue · ${suggestion.stage.title}"
+        coachAction?.text = "Coach · ${suggestion.stage.title}"
         coachAction?.contentDescription = "Continue to ${suggestion.stage.title}. ${suggestion.explanation}"
     }
 
@@ -412,34 +410,36 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         }
 
-        section(page, "Production Workflow")
-        DevelopUgandaProductionWorkflow.Stage.entries.chunked(3).forEach { stages ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            stages.forEachIndexed { index, stage ->
-                val action = v267ActionButton("${stage.ordinal + 1}  ${stage.title}", gold) {
-                    DevelopUgandaProductionWorkflow.open(this, stage)
-                }.apply { contentDescription = "${stage.title}. ${stage.detail}" }
-                if (stage == DevelopUgandaProductionWorkflow.Stage.SHOOT) shootAction = action
-                row.addView(action, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                    if (index > 0) marginStart = dp(5)
-                })
-            }
-            page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+        val workflow = HorizontalScrollView(this).apply {
+            isFillViewport = true
+            isHorizontalScrollBarEnabled = false
+            contentDescription = "Production workflow"
+            tag = "du_home_workflow_strip"
+        }
+        val stages = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        DevelopUgandaProductionWorkflow.Stage.entries.forEach { stage ->
+            val action = v267ActionButton("${stage.ordinal + 1}  ${stage.title}", gold) {
+                DevelopUgandaProductionWorkflow.open(this, stage)
+            }.apply { contentDescription = "${stage.title}. ${stage.detail}" }
+            if (stage == DevelopUgandaProductionWorkflow.Stage.SHOOT) shootAction = action
+            stages.addView(action, LinearLayout.LayoutParams(-2, dp(48), 1f).apply {
+                if (stage.ordinal > 0) marginStart = dp(4)
+            })
         }
         if (DevelopUgandaWorkspaceOptions.visible(this, DevelopUgandaWorkspaceOptions.Option.HOME_COACH)) {
-            val coach = panelBlock().apply {
-                tag = DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
-                addView(text("Workflow Coach", 13f, white, true))
-                coachTip = text("Choose any stage to get started.", 11f, muted, false)
-                addView(coachTip)
-                coachAction = v267ActionButton("Continue · Plan", gold) {
-                    coachSuggestion?.let { DevelopUgandaProductionWorkflow.follow(this@DevelopUgandaGeneralHubActivity, it) }
-                }.apply { tag = "du_primary_action" }
-                addView(coachAction, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
+            val action = v267ActionButton("Coach · Plan", cyan) {
+                coachSuggestion?.let { DevelopUgandaProductionWorkflow.follow(this, it) }
             }
-            page.addView(coach)
+            coachAction = action
+            stages.addView(action, LinearLayout.LayoutParams(-2, dp(48), 1f).apply {
+                marginStart = dp(4)
+            })
         }
+        workflow.addView(stages, android.widget.FrameLayout.LayoutParams(-2, -2))
+        page.addView(workflow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+
         buttons(listOf(
             "FIND A TOOL" to { DevelopUgandaToolFinder.show(this) },
             "WORKFLOW GUIDE" to { DevelopUgandaProductionWorkflow.showGuide(this) },
