@@ -559,7 +559,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var focusAttempted = false
     private var focusSuccessful: Boolean? = null
     private var preflightApprovedOnce = false
-    private var f12SafetyOverrideApprovedOnce = false
     private var shotAssistModeIndex = DevelopUgandaShotAssistView.MODE_OFF
     private val shotAssistModeLabels = arrayOf("OFF", "PEAK", "ZEBRA", "BOTH")
     private val recordingWarningsSeen = linkedSetOf<String>()
@@ -801,7 +800,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var crashSafeRestartPending = false
     private var crashSafeSegmentContinuation = false
     private var crashSafeSegmentStopRequested = false
-    private var crashSafeThermalStopRequested = false
     private var f12ProtectionStopRequested = false
     private var interviewAnalysisEnabled = true
     private var interviewBurnInEnabled = false
@@ -14744,7 +14742,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
             val safetyPreflight = DevelopUgandaV276RecordingSafety.recordingPreflight(this, cameraPage)
             if (!safetyPreflight.mayStart) {
-                f12SafetyOverrideApprovedOnce = false
                 val refusedDialog = AlertDialog.Builder(this)
                     .setTitle("RECORDING PREFLIGHT • REFUSED")
                     .setMessage(
@@ -14759,29 +14756,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 DevelopUgandaDialogStyler.show(refusedDialog, cameraPage)
                 return
             }
-            if (safetyPreflight.needsOperatorOverride && !f12SafetyOverrideApprovedOnce) {
-                val overrideDialog = AlertDialog.Builder(this)
-                    .setTitle("RECORDING PREFLIGHT • WARNING")
-                    .setMessage(
-                        safetyPreflight.overridable.joinToString("\n") { "• $it" } +
-                            "\n\nThis is measured but not a critical stop. START ANYWAY records this override in the take sidecar.",
-                    )
-                    .setNegativeButton("CANCEL", null)
-                    .setPositiveButton("START ANYWAY") { _, _ ->
-                        f12SafetyOverrideApprovedOnce = true
-                        toggleRecording()
-                    }
-                    .create()
-                DevelopUgandaDialogStyler.show(overrideDialog, cameraPage)
-                return
-            }
 
             val proceededWarnings = buildList {
-                if (f12SafetyOverrideApprovedOnce) {
-                    safetyPreflight.overridable.forEach {
-                        add("$it • OPERATOR START ANYWAY")
-                    }
-                }
                 fieldPreflight.items
                     .filter {
                         it.state == DevelopUgandaFivemods12Availability.LIMITED ||
@@ -14790,7 +14766,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     .forEach { add("${it.label} • ${it.stateLabel} • ${it.reason}") }
                 addAll(safetyPreflight.warnings)
             }.distinct()
-            f12SafetyOverrideApprovedOnce = false
             if (proceededWarnings.isNotEmpty()) {
                 DevelopUgandaV276RecordingSafety.addEvent(
                     this,
@@ -14871,7 +14846,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
-                            crashSafeThermalStopRequested = false
                             f12ProtectionStopRequested = false
                             crashSafeSegmentStopRequested = false
                             v255RecordedDurationNs = 0L
@@ -14974,23 +14948,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }
 
                             if (
-                                !f12ProtectionStopRequested &&
-                                !crashSafeThermalStopRequested &&
-                                DevelopUgandaV276RecordingSafety.requiresGracefulThermalStop(
-                                    this@DevelopUgandaCameraActivity
-                                )
-                            ) {
-                                crashSafeThermalStopRequested = true
-                                cancelCrashSafeContinuation()
-                                cancelStatusSegmentation()
-                                statusView.text = "THERMAL CRITICAL • FINALISING CLEAN"
-                                statusView.setTextColor(DevelopUgandaFivemods8Theme.warning)
-                                DevelopUgandaV276RecordingSafety.addEvent(
-                                    this@DevelopUgandaCameraActivity,
-                                    "THERMAL STOP • CLEAN finalise requested before any profile change",
-                                )
-                                runCatching { recording?.stop() }
-                            } else if (
                                 !f12ProtectionStopRequested &&
                                 !crashSafeSegmentStopRequested &&
                                 v255RecordedDurationNs >= DevelopUgandaCrashSafeTake.SEGMENT_DURATION_MS * 1_000_000L

@@ -66,14 +66,13 @@ data class DevelopUgandaFivemods12PreflightSnapshot(
             // UNKNOWN is never a refusal. Only a positively measured
             // UNAVAILABLE state on a capture-critical item may stop REC.
             it.state == DevelopUgandaFivemods12Availability.UNAVAILABLE &&
-                it.id in setOf("camera", "microphone", "storage", "permissions", "battery", "temperature")
+                it.id in setOf("camera", "microphone", "storage", "permissions")
         }
     val summary: String get() = "$readyCount/${items.size} READY"
 }
 
 /** Eight honest, platform-backed checks. No value is synthesized. */
 object DevelopUgandaFivemods12Preflight {
-    private const val STORAGE_RESERVE_BYTES = 256L * 1024L * 1024L
     private const val STORAGE_WARNING_BYTES = 1_024L * 1024L * 1024L
 
     fun snapshot(
@@ -140,8 +139,7 @@ object DevelopUgandaFivemods12Preflight {
         val minutes = DevelopUgandaV276RecordingSafety.estimatedRecordMinutes(context, mode)
         val freeLabel = String.format(Locale.US, "%.1f GB free", free / 1_073_741_824.0)
         return when {
-            free <= STORAGE_RESERVE_BYTES -> item("storage", "STORAGE", DevelopUgandaFivemods12Availability.UNAVAILABLE, "$freeLabel measured; at or below the 256 MB finalization threshold.", DevelopUgandaFivemods12Fix.FREE_STORAGE)
-            minutes != null && minutes <= 2 -> item("storage", "STORAGE", DevelopUgandaFivemods12Availability.UNAVAILABLE, "$freeLabel measured; $minutes minute(s) remain, at or below the 2-minute critical threshold.", DevelopUgandaFivemods12Fix.FREE_STORAGE)
+            free <= 0L -> item("storage", "STORAGE", DevelopUgandaFivemods12Availability.UNAVAILABLE, "No free storage is available.", DevelopUgandaFivemods12Fix.FREE_STORAGE)
             free <= STORAGE_WARNING_BYTES || (minutes != null && minutes <= 10) -> item("storage", "STORAGE", DevelopUgandaFivemods12Availability.LIMITED, "$freeLabel; ${minutes?.let { "about $it recording minute(s) remain" } ?: "recording time is UNKNOWN until a bitrate is measured"}.", DevelopUgandaFivemods12Fix.FREE_STORAGE)
             minutes == null -> item(
                 "storage",
@@ -211,7 +209,7 @@ object DevelopUgandaFivemods12Preflight {
         val value = DevelopUgandaV276RecordingSafety.batteryPctMeasured(context)
             ?: return item("battery", "BATTERY", DevelopUgandaFivemods12Availability.UNKNOWN, "Battery percentage could not be measured.", DevelopUgandaFivemods12Fix.CONNECT_POWER)
         return when {
-            value <= 3 -> item("battery", "BATTERY", DevelopUgandaFivemods12Availability.UNAVAILABLE, "$value% measured; at or below the 3% critical threshold.", DevelopUgandaFivemods12Fix.CONNECT_POWER)
+            value <= 3 -> item("battery", "BATTERY", DevelopUgandaFivemods12Availability.LIMITED, "$value% measured; battery is critically low. Connect power.", DevelopUgandaFivemods12Fix.CONNECT_POWER)
             value <= 15 -> item("battery", "BATTERY", DevelopUgandaFivemods12Availability.LIMITED, "$value% remaining; connect power for a field take.", DevelopUgandaFivemods12Fix.CONNECT_POWER)
             else -> item("battery", "BATTERY", DevelopUgandaFivemods12Availability.READY, "$value% measured.", DevelopUgandaFivemods12Fix.NONE)
         }
@@ -225,7 +223,7 @@ object DevelopUgandaFivemods12Preflight {
         val label = thermalLabel(status)
         return when {
             status < 0 -> item("temperature", "TEMPERATURE", DevelopUgandaFivemods12Availability.UNKNOWN, "Phone thermal status could not be read.", DevelopUgandaFivemods12Fix.COOL_DEVICE)
-            DevelopUgandaV276RecordingSafety.thermalBlocksTake(status) -> item("temperature", "TEMPERATURE", DevelopUgandaFivemods12Availability.UNAVAILABLE, "$label measured; SEVERE start-block threshold crossed. Cool the phone before recording.", DevelopUgandaFivemods12Fix.COOL_DEVICE)
+            status >= PowerManager.THERMAL_STATUS_SEVERE -> item("temperature", "TEMPERATURE", DevelopUgandaFivemods12Availability.LIMITED, "$label measured. Cool the phone. Android may interrupt capture.", DevelopUgandaFivemods12Fix.COOL_DEVICE)
             status >= PowerManager.THERMAL_STATUS_MODERATE -> item("temperature", "TEMPERATURE", DevelopUgandaFivemods12Availability.LIMITED, "$label measured; caution only, recording remains allowed and no quality setting was changed.", DevelopUgandaFivemods12Fix.COOL_DEVICE)
             else -> item("temperature", "TEMPERATURE", DevelopUgandaFivemods12Availability.READY, "$label thermal status.", DevelopUgandaFivemods12Fix.NONE)
         }
@@ -301,21 +299,14 @@ data class DevelopUgandaFivemods12ProtectionState(
 
 /** Read-only guard decisions; callers keep ownership of their existing recorder. */
 object DevelopUgandaFivemods12RecordingProtection {
-    private const val FINALIZE_RESERVE_BYTES = 256L * 1024L * 1024L
-
     fun state(context: Context, mode: DevelopUgandaCameraPage): DevelopUgandaFivemods12ProtectionState {
         val free = DevelopUgandaV276RecordingSafety.freeStorageBytesMeasured(context)
         val minutes = DevelopUgandaV276RecordingSafety.estimatedRecordMinutes(context, mode)
         val battery = DevelopUgandaV276RecordingSafety.batteryPctMeasured(context)
         val thermal = DevelopUgandaV276RecordingSafety.thermalStatusMeasured(context)
         val warnings = mutableListOf<String>()
-        val stop = when {
-            free != null && free <= FINALIZE_RESERVE_BYTES -> "STORAGE RESERVE REACHED"
-            minutes != null && minutes <= 0 -> "RECORDING TIME EXHAUSTED"
-            battery != null && battery <= 3 -> "BATTERY CRITICAL"
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && thermal >= PowerManager.THERMAL_STATUS_CRITICAL -> "THERMAL CRITICAL"
-            else -> null
-        }
+        val stop = if (free != null && free <= 0L) "STORAGE FULL" else null
+        if (free != null && free < 256L * 1024L * 1024L) warnings += "STORAGE LOW"
         if (minutes != null && minutes <= 5) warnings += "STORAGE ABOUT $minutes MIN"
         if (battery != null && battery <= 15) warnings += "BATTERY $battery%"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && thermal >= PowerManager.THERMAL_STATUS_MODERATE) {

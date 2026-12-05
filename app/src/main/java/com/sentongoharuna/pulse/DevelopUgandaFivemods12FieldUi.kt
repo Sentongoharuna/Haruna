@@ -700,7 +700,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         }
         block.addView(text("FIVE-MODE PREFLIGHT", 11f, DevelopUgandaFivemods12Identity.forPage(selected).accent, true).apply { tag = "du_section_label"; setPadding(dp(2), dp(8), 0, dp(4)) })
         val snapshot = DevelopUgandaFivemods12Preflight.snapshot(this, selected)
-        block.addView(card("${DevelopUgandaFivemods12Identity.forPage(selected).badge} • ${snapshot.summary}", if (snapshot.mayRecord) "No critical local-recording block." else "Resolve every UNAVAILABLE critical item before REC.", DevelopUgandaFivemods12Identity.forPage(selected).accent))
+        block.addView(card("${DevelopUgandaFivemods12Identity.forPage(selected).badge} • ${snapshot.summary}", if (snapshot.mayRecord) "Warnings are advisory. Tap REC when ready." else "Check camera access, required permissions and free storage before recording.", DevelopUgandaFivemods12Identity.forPage(selected).accent))
         snapshot.items.forEach { item -> block.addView(preflightCard(item)) }
         if (old != null && DevelopUgandaAdaptivePageLayout.replace(page, old, block)) return
         (old?.parent as? ViewGroup)?.removeView(old)

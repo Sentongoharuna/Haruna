@@ -40,10 +40,8 @@ object DevelopUgandaV276RecordingSafety {
         val blocked: List<String>,
         val warnings: List<String>,
         val ready: List<String>,
-        val overridable: List<String> = emptyList(),
     ) {
         val mayStart: Boolean get() = blocked.isEmpty()
-        val needsOperatorOverride: Boolean get() = overridable.isNotEmpty()
     }
 
     data class PredictiveReadout(
@@ -200,7 +198,6 @@ object DevelopUgandaV276RecordingSafety {
         val blocked = mutableListOf<String>()
         val warnings = mutableListOf<String>()
         val ready = mutableListOf<String>()
-        val overridable = mutableListOf<String>()
         val battery = batteryPctMeasured(context)
         val thermal = thermalStatusMeasured(context)
         val freeBytes = freeStorageBytesMeasured(context)
@@ -209,15 +206,15 @@ object DevelopUgandaV276RecordingSafety {
         when {
             battery == null -> warnings += "BATTERY UNKNOWN"
             battery < minimumBatteryPercent(context) ->
-                overridable += "BATTERY MEASURED $battery% • BELOW ${minimumBatteryPercent(context)}% OPERATOR WARNING THRESHOLD"
+                warnings += "BATTERY MEASURED $battery% • BELOW ${minimumBatteryPercent(context)}% OPERATOR WARNING THRESHOLD"
             else -> ready += "BATTERY $battery%"
         }
 
         when {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> warnings += "THERMAL THROTTLE STATE UNKNOWN"
             thermal < 0 -> warnings += "THERMAL STATE READ FAILED"
-            thermalBlocksTake(thermal) ->
-                blocked += "THERMAL MEASURED ${thermalLabel(thermal)} • SEVERE START-BLOCK THRESHOLD CROSSED"
+            thermal >= PowerManager.THERMAL_STATUS_SEVERE ->
+                warnings += "THERMAL ${thermalLabel(thermal)} • COOL THE PHONE"
             thermal >= PowerManager.THERMAL_STATUS_MODERATE ->
                 warnings += "THERMAL ${thermalLabel(thermal)} • CAUTION • RECORDING ALLOWED"
             thermal == PowerManager.THERMAL_STATUS_LIGHT -> warnings += "THERMAL ${thermalLabel(thermal)}"
@@ -226,15 +223,16 @@ object DevelopUgandaV276RecordingSafety {
 
         when {
             freeBytes == null -> warnings += "STORAGE UNKNOWN"
+            freeBytes <= 0L -> blocked += "STORAGE FULL"
             freeBytes < 512L * 1024L * 1024L ->
-                blocked += "STORAGE MEASURED ${formatBytes(freeBytes)} • BELOW 512MB FINALIZATION RESERVE"
+                warnings += "STORAGE MEASURED ${formatBytes(freeBytes)} • LOW FREE SPACE"
             bytesPerSecond == null -> warnings += "TAKE CAPACITY UNKNOWN • NO MEASURED ${mode.name} BITRATE"
             else -> {
                 val requestedBytes = bytesPerSecond * plannedTakeMinutes(context) * 60L
                 val reserveBytes = 512L * 1024L * 1024L
                 if (requestedBytes > freeBytes - reserveBytes) {
                     val availableMinutes = ((freeBytes - reserveBytes).coerceAtLeast(0L) / bytesPerSecond / 60L)
-                    overridable += "STORAGE MEASURED FOR ${availableMinutes}MIN • BELOW PLANNED ${plannedTakeMinutes(context)}MIN OPERATOR THRESHOLD"
+                    warnings += "STORAGE MEASURED FOR ${availableMinutes}MIN • BELOW PLANNED ${plannedTakeMinutes(context)}MIN OPERATOR THRESHOLD"
                 } else {
                     ready += "STORAGE FITS ${plannedTakeMinutes(context)}MIN"
                 }
@@ -244,13 +242,8 @@ object DevelopUgandaV276RecordingSafety {
             blocked.distinct(),
             warnings.distinct(),
             ready.distinct(),
-            overridable.distinct(),
         )
     }
-
-    /** Pure policy used by preflight and the device suite. UNKNOWN never blocks. */
-    fun thermalBlocksTake(status: Int): Boolean =
-        status >= PowerManager.THERMAL_STATUS_SEVERE
 
     fun observeRecordingHealth(context: Context): List<String> {
         if (!bool(context, "health_monitor", true)) return emptyList()
@@ -462,10 +455,6 @@ object DevelopUgandaV276RecordingSafety {
             thermalHeadroom = thermalHeadroomMeasured(context),
             thermalStatus = thermalLabel(thermalStatusMeasured(context)),
         )
-
-    fun requiresGracefulThermalStop(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            thermalStatusMeasured(context) >= PowerManager.THERMAL_STATUS_CRITICAL
 
     fun measuredBytesPerSecond(context: Context, mode: DevelopUgandaCameraPage): Long? =
         prefs(context).getLong("recent_bytes_per_second_${mode.name}", 0L)

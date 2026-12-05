@@ -223,7 +223,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 28940' in gradle and 'versionName = "289.40-camera-tool-guides"' in gradle,
+need('versionCode = 28950' in gradle and 'versionName = "289.50-recording-advisories"' in gradle,
      "head-align-af version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -453,12 +453,11 @@ for anchor in ("StorageManager", "StatFs", "getExternalFilesDir", "availableByte
     need(anchor in recording_safety, f"measured storage path missing: {anchor}")
 need("NO MEASURED ${mode.name} BITRATE" in reliability12,
      "unknown bitrate is no longer distinguished from storage measurement")
-need("THERMAL_STATUS_SEVERE" in recording_safety and "thermalBlocksTake" in recording_safety,
+need("THERMAL_STATUS_SEVERE" in recording_safety and "warnings += \"THERMAL" in recording_safety,
      "measured critical thermal threshold changed")
 need("UNKNOWN is never a refusal" in reliability12,
      "unknown preflight policy is no longer explicit")
 for anchor in (
-    "needsOperatorOverride",
     "BATTERY MEASURED $battery%",
     "STORAGE MEASURED FOR ${availableMinutes}MIN",
 ):
@@ -469,8 +468,8 @@ for activity_name in (
     "DevelopUgandaRtmpsLiveActivity.kt",
 ):
     activity_source = read(activity_name)
-    need("OPERATOR START ANYWAY" in activity_source,
-         f"recorded warning override missing: {activity_name}")
+    need("PREFLIGHT WARNING PROCEEDED" in activity_source,
+         f"recorded advisory warning missing: {activity_name}")
 
 dialog_styler = read("DevelopUgandaDialogStyler.kt")
 need("chromeAccent" not in dialog_styler and "forPage(it).accent" in dialog_styler,
@@ -558,7 +557,7 @@ for anchor in (
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
 need('<dimen name="du_radius">2dp</dimen>' in theme_values,
      "single small instrument radius changed")
-need('develop.uganda • V289.40 INSTRUMENT' in read("DevelopUgandaGeneralHubActivity.kt"),
+need('develop.uganda • V289.50 INSTRUMENT' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 for anchor in (
     "fun applyInstrumentPage(root: View)",
@@ -815,12 +814,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 28940',
-    'versionName = "289.40-camera-tool-guides"',
+    'versionCode = 28950',
+    'versionName = "289.50-recording-advisories"',
     "Run all 40 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU28940-CAMERA-TOOL-GUIDES-APK-",
+    "00-DOWNLOAD-DU28950-RECORDING-ADVISORIES-APK-",
 ):
     need(anchor in recovery_workflow, f"head-align-af workflow missing: {anchor}")
 
@@ -1135,8 +1134,8 @@ for anchor in (
     "wrongTypedLivePreferenceMigratesAndLiveOpens",
     "measuredStorageIsPositive",
     "moderateThermalAndUnknownStorageAllowRecording",
-    "measuredCriticalPreflightRefuses",
-    "warningThresholdRequiresRecordedOverride",
+    "healthWarningsAllowRecording",
+    "warningThresholdAllowsRecording",
     "cameraStatusHasOneOwnerAtLargestFontScale",
     'awaitTagged(root, "f12_status_strip", 4_000L)',
     'awaitTagged(root, "fivemods_8_icon_strip", 4_000L)',
@@ -1187,7 +1186,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "289.40-camera-tool-guides",
+    "release": "289.50-recording-advisories",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

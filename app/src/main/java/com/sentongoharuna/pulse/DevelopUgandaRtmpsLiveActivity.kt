@@ -193,7 +193,6 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     private var f12ProtectionStopRequested = false
     private var f12LastAudioRouteCheckMs = 0L
     private var f12AudioRouteStopped = false
-    private var f12SafetyOverrideApprovedOnce = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -488,30 +487,10 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
             DevelopUgandaCameraPage.LIVE,
         )
         if (!preflight.mayStart) {
-            f12SafetyOverrideApprovedOnce = false
             rejected(preflight.blocked.joinToString(" • "))
             return
         }
-        if (preflight.needsOperatorOverride && !f12SafetyOverrideApprovedOnce) {
-            val overrideDialog = AlertDialog.Builder(this)
-                .setTitle("LIVE PREFLIGHT • WARNING")
-                .setMessage(
-                    preflight.overridable.joinToString("\n") { "• $it" } +
-                        "\n\nThis is measured but not a critical stop. START ANYWAY records this override in the take sidecar.",
-                )
-                .setNegativeButton("CANCEL", null)
-                .setPositiveButton("START ANYWAY") { _, _ ->
-                    f12SafetyOverrideApprovedOnce = true
-                    startBroadcast()
-                }
-                .create()
-            DevelopUgandaDialogStyler.show(overrideDialog, DevelopUgandaCameraPage.LIVE)
-            return
-        }
         val proceededWarnings = buildList {
-            if (f12SafetyOverrideApprovedOnce) {
-                preflight.overridable.forEach { add("$it • OPERATOR START ANYWAY") }
-            }
             fieldPreflight.items
                 .filter {
                     it.state == DevelopUgandaFivemods12Availability.LIMITED ||
@@ -520,7 +499,6 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
                 .forEach { add("${it.label} • ${it.stateLabel} • ${it.reason}") }
             addAll(preflight.warnings)
         }.distinct()
-        f12SafetyOverrideApprovedOnce = false
         if (proceededWarnings.isNotEmpty()) {
             DevelopUgandaV276RecordingSafety.addEvent(
                 this,
@@ -830,11 +808,6 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
             ?: return "NO NETWORK"
         if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return "NO INTERNET CAPABILITY"
         if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return "NETWORK NOT VALIDATED"
-        val thermal = DevelopUgandaV276RecordingSafety.thermalStatusMeasured(this)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
-            DevelopUgandaV276RecordingSafety.thermalBlocksTake(thermal)) {
-            return "THERMAL MEASURED ${DevelopUgandaFivemods12Preflight.thermalLabel(thermal)} • SEVERE START-BLOCK THRESHOLD CROSSED"
-        }
         return null
     }
 

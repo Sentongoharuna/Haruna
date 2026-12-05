@@ -187,7 +187,6 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private var f12ProtectionStopRequested = false
     private var f12PreflightWarnings = emptyList<String>()
     private var livePreflightOverrideWarnings = emptyList<String>()
-    private var f12SafetyOverrideApprovedOnce = false
 
     private var liveCameraProvider: ProcessCameraProvider? = null
     private var camera: Camera? = null
@@ -4756,7 +4755,6 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             DevelopUgandaCameraPage.LIVE,
         )
         if (!safetyPreflight.mayStart) {
-            f12SafetyOverrideApprovedOnce = false
             val refusedDialog = AlertDialog.Builder(this)
                 .setTitle("RECORDING PREFLIGHT • REFUSED")
                 .setMessage(safetyPreflight.blocked.joinToString("\n") { "• $it" })
@@ -4765,29 +4763,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             DevelopUgandaDialogStyler.show(refusedDialog, DevelopUgandaCameraPage.LIVE)
             return
         }
-        if (safetyPreflight.needsOperatorOverride && !f12SafetyOverrideApprovedOnce) {
-            val overrideDialog = AlertDialog.Builder(this)
-                .setTitle("RECORDING PREFLIGHT • WARNING")
-                .setMessage(
-                    safetyPreflight.overridable.joinToString("\n") { "• $it" } +
-                        "\n\nThis is measured but not a critical stop. START ANYWAY records this override in the take sidecar.",
-                )
-                .setNegativeButton("CANCEL", null)
-                .setPositiveButton("START ANYWAY") { _, _ ->
-                    f12SafetyOverrideApprovedOnce = true
-                    toggleRecording()
-                }
-                .create()
-            DevelopUgandaDialogStyler.show(overrideDialog, DevelopUgandaCameraPage.LIVE)
-            return
-        }
         f12PreflightWarnings = buildList {
             addAll(livePreflightOverrideWarnings)
-            if (f12SafetyOverrideApprovedOnce) {
-                safetyPreflight.overridable.forEach {
-                    add("$it • OPERATOR START ANYWAY")
-                }
-            }
             fieldPreflight.items
                 .filter {
                     it.state == DevelopUgandaFivemods12Availability.LIMITED ||
@@ -4796,7 +4773,6 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 .forEach { add("${it.label} • ${it.stateLabel} • ${it.reason}") }
             addAll(safetyPreflight.warnings)
         }.distinct()
-        f12SafetyOverrideApprovedOnce = false
         if (f12PreflightWarnings.isNotEmpty()) {
             DevelopUgandaV276RecordingSafety.addEvent(
                 this,

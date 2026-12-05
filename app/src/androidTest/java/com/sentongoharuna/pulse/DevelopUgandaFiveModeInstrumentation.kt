@@ -10,7 +10,6 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
-import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -54,8 +53,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "wrongTypedLivePreferenceMigratesAndLiveOpens" to ::wrongTypedLivePreferenceMigratesAndLiveOpens,
             "measuredStorageIsPositive" to ::measuredStorageIsPositive,
             "moderateThermalAndUnknownStorageAllowRecording" to ::moderateThermalAndUnknownStorageAllowRecording,
-            "measuredCriticalPreflightRefuses" to ::measuredCriticalPreflightRefuses,
-            "warningThresholdRequiresRecordedOverride" to ::warningThresholdRequiresRecordedOverride,
+            "healthWarningsAllowRecording" to ::healthWarningsAllowRecording,
+            "warningThresholdAllowsRecording" to ::warningThresholdAllowsRecording,
             "modeProfilesAreExactlyFiveInNavigatorOrder" to ::modeProfilesAreExactlyFiveInNavigatorOrder,
             "modeDestinationsResolveAndLaunch" to ::modeDestinationsResolveAndLaunch,
             "mainAndLiveProfileDataStayAbsent" to ::mainAndLiveProfileDataStayAbsent,
@@ -258,7 +257,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     private fun moderateThermalAndUnknownStorageAllowRecording() {
-        require(!DevelopUgandaV276RecordingSafety.thermalBlocksTake(PowerManager.THERMAL_STATUS_MODERATE))
         val items = honestReadyItems().map {
             if (it.id == "storage") it.copy(
                 state = DevelopUgandaFivemods12Availability.UNKNOWN,
@@ -270,41 +268,31 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
     }
 
-    private fun measuredCriticalPreflightRefuses() {
+    private fun healthWarningsAllowRecording() {
         val items = honestReadyItems().map {
-            if (it.id == "temperature") it.copy(
-                state = DevelopUgandaFivemods12Availability.UNAVAILABLE,
-                reason = "SEVERE measured; SEVERE start-block threshold crossed.",
-            ) else it
+            if (it.id in setOf("temperature", "battery", "gps", "network")) {
+                it.copy(state = DevelopUgandaFivemods12Availability.UNAVAILABLE)
+            } else it
         }
-        require(!DevelopUgandaFivemods12PreflightSnapshot(DevelopUgandaCameraPage.INTERVIEW, items).mayRecord) {
-            "Measured critical thermal state did not refuse"
+        for (page in DevelopUgandaCameraPage.entries) {
+            require(DevelopUgandaFivemods12PreflightSnapshot(page, items).mayRecord) {
+                "A health or connectivity warning blocked local recording in $page"
+            }
         }
+        val noCamera = items.map {
+            if (it.id == "camera") it.copy(state = DevelopUgandaFivemods12Availability.UNAVAILABLE) else it
+        }
+        require(!DevelopUgandaFivemods12PreflightSnapshot(DevelopUgandaCameraPage.MAIN, noCamera).mayRecord)
     }
 
-    private fun warningThresholdRequiresRecordedOverride() {
+    private fun warningThresholdAllowsRecording() {
         val warning = DevelopUgandaV276RecordingSafety.RecordingPreflight(
             blocked = emptyList(),
-            warnings = listOf("STORAGE UNKNOWN • RECORDING ALLOWED"),
-            ready = emptyList(),
-            overridable = listOf(
-                "BATTERY MEASURED 9% • BELOW 10% OPERATOR WARNING THRESHOLD",
-            ),
-        )
-        require(warning.mayStart) { "Warning threshold was treated as critical" }
-        require(warning.needsOperatorOverride) { "Measured warning lost its manual override gate" }
-        val recordedReason = warning.overridable.single() + " • OPERATOR START ANYWAY"
-        require(recordedReason.contains("MEASURED 9%") && recordedReason.endsWith("OPERATOR START ANYWAY")) {
-            "Override reason is not suitable for the take sidecar"
-        }
-
-        val critical = DevelopUgandaV276RecordingSafety.RecordingPreflight(
-            blocked = listOf("THERMAL MEASURED SEVERE • SEVERE START-BLOCK THRESHOLD CROSSED"),
-            warnings = emptyList(),
+            warnings = listOf("THERMAL CRITICAL", "BATTERY LOW", "STORAGE LOW"),
             ready = emptyList(),
         )
-        require(!critical.mayStart) { "Measured critical state became overridable" }
-        require(!critical.needsOperatorOverride) { "Critical state incorrectly offered an override" }
+        require(warning.mayStart)
+        require(!warning.copy(blocked = listOf("STORAGE FULL")).mayStart)
     }
 
     private fun honestReadyItems(): List<DevelopUgandaFivemods12PreflightItem> =
