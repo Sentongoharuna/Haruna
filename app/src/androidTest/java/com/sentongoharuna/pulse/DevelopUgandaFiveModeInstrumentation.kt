@@ -1243,6 +1243,36 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val panel = InterviewReadingPanel(
             DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(listOf(sample), true, true),
             androidx.media3.effect.StaticOverlaySettings.Builder().build())
+        val input = java.io.File.createTempFile("interview-test-", ".mp4", app.cacheDir)
+        val finished = java.util.concurrent.CompletableFuture<String>()
+        try {
+            context.assets.open("interview-render-test.mp4").use { source ->
+                input.outputStream().use { source.copyTo(it) }
+            }
+            runOnMainSync {
+                DevelopUgandaInterviewAnnotatedExporter(app) { result -> finished.complete(result) }.enqueue(
+                    android.net.Uri.fromFile(input), "RENDER_TEST", DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(listOf(sample), true, true))
+            }
+            val result = finished.get(65, TimeUnit.SECONDS)
+            require(result.startsWith("INTERVIEW ANNOTATED COPY READY")) { result }
+            val uri = android.net.Uri.parse(result.substringAfter("• ").trim())
+            try {
+                val reader = android.media.MediaMetadataRetriever()
+                try {
+                    reader.setDataSource(app, uri)
+                    require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
+                    val frame = requireNotNull(reader.getFrameAtTime(1_300_000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                    var goldPixels = 0
+                    for (y in frame.height / 2 until frame.height step 3) for (x in 0 until frame.width step 3) {
+                        val c = frame.getPixel(x, y)
+                        if (android.graphics.Color.red(c) > 175 && android.graphics.Color.green(c) > 125 &&
+                            android.graphics.Color.blue(c) < android.graphics.Color.green(c) - 35) goldPixels++
+                    }
+                    require(goldPixels > 12) { "Export missing the amber face-area graph" }
+                    frame.recycle()
+                } finally { reader.release() }
+            } finally { app.contentResolver.delete(uri, null, null) }
+        } finally { input.delete() }
         val before = panel.getBitmap(0L)
         val measured = panel.getBitmap(1_000_000L)
         require(!before.sameAs(measured))
