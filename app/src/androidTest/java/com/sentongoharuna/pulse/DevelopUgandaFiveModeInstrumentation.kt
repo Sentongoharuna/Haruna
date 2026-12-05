@@ -1243,15 +1243,15 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val panel = InterviewReadingPanel(
             DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(listOf(sample), true, true),
             androidx.media3.effect.StaticOverlaySettings.Builder().build())
-        val input = java.io.File.createTempFile("interview-test-", ".mp4", app.cacheDir)
+        val fixtureFile = java.io.File.createTempFile("interview-test-", ".mp4", app.cacheDir)
         val finished = java.util.concurrent.CompletableFuture<String>()
         try {
             context.assets.open("interview-render-test.mp4").use { source ->
-                input.outputStream().use { source.copyTo(it) }
+                fixtureFile.outputStream().use { source.copyTo(it) }
             }
             runOnMainSync {
                 DevelopUgandaInterviewAnnotatedExporter(app) { result -> finished.complete(result) }.enqueue(
-                    android.net.Uri.fromFile(input), "RENDER_TEST", DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(listOf(sample), true, true))
+                    android.net.Uri.fromFile(fixtureFile), "RENDER_TEST", DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(listOf(sample), true, true))
             }
             val result = finished.get(65, TimeUnit.SECONDS)
             require(result.startsWith("INTERVIEW ANNOTATED COPY READY")) { result }
@@ -1272,7 +1272,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     frame.recycle()
                 } finally { reader.release() }
             } finally { app.contentResolver.delete(uri, null, null) }
-        } finally { input.delete() }
+        } finally { fixtureFile.delete() }
         val before = panel.getBitmap(0L)
         val measured = panel.getBitmap(1_000_000L)
         require(!before.sameAs(measured))
