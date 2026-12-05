@@ -28,11 +28,12 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
         try {
             return detector.detect(image).detections().mapNotNull { detection ->
                 val category = detection.categories().firstOrNull() ?: return@mapNotNull null
-                val label = category.categoryName()
+                val label = category.categoryName()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val score = category.score().takeIf { it.isFinite() && it in 0f..1f } ?: return@mapNotNull null
                 val bounds = Rect()
                 detection.boundingBox().roundOut(bounds)
                 if (!bounds.intersect(0, 0, bitmap.width, bitmap.height)) return@mapNotNull null
-                Subject(label.uppercase(Locale.US), bounds, category.score())
+                Subject(label.uppercase(Locale.US), bounds, score)
             }
         } finally {
             image.close()
@@ -52,6 +53,11 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
         fun isTypedMode(mode: String): Boolean = mode in setOf(
             "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE",
         )
+
+        // Recognition owns native resources. A cold camera launch always opens
+        // with live view available before the operator enables typed analysis.
+        fun restoreAtCameraLaunch(savedMode: String?): String =
+            savedMode?.takeUnless(::isTypedMode) ?: "OFF"
 
         fun subjectsFor(
             mode: String, detections: List<Subject>, minimumScore: Float = 0.30f,

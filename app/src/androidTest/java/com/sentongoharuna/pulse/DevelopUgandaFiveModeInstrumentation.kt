@@ -1175,6 +1175,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val lowerScore = input.first().copy(score = 0.40f)
         require(DevelopUgandaTypedDetector.subjectsFor("PERSON", listOf(lowerScore)) == listOf(lowerScore))
         require(DevelopUgandaTypedDetector.subjectsFor("PERSON", listOf(lowerScore), 0.55f).isEmpty())
+        for (saved in listOf("AUTO TYPE", "PERSON", "VEHICLE", "ANIMAL", "BIRD", "AIRCRAFT", "ACTION")) {
+            require(DevelopUgandaTypedDetector.restoreAtCameraLaunch(saved) == "OFF")
+        }
+        require(DevelopUgandaTypedDetector.restoreAtCameraLaunch("PRIMARY FACE") == "PRIMARY FACE")
+        require(DevelopUgandaTypedDetector.restoreAtCameraLaunch(null) == "OFF")
     }
 
     private fun actionPriorityRejectsSharedMotion() {

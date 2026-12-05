@@ -191,6 +191,8 @@ class DevelopUgandaDirectorOverlayView(
     private fun isObjectTracking() =
         trackingMode == "TAP OBJECT" || trackingMode == "AUTO OBJECT" || isTypedTracking()
 
+    @Volatile
+    private var typedAnalysisUnavailable = false
     private val typedDetector = lazy { DevelopUgandaTypedDetector(context.applicationContext) }
     private var actionPrevious = emptyList<DevelopUgandaTypedDetector.Subject>()
     private var actionChallenger: DevelopUgandaTypedDetector.Subject? = null
@@ -204,7 +206,7 @@ class DevelopUgandaDirectorOverlayView(
 
     fun subjectRecognitionReading(): String {
         if (!isTypedTracking() || trackingMode == "ACTION") return "SELECT A RECOGNITION MODE"
-        if (objectAnalysisFailed) return "DETECTOR UNAVAILABLE"
+        if (typedAnalysisUnavailable || objectAnalysisFailed) return "DETECTOR UNAVAILABLE"
         if (compactFrameAt == 0L || SystemClock.uptimeMillis() - compactFrameAt >= 1550L) {
             return "WAITING FOR A FRESH PREVIEW SAMPLE"
         }
@@ -461,6 +463,7 @@ class DevelopUgandaDirectorOverlayView(
     ) {
         if (
             disposed.get() || !isAttachedToWindow || !enabled || source.isRecycled ||
+            (typedAnalysisUnavailable && isTypedTracking()) ||
             source.width <=
                 0 ||
             source.height <=
@@ -578,8 +581,12 @@ class DevelopUgandaDirectorOverlayView(
                     }
                 } catch (error: Throwable) {
                     if (error !is Exception && error !is LinkageError) throw error
+                    typedAnalysisUnavailable = true
                     android.util.Log.w("DU_TYPED_TRACKER", "Typed detection unavailable", error)
                     post {
+                        runCatching {
+                            DevelopUgandaV28012RuntimeGuard.recordUiFault(context, "SUBJECT RECOGNITION", error)
+                        }
                         if (frameIsCurrent(frame) && isTypedTracking() && generation == typedTrackModeGeneration) {
                             objectAnalysisFailed = true
                             compactFrameAt = 0L
@@ -1282,6 +1289,7 @@ class DevelopUgandaDirectorOverlayView(
         if (subject == null) {
             if (readout == "OFF") return
             val hint = when {
+                isTypedTracking() && typedAnalysisUnavailable -> "SUBJECT DETECTOR UNAVAILABLE"
                 isObjectTracking() && objectAnalysisFailed -> "OBJECT DETECTOR NOT READY"
                 trackingMode == "ACTION" -> "WAITING FOR ACTION • TAP TO SELECT"
                 trackingMode == "PERSON" -> "LOOKING FOR PERSON"

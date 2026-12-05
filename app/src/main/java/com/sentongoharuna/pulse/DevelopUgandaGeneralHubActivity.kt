@@ -209,8 +209,30 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         try {
             setContentView(present(buildHome()))
         } catch (t: Throwable) {
-            DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "GENERAL HUB BUILD", t)
-            setContentView(present(buildV28012SafeRecoveryHome(t)))
+            runCatching { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "GENERAL HUB BUILD", t) }
+            try {
+                setContentView(buildV28012SafeRecoveryHome(t))
+            } catch (recoveryFailure: Exception) {
+                android.util.Log.w("DU_STARTUP", "Recovery dashboard unavailable", recoveryFailure)
+                val fallback = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(24), dp(24), dp(24), dp(24))
+                    addView(TextView(context).apply { text = "Dashboard unavailable. Camera and recovery are available below." })
+                    addView(Button(context).apply {
+                        text = "Open Main Camera"
+                        setOnClickListener {
+                            startActivity(Intent(this@DevelopUgandaGeneralHubActivity, DevelopUgandaAllProCameraActivity::class.java))
+                        }
+                    })
+                    addView(Button(context).apply {
+                        text = "Open Recovery Center"
+                        setOnClickListener {
+                            startActivity(Intent(this@DevelopUgandaGeneralHubActivity, DevelopUgandaV276RecoveryCenterActivity::class.java))
+                        }
+                    })
+                }
+                setContentView(fallback)
+            }
         }
         handler.postDelayed({
             runCatching { DevelopUgandaV270Guidance.maybeShowFirstUse(this) }
@@ -369,7 +391,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V289.10 INSTRUMENT", 13f, white, true).apply {
+                text("develop.uganda • V289.20 INSTRUMENT", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -448,7 +470,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(lastRefreshView)
             addView(
                 text(
-                    "V289.10 • RECOGNITION READOUT • CAPTURE SAFETY • PHONE / FOLD / WIDE",
+                    "V289.20 • STARTUP RECOVERY • CAPTURE SAFETY • PHONE / FOLD / WIDE",
                     8.7f,
                     muted,
                     false

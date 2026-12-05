@@ -17273,7 +17273,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun loadV255ProMonitorPreferences() {
         val p = v255Prefs()
-        v255SubjectTracking = p.getString("subject_tracking", "OFF") ?: "OFF"
+        v255SubjectTracking = DevelopUgandaTypedDetector.restoreAtCameraLaunch(
+            runCatching { p.getString("subject_tracking", "OFF") }.getOrNull(),
+        )
         if (objectTrackingActive() && currentCameraPage() != DevelopUgandaCameraPage.MAIN) {
             v255SubjectTracking = "OFF"
         }
