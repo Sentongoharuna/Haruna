@@ -247,6 +247,78 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     @Volatile private var f9ActiveMic: String? = null
     private var f9SilenceStartedAtMs = 0L
 
+    @Volatile private var irisResultId: String? = null
+    @Volatile private var irisResultValue: Float? = null
+    private var irisOwner: androidx.camera.core.Camera? = null
+    private var irisTarget: Float? = null
+    private var irisError: String? = null
+    private var irisRevision = 0
+
+    internal fun irisStops(): List<Float> {
+        val cam = camera ?: return emptyList()
+        return runCatching {
+            Camera2CameraInfo.from(cam.cameraInfo)
+                .getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)
+                ?.filter { it.isFinite() && it > 0f }?.distinct()?.sorted().orEmpty()
+        }.getOrDefault(emptyList())
+    }
+
+    internal fun irisWritable(): Boolean {
+        val cam = camera ?: return false
+        return runCatching {
+            val id = Camera2CameraInfo.from(cam.cameraInfo).cameraId
+            val manager = getSystemService(android.hardware.camera2.CameraManager::class.java)
+            CaptureRequest.LENS_APERTURE in manager.getCameraCharacteristics(id).availableCaptureRequestKeys.orEmpty()
+        }.getOrDefault(false)
+    }
+
+    internal fun irisSummary(): String {
+        val cam = camera ?: return "CAMERA NOT READY"
+        val stops = irisStops()
+        if (stops.isEmpty()) return "APERTURE UNREPORTED"
+        if (stops.size == 1) return "FIXED · f/${stops.first()}"
+        return if (irisWritable()) "${stops.size} STOPS" else "READ ONLY"
+    }
+
+    internal fun irisReading(): String {
+        val cam = camera ?: return "Camera is starting."
+        val id = runCatching { Camera2CameraInfo.from(cam.cameraInfo).cameraId }.getOrNull()
+        val measured = irisResultValue.takeIf { id != null && irisResultId == id }
+        val selected = irisTarget.takeIf { irisOwner === cam }
+        val mode = selected?.let { "Requested f/$it" } ?: "Camera auto"
+        val actual = measured?.let { "Lens reports f/$it" } ?: "Awaiting lens readback"
+        return listOfNotNull(mode, actual, irisError.takeIf { irisOwner === cam }).joinToString(" · ")
+    }
+
+    internal fun selectIris(stop: Float?): String {
+        val cam = camera ?: return "Camera is starting."
+        if (recording != null) return "Finish the take before adjusting the iris."
+        val stops = irisStops()
+        if (stops.size < 2 || !irisWritable() || (stop != null && stop !in stops)) return "This lens does not offer that adjustment."
+        val revision = ++irisRevision
+        return runCatching {
+            val control = Camera2CameraControl.from(cam.cameraControl)
+            val future = if (stop == null) {
+                val config = androidx.camera.core.impl.MutableOptionsBundle.from(control.captureRequestOptions)
+                config.listOptions().filter { it.token == CaptureRequest.LENS_APERTURE }.forEach { config.removeOption(it) }
+                control.setCaptureRequestOptions(CaptureRequestOptions.Builder.from(config).build())
+            } else {
+                control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
+                    .setCaptureRequestOption(CaptureRequest.LENS_APERTURE, stop).build())
+            }
+            irisOwner = cam
+            irisTarget = stop
+            irisError = null
+            future.addListener({
+                if (irisRevision == revision && cam === camera && runCatching { future.get() }.isFailure) {
+                    irisTarget = null
+                    irisError = "Request failed"
+                }
+            }, ContextCompat.getMainExecutor(this))
+            irisReading()
+        }.getOrElse { "Aperture request unavailable." }
+    }
+
     private val f9CaptureCallback =
         object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(
@@ -254,6 +326,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 request: android.hardware.camera2.CaptureRequest,
                 result: android.hardware.camera2.TotalCaptureResult
             ) {
+                irisResultValue = result.get(android.hardware.camera2.CaptureResult.LENS_APERTURE)
+                irisResultId = session.device.id
                 f9ActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
                 f9ActualShutterNs =
@@ -999,6 +1073,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         } catch (_: Exception) {
         }
         overlayEffect = null
+        irisRevision++
+        irisOwner = null
+        irisTarget = null
+        irisError = null
+        irisResultId = null
+        irisResultValue = null
         camera = null
         videoCapture = null
         imageCapture = null
@@ -1634,6 +1714,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return try {
             val info = Camera2CameraInfo.from(cam.cameraInfo)
             val builder = CaptureRequestOptions.Builder()
+            irisTarget?.takeIf { irisOwner === cam }?.let { builder.setCaptureRequestOption(CaptureRequest.LENS_APERTURE, it) }
             val manualRequested = v244ShutterAngle > 0 || v244Iso > 0
             val requestedFps = requestedVideoFps()
             val fpsRanges =
@@ -1937,6 +2018,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     Camera2CameraControl
                         .from(cam.cameraControl)
                         .clearCaptureRequestOptions()
+                    irisRevision++
+                    irisTarget = null
+                    irisError = null
                 }
 
                 v246LastImageEngineStatus =

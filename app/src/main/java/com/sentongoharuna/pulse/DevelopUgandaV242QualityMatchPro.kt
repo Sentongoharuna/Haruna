@@ -537,6 +537,40 @@ object DevelopUgandaV242QualityMatchPro {
                                 SpatialSceneDialog().show(activity.supportFragmentManager, "du_spatial_scene")
                             }
                         })
+                    },
+                    v253CameraTool(
+                        "Tool 11 • Physical Iris",
+                        { activity.irisSummary() },
+                        "A smaller f-number opens a variable iris wider to admit more light. A larger f-number closes it and can keep more of the scene in focus.",
+                        "Choose a reported f-stop before recording. Compare Requested with Lens reports to see what the camera applied. Auto returns aperture control to the camera. Fixed lenses show their single f-stop."
+                    ) { box, _ ->
+                        val stops = activity.irisStops()
+                        val readout = v253LiveValue(activity.irisReading())
+                        box.addView(readout)
+                        if (stops.size > 1 && activity.irisWritable()) {
+                            (listOf<Float?>(null) + stops).forEach { stop ->
+                                box.addView(Button(activity).apply {
+                                    text = stop?.let { "f/$it" } ?: "Auto"
+                                    setOnClickListener {
+                                        val status = activity.selectIris(stop)
+                                        readout.text = status
+                                        Toast.makeText(activity, status, Toast.LENGTH_SHORT).show()
+                                    }
+                                })
+                            }
+                        }
+                        val update = object : Runnable {
+                            override fun run() {
+                                if (!readout.isAttachedToWindow) return
+                                if (readout.isShown) readout.text = activity.irisReading()
+                                readout.postDelayed(this, 750L)
+                            }
+                        }
+                        readout.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                            override fun onViewAttachedToWindow(v: View) { v.post(update) }
+                            override fun onViewDetachedFromWindow(v: View) { v.removeCallbacks(update) }
+                        })
+                        if (readout.isAttachedToWindow) readout.post(update)
                     }
                 ))
             }
