@@ -16,7 +16,7 @@ try {
  const until=async f=>{for(let i=0;i<150&&!f();i++)await new Promise(r=>setTimeout(r,40));if(!f())throw Error(msg.textContent)};
  const dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob('${fixture}'),ch=>ch.charCodeAt(0))],'scene.mp4',{type:'video/mp4'}));
  el('file').files=dt.files;el('file').dispatchEvent(new Event('change'));await until(()=>!left.disabled);left.click();seek.value=400;seek.dispatchEvent(new Event('input'));await until(()=>!right.disabled);right.click();
- if(save.disabled)throw Error(msg.textContent);let data='';window.Output={begin:()=>true,append:s=>{data+=atob(s);return true},finish:()=>done('saved')};save.click();
+ if(save.disabled)throw Error(JSON.stringify([msg.textContent,v.videoWidth,v.videoHeight,frame.width,frame.height,firstTime,v.currentTime,Array.from(first.slice(0,12)),Array.from(presented.slice(0,12))]));let data='';window.Output={begin:()=>true,append:s=>{data+=atob(s);return true},finish:()=>done('saved')};save.click();
  const near=points.filter(p=>p[2]>-23).length,far=points.filter(p=>p[2]<-27).length;
  return [points.length,near,far,data.startsWith('ply'),data.includes('element vertex '+points.length),msg.textContent];
  })()`);
