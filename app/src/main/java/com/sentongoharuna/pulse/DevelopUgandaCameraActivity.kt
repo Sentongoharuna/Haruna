@@ -14835,7 +14835,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val pending =
                 vc.output
                     .prepareRecording(this, outputOptions)
-                    .withAudioEnabled()
+                    .let { if (v260ProfileAudioEnabled()) it.withAudioEnabled() else it }
 
             var v28019LastRouteCheckMs = 0L
             var v28019AudioRouteWarned = false
@@ -17006,6 +17006,29 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    internal fun v260ProfileAudioEnabled(): Boolean =
+        v260Prefs().getBoolean("profile_audio_${currentCameraPage().name}", true)
+
+    internal fun v260SetProfileAudio(enabled: Boolean) {
+        v260Prefs().edit().putBoolean("profile_audio_${currentCameraPage().name}", enabled).apply()
+    }
+
+    internal fun v260NamedProfileLabel(slot: Int): String {
+        val key = v287PresetSlot("NAMED_$slot").first
+        return v260Prefs().getString("${key}_name", null) ?: "Profile $slot · Empty"
+    }
+
+    internal fun v260SaveNamedProfile(slot: Int, name: String, includeAudio: Boolean): String {
+        if (recording != null) return "Stop recording before saving a profile"
+        val label = name.trim().take(36)
+        if (label.isBlank()) return "Enter a profile name"
+        val key = v287PresetSlot("NAMED_$slot").first
+        v260SetProfileAudio(includeAudio)
+        v260SaveCameraPreset("NAMED_$slot")
+        v260Prefs().edit().putString("${key}_name", label).apply()
+        return "Saved $label"
+    }
+
     internal fun v260SaveCameraPreset(slot: String): String {
         val (key, label) = v287PresetSlot(slot)
         val json = JSONObject()
@@ -17021,6 +17044,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .put("tracking", v255SubjectTracking)
             .put("stabilization", v254StabilizationPolicy())
             .put("saved_utc", Instant.now().toString())
+        if (key.startsWith("named_")) json.put("include_audio", v260ProfileAudioEnabled())
         v260Prefs().edit().putString(key, json.toString()).apply()
         toast("CAMERA PRESET $label SAVED")
         return "PRESET $label SAVED"
@@ -17049,6 +17073,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             v256Prefs().edit().putString("timecode_mode", v256TimecodeModeState).apply()
             v255Prefs().edit().putString("subject_tracking", v255SubjectTracking).apply()
             v254PutText("stabilization_policy", json.optString("stabilization", v254StabilizationPolicy()))
+            if (key.startsWith("named_") && json.has("include_audio")) {
+                v260SetProfileAudio(json.optBoolean("include_audio", true))
+            }
             refreshReportPillStates()
             bindCamera()
             v244ApplyCamera2Controls()
@@ -17059,12 +17086,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
-    private fun v287PresetSlot(slot: String): Pair<String, String> =
-        when (slot.trim().uppercase(Locale.US)) {
+    private fun v287PresetSlot(slot: String): Pair<String, String> {
+        val normalized = slot.trim().uppercase(Locale.US)
+        val named = normalized.removePrefix("NAMED_").toIntOrNull()
+        if (normalized.startsWith("NAMED_") && named != null && named in 1..5) {
+            val key = "named_${currentCameraPage().name}_$named"
+            return key to (v260Prefs().getString("${key}_name", null) ?: "Profile $named")
+        }
+        return when (normalized) {
             "B", "2", "M2" -> "preset_b" to "M2"
             "C", "3", "M3" -> "preset_c" to "M3"
             else -> "preset_a" to "M1"
         }
+    }
 
     internal fun v260ProjectStatus(): String = buildString {
         append(v260SlateLabel())
@@ -18026,16 +18060,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     internal fun v254ClipNamingMode(): String =
-        v254Text("clip_naming", "REPORT")
-            .uppercase(Locale.US)
-            .let { if (it in setOf("REPORT", "STORY", "SIMPLE")) it else "REPORT" }
+        DevelopUgandaV274MediaVaultStore.captureNamingMode(this)
 
     internal fun v254SetClipNamingMode(value: String): String {
-        val mode = value.uppercase(Locale.US).let {
-            if (it in setOf("REPORT", "STORY", "SIMPLE")) it else "REPORT"
-        }
-        v254PutText("clip_naming", mode)
-        val message = "CLIP NAMING • $mode"
+        DevelopUgandaV274MediaVaultStore.setCaptureNamingMode(this, value.uppercase(Locale.US))
+        val message = "CLIP NAMING • ${v254ClipNamingMode()}"
         toast(message)
         return message
     }

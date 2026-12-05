@@ -71,6 +71,7 @@ object DevelopUgandaV274MediaVaultStore {
         val frameUri: String,
         val deliveryPreset: String,
         val mode: DevelopUgandaCameraPage? = null,
+        val displayTitle: String = "",
     )
 
     data class DeliveryItem(
@@ -135,6 +136,7 @@ object DevelopUgandaV274MediaVaultStore {
             isProtected = o.optBoolean("protected", false),
             frameUri = o.optString("frameUri"),
             deliveryPreset = o.optString("deliveryPreset", PRESET_ORIGINAL),
+            displayTitle = o.optString("displayTitle", ""),
             mode = o.optString("mode", "").takeIf { it.isNotBlank() }?.let {
                 runCatching { DevelopUgandaCameraPage.valueOf(it) }.getOrNull()
             },
@@ -144,6 +146,7 @@ object DevelopUgandaV274MediaVaultStore {
     private fun clipToJson(c: Clip): JSONObject = JSONObject().apply {
         put("id", c.id)
         put("name", c.name)
+        put("displayTitle", c.displayTitle)
         put("uri", c.uri)
         put("durationMs", c.durationMs)
         put("bytes", c.bytes)
@@ -238,6 +241,22 @@ object DevelopUgandaV274MediaVaultStore {
     private fun updateClip(context: Context, id: String, transform: (Clip) -> Clip) {
         val updated = clips(context).map { if (it.id == id) transform(it) else it }
         saveClips(context, updated)
+    }
+
+    fun setDisplayTitle(context: Context, id: String, title: String) =
+        updateClip(context, id) { it.copy(displayTitle = title.trim().take(64)) }
+
+    private fun namingPrefs(context: Context) =
+        context.duSharedPreferences("develop_uganda_v254_field_controls", Context.MODE_PRIVATE)
+
+    val captureNamingModes = listOf("REPORT", "STORY", "SIMPLE")
+
+    fun captureNamingMode(context: Context): String =
+        namingPrefs(context).getString("clip_naming", "REPORT").orEmpty().uppercase(Locale.US)
+            .takeIf { it in captureNamingModes } ?: "REPORT"
+
+    fun setCaptureNamingMode(context: Context, mode: String) {
+        namingPrefs(context).edit().putString("clip_naming", mode.takeIf { it in captureNamingModes } ?: "REPORT").apply()
     }
 
     fun setRating(context: Context, id: String, rating: String) =
@@ -368,10 +387,29 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
     private lateinit var clipList: LinearLayout
     private lateinit var liveSummary: TextView
     private lateinit var searchBox: EditText
+    private enum class VaultSort(val label: String) {
+        NEWEST("Newest first"), OLDEST("Oldest first"), TITLE("Clip title"), LONGEST("Longest first"), LARGEST("Largest file"),
+    }
+    private enum class VaultGroup(val label: String) {
+        NONE("No grouping"), PROJECT("By project"), CAMERA("By camera mode"),
+    }
+
+    private val vaultFilters = listOf("ALL", "BEST", "KEEP", "PROTECTED")
+    private fun organizationPrefs() = duSharedPreferences("du_vault_organization", MODE_PRIVATE)
+    private fun currentSort(): VaultSort {
+        val saved = organizationPrefs().getString("sort", null)
+        return VaultSort.entries.firstOrNull { it.name == saved } ?: VaultSort.NEWEST
+    }
+    private fun currentGroup(): VaultGroup {
+        val saved = organizationPrefs().getString("group", null)
+        return VaultGroup.entries.firstOrNull { it.name == saved } ?: VaultGroup.NONE
+    }
+
     private var filter = "ALL"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        filter = organizationPrefs().getString("default_filter", "ALL").takeIf { it in vaultFilters } ?: "ALL"
         setContentView(buildPage())
     }
 
@@ -413,6 +451,8 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
 
         val searchPanel = block(panel, cyan).apply {
             addView(text("FIND + FILTER MEDIA", 10f, white, true))
+            addView(button("ORGANIZE VAULT", gold) { showOrganization() },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
             searchBox = EditText(this@DevelopUgandaV274MediaVaultActivity).apply {
                 hint = "Search project, clip, camera, health…"
                 setHintTextColor(muted)
@@ -425,7 +465,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
             val searchAction = button("SEARCH", cyan) { refresh() }
             addView(searchAction, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { topMargin = dp(6) })
             val row = LinearLayout(this@DevelopUgandaV274MediaVaultActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            listOf("ALL", "BEST", "KEEP", "PROTECTED").forEachIndexed { index, value ->
+            vaultFilters.forEachIndexed { index, value ->
                 row.addView(button(value, if (value == "ALL") gold else green) {
                     filter = value
                     refresh()
@@ -531,6 +571,67 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { topMargin = dp(5) })
     }
 
+    private fun showOrganization() {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+        fun picker(title: String, labels: List<String>, selected: Int): android.widget.Spinner {
+            form.addView(text(title, 12f, white, true))
+            return android.widget.Spinner(this).apply {
+                contentDescription = title
+                adapter = android.widget.ArrayAdapter(this@DevelopUgandaV274MediaVaultActivity,
+                    android.R.layout.simple_spinner_dropdown_item, labels)
+                setSelection(selected.coerceAtLeast(0))
+                form.addView(this, LinearLayout.LayoutParams(-1, dp(48)))
+            }
+        }
+        val sort = picker("Default sort", VaultSort.entries.map { it.label }, currentSort().ordinal)
+        val group = picker("Group clips", VaultGroup.entries.map { it.label }, currentGroup().ordinal)
+        val defaultFilter = picker("Default clip filter", vaultFilters,
+            vaultFilters.indexOf(organizationPrefs().getString("default_filter", "ALL") ?: "ALL"))
+        val names = DevelopUgandaV274MediaVaultStore.captureNamingModes
+        val naming = picker("Camera clip naming rule", names,
+            names.indexOf(DevelopUgandaV274MediaVaultStore.captureNamingMode(this)))
+        form.addView(text("Naming applies to new clips from cameras that use project naming controls. Project slate naming takes priority when enabled.", 11f, muted, false))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Organize Media Vault")
+            .setView(ScrollView(this).apply { addView(form) })
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save organization") { _, _ ->
+                filter = vaultFilters[defaultFilter.selectedItemPosition]
+                organizationPrefs().edit()
+                    .putString("sort", VaultSort.entries[sort.selectedItemPosition].name)
+                    .putString("group", VaultGroup.entries[group.selectedItemPosition].name)
+                    .putString("default_filter", filter)
+                    .apply()
+                DevelopUgandaV274MediaVaultStore.setCaptureNamingMode(this, names[naming.selectedItemPosition])
+                refresh()
+            }
+            .create()
+        DevelopUgandaDialogStyler.show(dialog)
+    }
+
+    private fun editClipTitle(clip: DevelopUgandaV274MediaVaultStore.Clip) {
+        val input = EditText(this).apply {
+            hint = "Vault clip title"
+            setText(clip.displayTitle)
+            setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(64))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Edit Vault title")
+            .setMessage("Leave blank to display the original filename.")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save title") { _, _ ->
+                DevelopUgandaV274MediaVaultStore.setDisplayTitle(this, clip.id, input.text.toString())
+                refresh()
+            }
+            .create()
+        DevelopUgandaDialogStyler.show(dialog)
+    }
+
     private fun refresh() {
         if (!::clipList.isInitialized) return
         liveSummary.text = DevelopUgandaV274MediaVaultStore.hubSummary(this)
@@ -546,7 +647,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
                 "PROTECTED" -> c.isProtected
                 else -> true
             }
-            val searchOk = q.isBlank() || listOf(c.name, c.project, c.camera, c.health, c.outputMode, c.rating).any { it.lowercase(Locale.US).contains(q) }
+            val searchOk = q.isBlank() || listOf(c.name, c.displayTitle, c.project, c.camera, c.health, c.outputMode, c.rating).any { it.lowercase(Locale.US).contains(q) }
             filterOk && searchOk
         }
         if (items.isEmpty()) {
@@ -556,13 +657,35 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
             })
             return
         }
-        items.take(80).forEach { clipList.addView(clipCard(it)) }
+        val sorted = when (currentSort()) {
+            VaultSort.NEWEST -> items.sortedByDescending { it.createdMs }
+            VaultSort.OLDEST -> items.sortedBy { it.createdMs }
+            VaultSort.TITLE -> items.sortedBy { it.displayTitle.ifBlank { it.name }.lowercase(Locale.ROOT) }
+            VaultSort.LONGEST -> items.sortedByDescending { it.durationMs }
+            VaultSort.LARGEST -> items.sortedByDescending { it.bytes }
+        }.take(80)
+        val grouped = when (currentGroup()) {
+            VaultGroup.NONE -> mapOf("" to sorted)
+            VaultGroup.PROJECT -> sorted.groupBy { it.project }
+            VaultGroup.CAMERA -> sorted.groupBy { clip ->
+                clip.mode?.let { DevelopUgandaModeProfiles.forPage(it).displayName } ?: "Unknown mode"
+            }
+        }
+        grouped.forEach { (group, clips) ->
+            if (group.isNotBlank()) {
+                clipList.addView(text("$group · ${clips.size}", 13f, gold, true).apply {
+                    tag = DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN
+                    setPadding(0, dp(10), 0, dp(6))
+                })
+            }
+            clips.forEach { clipList.addView(clipCard(it)) }
+        }
     }
 
     private fun clipCard(c: DevelopUgandaV274MediaVaultStore.Clip): View = block(card, if (c.isProtected) gold else line).apply {
         val identity = c.mode?.let(DevelopUgandaFivemods12Identity::forPage)
         val titleRow = LinearLayout(this@DevelopUgandaV274MediaVaultActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        titleRow.addView(text(DevelopUgandaV274MediaVaultStore.shortName(c.name), 10.5f, white, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        titleRow.addView(text(c.displayTitle.ifBlank { DevelopUgandaV274MediaVaultStore.shortName(c.name) }, 10.5f, white, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         titleRow.addView(text(if (c.isProtected) "🔒" else c.rating, 8.5f, if (c.isProtected) gold else green, true).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(titleRow)
         addView(text(identity?.badge ?: "MODE UNKNOWN • IDENTITY UNAVAILABLE", 8.6f, identity?.accent ?: muted, true).apply { setPadding(0, dp(3), 0, 0) })
@@ -603,6 +726,8 @@ addView(text("${c.project} • ${c.camera} • MODE ${c.mode?.name ?: "UNKNOWN"}
         }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(4) })
         addView(safeRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(5) })
 
+        addView(button("EDIT VAULT TITLE", cyan) { editClipTitle(c) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(5) })
         addView(button("DELETE MASTER…", red) { confirmDelete(c) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)).apply { topMargin = dp(5) })
     }
 

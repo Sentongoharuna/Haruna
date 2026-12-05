@@ -88,15 +88,19 @@ class DevelopUgandaTimedBrandTextOverlay(
     private val endMs: Long,
     private val anchor: OverlaySettings,
     private val size: Int,
+    private val textColor: Int? = null,
+    private val backgroundColor: Int? = null,
+    private val fontFamily: String = "monospace",
 ) : TextOverlay() {
     override fun getText(presentationTimeUs: Long): SpannableString {
         val timeMs = presentationTimeUs / 1_000L
         val visible = if (timeMs in startMs until endMs) value else ""
         return SpannableString(visible).apply {
             if (isEmpty()) return@apply
-            setSpan(ForegroundColorSpan(DevelopUgandaFivemods8Theme.content), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(textColor ?: DevelopUgandaFivemods8Theme.content), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            backgroundColor?.let { setSpan(android.text.style.BackgroundColorSpan(it), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             setSpan(AbsoluteSizeSpan(size), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(TypefaceSpan("monospace"), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(TypefaceSpan(fontFamily), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 

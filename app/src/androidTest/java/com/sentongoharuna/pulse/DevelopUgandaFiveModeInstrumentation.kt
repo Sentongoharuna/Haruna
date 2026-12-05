@@ -409,6 +409,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         )
         require(DevelopUgandaV274MediaVaultStore.modeForMedia(app, "content://test/known", "KNOWN.mp4") == DevelopUgandaCameraPage.TIKTOK)
         require(DevelopUgandaV274MediaVaultStore.modeForMedia(app, "content://test/old", "OLD_WITHOUT_ENUM.mp4") == null)
+        val entry = DevelopUgandaV274MediaVaultStore.clips(app).first { it.name == "KNOWN.mp4" }
+        DevelopUgandaV274MediaVaultStore.setDisplayTitle(app, entry.id, "My cut")
+        val renamed = DevelopUgandaV274MediaVaultStore.clips(app).first { it.id == entry.id }
+        require(renamed.displayTitle == "My cut" && renamed.name == entry.name && renamed.uri == entry.uri)
     }
 
     private fun draftAndUntimedCaptionsCannotBurn() {

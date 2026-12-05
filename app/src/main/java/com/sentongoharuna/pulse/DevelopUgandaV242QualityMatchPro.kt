@@ -347,8 +347,8 @@ object DevelopUgandaV242QualityMatchPro {
                 }
             }
             handler.post(v288ConsoleRunner)
-            v253Section(body, "CAMERA TOOLS")
-            body.addView(v253Panel(
+            val toolPage = activity.part10CameraPage()
+            val toolRows = mutableListOf<View>(
                 v253CameraTool(
                     "Tool 01 • See Around Corners • Replay",
                     { "REPLAY" },
@@ -499,9 +499,9 @@ object DevelopUgandaV242QualityMatchPro {
                         refresh()
                     }
                 },
-            ))
-            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
-                body.addView(v253Panel(
+            )
+            if (toolPage == DevelopUgandaCameraPage.MAIN) {
+                toolRows.add(
                     v253CameraTool(
                         "Tool 08 • Whole-frame Instant Capture",
                         { "HARDWARE REQUIRED" },
@@ -512,10 +512,10 @@ object DevelopUgandaV242QualityMatchPro {
                             "UNAVAILABLE IN THIS CAMERA PATH • No verified global-shutter capture source."
                         ).apply { textSize = 12f })
                     }.apply { getChildAt(0).tag = "du_tool_08_whole_frame_capture" }
-                ))
+                )
             }
-            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
-                body.addView(v253Panel(
+            if (toolPage == DevelopUgandaCameraPage.MAIN) {
+                toolRows.add(
                     v253CameraTool(
                         "Fast Motion Shutter",
                         { activity.v254ShutterLabel() },
@@ -544,8 +544,32 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                         box.addView(feedback)
                     }
-                ))
+                )
             }
+            val toolNames = listOf(
+                "01 · See Around Corners", "02 · Night View", "03 · Light Scope",
+                "04 · Motion Events", "05 · Action Priority", "06 · Subject Recognition",
+                "07 · Head-Align AF", "08 · Whole-frame Instant Capture", "Fast Motion Shutter",
+            ).take(toolRows.size)
+            val toolsPanel = v253Panel()
+            fun applyToolLayout() {
+                val layout = DevelopUgandaCameraLayout.read(activity, toolPage, toolRows.size)
+                toolsPanel.removeAllViews()
+                layout.order.filterNot { it in layout.hidden }
+                    .sortedBy { if (it in layout.pinned) 0 else 1 }
+                    .forEach { toolsPanel.addView(toolRows[it]) }
+                v288Console.visibility = if (layout.compact) View.GONE else View.VISIBLE
+                v260FilterSettings(body, v260Search.text?.toString().orEmpty())
+            }
+            v253Section(body, "CAMERA TOOLS")
+            body.addView(v253MiniAction("CUSTOMIZE CAMERA LAYOUT") {
+                DevelopUgandaCameraLayout.show(activity, toolPage, toolNames, ::applyToolLayout)
+            })
+            body.addView(toolsPanel)
+            applyToolLayout()
+            body.addView(v253MiniAction("NAMED RECORDING PROFILES") {
+                showNamedRecordingProfiles()
+            })
             val v287QuickControl = v253Panel(
                 v253ExpandableRow(
                     "Focus / Subject",
@@ -2410,6 +2434,48 @@ object DevelopUgandaV242QualityMatchPro {
 
         private var v253OpenBox: LinearLayout? = null
         private var v253OpenArrow: TextView? = null
+
+        private fun showNamedRecordingProfiles() {
+            val slots = (1..5).toList()
+            val chooser = androidx.appcompat.app.AlertDialog.Builder(activity)
+                .setTitle("Recording profiles")
+                .setItems(slots.map(activity::v260NamedProfileLabel).toTypedArray()) { _, index ->
+                    val slot = slots[index]
+                    val name = android.widget.EditText(activity).apply {
+                        hint = "Profile name"
+                        setSingleLine()
+                        filters = arrayOf(android.text.InputFilter.LengthFilter(36))
+                    }
+                    val audio = android.widget.CheckBox(activity).apply {
+                        text = "Record microphone audio"
+                        setTextColor(DevelopUgandaFivemods8Theme.content)
+                        isChecked = activity.v260ProfileAudioEnabled()
+                    }
+                    val fields = LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(name)
+                        addView(audio)
+                    }
+                    val actions = androidx.appcompat.app.AlertDialog.Builder(activity)
+                        .setTitle(activity.v260NamedProfileLabel(slot))
+                        .setMessage("Apply a saved setup before recording, or name this slot and save current quality, frame-rate policy, exposure, stabilization and audio enable.")
+                        .setView(fields)
+                        .setPositiveButton("Save current") { _, _ ->
+                            val result = activity.v260SaveNamedProfile(slot, name.text.toString(), audio.isChecked)
+                            android.widget.Toast.makeText(activity, result, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        .setNeutralButton("Apply saved") { _, _ ->
+                            val result = activity.v260ApplyCameraPreset("NAMED_$slot")
+                            android.widget.Toast.makeText(activity, result, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .create()
+                    DevelopUgandaDialogStyler.show(actions)
+                }
+                .setNegativeButton("Close", null)
+                .create()
+            DevelopUgandaDialogStyler.show(chooser)
+        }
 
         private fun v260FilterSettings(body: LinearLayout, query: String) {
             val q = query.trim().lowercase()

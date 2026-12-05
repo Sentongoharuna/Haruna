@@ -35,7 +35,6 @@ import androidx.media3.effect.Brightness
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.StaticOverlaySettings
-import androidx.media3.effect.TextOverlay
 import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -99,6 +98,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val credit: String,
         val showExportDate: Boolean,
         val fileName: String,
+        val showMark: Boolean = false,
+        val textAtTop: Boolean = false,
+        val markAtLeft: Boolean = false,
+        val largeMark: Boolean = false,
+        val brandedText: Boolean = false,
+        val introOnly: Boolean = false,
     ) {
         val summary: String
             get() {
@@ -108,6 +113,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     if (title.isNotBlank()) add("title")
                     if (credit.isNotBlank()) add("credit")
                     if (showExportDate) add("export date")
+                    if (showMark) add("DU mark")
                 }.joinToString().ifBlank { "No added text" }
                 val name = fileName.ifBlank { "Automatic filename" }
                 return "${frame.label} • MP4 • $framing • Video $videoMbps Mbps • $sound\n$details • $name"
@@ -132,7 +138,34 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             credit = prefs.getString("overlay_credit", "").orEmpty(),
             showExportDate = prefs.getBoolean("show_export_date", false),
             fileName = prefs.getString("file_name", "").orEmpty(),
+            showMark = prefs.getBoolean("show_mark", false),
+            textAtTop = prefs.getBoolean("text_at_top", false),
+            markAtLeft = prefs.getBoolean("mark_at_left", false),
+            largeMark = prefs.getBoolean("large_mark", false),
+            brandedText = prefs.getBoolean("branded_text", false),
+            introOnly = prefs.getBoolean("intro_only", false),
         )
+    }
+
+    private fun saveCustomOutput(options: CustomOutput) {
+        outputPrefs().edit()
+            .putString("frame", options.frame.name)
+            .putInt("video_mbps", options.videoMbps)
+            .putInt("audio_kbps", options.audioKbps)
+            .putBoolean("include_audio", options.includeAudio)
+            .putBoolean("fill_frame", options.fillFrame)
+            .putString("overlay_title", options.title)
+            .putString("overlay_credit", options.credit)
+            .putBoolean("show_export_date", options.showExportDate)
+            .putString("file_name", options.fileName)
+            .putBoolean("show_mark", options.showMark)
+            .putBoolean("text_at_top", options.textAtTop)
+            .putBoolean("mark_at_left", options.markAtLeft)
+            .putBoolean("large_mark", options.largeMark)
+            .putBoolean("branded_text", options.brandedText)
+            .putBoolean("intro_only", options.introOnly)
+            .apply()
+        customOutputSummary.text = options.summary
     }
 
     private var durationMs = 0L
@@ -714,6 +747,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         root.addView(customOutputSummary)
         root.addView(action("CUSTOM VIDEO OUTPUT", DevelopUgandaFivemods8Theme.accent) {
             showCustomOutput()
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        root.addView(action("BRANDING & PREVIEW", DevelopUgandaFivemods8Theme.accent) {
+            showExportBranding()
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        root.addView(action("EXPORT PRESETS", DevelopUgandaFivemods8Theme.accent) {
+            showExportPresets()
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         root.addView(action("EXPORT CUSTOM VIDEO", DevelopUgandaFivemods8Theme.accent) {
             val options = customOutput()
@@ -1506,20 +1545,148 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             .setView(scroll)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save options") { _, _ ->
-                outputPrefs().edit()
-                    .putString("frame", OutputFrame.entries[frame.selectedItemPosition].name)
-                    .putInt("video_mbps", videoRates[video.selectedItemPosition])
-                    .putInt("audio_kbps", audioRates[audio.selectedItemPosition])
-                    .putBoolean("include_audio", includeAudio.isChecked)
-                    .putBoolean("fill_frame", framing.selectedItemPosition == 1)
-                    .putString("overlay_title", title.text.toString().trim())
-                    .putString("overlay_credit", credit.text.toString().trim())
-                    .putBoolean("show_export_date", date.isChecked)
-                    .putString("file_name", fileName.text.toString().trim()
-                        .replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").trim('_', '-'))
-                    .apply()
-                customOutputSummary.text = customOutput().summary
+                saveCustomOutput(selected.copy(
+                    frame = OutputFrame.entries[frame.selectedItemPosition],
+                    videoMbps = videoRates[video.selectedItemPosition],
+                    audioKbps = audioRates[audio.selectedItemPosition],
+                    includeAudio = includeAudio.isChecked,
+                    fillFrame = framing.selectedItemPosition == 1,
+                    title = title.text.toString().trim(),
+                    credit = credit.text.toString().trim(),
+                    showExportDate = date.isChecked,
+                    fileName = fileName.text.toString().trim()
+                        .replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").trim('_', '-'),
+                ))
             }
+            .create()
+        DevelopUgandaDialogStyler.show(dialog)
+    }
+
+    private fun showExportBranding() {
+        val options = customOutput()
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        fun check(label: String, value: Boolean) = android.widget.CheckBox(this).apply {
+            text = label
+            isChecked = value
+            minimumHeight = dp(44)
+            setTextColor(DevelopUgandaFivemods8Theme.content)
+            form.addView(this)
+        }
+        val preview = android.widget.FrameLayout(this).apply { setBackgroundColor(Color.DKGRAY) }
+        val previewText = label("", 12f, Color.WHITE, true)
+        val previewMark = label("DU", 12f, Color.WHITE, true)
+        preview.addView(previewText)
+        preview.addView(previewMark)
+        form.addView(preview, LinearLayout.LayoutParams(-1, dp(102)))
+        val mark = check("Include built-in DU mark", options.showMark)
+        val left = check("Place DU mark on the left", options.markAtLeft)
+        val large = check("Use a larger DU mark", options.largeMark)
+        val top = check("Place title and details at the top", options.textAtTop)
+        val branded = check("Use bold gold text", options.brandedText)
+        val intro = check("Show title and details for first 5 seconds", options.introOnly)
+        fun updatePreview() {
+            previewText.text = listOf(options.title, options.credit, if (options.showExportDate) "Export date" else "")
+                .filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Sample title" }
+            previewText.setTextColor(if (branded.isChecked) getColor(R.color.du_custom_gold) else Color.WHITE)
+            previewText.layoutParams = android.widget.FrameLayout.LayoutParams(-2, -2,
+                Gravity.START or (if (top.isChecked) Gravity.TOP else Gravity.BOTTOM)).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) }
+            previewMark.visibility = if (mark.isChecked) View.VISIBLE else View.GONE
+            previewMark.textSize = if (large.isChecked) 18f else 12f
+            previewMark.layoutParams = android.widget.FrameLayout.LayoutParams(-2, -2,
+                (if (left.isChecked) Gravity.START else Gravity.END) or
+                    (if (top.isChecked) Gravity.BOTTOM else Gravity.TOP)).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) }
+        }
+        listOf(mark, left, large, top, branded, intro).forEach {
+            it.setOnCheckedChangeListener { _, _ -> updatePreview() }
+        }
+        updatePreview()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Branding layout preview")
+            .setView(android.widget.ScrollView(this).apply { addView(form) })
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save branding") { _, _ ->
+                saveCustomOutput(options.copy(showMark = mark.isChecked, markAtLeft = left.isChecked,
+                    largeMark = large.isChecked, textAtTop = top.isChecked, brandedText = branded.isChecked,
+                    introOnly = intro.isChecked))
+            }
+            .create()
+        DevelopUgandaDialogStyler.show(dialog)
+    }
+
+    private fun showExportPresets() {
+        val labels = listOf("WhatsApp Small", "YouTube Landscape", "Clean Full HD", "Load a saved preset", "Save current as preset")
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Export presets")
+            .setItems(labels.toTypedArray()) { _, index ->
+                when (index) {
+                    0 -> saveCustomOutput(CustomOutput(OutputFrame.PORTRAIT_HD, 4, 96, true, false, "", "", false, ""))
+                    1 -> saveCustomOutput(CustomOutput(OutputFrame.LANDSCAPE_FULL_HD, 12, 192, true, false, "", "", false, ""))
+                    2 -> saveCustomOutput(CustomOutput(customOutput().frame.let {
+                        if (it.width > it.height) OutputFrame.LANDSCAPE_FULL_HD
+                        else if (it.width == it.height) OutputFrame.SQUARE else OutputFrame.PORTRAIT_FULL_HD
+                    }, 16, 256, true, false, "", "", false, ""))
+                    3 -> showOutputPresetSlots(save = false)
+                    4 -> showOutputPresetSlots(save = true)
+                }
+            }
+            .setNegativeButton("Close", null)
+            .create()
+        DevelopUgandaDialogStyler.show(dialog)
+    }
+
+    private fun showOutputPresetSlots(save: Boolean) {
+        val prefs = outputPrefs()
+        val slots = (1..5).toList()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (save) "Save export preset" else "Load export preset")
+            .setItems(slots.map { prefs.getString("preset_name_$it", null) ?: "Slot $it · Empty" }.toTypedArray()) { _, index ->
+                val slot = slots[index]
+                if (save) {
+                    val name = android.widget.EditText(this).apply {
+                        hint = "Preset name"
+                        setSingleLine()
+                        filters = arrayOf(android.text.InputFilter.LengthFilter(36))
+                    }
+                    val naming = AlertDialog.Builder(this).setTitle("Name slot $slot").setView(name)
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Save") { _, _ ->
+                            val label = name.text.toString().trim()
+                            if (label.isBlank()) toast("Enter a preset name") else {
+                                val value = customOutput()
+                                val data = org.json.JSONObject()
+                                    .put("frame", value.frame.name).put("video", value.videoMbps).put("audio", value.audioKbps)
+                                    .put("sound", value.includeAudio).put("fill", value.fillFrame).put("title", value.title)
+                                    .put("credit", value.credit).put("date", value.showExportDate).put("filename", value.fileName)
+                                    .put("mark", value.showMark).put("top", value.textAtTop).put("left", value.markAtLeft)
+                                    .put("large", value.largeMark).put("gold", value.brandedText).put("intro", value.introOnly)
+                                prefs.edit().putString("preset_name_$slot", label).putString("preset_data_$slot", data.toString()).apply()
+                                toast("Saved $label")
+                            }
+                        }.create()
+                    DevelopUgandaDialogStyler.show(naming)
+                } else {
+                    val raw = prefs.getString("preset_data_$slot", null)
+                    if (raw == null) {
+                        toast("This preset slot is empty")
+                    } else {
+                        val options = runCatching {
+                            val data = org.json.JSONObject(raw)
+                            CustomOutput(OutputFrame.valueOf(data.getString("frame")),
+                                data.getInt("video").takeIf { it in videoRates } ?: 8,
+                                data.getInt("audio").takeIf { it in audioRates } ?: 128,
+                                data.optBoolean("sound", true), data.optBoolean("fill"), data.optString("title"),
+                                data.optString("credit"), data.optBoolean("date"), data.optString("filename"),
+                                data.optBoolean("mark"), data.optBoolean("top"), data.optBoolean("left"),
+                                data.optBoolean("large"), data.optBoolean("gold"), data.optBoolean("intro"))
+                        }.getOrNull()
+                        if (options != null) saveCustomOutput(options) else toast("Preset could not be read")
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
             .create()
         DevelopUgandaDialogStyler.show(dialog)
     }
@@ -1609,22 +1776,36 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 add("Exported ${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}")
             }
         }
-        val textOverlay = overlayLines.takeIf { it.isNotEmpty() }?.let { lines ->
-            val paint = android.graphics.Paint().apply { textSize = 26f }
-            val width = lines.maxOf { paint.measureText(it) }.coerceAtLeast(1f)
-            val fontSize = (26f * ((custom?.frame?.width ?: 1080) * 0.86f / width).coerceAtMost(1f)).toInt().coerceAtLeast(1)
-            val text = android.text.SpannableString(lines.joinToString("\n")).apply {
-                setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), 0, length, 0)
-                setSpan(android.text.style.BackgroundColorSpan(Color.BLACK), 0, length, 0)
-                setSpan(android.text.style.AbsoluteSizeSpan(fontSize), 0, length, 0)
+        val overlays = buildList<androidx.media3.effect.TextureOverlay> {
+            if (custom != null && overlayLines.isNotEmpty()) {
+                val paint = android.graphics.Paint().apply { textSize = 26f }
+                val width = overlayLines.maxOf { paint.measureText(it) }.coerceAtLeast(1f)
+                val fontSize = (26f * (custom.frame.width * 0.86f / width).coerceAtMost(1f)).toInt().coerceAtLeast(1)
+                val top = if (custom.textAtTop) 1f else -1f
+                val anchor = StaticOverlaySettings.Builder()
+                    .setBackgroundFrameAnchor(-0.90f, top * 0.83f)
+                    .setOverlayFrameAnchor(-1f, top)
+                    .build()
+                add(DevelopUgandaTimedBrandTextOverlay(
+                    overlayLines.joinToString("\n"), 0L,
+                    if (custom.introOnly) minOf(5_000L, endMs - startMs) else endMs - startMs,
+                    anchor, fontSize,
+                    textColor = if (custom.brandedText) getColor(R.color.du_custom_gold) else Color.WHITE,
+                    backgroundColor = Color.BLACK,
+                    fontFamily = if (custom.brandedText) "sans-serif-black" else "sans-serif",
+                ))
             }
-            OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(
-                text,
-                StaticOverlaySettings.Builder()
-                    .setBackgroundFrameAnchor(-0.90f, -0.83f)
-                    .setOverlayFrameAnchor(-1f, -1f)
-                    .build(),
-            )))
+            if (custom?.showMark == true) {
+                val side = if (custom.markAtLeft) -1f else 1f
+                val top = if (custom.textAtTop) -1f else 1f
+                val anchor = StaticOverlaySettings.Builder()
+                    .setBackgroundFrameAnchor(side * 0.90f, top * 0.83f)
+                    .setOverlayFrameAnchor(side, top)
+                    .build()
+                add(DevelopUgandaTimedBrandTextOverlay("DU", 0L, endMs - startMs, anchor,
+                    if (custom.largeMark) 48 else 28, textColor = Color.WHITE,
+                    backgroundColor = Color.BLACK, fontFamily = "sans-serif-black"))
+            }
         }
         val socialEffects =
             Effects(
@@ -1638,7 +1819,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     ))
                     // Force encoding even when the input dimensions and codec already match.
                     add(Brightness(0.0001f))
-                    if (textOverlay != null) add(textOverlay)
+                    if (overlays.isNotEmpty()) add(OverlayEffect(overlays))
                 },
             )
 
