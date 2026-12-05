@@ -300,7 +300,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return runCatching {
             val control = Camera2CameraControl.from(cam.cameraControl)
             val future = if (stop == null) {
-                val config = androidx.camera.core.impl.MutableOptionsBundle.from(control.captureRequestOptions)
+                val config = androidx.camera.core.impl.MutableOptionsBundle.from(control.getCaptureRequestOptions())
                 config.listOptions().filter { it.token == CaptureRequest.LENS_APERTURE }.forEach { config.removeOption(it) }
                 control.setCaptureRequestOptions(CaptureRequestOptions.Builder.from(config).build())
             } else {
