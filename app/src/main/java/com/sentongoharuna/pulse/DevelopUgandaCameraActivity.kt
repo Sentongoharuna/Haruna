@@ -247,6 +247,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     @Volatile private var f9ActiveMic: String? = null
     private var f9SilenceStartedAtMs = 0L
 
+    @Volatile private var irisReadAtMs = 0L
     @Volatile private var irisResultId: String? = null
     @Volatile private var irisResultValue: Float? = null
     private var irisOwner: androidx.camera.core.Camera? = null
@@ -267,7 +268,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val cam = camera ?: return false
         return runCatching {
             val id = Camera2CameraInfo.from(cam.cameraInfo).cameraId
-            val manager = getSystemService(android.hardware.camera2.CameraManager::class.java)
+            val manager = getSystemService(android.hardware.camera2.CameraManager::class.java) ?: return false
             CaptureRequest.LENS_APERTURE in manager.getCameraCharacteristics(id).availableCaptureRequestKeys.orEmpty()
         }.getOrDefault(false)
     }
@@ -283,7 +284,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun irisReading(): String {
         val cam = camera ?: return "Camera is starting."
         val id = runCatching { Camera2CameraInfo.from(cam.cameraInfo).cameraId }.getOrNull()
-        val measured = irisResultValue.takeIf { id != null && irisResultId == id }
+        val measured = irisResultValue.takeIf { id != null && irisResultId == id && android.os.SystemClock.elapsedRealtime() - irisReadAtMs < 2000L }
         val selected = irisTarget.takeIf { irisOwner === cam }
         val mode = selected?.let { "Requested f/$it" } ?: "Camera auto"
         val actual = measured?.let { "Lens reports f/$it" } ?: "Awaiting lens readback"
@@ -328,6 +329,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ) {
                 irisResultValue = result.get(android.hardware.camera2.CaptureResult.LENS_APERTURE)
                 irisResultId = session.device.id
+                irisReadAtMs = android.os.SystemClock.elapsedRealtime()
                 f9ActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
                 f9ActualShutterNs =

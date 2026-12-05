@@ -764,6 +764,16 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "Measured exposure/focus console is missing from MAIN Q"
         }
 
+        require(findViews(root, TextView::class.java).any { it.text.toString().contains("Tool 11 • Physical Iris") })
+        runOnMainSync {
+            val stops = activity.irisStops()
+            require(stops == stops.distinct().sorted() && stops.all { it > 0f && it.isFinite() })
+            val status = activity.irisSummary()
+            if (stops.size == 1) require(status.startsWith("FIXED"))
+            if (stops.size > 1 && !activity.irisWritable()) require(status == "READ ONLY")
+            val invalid = activity.selectIris(-9f)
+            require(invalid.contains("does not offer") || invalid.contains("starting"))
+        }
         val capability = activity.v287CameraCapabilitySummary()
         require(capability.contains("PHONE CAMERA")) { "Capability truth did not identify phone hardware" }
         require(capability.contains("PRE-RECORD UNAVAILABLE")) {
