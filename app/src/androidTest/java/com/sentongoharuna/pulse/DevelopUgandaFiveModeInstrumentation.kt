@@ -985,6 +985,15 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         waitForIdleSync()
+        runOnMainSync {
+            val root = activity.findViewById<ViewGroup>(android.R.id.content)
+            val actions = findTagged(root, "du_workflow_live_action").filterIsInstance<TextView>()
+            require(actions.map { it.text.toString() }.containsAll(
+                listOf("Open Live Camera", "Broadcast Setup", "Check Connection", "Review Recordings"),
+            ))
+            require(actions.all { it.isClickable && it.isFocusable })
+            require(actions.first { it.text.toString() == "Check Connection" }.performClick())
+        }
         val baseListeners = DevelopUgandaResponsiveDeviceLayout.activeWindowListenerCount(activity)
         val first = AtomicInteger(0)
         val second = AtomicInteger(0)

@@ -391,7 +391,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("develop.uganda • V289.50 INSTRUMENT", 13f, white, true).apply {
+                text("develop.uganda • V289.60 INSTRUMENT", 13f, white, true).apply {
                     tag = "du_page_title"
                     maxLines = 1
                     isSingleLine = true
@@ -470,7 +470,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(lastRefreshView)
             addView(
                 text(
-                    "V289.30 • HEAD ALIGN AF • CAPTURE SAFETY • PHONE / FOLD / WIDE",
+                    "LIVE WORKFLOW ACTIONS • PHONE / FOLD / WIDE",
                     8.7f,
                     muted,
                     false
@@ -478,6 +478,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             )
         }
         page.addView(hero)
+        page.addView(DevelopUgandaWorkflowLiveActions.panel(this, DevelopUgandaWorkflowLiveActions.Placement.HUB))
         page.addView(buildV28012ProWorkflowConsole())
 
         section(page, "1 • PREPARE • PROJECT / HEALTH / AUDIO / CAMERA")
@@ -1837,7 +1838,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val progress = DevelopUgandaV269StoryDeskStore.progress(this)
         val score = workflowConfidenceScore()
         val next = when {
-            score < 75 -> "1 • PREPARE • fix health warnings before recording"
+            score < 75 -> "1 • PREPARE • review camera readiness"
             clipCount == 0 -> "2 • SHOOT • record ${DevelopUgandaV269StoryDeskStore.activeShot(this)}"
             DevelopUgandaV269StoryDeskStore.lastRating(this) == "UNRATED" -> "3 • REVIEW • rate the latest take"
             progress < 100 -> "2 • SHOOT • next ${DevelopUgandaV269StoryDeskStore.activeShot(this)}"
@@ -1857,6 +1858,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         row2.addView(v267ActionButton("5 DELIVER", gold) { v267Open(DevelopUgandaV269SmartStoryDeskActivity::class.java) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = space(3); rightMargin = space(3) })
         row2.addView(v267ActionButton("VERIFY\nACTIONS", if (audit.ok) green else red) { DevelopUgandaV270Guidance.showAudit(this) }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = space(3) })
         shell.addView(row2, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = space(6) })
+        shell.addView(DevelopUgandaWorkflowLiveActions.panel(this, DevelopUgandaWorkflowLiveActions.Placement.GUIDED))
         return shell
     }
 

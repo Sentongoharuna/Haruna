@@ -551,7 +551,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "WORKFLOW + SYSTEM SETTINGS • V289.30",
+            "WORKFLOW + SYSTEM SETTINGS",
             "WORKFLOW • GUIDANCE • STORY • RECOVERY • ACCESSIBILITY"
         )
 
@@ -578,6 +578,8 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
             DevelopUgandaResponsiveDeviceLayout.diagnosticSummary(this),
             muted,
         )
+
+        page.addView(DevelopUgandaWorkflowLiveActions.panel(this, DevelopUgandaWorkflowLiveActions.Placement.SETTINGS))
 
         section(page, "FIRST PAGE CONTROL SURFACE")
         choices(page, "Motion Level", "OFF is instant. STANDARD rolls values, eases bars and crossfades status. FULL adds warning/record emphasis and press flourishes.", listOf("OFF", "STANDARD", "FULL"), {

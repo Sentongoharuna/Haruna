@@ -237,7 +237,18 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
     private lateinit var titleInput: EditText; private lateinit var locationInput: EditText; private lateinit var reporterInput: EditText; private lateinit var deadlineInput: EditText; private lateinit var noteInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); buildUi() }
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume()
+        val drafts = storyInputs().map { field ->
+            field.text.toString().takeIf { it != field.tag }
+        }
+        refresh()
+        storyInputs().zip(drafts).forEach { (field, draft) ->
+            if (draft != null) field.setText(draft)
+        }
+    }
+
+    private fun storyInputs() = listOf(titleInput, locationInput, reporterInput, deadlineInput, noteInput)
 
     private fun buildUi() {
         val scroll=ScrollView(this).apply{setBackgroundColor(ink);isFillViewport=true}
@@ -296,6 +307,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
             DevelopUgandaV270Guidance.safeOpen(this,DevelopUgandaAllProCameraActivity::class.java)
         }, fullButtonLp())
         host.addView(progress)
+        host.addView(DevelopUgandaWorkflowLiveActions.panel(this, DevelopUgandaWorkflowLiveActions.Placement.STORY))
 
         if (DevelopUgandaV269StoryDeskStore.shotListEnabled(this)) {
             section("SHOT CHECKLIST • SET NEXT / ✓ COMPLETE")
@@ -398,7 +410,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
     private fun section(title:String){host.addView(text(title,9f,gold,true).apply{tag="du_section_label";setPadding(dp(2),dp(14),0,dp(6))})}
     private fun panelBlock()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(11),dp(10),dp(11),dp(10));background=rounded(panel,line,18,1)}
     private fun text(value:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=value;textSize=size;setTextColor(color);if(bold)typeface=Typeface.DEFAULT_BOLD}
-    private fun input(hintText:String,value:String)=EditText(this).apply{hint=hintText;setHintTextColor(muted);setTextColor(white);textSize=9.5f;setText(value);setSingleLine(true);background=rounded(card,line,12,1);setPadding(dp(10),0,dp(10),0)}
+    private fun input(hintText:String,value:String)=EditText(this).apply{hint=hintText;setHintTextColor(muted);setTextColor(white);textSize=9.5f;setText(value);tag=value;setSingleLine(true);background=rounded(card,line,12,1);setPadding(dp(10),0,dp(10),0)}
     private fun action(label:String,accent:Int,fn:()->Unit)=Button(this).apply{text=label;textSize=8f;setTextColor(white);typeface=Typeface.DEFAULT_BOLD;isAllCaps=false;gravity=Gravity.CENTER;background=rounded(card,accent,12,1);setOnClickListener{view->performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);DevelopUgandaV28012SafeActions.run(view.context,"STORY DESK ACTION"){fn()}}}
     private fun rounded(fill:Int,stroke:Int,radius:Int,width:Int)=GradientDrawable().apply{setColor(fill);cornerRadius=dp(radius).toFloat();setStroke(dp(width).coerceAtLeast(1),stroke)}
     private fun fieldLp()=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(44)).apply{topMargin=dp(6)}

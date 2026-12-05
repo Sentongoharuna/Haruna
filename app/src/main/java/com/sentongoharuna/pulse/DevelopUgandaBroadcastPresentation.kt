@@ -51,7 +51,7 @@ object DevelopUgandaBroadcastPresentation {
             if (view is TextView) {
                 view.setShadowLayer(0f, 0f, 0f, DevelopUgandaFivemods8Theme.transparent)
                 applyTypography(view)
-                if ((view.isClickable || view is Button) && view !is EditText) clickables += view
+                if ((view.isClickable || view is Button) && view !is EditText && view.tag != "du_workflow_live_action") clickables += view
                 if (view.contentDescription.isNullOrBlank()) {
                     view.contentDescription = view.text?.toString()?.replace('\n', ' ')?.trim()
                 }

@@ -143,6 +143,10 @@ object DevelopUgandaSecureStreamConfig {
  * endpoint is supplied. The other four CameraX modes are not touched.
  */
 class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback {
+    companion object {
+        const val EXTRA_OPEN_BROADCAST_SETUP = "du_open_broadcast_setup"
+    }
+
     private data class Tier(val label: String, val width: Int, val height: Int, val bitrate: Int)
 
     private val tiers = listOf(
@@ -202,13 +206,17 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         configuration = DevelopUgandaSecureStreamConfig.load(this)
         refreshConfigurationState()
         val recovery = DevelopUgandaCrashSafeTake.recoverOnLaunch(this)
+        val openSetup = savedInstanceState == null && intent.getBooleanExtra(EXTRA_OPEN_BROADCAST_SETUP, false)
         if (recovery.isNotEmpty()) {
             val dialog = AlertDialog.Builder(this)
                 .setTitle("INTERRUPTED LIVE BACKUP")
                 .setMessage(recovery.joinToString("\n") { it.message } + "\n\nRAW FRAGMENTS PRESERVED")
                 .setPositiveButton("ACKNOWLEDGE", null)
                 .create()
+            if (openSetup) dialog.setOnDismissListener { if (!isFinishing && !isDestroyed) showSetup() }
             DevelopUgandaDialogStyler.show(dialog, DevelopUgandaCameraPage.LIVE)
+        } else if (openSetup) {
+            root.post { if (!isFinishing && !isDestroyed) showSetup() }
         }
     }
 
