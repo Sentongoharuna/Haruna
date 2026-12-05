@@ -33,6 +33,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.TextOverlay
 import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -86,9 +89,29 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         SQUARE("Square · 1080×1080", 1080, 1080),
     }
 
-    private data class CustomOutput(val frame: OutputFrame, val videoMbps: Int, val audioKbps: Int) {
+    private data class CustomOutput(
+        val frame: OutputFrame,
+        val videoMbps: Int,
+        val audioKbps: Int,
+        val includeAudio: Boolean,
+        val fillFrame: Boolean,
+        val title: String,
+        val credit: String,
+        val showExportDate: Boolean,
+        val fileName: String,
+    ) {
         val summary: String
-            get() = "${frame.label} • H.264/AAC • Video $videoMbps Mbps • Audio $audioKbps kbps"
+            get() {
+                val sound = if (includeAudio) "Audio $audioKbps kbps" else "No audio track"
+                val framing = if (fillFrame) "Fill frame" else "Fit whole picture"
+                val details = buildList {
+                    if (title.isNotBlank()) add("title")
+                    if (credit.isNotBlank()) add("credit")
+                    if (showExportDate) add("export date")
+                }.joinToString().ifBlank { "No added text" }
+                val name = fileName.ifBlank { "Automatic filename" }
+                return "${frame.label} • MP4 • $framing • Video $videoMbps Mbps • $sound\n$details • $name"
+            }
     }
 
     private val videoRates = listOf(4, 8, 12, 16)
@@ -103,6 +126,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             OutputFrame.entries.firstOrNull { it.name == frame } ?: OutputFrame.PORTRAIT_FULL_HD,
             prefs.getInt("video_mbps", 8).takeIf { it in videoRates } ?: 8,
             prefs.getInt("audio_kbps", 128).takeIf { it in audioRates } ?: 128,
+            includeAudio = prefs.getBoolean("include_audio", true),
+            fillFrame = prefs.getBoolean("fill_frame", false),
+            title = prefs.getString("overlay_title", "").orEmpty(),
+            credit = prefs.getString("overlay_credit", "").orEmpty(),
+            showExportDate = prefs.getBoolean("show_export_date", false),
+            fileName = prefs.getString("file_name", "").orEmpty(),
         )
     }
 
@@ -663,7 +692,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
         socialRow.addView(
             action(
-                "SHARE SOCIAL",
+                "SHARE EXPORT",
                 DevelopUgandaFivemods8Theme.accent
             ) {
                 shareSocialMaster()
@@ -1439,20 +1468,55 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 form.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
             }
         }
+        fun field(title: String, current: String): android.widget.EditText =
+            android.widget.EditText(this).apply {
+                hint = title
+                contentDescription = title
+                setSingleLine()
+                setTextColor(DevelopUgandaFivemods8Theme.content)
+                setHintTextColor(DevelopUgandaFivemods8Theme.contentDim)
+                filters = arrayOf(android.text.InputFilter.LengthFilter(48))
+                setText(current)
+                form.addView(this, LinearLayout.LayoutParams(-1, -2))
+            }
+        fun option(title: String, active: Boolean): android.widget.CheckBox =
+            android.widget.CheckBox(this).apply {
+                text = title
+                setTextColor(DevelopUgandaFivemods8Theme.content)
+                isChecked = active
+                minimumHeight = dp(48)
+                form.addView(this, LinearLayout.LayoutParams(-1, -2))
+            }
         val frame = picker("Frame size", OutputFrame.entries.map { it.label }, selected.frame.ordinal)
         val video = picker("Video bitrate target", videoRates.map { "$it Mbps" }, videoRates.indexOf(selected.videoMbps))
         val audio = picker("Audio bitrate target", audioRates.map { "$it kbps" }, audioRates.indexOf(selected.audioKbps))
-        form.addView(label("Exports an MP4 copy of the selected cut. The entire picture fits inside the frame.", 12f,
+        val framing = picker("Picture fit", listOf("Fit whole picture", "Fill frame (crop edges)"), if (selected.fillFrame) 1 else 0)
+        val includeAudio = option("Keep original audio", selected.includeAudio)
+        audio.isEnabled = includeAudio.isChecked
+        includeAudio.setOnCheckedChangeListener { _, checked -> audio.isEnabled = checked }
+        val title = field("On-screen title (optional)", selected.title)
+        val credit = field("On-screen credit (optional)", selected.credit)
+        val date = option("Show export date on video", selected.showExportDate)
+        val fileName = field("Filename prefix (optional)", selected.fileName)
+        form.addView(label("Leave title and credit blank to omit them. Export saves a separate MP4 in Gallery.", 12f,
             DevelopUgandaFivemods8Theme.contentDim, false).apply { setPadding(0, dp(12), 0, 0) })
+        val scroll = android.widget.ScrollView(this).apply { addView(form) }
         val dialog = AlertDialog.Builder(this)
             .setTitle("Custom video output")
-            .setView(form)
+            .setView(scroll)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save options") { _, _ ->
                 outputPrefs().edit()
                     .putString("frame", OutputFrame.entries[frame.selectedItemPosition].name)
                     .putInt("video_mbps", videoRates[video.selectedItemPosition])
                     .putInt("audio_kbps", audioRates[audio.selectedItemPosition])
+                    .putBoolean("include_audio", includeAudio.isChecked)
+                    .putBoolean("fill_frame", framing.selectedItemPosition == 1)
+                    .putString("overlay_title", title.text.toString().trim())
+                    .putString("overlay_credit", credit.text.toString().trim())
+                    .putBoolean("show_export_date", date.isChecked)
+                    .putString("file_name", fileName.text.toString().trim()
+                        .replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").trim('_', '-'))
                     .apply()
                 customOutputSummary.text = customOutput().summary
             }
@@ -1538,24 +1602,44 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 )
                 .build()
 
+        val overlayLines = if (custom == null) emptyList() else buildList {
+            custom.title.takeIf { it.isNotBlank() }?.let(::add)
+            custom.credit.takeIf { it.isNotBlank() }?.let(::add)
+            if (custom.showExportDate) {
+                add("Exported ${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}")
+            }
+        }
+        val textOverlay = overlayLines.takeIf { it.isNotEmpty() }?.let { lines ->
+            val paint = android.graphics.Paint().apply { textSize = 26f }
+            val width = lines.maxOf { paint.measureText(it) }.coerceAtLeast(1f)
+            val fontSize = (26f * ((custom?.frame?.width ?: 1080) * 0.86f / width).coerceAtMost(1f)).toInt().coerceAtLeast(1)
+            val text = android.text.SpannableString(lines.joinToString("\n")).apply {
+                setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), 0, length, 0)
+                setSpan(android.text.style.BackgroundColorSpan(Color.BLACK), 0, length, 0)
+                setSpan(android.text.style.AbsoluteSizeSpan(fontSize), 0, length, 0)
+            }
+            OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(
+                text,
+                StaticOverlaySettings.Builder()
+                    .setBackgroundFrameAnchor(-0.90f, -0.83f)
+                    .setOverlayFrameAnchor(-1f, -1f)
+                    .build(),
+            )))
+        }
         val socialEffects =
             Effects(
                 emptyList(),
-                listOf(
-                    Presentation.createForWidthAndHeight(
+                buildList {
+                    add(Presentation.createForWidthAndHeight(
                         custom?.frame?.width ?: 1080,
                         custom?.frame?.height ?: 1920,
-                        Presentation.LAYOUT_SCALE_TO_FIT
-                    ),
-
-                    // Media3 may transmux when input/output already match.
-                    // A tiny non-zero RGB effect is visually negligible but
-                    // requires decode -> process -> encode, so the requested
-                    // social bitrate and H.264 encoder settings are applied.
-                    Brightness(
-                        0.0001f
-                    )
-                )
+                        if (custom?.fillFrame == true) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                        else Presentation.LAYOUT_SCALE_TO_FIT
+                    ))
+                    // Force encoding even when the input dimensions and codec already match.
+                    add(Brightness(0.0001f))
+                    if (textOverlay != null) add(textOverlay)
+                },
             )
 
         val edited =
@@ -1563,17 +1647,17 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 clipped
             )
                 .apply { if (custom == null) setFrameRate(30) }
+                .setRemoveAudio(custom?.includeAudio == false)
                 .setEffects(
                     socialEffects
                 )
                 .build()
 
-        val sequence =
-            EditedMediaItemSequence.withAudioAndVideoFrom(
-                listOf(
-                    edited
-                )
-            )
+        val sequence = if (custom?.includeAudio == false) {
+            EditedMediaItemSequence.withVideoFrom(listOf(edited))
+        } else {
+            EditedMediaItemSequence.withAudioAndVideoFrom(listOf(edited))
+        }
 
         val compositionBuilder =
             Composition.Builder(
@@ -1657,7 +1741,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                     temp =
                                         temp,
                                     platform =
-                                        platform
+                                        platform,
+                                    fileName = custom?.fileName.orEmpty(),
                                 )
 
                             temp.delete()
@@ -1791,6 +1876,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 "Output is ${displayWidth}×${displayHeight}, expected ${expectedWidth}×${expectedHeight}"
             }
             if (custom != null) {
+                val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+                require(custom.includeAudio || !hasAudio) { "Export unexpectedly contains an audio track." }
                 val rate = if (totalBitrate > 0) {
                     String.format(Locale.US, "%.1f Mbps measured", totalBitrate / 1_000_000.0)
                 } else {
@@ -1843,7 +1930,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private fun publishSocialMaster(
         temp: File,
-        platform: String
+        platform: String,
+        fileName: String = "",
     ): Uri {
         if (
             !temp.exists() ||
@@ -1863,10 +1951,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 Date()
             )
 
-        val name =
-            "DEVELOP_UGANDA_V221_FIX1_${platform}_MASTER_" +
-                stamp +
-                ".mp4"
+        val prefix = fileName.ifBlank { "DEVELOP_UGANDA_V221_FIX1_${platform}_MASTER" }
+        val name = "${prefix}_$stamp.mp4"
 
         val values =
             ContentValues().apply {
