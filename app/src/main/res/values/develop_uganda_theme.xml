@@ -23,6 +23,8 @@
     <color name="du_mode_status">#9BB7C5</color>
     <color name="du_mode_interview">#E0C98F</color>
     <color name="du_outline">#456983</color>
+    <color name="du_signal_ready">#50D993</color>
+    <color name="du_signal_update">#62D8F5</color>
     <color name="du_record">#F15252</color>
     <color name="du_warning">#FF8A00</color>
     <color name="du_system_chrome">#02070B</color>

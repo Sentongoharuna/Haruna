@@ -452,6 +452,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (::liveDirectorOverlayView.isInitialized) liveDirectorOverlayView.dispose()
         broadcastCameraChrome?.onPause()
         uiHandler.removeCallbacksAndMessages(
             null
@@ -4924,6 +4925,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                             true
                         )
 
+                        DevelopUgandaCaptureFeedback.recordingStarted(recordButton)
                         liveSubTitle.text =
                             "LIVE STUDIO • ${profiles[profileIndex]} • RECORDING"
 
@@ -5034,6 +5036,11 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                             event.recordingStats.numBytesRecorded,
                             event.hasError(),
                             f12PreflightWarnings,
+                        )
+                        DevelopUgandaCaptureFeedback.recordingFinished(recordButton, f12SafetyResult.ok)
+                        recLamp.setTextColor(
+                            if (f12SafetyResult.ok) ContextCompat.getColor(this, R.color.du_signal_ready)
+                            else DevelopUgandaFivemods8Theme.warning,
                         )
                         f12PreflightWarnings = emptyList()
                         livePreflightOverrideWarnings = emptyList()

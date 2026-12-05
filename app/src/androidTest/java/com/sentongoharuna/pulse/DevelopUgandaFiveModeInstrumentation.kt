@@ -82,6 +82,14 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "foldHudPaneChoiceControlsGeometry" to ::foldHudPaneChoiceControlsGeometry,
             "ordinaryPagesShareOneInstrumentChrome" to ::ordinaryPagesShareOneInstrumentChrome,
             "instrumentDetailsStayCompactAndStateHonest" to ::instrumentDetailsStayCompactAndStateHonest,
+            "typedTrackerDetectsPeopleAndVehicle" to ::typedTrackerDetectsPeopleAndVehicle,
+            "cornerReplayIsPackaged" to ::cornerReplayIsPackaged,
+            "nightPreviewEffectsCompile" to ::nightPreviewEffectsCompile,
+            "motionEventsRespectPolarityAndReset" to ::motionEventsRespectPolarityAndReset,
+            "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
+            "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
+            "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
+            "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
@@ -726,6 +734,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "Measured exposure/focus console is missing from MAIN Q"
         }
 
+        awaitTagged(root, "du_camera_tools_grid", 4_000L)
+        for (number in 1..12) {
+            val id = number.toString().padStart(2, '0')
+            val tool = awaitTagged(root, "du_camera_tool_$id", 4_000L)
+            require(tool.isClickable && tool.contentDescription.toString().contains("Tool $id"))
+        }
+
         val capability = activity.v287CameraCapabilitySummary()
         require(capability.contains("PHONE CAMERA")) { "Capability truth did not identify phone hardware" }
         require(capability.contains("PRE-RECORD UNAVAILABLE")) {
@@ -1136,6 +1151,131 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
     }
 
+    private fun directorDisposalRejectsLateFramesSafely() {
+        runOnMainSync {
+            val overlay = DevelopUgandaDirectorOverlayView(app)
+            val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                overlay.dispose()
+                overlay.dispose()
+                overlay.submitFrame(bitmap, enablePeopleGuidance = true)
+                require(!bitmap.isRecycled)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    private fun subjectRecognitionRoutesSupportedTypes() {
+        val input = listOf("PERSON", "TRAIN", "DOG", "BIRD", "AIRPLANE", "CHAIR").map {
+            DevelopUgandaTypedDetector.Subject(it, android.graphics.Rect(0, 0, 20, 20))
+        }
+        val expected = mapOf(
+            "PERSON" to listOf("PERSON"), "ACTION" to listOf("PERSON"),
+            "VEHICLE" to listOf("TRAIN"), "ANIMAL" to listOf("DOG"),
+            "BIRD" to listOf("BIRD"), "AIRCRAFT" to listOf("AIRPLANE"),
+            "AUTO TYPE" to listOf("PERSON", "TRAIN", "DOG", "BIRD", "AIRPLANE"),
+            "OFF" to emptyList(),
+        )
+        expected.forEach { (mode, labels) ->
+            require(DevelopUgandaTypedDetector.subjectsFor(mode, input).map { it.label } == labels)
+        }
+        val lowerScore = input.first().copy(score = 0.40f)
+        require(DevelopUgandaTypedDetector.subjectsFor("PERSON", listOf(lowerScore)) == listOf(lowerScore))
+        require(DevelopUgandaTypedDetector.subjectsFor("PERSON", listOf(lowerScore), 0.55f).isEmpty())
+        for (saved in listOf("AUTO TYPE", "PERSON", "VEHICLE", "ANIMAL", "BIRD", "AIRCRAFT", "ACTION")) {
+            require(DevelopUgandaTypedDetector.restoreAtCameraLaunch(saved) == "OFF")
+        }
+        require(DevelopUgandaTypedDetector.restoreAtCameraLaunch("PRIMARY FACE") == "PRIMARY FACE")
+        require(DevelopUgandaTypedDetector.restoreAtCameraLaunch(null) == "OFF")
+    }
+
+    private fun headAlignFocusRejectsProfileAndTinyFaces() {
+        require(isHeadFocusPose(0.5f, 0.5f, 0.08f, 5f, -8f))
+        require(!isHeadFocusPose(0.5f, 0.5f, 0.08f, 35f, 0f))
+        require(!isHeadFocusPose(0.5f, 0.5f, 0.005f, 0f, 0f))
+        require(!isHeadFocusPose(0.5f, 0.5f, 0.08f, 0f, Float.NaN))
+    }
+
+    private fun actionPriorityRejectsSharedMotion() {
+        fun person(x: Int) = DevelopUgandaTypedDetector.Subject(
+            "PERSON", android.graphics.Rect(x, 60, x + 85, 220),
+        )
+        val before = listOf(person(10), person(145), person(285))
+        val pan = listOf(person(20), person(155), person(295))
+        require(DevelopUgandaTypedDetector.actionCandidate(before, pan, null, 420, 420) == null)
+        val mover = person(185)
+        val action = listOf(pan[0], mover, pan[2])
+        require(DevelopUgandaTypedDetector.actionCandidate(before, action, pan[0], 420, 420) == mover)
+        require(DevelopUgandaTypedDetector.actionCandidate(before, action, mover, 420, 420) == null)
+    }
+
+    private fun motionEventsRespectPolarityAndReset() {
+        val model = DevelopUgandaContrastEvents(3)
+        val events = ByteArray(3)
+        model.update(intArrayOf(40, 80, 25), 0.25f, events)
+        require(events.contentEquals(byteArrayOf(0, 0, 0)))
+        model.update(intArrayOf(65, 42, 27), 0.25f, events)
+        require(events.contentEquals(byteArrayOf(1, -1, 0)))
+        model.update(intArrayOf(65, 42, 38), 0.25f, events)
+        require(events.contentEquals(byteArrayOf(0, 0, 1)))
+        model.reset()
+        model.update(intArrayOf(220, 0, 50), 0.25f, events)
+        require(events.contentEquals(byteArrayOf(0, 0, 0)))
+    }
+
+    private fun nightPreviewEffectsCompile() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        runOnMainSync {
+            require(DevelopUgandaNightPreview.create("OFF") == null)
+            for (mode in listOf("SOFT", "STRONG", "MONO")) {
+                require(DevelopUgandaNightPreview.create(mode) != null) { "Missing $mode night preview effect" }
+            }
+        }
+    }
+
+    private fun cornerReplayIsPackaged() {
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            app.resources.openRawResourceFd(R.raw.around_corner_replay).use { media ->
+                retriever.setDataSource(media.fileDescriptor, media.startOffset, media.length)
+                val duration = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION,
+                )?.toLongOrNull()
+                require(duration != null && duration in 33_000L..35_000L) {
+                    "Around-the-corner replay did not contain the expected video"
+                }
+                val frame = checkNotNull(retriever.getFrameAtTime(1_000_000L))
+                frame.recycle()
+            }
+        } finally {
+            retriever.release()
+        }
+    }
+
+    private fun typedTrackerDetectsPeopleAndVehicle() {
+        val image = context.assets.open("tracker-bus.jpg").use {
+            checkNotNull(android.graphics.BitmapFactory.decodeStream(it))
+        }
+        val sampled = android.graphics.Bitmap.createScaledBitmap(
+            image, 420, (image.height.toFloat() * 420 / image.width).toInt(), false,
+        )
+        try {
+            DevelopUgandaTypedDetector(app).use { detector ->
+                val subjects = detector.detect(sampled)
+                val bus = subjects.firstOrNull { it.label == "BUS" }
+                    ?: error("Vehicle detector missed the bus fixture")
+                require(subjects.any { it.label == "PERSON" }) { "Person detector missed the fixture" }
+                val slightlyMoved = bus.copy(bounds = android.graphics.Rect(bus.bounds).apply { offset(5, 0) })
+                require(DevelopUgandaTypedDetector.follow(bus, listOf(slightlyMoved)) == slightlyMoved)
+                require(DevelopUgandaTypedDetector.follow(bus, listOf(slightlyMoved.copy(label = "PERSON"))) == null)
+            }
+        } finally {
+            sampled.recycle()
+            image.recycle()
+        }
+    }
+
     private fun instrumentDetailsStayCompactAndStateHonest() {
         val activity = startActivitySync(
             Intent(app, DevelopUgandaGeneralHubActivity::class.java)
@@ -1145,7 +1285,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         lateinit var unknown: TextView
         lateinit var telemetry: TextView
         lateinit var action: Button
-        lateinit var dialog: android.app.AlertDialog
+        var shownDialog: android.app.AlertDialog? = null
         try {
             runOnMainSync {
                 critical = TextView(activity).apply {
@@ -1171,12 +1311,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         primary = true,
                     )
                 }
-                dialog = android.app.AlertDialog.Builder(activity)
+                val dialog = android.app.AlertDialog.Builder(activity)
                     .setTitle("INSTRUMENT DETAIL")
                     .setMessage("Compact body text and one shared action language.")
                     .setNegativeButton("CANCEL", null)
                     .setPositiveButton("APPLY", null)
                     .create()
+                shownDialog = dialog
                 DevelopUgandaDialogStyler.show(dialog)
             }
             waitForIdleSync()
@@ -1196,6 +1337,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 "Compact outlined dialog action contract is missing"
             }
 
+            val dialog = checkNotNull(shownDialog)
             val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
             val title = dialog.findViewById<TextView>(titleId)
                 ?: throw AssertionError("Dialog title is missing")
@@ -1216,7 +1358,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
         } finally {
             runOnMainSync {
-                if (::dialog.isInitialized && dialog.isShowing) dialog.dismiss()
+                shownDialog?.dismiss()
                 activity.finish()
             }
             waitForIdleSync()
