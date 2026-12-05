@@ -1,5 +1,5 @@
 name: 00 - DU 289.40 CAMERA TOOL GUIDES APK
-# Builds ordinary committed source directly; no generated overlay or archive.
+# Builds and tests Develop Uganda from the committed Android project.
 
 on:
   workflow_dispatch:
