@@ -80,41 +80,54 @@ object DevelopUgandaV276RecordingSafety {
         return next
     }
 
-    fun reconcileInterruptedSession(context: Context): Boolean {
-        val recovered = DevelopUgandaCrashSafeTake.recoverOnLaunch(context)
-        val recoveredAudio = runCatching {
-            DevelopUgandaV272FieldSoundContinuity.recoverSafetyFragments(context)
-        }.getOrElse { failure ->
-            addEvent(context, "SAFETY AUDIO RECOVERY FAILED • ${failure.javaClass.simpleName}")
-            emptyList()
+    private val legacyJournals = listOf("develop_uganda_recording_recovery", "develop_uganda_live_recovery")
+    fun thermalAdvisoriesEnabled(context: Context): Boolean = bool(context, "thermal_advisories", false)
+
+    private val scanRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Called once per process, before any recorder starts. It only updates journal flags. */
+    fun markStaleProcessJournal(context: Context) {
+        val state = prefs(context)
+        val stale = state.getBoolean("capture_active", false) ||
+            state.getString("session_state", "IDLE") == "RECORDING"
+        val pendingLegacy = legacyJournals.any { key ->
+            val journal = context.duSharedPreferences(key, Context.MODE_PRIVATE)
+            journal.getBoolean("active", false) || journal.getBoolean("incomplete", false)
         }
-        recoveredAudio.forEach { addEvent(context, "SAFETY AUDIO RECOVERY • $it") }
-        val exactRecovery = buildList {
-            recovered.forEach { add(it.message) }
-            recoveredAudio.forEach { add(it) }
+        if (!stale && !pendingLegacy) return
+        state.edit()
+            .putBoolean("capture_active", false)
+            .putBoolean("needs_recovery_review", true)
+            .putString("session_state", "INTERRUPTED")
+            .putString("last_result", "INTERRUPTED • OPEN RECOVERY CENTER TO CHECK")
+            .apply()
+    }
+
+    fun scanInterruptedSessions(context: Context, onFinished: (String) -> Unit): Boolean {
+        val app = context.applicationContext
+        if (isCaptureActive(app) || !scanRunning.compareAndSet(false, true)) return false
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        kotlin.concurrent.thread(name = "du-manual-recovery", isDaemon = true) {
+            val detail = try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                val video = DevelopUgandaCrashSafeTake.recoverOnLaunch(app)
+                val audio = DevelopUgandaV272FieldSoundContinuity.recoverSafetyFragments(app)
+                val results = DevelopUgandaCrashSafeTake.recoveryResults(app)
+                val lines = (video.map { it.message } + audio + results.map { "${it.takeId} • ${it.message}" })
+                    .distinct().take(20)
+                val report = lines.joinToString("\n").ifBlank { "No interrupted media found." }
+                prefs(app).edit().putString("last_recovery_detail", report).apply()
+                report
+            } catch (error: Exception) {
+                val reason = "Recovery scan interrupted • ${error.javaClass.simpleName}"
+                runCatching { addEvent(app, reason) }
+                reason
+            } finally {
+                scanRunning.set(false)
+            }
+            main.post { onFinished(detail) }
         }
-        if (exactRecovery.isNotEmpty()) {
-            prefs(context).edit()
-                .putString("last_recovery_detail", exactRecovery.joinToString("\n"))
-                .putBoolean("needs_recovery_review", true)
-                .apply()
-        }
-        val p = prefs(context)
-        if (p.getString("session_state", "IDLE") == "RECORDING") {
-            p.edit()
-                .putString("session_state", "INTERRUPTED")
-                .putBoolean("needs_recovery_review", true)
-                .putString("last_result", "INTERRUPTED • NEEDS CHECK")
-                .apply()
-            val detail = recovered.joinToString(" • ") { it.message }
-            addEvent(
-                context,
-                "RECOVERY • previous session ended before CameraX finalize callback" +
-                    if (detail.isBlank()) " • no completed segment was found" else " • $detail"
-            )
-            return true
-        }
-        return recovered.isNotEmpty() || p.getBoolean("needs_recovery_review", false)
+        return true
     }
 
     fun recoveryDetail(context: Context): String? =
@@ -210,15 +223,8 @@ object DevelopUgandaV276RecordingSafety {
             else -> ready += "BATTERY $battery%"
         }
 
-        when {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> warnings += "THERMAL THROTTLE STATE UNKNOWN"
-            thermal < 0 -> warnings += "THERMAL STATE READ FAILED"
-            thermal >= PowerManager.THERMAL_STATUS_SEVERE ->
-                warnings += "THERMAL ${thermalLabel(thermal)} • COOL THE PHONE"
-            thermal >= PowerManager.THERMAL_STATUS_MODERATE ->
-                warnings += "THERMAL ${thermalLabel(thermal)} • CAUTION • RECORDING ALLOWED"
-            thermal == PowerManager.THERMAL_STATUS_LIGHT -> warnings += "THERMAL ${thermalLabel(thermal)}"
-            else -> ready += "THERMAL ${thermalLabel(thermal)}"
+        if (thermalAdvisoriesEnabled(context) && thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
+            warnings += "THERMAL ${thermalLabel(thermal)} • COOL THE PHONE"
         }
 
         when {
@@ -254,7 +260,7 @@ object DevelopUgandaV276RecordingSafety {
 
         if (free != null && free <= 2L) warnings += "STORAGE LOW ${free}GB"
         if (battery != null && battery <= 8) warnings += "BATTERY LOW $battery%"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
+        if (thermalAdvisoriesEnabled(context) && thermal >= PowerManager.THERMAL_STATUS_SEVERE) {
             warnings += "THERMAL ${thermalLabel(thermal)}"
         }
         if (warnings.isNotEmpty()) {
@@ -369,7 +375,7 @@ object DevelopUgandaV276RecordingSafety {
         val thermal = thermalLabel(thermalStatusMeasured(context))
         val minutes = estimatedRecordMinutes(context)
         val safe = when {
-            reconcileInterruptedSession(context) -> "RECOVERY CHECK"
+            needsRecoveryReview(context) -> "RECOVERY CHECK"
             prefs(context).getString("last_result", "")?.contains("SAFE", true) == true -> "REC SAFE"
             else -> "REC READY"
         }
@@ -386,7 +392,6 @@ object DevelopUgandaV276RecordingSafety {
     }
 
     fun recoverySummary(context: Context): String {
-        reconcileInterruptedSession(context)
         val p = prefs(context)
         val state = p.getString("session_state", "IDLE") ?: "IDLE"
         val clip = p.getString("active_clip", "NO CLIP") ?: "NO CLIP"
@@ -396,16 +401,19 @@ object DevelopUgandaV276RecordingSafety {
         return "$state • $clip\n$result\n$extra"
     }
 
-    fun needsRecoveryReview(context: Context): Boolean {
-        return reconcileInterruptedSession(context) ||
-            prefs(context).getBoolean("needs_recovery_review", false)
-    }
+    fun needsRecoveryReview(context: Context): Boolean =
+        prefs(context).getBoolean("needs_recovery_review", false)
 
     /** Background delivery and post-processing must yield while Recorder owns a take. */
     fun isCaptureActive(context: Context): Boolean =
         prefs(context).getBoolean("capture_active", false)
 
     fun markRecoveryReviewed(context: Context) {
+        if (isCaptureActive(context)) return
+        legacyJournals.forEach { key ->
+            context.duSharedPreferences(key, Context.MODE_PRIVATE).edit()
+                .putBoolean("active", false).putBoolean("incomplete", false).apply()
+        }
         prefs(context).edit()
             .putBoolean("needs_recovery_review", false)
             .putString("session_state", "REVIEWED")
@@ -528,15 +536,19 @@ object DevelopUgandaV276RecordingSafety {
         null
     }
 
-    fun thermalStatusMeasured(context: Context): Int = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-            pm.currentThermalStatus
-        } else {
-            -1
-        }
-    } catch (_: Exception) {
-        -1
+    private var thermalSampleAt = -1L
+    private var thermalSample = -1
+
+    @Synchronized
+    fun thermalStatusMeasured(context: Context): Int {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (thermalSampleAt >= 0L && now - thermalSampleAt < 10_000L) return thermalSample
+        thermalSampleAt = now
+        thermalSample = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching { (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus }
+                .getOrDefault(-1)
+        } else -1
+        return thermalSample
     }
 
     private fun measuredBatteryMinutes(context: Context): Int? {
@@ -557,15 +569,20 @@ object DevelopUgandaV276RecordingSafety {
         }
     }
 
-    private fun thermalHeadroomMeasured(context: Context): Float? = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-            pm.getThermalHeadroom(0).takeIf { it.isFinite() }
-        } else {
-            null
-        }
-    } catch (_: Exception) {
-        null
+    private var thermalHeadroomAt = -1L
+    private var thermalHeadroom: Float? = null
+
+    @Synchronized
+    private fun thermalHeadroomMeasured(context: Context): Float? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (thermalHeadroomAt >= 0L && now - thermalHeadroomAt < 30_000L) return thermalHeadroom
+        thermalHeadroomAt = now
+        thermalHeadroom = runCatching {
+            (context.getSystemService(Context.POWER_SERVICE) as PowerManager).getThermalHeadroom(0)
+                .takeIf { it.isFinite() }
+        }.getOrNull()
+        return thermalHeadroom
     }
 
     private fun thermalLabel(status: Int): String = when (status) {
@@ -597,7 +614,6 @@ object DevelopUgandaV276RecordingSafety {
 class DevelopUgandaV276RecoveryCenterActivity : DevelopUgandaV275SettingsBaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DevelopUgandaV276RecordingSafety.reconcileInterruptedSession(this)
         val (scroll, page) = basePage(
             "RECOVERY CENTER • V276",
             "Recording journal, finalized-file verification, take health and interrupted-session review. Original masters are never rewritten here."
@@ -611,7 +627,7 @@ class DevelopUgandaV276RecoveryCenterActivity : DevelopUgandaV275SettingsBaseAct
         action(
             page,
             "MINIMUM BATTERY • ${DevelopUgandaV276RecordingSafety.minimumBatteryPercent(this)}%",
-            "Recording is refused below this operator-set threshold. Tap to cycle 5, 10, 15, 20 and 30 percent.",
+            "Shows a low-battery advisory. Tap to cycle 5, 10, 15, 20 and 30 percent.",
             gold
         ) {
             DevelopUgandaV276RecordingSafety.cycleMinimumBatteryPercent(this)
@@ -629,6 +645,11 @@ class DevelopUgandaV276RecoveryCenterActivity : DevelopUgandaV275SettingsBaseAct
         toggle(page, "Recording Health Monitor", "Watches battery, storage and Android thermal state while REC is active.", { DevelopUgandaV276RecordingSafety.bool(this, "health_monitor", true) }) {
             DevelopUgandaV276RecordingSafety.toggle(this, "health_monitor", true)
         }
+        toggle(page, "Temperature Advisories", "Show app temperature warnings in health checks. Android and phone protections still apply.", {
+            DevelopUgandaV276RecordingSafety.thermalAdvisoriesEnabled(this)
+        }) {
+            DevelopUgandaV276RecordingSafety.toggle(this, "thermal_advisories", false)
+        }
         toggle(page, "Session Journal", "Writes project/scene/take/output state at REC START so an interrupted session is visible after relaunch.", { DevelopUgandaV276RecordingSafety.bool(this, "session_journal", true) }) {
             DevelopUgandaV276RecordingSafety.toggle(this, "session_journal", true)
         }
@@ -643,32 +664,24 @@ class DevelopUgandaV276RecoveryCenterActivity : DevelopUgandaV275SettingsBaseAct
         }
 
         section(page, "RECOVERY ACTIONS")
-        val recovered = DevelopUgandaCrashSafeTake.recoveryResults(this)
-        info(
-            page,
-            "CRASH-SAFE SEGMENTS",
-            if (recovered.isEmpty()) {
-                "No interrupted segmented take is awaiting review."
-            } else {
-                recovered.joinToString("\n") {
-                    val identity = DevelopUgandaFivemods12Identity.forModeText(it.takeId)
-                    "${identity?.badge ?: "MODE UNKNOWN"} • ${DevelopUgandaFivemods12Recovery.state(it).label} • RECOVERY 100% • ${it.message} • ORIGINALS PRESERVED"
+        val scanResult = DevelopUgandaResultStateView(this).apply {
+            val report = DevelopUgandaV276RecordingSafety.recoveryDetail(this@DevelopUgandaV276RecoveryCenterActivity)
+            if (report == null) setPending("READY TO SCAN", "Tap Scan Interrupted Takes to check for recovery copies.")
+            else setSuccess("LAST SCAN", report)
+        }
+        page.addView(scanResult)
+        action(page, "SCAN INTERRUPTED TAKES", "Run recovery on demand. Stop recording before scanning. Media is read or copied in the background.", gold) {
+            val started = DevelopUgandaV276RecordingSafety.scanInterruptedSessions(this) { result ->
+                if (!isFinishing && !isDestroyed) {
+                    if (result.startsWith("Recovery scan interrupted")) {
+                        scanResult.setFailure("SCAN COULD NOT FINISH", result)
+                    } else {
+                        scanResult.setSuccess("SCAN FINISHED", result)
+                    }
                 }
-            },
-            if (recovered.isEmpty()) green else gold
-        )
-        recovered.forEach { result ->
-            val state = DevelopUgandaFivemods12Recovery.state(result)
-            page.addView(DevelopUgandaResultStateView(this).apply {
-                when (state) {
-                    DevelopUgandaFivemods12RecoveryState.RECOVERED ->
-                        setSuccess("RECOVERED", "all finalized segments are playable; originals are preserved")
-                    DevelopUgandaFivemods12RecoveryState.PARTLY_RECOVERED ->
-                        setFailure("PARTLY RECOVERED", result.message.ifBlank { "some segments remain unfinished; originals are preserved" })
-                    DevelopUgandaFivemods12RecoveryState.COULD_NOT_RECOVER ->
-                        setFailure("COULD NOT RECOVER", result.message.ifBlank { "no playable finalized segment was found; originals are preserved" })
-                }
-            })
+            }
+            if (started) scanResult.setPending("SCANNING", "Checking interrupted takes in the background.")
+            else Toast.makeText(this, "Stop recording or wait for the current scan", Toast.LENGTH_SHORT).show()
         }
         if (DevelopUgandaV276RecordingSafety.needsRecoveryReview(this)) {
             action(page, "MARK RECOVERY REVIEWED", "Acknowledges the interrupted/needs-check state. It does not delete, rename or modify any media.", gold) {
@@ -690,13 +703,6 @@ class DevelopUgandaV276RecoveryCenterActivity : DevelopUgandaV275SettingsBaseAct
             recreate()
         }
 
-        section(page, "VERIFICATION")
-        info(
-            page,
-            "V276 STATUS",
-            "WORKING • 15-second independently finalised CLEAN segments + durable manifest\nWORKING • launch recovery reports exact playable duration and preserves raw fragments\nWORKING • measured-bitrate storage pre-flight + configurable battery threshold + thermal block\nWORKING • live battery/storage/thermal warnings\nWORKING • STOP → SAVING… → CameraX Finalize → URI/file/duration verification\nWORKING • control lock keeps STOP available\nPRESERVED • V271–V275 systems and original masters\nBOUND • an abrupt crash can lose only the current unfinalised segment; completed segments remain playable",
-            green
-        )
         setContentView(scroll)
     }
 }

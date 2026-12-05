@@ -740,6 +740,9 @@ object DevelopUgandaV272FieldSoundContinuity {
             .orEmpty()
             .filter { it.length() > 44L }
             .mapNotNull { raw ->
+                if (DevelopUgandaV276RecordingSafety.isCaptureActive(context) || safetyAudioState().active) {
+                    return@mapNotNull null
+                }
                 val recovered = File(raw.parentFile, raw.name.removeSuffix(".part") + ".recovered.wav")
                 if (recovered.exists()) return@mapNotNull null
                 runCatching {

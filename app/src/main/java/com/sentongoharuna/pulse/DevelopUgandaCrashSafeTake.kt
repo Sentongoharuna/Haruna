@@ -30,6 +30,7 @@ class DevelopUgandaCrashSafeTake(
         const val SEGMENT_DURATION_MS = 15_000L
         private const val DIRECTORY = "recording-recovery"
         private const val FORMAT_VERSION = 1
+        private val processOwner = java.util.UUID.randomUUID().toString()
 
         data class RecoveryResult(
             val takeId: String,
@@ -70,7 +71,8 @@ class DevelopUgandaCrashSafeTake(
                 .mapNotNull { file ->
                     val root = runCatching { JSONObject(file.readText(Charsets.UTF_8)) }.getOrNull()
                         ?: return@mapNotNull null
-                    if (root.optString("state") != "ACTIVE") return@mapNotNull null
+                    if (root.optString("state") != "ACTIVE" || root.optString("processOwner") == processOwner ||
+                        DevelopUgandaV276RecordingSafety.isCaptureActive(context)) return@mapNotNull null
                     val segments = root.optJSONArray("segments") ?: JSONArray()
                     var playable = 0
                     var duration = 0L
@@ -111,7 +113,11 @@ class DevelopUgandaCrashSafeTake(
                     root.put("unfinishedSegments", unfinished)
                     root.put("rawFragmentsPreserved", rawPreserved)
                     root.put("repairedCopies", repairedCopies)
-                    atomicWrite(file, root.toString(2))
+                    val saved = runCatching { atomicWrite(file, root.toString(2)) }
+                    if (saved.isFailure) {
+                        DevelopUgandaV276RecordingSafety.addEvent(context, "RECOVERY • manifest write failed")
+                        return@mapNotNull null
+                    }
                     val takeId = root.optString("takeId", file.nameWithoutExtension)
                     val message = buildString {
                         append("$takeId • salvaged $playable playable segment")
@@ -201,10 +207,15 @@ class DevelopUgandaCrashSafeTake(
 
         private fun atomicWrite(target: File, text: String) {
             target.parentFile?.mkdirs()
-            val pending = File(target.parentFile, "${target.name}.pending")
-            pending.writeText(text, Charsets.UTF_8)
-            if (target.exists() && !target.delete()) error("Could not replace take manifest")
-            if (!pending.renameTo(target)) error("Could not commit take manifest")
+            val atomic = android.util.AtomicFile(target)
+            val output = atomic.startWrite()
+            try {
+                output.write(text.toByteArray(Charsets.UTF_8))
+                atomic.finishWrite(output)
+            } catch (error: Exception) {
+                atomic.failWrite(output)
+                throw error
+            }
         }
 
         private fun formatDuration(ms: Long): String {
@@ -319,6 +330,7 @@ class DevelopUgandaCrashSafeTake(
             put("mode", mode.name)
             put("state", "ACTIVE")
             put("createdUtc", Instant.now().toString())
+            put("processOwner", processOwner)
             put("segments", JSONArray())
             put("preflightWarningsProceeded", JSONArray(preflightWarnings))
             put("preflightOverridePolicy", "WARNING_OR_UNKNOWN_PROCEEDS; MEASURED_CRITICAL_FAILURE_BLOCKS")

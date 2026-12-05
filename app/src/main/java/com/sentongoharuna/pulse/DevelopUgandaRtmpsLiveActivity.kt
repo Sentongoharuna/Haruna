@@ -201,15 +201,6 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         buildUi()
         configuration = DevelopUgandaSecureStreamConfig.load(this)
         refreshConfigurationState()
-        val recovery = DevelopUgandaCrashSafeTake.recoverOnLaunch(this)
-        if (recovery.isNotEmpty()) {
-            val dialog = AlertDialog.Builder(this)
-                .setTitle("INTERRUPTED LIVE BACKUP")
-                .setMessage(recovery.joinToString("\n") { it.message } + "\n\nRAW FRAGMENTS PRESERVED")
-                .setPositiveButton("ACKNOWLEDGE", null)
-                .create()
-            DevelopUgandaDialogStyler.show(dialog, DevelopUgandaCameraPage.LIVE)
-        }
     }
 
     private fun buildUi() {

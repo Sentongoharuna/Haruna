@@ -427,7 +427,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var v255AudioHeadroomOn = true
     private var v255AudioHeadroomTargetState = -12
     private var v255PerformanceMonitorOn = true
-    private var v255ThermalPolicyState = "AUTO SAFE"
+    private var v255ThermalPolicyState = "WARN"
     private var v255FocusPullOn = false
     private var v255FocusAState = 20
     private var v255FocusBState = 75
@@ -757,7 +757,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     when {
                         free != null && free <= 2L -> "STORAGE LOW • ${free}GB"
                         battery != null && battery <= 5 -> "BATTERY LOW • ${battery}%"
-                        thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> "THERMAL ${thermalStateLabel()}"
+                        DevelopUgandaV276RecordingSafety.thermalAdvisoriesEnabled(this@DevelopUgandaCameraActivity) && thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> "THERMAL ${thermalStateLabel()}"
                         v276Warnings.isNotEmpty() -> v276Warnings.first()
                         else -> ""
                     }
@@ -1377,7 +1377,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         v262EnsureRemoteServerState()
         v257UpdateHomeMotionLoop()
-        showRecordingRecoveryNoticeIfNeeded()
         startAutoViewDescription()
         startShotAssistLoop()
         requestPermissionsAndStart()
@@ -7287,7 +7286,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
         if (
-            isThermalSevereOrWorse()
+            DevelopUgandaV276RecordingSafety.thermalAdvisoriesEnabled(this) && isThermalSevereOrWorse()
         ) {
             warnings.add(
                 "THERMAL RISK"
@@ -7484,26 +7483,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 else -> PowerManager.THERMAL_STATUS_SEVERE
             }
 
-        if (
-            Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q &&
-            thermalStatus >=
-                PowerManager.THERMAL_STATUS_CRITICAL
-        ) {
-            critical.add(
-                "THERMAL ${thermalStateLabel()}"
-            )
-        } else if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            thermalStatus >= v260ThermalWarnAt
-        ) {
-            warnings.add(
-                "THERMAL ${thermalStateLabel()} • ${v260ThermalStrategyState}"
-            )
-        } else {
-            ready.add(
-                "THERMAL ${thermalStateLabel()} • ${v260ThermalStrategyState}"
-            )
+        if (DevelopUgandaV276RecordingSafety.thermalAdvisoriesEnabled(this) && thermalStatus >= v260ThermalWarnAt) {
+            warnings.add("THERMAL ${thermalStateLabel()} • ADVISORY")
         }
 
         val micReady =
@@ -7795,147 +7776,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
             )
             .apply()
-    }
-
-    private fun showRecordingRecoveryNoticeIfNeeded() {
-        val recoveredSegments = runCatching {
-            DevelopUgandaCrashSafeTake.recoverOnLaunch(this)
-        }.getOrElse { failure ->
-            DevelopUgandaV276RecordingSafety.addEvent(
-                this,
-                "SEGMENT RECOVERY READ FAILED • ${failure.javaClass.simpleName}",
-            )
-            emptyList()
-        }
-        val recoveredAudio = runCatching {
-            DevelopUgandaV272FieldSoundContinuity.recoverSafetyFragments(this)
-        }.getOrElse { failure ->
-            listOf("SAFETY AUDIO RECOVERY FAILED • ${failure.javaClass.simpleName}")
-        }
-        if (!v254RecoveryJournalEnabled() && recoveredSegments.isEmpty() && recoveredAudio.isEmpty()) return
-        val prefs =
-            recordingJournalPrefs()
-
-        val active =
-            prefs.getBoolean(
-                "active",
-                false
-            )
-
-        val incomplete =
-            prefs.getBoolean(
-                "incomplete",
-                false
-            )
-
-        if (
-            !active &&
-            !incomplete &&
-            recoveredSegments.isEmpty() &&
-            recoveredAudio.isEmpty()
-        ) {
-            return
-        }
-
-        val name =
-            prefs.getString(
-                "base_name",
-                "--"
-            ) ?: "--"
-
-        val cameraName =
-            prefs.getString(
-                "camera",
-                "--"
-            ) ?: "--"
-
-        val started =
-            prefs.getString(
-                "started_utc",
-                "--"
-            ) ?: "--"
-
-        val itemFound =
-            name != "--" &&
-            try {
-                contentResolver.query(
-                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    arrayOf(
-                        MediaStore.Video.Media._ID
-                    ),
-                    "${MediaStore.Video.Media.DISPLAY_NAME} LIKE ?",
-                    arrayOf(
-                        "$name%"
-                    ),
-                    "${MediaStore.Video.Media.DATE_ADDED} DESC"
-                )?.use {
-                    it.moveToFirst()
-                } ?: false
-            } catch (_: Exception) {
-                false
-            }
-
-        AlertDialog.Builder(
-            this
-        )
-            .setTitle(
-                "RECOVERED / INCOMPLETE CLIP"
-            )
-            .setMessage(
-                buildString {
-                    append(
-                        "The previous recording session did not reach a clean completion record.\n\n"
-                    )
-                    append(
-                        "CAMERA • $cameraName\n"
-                    )
-                    append(
-                        "START • $started\n"
-                    )
-                    append(
-                        "FILE • $name.mp4\n\n"
-                    )
-                    append(
-                        if (
-                            itemFound
-                        ) {
-                            "A Gallery item with this name exists. Inspect/play it before relying on it. develop.uganda does not claim a damaged MP4 was repaired."
-                        } else {
-                            "No matching Gallery item was confirmed. The recovery journal preserves the recording identity so the loss is not silent."
-                        }
-                    )
-                    if (recoveredSegments.isNotEmpty()) {
-                        append("\n\nSEGMENT RECOVERY\n")
-                        recoveredSegments.forEach { result ->
-                            append("• ").append(result.message).append('\n')
-                        }
-                        append("Raw fragments are preserved. Recovery only creates separate copies.")
-                    }
-                    if (recoveredAudio.isNotEmpty()) {
-                        append("\n\nSAFETY AUDIO RECOVERY\n")
-                        recoveredAudio.forEach { result -> append("• ").append(result).append('\n') }
-                    }
-                }
-            )
-            .setNegativeButton(
-                "KEEP NOTICE",
-                null
-            )
-            .setPositiveButton(
-                "ACKNOWLEDGE"
-            ) { _, _ ->
-                prefs.edit()
-                    .putBoolean(
-                        "active",
-                        false
-                    )
-                    .putBoolean(
-                        "incomplete",
-                        false
-                    )
-                    .apply()
-            }
-            .show()
     }
 
     private fun loadV251ProAssistPreferences() {
@@ -17336,7 +17176,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         v255AudioHeadroomOn = p.getBoolean("audio_headroom", true)
         v255AudioHeadroomTargetState = p.getInt("audio_headroom_target", -12).coerceIn(-15, -6)
         v255PerformanceMonitorOn = p.getBoolean("performance_monitor", true)
-        v255ThermalPolicyState = p.getString("thermal_policy", "AUTO SAFE") ?: "AUTO SAFE"
+        v255ThermalPolicyState = p.getString("thermal_policy", "WARN") ?: "WARN"
         v255FocusPullOn = p.getBoolean("focus_pull", false)
         v255FocusAState = p.getInt("focus_a", 20).coerceIn(0, 100)
         v255FocusBState = p.getInt("focus_b", 75).coerceIn(0, 100)
@@ -19128,9 +18968,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     "FORMAT ▾\n${qualityDeckLabel()}"
             }
 
-            toast(
-                "THERMAL ${thermalStateLabel()} • switched to SOCIAL FHD"
-            )
         }
     }
 

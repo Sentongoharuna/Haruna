@@ -204,11 +204,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         initialHomeVisibility = DevelopUgandaWorkspaceOptions.snapshot(this, DevelopUgandaWorkspaceOptions.Area.HOME)
         runCatching { DevelopUgandaV28019FieldReliability.beginSession(this) }
             .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V28019 SESSION START", it) }
-        val recoveryNeedsReview = runCatching {
-            DevelopUgandaV276RecordingSafety.reconcileInterruptedSession(this)
-        }.onFailure {
-            DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V276 STARTUP RECONCILE", it)
-        }.getOrDefault(false)
         try {
             setContentView(present(buildHome()))
         } catch (t: Throwable) {
@@ -241,22 +236,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             runCatching { DevelopUgandaV270Guidance.maybeShowFirstUse(this) }
                 .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "FIRST USE GUIDE", it) }
         }, 450L)
-        if (recoveryNeedsReview) {
-            handler.post {
-                if (isFinishing || isDestroyed) return@post
-                val detail = DevelopUgandaV276RecordingSafety.recoveryDetail(this)
-                    ?: "INTERRUPTED TAKE • RECOVERY DETAIL UNKNOWN • OPEN RECOVERY CENTER"
-                val recoveryDialog = AlertDialog.Builder(this)
-                    .setTitle("RECOVERY CHECK")
-                    .setMessage("$detail\n\nRAW FRAGMENTS ARE PRESERVED. NOTHING WAS OVERWRITTEN OR DELETED.")
-                    .setNegativeButton("KEEP NOTICE", null)
-                    .setPositiveButton("OPEN RECOVERY CENTER") { _, _ ->
-                        startActivity(Intent(this, DevelopUgandaV276RecoveryCenterActivity::class.java))
-                    }
-                    .create()
-                DevelopUgandaDialogStyler.show(recoveryDialog)
-            }
-        }
     }
 
     private fun present(view: View): View {
@@ -3008,11 +2987,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return -1
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
-                val pm = getSystemService(POWER_SERVICE) as PowerManager
                 score -= when {
-                    pm.currentThermalStatus >= PowerManager.THERMAL_STATUS_CRITICAL -> 42
-                    pm.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> 28
-                    pm.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE -> 10
+                    DevelopUgandaV276RecordingSafety.thermalStatusMeasured(this) >= PowerManager.THERMAL_STATUS_CRITICAL -> 42
+                    DevelopUgandaV276RecordingSafety.thermalStatusMeasured(this) >= PowerManager.THERMAL_STATUS_SEVERE -> 28
+                    DevelopUgandaV276RecordingSafety.thermalStatusMeasured(this) >= PowerManager.THERMAL_STATUS_MODERATE -> 10
                     else -> 0
                 }
             } catch (error: Exception) {
@@ -3053,8 +3031,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private fun thermalStatusLabel(): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "THERMAL • UNKNOWN • API UNSUPPORTED"
         return try {
-            val pm = getSystemService(POWER_SERVICE) as PowerManager
-            val state = when (pm.currentThermalStatus) {
+            val state = when (DevelopUgandaV276RecordingSafety.thermalStatusMeasured(this)) {
                 PowerManager.THERMAL_STATUS_NONE -> "COOL"
                 PowerManager.THERMAL_STATUS_LIGHT -> "LIGHT"
                 PowerManager.THERMAL_STATUS_MODERATE -> "MODERATE"

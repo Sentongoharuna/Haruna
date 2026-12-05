@@ -269,6 +269,25 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     private fun healthWarningsAllowRecording() {
+        val journal = app.getSharedPreferences(DevelopUgandaV276RecordingSafety.PREFS, Context.MODE_PRIVATE)
+        journal.edit().putBoolean("capture_active", true).putString("session_state", "RECORDING")
+            .remove("needs_recovery_review").apply()
+        try {
+            require(!DevelopUgandaV276RecordingSafety.needsRecoveryReview(app))
+            DevelopUgandaV276RecordingSafety.healthStrip(app)
+            DevelopUgandaV276RecordingSafety.recoverySummary(app)
+            require(journal.getString("session_state", null) == "RECORDING")
+            require(!DevelopUgandaV276RecordingSafety.scanInterruptedSessions(app) {
+                error("Recovery started while capture was active")
+            })
+            DevelopUgandaV276RecordingSafety.markStaleProcessJournal(app)
+            require(!DevelopUgandaV276RecordingSafety.isCaptureActive(app))
+            require(DevelopUgandaV276RecordingSafety.needsRecoveryReview(app))
+        } finally {
+            journal.edit().remove("capture_active").remove("session_state")
+                .remove("needs_recovery_review").remove("last_result").apply()
+        }
+
         val items = honestReadyItems().map {
             if (it.id in setOf("temperature", "battery", "gps", "network")) {
                 it.copy(state = DevelopUgandaFivemods12Availability.UNAVAILABLE)

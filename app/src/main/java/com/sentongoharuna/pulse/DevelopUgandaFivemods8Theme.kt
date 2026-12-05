@@ -170,6 +170,7 @@ class DevelopUgandaFivemods8Application : Application() {
         // is idempotent and repairs legacy String ON/OFF values in place.
         runOptionalStartupStep("RUNTIME DIAGNOSTICS") { DevelopUgandaV28012RuntimeGuard.install(this) }
         runOptionalStartupStep("PREFERENCE MIGRATION") { DevelopUgandaPreferenceMigration.run(this) }
+        runOptionalStartupStep("RECORDING JOURNAL") { DevelopUgandaV276RecordingSafety.markStaleProcessJournal(this) }
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) {
                 runOptionalStartupStep("WINDOW INSETS") {

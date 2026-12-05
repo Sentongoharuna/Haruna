@@ -216,6 +216,9 @@ object DevelopUgandaFivemods12Preflight {
     }
 
     private fun temperature(context: Context): DevelopUgandaFivemods12PreflightItem {
+        if (!DevelopUgandaV276RecordingSafety.thermalAdvisoriesEnabled(context)) {
+            return item("temperature", "TEMPERATURE", DevelopUgandaFivemods12Availability.UNKNOWN, "App temperature advisories are off.", DevelopUgandaFivemods12Fix.NONE)
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return item("temperature", "TEMPERATURE", DevelopUgandaFivemods12Availability.UNKNOWN, "Android thermal status is not exposed on this OS version.", DevelopUgandaFivemods12Fix.NONE)
         }
@@ -309,7 +312,7 @@ object DevelopUgandaFivemods12RecordingProtection {
         if (free != null && free < 256L * 1024L * 1024L) warnings += "STORAGE LOW"
         if (minutes != null && minutes <= 5) warnings += "STORAGE ABOUT $minutes MIN"
         if (battery != null && battery <= 15) warnings += "BATTERY $battery%"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && thermal >= PowerManager.THERMAL_STATUS_MODERATE) {
+        if (DevelopUgandaV276RecordingSafety.thermalAdvisoriesEnabled(context) && thermal >= PowerManager.THERMAL_STATUS_MODERATE) {
             warnings += "THERMAL ${DevelopUgandaFivemods12Preflight.thermalLabel(thermal)}"
         }
         return DevelopUgandaFivemods12ProtectionState(

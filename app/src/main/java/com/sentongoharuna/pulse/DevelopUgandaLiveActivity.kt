@@ -424,7 +424,6 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
             root.post { showLiveDetailedSettings() }
         }
-        showLiveRecoveryNoticeIfNeeded()
         startLiveAutoViewDescription()
         requestNeededPermissions()
 
@@ -2145,7 +2144,6 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     private fun bindCamera() {
-        applyLiveThermalSafeProfileIfNeeded()
 
         val future =
             ProcessCameraProvider.getInstance(
@@ -4188,24 +4186,10 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 )
         }
 
-        if (
-            Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q &&
-            liveThermalStatus >=
-                PowerManager.THERMAL_STATUS_SEVERE
+        if (DevelopUgandaV276RecordingSafety.thermalAdvisoriesEnabled(this) &&
+            liveThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
         ) {
-            critical.add(
-                "THERMAL MEASURED ${liveThermalStateLabel()} • SEVERE START-BLOCK THRESHOLD CROSSED"
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            liveThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) {
-            warnings.add(
-                "THERMAL ${liveThermalStateLabel()} • CAUTION • RECORDING ALLOWED"
-            )
-        } else {
-            ready.add(
-                "THERMAL ${liveThermalStateLabel()}"
-            )
+            ready.add("THERMAL ${liveThermalStateLabel()} • ADVISORY")
         }
 
         val micReady =
@@ -4396,61 +4380,6 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 hadError
             )
             .apply()
-    }
-
-    private fun showLiveRecoveryNoticeIfNeeded() {
-        val prefs =
-            liveRecoveryPrefs()
-
-        if (
-            !prefs.getBoolean(
-                "active",
-                false
-            ) &&
-            !prefs.getBoolean(
-                "incomplete",
-                false
-            )
-        ) {
-            return
-        }
-
-        val recoveryDialog = AlertDialog.Builder(
-            this
-        )
-            .setTitle(
-                "RECOVERED / INCOMPLETE LIVE CLIP"
-            )
-            .setMessage(
-                "The previous LIVE recording did not reach a clean completion record.\n\nFILE • " +
-                    (
-                        prefs.getString(
-                            "name",
-                            "--"
-                        ) ?: "--"
-                        ) +
-                    ".mp4\n\nInspect the Gallery file if present. This journal identifies an interrupted session; it does not claim a damaged video was repaired."
-            )
-            .setNegativeButton(
-                "KEEP NOTICE",
-                null
-            )
-            .setPositiveButton(
-                "ACKNOWLEDGE"
-            ) { _, _ ->
-                prefs.edit()
-                    .putBoolean(
-                        "active",
-                        false
-                    )
-                    .putBoolean(
-                        "incomplete",
-                        false
-                    )
-                    .apply()
-            }
-            .create()
-        DevelopUgandaDialogStyler.show(recoveryDialog, DevelopUgandaCameraPage.LIVE)
     }
 
     private fun beginLiveRecordSequence() {
@@ -5337,66 +5266,6 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
             else ->
                 "UNKNOWN"
-        }
-    }
-
-    private fun applyLiveThermalSafeProfileIfNeeded() {
-        if (
-            Build.VERSION.SDK_INT <
-                Build.VERSION_CODES.Q ||
-            liveThermalStatus <
-                PowerManager.THERMAL_STATUS_SEVERE ||
-            recording !=
-                null
-        ) {
-            return
-        }
-
-        val current =
-            liveQualityProfiles[
-                liveQualityIndex
-            ]
-
-        val highDemand =
-            current in
-                setOf(
-                    "UHD 30",
-                    "UHD 60",
-                    "HDR UHD",
-                    "SOCIAL HDR",
-                    "ACTION 60"
-                )
-
-        if (!highDemand) {
-            return
-        }
-
-        val safeIndex =
-            liveQualityProfiles.indexOf(
-                "SOCIAL 30"
-            )
-
-        if (
-            safeIndex >=
-                0 &&
-            safeIndex !=
-                liveQualityIndex
-        ) {
-            liveQualityIndex =
-                safeIndex
-
-            syncLiveQualityState()
-
-            if (
-                ::qualityButton.isInitialized
-            ) {
-                qualityButton.text =
-                    "QUALITY ▾\n${liveQualityProfiles[liveQualityIndex]}"
-            }
-
-            toast(
-                "THERMAL ${liveThermalStateLabel()} • LIVE switched to SOCIAL 30"
-            )
         }
     }
 

@@ -120,8 +120,7 @@ object DevelopUgandaV28012ProWorkflowConsole {
     private fun thermal(context: Context): Pair<String, Int> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "UNKNOWN" to -1
         return try {
-            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-            val status = pm.currentThermalStatus
+            val status = DevelopUgandaV276RecordingSafety.thermalStatusMeasured(context)
             val label = when (status) {
                 PowerManager.THERMAL_STATUS_NONE -> "COOL"
                 PowerManager.THERMAL_STATUS_LIGHT -> "LIGHT"

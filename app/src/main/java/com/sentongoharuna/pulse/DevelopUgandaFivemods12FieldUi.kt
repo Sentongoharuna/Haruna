@@ -728,31 +728,8 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
 
     private fun addRecovery() {
         section("RECOVERY")
-        val results = DevelopUgandaCrashSafeTake.recoveryResults(this)
-        if (results.isEmpty()) {
-            page.addView(card("FILES FOUND • 0", "No interrupted take is awaiting review. Originals are never deleted by recovery.", line))
-        } else {
-            results.forEach { result ->
-                val state = DevelopUgandaFivemods12Recovery.state(result)
-                val identity = DevelopUgandaFivemods12Identity.forModeText(result.takeId)
-                DevelopUgandaFivemods12SessionLog.recordRecovery(this, state, result.playableSegments, result.unfinishedSegments)
-                page.addView(DevelopUgandaResultStateView(this).apply {
-                    when (state) {
-                        DevelopUgandaFivemods12RecoveryState.RECOVERED ->
-                            setSuccess("RECOVERED", "all finalized segments are playable; originals are preserved")
-                        DevelopUgandaFivemods12RecoveryState.PARTLY_RECOVERED ->
-                            setFailure("PARTLY RECOVERED", result.message.ifBlank { "some segments remain unfinished; originals are preserved" })
-                        DevelopUgandaFivemods12RecoveryState.COULD_NOT_RECOVER ->
-                            setFailure("COULD NOT RECOVER", result.message.ifBlank { "no playable finalized segment was found; originals are preserved" })
-                    }
-                })
-                page.addView(card(
-                    "${identity?.badge ?: "MODE UNKNOWN"} • ${state.label}",
-                    "RECOVERY 100% • PLAYABLE ${result.playableSegments} • UNFINISHED ${result.unfinishedSegments} • RAW PRESERVED ${result.rawFragmentsPreserved}\nOriginals remain untouched until any recovery copy is independently verified.",
-                    if (state == DevelopUgandaFivemods12RecoveryState.RECOVERED) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.warning,
-                ))
-            }
-        }
+        page.addView(card("RECOVERY STATUS", DevelopUgandaV276RecordingSafety.recoveryDetail(this)
+            ?: "Open Recovery Center to check interrupted recordings.", line))
         page.addView(button("OPEN RECOVERY CENTER", DevelopUgandaFivemods8Theme.accent) {
             startActivity(Intent(this, DevelopUgandaV276RecoveryCenterActivity::class.java))
         })

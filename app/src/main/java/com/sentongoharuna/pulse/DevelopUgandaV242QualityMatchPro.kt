@@ -1364,7 +1364,7 @@ object DevelopUgandaV242QualityMatchPro {
                 v253ExpandableRow(
                     "Thermal Strategy",
                     { activity.v260ThermalStrategy() },
-                    "Changes when preflight warns about phone heat. CRITICAL thermal state always blocks recording."
+                    "Changes when preflight shows a temperature advisory. Android manages device thermal protection."
                 ) { box, refresh ->
                     v253ChoiceGrid(box,
                         listOf("QUALITY FIRST" to "QUALITY FIRST", "BALANCED" to "BALANCED", "ENDURANCE" to "ENDURANCE"),
@@ -1405,7 +1405,7 @@ object DevelopUgandaV242QualityMatchPro {
                 },
                 v253ToggleRow(
                     "Recording Watchdog",
-                    "While recording, watches storage, battery and severe thermal state. At critical storage/battery it requests a graceful stop so the current clip can finalize.",
+                    "While recording, watches storage, battery and severe thermal state. Full storage can end a take. Battery and temperature are advisory.",
                     { activity.v257RecordingWatchdogEnabled() }
                 ) { activity.v257ToggleRecordingWatchdog() },
                 v253ToggleRow(

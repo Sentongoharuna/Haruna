@@ -112,8 +112,8 @@ object DevelopUgandaMotionPreferences {
         if (level(context) == DevelopUgandaMotionLevel.OFF) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
         return try {
-            val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-            power.currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
+            val status = DevelopUgandaV276RecordingSafety.thermalStatusMeasured(context)
+            status in PowerManager.THERMAL_STATUS_NONE until PowerManager.THERMAL_STATUS_MODERATE
         } catch (_: Exception) {
             false
         }

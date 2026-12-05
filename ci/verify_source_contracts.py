@@ -223,7 +223,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29081' in gradle and 'versionName = "290.81-connected-workflow"' in gradle,
+need('versionCode = 29090' in gradle and 'versionName = "290.90-recovery-thermal"' in gradle,
      "head-align-af version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -379,7 +379,7 @@ for anchor in (
     "DevelopUgandaFivemods12RecordingProtection.state",
     "DevelopUgandaBroadcastPresentation.motionLevel",
     "RTMPS network encoder has no approved identity overlay hook",
-    "RECOVERY 100%",
+    "OPEN RECOVERY CENTER",
     "UPLOAD $uploadProgress",
 ):
     need(anchor in field_ui12, f"field reliability UI contract missing: {anchor}")
@@ -449,6 +449,13 @@ need("DevelopUgandaPreferenceMigration.run(this)" in theme12,
 # Storage must be measured on a directory this app can actually stat; unknown
 # bitrate may hide take capacity, never the measured free-space value.
 recording_safety = read("DevelopUgandaV276RecordingSafety.kt")
+need(recording_safety.count("DevelopUgandaCrashSafeTake.recoverOnLaunch(") == 1 and
+     'thread(name = "du-manual-recovery"' in recording_safety,
+     "Recovery must run only through the manual background worker")
+for activity_name in ("DevelopUgandaGeneralHubActivity.kt", "DevelopUgandaCameraActivity.kt",
+                      "DevelopUgandaLiveActivity.kt", "DevelopUgandaRtmpsLiveActivity.kt"):
+    need("recoverOnLaunch(" not in read(activity_name), f"Automatic recovery returned in {activity_name}")
+
 for anchor in ("StorageManager", "StatFs", "getExternalFilesDir", "availableBytes", "StorageMeasurement"):
     need(anchor in recording_safety, f"measured storage path missing: {anchor}")
 need("NO MEASURED ${mode.name} BITRATE" in reliability12,
@@ -814,12 +821,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29081',
-    'versionName = "290.81-connected-workflow"',
+    'versionCode = 29090',
+    'versionName = "290.90-recovery-thermal"',
     "Run all 40 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29081-CONNECTED-WORKFLOW-APK-",
+    "00-DOWNLOAD-DU29090-CONNECTED-WORKFLOW-APK-",
 ):
     need(anchor in recovery_workflow, f"head-align-af workflow missing: {anchor}")
 
@@ -1186,7 +1193,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "290.81-connected-workflow",
+    "release": "290.90-recovery-thermal",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),
