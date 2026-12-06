@@ -143,8 +143,12 @@ class DevelopUgandaV255ProMonitorView(
         postInvalidateOnAnimation()
     }
 
+    @Volatile var extraScope = "Off"
+        set(value) { field=value; scopeBins=IntArray(0); postInvalidateOnAnimation() }
+    @Volatile private var scopeBins=IntArray(0)
+
     fun needsFrames(): Boolean =
-        waveformEnabled || falseColorEnabled || rgbParadeEnabled || highlightShadowAssistEnabled
+        extraScope != "Off" || waveformEnabled || falseColorEnabled || rgbParadeEnabled || highlightShadowAssistEnabled
 
     fun submitFrame(source: Bitmap) {
         if (!needsFrames() || source.width <= 0 || source.height <= 0 || !busy.compareAndSet(false, true)) {
@@ -171,6 +175,8 @@ class DevelopUgandaV255ProMonitorView(
     }
 
     private fun analyse(bitmap: Bitmap) {
+        val mode = extraScope
+        val bins = IntArray(when(mode) { "Histogram" -> 64; "Vectorscope" -> 48*48; else -> 0 })
         val wave = IntArray(waveCols * waveRows)
         val sums = LongArray(falseCols * falseRows)
         val counts = IntArray(falseCols * falseRows)
@@ -195,6 +201,12 @@ class DevelopUgandaV255ProMonitorView(
                 val b = Color.blue(pixel)
                 val luma = ((r * 54 + g * 183 + b * 19) / 256).coerceIn(0, 255)
 
+                if (mode == "Histogram") bins[luma/4]++
+                if (mode == "Vectorscope") {
+                    val cb = ((128.0 - .1146*r - .3854*g + .5*b) * 48/256).toInt().coerceIn(0,47)
+                    val cr = ((128.0 + .5*r - .4542*g - .0458*b) * 48/256).toInt().coerceIn(0,47)
+                    bins[(47-cr)*48+cb]++
+                }
                 if (waveformEnabled) {
                     val wx = (x * waveCols / bitmap.width).coerceIn(0, waveCols - 1)
                     val wy = ((255 - luma) * waveRows / 256).coerceIn(0, waveRows - 1)
@@ -237,6 +249,7 @@ class DevelopUgandaV255ProMonitorView(
             y += step
         }
 
+        if (extraScope == mode) scopeBins=bins
         if (waveformEnabled) {
             waveform = wave
             waveformMax = maxWave.coerceAtLeast(1)
@@ -446,6 +459,31 @@ class DevelopUgandaV255ProMonitorView(
         drawExposureAssist(canvas, w)
         if (waveformEnabled) drawWaveform(canvas, w, h)
         if (rgbParadeEnabled) drawRgbParade(canvas, w, h)
+        val bins = scopeBins
+        if (bins.isNotEmpty()) {
+            val size = minOf(w * .34f,h * .24f,220f)
+            val left = w - size - 12f
+            val top = h * .21f
+            canvas.drawRect(left,top,left+size,top+size,panelPaint)
+            val peak = (bins.maxOrNull() ?: 1).coerceAtLeast(1)
+            val ink = Paint(Paint.ANTI_ALIAS_FLAG)
+            ink.color = 0xff75dfcf.toInt()
+            if (bins.size == 64) {
+                bins.forEachIndexed { i, count ->
+                    canvas.drawRect(left+i*size/64,top+size-(size-24)*count/peak,left+(i+1)*size/64,top+size,ink)
+                }
+            } else {
+                canvas.drawLine(left,top+size/2,left+size,top+size/2,gridPaint)
+                canvas.drawLine(left+size/2,top,left+size/2,top+size,gridPaint)
+                bins.forEachIndexed { i,count -> if(count>0) {
+                    ink.alpha=(65+190*kotlin.math.sqrt(count.toDouble()/peak)).toInt()
+                    val x=left+i%48*size/48
+                    val y=top+i/48*size/48
+                    canvas.drawRect(x,y,x+size/48,y+size/48,ink)
+                } }
+            }
+            canvas.drawText(if (bins.size==64) "LUMA" else "Cb / Cr",left+4,top+18,smallPaint)
+        }
 
         if (directorHudMode == "FULL") {
             smallPaint.color = 0xFFD0B06F.toInt()

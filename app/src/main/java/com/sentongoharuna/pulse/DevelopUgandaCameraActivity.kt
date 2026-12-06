@@ -1927,6 +1927,261 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private var proLensId: String? = null
+    private var proCharacteristics: CameraCharacteristics? = null
+    private var proSensor = MainSensorControls()
+    private var proSensorTouched = false
+    private var proRequestNumber = 0L
+    private var proRequestStatus = ""
+    private var proFps: Int? = null
+    private var proMbps: Int? = null
+    private var proAspect: Int? = null
+    private var proMic = true
+    private var proTimer = 0
+    private var proBurst = 1
+    private var proIntervalMs = 0
+    private var proFlash = ImageCapture.FLASH_MODE_OFF
+    private var proPhotoTicket = 0L
+    private var proPhotosPending = false
+    private var proZebra = 93
+    private var proExtraScope = "Off"
+
+    private fun mainControlsEnabled() = cameraExperienceId == "V210_ALL_PRO"
+
+    private fun proCameraData(): CameraCharacteristics? {
+        if (!mainControlsEnabled()) return null
+        val id = camera?.let { Camera2CameraInfo.from(it.cameraInfo).cameraId } ?: return null
+        if (id != proLensId) {
+            proCharacteristics = runCatching {
+                getSystemService(android.hardware.camera2.CameraManager::class.java)?.getCameraCharacteristics(id)
+            }.getOrNull()
+            proLensId = id
+            proSensor = MainSensorControls()
+            proSensorTouched = false
+            proRequestStatus = ""
+            proRequestNumber++
+        }
+        return proCharacteristics
+    }
+
+    internal fun proFrameReading(): String {
+        val f = freshIrisFrame()
+        val shutter = f?.exposure?.takeIf { it > 0 }?.let { "1/" + (1e9 / it).roundToInt() + " s" }
+        return listOfNotNull(f?.iso?.let { "ISO $it" }, shutter, f?.stop?.let { "f/$it" },
+            proRequestStatus.takeIf { it.isNotBlank() }).joinToString("   ·   ").ifBlank { "Waiting for lens readings" }
+    }
+
+    private fun appendMainRequest(builder: CaptureRequestOptions.Builder) {
+        if (!mainControlsEnabled() || !proSensorTouched) return
+        val c = proCameraData() ?: return
+        if (proSensorTouched) proSensor.apply(builder, c, requestedVideoFps().takeIf { it > 0 } ?: 30)
+    }
+
+    private fun commitMainSensor(action: () -> Unit) {
+        if (recording != null || proPhotosPending) { toast("Finish this take before changing sensor settings"); return }
+        if (proCameraData() == null) { toast("Waiting for the camera"); return }
+        action()
+        proSensorTouched = true
+        proRequestStatus = "Request pending"
+        val message = v244ApplyCamera2Controls()
+        if (!message.startsWith("MASTER LOCK")) {
+            if (message.contains("UNAVAILABLE") || message.contains("NOT READY")) proRequestStatus = message
+        }
+    }
+
+    internal fun proDials(group: Int): List<CameraDial> {
+        val c = proCameraData()
+        val cam = camera
+        val s = proSensor
+        val keys = c?.availableCaptureRequestKeys.orEmpty()
+        val rows = mutableListOf<CameraDial>()
+        fun note(name: String, why: String) { rows += CameraDial(name, why, listOf("Details")) }
+        fun action(name: String, tap: () -> Unit) { rows += CameraDial(name, "", open = tap) }
+        fun dial(name: String, help: String, options: List<String>, value: String, apply: (String) -> Unit) {
+            if (options.isEmpty()) { note(name, help + " This setting is unavailable on the active lens or in this mode."); return }
+            rows += CameraDial(name, help, options, options.indexOf(value).coerceAtLeast(0), { apply(options[it]) })
+        }
+        fun toggle(name: String, help: String, enabled: Boolean, change: (Boolean) -> Unit) =
+            dial(name, help, listOf("Off","On"), if (enabled) "On" else "Off") { change(it == "On") }
+        fun modes(name: String, help: String, key: CaptureRequest.Key<Int>, available: IntArray?,
+                  labels: Map<Int,String>, selected: Int?, set: (Int?) -> Unit) {
+            val values = available.orEmptyList().filter { it in labels }.associateWith { labels.getValue(it) }
+            val options = if (key in keys && values.isNotEmpty()) listOf("Camera") + values.values else emptyList()
+            dial(name, help, options, values[selected] ?: "Camera") { label ->
+                commitMainSensor { set(values.entries.firstOrNull { it.value == label }?.key) }
+            }
+        }
+        fun beforeTake(work: () -> Unit) {
+            if (recording != null || proPhotosPending) toast("Finish the current take first") else work()
+        }
+        val manual = c?.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)?.contains(
+            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
+        val fps = requestedVideoFps().takeIf { it > 0 } ?: 30
+        val basicModes = mapOf(0 to "Off", 1 to "Fast", 2 to "High quality")
+        if (group == 0) {
+            val stops = irisStops()
+            val priorities = if (android.os.Build.VERSION.SDK_INT >= 36) c?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_PRIORITY_MODES).orEmptyList() else emptyList()
+            val modes = buildList {
+                add("Program auto")
+                if (stops.size > 1 && irisWritable()) add("Aperture priority")
+                if (android.os.Build.VERSION.SDK_INT >= 36 && CaptureRequest.CONTROL_AE_PRIORITY_MODE in keys) {
+                    if (CaptureRequest.CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY in priorities) add("Shutter priority")
+                    if (CaptureRequest.CONTROL_AE_PRIORITY_MODE_SENSOR_SENSITIVITY_PRIORITY in priorities) add("ISO priority")
+                }
+                if (manual) add("Manual")
+            }
+            dial("Exposure mode", "Program uses automatic exposure. In a priority mode the phone meters the other exposure settings. Manual fixes both shutter and ISO.", modes, s.mode ?: if (v244ShutterAngle > 0 || v244Iso > 0) "Manual" else "Program auto") { mode ->
+                commitMainSensor {
+                    if (s.mode != "Manual") { freshIrisFrame()?.iso?.let { s.iso = it }; freshIrisFrame()?.exposure?.let { s.timeNs = it } }
+                    s.mode = mode; v244ShutterAngle = 0; v244Iso = 0
+                    s.iris = if (mode == "Aperture priority" || mode == "Manual") (s.iris ?: stops.firstOrNull()) else null
+                    if (mode == "Program auto") { s.aeLock = false; s.angle = null }
+                }
+            }
+            if (stops.size > 1 && irisWritable()) dial("Aperture", "Choosing a stop enters aperture priority unless manual exposure is active.",
+                stops.map { "f/$it" }, "f/${s.iris ?: irisAppliedStop() ?: stops.first()}") {
+                commitMainSensor { s.iris = it.substringAfter('/').toFloat(); if (s.mode != "Manual") s.mode = "Aperture priority" }
+            } else note("Aperture  ·  " + irisSummary(), "The active lens reports " + irisSummary().lowercase() + ".")
+            val range = c?.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+            val times = listOf(15,24,25,30,48,50,60,90,100,120,125,200,240,250,500,1000,2000,4000,8000)
+                .filter { it >= fps && range?.contains(1_000_000_000L/it) == true && (manual || "Shutter priority" in modes) }
+            fun selectTime(ns: Long, angle: Int?) = commitMainSensor {
+                if (s.mode != "Manual" && "Shutter priority" in modes) s.mode = "Shutter priority"
+                else if (s.mode != "Manual") { s.iso = freshIrisFrame()?.iso ?: s.iso; s.mode = "Manual" }
+                s.timeNs = ns; s.angle = angle
+            }
+            val shutterLabel = "1/" + (1e9/s.shutter(fps)).roundToInt()
+            val shutterOptions = times.map { "1/$it" }
+            dial("Shutter speed", "Exposure per frame in seconds. Selecting a speed enters shutter priority where available, otherwise manual with the current ISO.", if (times.isEmpty()) emptyList() else listOf("Auto") + shutterOptions,
+                if (s.mode in listOf("Manual","Shutter priority")) shutterLabel else "Auto") {
+                if (it == "Auto") commitMainSensor { s.mode = "Program auto"; s.angle = null; v244ShutterAngle=0; v244Iso=0 }
+                else selectTime(1_000_000_000L/it.substringAfter('/').toInt(), null)
+            }
+            val angles = listOf(45,90,144,172,180,216,270,360).filter { range?.contains((1e9*it/(360.0*fps)).toLong()) == true && (manual || "Shutter priority" in modes) }
+            dial("Shutter angle", "Calculated at the selected frame rate of $fps fps. 180° exposes for half of each frame.", if (angles.isEmpty()) emptyList() else listOf("Speed / auto") + angles.map { "$it°" }, s.angle?.let { "$it°" } ?: "Speed / auto") {
+                if (it == "Speed / auto") commitMainSensor { s.timeNs = s.shutter(fps); s.angle=null }
+                else selectTime(s.timeNs, it.removeSuffix("°").toInt())
+            }
+            val isoRange = c?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+            val isos = if (isoRange != null && (manual || "ISO priority" in modes)) (supportedManualIsoChoices()+listOf(isoRange.lower,isoRange.upper,s.iso)).distinct().filter { isoRange.contains(it) }.sorted() else emptyList()
+            dial("ISO / gain", "Sensor sensitivity. ISO priority uses automatic shutter where supported. Manual uses the measured shutter as its starting point.",
+                if (isos.isEmpty()) emptyList() else listOf("Auto")+isos.map { it.toString() }, if (s.mode in listOf("Manual","ISO priority")) s.iso.toString() else "Auto") {
+                commitMainSensor {
+                    if (it == "Auto") { s.mode="Program auto"; v244Iso=0; v244ShutterAngle=0 }
+                    else { if (s.mode != "Manual") { s.mode=if ("ISO priority" in modes) "ISO priority" else "Manual"; s.timeNs=freshIrisFrame()?.exposure ?: s.timeNs }; s.iso=it.toInt() }
+                }
+            }
+            val ev = irisEvState()
+            val indices = if (ev != null && s.mode != "Manual" && s.aeLock != true) (ev.exposureCompensationRange.lower..ev.exposureCompensationRange.upper).toList() else emptyList()
+            val evs = indices.map { String.format(Locale.US,"%+.2f EV", it*(ev?.exposureCompensationStep?.toFloat() ?: 0f)) }
+            dial("Exposure compensation", "Bias the automatic meter brighter or darker. Use with unlocked automatic exposure.", evs,
+                evs.getOrNull(indices.indexOf(s.ev ?: ev?.exposureCompensationIndex)) ?: "") { commitMainSensor { s.ev=indices[evs.indexOf(it)] } }
+            if (c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true && s.mode != "Manual") toggle("Exposure lock","Hold the current automatic exposure.",s.aeLock==true) { commitMainSensor { s.aeLock=it } }
+            else note("Exposure lock","Requires automatic exposure and an AE-lock capable lens.")
+            val densities=c?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FILTER_DENSITIES)?.distinct()?.sorted().orEmpty()
+            dial("Optical ND", "Physical neutral-density filter strength in stops. A fixed phone lens may require a clip-on filter.", if (densities.size > 1 && CaptureRequest.LENS_FILTER_DENSITY in keys) densities.map { "$it stops" } else emptyList(), "${s.nd ?: 0f} stops") { commitMainSensor { s.nd=it.substringBefore(' ').toFloat() } }
+            modes("Anti-flicker","Use 50 Hz under mains-powered lighting in Uganda. Applies with automatic exposure.",CaptureRequest.CONTROL_AE_ANTIBANDING_MODE,c?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES),mapOf(0 to "Off",1 to "50 Hz",2 to "60 Hz",3 to "Auto"),s.flicker) { s.flicker=it }
+            note("Base ISO, Auto ISO ceiling and EI","This recorder exposes sensor sensitivity and metered readback. Independent cinema EI and a hardware Auto ISO ceiling are unavailable.")
+        }
+        if (group == 1) {
+            action("Lens and focal length") { beforeTake { showRealCameraDevicePicker() } }
+            val zoom=cam?.cameraInfo?.zoomState?.value
+            if (zoom != null && zoom.maxZoomRatio > zoom.minZoomRatio) {
+                val levels=(listOf(zoom.minZoomRatio,zoom.maxZoomRatio,zoom.zoomRatio)+listOf(.5f,1f,1.5f,2f,3f,5f,10f)).distinct().filter { it in zoom.minZoomRatio..zoom.maxZoomRatio }.sorted()
+                val labels=levels.map { String.format(Locale.US,"%.2f×",it) }
+                dial("Zoom","Optical and digital range reported by the active camera.",labels,labels[levels.indexOf(zoom.zoomRatio)]) { cam.cameraControl.setZoomRatio(levels[labels.indexOf(it)]) }
+            } else note("Zoom","This lens reports a fixed field of view.")
+            dial("Focus and subject","Tap a subject on the viewfinder. Choose continuous AF, a subject type or a held focus.",listOf("CONTINUOUS","AF LOCK","TAP OBJECT","AUTO TYPE","PERSON","VEHICLE","ANIMAL","BIRD","AIRCRAFT"),v287FocusModeLabel()) {
+                beforeTake { commitMainSensor { s.focus=null }; v287SetFocusMode(it) }
+            }
+            val near=c?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+            val distances=if (near > 0f && CaptureRequest.LENS_FOCUS_DISTANCE in keys && c?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.contains(CaptureRequest.CONTROL_AF_MODE_OFF)==true) (0..40).map { near*it/40 } else emptyList()
+            val labels=distances.map { if (it == 0f) "Infinity" else String.format(Locale.US,"%.2f D",it) }
+            dial("Manual focus distance","Move from infinity to the closest supported focus. Dioptres are the reciprocal of distance in metres.",if (labels.isEmpty()) labels else listOf("Autofocus")+labels, labels.getOrNull(distances.indexOf(s.focus)) ?: "Autofocus") {
+                beforeTake { val p=labels.indexOf(it); v287SetFocusMode("CONTINUOUS"); commitMainSensor { s.focus=distances.getOrNull(p) } }
+            }
+            val areas=mapOf("Spot" to .06f,"Zone" to .15f,"Wide" to .35f)
+            dial("Tap focus and metering area","Choose the size of the region, close the panel and tap a subject in the viewfinder.",if ((c?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0)+(c?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0)>0) areas.keys.toList() else emptyList(),areas.entries.firstOrNull { it.value==s.meterSize }?.key ?: "Zone") { s.meterSize=areas.getValue(it) }
+            dial("Tracking response","How often subject tracking updates the meter.",listOf("SMOOTH","NORMAL","FAST"),v255TrackingResponse()) { v255SetTrackingResponse(it) }
+            dial("Focus pull duration","Time to travel between the stored A and B focus distances.",listOf("800","1200","1800","2500"),v255FocusPullMs().toString()) { v255SetFocusPullMs(it) }
+            for (endpoint in listOf("A","B")) {
+                dial("Focus point $endpoint","Lens travel from infinity (0%) to near (100%).",(0..100 step 5).map { "$it%" },""+(if (endpoint=="A") v255FocusA() else v255FocusB())+"%") {
+                    if (endpoint=="A") v255SetFocusA(it.removeSuffix("%")) else v255SetFocusB(it.removeSuffix("%"))
+                }
+            }
+            action("Run focus pull A → B") { if (near > 0) { if (!v255FocusPullEnabled()) v255ToggleFocusPull(); v255RunFocusPull("A TO B") } else toast("Fixed-focus lens") }
+            val stab=cam?.cameraInfo?.let { runCatching { Recorder.getVideoCapabilities(it).isStabilizationSupported }.getOrDefault(false) } == true
+            dial("Video stabilisation","Switch electronic stabilisation for the next take.",if (stab) listOf("DEVICE","ON","OFF") else emptyList(),v254StabilizationPolicy()) { beforeTake { v254SetStabilizationPolicy(it) } }
+            modes("Optical stabilisation","Optical stabilisation uses the active lens. Choose one stabilisation system at a time.",CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,c?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION),mapOf(0 to "Off",1 to "On"),s.optical) { s.optical=it }
+            modes("Colour fringe correction","Lens correction in the captured image.",CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE,c?.get(CameraCharacteristics.COLOR_CORRECTION_AVAILABLE_ABERRATION_MODES),basicModes,s.fringe) { s.fringe=it }
+            modes("Lens shading","Correct darker corners.",CaptureRequest.SHADING_MODE,c?.get(CameraCharacteristics.SHADING_AVAILABLE_MODES),basicModes,s.shading) { s.shading=it }
+            if (android.os.Build.VERSION.SDK_INT>=28) modes("Lens distortion","Correct lens geometry where the device exposes a choice.",CaptureRequest.DISTORTION_CORRECTION_MODE,c?.get(CameraCharacteristics.DISTORTION_CORRECTION_AVAILABLE_MODES),basicModes,s.distortion) { s.distortion=it }
+            note("Breathing and sensor-shift control","The main capture pipeline has no independent switch for focus breathing or sensor-shift hardware.")
+        }
+        if (group == 2) {
+            modes("White balance","Auto or a lighting preset from this lens.",CaptureRequest.CONTROL_AWB_MODE,c?.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES),
+                mapOf(1 to "Auto",2 to "Tungsten",3 to "Fluorescent",4 to "Warm fluorescent",5 to "Daylight",6 to "Cloudy",7 to "Twilight",8 to "Shade"),s.awb) { s.awb=it; s.kelvin=null; s.wbLock=false }
+            if (c?.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)==true) toggle("White balance lock","Hold the current automatic white balance.",s.wbLock==true) { commitMainSensor { s.kelvin=null; s.awb=CaptureRequest.CONTROL_AWB_MODE_AUTO; s.wbLock=it } }
+            val kr=if (android.os.Build.VERSION.SDK_INT>=36 && cam?.let { v246AvailableColorCorrectionModes(Camera2CameraInfo.from(it.cameraInfo)).contains(CaptureRequest.COLOR_CORRECTION_MODE_CCT) }==true && CaptureRequest.COLOR_CORRECTION_COLOR_TEMPERATURE in keys) c?.get(CameraCharacteristics.COLOR_CORRECTION_COLOR_TEMPERATURE_RANGE) else null
+            val temps=if (kr!=null) ((kr.lower..kr.upper step 100).toList()+kr.upper).map { "$it K" } else emptyList()
+            dial("Colour temperature","Set an absolute Kelvin value using the lens's native colour-temperature mode.",if (temps.isEmpty()) temps else listOf("Auto")+temps,s.kelvin?.let { "$it K" } ?: "Auto") { commitMainSensor { s.kelvin=it.substringBefore(' ').toIntOrNull(); s.awb=CaptureRequest.CONTROL_AWB_MODE_AUTO; s.wbLock=false } }
+            dial("White balance tint","Fine-tune the green–magenta axis in native Kelvin mode.",if (kr!=null && android.os.Build.VERSION.SDK_INT>=36 && CaptureRequest.COLOR_CORRECTION_COLOR_TINT in keys) (-50..50 step 2).map { it.toString() } else emptyList(),s.tint.toString()) { commitMainSensor { if (s.kelvin==null) s.kelvin=kr?.clamp(5500); s.tint=it.toInt(); s.wbLock=false } }
+            val hdr=cam?.let { runCatching { Recorder.getVideoCapabilities(it.cameraInfo).getSupportedQualities(DynamicRange.HLG_10_BIT).isNotEmpty() }.getOrDefault(false) } == true
+            dial("Recording profile","Standard dynamic range or supported 10-bit HLG HDR. The recorder selects the associated colour gamut.",if (hdr) listOf("SDR","HLG 10-bit") else listOf("SDR"),if (wantsVideoHdr()) "HLG 10-bit" else "SDR") { beforeTake {
+                val hd=qualityModes[qualityIndex].contains("SOCIAL")
+                v253SetQuality(if (it=="SDR") (if(hd) "SOCIAL FHD" else "MASTER UHD") else (if(hd) "SOCIAL HDR" else "MASTER HDR"))
+            } }
+            val curves=c?.get(CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES)?.contains(CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE)==true && CaptureRequest.TONEMAP_CURVE in keys && !wantsVideoHdr()
+            fun tone(name: String, help: String, range: IntProgression, value: Int, change:(Int)->Unit) =
+                dial(name,help,if(curves) range.map { it.toString() } else emptyList(),value.toString()) { commitMainSensor { change(it.toInt()) } }
+            tone("Contrast","Adjust the midtone slope of the recorded SDR tone curve.",-40..40 step 5,s.contrast) { s.contrast=it }
+            tone("Black level and shadows","Raise shadows or deepen the black level.",-25..25 step 5,s.shadows) { s.shadows=it }
+            tone("Highlights","Lower the upper end of the SDR curve to soften highlights.",-30..30 step 5,s.highs) { s.highs=it }
+            tone("Gamma × 100","100 is neutral. Larger values lift midtones.",70..150 step 5,s.gamma) { s.gamma=it }
+            modes("Sharpening","Select the camera's edge-enhancement processing.",CaptureRequest.EDGE_MODE,c?.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES),basicModes,s.edge) { s.edge=it }
+            modes("Noise reduction","Choose how aggressively the camera processes noise and fine texture.",CaptureRequest.NOISE_REDUCTION_MODE,c?.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES),basicModes+(3 to "Minimal"),s.noise) { s.noise=it }
+            action("LUT, strength and individual colours") { root.findViewWithTag<View>("develop_uganda_v235_live_grade_panel")?.performClick() }
+            action("Grade and export a saved clip") { beforeTake { startActivity(Intent(this,DevelopUgandaEditorActivity::class.java)) } }
+            note("Log and gamut","Native Log and arbitrary capture gamut are unavailable in this recorder. Use the HDR profile where supported or grade the saved clip in the editor.")
+        }
+        if (group == 3) {
+            dial("Capture mode","Select video or still photo before using the main shutter.", captureModes,captureModes[captureModeIndex]) { beforeTake { if (it!=captureModes[captureModeIndex]) cycleCaptureMode() } }
+            val caps=cam?.let { runCatching { Recorder.getVideoCapabilities(it.cameraInfo) }.getOrNull() }
+            val available=caps?.getSupportedQualities(if (wantsVideoHdr()) DynamicRange.HLG_10_BIT else DynamicRange.SDR).orEmpty()
+            val qualities=mapOf(Quality.HD to "720p",Quality.FHD to "1080p",Quality.UHD to "4K").filterKeys { it in available }
+            dial("Resolution","Choose a video profile advertised for the selected dynamic range. Active output: $coreDeliveredProfileLabel.",qualities.values.toList(),qualities[buildQualityOrder().firstOrNull()] ?: coreDeliveredProfileLabel) { beforeTake { v253SetQuality(when(it) { "720p" -> "FAST HD"; "1080p" -> if (wantsVideoHdr()) "SOCIAL HDR" else "SOCIAL FHD"; else -> if (wantsVideoHdr()) "MASTER HDR" else "MASTER UHD" }) } }
+            val rates=cam?.cameraInfo?.supportedFrameRateRanges.orEmpty().filter { it.lower==it.upper }.map { it.upper }.distinct().sorted()
+            dial("Frame rate","Request a fixed recording frame rate for the next video. The camera may fall back for a particular format.",listOf("Profile")+rates.map { "$it fps" },proFps?.let { "$it fps" } ?: "Profile") { beforeTake { proFps=it.substringBefore(' ').toIntOrNull(); bindCamera() } }
+            dial("Encoder bitrate","Target in megabits per second. Actual file bitrate varies with content and encoder.",listOf("Profile")+listOf(8,12,16,24,32,45,60,80).map { "$it Mbps" },proMbps?.let { "$it Mbps" } ?: "Profile") { beforeTake { proMbps=it.substringBefore(' ').toIntOrNull(); bindCamera() } }
+            val aspects=listOf("Profile","16:9","4:3")
+            dial("Capture aspect","Request a recording aspect ratio; available stream sizes depend on the lens.",aspects,when(proAspect) { AspectRatio.RATIO_16_9 -> "16:9"; AspectRatio.RATIO_4_3 -> "4:3"; else -> "Profile" }) { beforeTake { proAspect=when(it) { "16:9" -> AspectRatio.RATIO_16_9; "4:3" -> AspectRatio.RATIO_4_3; else -> null }; bindCamera() } }
+            action("Playback speed, crop and delivery codecs") { beforeTake { startActivity(Intent(this,DevelopUgandaEditorActivity::class.java)) } }
+            note("Capture codec, sampling and sensor window","CameraX negotiates the capture codec and chroma sampling. HLG requests 10-bit. Open-gate, ProRes and RAW video are unavailable in this recorder.")
+            dial("Focus peaking and zebras","Preview only. Peaking marks contrast edges. Zebras mark bright areas.",listOf("OFF","PEAK","ZEBRA","PEAK + ZEBRA"),v287AssistModeLabel()) { v287SetAssistMode(it) }
+            dial("Zebra threshold","Percentage of display luma at which zebra stripes start.",(70..100).map { "$it%" },"$proZebra%") { proZebra=it.removeSuffix("%").toInt(); shotAssistView.zebraThreshold=(255*proZebra/100f).roundToInt() }
+            toggle("Waveform","Display the distribution of luminance across the viewfinder.",v255WaveformEnabled()) { if(it!=v255WaveformEnabled()) v255ToggleWaveform() }
+            toggle("False colour","Colour-code preview brightness.",v255FalseColorEnabled()) { if(it!=v255FalseColorEnabled()) v255ToggleFalseColor() }
+            toggle("RGB parade","Display red, green and blue levels separately.",v261RgbParadeEnabled()) { if(it!=v261RgbParadeEnabled()) v261ToggleRgbParade() }
+            dial("Histogram or vectorscope","Measured from preview pixels. Histogram plots brightness; vectorscope plots chroma.",listOf("Off","Histogram","Vectorscope"),proExtraScope) { proExtraScope=it; v255MonitorView.extraScope=it; v255SyncMonitorViews() }
+            toggle("Record microphone","Include the microphone track in the next video.",proMic) { beforeTake { proMic=it } }
+            toggle("Audio meter","Monitor captured audio level on screen.",v254AudioMeterEnabled()) { if(it!=v254AudioMeterEnabled()) v254ToggleAudioMeter() }
+            action("Microphone route and level test") { beforeTake { v272RunAudioTest() } }
+            action("Proxy and media review") { beforeTake { v265OpenProxySyncReview() } }
+            dial("Timecode display","Choose the camera display clock.",listOf("REC RUN","FREE RUN","TIME OF DAY"),v256TimecodeMode()) { v256SetTimecodeMode(it) }
+            action("RAW / JPEG photography") { beforeTake { startActivity(Intent(this,DevelopUgandaPhotoProCameraActivity::class.java)) } }
+            dial("Photo timer","Delay the first exposure after tapping the shutter.",listOf("0","2","5","10").map { "$it s" },"$proTimer s") { beforeTake { proTimer=it.substringBefore(' ').toInt() } }
+            dial("Photo burst","Save each JPEG before taking the next frame.",listOf("1","3","5","10"),proBurst.toString()) { beforeTake { proBurst=it.toInt() } }
+            dial("Interval between photos","Wait after each saved photo in a burst.",listOf(0,1,2,5,10).map { "$it s" },"${proIntervalMs/1000} s") { beforeTake { proIntervalMs=it.substringBefore(' ').toInt()*1000 } }
+            val flashModes=mapOf("Off" to ImageCapture.FLASH_MODE_OFF,"Auto" to ImageCapture.FLASH_MODE_AUTO,"On" to ImageCapture.FLASH_MODE_ON)
+            dial("Still flash","Use the built-in flash during still capture.",if(cam?.cameraInfo?.hasFlashUnit()==true) flashModes.keys.toList() else emptyList(),flashModes.entries.first { it.value==proFlash }.key) { beforeTake { proFlash=flashModes.getValue(it); imageCapture?.flashMode=proFlash } }
+            note("Production hardware","The current recorder uses Android microphone routing and gain. Independent preamp gain, limiter, channel patching, dual-card relay, genlock and external flash groups require a compatible capture path.")
+            note("Special still modes","Main Camera saves JPEG. RAW availability is shown in Photo Pro. Mechanical shutter, pixel shift, multi-exposure blending and wireless flash sync are unavailable in Main Camera.")
+        }
+        return rows
+    }
+
+    private fun IntArray?.orEmptyList(): List<Int> = this?.toList().orEmpty()
+
     private fun v244ApplyCamera2Controls(): String {
         val cam = camera ?: return "CAMERA NOT READY"
 
@@ -1950,7 +2205,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 } else if (isTikTokCam()) {
                     tikTokSessionFps?.takeIf { it in fpsRanges }
                 } else if (requestedFps > 0) {
-                    fpsRanges
+                    fpsRanges.firstOrNull { mainControlsEnabled() && proFps != null && it.lower == requestedFps && it.upper == requestedFps }
+                        ?: fpsRanges
                         .filter { it.upper >= requestedFps }
                         .minByOrNull { it.upper - requestedFps }
                         ?: fpsRanges.maxByOrNull { it.upper }
@@ -2131,8 +2387,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 )
             }
 
-            Camera2CameraControl.from(cam.cameraControl)
-                .setCaptureRequestOptions(builder.build())
+            appendMainRequest(builder)
+            val applied = Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(builder.build())
+            if (mainControlsEnabled() && proSensorTouched) {
+                val ticket = ++proRequestNumber
+                applied.addListener({
+                    if (camera === cam && proRequestNumber == ticket) {
+                        proRequestStatus = if (runCatching { applied.get() }.isSuccess) "Request accepted" else "Camera declined request"
+                    }
+                }, ContextCompat.getMainExecutor(this))
+            }
 
             refreshHud()
 
@@ -2492,6 +2756,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             if (
+                !(mainControlsEnabled() && (proSensor.ev != null || proSensor.mode != null || proSensor.aeLock == true)) &&
                 v246HighlightProtectEnabled &&
                 !isInterviewCamera() &&
                 v244ShutterAngle == 0 &&
@@ -2520,6 +2785,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
             }
 
+            appendMainRequest(builder)
             Camera2CameraControl
                 .from(
                     cam.cameraControl
@@ -2867,6 +3133,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
             if (
                 applyHighlightProtection &&
+                !(mainControlsEnabled() && (proSensor.ev != null || proSensor.mode != null || proSensor.aeLock == true)) &&
                 v246HighlightProtectEnabled &&
                 !isInterviewCamera() &&
                 v244ShutterAngle == 0 &&
@@ -2910,6 +3177,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
             }
 
+            appendMainRequest(builder)
             Camera2CameraControl
                 .from(
                     cam.cameraControl
@@ -10607,7 +10875,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         coreFocusGeneration = token
 
         try {
-            val point = previewView.meteringPointFactory.createPoint(px, py, 0.15f)
+            val point = previewView.meteringPointFactory.createPoint(px, py, if (mainControlsEnabled()) proSensor.meterSize else 0.15f)
             val afProbe = FocusMeteringAction.Builder(
                 point,
                 FocusMeteringAction.FLAG_AF
@@ -12038,6 +12306,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         )
                         .setTargetVideoEncodingBitRate(bitrate)
 
+                if (mainControlsEnabled()) proAspect?.let { recorderBuilder.setAspectRatio(it) }
                 if (additiveModeProfile()?.portraitOutput == true) {
                     // CameraX uses the same 16:9 sensor crop in portrait,
                     // yielding a 1080×1920 rotated MP4 on a portrait device.
@@ -12049,6 +12318,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val videoBuilder =
                     VideoCapture.Builder(recorder)
 
+                if (mainControlsEnabled() && selectedCameraInfo != null) {
+                    proFps?.let { target -> selectedCameraInfo.supportedFrameRateRanges.firstOrNull {
+                        it.lower == target && it.upper == target
+                    }?.let { videoBuilder.setTargetFrameRate(it) } }
+                }
                 if (isTikTokCam() && selectedCameraInfo != null) {
                     tikTokSessionFps = TikTokPicture.captureRange(selectedCameraInfo.supportedFrameRateRanges, requestedVideoFps())
                     tikTokSessionFps?.let { videoBuilder.setTargetFrameRate(it) }
@@ -12167,6 +12441,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     bound ?: throw unsupported
                 }
             }
+            proCameraData()
+            if (mainControlsEnabled() && photoMode && camera?.cameraInfo?.hasFlashUnit()==true) imageCapture?.flashMode=proFlash
             val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
             if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"
 
@@ -12180,12 +12456,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             applyScenePreset()
             // Apply the current manual/auto, white-balance and supported FPS
             // request only after CameraX has bound a real camera session.
-            if (!photoMode) {
+            if (!photoMode || (mainControlsEnabled() && proSensorTouched)) {
                 v244ApplyCamera2Controls()
                 v246ApplyCinemaImageEngine()
                 v247ApplyAdaptiveDetail()
                 f9ApplyInterviewExposure()
-                v255RestoreAutoFocus()
+                if (!mainControlsEnabled() || proSensor.focus == null) v255RestoreAutoFocus()
             }
 
             statusView.text =
@@ -14308,6 +14584,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        proPhotoTicket++
+        proPhotosPending = false
         cameraActivityResumed = false
         motionEventsView?.reset()
         uiHandler.removeCallbacks(directorRunnable)
@@ -15336,10 +15614,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             // CameraX keeps ownership of the embedded CLEAN audio. The V272
             // worker may open a separate companion safety WAV; it never
             // replaces or rewrites CameraX's track.
-            val pending =
-                vc.output
-                    .prepareRecording(this, outputOptions)
-                    .withAudioEnabled()
+            val prepared = vc.output.prepareRecording(this, outputOptions)
+            val pending = if (mainControlsEnabled() && !proMic) prepared else prepared.withAudioEnabled()
 
             var v28019LastRouteCheckMs = 0L
             var v28019AudioRouteWarned = false
@@ -15696,7 +15972,30 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun takePhoto() {
+        if (!mainControlsEnabled()) { takeSinglePhoto(); return }
+        if (proPhotosPending) { toast("Photo sequence in progress"); return }
+        val owner = imageCapture ?: return
+        val ticket = ++proPhotoTicket
+        val count = proBurst
+        proPhotosPending = true
+        fun next(index: Int) {
+            if (ticket != proPhotoTicket || isFinishing || !cameraActivityResumed || imageCapture !== owner) {
+                if (ticket == proPhotoTicket) proPhotosPending=false
+                return
+            }
+            takeSinglePhoto { saved ->
+                if (proPhotoTicket != ticket) return@takeSinglePhoto
+                if (!saved || index == count) proPhotosPending=false
+                else uiHandler.postDelayed({ next(index+1) }, proIntervalMs.toLong())
+            }
+        }
+        if (proTimer > 0) toast("Photo in $proTimer seconds")
+        uiHandler.postDelayed({ next(1) }, proTimer*1000L)
+    }
+
+    private fun takeSinglePhoto(complete: (Boolean) -> Unit = {}) {
         val capture = imageCapture ?: run {
+            complete(false)
             toast("Photo camera is still starting")
             return
         }
@@ -15709,7 +16008,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             DevelopUgandaFivemods12Identity.forPage(currentCameraPage()).code +
                 "_DEVELOP_UGANDA_${reportId}_${sceneModes[sceneIndex]}_${lookModes[lookIndex]}_" +
                 SimpleDateFormat(
-                    "yyyyMMdd_HHmmss",
+                    "yyyyMMdd_HHmmss_SSS",
                     Locale.US
                 ).format(Date())
 
@@ -15754,6 +16053,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result:
                     ImageCapture.OutputFileResults
                 ) {
+                    complete(true)
                     statusView.text = "PHOTO SAVED"
                     statusView.setTextColor(
                         DevelopUgandaFivemods8Theme.accent
@@ -15775,6 +16075,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     exception:
                     ImageCaptureException
                 ) {
+                    complete(false)
                     statusView.text = "PHOTO ERROR"
                     statusView.setTextColor(
                         DevelopUgandaFivemods8Theme.warning
@@ -17835,6 +18136,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun v255MonitorNeedsFrames(): Boolean =
+        proExtraScope != "Off" ||
         v255WaveformOn ||
             v255FalseColorOn ||
             v261RgbParadeOn ||
@@ -18791,6 +19093,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun requestedVideoFps(): Int {
+        if (mainControlsEnabled()) proFps?.let { return it }
         if (isTikTokCam()) return tikTokPrefs.getInt("target", 30)
         additiveModeProfile()?.let { profile ->
             return if (
@@ -19829,6 +20132,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
      * CameraX/codec may still choose a device-specific throughput.
      */
     private fun coreBitrateFor(quality: Quality): Int {
+        if (mainControlsEnabled()) proMbps?.let { return it * 1_000_000 }
         val requested = targetVideoBitrate()
         additiveModeProfile()?.let {
             return when {

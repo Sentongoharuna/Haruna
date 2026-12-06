@@ -223,8 +223,8 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29083' in gradle and 'versionName = "290.83-tiktok-picture"' in gradle,
-     "head-align-af version identity changed")
+need('versionCode = 29121' in gradle and 'versionName = "291.21-main-adjustments"' in gradle,
+     "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
 adaptive_pages = read("DevelopUgandaAdaptivePageLayout.kt")
@@ -814,14 +814,14 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29083',
-    'versionName = "290.83-tiktok-picture"',
-    "Run all 51 bounded API 35 device tests",
+    'versionCode = 29121',
+    'versionName = "291.21-main-adjustments"',
+    "Run all 52 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29083-TIKTOK-PICTURE-APK-",
+    "00-DOWNLOAD-DU29121-MAIN-CAMERA-ADJUSTMENTS-APK-",
 ):
-    need(anchor in recovery_workflow, f"head-align-af workflow missing: {anchor}")
+    need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
 # V286.60: the responsive layer may resize the remaining LIVE record control,
 # but no device shape may re-enable legacy rows, duplicate preview graphics or
@@ -1046,7 +1046,7 @@ need('listOf("5%" to "5", "16%" to "16", "33%" to "33", "50%" to "50")' in
 for anchor in (
     "DevelopUgandaV276RecordingSafety.estimatedRecordMinutes(",
     "DevelopUgandaArtificialHorizonView",
-    "VECTORSCOPE NOT BUILT • USE THE EXISTING V255 WAVEFORM",
+    "fun proDials(group: Int)",
     "exporter.onGraphProgress",
 ):
     need(anchor in camera, f"camera craft contract missing: {anchor}")
@@ -1058,8 +1058,8 @@ need(re.search(r'"LOW LIGHT"\s*->\s*DevelopUgandaFivemods8Theme\.record', camera
      "night chrome no longer shifts to the record/deep-red token")
 
 monitor = read("DevelopUgandaV255ProMonitorView.kt")
-for forbidden in ("drawVectorscope", "vectorScope", "vectorscopeEnabled"):
-    need(forbidden not in monitor, f"Part 10F vectorscope drawing path returned: {forbidden}")
+for anchor in ("extraScope", "bins[(47-cr)*48+cb]++", "bins[luma/4]++"):
+    need(anchor in monitor, f"Measured Main Camera preview scope missing: {anchor}")
 
 editor = read("DevelopUgandaEditorActivity.kt")
 for anchor in (
@@ -1186,7 +1186,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "290.83-tiktok-picture",
+    "release": "291.21-main-adjustments",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

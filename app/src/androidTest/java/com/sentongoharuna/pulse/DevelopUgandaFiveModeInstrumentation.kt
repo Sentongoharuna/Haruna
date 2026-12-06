@@ -71,6 +71,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "measuredBandsUseOnlyInstrumentTokens" to ::measuredBandsUseOnlyInstrumentTokens,
             "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
+            "mainAdjustmentDialsReachCaptureSettings" to ::mainAdjustmentDialsReachCaptureSettings,
             "mainCameraHasMeasuredHybridQuickControl" to ::mainCameraHasMeasuredHybridQuickControl,
             "cameraOwnsTheFirstVisibleFrame" to ::cameraOwnsTheFirstVisibleFrame,
             "cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow" to ::cameraLaunchNeverBecomesBlankAfterLegacyAutoHideWindow,
@@ -784,6 +785,43 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
         runOnMainSync { activity.finish() }
         waitForIdleSync()
+    }
+
+    private fun mainAdjustmentDialsReachCaptureSettings() {
+        val model = MainSensorControls()
+        model.angle = 180
+        require(model.shutter(30) in 16_666_665L..16_666_667L)
+        model.angle = 90
+        require(model.shutter(30) in 8_333_332L..8_333_334L)
+        val neutral = model.tonePoints(16)
+        model.shadows = 15
+        val lifted = model.tonePoints(16)
+        require(lifted[1] > neutral[1] && lifted[31] == 1f)
+        require((1 until 16).all { lifted[2*it+1] >= lifted[2*it-1] })
+        val a = startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaAllProCameraActivity
+        try {
+            val root = a.findViewById<ViewGroup>(android.R.id.content)
+            val q = awaitTagged(root,"v287_main_q_button",4000)
+            runOnMainSync { q.performClick() }
+            MainCameraAdjustments.groups.indices.forEach { awaitTagged(root,"main_adjustments_$it",4000) }
+            runOnMainSync {
+                val lens = a.proDials(1)
+                require(lens.any { it.name == "Manual focus distance" })
+                if (a.irisStops().size <= 1) require(a.proDials(0).none { it.name == "Aperture" && it.apply != null })
+                fun row(name: String) = a.proDials(3).first { it.name == name }
+                val timer=row("Photo timer")
+                timer.apply!!.invoke(timer.values.indexOf("2 s"))
+                require(row("Photo timer").value == "2 s")
+                val scope=row("Histogram or vectorscope")
+                scope.apply!!.invoke(scope.values.indexOf("Vectorscope"))
+                require(row("Histogram or vectorscope").value == "Vectorscope")
+                row("Histogram or vectorscope").apply!!.invoke(0)
+                val zebra=row("Zebra threshold")
+                zebra.apply!!.invoke(zebra.values.indexOf("80%"))
+                require(row("Zebra threshold").value == "80%")
+            }
+        } finally { runOnMainSync { a.finish() }; waitForIdleSync() }
     }
 
     private fun mainCameraHasMeasuredHybridQuickControl() {

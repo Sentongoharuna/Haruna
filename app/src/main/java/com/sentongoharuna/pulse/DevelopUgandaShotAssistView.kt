@@ -29,6 +29,8 @@ class DevelopUgandaShotAssistView(
         const val MODE_BOTH = 3
     }
 
+    @Volatile var zebraThreshold = 236
+
     private val worker =
         Executors.newSingleThreadExecutor()
 
@@ -264,7 +266,7 @@ class DevelopUgandaShotAssistView(
                                     MODE_BOTH
                                 ) &&
                             here >=
-                                236 &&
+                                zebraThreshold &&
                             x %
                                 4 ==
                                 0 &&

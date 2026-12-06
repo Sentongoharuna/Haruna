@@ -296,7 +296,7 @@ object DevelopUgandaV242QualityMatchPro {
             )
             drawer.addView(header)
             drawer.addView(TextView(activity).apply {
-                text = "A7 V operating ideas: touch/face tracking, live exposure status and recall. EOS R5 Mark II operating ideas: Q control, zebra, false colour, waveform and lens truth. Every value below comes from the active phone Camera2/CameraX session; this is not Sony or Canon hardware."
+                text = "Choose a group, then tap a setting to adjust it while watching the preview."
                 textSize = 7.3f
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 setPadding(dp(2), 0, dp(2), dp(7))
@@ -331,6 +331,20 @@ object DevelopUgandaV242QualityMatchPro {
                 setPadding(dp(5), dp(4), dp(5), dp(7))
             })
 
+            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                v253Section(body, "CAMERA ADJUSTMENTS")
+                MainCameraAdjustments.groups.forEachIndexed { index, title ->
+                    body.addView(v253MiniAction(title) {
+                        setDrawer(false)
+                        MainCameraAdjustments(activity, index).show()
+                    }.apply {
+                        tag = "main_adjustments_$index"
+                        minHeight = dp(48)
+                        textSize = 15f
+                        contentDescription = title
+                    })
+                }
+            }
             v253Section(body, "MAIN CAMERA • QUICK CONTROL")
             val v288Console = v253LiveValue(activity.v288OperatorConsole()).apply {
                 textSize = 12f
