@@ -1350,7 +1350,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val edits=listOf(layer.copy(colour=android.graphics.Color.GREEN),layer.copy(scale=50,mask=1),
                 layer.copy(blend=2),layer.copy(mask=3,points=listOf(0f to 0f,.4f to 0f,.4f to 1f,0f to 1f)),
                 layer.copy(uri=android.net.Uri.fromFile(video).toString(),photo=false,duration=1000))
-            val parts=edits.map{TimelinePart(base,0,it.duration,TimelineStyle(photo=true,layers=listOf(it)))}
+            val parts=edits.map{TimelinePart(base,0,it.duration,TimelineStyle(photo=true,layers=listOf(it)))} +
+                TimelinePart(base,0,500,TimelineStyle(photo=true,layers=listOf(layer,layer.copy(uri=base.toString(),scale=35)))) +
+                TimelinePart(base,0,500,TimelineStyle(photo=true,layers=listOf(layer.copy(mask=4))))
             val out=java.io.File(dir,"out.mp4")
             val done=java.util.concurrent.CompletableFuture<Unit>()
             runOnMainSync {
@@ -1374,6 +1376,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 require(android.graphics.Color.blue(rgb(1230,80,48))>160 && red(rgb(1230,80,48))){"Screen blend failed"}
                 require(blue(rgb(1730,120,48)) && android.graphics.Color.green(rgb(1730,20,48))>160){"Freehand mask failed"}
                 require(android.graphics.Color.red(rgb(2100,32,48))>140 && android.graphics.Color.red(rgb(2850,32,48))<90){"Video layer did not advance"}
+                require(blue(rgb(3250,80,48)) && android.graphics.Color.green(rgb(3250,12,12))>160){"Overlay stacking order failed"}
+                require(blue(rgb(3750,12,12))){"Person cutout failed to expose the background"}
             }finally{reader.release()}
         }finally{dir.deleteRecursively()}
     }
