@@ -11,6 +11,11 @@ import kotlin.math.pow
 internal class MainSensorControls {
     var mode: String? = null
     var iris: Float? = null
+    var softwareShutter=false
+    var ceiling: Int?=null
+    var pattern="Camera"
+    var lastMeterMs=0L
+    val metersIso get() = mode=="Shutter priority" && softwareShutter
     var iso = 200
     var timeNs = 16_666_667L
     var angle: Int? = null
@@ -41,19 +46,19 @@ internal class MainSensorControls {
         val writable = c.availableCaptureRequestKeys.orEmpty()
         fun <T : Any> put(k: R.Key<T>, v: T?) { if (v != null && k in writable) b.setCaptureRequestOption(k, v) }
         if (mode != null) {
-            put(R.CONTROL_AE_MODE, if (mode == "Manual") R.CONTROL_AE_MODE_OFF else R.CONTROL_AE_MODE_ON)
+            put(R.CONTROL_AE_MODE, if (mode == "Manual" || metersIso) R.CONTROL_AE_MODE_OFF else R.CONTROL_AE_MODE_ON)
             if (mode == "Manual" || mode == "Shutter priority") {
                 val range = c[C.SENSOR_INFO_EXPOSURE_TIME_RANGE]
                 if (range != null) put(R.SENSOR_EXPOSURE_TIME, range.clamp(if(photo) shutter(fps) else shutter(fps).coerceAtMost(1_000_000_000L / fps.coerceAtLeast(1))))
             }
-            if (mode == "Manual" || mode == "ISO priority") put(R.SENSOR_SENSITIVITY, c[C.SENSOR_INFO_SENSITIVITY_RANGE]?.clamp(iso))
-            if (Build.VERSION.SDK_INT >= 36 && (mode == "Shutter priority" || mode == "ISO priority")) {
+            if (mode == "Manual" || mode == "ISO priority" || metersIso) put(R.SENSOR_SENSITIVITY, c[C.SENSOR_INFO_SENSITIVITY_RANGE]?.clamp(if (metersIso) iso.coerceAtMost(ceiling ?: iso) else iso))
+            if (Build.VERSION.SDK_INT >= 36 && !metersIso && (mode == "Shutter priority" || mode == "ISO priority")) {
                 put(R.CONTROL_MODE, R.CONTROL_MODE_AUTO)
                 put(R.CONTROL_AE_PRIORITY_MODE, if (mode == "ISO priority") R.CONTROL_AE_PRIORITY_MODE_SENSOR_SENSITIVITY_PRIORITY else R.CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY)
             }
         }
         if (mode == "Aperture priority" || mode == "Manual") put(R.LENS_APERTURE, iris)
-        if (mode != "Manual") { put(R.CONTROL_AE_EXPOSURE_COMPENSATION, ev); put(R.CONTROL_AE_LOCK, aeLock) }
+        if (mode != "Manual" && !metersIso) { put(R.CONTROL_AE_EXPOSURE_COMPENSATION, ev); put(R.CONTROL_AE_LOCK, aeLock) }
         put(R.LENS_FILTER_DENSITY, nd)
         put(R.CONTROL_AE_ANTIBANDING_MODE, flicker)
         put(R.CONTROL_AWB_MODE, awb)

@@ -69,7 +69,7 @@ need(exposure.count("setExposureCompensationIndex(requestedIndex)") == 1,
 
 controls = selected(
     camera,
-    "    private fun v244ApplyCamera2Controls(): String {",
+    "    private fun v244ApplyCamera2Controls(restoreImageProcessing: Boolean = false): String {",
     "\n    internal fun v244CycleShutterAngle(): String {",
     "Camera2 controls",
 )

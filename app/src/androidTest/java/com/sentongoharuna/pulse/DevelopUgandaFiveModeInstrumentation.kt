@@ -834,6 +834,15 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     private fun mainAdjustmentDialsReachCaptureSettings() {
+        require(MainExposureMeter.nextIso(400,112,112,50,800)==400)
+        require(MainExposureMeter.nextIso(790,42,112,50,800)==800)
+        require(MainExposureMeter.nextIso(400,210,112,50,800)<400)
+        val sample=android.graphics.Bitmap.createBitmap(40,40,android.graphics.Bitmap.Config.ARGB_8888)
+        sample.eraseColor(android.graphics.Color.WHITE)
+        for(y in 14..26) for(x in 14..26) sample.setPixel(x,y,android.graphics.Color.BLACK)
+        require(MainExposureMeter.luminance(sample,"Tap spot",.5f,.5f)<10)
+        require(MainExposureMeter.luminance(sample,"Highlights",.5f,.5f)>240)
+        sample.recycle()
         val model = MainSensorControls()
         model.angle = 180
         require(model.shutter(30) in 16_666_665L..16_666_667L)

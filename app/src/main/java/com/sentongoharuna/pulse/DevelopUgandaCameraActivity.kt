@@ -795,8 +795,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 if (
-                    (motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
-                    !cleanModeEnabled &&
+                    (proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (!cleanModeEnabled || proSensor.metersIso) &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
                     ::directorOverlayView.isInitialized &&
@@ -831,6 +831,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         // screen-only exposure/light reading. No CameraX use case is
                         // added and no V277 guide can be burned into the saved master.
                         try {
+                            if (proSensor.metersIso && mainControlsEnabled()) meterMainShutter(bitmap)
                             motionEventsView?.submitFrame(bitmap)
                             lightScopeSample = DevelopUgandaV277LightingExposure.analysePreview(
                                 this@DevelopUgandaCameraActivity,
@@ -847,7 +848,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 uiHandler.postDelayed(
                     this,
                     when {
-                        objectTrackingActive() -> 340L
+                        proSensor.metersIso || objectTrackingActive() -> 340L
                         headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
                         else -> 1100L
@@ -1993,6 +1994,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var proSeries = "Standard"
     private var proRestoreSeries: (() -> Unit)? = null
     private var proFlash = ImageCapture.FLASH_MODE_OFF
+    private var proPhotoFormat = ImageCapture.OUTPUT_FORMAT_JPEG
+    private val proPhotoFormats = mapOf(
+        "JPEG" to ImageCapture.OUTPUT_FORMAT_JPEG,
+        "Ultra HDR JPEG" to ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR,
+        "RAW / DNG" to ImageCapture.OUTPUT_FORMAT_RAW,
+        "RAW + JPEG" to ImageCapture.OUTPUT_FORMAT_RAW_JPEG,
+    )
     private var proPhotoTicket = 0L
     private var proPhotosPending = false
     private var proZebra = 93
@@ -2023,6 +2031,35 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             proRequestStatus.takeIf { it.isNotBlank() }).joinToString("   ·   ").ifBlank { "Waiting for lens readings" }
     }
 
+    private var proMeterX=.5f
+    private var proMeterY=.5f
+    private fun meterMainShutter(bitmap: android.graphics.Bitmap) {
+        val cam=camera ?: return
+        val c=proCameraData() ?: return
+        val state=proSensor
+        if (!state.metersIso || state.aeLock==true) return
+        val f=freshIrisFrame() ?: return
+        val measured=f.iso ?: return
+        if (f.received<=state.lastMeterMs || f.aeMode!=CaptureRequest.CONTROL_AE_MODE_OFF) return
+        val range=c[CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE] ?: return
+        val maximum=range.clamp(state.ceiling ?: range.upper)
+        val step=cam.cameraInfo.exposureState.exposureCompensationStep.toFloat()
+        val target=((if (state.pattern=="Highlights") 220.0 else 112.0)*Math.pow(2.0,(state.ev ?: 0)*step/2.2)).roundToInt().coerceIn(12,245)
+        val luma=MainExposureMeter.luminance(bitmap,state.pattern,proMeterX,proMeterY)
+        val next=MainExposureMeter.nextIso(measured,luma,target,range.lower,maximum)
+        if (next==measured || next==state.iso && state.lastMeterMs>0) return
+        state.lastMeterMs=f.received
+        state.iso=next
+        val update=CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY,next).build()
+        val future=Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(update)
+        future.addListener({
+            if (camera===cam && state===proSensor && state.metersIso && state.iso==next && runCatching { future.get() }.isFailure) {
+                state.lastMeterMs=0
+                proRequestStatus="ISO update declined"
+            }
+        },ContextCompat.getMainExecutor(this))
+    }
+
     private fun appendMainRequest(builder: CaptureRequestOptions.Builder) {
         if (!mainControlsEnabled() || !proSensorTouched) return
         val c = proCameraData() ?: return
@@ -2035,9 +2072,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         action()
         proSensorTouched = true
         proRequestStatus = "Request pending"
-        val message = v244ApplyCamera2Controls()
-        if (!message.startsWith("MASTER LOCK")) {
-            if (message.contains("UNAVAILABLE") || message.contains("NOT READY") || message.contains("NOT EXPOSED")) proRequestStatus = message
+        val message = v244ApplyCamera2Controls(restoreImageProcessing = true)
+        if (message.contains("UNAVAILABLE") || message.contains("NOT READY") || message.contains("NOT EXPOSED")) {
+            proRequestStatus = message
         }
     }
 
@@ -2058,7 +2095,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         fun modes(name: String, help: String, key: CaptureRequest.Key<Int>, available: IntArray?,
                   labels: Map<Int,String>, selected: Int?, set: (Int?) -> Unit) {
             val values = available.orEmptyList().filter { it in labels }.associateWith { labels.getValue(it) }
-            val options = if (key in keys && values.isNotEmpty()) listOf("Camera") + values.values else emptyList()
+            val options = if (key in keys && values.isNotEmpty() && (values.size>1 || values.keys.first()!=0)) listOf("Camera") + values.values else emptyList()
             dial(name, help, options, values[selected] ?: "Camera") { label ->
                 commitMainSensor { set(values.entries.firstOrNull { it.value == label }?.key) }
             }
@@ -2080,12 +2117,20 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (CaptureRequest.CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY in priorities) add("Shutter priority")
                     if (CaptureRequest.CONTROL_AE_PRIORITY_MODE_SENSOR_SENSITIVITY_PRIORITY in priorities) add("ISO priority")
                 }
-                if (manual) add("Manual")
+                if (manual) {
+                    if ("Shutter priority" !in this) add("Shutter priority")
+                    add("Manual")
+                }
             }
-            dial("Exposure mode", "Program uses automatic exposure. In a priority mode the phone meters the other exposure settings. Manual fixes both shutter and ISO.", modes, s.mode ?: if (v244ShutterAngle > 0 || v244Iso > 0) "Manual" else "Program auto") { mode ->
+            val nativeShutter=android.os.Build.VERSION.SDK_INT>=36 && CaptureRequest.CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY in priorities && CaptureRequest.CONTROL_AE_PRIORITY_MODE in keys
+            fun updateMeterMode() {
+                s.softwareShutter=manual && (!nativeShutter || s.ceiling!=null || s.pattern!="Camera")
+                s.lastMeterMs=0
+            }
+            dial("Exposure mode", "Program uses automatic exposure. In a priority mode the camera meters the other settings. Shutter priority uses preview metering when native priority is unavailable. Manual fixes both shutter and ISO.", modes, s.mode ?: if (v244ShutterAngle > 0 || v244Iso > 0) "Manual" else "Program auto") { mode ->
                 commitMainSensor {
                     if (s.mode != "Manual") { freshIrisFrame()?.iso?.let { s.iso = it }; freshIrisFrame()?.exposure?.let { s.timeNs = it } }
-                    s.mode = mode; v244ShutterAngle = 0; v244Iso = 0
+                    s.mode = mode; updateMeterMode(); v244ShutterAngle = 0; v244Iso = 0
                     s.iris = if (mode == "Aperture priority" || mode == "Manual") (s.iris ?: stops.firstOrNull()) else null
                     if (mode == "Program auto") { s.aeLock = false; s.angle = null }
                 }
@@ -2100,7 +2145,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             fun selectTime(ns: Long, angle: Int?) = commitMainSensor {
                 if (s.mode != "Manual" && "Shutter priority" in modes) s.mode = "Shutter priority"
                 else if (s.mode != "Manual") { s.iso = freshIrisFrame()?.iso ?: s.iso; s.mode = "Manual" }
-                s.timeNs = ns; s.angle = angle
+                s.timeNs = ns; s.angle = angle; updateMeterMode()
             }
             val shutterLabel = "1/" + (1e9/s.shutter(fps)).roundToInt()
             val shutterOptions = times.map { "1/$it" }
@@ -2130,12 +2175,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     else { if (s.mode != "Manual") { s.mode=if ("ISO priority" in modes) "ISO priority" else "Manual"; s.timeNs=freshIrisFrame()?.exposure ?: s.timeNs }; s.iso=it.toInt() }
                 }
             }
+            dial("Auto ISO ceiling","Choose the highest sensitivity for shutter priority. The preview meter holds the selected shutter speed and varies ISO up to this limit.",
+                if (manual && isos.isNotEmpty()) listOf("Lens maximum")+isos.map { it.toString() } else emptyList(),s.ceiling?.toString() ?: "Lens maximum") {
+                commitMainSensor {
+                    s.ceiling=it.toIntOrNull()
+                    if (s.mode!="Shutter priority") { val f=freshIrisFrame(); s.timeNs=f?.exposure ?: s.timeNs; s.iso=f?.iso ?: s.iso; s.mode="Shutter priority" }
+                    updateMeterMode()
+                }
+            }
+            dial("Metering pattern","In shutter priority, average the frame, weight the centre, meter the last tapped spot or protect bright details. Camera uses native priority if available.",
+                if (manual) listOf("Camera","Average","Centre","Tap spot","Highlights") else emptyList(),s.pattern) { commitMainSensor {
+                    s.pattern=it
+                    if (s.mode!="Shutter priority") { val f=freshIrisFrame(); s.timeNs=f?.exposure ?: s.timeNs; s.iso=f?.iso ?: s.iso; s.mode="Shutter priority" }
+                    updateMeterMode()
+                } }
             val ev = irisEvState()
             val indices = if (ev != null && s.mode != "Manual" && s.aeLock != true) (ev.exposureCompensationRange.lower..ev.exposureCompensationRange.upper).toList() else emptyList()
             val evs = indices.map { String.format(Locale.US,"%+.2f EV", it*(ev?.exposureCompensationStep?.toFloat() ?: 0f)) }
             dial("Exposure compensation", "Bias the automatic meter brighter or darker. Use with unlocked automatic exposure.", evs,
                 evs.getOrNull(indices.indexOf(s.ev ?: ev?.exposureCompensationIndex)) ?: "") { commitMainSensor { s.ev=indices[evs.indexOf(it)] } }
-            if (c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true && s.mode != "Manual") toggle("Exposure lock","Hold the current automatic exposure.",s.aeLock==true) { commitMainSensor { s.aeLock=it } }
+            if ((c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true || s.metersIso) && s.mode != "Manual") toggle("Exposure lock","Hold the current automatic exposure.",s.aeLock==true) { commitMainSensor { s.aeLock=it } }
             else note("Exposure lock","Requires automatic exposure and an AE-lock capable lens.")
             val densities=c?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FILTER_DENSITIES)?.distinct()?.sorted().orEmpty()
             dial("Optical ND", "Physical neutral-density filter strength in stops. A fixed phone lens may require a clip-on filter.", if (densities.size > 1 && CaptureRequest.LENS_FILTER_DENSITY in keys) densities.map { "$it stops" } else emptyList(), "${s.nd ?: 0f} stops") { commitMainSensor { s.nd=it.substringBefore(' ').toFloat() } }
@@ -2147,7 +2206,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     v244ApplyCamera2Controls(); v246ApplyCinemaImageEngine(); v247ApplyAdaptiveDetail()
                 }
             }
-            note("Base ISO, Auto ISO ceiling and EI","This recorder exposes sensor sensitivity and metered readback. Independent cinema EI and a hardware Auto ISO ceiling are unavailable.")
+            note("Base ISO and EI","This recorder exposes sensor sensitivity and metered readback. The phone does not expose an independent cinema exposure index.")
         }
         if (group == 1) {
             action("Lens and focal length") { beforeTake { showRealCameraDevicePicker() } }
@@ -2255,7 +2314,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             dial("Proxy quality","Choose the smaller review copy quality.",listOf("LOW","BALANCED","HIGH"),v265ProxyQuality()) { v265SetProxyQuality(it) }
             action("Proxy and media review") { beforeTake { v265OpenProxySyncReview() } }
             dial("Timecode display","Choose the camera display clock.",listOf("REC RUN","FREE RUN","TIME OF DAY"),v256TimecodeMode()) { v256SetTimecodeMode(it) }
-            action("RAW / JPEG photography") { beforeTake { startActivity(Intent(this,DevelopUgandaPhotoProCameraActivity::class.java)) } }
+            val stillFormats=cam?.let { runCatching { ImageCapture.getImageCaptureCapabilities(it.cameraInfo).supportedOutputFormats }.getOrNull() }.orEmpty()
+            dial("Photo file format","Choose the format for the main shutter. RAW + JPEG saves both versions of each exposure.",proPhotoFormats.filterValues { it in stillFormats }.keys.toList(),proPhotoFormats.entries.firstOrNull { it.value==proPhotoFormat }?.key ?: "JPEG") { beforeTake {
+                proPhotoFormat=proPhotoFormats.getValue(it)
+                if(captureModes[captureModeIndex]!="PHOTO") cycleCaptureMode() else bindCamera()
+            } }
+            action("Open Photo Pro") { beforeTake { startActivity(Intent(this,DevelopUgandaPhotoProCameraActivity::class.java)) } }
             dial("Photo timer","Delay the first exposure after tapping the shutter.",listOf("0","2","5","10").map { "$it s" },"$proTimer s") { beforeTake { proTimer=it.substringBefore(' ').toInt() } }
             dial("Photo burst","Save each JPEG before taking the next frame.",listOf("1","3","5","10"),proBurst.toString()) { beforeTake { proBurst=it.toInt() } }
             dial("Interval between photos","Wait after each saved photo in a burst.",listOf(0,1,2,5,10).map { "$it s" },"${proIntervalMs/1000} s") { beforeTake { proIntervalMs=it.substringBefore(' ').toInt()*1000 } }
@@ -2268,14 +2332,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val flashModes=mapOf("Off" to ImageCapture.FLASH_MODE_OFF,"Auto" to ImageCapture.FLASH_MODE_AUTO,"On" to ImageCapture.FLASH_MODE_ON)
             dial("Still flash","Use the built-in flash during still capture.",if(cam?.cameraInfo?.hasFlashUnit()==true) flashModes.keys.toList() else emptyList(),flashModes.entries.first { it.value==proFlash }.key) { beforeTake { proFlash=flashModes.getValue(it); imageCapture?.flashMode=proFlash } }
             note("Production hardware","The MP4 uses system microphone routing and analogue gain. WAV controls are separate. Dual-card relay, genlock and external flash groups require compatible hardware.")
-            note("Special still modes","Main Camera saves JPEG. RAW availability is shown in Photo Pro. Mechanical shutter, pixel shift, multi-exposure blending and wireless flash sync are unavailable in Main Camera.")
+            note("Special still modes","The photo format dial lists the encoders this capture session supports. Mechanical shutter, hardware pixel shift and wireless flash sync are unavailable. For composited exposures, open the editor and blend two layers.")
         }
         return rows
     }
 
     private fun IntArray?.orEmptyList(): List<Int> = this?.toList().orEmpty()
 
-    private fun v244ApplyCamera2Controls(): String {
+    private fun v244ApplyCamera2Controls(restoreImageProcessing: Boolean = false): String {
         val cam = camera ?: return "CAMERA NOT READY"
 
         if (recording != null) {
@@ -2486,7 +2550,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val ticket = ++proRequestNumber
                 applied.addListener({
                     if (camera === cam && proRequestNumber == ticket) {
-                        proRequestStatus = if (runCatching { applied.get() }.isSuccess) "Request accepted" else "Camera declined request"
+                        val accepted = runCatching { applied.get() }.isSuccess
+                        proRequestStatus = if (accepted) "Request accepted" else "Camera declined request"
+                        if (accepted && restoreImageProcessing && recording == null) {
+                            v246ApplyCinemaImageEngine()
+                            v247ApplyAdaptiveDetail(applyHighlightProtection = false)
+                        }
                     }
                 }, ContextCompat.getMainExecutor(this))
             }
@@ -10964,6 +11033,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         val px = x.coerceIn(0f, previewView.width.toFloat())
         val py = y.coerceIn(0f, previewView.height.toFloat())
+        if (mainControlsEnabled()) { proMeterX=px/previewView.width; proMeterY=py/previewView.height }
         val token = coreFocusGeneration + 1L
         coreFocusGeneration = token
 
@@ -12376,7 +12446,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         imageCapture = null
 
         if (photoMode) {
+            val formats=selectedCameraInfo?.let { runCatching { ImageCapture.getImageCaptureCapabilities(it).supportedOutputFormats }.getOrNull() }.orEmpty()
+            if (mainControlsEnabled() && proPhotoFormat !in formats) proPhotoFormat=ImageCapture.OUTPUT_FORMAT_JPEG
             imageCapture = ImageCapture.Builder()
+                .setOutputFormat(if(mainControlsEnabled()) proPhotoFormat else ImageCapture.OUTPUT_FORMAT_JPEG)
                 .setResolutionSelector(androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
                     .setResolutionStrategy(androidx.camera.core.resolutionselector.ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
                     .build())
@@ -12460,7 +12533,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // The recorded-frame effect becomes active only when REC starts and can destabilize
         // the encoder/surface pipeline on some devices. Photo overlay remains available.
         var session =
-            if (photoMode) {
+            if (photoMode && mainControlsEnabled() && proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG) {
+                SessionConfig.Builder(preview,imageCapture!!).build()
+            } else if (photoMode) {
                 overlayEffect = OverlayEffect(
                     CameraEffect.IMAGE_CAPTURE,
                     0,
@@ -12502,6 +12577,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     p.unbindAll()
                     overlayEffect?.close()
                     overlayEffect = null
+                    if (mainControlsEnabled()) proPhotoFormat=ImageCapture.OUTPUT_FORMAT_JPEG
                     imageCapture = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
                     p.bindToLifecycle(this, selector, preview, imageCapture!!).also {
                         toast("Device photo mode • image overlay unavailable")
@@ -16160,47 +16236,25 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     Locale.US
                 ).format(Date())
 
-        val values = ContentValues().apply {
-            put(
-                MediaStore.Images.Media.DISPLAY_NAME,
-                photoName
-            )
-            put(
-                MediaStore.Images.Media.MIME_TYPE,
-                "image/jpeg"
-            )
-
-            if (
-                android.os.Build.VERSION.SDK_INT >=
-                29
-            ) {
-                put(
-                    MediaStore.Images.Media.RELATIVE_PATH,
-                    "Pictures/develop.uganda"
-                )
+        fun output(raw: Boolean): ImageCapture.OutputFileOptions {
+            val values=ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, photoName + if (raw) ".dng" else ".jpg")
+                put(MediaStore.MediaColumns.MIME_TYPE, if (raw) "image/x-adobe-dng" else "image/jpeg")
+                if (Build.VERSION.SDK_INT>=29) put(MediaStore.MediaColumns.RELATIVE_PATH,"Pictures/develop.uganda")
             }
+            val collection=if (raw) MediaStore.Files.getContentUri("external") else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            return ImageCapture.OutputFileOptions.Builder(contentResolver,collection,values).build()
         }
-
-        val output =
-            ImageCapture.OutputFileOptions.Builder(
-                contentResolver,
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                values
-            )
-                .build()
-
-        statusView.text = "CAPTURING"
-
-        capture.takePicture(
-            output,
-            ContextCompat.getMainExecutor(this),
-            object :
-                ImageCapture.OnImageSavedCallback {
-
+        val format=if (mainControlsEnabled()) proPhotoFormat else ImageCapture.OUTPUT_FORMAT_JPEG
+        var outstanding=if (format==ImageCapture.OUTPUT_FORMAT_RAW_JPEG) 2 else 1
+        var failed=false
+        statusView.text="CAPTURING"
+        val callback=object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(
                     result:
                     ImageCapture.OutputFileResults
                 ) {
+                    if (failed || --outstanding>0) return
                     complete(true)
                     statusView.text = "PHOTO SAVED"
                     statusView.setTextColor(
@@ -16223,6 +16277,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     exception:
                     ImageCaptureException
                 ) {
+                    if (failed) return
+                    failed=true
                     complete(false)
                     statusView.text = "PHOTO ERROR"
                     statusView.setTextColor(
@@ -16232,8 +16288,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         "Photo capture failed"
                     )
                 }
-            }
-        )
+        }
+        val executor=ContextCompat.getMainExecutor(this)
+        try {
+            if (format==ImageCapture.OUTPUT_FORMAT_RAW_JPEG) capture.takePicture(output(true),output(false),executor,callback)
+            else capture.takePicture(output(format==ImageCapture.OUTPUT_FORMAT_RAW),executor,callback)
+        } catch (failure: RuntimeException) {
+            failed=true
+            complete(false)
+            toast("Photo format unavailable on this capture session")
+        }
     }
 
     private fun refreshReportPillStates() {
