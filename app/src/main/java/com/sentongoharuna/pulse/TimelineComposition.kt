@@ -25,7 +25,14 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import kotlin.math.ceil
 
-internal data class MotionKey(val ms: Long, val zoom: Float, val x: Float, val y: Float)
+internal data class MotionKey(val ms: Long, val zoom: Float, val x: Float, val y: Float,
+    val angle: Float = 0f, val titleX: Float = 0f, val titleY: Float = -.8f, val gain: Float = 1f,
+    val easeStart: Float = 1f/3, val easeEnd: Float = 2f/3)
+
+internal fun curveProgress(t: Float, first: Float, second: Float): Float {
+    val u = 1f-t
+    return 3*u*u*t*first + 3*u*t*t*second + t*t*t
+}
 
 internal fun motionAt(keys: List<MotionKey>, ms: Long): MotionKey {
     val end = keys.indexOfFirst { it.ms >= ms }
@@ -33,8 +40,9 @@ internal fun motionAt(keys: List<MotionKey>, ms: Long): MotionKey {
     if (end == 0) return keys.first()
     val a = keys[end - 1]
     val b = keys[end]
-    val t = (ms - a.ms).toFloat() / (b.ms - a.ms)
-    return MotionKey(ms, a.zoom + t * (b.zoom - a.zoom), a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))
+    val t = curveProgress((ms - a.ms).toFloat() / (b.ms - a.ms), a.easeStart, a.easeEnd)
+    fun mix(from: Float,to: Float) = from+t*(to-from)
+    return MotionKey(ms, a.zoom + t * (b.zoom - a.zoom), a.x + t * (b.x - a.x), mix(a.y,b.y),mix(a.angle,b.angle),mix(a.titleX,b.titleX),mix(a.titleY,b.titleY),mix(a.gain,b.gain), a.easeStart,a.easeEnd)
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -56,6 +64,23 @@ internal data class TimelineStyle(
     val canvas: CanvasEdit = CanvasEdit(),
     val curve: List<Pair<Long,Float>> = emptyList(),
 ) {
+    fun gainAt(ms: Long) = if (keys.isEmpty()) 1f else motionAt(keys,ms).gain
+
+    fun audioEffects(start: Long): List<androidx.media3.common.audio.AudioProcessor> {
+        if (keys.none { it.gain != 1f }) return emptyList()
+        return listOf(androidx.media3.common.audio.GainProcessor(object : androidx.media3.common.audio.GainProcessor.GainProvider {
+            private var lastMs = Long.MIN_VALUE
+            private var lastGain = 1f
+            override fun getGainFactorAtSamplePosition(samplePosition: Long, sampleRate: Int): Float {
+                val ms = start + samplePosition*1000/sampleRate
+                if (ms != lastMs) { lastGain=gainAt(ms); lastMs=ms }
+                return lastGain
+            }
+            override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long =
+                if (getGainFactorAtSamplePosition(samplePosition,sampleRate) == 1f) samplePosition + 1 else C.TIME_UNSET
+        }))
+    }
+
     fun rateAt(ms: Long): Float {
         if (curve.isEmpty()) return speed
         val i = curve.indexOfFirst { it.first >= ms }
@@ -105,9 +130,21 @@ internal data class TimelineStyle(
             "Monochrome" -> add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(-100f * mix).build())
             "Vivid" -> add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(38f * mix).build())
         }
-        if (keys.isNotEmpty()) add(androidx.media3.effect.MatrixTransformation { timeUs ->
-            val key = motionAt(keys, startMs + timeUs / 1000)
-            android.graphics.Matrix().apply { setScale(key.zoom, key.zoom); postTranslate(key.x, key.y) }
+        if (keys.isNotEmpty()) add(object : androidx.media3.effect.MatrixTransformation {
+            private var aspect = 1f
+            override fun configure(inputWidth: Int,inputHeight: Int): androidx.media3.common.util.Size {
+                aspect = inputWidth.toFloat()/inputHeight
+                return androidx.media3.common.util.Size(inputWidth,inputHeight)
+            }
+            override fun getMatrix(presentationTimeUs: Long): android.graphics.Matrix {
+                val key = motionAt(keys,startMs+presentationTimeUs/1000)
+                return android.graphics.Matrix().apply {
+                    setScale(aspect*key.zoom,key.zoom)
+                    postRotate(key.angle)
+                    postScale(1f/aspect,1f)
+                    postTranslate(key.x,key.y)
+                }
+            }
         })
         if (brightness != 0f) add(Brightness(brightness))
         if (contrast != 0f) add(Contrast(contrast))
@@ -117,8 +154,14 @@ internal data class TimelineStyle(
                 setSpan(BackgroundColorSpan(0xB0000000.toInt()), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 setSpan(AbsoluteSizeSpan(30), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(text, StaticOverlaySettings.Builder()
-                .setBackgroundFrameAnchor(0f, -0.80f).setOverlayFrameAnchor(0f, -1f).build()))))
+            add(OverlayEffect(listOf(object : TextOverlay() {
+                override fun getText(presentationTimeUs: Long) = text
+                override fun getOverlaySettings(presentationTimeUs: Long): StaticOverlaySettings {
+                    val key = if(keys.isEmpty()) null else motionAt(keys,startMs+presentationTimeUs/1000)
+                    return StaticOverlaySettings.Builder().setBackgroundFrameAnchor(key?.titleX ?: 0f,key?.titleY ?: -.8f)
+                        .setOverlayFrameAnchor(0f,-1f).build()
+                }
+            })))
         }
     }
 }
@@ -142,7 +185,7 @@ internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: 
         EditedMediaItem.Builder(builder.build()).setFrameRate(30)
             .setRemoveAudio(part.style.muted || separateSound || part.style.photo)
             .setSpeed(part.style.provider(part.start,part.end))
-            .setEffects(Effects(emptyList(), part.style.framedEffects(width,height,fill,part.start))).build()
+            .setEffects(Effects(part.style.audioEffects(part.start), part.style.framedEffects(width,height,fill,part.start))).build()
     }
     val sequences = mutableListOf(if (separateSound || parts.all { it.style.muted || it.style.photo }) EditedMediaItemSequence.withVideoFrom(picture)
         else EditedMediaItemSequence.withAudioAndVideoFrom(picture))
@@ -154,7 +197,8 @@ internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: 
             } else {
                 val source = MediaItem.Builder().setUri(part.uri).setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder().setStartPositionMs(part.start).setEndPositionMs(part.end).build()).build()
-                audioTrack.addItem(EditedMediaItem.Builder(source).setRemoveVideo(true).setSpeed(part.style.provider(part.start,part.end)).build())
+                audioTrack.addItem(EditedMediaItem.Builder(source).setRemoveVideo(true).setSpeed(part.style.provider(part.start,part.end))
+                    .setEffects(Effects(part.style.audioEffects(part.start),emptyList())).build())
             }
         }
         sequences.add(audioTrack.build())

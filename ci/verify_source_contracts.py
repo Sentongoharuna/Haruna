@@ -223,7 +223,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29071' in gradle and 'versionName = "290.71-timeline-editor"' in gradle,
+need('versionCode = 29072' in gradle and 'versionName = "290.72-timeline-editor"' in gradle,
      "head-align-af version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -814,12 +814,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29071',
-    'versionName = "290.71-timeline-editor"',
-    "Run all 43 bounded API 35 device tests",
+    'versionCode = 29072',
+    'versionName = "290.72-timeline-editor"',
+    "Run all 44 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29071-TIMELINE-EDITOR-APK-",
+    "00-DOWNLOAD-DU29072-TIMELINE-EDITOR-APK-",
 ):
     need(anchor in recovery_workflow, f"head-align-af workflow missing: {anchor}")
 
@@ -1186,7 +1186,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "290.71-timeline-editor",
+    "release": "290.72-timeline-editor",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

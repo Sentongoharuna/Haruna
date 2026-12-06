@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "keyframesAnimatePictureTitleAndGain" to ::keyframesAnimatePictureTitleAndGain,
             "timeEditsRenderMotionAndReverse" to ::timeEditsRenderMotionAndReverse,
             "timelineRendersTrimSpeedAndMusic" to ::timelineRendersTrimSpeedAndMusic,
             "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
@@ -1326,6 +1327,55 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 require(after > before + 20) { "Timed BRAND graph trace missing: $before -> $after" }
             } finally { reader.release() }
         } finally { input.delete() }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun keyframesAnimatePictureTitleAndGain() {
+        val dir = java.io.File(app.cacheDir,"keyframe-test").apply { mkdirs() }
+        try {
+            val src = java.io.File(dir,"in.mp4")
+            val out = java.io.File(dir,"out.mp4")
+            context.assets.open("keyframe-test.mp4").use { input -> src.outputStream().use { input.copyTo(it) } }
+            val first = MotionKey(0,1f,0f,0f,titleY=-.7f,gain=0f,easeStart=0f,easeEnd=.35f)
+            val last = MotionKey(1500,1f,0f,0f,angle=90f,titleY=.6f,gain=1f)
+            val keys = listOf(first,first.copy(ms=400),last)
+            require(motionAt(keys,950).angle in 19f..29f)
+            val part = TimelinePart(android.net.Uri.fromFile(src),0,2000,TimelineStyle(title="Guest",keys=keys))
+            val done = java.util.concurrent.CompletableFuture<Unit>()
+            runOnMainSync {
+                androidx.media3.transformer.Transformer.Builder(app).addListener(object : androidx.media3.transformer.Transformer.Listener {
+                    override fun onCompleted(c: androidx.media3.transformer.Composition,r: androidx.media3.transformer.ExportResult) { done.complete(Unit) }
+                    override fun onError(c: androidx.media3.transformer.Composition,r: androidx.media3.transformer.ExportResult,e: androidx.media3.transformer.ExportException) { done.completeExceptionally(e) }
+                }).build().start(timelineComposition(listOf(part),480,480,null),out.path)
+            }
+            done.get(75,TimeUnit.SECONDS)
+            val reader=android.media.MediaMetadataRetriever()
+            try {
+                reader.setDataSource(out.path)
+                fun inspect(us: Long): Pair<Boolean,Double> {
+                    val image=requireNotNull(reader.getFrameAtTime(us,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                    var left=image.width; var right=0; var top=image.height; var bottom=0; var white=0; var sum=0L
+                    try {
+                        for(y in 0 until image.height step 2) for(x in 0 until image.width step 2) {
+                            val rgb=image.getPixel(x,y)
+                            val r=android.graphics.Color.red(rgb); val g=android.graphics.Color.green(rgb)
+                            if(r>145 && g<80) { left=minOf(left,x);right=maxOf(right,x);top=minOf(top,y);bottom=maxOf(bottom,y) }
+                            if(r>150 && g>150 && android.graphics.Color.blue(rgb)>150) { white++;sum+=y }
+                        }
+                        require(right>left && white>0)
+                        return (right-left>bottom-top) to sum.toDouble()/white
+                    } finally { image.recycle() }
+                }
+                val early=inspect(200000); val late=inspect(1750000)
+                require(early.first && !late.first && early.second-late.second>150) { "Rotation or title position mismatch: $early -> $late" }
+            } finally { reader.release() }
+            val pcm=java.io.File(dir,"audio.pcm")
+            val session=com.arthenica.ffmpegkit.FFmpegKit.executeWithArguments(arrayOf("-y","-i",out.path,"-vn","-ac","1","-ar","8000","-f","s16le",pcm.path))
+            require(com.arthenica.ffmpegkit.ReturnCode.isSuccess(session.returnCode))
+            val samples=java.nio.ByteBuffer.wrap(pcm.readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            fun amplitude(offset: Int) = (offset until offset+800).map { kotlin.math.abs(samples.get(it).toInt()) }.average()
+            require(amplitude(13500)>amplitude(1000)*8+200)
+        } finally { dir.deleteRecursively() }
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

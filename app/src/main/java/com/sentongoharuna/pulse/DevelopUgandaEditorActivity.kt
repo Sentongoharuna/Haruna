@@ -776,7 +776,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
         }
         toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Duplicate", "Mute / unmute"), ::editTimeline) },
-            "Picture & text" to { menu("Picture and text", arrayOf("Filters", "Motion keyframes", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
+            "Picture & text" to { menu("Picture and text", arrayOf("Filters", "Keyframes and animation", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
             "Music" to { menu("Soundtrack", arrayOf("Choose audio file", "Remove soundtrack")) {
                 if (it == "Choose audio file") musicPicker.launch(arrayOf("audio/*")) else { checkpoint(); music = null; refreshAssemblyView() }
             } })
@@ -975,7 +975,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }))))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }))))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -991,7 +991,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     a.getBoolean(9), a.getDouble(10).toFloat(), a.getDouble(11).toFloat(), a.getBoolean(12), a.getString(13),
                     a.optString(14, "Original"), a.optInt(15, 100), a.optJSONArray(16)?.let { keys ->
                         (0 until keys.length()).map { keys.getJSONArray(it) }.map {
-                            MotionKey(it.getLong(0), it.getDouble(1).toFloat(), it.getDouble(2).toFloat(), it.getDouble(3).toFloat())
+                            MotionKey(it.getLong(0), it.getDouble(1).toFloat(), it.getDouble(2).toFloat(), it.getDouble(3).toFloat(),
+                                it.optDouble(4,0.0).toFloat(),it.optDouble(5,0.0).toFloat(),it.optDouble(6,-.8).toFloat(),
+                                it.optDouble(7,1.0).toFloat(),it.optDouble(8,1.0/3).toFloat(),it.optDouble(9,2.0/3).toFloat())
                         }.sortedBy { it.ms }
                     }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty()))
         }
@@ -1141,22 +1143,22 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     }
                 }.show()
             }
-            "Motion keyframes" -> {
+            "Keyframes and animation" -> {
                 if (sourceUri != clip.uri || !firstFrameRendered) return toast("Preview the clip first")
                 player?.pause()
                 val ms = (player?.currentPosition ?: return).coerceIn(clip.trimStartMs, clip.trimEndMs)
                 val keys = clip.style.keys
                 val visible = keys.filter { it.ms in clip.trimStartMs..clip.trimEndMs }
                 val entries = listOf("Set keyframe at playhead") + visible.map { "Edit keyframe · ${it.ms / 1000.0} s" }
-                AlertDialog.Builder(this).setTitle("Motion keyframes").setItems(entries.toTypedArray()) { _, n ->
+                AlertDialog.Builder(this).setTitle("Keyframes and animation").setItems(entries.toTypedArray()) { _, n ->
                     val key = if (n > 0) visible[n - 1] else if (keys.isEmpty()) MotionKey(ms, 1f, 0f, 0f) else motionAt(keys, ms).copy(ms = ms)
                     val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),0,dp(16),0) }
-                    fun slider(name: String, limit: Int, value: Int, offset: Int): SeekBar {
+                    fun slider(name: String, low: Int, high: Int, value: Float, unit: String = "%"): SeekBar {
                         val caption = TextView(this)
                         panel.addView(caption)
                         return SeekBar(this).apply {
-                            max = limit; progress = value
-                            fun update() { caption.text = "$name  ${progress + offset}%" }
+                            max = high-low; progress = value.roundToInt()-low
+                            fun update() { caption.text = "$name   ${progress+low}$unit" }
                             update()
                             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                                 override fun onProgressChanged(bar: SeekBar?, position: Int, fromUser: Boolean) = update()
@@ -1166,13 +1168,28 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                             panel.addView(this)
                         }
                     }
-                    val zoom = slider("Zoom", 200, (key.zoom * 100).roundToInt()-100, 100)
-                    val pan = slider("Horizontal", 200, (key.x * 100).roundToInt()+100, -100)
-                    val tilt = slider("Vertical", 200, (key.y * 100).roundToInt()+100, -100)
+                    val zoom = slider("Scale",25,300,key.zoom*100)
+                    val pan = slider("Horizontal position",-100,100,key.x*100)
+                    val tilt = slider("Vertical position",-100,100,key.y*100)
+                    val angle = slider("Rotation",-360,360,key.angle,"°")
+                    val titleX = slider("Title horizontal",-100,100,key.titleX*100)
+                    val titleY = slider("Title vertical",-100,100,key.titleY*100)
+                    val gain = slider("Clip audio",0,100,key.gain*100)
+                    panel.addView(TextView(this).apply { text="Motion to next keyframe" })
+                    val graph = KeyframeGraph(this,key.easeStart,key.easeEnd)
+                    panel.addView(graph, LinearLayout.LayoutParams(-1,dp(132)))
+                    val presets = LinearLayout(this)
+                    listOf("Linear" to (1f/3 to 2f/3),"Ease in" to (0f to .35f),"Ease out" to (.65f to 1f),"Ease both" to (0f to 1f)).forEach { (name,handles) ->
+                        presets.addView(action(name,DevelopUgandaFivemods8Theme.content) { graph.setHandles(handles.first,handles.second) },weight())
+                    }
+                    panel.addView(presets)
                     val others = keys.filter { it.ms != key.ms }
-                    val editor = AlertDialog.Builder(this).setTitle("Keyframe · ${key.ms / 1000.0} s").setView(panel)
+                    val editor = AlertDialog.Builder(this).setTitle("Keyframe · ${key.ms / 1000.0} s")
+                        .setView(android.widget.ScrollView(this).apply { addView(panel) })
                         .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
-                            val point = MotionKey(key.ms, 1f + zoom.progress/100f, (pan.progress-100)/100f, (tilt.progress-100)/100f)
+                            val point = MotionKey(key.ms,(25+zoom.progress)/100f,(pan.progress-100)/100f,(tilt.progress-100)/100f,
+                                (angle.progress-360).toFloat(),(titleX.progress-100)/100f,(titleY.progress-100)/100f,
+                                gain.progress/100f,graph.first,graph.second)
                             change(clip.style.copy(keys = (others + point).sortedBy { it.ms }), key.ms)
                         }
                     if (keys.any { it.ms == key.ms }) editor.setNeutralButton("Delete") { _, _ -> change(clip.style.copy(keys = others), key.ms) }
@@ -1679,15 +1696,16 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         exo.clearMediaItems()
         val serial = ++previewSerial
         exo.setPlaybackSpeed(style.rateAt(0))
-        if (style.curve.isNotEmpty()) playerView.post(object : Runnable {
+        if (style.curve.isNotEmpty() || style.keys.any { it.gain != 1f }) playerView.post(object : Runnable {
             override fun run() {
                 if (serial != previewSerial || player !== exo || isDestroyed) return
+                exo.volume = if (style.muted) 0f else style.gainAt(exo.currentPosition)
                 val speed = style.rateAt(exo.currentPosition)
                 if (kotlin.math.abs(exo.playbackParameters.speed-speed) > .01f) exo.setPlaybackSpeed(speed)
                 playerView.postDelayed(this,40)
             }
         })
-        exo.volume = if (style.muted) 0f else 1f
+        exo.volume = if (style.muted) 0f else style.gainAt(0)
         val format = customOutput()
         exo.setVideoEffects(if (source.startsWith("ASSEMBLY ")) style.framedEffects(format.frame.width, format.frame.height, format.fillFrame) else style.effects())
         exo.setMediaItem(
