@@ -5202,6 +5202,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 recordingDurationMs = { v255RecordedDurationNs / 1_000_000L },
                 audioAmplitude = { if (recording != null) audioAmplitude else null },
                 restartSession = ::bindCamera,
+                openCameraSettings = {
+                    if (isInterviewCamera()) f9ShowInterviewSettingsSheet() else showReportSettingsSections()
+                },
             )
         }
     }
@@ -5425,7 +5428,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (isInterviewCamera()) choices += "INTERVIEW CONTROLS"
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("CAMERA SETTINGS")
+            .setTitle("${currentCameraPage().name} CAMERA SETTINGS")
             .setItems(choices.toTypedArray()) { _, which ->
                 when (which) {
                     0 -> DevelopUgandaResponsiveDeviceLayout.showChooser(

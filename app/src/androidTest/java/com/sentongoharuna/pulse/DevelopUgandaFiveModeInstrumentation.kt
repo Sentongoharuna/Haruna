@@ -693,6 +693,23 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "Settings route was deleted instead of moved off the preview"
         }
 
+        val shortcut = findTagged(root, "camera_mode_settings").single()
+        require(shortcut.isShown && shortcut.isClickable)
+        val bounds = android.graphics.Rect()
+        require(shortcut.getGlobalVisibleRect(bounds))
+        val tapTime = SystemClock.uptimeMillis()
+        for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+            val tap = android.view.MotionEvent.obtain(tapTime, SystemClock.uptimeMillis(), action,
+                bounds.exactCenterX(), bounds.exactCenterY(), 0)
+            tap.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            try { uiAutomation.injectInputEvent(tap, true) } finally { tap.recycle() }
+        }
+        waitForIdleSync()
+        require(uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("OPEN LAST GRAPH VIDEO")?.isNotEmpty() == true) {
+            "A tap on the visible Interview Settings button did not open Interview Settings"
+        }
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        waitForIdleSync()
         val actionRow = findTagged(root, "v237_camera_action_row").single() as ViewGroup
         require(actionRow.childCount == 1) {
             "Lens/Light controls returned beside Record: ${actionRow.childCount} action-row children"

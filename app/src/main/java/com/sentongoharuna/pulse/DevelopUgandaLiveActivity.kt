@@ -1647,6 +1647,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             },
             audioAmplitude = { if (recording != null) liveAudioAmplitude else null },
             restartSession = ::bindCamera,
+            openCameraSettings = ::showLiveCraftSettings,
         )
     }
 

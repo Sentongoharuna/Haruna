@@ -330,6 +330,7 @@ object DevelopUgandaFivemods12CameraShell {
         recordingDurationMs: () -> Long,
         audioAmplitude: () -> Double?,
         restartSession: () -> Unit,
+        openCameraSettings: () -> Unit,
     ): Controller {
         val identity = DevelopUgandaFivemods12Identity.forPage(page)
         val density = activity.resources.displayMetrics.density
@@ -393,7 +394,24 @@ object DevelopUgandaFivemods12CameraShell {
             header.addView(badge, LinearLayout.LayoutParams(0, dp(22), 1f))
             header.addView(state, LinearLayout.LayoutParams(0, dp(22), 1f))
         }
-        panel.addView(header)
+        val topRow = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        topRow.addView(header, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val settings = android.widget.Button(activity).apply {
+            text = "Settings"
+            isAllCaps = false
+            isSingleLine = true
+            tag = "camera_mode_settings"
+            contentDescription = "Open ${identity.name} settings"
+            setTextColor(android.graphics.Color.WHITE)
+            background = rounded(android.graphics.Color.rgb(16, 37, 52), identity.accent, dp(8), dp(1))
+            setPadding(dp(6), 0, dp(6), 0)
+            setAutoSizeTextTypeUniformWithConfiguration(10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            setOnClickListener { openCameraSettings() }
+        }
+        topRow.addView(settings, LinearLayout.LayoutParams(dp(if (largeSystemText) 92 else 80), dp(48)).apply {
+            marginStart = dp(4)
+        })
+        panel.addView(topRow)
 
         fun metric(): DevelopUgandaLiveMetricTextView = DevelopUgandaLiveMetricTextView(activity).apply {
             DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
