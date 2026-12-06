@@ -74,6 +74,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "mainShutterSavesThreeSeparatePhotos" to ::mainShutterSavesThreeSeparatePhotos,
             "studioShortcutsPersistPerCamera" to ::studioShortcutsPersistPerCamera,
             "viewfinderSettingsOpenOnBothCameras" to ::viewfinderSettingsOpenOnBothCameras,
+            "imagingStillMeasurements" to ::imagingStillMeasurements,
+            "imagingVideoExports" to ::imagingVideoExports,
             "mainAdjustmentDialsReachCaptureSettings" to ::mainAdjustmentDialsReachCaptureSettings,
             "mainCameraHasMeasuredHybridQuickControl" to ::mainCameraHasMeasuredHybridQuickControl,
             "cameraOwnsTheFirstVisibleFrame" to ::cameraOwnsTheFirstVisibleFrame,
@@ -854,7 +856,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             try {
                 val root=main.findViewById<ViewGroup>(android.R.id.content)
                 val toolbar=awaitTagged(root,"viewfinder_controls",5000) as ViewfinderControls
-                val all=awaitTagged(root,"quick_all",5000)
+                val all=awaitTagged(root,"camera_mode_settings",5000)
                 onUi { all.performClick() }
                 waitForIdleSync()
                 onUi {
@@ -905,14 +907,17 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val again=open(DevelopUgandaAllProCameraActivity::class.java)
             try {
                 val root=again.findViewById<ViewGroup>(android.R.id.content)
-                val shutter=awaitTagged(root,"quick_Shutter speed",5000) as android.widget.Button
+                onUi { require(!root.findViewWithTag<View>("viewfinder_controls").isShown); root.findViewWithTag<View>("camera_mode_settings").performClick() }; waitForIdleSync()
+                val shutter=window("quick_Shutter speed") as android.widget.Button
                 require(shutter.text.toString().contains("\n"))
-                require(findTagged(root,"quick_Exposure compensation").isEmpty())
+                require(android.view.inspector.WindowInspector.getGlobalWindowViews().none { it.findViewWithTag<View>("quick_Exposure compensation") != null })
             } finally { finish(again) }
             val tik=open(DevelopUgandaTikTokCameraActivity::class.java)
             try {
                 val root=tik.findViewById<ViewGroup>(android.R.id.content)
-                awaitTagged(root,"quick_Exposure compensation",5000)
+                val gear=awaitTagged(root,"camera_mode_settings",5000)
+                onUi { gear.performClick() }; waitForIdleSync()
+                onUi { require(window("quick_Exposure compensation").isShown) }
                 onUi {
                     val flower=tik.viewfinderDials(3).first { it.name=="Flower colour" }
                     val old=flower.index
@@ -932,6 +937,68 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         }
     }
 
+    private fun imagingStillMeasurements() {
+        fun gray(n:Int)=android.graphics.Color.rgb(n,n,n)
+        fun bitmap(n:Int)=android.graphics.Bitmap.createBitmap(32,32,android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(gray(n)) }
+        val dark=bitmap(24);val middle=bitmap(150);val white=bitmap(222);val flat=bitmap(128)
+        val one=LabStill.render(ImagingMode.UV,listOf(dark,white),100)
+        require(one.getPixel(10,10)==android.graphics.Color.rgb(222,0,222))
+        val normal=LabStill.render(ImagingMode.SURFACE,listOf(middle,middle,middle),0)
+        require(normal.getPixel(15,15)==android.graphics.Color.rgb(128,128,255))
+        val reflection=LabStill.render(ImagingMode.GLASS,listOf(white,dark),100)
+        require(reflection.getPixel(10,10)==gray(24))
+        val fusion=LabStill.render(ImagingMode.HDR,listOf(dark,white,middle),100)
+        require(android.graphics.Color.red(fusion.getPixel(9,9)) in 146..154)
+        val impulse=bitmap(128);impulse.setPixel(16,16,gray(255))
+        val field=LabStill.render(ImagingMode.HOLOGRAM,listOf(impulse,flat),50)
+        require(field.getPixel(16,16)==gray(255) && field.getPixel(14,16)==gray(0))
+        val propagated=LabStill.render(ImagingMode.HOLOGRAM,listOf(impulse,flat),52)
+        require((0 until 32).any { it!=16 && android.graphics.Color.red(propagated.getPixel(it,16))>8 })
+        listOf(dark,middle,white,flat,one,normal,reflection,fusion,impulse,field,propagated).forEach { it.recycle() }
+        val rand=java.util.Random(9)
+        val ref=IntArray(64*64){rand.nextInt(170)+35}
+        val move=ref.copyOf()
+        for(y in 23..41) for(x in 23..41) move[y*64+x+2]=ref[y*64+x]
+        val d=LabMotion.measure(ref,move,64,64,.5f,.5f)
+        require(kotlin.math.abs(d.first-2f/64)<.001 && d.second==0f) { "Unexpected subject offset $d" }
+    }
+
+    private fun imagingVideoExports() {
+        val source=java.io.File.createTempFile("lab-test-", ".mp4",app.cacheDir)
+        context.assets.open("time-motion-test.mp4").use { input->source.outputStream().use { input.copyTo(it) } }
+        val uri=android.net.Uri.fromFile(source)
+        try {
+            val offsets=LabMotion.analyse(app,uri,.5f,.5f){}
+            require(offsets.size>=12)
+            for(mode in listOf(ImagingMode.MOTION,ImagingMode.LIGHT,ImagingMode.NIGHT)) {
+                val dest=java.io.File.createTempFile("lab-test-out-", ".mp4",app.cacheDir)
+                try {
+                    val latch=java.util.concurrent.CountDownLatch(1)
+                    var problem:Throwable?=null
+                    runOnMainSync {
+                        try {
+                            val item=androidx.media3.transformer.EditedMediaItem.Builder(androidx.media3.common.MediaItem.fromUri(uri))
+                                .setEffects(androidx.media3.transformer.Effects(emptyList(),listOf(LabVideoEffect(mode,80,.5f,.5f,offsets)))).build()
+                            androidx.media3.transformer.Transformer.Builder(app).addListener(object:androidx.media3.transformer.Transformer.Listener {
+                                override fun onCompleted(composition:androidx.media3.transformer.Composition,result:androidx.media3.transformer.ExportResult){latch.countDown()}
+                                override fun onError(composition:androidx.media3.transformer.Composition,result:androidx.media3.transformer.ExportResult,exception:androidx.media3.transformer.ExportException){problem=exception;latch.countDown()}
+                            }).build().start(item,dest.absolutePath)
+                        } catch(e:Throwable){problem=e;latch.countDown()}
+                    }
+                    require(latch.await(22,java.util.concurrent.TimeUnit.SECONDS)) { "$mode timed out" }
+                    problem?.let {throw it}
+                    val reader=android.media.MediaMetadataRetriever()
+                    try {
+                        reader.setDataSource(dest.absolutePath)
+                        require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")
+                        require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() in 1850..2200)
+                        requireNotNull(reader.getFrameAtTime(600000,android.media.MediaMetadataRetriever.OPTION_CLOSEST)).recycle()
+                    } finally { reader.release() }
+                } finally { dest.delete() }
+            }
+        } finally { source.delete() }
+    }
+
     private fun viewfinderSettingsOpenOnBothCameras() {
         fun onUi(action: () -> Unit) {
             var failure: Throwable? = null
@@ -942,8 +1009,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val camera = startActivitySync(Intent(app, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
             try {
                 val root = camera.findViewById<ViewGroup>(android.R.id.content)
-                val exposure = awaitTagged(root, "quick_Exposure compensation", 5000)
-                val all = awaitTagged(root, "quick_all", 5000)
+                val control = awaitTagged(root, "viewfinder_controls", 5000)
+                val all = awaitTagged(root, "camera_mode_settings", 5000)
+                require(!control.isShown && findTagged(root,"quick_all").isEmpty() && findTagged(root,"quick_next").isEmpty())
                 val record = awaitTagged(root, "gi4_professional_record_tally", 5000)
                 val isTikTok = type == DevelopUgandaTikTokCameraActivity::class.java
                 val bound = android.graphics.Rect()
@@ -963,14 +1031,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         try { require(decor.dispatchTouchEvent(e)) } finally { e.recycle() }
                     }
                 }
-                onUi { touch(exposure) }
-                awaitTagged(root, "quick_done", 3000)
                 onUi { touch(all) }
                 waitForIdleSync()
                 val key = if (isTikTok) "Flower colour" else "Zebra threshold"
                 onUi {
                     val window = android.view.inspector.WindowInspector.getGlobalWindowViews()
                         .first { it.findViewWithTag<View>("quick_search") != null }
+                    require(window.findViewWithTag<View>("open_imaging_lab") != null)
                     window.findViewWithTag<android.widget.EditText>("quick_search").setText(key)
                     require(window.findViewWithTag<View>("setting_$key").performClick())
                 }
@@ -991,6 +1058,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     }
                 }
                 waitForIdleSync()
+                onUi { camera.onBackPressedDispatcher.onBackPressed(); require(!control.isShown) }; waitForIdleSync()
                 val shot = requireNotNull(uiAutomation.takeScreenshot())
                 val name = if (isTikTok) "TikTok-Camera-Controls.png" else "Main-Camera-Controls.png"
                 // Gradle removes the debug app after instrumentation. Publish the test image
@@ -1016,7 +1084,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 } finally { shot.recycle() }
                 onUi {
                     camera.viewfinderDials(3).first { it.name == key }.apply!!.invoke(old)
-                    camera.onBackPressedDispatcher.onBackPressed()
                 }
                 require(!camera.isFinishing && findTagged(root, "quick_done").isEmpty())
             } finally { onUi { camera.finish() }; waitForIdleSync() }

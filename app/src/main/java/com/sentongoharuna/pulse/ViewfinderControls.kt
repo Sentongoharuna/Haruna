@@ -14,7 +14,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import kotlin.math.roundToInt
 
-/** Quick settings live in the camera deck, so the existing fold / phone layout owns their position. */
+/** Only an explicitly opened adjustment occupies space on the camera deck. */
 internal class ViewfinderControls(
     private val camera: DevelopUgandaCameraActivity,
     private val page: DevelopUgandaCameraPage,
@@ -39,10 +39,6 @@ internal class ViewfinderControls(
         else listOf("Exposure compensation","Shutter speed","ISO / gain","White balance")
     private var pins = (preferences.getString(page.name,null)?.split('|') ?: defaultNames)
         .mapNotNull { name -> catalogue.firstOrNull { it.name == name } }.distinct().ifEmpty { catalogue.take(1) }
-    private val shortcuts = LinearLayout(camera)
-    private lateinit var next: Button
-    private var first = 0
-    private var slots = 1
     private var cleanPanel: LinearLayout? = null
     private var cleanRecord: Button? = null
     private var oldZ = 0f
@@ -58,7 +54,7 @@ internal class ViewfinderControls(
     private val liveUpdate = object : Runnable {
         override fun run() {
             if (!isAttachedToWindow) return
-            if (camera.studioRefreshable() && windowVisibility == VISIBLE) {
+            if ((allDialog != null || selection != null || cleanPanel != null) && camera.studioRefreshable() && windowVisibility == VISIBLE) {
                 if (selection != null && lastLens != camera.irisLensKey()) render()
                 refreshReadouts()
             }
@@ -72,46 +68,25 @@ internal class ViewfinderControls(
         background = shape(theme.surfaceScrim(235), theme.outline)
         setPadding(dp(3), dp(2), dp(3), dp(2))
         addView(flyout, LayoutParams(-1, -2))
-        val strip = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
-        strip.addView(shortcuts,LayoutParams(0,-2,1f))
-        next = button("More ›") {
-            first = if(first+slots >= pins.size) 0 else first+slots
-            buildShortcuts()
-        }.apply { tag="quick_next"; contentDescription="Next page of pinned controls" }
-        strip.addView(next,spaced())
-        strip.addView(button("All",accent) { showAll() }.apply { tag="quick_all"; contentDescription="All controls" },spaced())
-        shortcuts.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-            val minWidth = maxOf(dp(83), (dp(83) * resources.configuration.fontScale).roundToInt())
-            val count = ((right-left)/minWidth).coerceAtLeast(1)
-            if(count!=slots) { slots=count; first=0; buildShortcuts() }
-        }
-        buildShortcuts()
+        visibility = GONE
         camera.onBackPressedDispatcher.addCallback(camera,cleanBack)
-        addView(strip, LayoutParams(-1, -2))
         camera.onBackPressedDispatcher.addCallback(camera, back)
     }
 
-    private fun buildShortcuts() {
-        shortcuts.removeAllViews(); quickButtons.clear()
-        val visible = pins.drop(first).take(slots)
-        for (key in visible) {
-            val b = button(key.label) {
-                val row=camera.viewfinderDials(key.group).firstOrNull { it.name==key.name }
-                when {
-                    row?.open!=null -> { closeEditor(); row.open.invoke() }
-                    selection?.name==key.name -> closeEditor()
-                    else -> select(key)
-                }
-            }.apply {
-                tag="quick_${key.name}"; isSelected=selection?.name==key.name
-                minWidth=dp(48); minimumWidth=dp(48); setPadding(dp(2),dp(2),dp(2),dp(2))
-            }
-            shortcuts.addView(b,LayoutParams(0,-2,1f).apply { marginEnd=dp(2) }); quickButtons[key]=b
+    private fun pinnedTools(): View {
+        val row = LinearLayout(camera)
+        quickButtons.clear()
+        for (key in pins) {
+            val chip = button(key.label) {
+                allDialog?.dismiss()
+                val dial = camera.viewfinderDials(key.group).firstOrNull { it.name == key.name }
+                if (dial?.open != null) dial.open.invoke() else select(key)
+            }.apply { tag = "quick_${key.name}" }
+            row.addView(chip, spaced())
+            quickButtons[key] = chip
         }
-        // Keeping the page button's width stable avoids oscillating at a column boundary.
-        next.isEnabled = pins.size>slots
-        next.alpha = if(next.isEnabled) 1f else .55f
         refreshReadouts()
+        return HorizontalScrollView(camera).apply { addView(row) }
     }
 
     private fun refreshReadouts() {
@@ -189,7 +164,8 @@ internal class ViewfinderControls(
         }
         val oldFocus = flyout.findFocus()?.tag as? String
         flyout.removeAllViews()
-        flyout.visibility = if (key == null) GONE else VISIBLE
+        visibility = if (key == null) GONE else VISIBLE
+        flyout.visibility = visibility
         if (key == null) return
         val dial = camera.viewfinderDials(key.group).firstOrNull { it.name == key.name }
         val row = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
@@ -315,6 +291,20 @@ internal class ViewfinderControls(
         fun populate(query: String) {
             list.removeAllViews()
             val q = query.trim()
+            if (q.isEmpty()) {
+                list.addView(label("Pinned controls", 14f))
+                list.addView(pinnedTools())
+            }
+            if (q.isEmpty() || ImagingMode.entries.any { it.title.contains(q, true) } || "Imaging Lab".contains(q, true)) {
+                list.addView(button("Imaging Lab") {
+                    if (camera.studioRecording()) {
+                        Toast.makeText(camera, "Finish recording to open the Imaging Lab", Toast.LENGTH_SHORT).show()
+                    } else {
+                        allDialog?.dismiss()
+                        camera.openImagingLab()
+                    }
+                }.apply { tag = "open_imaging_lab" }, spaced(-1))
+            }
             for ((group, dials) in sections.withIndex()) {
                 val matched = dials.filter { d ->
                     d.name.contains(q, true) || catalogue.any { it.name == d.name && it.label.contains(q, true) }
@@ -339,7 +329,7 @@ internal class ViewfinderControls(
         fun savePins(newPins: List<Setting>) {
             pins=newPins
             preferences.edit().putString(page.name,pins.joinToString("|") { it.name }).apply()
-            first=0; buildShortcuts()
+
         }
         editPins = {
             search.visibility=GONE
@@ -372,18 +362,20 @@ internal class ViewfinderControls(
         populate("")
         val dialog = AlertDialog.Builder(camera).setView(panel).create()
         allDialog = dialog
-        dialog.setOnDismissListener { allDialog = null }
+        dialog.setOnDismissListener { allDialog = null; quickButtons.clear() }
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         dialog.show()
         panel.requestFocus()
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             val screen = camera.window.decorView
-            val panelWidth = minOf(this@ViewfinderControls.width.takeIf { it > 0 } ?: screen.width, dp(600))
-            val rail = IntArray(2).also(this@ViewfinderControls::getLocationInWindow)
-            val left = (rail[0] + (this@ViewfinderControls.width - panelWidth) / 2).coerceIn(0, (screen.width - panelWidth).coerceAtLeast(0))
+            val deck = this@ViewfinderControls.parent as? View
+            val deckWidth = deck?.width?.takeIf { it > 0 } ?: screen.width
+            val panelWidth = minOf(deckWidth, dp(600))
+            val left = IntArray(2)
+            deck?.getLocationInWindow(left)
             setGravity(Gravity.BOTTOM or Gravity.LEFT)
-            attributes = attributes.apply { x = left }
+            attributes = attributes.apply { x = (left[0] + (deckWidth-panelWidth)/2).coerceIn(0,(screen.width-panelWidth).coerceAtLeast(0)) }
             setLayout(panelWidth, (screen.height * .74f).roundToInt())
         }
     }

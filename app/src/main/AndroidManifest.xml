@@ -98,6 +98,8 @@
             android:screenOrientation="portrait"
             android:exported="false"/>
 
+        <activity android:name=".ImagingLabActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
+
         <activity
             android:name=".DevelopUgandaAllProCameraActivity"
             android:screenOrientation="unspecified"

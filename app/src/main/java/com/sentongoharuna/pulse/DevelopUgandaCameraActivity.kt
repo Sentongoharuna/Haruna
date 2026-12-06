@@ -2202,12 +2202,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     internal fun studioPreview() = previewView
+    internal fun openImagingLab() {
+        val intent = Intent(this, ImagingLabActivity::class.java)
+        if (lastSavedBracket.size == 3) intent.putStringArrayListExtra("bracket", ArrayList(lastSavedBracket.map { it.toString() }))
+        startActivity(intent)
+    }
+    private var lastSavedBracket = emptyList<Uri>()
+
     internal fun studioRoot() = root
 
     internal fun viewfinderDials(group: Int): List<CameraDial> {
         if (group == 5) return studioDials()
         if (group == 4) {
-            val anchor = viewfinderControls ?: settingsButton
+            val anchor = findViewById<FrameLayout>(android.R.id.content).findViewWithTag<View>("camera_mode_settings") ?: settingsButton
             fun route(name: String, open: () -> Unit) = CameraDial(name, "", open = open)
             return listOf(
                 route("Display layout") { DevelopUgandaResponsiveDeviceLayout.showChooser(this, currentCameraPage()) { root.requestLayout() } },
@@ -16565,7 +16572,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ) {
                     result.savedUri?.let { rememberOriginal(it,false) }
                     if (mainControlsEnabled()) result.savedUri?.let { uri ->
-                        proSavedPhotos.add(uri); proPhotoStatus="Saved ${proSavedPhotos.size} photo files"
+                        proSavedPhotos.add(uri); if (proSeries == "Exposure bracket" && proSavedPhotos.size == 3) lastSavedBracket = proSavedPhotos.toList()
+                        proPhotoStatus="Saved ${proSavedPhotos.size} photo files"
                     }
                     if (failed || --outstanding>0) return
                     complete(true)

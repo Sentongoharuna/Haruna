@@ -462,6 +462,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             )
         )
 
+        root.addView(action("IMAGING LAB", DevelopUgandaFivemods8Theme.accent) {
+            startActivity(android.content.Intent(this, ImagingLabActivity::class.java).apply { data = sourceUri })
+        })
+
         val assemblyControlRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
