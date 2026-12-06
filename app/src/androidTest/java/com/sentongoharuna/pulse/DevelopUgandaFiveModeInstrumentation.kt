@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "postProductionRendersSoundAndPicture" to ::postProductionRendersSoundAndPicture,
             "trackingAndRepairFollowFootage" to ::trackingAndRepairFollowFootage,
             "graphicsAndTransitionsReachExport" to ::graphicsAndTransitionsReachExport,
             "compositingExportsLayersAndMasks" to ::compositingExportsLayersAndMasks,
@@ -1334,6 +1335,26 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun postProductionRendersSoundAndPicture() {
+        val dir=java.io.File(app.cacheDir,"post-effects").apply{mkdirs()}
+        try {
+            val source=java.io.File(dir,"input.mp4")
+            context.assets.open("repair-test.mp4").use { stream-> source.outputStream().use{stream.copyTo(it)} }
+            for(name in listOf("Portrait","Reduce background noise","Enhance dialogue","Normalise clip loudness","Fade audio in and out","Lower clip volume","Raise clip volume")) {
+                val out=java.io.File(dir,"output.mp4")
+                val renderer=TimelineTimeRender()
+                if(name=="Portrait")renderer.portrait(source,out) else renderer.dialogue(source,out,name,2000)
+                val reader=android.media.MediaMetadataRetriever()
+                try {
+                    reader.setDataSource(out.path)
+                    require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")
+                    require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)=="yes")
+                    require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()>1000)
+                } finally {reader.release()}
+            }
+        } finally {dir.deleteRecursively()}
+    }
+
     private fun trackingAndRepairFollowFootage() {
         val imported = java.io.File(app.cacheDir, "editor-entry-test.mp4")
         context.assets.open("time-motion-test.mp4").use { input -> imported.outputStream().use { input.copyTo(it) } }

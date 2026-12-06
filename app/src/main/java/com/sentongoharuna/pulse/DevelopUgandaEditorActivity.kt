@@ -249,6 +249,50 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
     }
 
+    private val voicePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri=result.data?.data
+        if (result.resultCode==RESULT_OK && uri!=null) {
+            val copy=File.createTempFile("voiceover-",".audio",filesDir)
+            Thread {
+                val saved=runCatching { requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                    copy.outputStream().use { input.copyTo(it) }
+                }; require(copy.length()>0) }
+                runOnUiThread {
+                    if(isDestroyed || isFinishing || saved.isFailure) { copy.delete(); if(!isDestroyed)toast("Could not save voiceover") }
+                    else { checkpoint();music=Uri.fromFile(copy);refreshAssemblyView();toast("Voiceover added as the timeline soundtrack") }
+                }
+            }.start()
+        }
+    }
+    private var narrationEngine: android.speech.tts.TextToSpeech?=null
+    private fun narration() {
+        val input=android.widget.EditText(this).apply { hint="Narration text";maxLines=6 }
+        AlertDialog.Builder(this).setTitle("Generate narration for the soundtrack").setView(input)
+            .setNegativeButton("Cancel",null).setPositiveButton("Generate"){_,_->
+                val words=input.text.toString().trim()
+                if(words.isEmpty() || words.length>android.speech.tts.TextToSpeech.getMaxSpeechInputLength()) return@setPositiveButton toast("Enter a shorter narration")
+                if(narrationEngine!=null) return@setPositiveButton toast("Narration is already processing")
+                val file=File.createTempFile("narration-",".wav",filesDir)
+                fun finish(ok:Boolean) = runOnUiThread {
+                    narrationEngine?.shutdown();narrationEngine=null
+                    if(!ok || isDestroyed || isFinishing || file.length()==0L) { file.delete();if(!isDestroyed)toast("Narration unavailable with this speech engine") }
+                    else { checkpoint();music=Uri.fromFile(file);refreshAssemblyView();toast("Narration added as the timeline soundtrack") }
+                }
+                narrationEngine=android.speech.tts.TextToSpeech(applicationContext){ ready->
+                    val engine=narrationEngine
+                    if(ready!=android.speech.tts.TextToSpeech.SUCCESS || engine==null) finish(false)
+                    else {
+                        engine.setOnUtteranceProgressListener(object:android.speech.tts.UtteranceProgressListener(){
+                            override fun onStart(id:String?) {}
+                            override fun onDone(id:String?) { finish(true) }
+                            @Deprecated("Legacy engine callback") override fun onError(id:String?) { finish(false) }
+                        })
+                        if(engine.synthesizeToFile(words,android.os.Bundle(),file,"narration")==android.speech.tts.TextToSpeech.ERROR) finish(false)
+                    }
+                }
+            }.show()
+    }
+
     private val musicPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -321,6 +365,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        narrationEngine?.shutdown();narrationEngine=null
         thumbnails.shutdownNow()
         timeRenderer?.cancel()
         transformer?.cancel()
@@ -862,10 +907,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         toolRow("Portrait retouching" to { menu("Portrait retouching",arrayOf("Soften skin tones"),::editTimeline) },
             "Multi-camera" to { menu("Match a shared event",arrayOf("Mark event on camera A","Switch to camera B at matching event"),::editTimeline) })
         toolRow("Titles and captions" to { menu("Titles and captions", arrayOf("Clip title","Import SRT","Edit timed captions","Generate captions from speech"),::editTimeline) },
-            "Audio mixing" to { menu("Audio mixing",arrayOf("Add soundtrack","Lower clip volume","Raise clip volume","Fade audio in and out"),::editTimeline) },
+            "Audio mixing" to { menu("Audio mixing",arrayOf("Add soundtrack","Record voiceover","Lower clip volume","Raise clip volume","Fade audio in and out"),::editTimeline) },
             "Dialogue cleanup" to { menu("Dialogue cleanup",arrayOf("Reduce background noise","Enhance dialogue","Normalise clip loudness"),::editTimeline) })
         toolRow("Transcript edit" to { menu("Transcript edit",arrayOf("Generate captions from speech","Edit timed captions","Keep a spoken passage"),::editTimeline) },
-            "Automatic edits" to { menu("Automatic edits",arrayOf("Detect scene cuts","Assemble captioned passages"),::editTimeline) })
+            "Automatic edits" to { menu("Automatic edits",arrayOf("Detect scene cuts","Assemble captioned passages","Generate narration"),::editTimeline) })
         toolRow("Transitions" to { editTimeline("Transition to next") }, "Effects" to { editTimeline("Shot effect") }, "Stickers" to { editTimeline("Stickers") })
         toolRow("Tracking and picture repair" to { menu("Tracking and picture repair", arrayOf("Track a person","Track a selected object","Stabilise","Relight","Reduce flicker"),::editTimeline) })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
@@ -1323,6 +1368,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         }.show()
                 }
             }
+            "Generate narration" -> narration()
+            "Record voiceover" -> runCatching { voicePicker.launch(Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)) }
+                .onFailure { toast("Install or enable a sound recorder to record a voiceover") }.let { Unit }
             "Add soundtrack" -> musicPicker.launch(arrayOf("audio/*"))
             in dialogueTools -> if(clip.style.muted || clip.style.photo) toast("Choose a video clip with audible sound")
                 else exportTimeline(i..i,operation)

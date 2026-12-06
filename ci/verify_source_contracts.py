@@ -816,7 +816,7 @@ recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
     'versionCode = 29080',
     'versionName = "290.80-timeline-editor"',
-    "Run all 48 bounded API 35 device tests",
+    "Run all 49 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
     "00-DOWNLOAD-DU29080-TIMELINE-EDITOR-APK-",
