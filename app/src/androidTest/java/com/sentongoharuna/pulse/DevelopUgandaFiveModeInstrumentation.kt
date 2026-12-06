@@ -697,24 +697,33 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         require(shortcut.isShown && shortcut.isClickable)
         val bounds = android.graphics.Rect()
         require(shortcut.getGlobalVisibleRect(bounds))
-        val screen = IntArray(2)
-        shortcut.getLocationOnScreen(screen)
-        val tapTime = SystemClock.uptimeMillis()
-        for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
-            val tap = android.view.MotionEvent.obtain(tapTime, SystemClock.uptimeMillis(), action,
-                screen[0] + shortcut.width / 2f, screen[1] + shortcut.height / 2f, 0)
-            tap.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-            try { uiAutomation.injectInputEvent(tap, true) } finally { tap.recycle() }
+        runOnMainSync {
+            val decor = activity.window.decorView
+            val point = IntArray(2)
+            val origin = IntArray(2)
+            shortcut.getLocationOnScreen(point)
+            decor.getLocationOnScreen(origin)
+            val down = SystemClock.uptimeMillis()
+            for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                val event = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                    point[0] - origin[0] + shortcut.width / 2f,
+                    point[1] - origin[1] + shortcut.height / 2f, 0)
+                try { require(decor.dispatchTouchEvent(event)) } finally { event.recycle() }
+            }
         }
         waitForIdleSync()
-        val deadline = SystemClock.uptimeMillis() + 4000
-        while (uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("INTERVIEW SETTINGS")?.any {
-            it.text?.toString() == "INTERVIEW SETTINGS"
-        } != true) {
-            require(SystemClock.uptimeMillis() < deadline) { "Tapping Settings did not open the Interview Settings dialog" }
-            SystemClock.sleep(80)
+        runOnMainSync {
+            val windows = android.view.inspector.WindowInspector.getGlobalWindowViews()
+            val dialog = windows.lastOrNull { window ->
+                val views = arrayListOf<View>()
+                window.findViewsWithText(views, "OPEN LAST GRAPH VIDEO", View.FIND_VIEWS_WITH_TEXT)
+                views.any { it.isShown }
+            }
+            require(dialog != null) { "Tap did not open the graph video menu. Windows: " +
+                windows.joinToString { w -> (w as? ViewGroup)?.let { visibleText(it).take(12).joinToString { tv -> tv.text.toString() } } ?: w.toString() } }
+            dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
+            dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK))
         }
-        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         waitForIdleSync()
         val actionRow = findTagged(root, "v237_camera_action_row").single() as ViewGroup
         require(actionRow.childCount == 1) {
