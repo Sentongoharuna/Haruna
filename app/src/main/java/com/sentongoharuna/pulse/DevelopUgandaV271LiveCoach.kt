@@ -171,16 +171,23 @@ object DevelopUgandaV271LiveCoach {
         activity.window.decorView.performHapticFeedback(constant)
     }
 
+    private val speaking = java.util.WeakHashMap<DevelopUgandaCameraActivity, TextToSpeech>()
+    fun silence(activity: DevelopUgandaCameraActivity) {
+        speaking.remove(activity)?.apply { stop(); shutdown() }
+    }
+
     fun speak(activity: DevelopUgandaCameraActivity, phrase: String) {
         if (activity.quietInterviewCoach() || !bool(activity, "voice_confirmations", false)) return
+        silence(activity)
         var engine: TextToSpeech? = null
         engine = TextToSpeech(activity.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS && !activity.quietInterviewCoach()) {
+            if (status == TextToSpeech.SUCCESS && !activity.quietInterviewCoach() && speaking[activity] === engine) {
                 engine?.language = Locale.getDefault()
                 engine?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "v271_${System.nanoTime()}")
             }
-            Handler(Looper.getMainLooper()).postDelayed({ engine?.shutdown() }, 2200L)
+            Handler(Looper.getMainLooper()).postDelayed({ if (speaking[activity] === engine) silence(activity) }, 2200L)
         }
+        engine?.let { speaking[activity] = it }
     }
 
     fun toast(context: Context, message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()

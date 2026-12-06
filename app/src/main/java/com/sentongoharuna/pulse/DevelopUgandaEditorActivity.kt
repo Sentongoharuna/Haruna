@@ -285,7 +285,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private val assemblyPicker =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-            uris.forEach { uri ->
+            (if (waitingForGuideClip) uris.take(1) else uris).forEach { uri ->
                 runCatching {
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -927,8 +927,40 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             setPadding(dp(6),dp(3),dp(6),dp(3))
             background = GradientDrawable().apply { setColor(0xff182e50.toInt());cornerRadius=dp(14).toFloat() }
         }
-        if (resources.configuration.screenWidthDp >= 600) library.addView(coachPanel, 1)
-        else viewerPane.addView(coachPanel)
+        fun placeCoach(wide: Boolean) {
+            val parent = if (wide) library else viewerPane
+            if (coachPanel.parent !== parent) {
+                (coachPanel.parent as? ViewGroup)?.removeView(coachPanel)
+                parent.addView(coachPanel, if (wide) 1 else parent.childCount)
+            }
+        }
+        placeCoach(resources.configuration.screenWidthDp >= 600)
+        val posture = DevelopUgandaResponsiveDeviceLayout.observe(this) { state ->
+            monitor.post {
+                if (!isDestroyed) {
+                    placeCoach(state.supportsTwoPane)
+                    val hinge = state.foldBounds
+                    val split = hinge != null && state.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL
+                    val xy = IntArray(2).also(monitor::getLocationInWindow)
+                    val left = if (split) hinge!!.left - xy[0] else 0
+                    val params = library.layoutParams as LinearLayout.LayoutParams
+                    if (split && left in dp(120)..(monitor.width-dp(120))) {
+                        params.width = left
+                        params.weight = 0f
+                        params.rightMargin = hinge!!.width()
+                    } else {
+                        params.width = 0
+                        params.weight = 0.36f
+                        params.rightMargin = 0
+                    }
+                    library.layoutParams = params
+                }
+            }
+        }
+        monitor.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) = posture.close()
+        })
         val workspace = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
@@ -947,6 +979,13 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private fun addAssemblyClip(uri: Uri) {
         if (assemblyClips.any { it.uri == uri }) {
+            if (waitingForGuideClip) {
+                assemblySelectedIndex = assemblyClips.indexOfFirst { it.uri == uri }
+                refreshAssemblyView()
+                previewAssemblyClip()
+                startTrackingGuide()
+                return
+            }
             toast("Clip is already in the assembly")
             return
         }
@@ -1365,7 +1404,13 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 }
                 if (operation == "Split at playhead") {
                     val cut = player?.currentPosition ?: return
-                    if (cut <= clip.trimStartMs || cut >= clip.trimEndMs) return toast("Move the playhead inside the selected clip")
+                    if (cut <= clip.trimStartMs || cut >= clip.trimEndMs) {
+                        coachStep("Split paused · Move the playhead inside the clip.", "Split here" to {
+                            coachPanel.visibility = View.GONE
+                            editTimeline("Split at playhead")
+                        })
+                        return
+                    }
                     checkpoint()
                     assemblyClips[i] = clip.copy(trimEndMs = cut)
                     assemblyClips.add(i + 1, clip.copy(trimStartMs = cut))
@@ -1629,6 +1674,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val tip = label("Step 1 of 3 · Tap a distinctive detail on the object.", 14f, Color.WHITE, true)
         var selected:Pair<Float,Float>?=null
         val view=object:View(this){
+            init { tag="du.tracking.point"; contentDescription="Select an object detail on the first frame" }
             val area=android.graphics.RectF()
             val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
             override fun onDraw(c:android.graphics.Canvas){

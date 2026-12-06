@@ -15222,6 +15222,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             var v28019LastRouteCheckMs = 0L
             var v28019AudioRouteWarned = false
 
+            if (isInterviewCamera()) DevelopUgandaV271LiveCoach.silence(this)
             recording = pending.start(
                 ContextCompat.getMainExecutor(this)
             ) recordingEvents@{ event ->
