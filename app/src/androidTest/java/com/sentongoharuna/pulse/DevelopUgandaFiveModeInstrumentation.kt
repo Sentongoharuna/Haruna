@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "timelineRendersTrimSpeedAndMusic" to ::timelineRendersTrimSpeedAndMusic,
             "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
             // Global font-scale changes can restart Android activities. Keep
@@ -1324,6 +1325,44 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 require(after > before + 20) { "Timed BRAND graph trace missing: $before -> $after" }
             } finally { reader.release() }
         } finally { input.delete() }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun timelineRendersTrimSpeedAndMusic() {
+        val source = java.io.File.createTempFile("timeline-source", ".mp4", app.cacheDir)
+        val output = java.io.File.createTempFile("timeline-result", ".mp4", app.cacheDir)
+        val done = java.util.concurrent.CompletableFuture<Unit>()
+        try {
+            context.assets.open("interview-brand-test.mp4").use { input ->
+                source.outputStream().use { input.copyTo(it) }
+            }
+            val uri = android.net.Uri.fromFile(source)
+            val parts = listOf(
+                TimelinePart(uri, 0, 2000, TimelineStyle(speed = 2f, muted = true, title = "First clip")),
+                TimelinePart(uri, 2000, 4000, TimelineStyle(muted = true, mirror = true)),
+            )
+            runOnMainSync {
+                val engine = androidx.media3.transformer.Transformer.Builder(app)
+                    .addListener(object : androidx.media3.transformer.Transformer.Listener {
+                        override fun onCompleted(composition: androidx.media3.transformer.Composition, result: androidx.media3.transformer.ExportResult) {
+                            done.complete(Unit)
+                        }
+                        override fun onError(composition: androidx.media3.transformer.Composition, result: androidx.media3.transformer.ExportResult, exception: androidx.media3.transformer.ExportException) {
+                            done.completeExceptionally(exception)
+                        }
+                    }).build()
+                engine.start(timelineComposition(parts, 480, 640, uri), output.absolutePath)
+            }
+            done.get(75, TimeUnit.SECONDS)
+            val reader = android.media.MediaMetadataRetriever()
+            try {
+                reader.setDataSource(output.absolutePath)
+                require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() in 2850L..3200L)
+                require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
+                val frame = requireNotNull(reader.getFrameAtTime(2400000))
+                try { require(frame.width == 480 && frame.height == 640) } finally { frame.recycle() }
+            } finally { reader.release() }
+        } finally { source.delete(); output.delete() }
     }
 
     private fun subjectRecognitionRoutesSupportedTypes() {
