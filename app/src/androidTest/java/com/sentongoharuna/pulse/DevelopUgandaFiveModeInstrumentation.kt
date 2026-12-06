@@ -1338,7 +1338,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val editor = startActivitySync(Intent(app, DevelopUgandaEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             waitForIdleSync()
-            val root = editor.window.decorView
+            val root = editor.window.decorView as ViewGroup
             awaitTagged(root, "du.live.coach", 4_000L)
             runOnMainSync {
                 require(LiveCoach.items(root).isNotEmpty())
