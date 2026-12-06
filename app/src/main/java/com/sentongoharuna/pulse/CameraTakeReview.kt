@@ -33,6 +33,7 @@ internal class CameraTakeReview(
     private var current: Uri? = null
     private var isVideo = false
     private val back = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = close() }
+    private var geometry: List<Int> = emptyList()
     private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
 
     fun show(original:Uri, video:Boolean, ready:Uri?, look:String) {
@@ -73,6 +74,9 @@ internal class CameraTakeReview(
         val w = if(wide) root.width/2 else root.width
         val top = (root.rootWindowInsets?.systemWindowInsetTop ?: 0) + dp(6)
         val h = if(wide) root.height-top-dp(12) else minOf(root.height/2, (deck.top-top-dp(6)).coerceAtLeast(dp(100)))
+        val nextGeometry=listOf(root.width,root.height,w,h,top,if(panelLeft) 1 else 0)
+        if (geometry==nextGeometry) return
+        geometry=nextGeometry
         val p = FrameLayout.LayoutParams(w-dp(12),h.coerceAtLeast(dp(100)),Gravity.TOP or if(panelLeft) Gravity.LEFT else Gravity.RIGHT)
         p.topMargin=top; p.leftMargin=dp(6); p.rightMargin=dp(6)
         panel.layoutParams=p

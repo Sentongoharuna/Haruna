@@ -163,6 +163,7 @@ internal class ViewfinderControls(
 
     private fun select(key: Setting) {
         selection = key
+        camera.markStudioFocus(key.name=="Manual focus distance" && camera.viewfinderDials(1).any { it.name==key.name && it.apply!=null })
         back.isEnabled = true
         render()
 
@@ -170,6 +171,7 @@ internal class ViewfinderControls(
 
     private fun closeEditor() {
         selection = null
+        camera.markStudioFocus(false)
         back.isEnabled = false
         // The readout timer follows window attachment.
         render()
@@ -385,6 +387,7 @@ internal class ViewfinderControls(
     }
     override fun onDetachedFromWindow() {
         leaveClean()
+        camera.markStudioFocus(false)
         removeCallbacks(liveUpdate)
         back.isEnabled = false
         allDialog?.dismiss()

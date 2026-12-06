@@ -1340,8 +1340,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         object : Runnable {
             override fun run() {
                 if (
-                    shotAssistModeIndex !=
-                        DevelopUgandaShotAssistView.MODE_OFF &&
+                    (studioFocusAssist || shotAssistModeIndex !=
+                        DevelopUgandaShotAssistView.MODE_OFF) &&
                     ::previewView.isInitialized &&
                     ::shotAssistView.isInitialized
                 ) {
@@ -2034,6 +2034,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var recordedFlower = false
     private var flowerPreviewActive = false
     private var studioMoveGeneration = 0
+    private var studioZoomRunning = false
+    private var studioFocusAssist = false
+    internal fun markStudioFocus(enabled: Boolean) {
+        studioFocusAssist=enabled
+        if (::shotAssistView.isInitialized) shotAssistView.setAssistMode(when {
+            !enabled -> shotAssistModeIndex
+            shotAssistModeIndex == DevelopUgandaShotAssistView.MODE_ZEBRA ||
+                shotAssistModeIndex == DevelopUgandaShotAssistView.MODE_BOTH -> DevelopUgandaShotAssistView.MODE_BOTH
+            else -> DevelopUgandaShotAssistView.MODE_PEAK
+        })
+    }
     private var studioZoomA = 1f
     private var studioZoomB = 2f
     private var studioSeconds = 2
@@ -2151,6 +2162,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun stopStudioMoves() {
         studioMoveGeneration++
+        studioZoomRunning=false
         v255FocusPullGeneration++
         v255FocusPullRunning=false
     }
@@ -2162,20 +2174,23 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val a = (if(reverse) studioZoomB else studioZoomA).coerceIn(z.minZoomRatio,z.maxZoomRatio)
         val b = (if(reverse) studioZoomA else studioZoomB).coerceIn(z.minZoomRatio,z.maxZoomRatio)
         if (a == b) return toast("Choose two different zoom marks")
+        studioZoomRunning=true
+        subjectZoomBaseline=null
         val token = ++studioMoveGeneration
         val smooth = studioCurve == "Smooth"
         val start = SystemClock.uptimeMillis()
         val ms = studioSeconds * 1000f
         fun advance() {
             if (token != studioMoveGeneration) return
-            if (camera !== cam || !studioRefreshable()) return
+            if (camera !== cam || !studioRefreshable()) { studioZoomRunning=false; return }
             val t = ((SystemClock.uptimeMillis()-start)/ms).coerceIn(0f,1f)
             val p = if(smooth) t*t*(3f-2f*t) else t
             val future = cam.cameraControl.setZoomRatio((a+(b-a)*p).coerceIn(z.minZoomRatio,z.maxZoomRatio))
             if (t<1f) uiHandler.postDelayed({ advance() },40L) else {
                 future.addListener({
                     if (token==studioMoveGeneration) {
-                            toast(if(runCatching { future.get() }.isSuccess) "Zoom move complete" else "Zoom move interrupted")
+                        studioZoomRunning=false
+                        toast(if(runCatching { future.get() }.isSuccess) "Zoom move complete" else "Zoom move interrupted")
                     }
                 },ContextCompat.getMainExecutor(this))
             }
@@ -9550,7 +9565,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             uiHandler.postDelayed({
                 if (v273ZoomRampGeneration != generation) return@postDelayed
                 val t = i.toFloat() / steps.toFloat()
-                val eased = if (smooth) t * t * (3f - 2f * t) else t
+                val eased = t * t * (3f - 2f * t)
                 val ratio = start + (end - start) * eased
                 try { cam.cameraControl.setZoomRatio(ratio) } catch (_: Exception) {}
                 if (i == steps) toast(String.format(Locale.US, "ZOOM RAMP COMPLETE • %.1f×", end))
@@ -18765,6 +18780,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun updateSubjectZoom(x: Float?, y: Float?, area: Float?) {
+        if (studioZoomRunning) return
         val mode = subjectZoomMode()
         if (mode == "OFF" || !cameraPreviewStreaming || cleanModeEnabled || operatorLocked ||
             focusLockActive || v255SubjectTracking == "OFF"
@@ -19130,7 +19146,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (token != v255FocusPullGeneration || !v255FocusPullOn) return@postDelayed
                 if (camera !== cam || !cameraActivityResumed) { v255FocusPullGeneration++; v255FocusPullRunning=false; return@postDelayed }
                 val t = i.toFloat() / steps.toFloat()
-                val eased = t * t * (3f - 2f * t)
+                val eased = if (smooth) t * t * (3f - 2f * t) else t
                 val p = (start + (end - start) * eased).roundToInt()
                 val ok = v255ApplyFocusPercent(p)
                 if (!ok) {

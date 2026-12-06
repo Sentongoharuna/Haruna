@@ -880,6 +880,27 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     moves.first { it.name=="Move curve" }.apply!!.invoke(0)
                     require(main.viewfinderDials(5).first { it.name=="Move curve" }.value=="Linear")
                 }
+                // Exercise the real CameraX zoom path when the emulator exposes variable zoom.
+                var endpoint:String?=null
+                onUi {
+                    val d=main.viewfinderDials(5)
+                    val mark=d.first { it.name=="Zoom point B" }
+                    val at=mark.values.indexOf("2.00×")
+                    if (at>=0 && mark.values.size>1) {
+                        mark.apply!!.invoke(at)
+                        d.first { it.name=="Zoom move duration" }.apply!!.invoke(0)
+                        d.first { it.name=="Run zoom A → B" }.open!!.invoke()
+                        endpoint="2.0×"
+                    }
+                }
+                if(endpoint!=null) {
+                    val until=SystemClock.uptimeMillis()+4500
+                    var reading=""
+                    while(reading!=endpoint && SystemClock.uptimeMillis()<until) {
+                        SystemClock.sleep(120); onUi { reading=main.studioReadings()["Zoom"].orEmpty() }
+                    }
+                    require(reading==endpoint) { "Zoom ended at $reading instead of $endpoint" }
+                }
             } finally { finish(main) }
             val again=open(DevelopUgandaAllProCameraActivity::class.java)
             try {
@@ -898,7 +919,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     flower.apply!!.invoke(1)
                     require(tik.studioLookDescription().contains("Original · natural"))
                     if(android.os.Build.VERSION.SDK_INT>=33) require(tik.studioLookDescription().startsWith("Preview · flower"))
-                    flower.apply.invoke(old)
+                    flower.apply!!.invoke(old)
                 }
             } finally { finish(tik) }
         } finally {
