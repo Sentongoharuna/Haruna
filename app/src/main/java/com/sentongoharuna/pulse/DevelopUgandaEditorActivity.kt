@@ -70,6 +70,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private var editorPage = 0
     private lateinit var mediaBin: android.widget.GridLayout
     private lateinit var trackSummary: TextView
+    private lateinit var sequenceSeek: SeekBar
     private val thumbnails = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val thumbnailCache = android.util.LruCache<Uri, android.graphics.Bitmap>(36)
     private lateinit var assemblyView: TextView
@@ -863,13 +864,23 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
         trackSummary = label("Video track · empty", 12f, android.graphics.Color.WHITE, false)
         root.addView(trackSummary)
+        sequenceSeek = SeekBar(this).apply {
+            max = 1000
+            contentDescription = "Scrub the selected clip"
+            setOnSeekBarChangeListener(seekListener { fraction ->
+                assemblyClips.getOrNull(assemblySelectedIndex)?.let { clip ->
+                    seekPreview(clip.trimStartMs + (clip.trimEndMs - clip.trimStartMs) * fraction / 1000)
+                }
+            })
+        }
+        root.addView(sequenceSeek)
         // Keep the sequence and its filmstrip above the editing commands.
-        listOf(stripScroll, trackSummary, filmstripView, timelineTools, assemblyView).forEachIndexed { index, view ->
+        listOf(stripScroll, trackSummary, sequenceSeek, filmstripView, timelineTools, assemblyView).forEachIndexed { index, view ->
             val params = view.layoutParams
             root.removeView(view)
             root.addView(view, index + 1, params)
         }
-        val timelineViews = listOf(trackSummary, assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
+        val timelineViews = listOf(sequenceSeek, trackSummary, assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
         val importViews = listOf(pickerRow, secondPickerRow, editRow)
         val trimViews = listOf(startLabel, startSeek, endLabel, endSeek, markRow)
         val sharedViews = listOf(tabs, filmstripToggle, filmstripView)
@@ -1039,7 +1050,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             startSeek.progress = positionToProgress(clip.trimStartMs)
             endSeek.progress = positionToProgress(clip.trimEndMs)
             updateTrimLabels()
-            seekPreview(atMs?.coerceIn(clip.trimStartMs, clip.trimEndMs) ?: clip.trimStartMs)
+            val position = atMs?.coerceIn(clip.trimStartMs, clip.trimEndMs) ?: clip.trimStartMs
+            seekPreview(position)
+            sequenceSeek.progress = ((position - clip.trimStartMs) * 1000 / (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1)).toInt()
         }
     }
 
@@ -1073,7 +1086,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             if (cached != null) image.setImageBitmap(cached)
             else if (android.os.Build.VERSION.SDK_INT >= 29) thumbnails.execute {
                 val bitmap = thumbnailCache.get(clip.uri) ?: runCatching {
-                    contentResolver.loadThumbnail(clip.uri, android.util.Size(160, 100), null)
+                    if (clip.uri.scheme == "file" && !clip.style.photo) withEditorRetriever { reader ->
+                        reader.setDataSource(this, clip.uri)
+                        reader.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 160, 100)
+                    } else contentResolver.loadThumbnail(clip.uri, android.util.Size(160, 100), null)
                 }.getOrNull()
                 if (bitmap != null) {
                     thumbnailCache.put(clip.uri, bitmap)
@@ -1092,6 +1108,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             music?.let { append("     Audio  ·  ${displayName(it)}") }
         }
         persistTimeline()
+        sequenceSeek.isEnabled = assemblySelectedIndex in assemblyClips.indices
         clipStrip.removeAllViews()
         assemblyClips.forEachIndexed { index, item ->
             val selected = index == assemblySelectedIndex
@@ -1103,7 +1120,28 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }
             button.contentDescription = "Clip ${index + 1}, ${item.displayName}"
             button.isSelected = selected
-            clipStrip.addView(button, LinearLayout.LayoutParams(dp((item.style.editedDuration(item.trimStartMs,item.trimEndMs).toDouble()/150.0).toInt().coerceIn(82, 320)), dp(42)))
+            val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val width = dp((item.style.editedDuration(item.trimStartMs,item.trimEndMs)/150).toInt().coerceIn(82, 320))
+            column.addView(button, LinearLayout.LayoutParams(-1, dp(42)))
+            fun lane(name: String, color: Int, open: () -> Unit) {
+                val lane = label(name, 10f, android.graphics.Color.WHITE, false).apply {
+                    setBackgroundColor(color)
+                    setPadding(dp(6), 0, dp(4), 0)
+                    gravity = Gravity.CENTER_VERTICAL
+                    maxLines = 1
+                    setOnClickListener {
+                        assemblySelectedIndex = index
+                        refreshAssemblyView()
+                        previewAssemblyClip()
+                        open()
+                    }
+                }
+                column.addView(lane, LinearLayout.LayoutParams(-1, dp(32)))
+            }
+            if (item.style.layers.isNotEmpty()) lane("Overlay · ${item.style.layers.size}", 0xff615080.toInt()) { editTimeline("Manage overlays") }
+            if (item.style.cutaway.isNotEmpty()) lane("Cutaway", 0xff266275.toInt()) { editTimeline("Add video cutaway") }
+            clipStrip.addView(column, LinearLayout.LayoutParams(width, -2))
+
         }
         val clip = assemblyClips.getOrNull(assemblySelectedIndex)
         assemblyView.text = if (clip == null) "Your timeline is empty" else buildString {
