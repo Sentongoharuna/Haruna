@@ -19,6 +19,9 @@ import kotlin.math.*
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun checkTikTokPicture(test: Instrumentation, context: Context) {
+    require(TikTokPicture.portraitRaster(1920, 1080, 90))
+    require(TikTokPicture.portraitRaster(1080, 1920, 0))
+    require(!TikTokPicture.portraitRaster(1920, 1080, 0))
     val ranges = listOf(Range(15, 30), Range(30, 30), Range(30, 60))
     require(TikTokPicture.captureRange(ranges, 30) == Range(30, 30))
     require(TikTokPicture.captureRange(ranges.take(2), 60) == Range(30, 30))
@@ -32,7 +35,7 @@ internal fun checkTikTokPicture(test: Instrumentation, context: Context) {
         if (input.extension == "png") media.setImageDurationMs(1000L)
         // A nonzero common adjustment forces decoding and encoding on both sides of the comparison.
         val effects = mutableListOf<androidx.media3.common.Effect>(Brightness(0.0001f))
-        if (detail) effects += TikTokTextureEffect()
+        if (detail) effects += TikTokTextureEffect(flowerColour = true)
         val item = EditedMediaItem.Builder(media.build()).setFrameRate(30)
             .setEffects(Effects(emptyList(), effects)).build()
         val done = CompletableFuture<Unit>()
@@ -47,7 +50,7 @@ internal fun checkTikTokPicture(test: Instrumentation, context: Context) {
         }
         done.get(23, TimeUnit.SECONDS)
     }
-    fun stripeContrast(file: File): Double {
+    fun decodedDetail(file: File): Pair<Double, Int> {
         val reader = MediaMetadataRetriever()
         try {
             reader.setDataSource(file.path)
@@ -57,7 +60,9 @@ internal fun checkTikTokPicture(test: Instrumentation, context: Context) {
                 val mean = values.average()
                 val flat = (32 until 288).map { x -> Color.green(frame.getPixel(x, 36)) }
                 require(flat.max() - flat.min() <= 5) { "Flat patch acquired texture" }
-                return sqrt(values.sumOf { (it - mean).pow(2) } / values.size)
+                val leaf = frame.getPixel(80, 420)
+                return sqrt(values.sumOf { (it - mean).pow(2) } / values.size) to
+                    (Color.green(leaf) - Color.red(leaf))
             } finally { frame.recycle() }
         } finally { reader.release() }
     }
@@ -67,7 +72,7 @@ internal fun checkTikTokPicture(test: Instrumentation, context: Context) {
         val pixels = IntArray(w * h) { i ->
             val x = i % w
             val value = if (i / w < 96) 128 else (128 + 19 * sin(x * 2.0 * PI / 6)).roundToInt()
-            Color.rgb(value, value, value)
+            if (i / w > 360) Color.rgb(80, 155, 74) else Color.rgb(value, value, value)
         }
         photo.setPixels(pixels, 0, w, 0, 0, w, h)
         source.outputStream().use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -79,9 +84,10 @@ internal fun checkTikTokPicture(test: Instrumentation, context: Context) {
             encode(master, posted, false, 500_000)
             val measured = requireNotNull(TikTokPicture.savedFps(context, Uri.fromFile(posted)))
             require(measured in 29.0..31.0) { "Saved video measured $measured fps" }
-            stripeContrast(posted)
+            decodedDetail(posted)
         }
         android.util.Log.i("DU_TIKTOK_TEST", "Twice-encoded texture contrast: $scores")
-        require(scores[1] > scores[0] + 0.3) { "Twice-encoded groove contrast baseline / detail: $scores" }
+        require(scores[1].second > scores[0].second + 2) { "Leaf chroma baseline / flower: $scores" }
+        require(scores[1].first > scores[0].first + 0.3) { "Twice-encoded groove contrast baseline / detail: $scores" }
     } finally { dir.deleteRecursively() }
 }

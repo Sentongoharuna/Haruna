@@ -13,6 +13,9 @@ import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 
 internal object TikTokPicture {
+    fun portraitRaster(width: Int, height: Int, rotation: Int): Boolean =
+        if (rotation % 180 != 0) height == 1080 && width == 1920 else width == 1080 && height == 1920
+
     fun captureRange(ranges: Collection<Range<Int>>, target: Int): Range<Int>? =
         ranges.filter { it.upper <= target }
             .maxWithOrNull(compareBy<Range<Int>> { it.upper }.thenBy { it.lower })
@@ -48,14 +51,14 @@ internal object TikTokPicture {
 
 /** Restore local luminance contrast before social encoding. Flat areas and colour stay quiet. */
 @androidx.annotation.OptIn(UnstableApi::class)
-internal class TikTokTextureEffect : GlEffect {
+internal class TikTokTextureEffect(private val flowerColour: Boolean = false) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean) = object : BaseGlShaderProgram(useHdr, 1) {
         private val program = GlProgram(
             "attribute vec2 position; varying vec2 uv; void main(){uv=(position+1.)*.5;gl_Position=vec4(position,0.,1.);}",
             """precision highp float;
                 varying vec2 uv;
                 uniform sampler2D frame;
-                uniform float stepX, stepY;
+                uniform float stepX, stepY, flower;
                 const vec3 weights = vec3(.2126,.7152,.0722);
                 float luma(vec2 at) { return dot(texture2D(frame, clamp(at,0.,1.)).rgb, weights); }
                 void main() {
@@ -69,7 +72,12 @@ internal class TikTokTextureEffect : GlEffect {
                     float gain=.46*smoothstep(.005,.035,span)*(1.-smoothstep(.25,.6,span));
                     gain*=smoothstep(.008,.07,y)*(1.-smoothstep(.78,.98,y));
                     float change=clamp(detail*gain,-.018,.018);
-                    gl_FragColor=vec4(clamp(c.rgb+change,0.,1.),c.a);
+                    float green = c.g-max(c.r,c.b);
+                    float petal = min(c.r,c.b)-c.g;
+                    float colourMask = smoothstep(.015,.12,max(green,petal));
+                    float headroom = 1.-smoothstep(.78,.99,max(max(c.r,c.g),c.b));
+                    vec3 colour = c.rgb + flower*.18*colourMask*headroom*(c.rgb-vec3(y));
+                    gl_FragColor=vec4(clamp(colour+change,0.,1.),c.a);
                 }"""
         )
         private var stepX = 1f
@@ -88,6 +96,7 @@ internal class TikTokTextureEffect : GlEffect {
             program.setSamplerTexIdUniform("frame", inputTexId, 0)
             program.setFloatUniform("stepX", stepX)
             program.setFloatUniform("stepY", stepY)
+            program.setFloatUniform("flower", if (flowerColour) 1f else 0f)
             program.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         }

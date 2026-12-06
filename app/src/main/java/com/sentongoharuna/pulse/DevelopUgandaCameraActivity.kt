@@ -1016,7 +1016,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private data class AdditiveDeliveryRequest(
         val inputUri: Uri,
         val sourceName: String,
-        val profile: DevelopUgandaModeProfile
+        val profile: DevelopUgandaModeProfile,
+        val flowerColour: Boolean
     )
 
     private val sceneModes = listOf(
@@ -1179,13 +1180,18 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun showTikTokPicture() {
         val target = requestedVideoFps()
+        val flower = tikTokPrefs.getBoolean("flower_colour", false)
         val last = tikTokPrefs.getString("measured", "Record a clip to measure its frame rate.")
         val guide = "Bring the subject close and leave space behind it. Use light from the side to reveal fine grooves and leaf edges. " +
-            "Tap the subject to focus and meter. Press and hold until exposure is held. Tap again to release.  " +
-            "TikTok Ready applies a light detail pass to the upload copy.\n\nLast original: $last"
+            "Tap the subject to focus and meter. Press and hold until exposure is held. Tap again to release. " +
+            "TikTok Ready strengthens fine edges. Flower colour adds vibrance to green leaves and magenta petals in that copy.\n\nLast original: $last"
         val dialog = AlertDialog.Builder(this).setTitle("TikTok picture")
             .setMessage(guide)
             .setPositiveButton("Done", null)
+            .setNegativeButton(if (flower) "Flower colour: on" else "Flower colour: off") { _, _ ->
+                tikTokPrefs.edit().putBoolean("flower_colour", !flower).apply()
+                toast(if (flower) "Natural colour selected" else "Flower colour selected for TikTok Ready")
+            }
             .setNeutralButton("Capture rate · $target fps target") { _, _ ->
                 if (recording != null) {
                     toast("Finish recording before changing frame rate")
@@ -6421,7 +6427,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             AdditiveDeliveryRequest(
                 inputUri = inputUri,
                 sourceName = sourceName,
-                profile = profile
+                profile = profile,
+                flowerColour = isTikTokCam() && tikTokPrefs.getBoolean("flower_colour", false)
             )
         )
         startNextAdditiveDelivery()
@@ -6484,7 +6491,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             // TikTok's delivery copy gets a restrained, reversible-looking
             // perceptual lift before its own re-encode.  The CameraX master
             // remains untouched, and this deliberately avoids grain/noise.
-            videoEffects += TikTokTextureEffect()
+            videoEffects += TikTokTextureEffect(request.flowerColour)
             videoEffects += Contrast(0.045f)
             videoEffects +=
                 HslAdjustment.Builder()
@@ -6674,7 +6681,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     ?.toLongOrNull()
                     ?: 0L
 
-            if (width != 1080 || height != 1920) {
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val portrait = if (isTikTokCam()) TikTokPicture.portraitRaster(width, height, rotation)
+                else width == 1080 && height == 1920
+            if (!portrait) {
                 error("Unexpected portrait dimensions ${width}×${height}")
             }
 
