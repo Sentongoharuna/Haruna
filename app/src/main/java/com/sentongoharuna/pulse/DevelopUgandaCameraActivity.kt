@@ -831,7 +831,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         // screen-only exposure/light reading. No CameraX use case is
                         // added and no V277 guide can be burned into the saved master.
                         try {
-                            if (proSensor.metersIso && mainControlsEnabled()) meterMainShutter(bitmap)
+                            if (proSensor.metersIso && viewfinderControlsEnabled()) meterMainShutter(bitmap)
                             motionEventsView?.submitFrame(bitmap)
                             lightScopeSample = DevelopUgandaV277LightingExposure.analysePreview(
                                 this@DevelopUgandaCameraActivity,
@@ -1227,7 +1227,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         tikTokExposureOwner = null
         runCatching {
             Camera2CameraControl.from(owner.cameraControl).addCaptureRequestOptions(
-                CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, false).build())
+                CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, proSensor.aeLock == true).build())
         }
     }
 
@@ -2019,8 +2019,40 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun mainControlsEnabled() = cameraExperienceId == "V210_ALL_PRO"
 
+    private fun viewfinderControlsEnabled() = mainControlsEnabled() || isTikTokCam()
+
+    private var viewfinderControls: ViewfinderControls? = null
+
+    internal fun viewfinderDials(group: Int): List<CameraDial> {
+        if (!isTikTokCam()) return proDials(group)
+        if (group == 3) {
+            val target = requestedVideoFps()
+            return listOf(
+                CameraDial("Frame rate", "Recording target. The saved frame rate depends on the lens and light.",
+                    listOf("30 fps", "Up to 60 fps"), if (target == 60) 1 else 0, { index ->
+                        if (recording != null) toast("Finish recording before changing frame rate")
+                        else {
+                            val next = if (index == 0) 30 else 60
+                            if (target != next) { tikTokPrefs.edit().putInt("target", next).apply(); bindCamera() }
+                        }
+                    }),
+                CameraDial("Flower colour", "Adds vibrance to leaves and petals in the TikTok Ready export.",
+                    listOf("Off", "On"), if (tikTokPrefs.getBoolean("flower_colour", false)) 1 else 0, { index ->
+                        tikTokPrefs.edit().putBoolean("flower_colour", index == 1).apply()
+                    }),
+                CameraDial("Last saved frame rate", tikTokPrefs.getString("measured", null) ?: "Record a clip to measure its frame rate."),
+                CameraDial("TikTok picture guide", "", open = ::showTikTokPicture)
+            )
+        }
+        val rows = proDials(group)
+        return when (group) {
+            2 -> rows.filter { it.name !in setOf("Recording profile", "Log and gamut") }
+            else -> rows
+        }
+    }
+
     private fun proCameraData(): CameraCharacteristics? {
-        if (!mainControlsEnabled()) return null
+        if (!viewfinderControlsEnabled()) return null
         val id = camera?.let { Camera2CameraInfo.from(it.cameraInfo).cameraId } ?: return null
         if (id != proLensId) {
             proCharacteristics = runCatching {
@@ -2072,9 +2104,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun appendMainRequest(builder: CaptureRequestOptions.Builder) {
-        if (!mainControlsEnabled() || !proSensorTouched) return
+        if (!viewfinderControlsEnabled() || !proSensorTouched) return
         val c = proCameraData() ?: return
-        if (proSensorTouched) proSensor.apply(builder, c, requestedVideoFps().takeIf { it > 0 } ?: 30, captureModes[captureModeIndex]=="PHOTO")
+        if (proSensorTouched) {
+            proSensor.apply(builder, c, requestedVideoFps().takeIf { it > 0 } ?: 30, captureModes[captureModeIndex]=="PHOTO")
+            if (isTikTokCam() && tikTokExposureOwner === camera && proSensor.mode != "Manual" && !proSensor.metersIso) {
+                builder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true)
+            }
+        }
     }
 
     private fun commitMainSensor(action: () -> Unit) {
@@ -2205,7 +2242,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val evs = indices.map { String.format(Locale.US,"%+.2f EV", it*(ev?.exposureCompensationStep?.toFloat() ?: 0f)) }
             dial("Exposure compensation", "Bias the automatic meter brighter or darker. Use with unlocked automatic exposure.", evs,
                 evs.getOrNull(indices.indexOf(s.ev ?: ev?.exposureCompensationIndex)) ?: "") { commitMainSensor { s.ev=indices[evs.indexOf(it)] } }
-            if ((c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true || s.metersIso) && s.mode != "Manual") toggle("Exposure lock","Hold the current automatic exposure.",s.aeLock==true) { commitMainSensor { s.aeLock=it } }
+            if ((c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true || s.metersIso) && s.mode != "Manual") toggle("Exposure lock","Hold the current automatic exposure.",s.aeLock==true) { commitMainSensor { if (isTikTokCam()) clearTikTokExposure(); s.aeLock=it } }
             else note("Exposure lock","Requires automatic exposure and an AE-lock capable lens.")
             val densities=c?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FILTER_DENSITIES)?.distinct()?.sorted().orEmpty()
             dial("Optical ND", "Physical neutral-density filter strength in stops. A fixed phone lens may require a clip-on filter.", if (densities.size > 1 && CaptureRequest.LENS_FILTER_DENSITY in keys) densities.map { "$it stops" } else emptyList(), "${s.nd ?: 0f} stops") { commitMainSensor { s.nd=it.substringBefore(' ').toFloat() } }
@@ -2558,7 +2595,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
             appendMainRequest(builder)
             val applied = Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(builder.build())
-            if (mainControlsEnabled() && proSensorTouched) {
+            if (viewfinderControlsEnabled() && proSensorTouched) {
                 val ticket = ++proRequestNumber
                 applied.addListener({
                     if (camera === cam && proRequestNumber == ticket) {
@@ -2930,7 +2967,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             if (
-                !(mainControlsEnabled() && (proSensor.ev != null || proSensor.mode != null || proSensor.aeLock == true)) &&
+                !(viewfinderControlsEnabled() && (proSensor.ev != null || proSensor.mode != null || proSensor.aeLock == true)) &&
                 v246HighlightProtectEnabled &&
                 !isInterviewCamera() &&
                 v244ShutterAngle == 0 &&
@@ -3307,7 +3344,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
             if (
                 applyHighlightProtection &&
-                !(mainControlsEnabled() && (proSensor.ev != null || proSensor.mode != null || proSensor.aeLock == true)) &&
+                !(viewfinderControlsEnabled() && (proSensor.ev != null || proSensor.mode != null || proSensor.aeLock == true)) &&
                 v246HighlightProtectEnabled &&
                 !isInterviewCamera() &&
                 v244ShutterAngle == 0 &&
@@ -5265,6 +5302,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             wrap(94, 94)
         )
 
+        if (viewfinderControlsEnabled()) {
+            viewfinderControls = ViewfinderControls(this, currentCameraPage(), ::showReportSettingsSections).also {
+                bottomDeck.addView(it, LinearLayout.LayoutParams(-1, -2))
+            }
+        }
         bottomDeck.addView(actionRow)
 
         brandResultView = DevelopUgandaResultStateView(this).apply {
@@ -5754,7 +5796,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 audioAmplitude = { if (recording != null) audioAmplitude else null },
                 restartSession = ::bindCamera,
                 openCameraSettings = {
-                    if (isInterviewCamera()) f9ShowInterviewSettingsSheet() else showReportSettingsSections()
+                    when {
+                        isInterviewCamera() -> f9ShowInterviewSettingsSheet()
+                        viewfinderControls != null -> viewfinderControls?.showAll()
+                        else -> showReportSettingsSections()
+                    }
                 },
             )
         }
@@ -11045,12 +11091,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         val px = x.coerceIn(0f, previewView.width.toFloat())
         val py = y.coerceIn(0f, previewView.height.toFloat())
-        if (mainControlsEnabled()) { proMeterX=px/previewView.width; proMeterY=py/previewView.height }
+        if (viewfinderControlsEnabled()) { proMeterX=px/previewView.width; proMeterY=py/previewView.height }
         val token = coreFocusGeneration + 1L
         coreFocusGeneration = token
 
         try {
-            val point = previewView.meteringPointFactory.createPoint(px, py, if (mainControlsEnabled()) proSensor.meterSize else 0.15f)
+            val point = previewView.meteringPointFactory.createPoint(px, py, if (viewfinderControlsEnabled()) proSensor.meterSize else 0.15f)
             val afProbe = FocusMeteringAction.Builder(
                 point,
                 FocusMeteringAction.FLAG_AF
@@ -12406,7 +12452,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 enableVideoStabilization =
-                        !(mainControlsEnabled() && proSensor.optical == CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON) && wantsVideoStabilization() &&
+                        !(viewfinderControlsEnabled() && proSensor.optical == CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON) && wantsVideoStabilization() &&
                         capabilities.isStabilizationSupported
             } catch (_: Exception) {
                 // Delegate to CameraX when the vendor omits profile metadata.
@@ -12638,12 +12684,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             applyScenePreset()
             // Apply the current manual/auto, white-balance and supported FPS
             // request only after CameraX has bound a real camera session.
-            if (!photoMode || (mainControlsEnabled() && proSensorTouched)) {
+            if (!photoMode || (viewfinderControlsEnabled() && proSensorTouched)) {
                 v244ApplyCamera2Controls()
                 v246ApplyCinemaImageEngine()
                 v247ApplyAdaptiveDetail()
                 f9ApplyInterviewExposure()
-                if (!mainControlsEnabled() || proSensor.focus == null) v255RestoreAutoFocus()
+                if (!viewfinderControlsEnabled() || proSensor.focus == null) v255RestoreAutoFocus()
             }
 
             statusView.text =

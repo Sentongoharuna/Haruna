@@ -72,6 +72,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
             "mainShutterSavesThreeSeparatePhotos" to ::mainShutterSavesThreeSeparatePhotos,
+            "viewfinderSettingsOpenOnBothCameras" to ::viewfinderSettingsOpenOnBothCameras,
             "mainAdjustmentDialsReachCaptureSettings" to ::mainAdjustmentDialsReachCaptureSettings,
             "mainCameraHasMeasuredHybridQuickControl" to ::mainCameraHasMeasuredHybridQuickControl,
             "cameraOwnsTheFirstVisibleFrame" to ::cameraOwnsTheFirstVisibleFrame,
@@ -826,6 +827,68 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 }
             }
         } finally { runOnMainSync { a.finish() }; waitForIdleSync() }
+    }
+
+    private fun viewfinderSettingsOpenOnBothCameras() {
+        for (type in listOf(DevelopUgandaAllProCameraActivity::class.java, DevelopUgandaTikTokCameraActivity::class.java)) {
+            val camera = startActivitySync(Intent(app, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
+            try {
+                val root = camera.findViewById<ViewGroup>(android.R.id.content)
+                val exposure = awaitTagged(root, "quick_Exposure compensation", 5000)
+                val all = awaitTagged(root, "quick_all", 5000)
+                val record = awaitTagged(root, "gi4_professional_record_tally", 5000)
+                val isTikTok = type == DevelopUgandaTikTokCameraActivity::class.java
+                val bound = android.graphics.Rect()
+                val shutter = android.graphics.Rect()
+                fun touch(view: View) {
+                    require(view.getGlobalVisibleRect(bound) && record.getGlobalVisibleRect(shutter))
+                    require(!android.graphics.Rect.intersects(bound, shutter)) { "Setting overlaps Record" }
+                    val min = (48 * app.resources.displayMetrics.density + .5f).toInt()
+                    require(bound.height() >= min && bound.width() >= min) { "Clipped setting: $bound" }
+                    val decor = camera.window.decorView
+                    val location = IntArray(2).also(decor::getLocationOnScreen)
+                    val p = IntArray(2).also(view::getLocationOnScreen)
+                    val now = SystemClock.uptimeMillis()
+                    for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                        val e = android.view.MotionEvent.obtain(now, SystemClock.uptimeMillis(), action,
+                            p[0] - location[0] + view.width / 2f, p[1] - location[1] + view.height / 2f, 0)
+                        try { require(decor.dispatchTouchEvent(e)) } finally { e.recycle() }
+                    }
+                }
+                runOnMainSync { touch(exposure) }
+                awaitTagged(root, "quick_done", 3000)
+                runOnMainSync { touch(all) }
+                waitForIdleSync()
+                val key = if (isTikTok) "Flower colour" else "Zebra threshold"
+                runOnMainSync {
+                    val window = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                        .first { it.findViewWithTag<View>("quick_search") != null }
+                    window.findViewWithTag<android.widget.EditText>("quick_search").setText(key)
+                    require(window.findViewWithTag<View>("setting_$key").performClick())
+                }
+                waitForIdleSync()
+                val choice = awaitTagged(root, if (isTikTok) "quick_choice_1" else "quick_step_1", 3000)
+                runOnMainSync {
+                    val old = camera.viewfinderDials(3).first { it.name == key }.index
+                    touch(choice)
+                    val dial = camera.viewfinderDials(3).first { it.name == key }
+                    require(dial.index == if (isTikTok) 1 else old + 1)
+                    if (isTikTok) {
+                        require(camera.duSharedPreferences("tiktok_picture", Context.MODE_PRIVATE).getBoolean("flower_colour", false))
+                    }
+                    dial.apply!!.invoke(old)
+                }
+                waitForIdleSync()
+                val shot = requireNotNull(uiAutomation.takeScreenshot())
+                val name = if (isTikTok) "TikTok-Camera-Controls.png" else "Main-Camera-Controls.png"
+                java.io.File(camera.getExternalFilesDir(null), name).outputStream().use {
+                    require(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                }
+                shot.recycle()
+                runOnMainSync { camera.onBackPressedDispatcher.onBackPressed() }
+                require(!camera.isFinishing && findTagged(root, "quick_done").isEmpty())
+            } finally { runOnMainSync { camera.finish() }; waitForIdleSync() }
+        }
     }
 
     private fun mainAdjustmentDialsReachCaptureSettings() {
