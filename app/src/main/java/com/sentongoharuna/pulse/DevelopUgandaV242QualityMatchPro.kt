@@ -3184,6 +3184,8 @@ object DevelopUgandaV242QualityMatchPro {
         }
 
         private fun setDrawer(open: Boolean) {
+            val settings = activity.window.decorView.findViewWithTag<View>("camera_mode_settings")
+            if (open) settings?.visibility = View.GONE
             if (open) { irisBar?.let { root.removeView(it) }; irisBar = null }
             if (::exposureRuler.isInitialized) {
                 exposureRuler.visibility = View.GONE
@@ -3228,6 +3230,7 @@ object DevelopUgandaV242QualityMatchPro {
                     .setDuration(145L)
                     .withEndAction {
                         drawer.visibility = View.GONE
+                        settings?.visibility = View.VISIBLE
                         drawer.alpha = 1f
                         drawer.translationX = 0f
                     }

@@ -272,7 +272,9 @@ internal object LiveCoach {
         heading.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_-> next.text=if(current==null)"Tour" else "Next";guide.text=if(current==null)"Guide" else "Show"}
         dialog.setContentView(host)
         dialog.window?.apply{setBackgroundDrawableResource(android.R.color.transparent);clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)}
-        dialog.show();dialog.window?.setLayout(-1,-1)
+        val launcher = a.window.decorView.findViewWithTag<View>(badgeTag)
+        dialog.setOnDismissListener { launcher?.visibility=View.VISIBLE }
+        dialog.show();launcher?.visibility=View.INVISIBLE;dialog.window?.setLayout(-1,-1)
         update(null)
     }
 }
