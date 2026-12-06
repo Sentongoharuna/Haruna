@@ -88,6 +88,26 @@ internal object FollowMask {
             return best
         } finally {detector.close();labels.close()}
     }
+    fun face(detector:com.google.mlkit.vision.face.FaceDetector,bitmap:Bitmap,previous:Pair<Float,Float>):Region? {
+        val faces=com.google.android.gms.tasks.Tasks.await(detector.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap,0)))
+        val face=faces.minByOrNull { f -> hypot(f.boundingBox.exactCenterX()/bitmap.width-previous.first,f.boundingBox.exactCenterY()/bitmap.height-previous.second) } ?:return null
+        val bounds=face.boundingBox
+        val cx=bounds.exactCenterX()/bitmap.width;val cy=bounds.exactCenterY()/bitmap.height
+        if(hypot(cx-previous.first,cy-previous.second)>.24f)return null
+        val points=face.getContour(com.google.mlkit.vision.face.FaceContour.FACE)?.points ?:return null
+        if(points.size<3)return null
+        val path=android.graphics.Path()
+        points.forEachIndexed{index,p->val x=p.x*N/bitmap.width;val y=p.y*N/bitmap.height;if(index==0)path.moveTo(x,y)else path.lineTo(x,y)}
+        path.close()
+        val shape=android.graphics.Region()
+        shape.setPath(path,android.graphics.Region(0,0,N,N))
+        val bits=ByteArray(BYTES);var count=0
+        for(i in 0 until N*N)if(shape.contains(i%N,i/N)){bits[i/8]=(bits[i/8].toInt() or (1 shl(i%8))).toByte();count++}
+        return if(count<5)null else Region(bits,count,(cx*N).toInt().coerceIn(0,N-1),(cy*N).toInt().coerceIn(0,N-1),0,1.0)
+    }
+    fun faceDetector()=com.google.mlkit.vision.face.FaceDetection.getClient(
+        com.google.mlkit.vision.face.FaceDetectorOptions.Builder().setContourMode(com.google.mlkit.vision.face.FaceDetectorOptions.CONTOUR_MODE_ALL).build())
+
     fun next(p:IntArray,last:Region,original:Region):Region? {
         val queue=IntArray(p.size);val seen=BooleanArray(p.size);var best:Region?=null;var bestCost=Double.MAX_VALUE
         for(y in maxOf(0,last.y-20)..minOf(N-1,last.y+20) step 2)

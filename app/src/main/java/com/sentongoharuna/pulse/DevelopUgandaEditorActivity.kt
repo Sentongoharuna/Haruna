@@ -1860,6 +1860,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val tip = label("Step 1 of 3 · Tap a distinctive detail on the object.", 14f, Color.WHITE, true)
         var selected:Pair<Float,Float>?=null
         val pixels=if(find)FollowMask.pixels(image) else IntArray(0)
+        var useFace=false
         var subject:FollowMask.Region?=null
         var overlay:android.graphics.Bitmap?=null
         fun select(region:FollowMask.Region?) {
@@ -1891,6 +1892,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             override fun onTouchEvent(e:android.view.MotionEvent):Boolean{
                 if(area.contains(e.x,e.y) && e.actionMasked==android.view.MotionEvent.ACTION_UP){
                     selected=(e.x-area.left)/area.width() to (e.y-area.top)/area.height();if(find){
+                        useFace=false
                         val (x,y)=selected!!;val n=FollowMask.N
                         select(FollowMask.region(pixels,(y*(n-1)).roundToInt()*n+(x*(n-1)).roundToInt()))
                     }else tip.text="Step 2 of 3 · Point selected. Tap Track."
@@ -1903,8 +1905,19 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         if(find){
             tip.text="Tap the subject, or find it by colour and shape."
             val prompt=android.widget.EditText(this).apply{isSingleLine=true;hint="e.g. white pipe on the paving"}
+            holder.addView(action("Use face outline",Color.WHITE){
+                val copy=image.copy(android.graphics.Bitmap.Config.ARGB_8888,false)
+                val seed=selected ?: (.5f to .5f)
+                tip.text="Finding the face outline…"
+                Thread{
+                    val detector=FollowMask.faceDetector()
+                    val match=try{runCatching{FollowMask.face(detector,copy,seed)}.getOrNull()}finally{detector.close();copy.recycle()}
+                    runOnUiThread{if(view.isAttachedToWindow){select(match);useFace=match!=null;view.invalidate()}}
+                }.start()
+            })
             holder.addView(prompt)
             holder.addView(action("Find match",Color.WHITE){
+                useFace=false
                 val words=prompt.text.toString().trim()
                 val local=FollowMask.describe(pixels,words)
                 if(local!=null){select(local);view.invalidate()}
@@ -1937,7 +1950,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         val result=runCatching{
                             java.io.DataOutputStream(dest.outputStream().buffered()).use { output ->
                                 output.writeLong(clip.trimStartMs);output.writeLong(clip.trimEndMs)
-                                withEditorRetriever { reader ->
+                                val detector=if(useFace)FollowMask.faceDetector() else null
+                                try { withEditorRetriever { reader ->
                                     reader.setDataSource(this,uri)
                                     var last=first!!
                                     var at=clip.trimStartMs
@@ -1945,7 +1959,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                     while(at<clip.trimEndMs){
                                         check(serial==followSerial && !isDestroyed && !isFinishing)
                                         val found=if(at==clip.trimStartMs)first else frame(reader,at,384)?.let{b->
-                                            try {FollowMask.next(FollowMask.pixels(b),last,first)} finally {b.recycle()}
+                                            try {if(detector==null)FollowMask.next(FollowMask.pixels(b),last,first) else FollowMask.face(detector,b,last.x.toFloat()/FollowMask.N to last.y.toFloat()/FollowMask.N)} finally {b.recycle()}
                                         }
                                         if(found==null)misses++ else {last=found;hits++}
                                         output.write(found?.bits ?: empty)
@@ -1956,7 +1970,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                         }
                                         at+=FollowMask.STEP
                                     }
-                                }
+                                } } finally {detector?.close()}
                             }
                         }
                         runOnUiThread {
