@@ -41,6 +41,7 @@ dependencies {
         implementation("com.google.flogger:flogger-system-backend:0.8")
         implementation("com.google.protobuf:protobuf-javalite:4.29.3")
     }
+    implementation("com.arthenica:smart-exception-java:0.2.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.7")
     val camerax = "1.6.1"
     implementation("androidx.appcompat:appcompat:1.8.0")
