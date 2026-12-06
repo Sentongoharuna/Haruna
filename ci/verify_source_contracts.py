@@ -816,7 +816,7 @@ recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
     'versionCode = 29121',
     'versionName = "291.21-main-adjustments"',
-    "Run all 52 bounded API 35 device tests",
+    "Run all 53 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
     "00-DOWNLOAD-DU29121-MAIN-CAMERA-ADJUSTMENTS-APK-",
@@ -971,7 +971,7 @@ for anchor in (
 sound = read("DevelopUgandaV272FieldSoundContinuity.kt")
 for anchor in (
     "SAFETY_ATTENUATION = 0.25118864f",
-    "tanh(normalized * 1.8)",
+    "tanh(scaled * 1.8)", "normalized * SAFETY_ATTENUATION",
     "createWiredMonitor",
     "WIND/HANDLING HIGH",
 ):

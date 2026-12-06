@@ -37,14 +37,14 @@ internal class MainSensorControls {
 
     fun shutter(fps: Int): Long = angle?.let { (1e9 * it / (360.0 * fps.coerceAtLeast(1))).toLong() } ?: timeNs
 
-    fun apply(b: CaptureRequestOptions.Builder, c: C, fps: Int) {
+    fun apply(b: CaptureRequestOptions.Builder, c: C, fps: Int, photo: Boolean) {
         val writable = c.availableCaptureRequestKeys.orEmpty()
         fun <T : Any> put(k: R.Key<T>, v: T?) { if (v != null && k in writable) b.setCaptureRequestOption(k, v) }
         if (mode != null) {
             put(R.CONTROL_AE_MODE, if (mode == "Manual") R.CONTROL_AE_MODE_OFF else R.CONTROL_AE_MODE_ON)
             if (mode == "Manual" || mode == "Shutter priority") {
                 val range = c[C.SENSOR_INFO_EXPOSURE_TIME_RANGE]
-                if (range != null) put(R.SENSOR_EXPOSURE_TIME, range.clamp(shutter(fps).coerceAtMost(1_000_000_000L / fps.coerceAtLeast(1))))
+                if (range != null) put(R.SENSOR_EXPOSURE_TIME, range.clamp(if(photo) shutter(fps) else shutter(fps).coerceAtMost(1_000_000_000L / fps.coerceAtLeast(1))))
             }
             if (mode == "Manual" || mode == "ISO priority") put(R.SENSOR_SENSITIVITY, c[C.SENSOR_INFO_SENSITIVITY_RANGE]?.clamp(iso))
             if (Build.VERSION.SDK_INT >= 36 && (mode == "Shutter priority" || mode == "ISO priority")) {

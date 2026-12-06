@@ -71,6 +71,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "measuredBandsUseOnlyInstrumentTokens" to ::measuredBandsUseOnlyInstrumentTokens,
             "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
+            "mainShutterSavesThreeSeparatePhotos" to ::mainShutterSavesThreeSeparatePhotos,
             "mainAdjustmentDialsReachCaptureSettings" to ::mainAdjustmentDialsReachCaptureSettings,
             "mainCameraHasMeasuredHybridQuickControl" to ::mainCameraHasMeasuredHybridQuickControl,
             "cameraOwnsTheFirstVisibleFrame" to ::cameraOwnsTheFirstVisibleFrame,
@@ -785,6 +786,51 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
         runOnMainSync { activity.finish() }
         waitForIdleSync()
+    }
+
+    private fun mainShutterSavesThreeSeparatePhotos() {
+        val images=android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        fun imageIds(): Set<Long> {
+            val ids=mutableSetOf<Long>()
+            app.contentResolver.query(images,arrayOf("_id"),"_display_name LIKE ?",arrayOf("%_DEVELOP_UGANDA_DU-%"),null)?.use {
+                while(it.moveToNext()) ids.add(it.getLong(0))
+            }
+            return ids
+        }
+        val initial=imageIds()
+        val a=startActivitySync(Intent(app,DevelopUgandaAllProCameraActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaAllProCameraActivity
+        try {
+            val root=a.findViewById<ViewGroup>(android.R.id.content)
+            val shutter=awaitTagged(root,"gi4_professional_record_tally",4000)
+            runOnMainSync {
+                fun select(name: String, value: String) {
+                    val dial=a.proDials(3).first { it.name==name }
+                    dial.apply!!.invoke(dial.values.indexOf(value))
+                }
+                select("Capture mode","PHOTO"); select("Photo burst","3")
+            }
+            val deadline=SystemClock.uptimeMillis()+20_000
+            var ready=false
+            while (!ready && SystemClock.uptimeMillis()<deadline) {
+                runOnMainSync { ready=findViews(root,PreviewView::class.java).any { it.previewStreamState.value==PreviewView.StreamState.STREAMING } }
+                if(!ready) SystemClock.sleep(150)
+            }
+            require(ready) { "Photo preview did not stream" }
+            runOnMainSync { require(shutter.performClick()) }
+            val limit=SystemClock.uptimeMillis()+25_000
+            var photos=imageIds()-initial
+            while(photos.size<3 && SystemClock.uptimeMillis()<limit) { SystemClock.sleep(200); photos=imageIds()-initial }
+            require(photos.size==3) { "One press saved ${photos.size} JPEG files" }
+            for (id in photos) {
+                val uri=android.content.ContentUris.withAppendedId(images,id)
+                app.contentResolver.openInputStream(uri)!!.use {
+                    val o=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
+                    android.graphics.BitmapFactory.decodeStream(it,null,o)
+                    require(o.outWidth>0 && o.outHeight>0 && o.outMimeType=="image/jpeg")
+                }
+            }
+        } finally { runOnMainSync { a.finish() }; waitForIdleSync() }
     }
 
     private fun mainAdjustmentDialsReachCaptureSettings() {

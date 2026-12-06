@@ -84,9 +84,15 @@ object DevelopUgandaV272FieldSoundContinuity {
         }
     }
 
+    data class WavOptions(val inputId: Int? = null, val gainDb: Int = 0, val limiter: Boolean = true,
+        val monitorPercent: Int = 100, val channels: String = "Primary L / safety R")
+    fun captureInputs(context: Context): List<AudioDeviceInfo> =
+        (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getDevices(AudioManager.GET_DEVICES_INPUTS).filter { it.isSource }
+
     private class SafetyAudioRecorder(
         private val context: Context,
         private val takeId: String,
+        private val options: WavOptions,
     ) {
         private val running = AtomicBoolean(false)
         @Volatile private var state = SafetyAudioState(
@@ -122,7 +128,7 @@ object DevelopUgandaV272FieldSoundContinuity {
                 return state
             }
             return try {
-                val preferred = preferredInput(context)
+                val preferred = options.inputId?.let { id -> captureInputs(context).firstOrNull { it.id == id } ?: error("Selected microphone disconnected") } ?: preferredInput(context)
                 val record = AudioRecord.Builder()
                     .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                     .setAudioFormat(
@@ -149,6 +155,7 @@ object DevelopUgandaV272FieldSoundContinuity {
                 audioRecord = record
                 val monitor = createWiredMonitor(context)
                 monitorTrack = monitor?.first
+                monitorTrack?.setVolume(options.monitorPercent / 100f)
                 running.set(true)
                 val requestedSource = preferred?.let(::deviceLabel) ?: "INPUT UNKNOWN"
                 state = state.copy(
@@ -199,6 +206,7 @@ object DevelopUgandaV272FieldSoundContinuity {
             val input = ShortArray(4_096)
             val output = ByteArray(input.size * 4)
             val monitor = ShortArray(input.size)
+            val gain = Math.pow(10.0, options.gainDb / 20.0)
             var peakHold = 0.0
             var lowPass = 0.0
             try {
@@ -218,15 +226,18 @@ object DevelopUgandaV272FieldSoundContinuity {
                             val normalized = input[index] / 32768.0
                             // Smooth saturation is the primary protection path; it has no
                             // hard discontinuity and caps below full scale.
-                            val limited = (tanh(normalized * 1.8) / tanh(1.8) * 0.98)
+                            val scaled = normalized * gain
+                            val limited = if (options.limiter) (tanh(scaled * 1.8) / tanh(1.8) * 0.98).coerceIn(-0.98,0.98) else scaled.coerceIn(-1.0,1.0)
                             val safety = (normalized * SAFETY_ATTENUATION).coerceIn(-0.98, 0.98)
                             val primaryShort = (limited * 32767.0).toInt().coerceIn(-32768, 32767).toShort()
                             val safetyShort = (safety * 32767.0).toInt().coerceIn(-32768, 32767).toShort()
                             monitor[index] = primaryShort
-                            output[outAt++] = primaryShort.toInt().toByte()
-                            output[outAt++] = (primaryShort.toInt() shr 8).toByte()
-                            output[outAt++] = safetyShort.toInt().toByte()
-                            output[outAt++] = (safetyShort.toInt() shr 8).toByte()
+                            val left = if (options.channels == "Safety L / primary R") safetyShort else primaryShort
+                            val right = if (options.channels == "Primary L / safety R") safetyShort else primaryShort
+                            output[outAt++] = left.toInt().toByte()
+                            output[outAt++] = (left.toInt() shr 8).toByte()
+                            output[outAt++] = right.toInt().toByte()
+                            output[outAt++] = (right.toInt() shr 8).toByte()
                             sumSq += normalized * normalized
                             lowPass += 0.018 * (normalized - lowPass)
                             lowSq += lowPass * lowPass
@@ -706,12 +717,12 @@ object DevelopUgandaV272FieldSoundContinuity {
     }
 
     @Synchronized
-    fun startSafetyTrack(context: Context, takeId: String): SafetyAudioState {
+    fun startSafetyTrack(context: Context, takeId: String, options: WavOptions = WavOptions()): SafetyAudioState {
         safetyRecorder?.let {
             val current = it.snapshot()
             if (current.active) return current.copy(failure = "SAFETY TRACK ALREADY ACTIVE")
         }
-        return SafetyAudioRecorder(context.applicationContext, takeId).also { safetyRecorder = it }.start()
+        return SafetyAudioRecorder(context.applicationContext, takeId, options).also { safetyRecorder = it }.start()
     }
 
     @Synchronized
