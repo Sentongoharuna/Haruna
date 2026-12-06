@@ -921,6 +921,14 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             addView(library, LinearLayout.LayoutParams(0, -1, 0.36f))
             addView(viewerPane, LinearLayout.LayoutParams(0, -1, 0.64f))
         }
+        coachPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(6),dp(3),dp(6),dp(3))
+            background = GradientDrawable().apply { setColor(0xff182e50.toInt());cornerRadius=dp(14).toFloat() }
+        }
+        if (resources.configuration.screenWidthDp >= 600) library.addView(coachPanel, 1)
+        else viewerPane.addView(coachPanel)
         val workspace = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
@@ -982,6 +990,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         assemblySelectedIndex = assemblyClips.lastIndex
         refreshAssemblyView()
         previewAssemblyClip()
+        if (waitingForGuideClip) startTrackingGuide()
     }
 
     private fun moveAssemblyClip(delta: Int) {
@@ -1187,7 +1196,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private fun editTimeline(operation: String) {
         val i = assemblySelectedIndex
-        val clip = assemblyClips.getOrNull(i) ?: return toast("Add a timeline clip first")
+        val clip = assemblyClips.getOrNull(i) ?: run {
+            coachStep("Choose a clip before using $operation.", "Add clips" to { assemblyPicker.launch(arrayOf("video/*","image/*")) })
+            return
+        }
         fun change(style: TimelineStyle, atMs: Long? = null) {
             checkpoint()
             assemblyClips[i] = clip.copy(style = style)
@@ -1556,7 +1568,46 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }.show()
     }
 
-    private fun selectTrackingPoint(clip:AssemblySelection,index:Int) {
+    private lateinit var coachPanel: LinearLayout
+    private var coachSession = 0
+    private var waitingForGuideClip = false
+    private val coachPrefs get() = duSharedPreferences("editor_coach", MODE_PRIVATE)
+
+    internal fun trackingGuideLabel() = if (coachPrefs.getBoolean("tracked", false))
+        "Replay guide · Track an object" else "Guide me · Track an object"
+
+    private fun coachStep(message: String, vararg actions: Pair<String, () -> Unit>) {
+        coachPanel.visibility = View.VISIBLE
+        coachPanel.removeAllViews()
+        coachPanel.addView(label(message, 13f, Color.WHITE, true).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        })
+        val row = LinearLayout(this)
+        coachPanel.addView(row)
+        for ((name, click) in actions.toList() + ("Dismiss" to {
+            coachSession++
+            waitingForGuideClip = false
+            coachPanel.visibility = View.GONE
+        })) row.addView(action(name, Color.WHITE, click), LinearLayout.LayoutParams(0,dp(48),1f))
+    }
+
+    internal fun startTrackingGuide() {
+        coachSession++
+        val index = assemblySelectedIndex
+        val clip = assemblyClips.getOrNull(index)
+        if (clip == null || clip.style.photo && clip.style.cutaway.isEmpty()) {
+            waitingForGuideClip = true
+            coachStep("Step 1 · Choose a video with a moving object.", "Add video" to {
+                assemblyPicker.launch(arrayOf("video/*"))
+            })
+        } else {
+            waitingForGuideClip = false
+            selectTrackingPoint(clip, index, coachSession)
+        }
+    }
+
+    private fun selectTrackingPoint(clip:AssemblySelection,index:Int,session:Int?=null) {
+        fun guiding() = session != null && session == coachSession
         if(clip.style.photo && clip.style.cutaway.isEmpty())return toast("Choose a moving clip")
         val uri=clip.style.cutaway.takeIf { it.isNotEmpty() }?.let(Uri::parse) ?: clip.uri
         val offset=if(clip.style.cutaway.isEmpty())0L else clip.style.cutawayOrigin
@@ -1568,7 +1619,14 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 android.graphics.Bitmap.createScaledBitmap(full,maxOf(1,(full.width*scale).roundToInt()),maxOf(1,(full.height*scale).roundToInt()),true).also { if(it!==full)full.recycle() }
             }
         }
-        val image=runCatching{withEditorRetriever {it.setDataSource(this,uri);requireNotNull(frame(it,clip.trimStartMs,540))}}.getOrNull() ?: return toast("Could not read the first frame")
+        val image=runCatching{withEditorRetriever {it.setDataSource(this,uri);requireNotNull(frame(it,clip.trimStartMs,540))}}.getOrNull() ?: run {
+            if (guiding()) coachStep("Could not read the first frame. Choose another video.", "Add video" to {
+                waitingForGuideClip = true
+                assemblyPicker.launch(arrayOf("video/*"))
+            })
+            return toast("Could not read the first frame")
+        }
+        val tip = label("Step 1 of 3 · Tap a distinctive detail on the object.", 14f, Color.WHITE, true)
         var selected:Pair<Float,Float>?=null
         val view=object:View(this){
             val area=android.graphics.RectF()
@@ -1583,18 +1641,24 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }
             override fun onTouchEvent(e:android.view.MotionEvent):Boolean{
                 if(area.contains(e.x,e.y) && e.actionMasked==android.view.MotionEvent.ACTION_UP){
-                    selected=(e.x-area.left)/area.width() to (e.y-area.top)/area.height();invalidate();performClick()
+                    selected=(e.x-area.left)/area.width() to (e.y-area.top)/area.height();invalidate();tip.text="Step 2 of 3 · Point selected. Tap Track.";performClick()
                 };return true
             }
             override fun performClick():Boolean {super.performClick();return true}
         }
-        val holder=android.widget.FrameLayout(this).apply {addView(view,android.widget.FrameLayout.LayoutParams(-1,dp(260)))}
+        val holder=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; if(guiding())addView(tip); addView(view,LinearLayout.LayoutParams(-1,dp(240))) }
         val dialog=AlertDialog.Builder(this).setTitle("Tap a distinct detail on the subject").setView(holder).setNegativeButton("Cancel",null).setPositiveButton("Track",null).create()
-        dialog.setOnDismissListener{image.recycle()}
+        var started = false
+        dialog.setOnDismissListener{
+            image.recycle()
+            if (!started && guiding()) coachStep("Guide paused · No tracking changes made.", "Resume" to { startTrackingGuide() })
+        }
         dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
             val seed=selected
             if(seed==null)toast("Tap the detail to follow") else {
+                started = true
                 dialog.dismiss()
+                if (guiding()) coachStep("Step 3 of 3 · Tracking the selected detail…")
                 statusView.text="Tracking selected detail…"
                 Thread{
                     val result=runCatching{withEditorRetriever{reader->
@@ -1610,18 +1674,41 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 if(point!=null){found++;points.add(MotionKey(at,1f,point.first,point.second))}
                                 else points.add(points.last().copy(ms=at))
                             }finally{b.recycle()}}
+                            if ((at-clip.trimStartMs) % 1500L == 0L) {
+                                val percent = (at-clip.trimStartMs)*100/(clip.trimEndMs-clip.trimStartMs)
+                                runOnUiThread { if (!isDestroyed && guiding() && coachPanel.visibility == View.VISIBLE)
+                                    (coachPanel.getChildAt(0) as? TextView)?.text = "Tracking · $percent% analysed" }
+                            }
                             at+=150
                         }
                         require(found>0){"No reliable match · try a more textured detail"}
                         points
                     }}
                     runOnUiThread{
-                        if(isDestroyed || isFinishing || assemblyClips.getOrNull(index)!=clip || assemblySelectedIndex!=index)return@runOnUiThread
+                        if(isDestroyed || isFinishing)return@runOnUiThread
+                        if (assemblyClips.getOrNull(index)!=clip || assemblySelectedIndex!=index || session != null && !guiding()) {
+                            if (guiding()) coachStep("Selection changed · Choose the object again.", "Restart" to { startTrackingGuide() })
+                            return@runOnUiThread
+                        }
                         val points=result.getOrNull()
-                        if(points==null){statusView.text=result.exceptionOrNull()?.message ?: "Could not track subject";return@runOnUiThread}
+                        if(points==null){statusView.text=result.exceptionOrNull()?.message ?: "Could not track subject";if(guiding()) coachStep("Could not follow that detail.", "Pick another point" to { startTrackingGuide() });return@runOnUiThread}
                         checkpoint()
                         assemblyClips[index]=clip.copy(style=clip.style.copy(canvas=clip.style.canvas.copy(subject=points,x=0,y=0,scale=maxOf(140,clip.style.canvas.scale))))
                         refreshAssemblyView();previewAssemblyClip();toast("Object tracking applied")
+                        if (guiding()) {
+                            coachPrefs.edit().putBoolean("tracked",true).apply()
+                            val tracked = assemblyClips[index]
+                            val undoEntry = undo.lastOrNull()
+                            coachStep("Complete · Object tracking applied.", "Preview result" to {
+                                if (assemblyClips.getOrNull(index) === tracked && assemblySelectedIndex == index) previewCut()
+                                else coachStep("Selection changed · Select the tracked clip to preview.")
+                            }, "Undo tracking" to {
+                                if (undo.lastOrNull() === undoEntry && assemblyClips.getOrNull(index) === tracked) {
+                                    history(true)
+                                    coachStep("Tracking undone · Original framing restored.", "Replay guide" to { startTrackingGuide() })
+                                } else coachStep("The timeline changed. Use timeline Undo to review recent edits.")
+                            })
+                        }
                     }
                 }.start()
             }

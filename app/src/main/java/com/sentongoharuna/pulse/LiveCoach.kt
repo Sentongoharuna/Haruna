@@ -23,7 +23,7 @@ internal object LiveCoach {
     private const val guideTag="du.coach.guide"
     private val navy=Color.rgb(19,37,64)
     private val line=Color.rgb(112,155,188)
-    internal data class Item(val title:String,val detail:String,val bounds:Rect,val action:Boolean)
+    internal data class Item(val title:String,val detail:String,val bounds:Rect,val action:Boolean,val target:View?=null)
     private fun dp(c:Context,n:Int)=(n*c.resources.displayMetrics.density).roundToInt()
     private fun surface(c:Context)=GradientDrawable().apply {setColor(navy);cornerRadius=dp(c,16).toFloat();setStroke(dp(c,1),line)}
     private fun owner(c:Context?):Activity? {
@@ -53,12 +53,12 @@ internal object LiveCoach {
     fun attachWindow(a:Activity,root:FrameLayout){
         if(a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(badgeTag)!=null ||root.findViewWithTag<View>(guideTag)!=null)return
         val badge=TextView(a).apply {
-            tag=badgeTag;text="Live Coach";contentDescription="Live Coach · guide to this screen"
+            tag=badgeTag;text="Live Coach · Ready";contentDescription="Live Coach ready · explain controls or start a guide"
             gravity=Gravity.CENTER;textSize=13f;setTextColor(Color.WHITE);background=surface(a)
             setPadding(dp(a,10),0,dp(a,10),0);isFocusable=true
             setOnClickListener { open(a,root) }
         }
-        val lp=FrameLayout.LayoutParams(-2,dp(a,42),Gravity.BOTTOM or Gravity.START)
+        val lp=FrameLayout.LayoutParams(-2,dp(a,48),Gravity.BOTTOM or Gravity.START)
         val main=root===a.window.decorView
         fun margins(){
             val inset=if(main)ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) else null
@@ -144,7 +144,7 @@ internal object LiveCoach {
             val custom=v !is ViewGroup && v.javaClass.name.startsWith("com.sentongoharuna")
             if(action || custom || v is TextView && v.text.isNotBlank() || v is ProgressBar){
                 val title=label(v)
-                if(title.isNotBlank()){rect.offset(rootXY[0],rootXY[1]);list.add(Item(title,helper(v,title,action),rect,action || custom))}
+                if(title.isNotBlank()){rect.offset(rootXY[0],rootXY[1]);list.add(Item(title,helper(v,title,action),rect,action || custom,v))}
             }
             if(v is ViewGroup) for(i in 0 until v.childCount)visit(v.getChildAt(i))
         }
@@ -204,7 +204,7 @@ internal object LiveCoach {
             row.addView(this,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=dp(a,3)})}
         fun update(item:Item?){
             current=item
-            heading.text=item?.title ?: "Live Coach"
+            heading.text=item?.title ?: "Live Coach · Explain"
             detail.text=item?.detail ?: LiveCoachCopy.page(a.javaClass.simpleName)+" Tap a control behind this card for help, or take the tour."
             val xy=IntArray(2);host.getLocationOnScreen(xy)
             lp.gravity=if(item!=null && item.bounds.centerY()-xy[1]>host.height/2)Gravity.TOP else Gravity.BOTTOM
@@ -213,6 +213,38 @@ internal object LiveCoach {
         }
         button("Back"){if(index>0){index--;update(controls[index])}else{index=-1;update(null)}}
         val next=button("Tour"){if(controls.isNotEmpty()){index=(index+1)%controls.size;update(controls[index])}}
+        val guide = Button(a).apply {
+            text = if (a is DevelopUgandaEditorActivity) a.trackingGuideLabel() else "Guide me to a control"
+            isAllCaps = false
+            minHeight = dp(a,48)
+            setTextColor(Color.WHITE)
+            background = surface(a)
+            setOnClickListener {
+                val target = current?.target
+                if (a is DevelopUgandaEditorActivity && current == null) {
+                    dialog.dismiss()
+                    a.startTrackingGuide()
+                } else if (target != null && target.isAttachedToWindow && target.isEnabled) {
+                    dialog.dismiss()
+                    val outline = GradientDrawable().apply {
+                        setColor(Color.TRANSPARENT)
+                        setStroke(dp(a,3), Color.WHITE)
+                        cornerRadius = dp(a,8).toFloat()
+                        setBounds(0,0,target.width,target.height)
+                    }
+                    target.overlay.add(outline)
+                    target.postDelayed({ target.overlay.remove(outline) }, 5000)
+                    target.announceForAccessibility("Ready. ${current?.title}")
+                } else if (controls.isNotEmpty()) {
+                    index = controls.indexOfFirst { it.target != null && it.target.isEnabled }.coerceAtLeast(0)
+                    update(controls[index])
+                }
+            }
+        }
+        card.addView(guide)
+        heading.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
+            guide.text = if (current != null) "Show this control" else if (a is DevelopUgandaEditorActivity) a.trackingGuideLabel() else "Guide me to a control"
+        }
         button("Tools"){
             val catalog=all.distinctBy{it.title}
             if(catalog.isNotEmpty()){

@@ -1400,7 +1400,25 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     it.findViewWithTag<android.view.View>("du.coach.guide") != null
                 })
             }
-            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            fun windowButton(prefix: String) = runOnMainSync {
+                val buttons = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    .flatMap { findViews(it, android.widget.Button::class.java) }
+                require(buttons.last { it.isShown && it.text.toString().startsWith(prefix,true) }.performClick())
+            }
+            windowButton("Guide me · Track")
+            waitForIdleSync()
+            runOnMainSync {
+                val views = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                require(views.any { findText(it) { text -> text.contains("Step 1 of 3") } })
+            }
+            windowButton("Cancel")
+            waitForIdleSync()
+            runOnMainSync { require(findText(root) { it.contains("Guide paused") }) }
+            tapButton("Resume")
+            waitForIdleSync()
+            windowButton("Cancel")
+            waitForIdleSync()
+            tapButton("Dismiss")
         } finally {
             runOnMainSync { editor.finish() }
         }

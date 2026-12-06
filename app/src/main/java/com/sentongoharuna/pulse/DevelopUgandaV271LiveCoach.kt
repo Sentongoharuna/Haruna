@@ -120,7 +120,7 @@ object DevelopUgandaV271LiveCoach {
         val ticker = object : Runnable {
             override fun run() {
                 if (activity.isFinishing || activity.isDestroyed || chip.parent == null) return
-                if (!bool(activity, "live_coach", true)) {
+                if (activity.quietInterviewCoach() || !bool(activity, "live_coach", true)) {
                     chip.animate().cancel()
                     chip.visibility = View.GONE
                     handler.postDelayed(this, 2200L)
@@ -172,10 +172,10 @@ object DevelopUgandaV271LiveCoach {
     }
 
     fun speak(activity: DevelopUgandaCameraActivity, phrase: String) {
-        if (!bool(activity, "voice_confirmations", false)) return
+        if (activity.quietInterviewCoach() || !bool(activity, "voice_confirmations", false)) return
         var engine: TextToSpeech? = null
         engine = TextToSpeech(activity.applicationContext) { status ->
-            if (status == TextToSpeech.SUCCESS) {
+            if (status == TextToSpeech.SUCCESS && !activity.quietInterviewCoach()) {
                 engine?.language = Locale.getDefault()
                 engine?.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "v271_${System.nanoTime()}")
             }

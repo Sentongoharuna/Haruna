@@ -1169,6 +1169,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun isAdditiveCameraPage(): Boolean =
         additiveModeProfile() != null
 
+    internal fun quietInterviewCoach() = recording != null && isInterviewCamera()
+
     private fun isInterviewCamera(): Boolean =
         additiveModeProfile()?.page == DevelopUgandaCameraPage.INTERVIEW
 
