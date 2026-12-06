@@ -697,16 +697,22 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         require(shortcut.isShown && shortcut.isClickable)
         val bounds = android.graphics.Rect()
         require(shortcut.getGlobalVisibleRect(bounds))
+        val screen = IntArray(2)
+        shortcut.getLocationOnScreen(screen)
         val tapTime = SystemClock.uptimeMillis()
         for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
             val tap = android.view.MotionEvent.obtain(tapTime, SystemClock.uptimeMillis(), action,
-                bounds.exactCenterX(), bounds.exactCenterY(), 0)
+                screen[0] + shortcut.width / 2f, screen[1] + shortcut.height / 2f, 0)
             tap.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
             try { uiAutomation.injectInputEvent(tap, true) } finally { tap.recycle() }
         }
         waitForIdleSync()
-        require(uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("OPEN LAST GRAPH VIDEO")?.isNotEmpty() == true) {
-            "A tap on the visible Interview Settings button did not open Interview Settings"
+        val deadline = SystemClock.uptimeMillis() + 4000
+        while (uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("INTERVIEW SETTINGS")?.any {
+            it.text?.toString() == "INTERVIEW SETTINGS"
+        } != true) {
+            require(SystemClock.uptimeMillis() < deadline) { "Tapping Settings did not open the Interview Settings dialog" }
+            SystemClock.sleep(80)
         }
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         waitForIdleSync()

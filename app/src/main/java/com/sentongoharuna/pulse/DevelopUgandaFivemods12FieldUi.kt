@@ -394,8 +394,7 @@ object DevelopUgandaFivemods12CameraShell {
             header.addView(badge, LinearLayout.LayoutParams(0, dp(22), 1f))
             header.addView(state, LinearLayout.LayoutParams(0, dp(22), 1f))
         }
-        val topRow = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
-        topRow.addView(header, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val buttonWidth = dp(if (largeSystemText) 92 else 80)
         val settings = android.widget.Button(activity).apply {
             text = "Settings"
             isAllCaps = false
@@ -408,10 +407,29 @@ object DevelopUgandaFivemods12CameraShell {
             setAutoSizeTextTypeUniformWithConfiguration(10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             setOnClickListener { openCameraSettings() }
         }
-        topRow.addView(settings, LinearLayout.LayoutParams(dp(if (largeSystemText) 92 else 80), dp(48)).apply {
-            marginStart = dp(4)
+        header.setPadding(0, 0, buttonWidth + dp(4), 0)
+        panel.addView(header)
+        val content = activity.findViewById<FrameLayout>(android.R.id.content)
+        content.findViewWithTag<android.view.View>("camera_mode_settings")?.let { old ->
+            (old.parent as? ViewGroup)?.removeView(old)
+        }
+        content.addView(settings, FrameLayout.LayoutParams(buttonWidth, dp(48), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(6)
+            marginEnd = dp(8)
         })
-        panel.addView(topRow)
+        settings.setOnApplyWindowInsetsListener { v, insets ->
+            val params = v.layoutParams as FrameLayout.LayoutParams
+            val top = dp(6) + insets.systemWindowInsetTop
+            val end = dp(8) + if (v.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
+                insets.systemWindowInsetLeft else insets.systemWindowInsetRight
+            if (params.topMargin != top || params.marginEnd != end) {
+                params.topMargin = top
+                params.marginEnd = end
+                v.layoutParams = params
+            }
+            insets
+        }
+        settings.requestApplyInsets()
 
         fun metric(): DevelopUgandaLiveMetricTextView = DevelopUgandaLiveMetricTextView(activity).apply {
             DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
