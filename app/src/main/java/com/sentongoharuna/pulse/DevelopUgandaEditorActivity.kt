@@ -66,6 +66,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private lateinit var startLabel: TextView
     private lateinit var endLabel: TextView
     private lateinit var previewCutButton: Button
+    private lateinit var clipStrip: LinearLayout
     private lateinit var assemblyView: TextView
     private lateinit var filmstripView: DevelopUgandaFilmstripView
     private lateinit var filmstripToggle: TextView
@@ -398,6 +399,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             maxLines = 4
             setPadding(0, dp(2), 0, dp(3))
         }
+        val stripScroll = android.widget.HorizontalScrollView(this)
+        clipStrip = LinearLayout(this)
+        stripScroll.addView(clipStrip)
+        root.addView(stripScroll)
         root.addView(assemblyView)
 
         sourceView =
@@ -773,7 +778,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 if (it == "Choose audio file") musicPicker.launch(arrayOf("audio/*")) else { checkpoint(); music = null; refreshAssemblyView() }
             } })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
-        val timelineViews = listOf(assemblyControlRow, assemblyActionRow, assemblyView, timelineTools)
+        val timelineViews = listOf(assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
         val importViews = listOf(pickerRow, secondPickerRow, editRow)
         val trimViews = listOf(startLabel, startSeek, endLabel, endSeek, markRow)
         val sharedViews = listOf(tabs, filmstripToggle, filmstripView)
@@ -885,6 +890,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         assemblyClips.removeAt(assemblySelectedIndex)
         assemblySelectedIndex = assemblySelectedIndex.coerceAtMost(assemblyClips.lastIndex)
         refreshAssemblyView()
+        if (assemblyClips.isEmpty()) player?.clearMediaItems() else previewAssemblyClip()
     }
 
     private fun selectNextAssemblyClip() {
@@ -902,10 +908,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             toast("Select an assembly clip")
             return
         }
-        loadVideo(clip.uri, "ASSEMBLY ${assemblySelectedIndex + 1}")
-        player?.setPlaybackSpeed(clip.style.speed)
-        player?.volume = if (clip.style.muted) 0f else 1f
-        player?.setVideoEffects(clip.style.effects())
+        loadVideo(clip.uri, "ASSEMBLY ${assemblySelectedIndex + 1}", style = clip.style)
         playerView.post {
             if (assemblyClips.getOrNull(assemblySelectedIndex) != clip || sourceUri != clip.uri) return@post
             durationMs = clip.durationMs
@@ -918,6 +921,19 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private fun refreshAssemblyView() {
         persistTimeline()
+        clipStrip.removeAllViews()
+        assemblyClips.forEachIndexed { index, item ->
+            val selected = index == assemblySelectedIndex
+            val name = "${index + 1}  ${formatTime(((item.trimEndMs-item.trimStartMs)/item.style.speed).toLong())}"
+            val button = action(if (selected) "● $name" else name, DevelopUgandaFivemods8Theme.content) {
+                assemblySelectedIndex = index
+                refreshAssemblyView()
+                previewAssemblyClip()
+            }
+            button.contentDescription = "Clip ${index + 1}, ${item.displayName}"
+            button.isSelected = selected
+            clipStrip.addView(button, LinearLayout.LayoutParams(-2, dp(48)))
+        }
         val clip = assemblyClips.getOrNull(assemblySelectedIndex)
         assemblyView.text = if (clip == null) "Your timeline is empty" else buildString {
             append("Clip ${assemblySelectedIndex + 1} of ${assemblyClips.size}   ·   ${clip.displayName}")
@@ -1165,7 +1181,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private fun loadVideo(
         uri: Uri,
         source: String,
-        keepExport: Boolean = false
+        keepExport: Boolean = false,
+        style: TimelineStyle = TimelineStyle()
     ) {
         stopCutPreview()
 
@@ -1190,10 +1207,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val exo = player ?: return
 
         exo.stop()
-        exo.setPlaybackSpeed(1f)
-        exo.volume = 1f
-        exo.setVideoEffects(emptyList())
         exo.clearMediaItems()
+        exo.setPlaybackSpeed(style.speed)
+        exo.volume = if (style.muted) 0f else 1f
+        exo.setVideoEffects(style.effects())
         exo.setMediaItem(
             MediaItem.fromUri(uri)
         )
