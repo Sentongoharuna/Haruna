@@ -236,8 +236,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             context = this,
             recordingActive = { recording != null },
             onFinished = ::f9HandleDualOutput,
-        )
+        ).also { exporter ->
+            exporter.onGraphProgress = { id, percent ->
+                if (id == graphTakeId && ::brandResultView.isInitialized) {
+                    brandResultView.setWorking(percent?.toLong(), 100L, "Saving graph video", "Your original recording is saved")
+                }
+            }
+        }
     }
+    private var graphTakeId: String? = null
     private var f9ActiveTake: DevelopUgandaFivemods9DualOutputExporter.TakeMetadata? = null
     @Volatile private var f9ActualIso: Int? = null
     @Volatile private var f9ActualShutterNs: Long? = null
@@ -11175,7 +11182,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             if (outcome.complete) DevelopUgandaFivemods8Theme.accent
             else DevelopUgandaFivemods8Theme.warning
         )
-        if (::brandResultView.isInitialized) {
+        val currentGraph = outcome.take.interviewDisclaimer && graphTakeId == outcome.take.takeId
+        if (::brandResultView.isInitialized && (!outcome.take.interviewDisclaimer || currentGraph)) {
             val generation = ++brandResultGeneration
             if (outcome.complete) {
                 brandResultView.setSuccess(
@@ -11188,7 +11196,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     outcome.detail.lowercase(Locale.US),
                 )
             }
-            uiHandler.postDelayed({
+            if (currentGraph && outcome.brandUri != null) {
+                val uri = outcome.brandUri
+                brandResultView.setSuccess("Play graph video", "Tap to watch the saved interview with readings")
+                brandResultView.isFocusable = true
+                brandResultView.setOnClickListener { openInterviewVideo(uri) }
+            } else uiHandler.postDelayed({
                 if (brandResultGeneration == generation && ::brandResultView.isInitialized) {
                     brandResultView.visibility = View.GONE
                 }
@@ -11208,6 +11221,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 exportAdditiveDelivery(it, "${outcome.take.takeId}_BRAND")
             }
         }
+    }
+
+    private fun openInterviewVideo(uri: Uri) {
+        runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(uri, "video/mp4").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+            .onFailure { toast("Graph video could not be opened") }
     }
 
     private fun f9ShowInterviewSettingsSheet() {
@@ -11242,11 +11261,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     3 -> {
                         val uri = interviewCameraPrefs().getString("last_graph_video", null)
                         if (uri == null) toast("Record an interview and wait for graph export to finish")
-                        else runCatching {
-                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
-                                .setDataAndType(Uri.parse(uri), "video/mp4")
-                                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                        }.onFailure { toast("Graph video could not be opened") }
+                        else openInterviewVideo(Uri.parse(uri))
                     }
                 }
             }
@@ -15480,12 +15495,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 } else {
                                     statusView.text = "CLEAN SAVED • BRAND SAVING"
                                     if (::brandResultView.isInitialized) {
+                                        graphTakeId = f9Take.takeId.takeIf { f9Take.interviewDisclaimer }
+                                        brandResultView.setOnClickListener(null)
+                                        brandResultView.isClickable = false
+                                        brandResultView.isFocusable = false
                                         brandResultGeneration += 1L
                                         brandResultView.setWorking(
                                             null,
                                             null,
-                                            "BRAND EXPORT",
-                                            "frame progress unavailable • CLEAN already saved",
+                                            if (f9Take.interviewDisclaimer) "Saving graph video" else "BRAND EXPORT",
+                                            "Original recording saved",
                                         )
                                     }
                                     f9DualOutputExporter.enqueue(event.outputResults.outputUri, f9Take)

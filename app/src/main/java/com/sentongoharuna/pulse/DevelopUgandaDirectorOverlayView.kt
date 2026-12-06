@@ -186,6 +186,8 @@ class DevelopUgandaDirectorOverlayView(
     private val interviewSlots = arrayOfNulls<Int>(2)
     private var interviewSlot = 0
     private var interviewPinned = false
+    private var interviewVisibleSince = 0L
+    private var interviewWasVisible = false
     private var interviewCandidates = emptyList<Face>()
     private var interviewFrameAt = 0L
     var interviewGuide = 0
@@ -202,6 +204,7 @@ class DevelopUgandaDirectorOverlayView(
     }
 
     fun chooseInterviewSlot(slot: Int) {
+        interviewWasVisible = false
         interviewSlot = slot
         interviewPinned = true
         interviewFocus = ""
@@ -222,6 +225,7 @@ class DevelopUgandaDirectorOverlayView(
 
     private fun drawInterviewGuide(canvas: Canvas, w: Float, h: Float) {
         val pen = interviewPen
+        pen.alpha = 255
         pen.style = Paint.Style.STROKE
         if (interviewGuide != 0) {
             val centers = when (interviewGuide) { 1 -> listOf(0.33f); 2 -> listOf(0.67f); else -> listOf(0.3f,0.7f) }
@@ -236,6 +240,15 @@ class DevelopUgandaDirectorOverlayView(
             interviewSlots[interviewSlot] == null -> "Tap a face for $name"
             !fresh || face == null -> "Searching for $name"
             else -> "$name  $interviewFocus"
+        }
+        val visible = fresh && face != null
+        val now = SystemClock.uptimeMillis()
+        if (visible && !interviewWasVisible) interviewVisibleSince = now
+        interviewWasVisible = visible
+        if (visible && interviewFocus != "Focus unconfirmed") {
+            val age = now - interviewVisibleSince
+            pen.alpha = ((2200L - age) * 255 / 600L).coerceIn(0, 255).toInt()
+            if (age < 2200L) postInvalidateDelayed(80L)
         }
         if (fresh && face != null) {
             val r = face.boundingBox
@@ -1575,6 +1588,7 @@ class DevelopUgandaDirectorOverlayView(
             canvas.clipRect(0f, safeTop, w, safeBottom.coerceAtLeast(safeTop))
             boxes.forEach { box ->
                 val normalized = interpolatedRect(box, now)
+                if (interviewObservationsEnabled && interviewPinned && box.primary) return@forEach
                 val rect = RectF(
                     normalized.left * w,
                     normalized.top * h,

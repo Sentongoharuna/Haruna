@@ -140,6 +140,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val frameRate: Int,
     )
 
+    var onGraphProgress: ((String, Int?) -> Unit)? = null
+
     private val main = Handler(Looper.getMainLooper())
     private val queue = ArrayDeque<Request>()
     private var active = false
@@ -402,7 +404,18 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 }
             })
             .build()
-            .also { it.start(composition, temp.absolutePath) }
+            .also { encoder ->
+                encoder.start(composition, temp.absolutePath)
+                if (request.take.interviewDisclaimer && onGraphProgress != null) main.post(object : Runnable {
+                    private val progress = androidx.media3.transformer.ProgressHolder()
+                    override fun run() {
+                        if (transformer !== encoder) return
+                        val percent = if (encoder.getProgress(progress) == Transformer.PROGRESS_STATE_AVAILABLE) progress.progress else null
+                        onGraphProgress?.invoke(request.take.takeId, percent)
+                        main.postDelayed(this, 500L)
+                    }
+                })
+            }
     }
 
     private fun startAssemblyTransform(
