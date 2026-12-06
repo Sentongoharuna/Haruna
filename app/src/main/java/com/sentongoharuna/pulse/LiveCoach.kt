@@ -21,11 +21,10 @@ import kotlin.math.roundToInt
 internal object LiveCoach {
     private const val badgeTag="du.live.coach"
     private const val guideTag="du.coach.guide"
-    private val navy=Color.rgb(19,37,64)
-    private val line=Color.rgb(112,155,188)
+    private val theme get() = DevelopUgandaFivemods8Theme
     internal data class Item(val title:String,val detail:String,val bounds:Rect,val action:Boolean,val target:View?=null)
     private fun dp(c:Context,n:Int)=(n*c.resources.displayMetrics.density).roundToInt()
-    private fun surface(c:Context)=GradientDrawable().apply {setColor(navy);cornerRadius=dp(c,16).toFloat();setStroke(dp(c,1),line)}
+    internal fun surface(c:Context)=GradientDrawable().apply {setColor(theme.surfaceRaised);cornerRadius=dp(c,14).toFloat();setStroke(dp(c,1),theme.outline)}
     private fun owner(c:Context?):Activity? {
         var current=c
         repeat(12){if(current is Activity)return current as Activity
@@ -53,12 +52,16 @@ internal object LiveCoach {
     fun attachWindow(a:Activity,root:FrameLayout){
         if(a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(badgeTag)!=null ||root.findViewWithTag<View>(guideTag)!=null)return
         val badge=TextView(a).apply {
-            tag=badgeTag;text="Live Coach · Ready";contentDescription="Live Coach ready · explain controls or start a guide"
-            gravity=Gravity.CENTER;textSize=13f;setTextColor(Color.WHITE);background=surface(a)
-            setPadding(dp(a,10),0,dp(a,10),0);isFocusable=true
+            tag=badgeTag;text="?";contentDescription="Live Coach ready · explain controls or start a guide"
+            gravity=Gravity.CENTER;textSize=15f;setTextColor(theme.content);typeface=android.graphics.Typeface.DEFAULT_BOLD
+            val pad=dp(a,10)
+            background=android.graphics.drawable.InsetDrawable(surface(a),pad,pad,pad,pad)
+            if(Build.VERSION.SDK_INT>=26) tooltipText="Live Coach"
+            setPadding(0,0,0,0);isFocusable=true
             setOnClickListener { open(a,root) }
         }
-        val lp=FrameLayout.LayoutParams(-2,dp(a,48),Gravity.BOTTOM or Gravity.START)
+        val camera=a is DevelopUgandaCameraActivity && root===a.window.decorView
+        val lp=FrameLayout.LayoutParams(dp(a,48),dp(a,48),(if(camera) Gravity.CENTER_VERTICAL else Gravity.BOTTOM) or Gravity.START)
         val main=root===a.window.decorView
         fun margins(){
             val inset=if(main)ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) else null
@@ -183,43 +186,41 @@ internal object LiveCoach {
         val highlight=object:View(a){
             val paint=Paint(Paint.ANTI_ALIAS_FLAG)
             override fun onDraw(canvas:Canvas){
-                canvas.drawColor(0x46000000)
+                canvas.drawColor(0x22000000)
                 val item=current?:return
                 val xy=IntArray(2);getLocationOnScreen(xy)
                 val r=android.graphics.RectF(item.bounds);r.offset(-xy[0].toFloat(),-xy[1].toFloat())
-                paint.color=Color.WHITE;paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(a,3).toFloat()
+                paint.color=theme.accent;paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(a,3).toFloat()
                 canvas.drawRoundRect(r,dp(a,10).toFloat(),dp(a,10).toFloat(),paint)
             }
         }
         host.addView(highlight,FrameLayout.LayoutParams(-1,-1))
         val card=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;background=surface(a);setPadding(dp(a,14),dp(a,8),dp(a,14),dp(a,6));isClickable=true}
         val scroll=ScrollView(a).apply{addView(card);isFillViewport=false}
-        val lp=FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{setMargins(dp(a,12),dp(a,12),dp(a,12),dp(a,12))}
+        val lp=FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.START).apply{setMargins(dp(a,12),dp(a,12),dp(a,12),dp(a,12))}
         host.addView(scroll,lp)
-        val heading=TextView(a).apply{textSize=18f;setTextColor(Color.WHITE);typeface=android.graphics.Typeface.DEFAULT_BOLD}
-        val detail=TextView(a).apply{textSize=15f;setTextColor(Color.WHITE);setPadding(0,dp(a,4),0,dp(a,4))}
+        host.addOnLayoutChangeListener { _,left,_,right,_,_,_,_,_ ->
+            val width=minOf(dp(a,330),right-left-lp.leftMargin-lp.rightMargin)
+            if(width>0 && lp.width!=width){lp.width=width;scroll.layoutParams=lp}
+        }
+        val heading=TextView(a).apply{textSize=14f;setTextColor(theme.content);typeface=android.graphics.Typeface.DEFAULT_BOLD}
+        val detail=TextView(a).apply{textSize=13f;setTextColor(theme.content);setPadding(0,dp(a,4),0,dp(a,4))}
         card.addView(heading);card.addView(detail)
         val row=LinearLayout(a);card.addView(row)
-        fun button(label:String,run:()->Unit)=Button(a).apply{text=label;isAllCaps=false;textSize=13f;setTextColor(Color.WHITE);background=surface(a);setOnClickListener{run()}
-            row.addView(this,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=dp(a,3)})}
+        fun button(label:String,run:()->Unit)=Button(a, null, android.R.attr.borderlessButtonStyle).apply{text=label;isAllCaps=false;textSize=12f;setTextColor(theme.content);minWidth=0;minimumWidth=0;setPadding(0,0,0,0);setOnClickListener{run()}
+            row.addView(this,LinearLayout.LayoutParams(0,dp(a,48),1f).apply{marginEnd=dp(a,3)})}
         fun update(item:Item?){
             current=item
-            heading.text=item?.title ?: "Live Coach · Explain"
-            detail.text=item?.detail ?: LiveCoachCopy.page(a.javaClass.simpleName)+" Tap a control behind this card for help, or take the tour."
+            heading.text=item?.title ?: "Live Coach"
+            detail.text=item?.detail ?: "Tap a control to see what it does."
             val xy=IntArray(2);host.getLocationOnScreen(xy)
-            lp.gravity=if(item!=null && item.bounds.centerY()-xy[1]>host.height/2)Gravity.TOP else Gravity.BOTTOM
+            lp.gravity=(if(item!=null && item.bounds.centerY()-xy[1]>host.height/2)Gravity.TOP else Gravity.BOTTOM) or Gravity.START
             scroll.layoutParams=lp;scroll.scrollTo(0,0);highlight.invalidate()
             heading.announceForAccessibility(heading.text.toString()+". "+detail.text)
         }
-        button("Back"){if(index>0){index--;update(controls[index])}else{index=-1;update(null)}}
+        fun previous(){if(index>0){index--;update(controls[index])}else{index=-1;update(null)}}
         val next=button("Tour"){if(controls.isNotEmpty()){index=(index+1)%controls.size;update(controls[index])}}
-        val guide = Button(a).apply {
-            text = if (a is DevelopUgandaEditorActivity) a.trackingGuideLabel() else "Guide me to a control"
-            isAllCaps = false
-            minHeight = dp(a,48)
-            setTextColor(Color.WHITE)
-            background = surface(a)
-            setOnClickListener {
+        val guide = button("Guide") {
                 val target = current?.target
                 if (a is DevelopUgandaEditorActivity && current == null) {
                     dialog.dismiss()
@@ -239,19 +240,23 @@ internal object LiveCoach {
                     index = controls.indexOfFirst { it.target != null && it.target.isEnabled }.coerceAtLeast(0)
                     update(controls[index])
                 }
-            }
         }
-        card.addView(guide)
-        heading.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
-            guide.text = if (current != null) "Show this control" else if (a is DevelopUgandaEditorActivity) a.trackingGuideLabel() else "Guide me to a control"
-        }
-        button("Tools"){
+        guide.contentDescription = if (a is DevelopUgandaEditorActivity) a.trackingGuideLabel() else "Guide me to a control"
+        fun tools(){
             val catalog=all.distinctBy{it.title}
             if(catalog.isNotEmpty()){
                 val picker=android.app.AlertDialog.Builder(a).setTitle("Tools and readouts on this screen").setItems(catalog.map{it.title}.toTypedArray()){_,n->
                     index=controls.indexOf(catalog[n]);update(catalog[n])
                 }.create()
                 picker.show();picker.window?.decorView?.tag=guideTag
+            }
+        }
+        lateinit var more: Button
+        more=button("More"){
+            PopupMenu(a,more).apply {
+                menu.add("Previous step").setOnMenuItemClickListener { previous();true }
+                menu.add("Tools on this screen").setOnMenuItemClickListener { tools();true }
+                show()
             }
         }
         button("Done"){dialog.dismiss()}
@@ -264,7 +269,7 @@ internal object LiveCoach {
             }
             true
         }
-        heading.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_-> next.text=if(current==null)"Tour" else "Next"}
+        heading.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_-> next.text=if(current==null)"Tour" else "Next";guide.text=if(current==null)"Guide" else "Show"}
         dialog.setContentView(host)
         dialog.window?.apply{setBackgroundDrawableResource(android.R.color.transparent);clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)}
         dialog.show();dialog.window?.setLayout(-1,-1)

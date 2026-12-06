@@ -1413,7 +1413,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     require(button.performClick() && button.isSelected)
                 }
                 require(LiveCoach.items(root).isNotEmpty())
-                require(root.findViewWithTag<android.view.View>("du.live.coach").performClick())
+                val coach=root.findViewWithTag<TextView>("du.live.coach")
+                require(coach.text=="?" && coach.width==coach.height && coach.background is android.graphics.drawable.InsetDrawable)
+                require(coach.performClick())
             }
             waitForIdleSync()
             runOnMainSync {
@@ -1426,7 +1428,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     .flatMap { findViews(it, android.widget.Button::class.java) }
                 require(buttons.last { it.isShown && it.text.toString().startsWith(prefix,true) }.performClick())
             }
-            windowButton("Guide me · Track")
+            windowButton("Guide")
             waitForIdleSync()
             runOnMainSync {
                 val views = android.view.inspector.WindowInspector.getGlobalWindowViews()
