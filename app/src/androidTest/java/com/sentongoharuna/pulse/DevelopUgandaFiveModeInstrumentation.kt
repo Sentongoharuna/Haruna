@@ -1359,6 +1359,24 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 reader.setDataSource(output.absolutePath)
                 require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() in 2850L..3200L)
                 require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
+                val early = requireNotNull(reader.getFrameAtTime(400000, android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                try {
+                    var largestChroma = 0
+                    var darkest = 255
+                    var brightest = 0
+                    for (y in 16 until early.height - 16 step 14) for (x in 16 until early.width - 16 step 14) {
+                        val color = early.getPixel(x, y)
+                        val r = android.graphics.Color.red(color)
+                        val g = android.graphics.Color.green(color)
+                        val b = android.graphics.Color.blue(color)
+                        largestChroma = maxOf(largestChroma, maxOf(r, g, b) - minOf(r, g, b))
+                        darkest = minOf(darkest, g)
+                        brightest = maxOf(brightest, g)
+                    }
+                    require(largestChroma < 24 && brightest - darkest > 50) { "Monochrome export lost tone or retained colour: $largestChroma, $darkest..$brightest" }
+                } finally { early.recycle() }
+                val middle = motionAt(parts.first().style.keys, 950)
+                require(kotlin.math.abs(middle.zoom - 1.4f) < .001f && kotlin.math.abs(middle.x - .05f) < .001f)
                 val frame = requireNotNull(reader.getFrameAtTime(2400000))
                 try { require(frame.width == 480 && frame.height == 640) } finally { frame.recycle() }
             } finally { reader.release() }
