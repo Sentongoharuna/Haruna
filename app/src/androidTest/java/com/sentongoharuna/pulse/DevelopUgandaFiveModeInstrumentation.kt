@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "compositingExportsLayersAndMasks" to ::compositingExportsLayersAndMasks,
             "colourGradingChangesExportedPixels" to ::colourGradingChangesExportedPixels,
             "keyframesAnimatePictureTitleAndGain" to ::keyframesAnimatePictureTitleAndGain,
             "timeEditsRenderMotionAndReverse" to ::timeEditsRenderMotionAndReverse,
@@ -1328,6 +1329,53 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 require(after > before + 20) { "Timed BRAND graph trace missing: $before -> $after" }
             } finally { reader.release() }
         } finally { input.delete() }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun compositingExportsLayersAndMasks() {
+        val dir=java.io.File(app.cacheDir,"layer-export").apply{mkdirs()}
+        try{
+            fun photo(name:String,foreground:Boolean):android.net.Uri{
+                val bitmap=android.graphics.Bitmap.createBitmap(160,96,android.graphics.Bitmap.Config.ARGB_8888)
+                bitmap.eraseColor(if(foreground)android.graphics.Color.GREEN else android.graphics.Color.BLUE)
+                if(foreground)android.graphics.Canvas(bitmap).drawRect(55f,25f,105f,71f,android.graphics.Paint().apply{color=android.graphics.Color.RED})
+                val file=java.io.File(dir,name)
+                file.outputStream().use{bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+                bitmap.recycle();return android.net.Uri.fromFile(file)
+            }
+            val base=photo("base.png",false);val image=photo("front.png",true)
+            val video=java.io.File(dir,"motion.mp4")
+            context.assets.open("time-motion-test.mp4").use { input->video.outputStream().use{input.copyTo(it)} }
+            val layer=TimelineLayer(image.toString(),"front",true,0,500,scale=100,x=50,y=50)
+            val edits=listOf(layer.copy(colour=android.graphics.Color.GREEN),layer.copy(scale=50,mask=1),
+                layer.copy(blend=2),layer.copy(mask=3,points=listOf(0f to 0f,.4f to 0f,.4f to 1f,0f to 1f)),
+                layer.copy(uri=android.net.Uri.fromFile(video).toString(),photo=false,duration=1000))
+            val parts=edits.map{TimelinePart(base,0,it.duration,TimelineStyle(photo=true,layers=listOf(it)))}
+            val out=java.io.File(dir,"out.mp4")
+            val done=java.util.concurrent.CompletableFuture<Unit>()
+            runOnMainSync {
+                androidx.media3.transformer.Transformer.Builder(app).addListener(object:androidx.media3.transformer.Transformer.Listener{
+                    override fun onCompleted(c:androidx.media3.transformer.Composition,r:androidx.media3.transformer.ExportResult){done.complete(Unit)}
+                    override fun onError(c:androidx.media3.transformer.Composition,r:androidx.media3.transformer.ExportResult,e:androidx.media3.transformer.ExportException){done.completeExceptionally(e)}
+                }).build().start(timelineComposition(parts,160,96,null),out.path)
+            }
+            done.get(75,TimeUnit.SECONDS)
+            val reader=android.media.MediaMetadataRetriever()
+            try{
+                reader.setDataSource(out.path)
+                fun rgb(t:Long,x:Int,y:Int):Int{
+                    val f=requireNotNull(reader.getFrameAtTime(t*1000,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                    return try{f.getPixel(x,y)}finally{f.recycle()}
+                }
+                fun blue(p:Int)=android.graphics.Color.blue(p)>160 && android.graphics.Color.red(p)<90 && android.graphics.Color.green(p)<90
+                fun red(p:Int)=android.graphics.Color.red(p)>160 && android.graphics.Color.green(p)<90
+                require(blue(rgb(230,12,12)) && red(rgb(230,80,48))){"Chroma key missed foreground or background"}
+                require(blue(rgb(730,42,26)) && red(rgb(730,80,48))){"Masked inset was misplaced"}
+                require(android.graphics.Color.blue(rgb(1230,80,48))>160 && red(rgb(1230,80,48))){"Screen blend failed"}
+                require(blue(rgb(1730,120,48)) && android.graphics.Color.green(rgb(1730,20,48))>160){"Freehand mask failed"}
+                require(android.graphics.Color.red(rgb(2100,32,48))>140 && android.graphics.Color.red(rgb(2850,32,48))<90){"Video layer did not advance"}
+            }finally{reader.release()}
+        }finally{dir.deleteRecursively()}
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

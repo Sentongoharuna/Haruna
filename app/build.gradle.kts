@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29073
-        versionName = "290.73-timeline-editor"
+        versionCode = 29074
+        versionName = "290.74-timeline-editor"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.camera:camera-effects:$camerax")
     implementation("com.google.android.gms:play-services-location:21.4.0")
     implementation("com.google.mlkit:image-labeling:17.0.9")
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.mlkit:object-detection:17.0.2")
     implementation("com.google.mediapipe:tasks-vision:0.10.35")

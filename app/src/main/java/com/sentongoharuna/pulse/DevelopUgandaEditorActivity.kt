@@ -183,6 +183,38 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         if (assemblySelectedIndex in assemblyClips.indices) previewAssemblyClip()
     }
 
+    private var overlayTarget: Pair<Int,AssemblySelection>? = null
+    private val overlayPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target=overlayTarget
+        overlayTarget=null
+        if(uri!=null && target!=null) {
+            val (index,clip)=target
+            if(assemblyClips.getOrNull(index)!=clip) return@registerForActivityResult
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val photo=contentResolver.getType(uri)?.startsWith("image/")==true
+                val duration=if(photo) clip.trimEndMs-clip.trimStartMs else withEditorRetriever {reader->
+                    reader.setDataSource(this,uri)
+                    requireNotNull(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)).toLong()
+                }
+                require(duration>0)
+                val layer=TimelineLayer(uri.toString(),displayName(uri),photo,clip.trimStartMs,minOf(duration,clip.trimEndMs-clip.trimStartMs))
+                val layers=clip.style.layers+layer
+                checkpoint()
+                val added=clip.copy(style=clip.style.copy(layers=layers))
+                assemblyClips[index]=added
+                refreshAssemblyView();previewAssemblyClip()
+                overlayControls(index,added).edit(layers.lastIndex)
+            }.onFailure { toast("Could not open overlay · ${it.message.orEmpty()}") }
+        }
+    }
+    private fun overlayControls(index:Int,clip:AssemblySelection)=CompositeControls(this,clip.style.layers){ layers->
+        if(assemblyClips.getOrNull(index)==clip){
+            checkpoint();assemblyClips[index]=clip.copy(style=clip.style.copy(layers=layers))
+            refreshAssemblyView();previewAssemblyClip()
+        }
+    }
+
     private var lutTarget: Pair<Int,AssemblySelection>? = null
     private val lutPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val target=lutTarget
@@ -808,7 +840,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             "Music" to { menu("Soundtrack", arrayOf("Choose audio file", "Remove soundtrack")) {
                 if (it == "Choose audio file") musicPicker.launch(arrayOf("audio/*")) else { checkpoint(); music = null; refreshAssemblyView() }
             } })
-        toolRow("Layers" to { menu("Picture and sound tracks", arrayOf("Add video cutaway", "Remove cutaway", "Group with next", "Ungroup", "Make compound clip", "Expand compound clip"), ::editTimeline) },
+        toolRow("Layers" to { menu("Layers and compositing", arrayOf("Add photo or video overlay","Manage overlays","Add video cutaway", "Remove cutaway", "Group with next", "Ungroup", "Make compound clip", "Expand compound clip"), ::editTimeline) },
             "Canvas" to { showTimelineCanvas() },
             "Speed and time" to { menu("Speed and time", arrayOf("Speed", "Reverse clip", "Freeze frame", "Speed ramp", "Optical flow slow motion"), ::editTimeline) })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
@@ -1003,7 +1035,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json())))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }))))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -1023,7 +1055,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 it.optDouble(4,0.0).toFloat(),it.optDouble(5,0.0).toFloat(),it.optDouble(6,-.8).toFloat(),
                                 it.optDouble(7,1.0).toFloat(),it.optDouble(8,1.0/3).toFloat(),it.optDouble(9,2.0/3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23))))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty()))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -1038,6 +1070,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             previewAssemblyClip(atMs)
         }
         when (operation) {
+            "Add photo or video overlay" -> {
+                overlayTarget=i to clip
+                overlayPicker.launch(arrayOf("image/*","video/*"))
+            }
+            "Manage overlays" -> if(clip.style.layers.isEmpty()) toast("Add a photo or video overlay first") else overlayControls(i,clip).open()
             "Detect scene cuts" -> detectSceneCuts(clip, i)
             "Freeze frame" -> freezeFrame(clip, i)
             "Remove marked middle" -> {
