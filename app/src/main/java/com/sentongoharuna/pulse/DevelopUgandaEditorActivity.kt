@@ -87,6 +87,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         PORTRAIT_FULL_HD("Portrait Full HD · 1080×1920", 1080, 1920),
         LANDSCAPE_HD("Landscape HD · 1280×720", 1280, 720),
         LANDSCAPE_FULL_HD("Landscape Full HD · 1920×1080", 1920, 1080),
+        CLASSIC("Classic 4:3 · 1440×1080", 1440, 1080),
+        FEED("Portrait 4:5 · 864×1080", 864, 1080),
         SQUARE("Square · 1080×1080", 1080, 1080),
     }
 
@@ -971,7 +973,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group)))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json())))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -989,7 +991,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         (0 until keys.length()).map { keys.getJSONArray(it) }.map {
                             MotionKey(it.getLong(0), it.getDouble(1).toFloat(), it.getDouble(2).toFloat(), it.getDouble(3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20)))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21))))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -1211,12 +1213,123 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     }
 
     private fun showTimelineCanvas() {
+        val i = assemblySelectedIndex
+        val clip = assemblyClips.getOrNull(i) ?: return chooseCanvasRatio()
+        val names = arrayOf("Aspect ratio and fit", "Crop edges", "Position and scale", "Rotate 90°", "Mirror horizontally",
+            if (clip.style.canvas.blur) "Turn off blurred background" else "Use blurred background",
+            "Auto reframe subject", "Reset clip framing")
+        fun apply(style: TimelineStyle) {
+            if (assemblyClips.getOrNull(i) != clip) return
+            checkpoint()
+            assemblyClips[i] = clip.copy(style = style)
+            refreshAssemblyView()
+            previewAssemblyClip()
+        }
+        AlertDialog.Builder(this).setTitle("Framing and canvas").setItems(names) { _, choice ->
+            val c = clip.style.canvas
+            when(choice) {
+                0 -> chooseCanvasRatio()
+                1, 2 -> {
+                    val crop = choice == 1
+                    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),0,dp(16),0) }
+                    fun control(name: String, value: Int, low: Int, high: Int): SeekBar {
+                        val title = TextView(this)
+                        panel.addView(title)
+                        return SeekBar(this).apply {
+                            max = high-low; progress = value-low
+                            fun label() { title.text = "$name  ${progress+low}%" }
+                            label()
+                            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                                override fun onProgressChanged(bar: SeekBar?, p: Int, user: Boolean) = label()
+                                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                                override fun onStopTrackingTouch(bar: SeekBar?) {}
+                            })
+                            panel.addView(this)
+                        }
+                    }
+                    val bars = if (crop) listOf(control("Left",c.left,0,49),control("Right",c.right,0,49),
+                        control("Top",c.top,0,49),control("Bottom",c.bottom,0,49))
+                    else listOf(control("Scale",c.scale,25,300),control("Horizontal",c.x,-100,100),control("Vertical",c.y,-100,100))
+                    AlertDialog.Builder(this).setTitle(names[choice]).setView(android.widget.ScrollView(this).apply { addView(panel) })
+                        .setNegativeButton("Cancel",null).setPositiveButton("Apply") { _, _ ->
+                            val v = bars.map { it.progress }
+                            apply(clip.style.copy(canvas = if(crop) c.copy(left=v[0],right=v[1],top=v[2],bottom=v[3])
+                                else c.copy(scale=v[0]+25,x=v[1]-100,y=v[2]-100)))
+                        }.show()
+                }
+                3 -> apply(clip.style.copy(rotation=(clip.style.rotation+90)%360))
+                4 -> apply(clip.style.copy(mirror=!clip.style.mirror))
+                5 -> apply(clip.style.copy(canvas=c.copy(blur=!c.blur)))
+                6 -> analyzeFraming(clip,i)
+                7 -> apply(clip.style.copy(rotation=0,mirror=false,canvas=CanvasEdit()))
+            }
+        }.show()
+    }
+
+    private fun analyzeFraming(clip: AssemblySelection, index: Int) {
+        val picture = clip.style.cutaway.takeIf { it.isNotEmpty() }?.let(Uri::parse) ?: clip.uri
+        val isPhoto = clip.style.photo && clip.style.cutaway.isEmpty()
+        statusView.text = "Finding the subject…"
+        Thread {
+            val result = runCatching {
+                val faces = com.google.mlkit.vision.face.FaceDetection.getClient(com.google.mlkit.vision.face.FaceDetectorOptions.Builder().build())
+                val options = com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions.Builder()
+                    .setDetectorMode(com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().build()
+                val objects = com.google.mlkit.vision.objects.ObjectDetection.getClient(options)
+                val keys = mutableListOf<MotionKey>()
+                var followFace: Boolean? = null
+                fun inspect(img: com.google.mlkit.vision.common.InputImage, at: Long) {
+                    val face = if (followFace == false) emptyList() else com.google.android.gms.tasks.Tasks.await(faces.process(img)).map { it.boundingBox }
+                    val boxes = if (face.isNotEmpty() || followFace == true) face else com.google.android.gms.tasks.Tasks.await(objects.process(img)).map { it.boundingBox }
+                    val prev = keys.lastOrNull()
+                    val box = if (prev == null) boxes.maxByOrNull { it.width().toLong()*it.height() } else boxes.minByOrNull {
+                        val dx = it.exactCenterX()/img.width - prev.x
+                        val dy = it.exactCenterY()/img.height - prev.y
+                        dx*dx+dy*dy
+                    }
+                    if (box != null) {
+                        if (followFace == null) followFace = face.isNotEmpty()
+                        keys.add(MotionKey(at,1f,box.exactCenterX()/img.width,box.exactCenterY()/img.height))
+                    }
+                }
+                try {
+                    if (isPhoto) inspect(com.google.mlkit.vision.common.InputImage.fromFilePath(this,picture),clip.trimStartMs)
+                    else withEditorRetriever { reader ->
+                        reader.setDataSource(this,picture)
+                        val step = maxOf(750L,(clip.trimEndMs-clip.trimStartMs)/60)
+                        var at = clip.trimStartMs
+                        while (at < clip.trimEndMs && !isDestroyed && !isFinishing) {
+                            val pts = (at - if (clip.style.cutaway.isEmpty()) 0 else clip.style.cutawayOrigin)*1000
+                            val bitmap = if (android.os.Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(pts, MediaMetadataRetriever.OPTION_CLOSEST,480,480)
+                                else reader.getFrameAtTime(pts, MediaMetadataRetriever.OPTION_CLOSEST)
+                            if (bitmap != null) try { inspect(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap,0),at) } finally { bitmap.recycle() }
+                            at += step
+                        }
+                    }
+                } finally { faces.close(); objects.close() }
+                keys
+            }
+            runOnUiThread {
+                if (isDestroyed || isFinishing || assemblyClips.getOrNull(index) != clip || assemblySelectedIndex != index) return@runOnUiThread
+                val points = result.getOrNull()
+                if (points.isNullOrEmpty()) { statusView.text = if (result.isFailure) "Subject analysis unavailable · use Position and scale" else "No subject found · use Position and scale"; return@runOnUiThread }
+                checkpoint()
+                assemblyClips[index] = clip.copy(style=clip.style.copy(canvas=clip.style.canvas.copy(subject=points,x=0,y=0)))
+                refreshAssemblyView()
+                previewAssemblyClip()
+                toast("Subject reframed · ${points.size} sampled positions")
+            }
+        }.start()
+    }
+
+    private fun chooseCanvasRatio() {
         val names = OutputFrame.entries.map { it.label }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Timeline canvas").setSingleChoiceItems(names, customOutput().frame.ordinal) { dialog, n ->
             dialog.dismiss()
             AlertDialog.Builder(this).setTitle("Picture fit").setItems(arrayOf("Fit whole picture", "Fill and crop edges")) { _, fit ->
                 outputPrefs().edit().putString("frame", OutputFrame.entries[n].name).putBoolean("fill_frame", fit == 1).apply()
                 customOutputSummary.text = customOutput().summary
+                if (assemblySelectedIndex in assemblyClips.indices) previewAssemblyClip()
                 toast("Canvas saved · ${names[n]}")
             }.show()
         }.show()
@@ -1505,7 +1618,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         exo.clearMediaItems()
         exo.setPlaybackSpeed(style.speed)
         exo.volume = if (style.muted) 0f else 1f
-        exo.setVideoEffects(style.effects())
+        val format = customOutput()
+        exo.setVideoEffects(if (source.startsWith("ASSEMBLY ")) style.framedEffects(format.frame.width, format.frame.height, format.fillFrame) else style.effects())
         exo.setMediaItem(
             if (style.photo) MediaItem.Builder().setUri(uri).setMimeType(contentResolver.getType(uri) ?: "image/jpeg").setImageDurationMs(assemblyClips.getOrNull(assemblySelectedIndex)?.durationMs ?: 5000).build() else MediaItem.fromUri(uri)
         )

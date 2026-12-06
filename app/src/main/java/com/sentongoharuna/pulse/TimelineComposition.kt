@@ -53,7 +53,13 @@ internal data class TimelineStyle(
     val cutaway: String = "",
     val cutawayOrigin: Long = 0,
     val group: String = "",
+    val canvas: CanvasEdit = CanvasEdit(),
 ) {
+    fun framedEffects(width: Int, height: Int, fill: Boolean, start: Long = 0): List<Effect> {
+        val geometry = if (canvas != CanvasEdit()) TimelineCanvas(width,height,fill,this,start)
+            else Presentation.createForWidthAndHeight(width,height,if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT)
+        return effects(start) + geometry
+    }
     fun effects(startMs: Long = 0): List<Effect> = buildList {
         if (rotation != 0 || mirror) add(ScaleAndRotateTransformation.Builder()
             .setRotationDegrees(rotation.toFloat()).setScale(if (mirror) -1f else 1f, 1f).build())
@@ -103,8 +109,7 @@ internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: 
         EditedMediaItem.Builder(builder.build()).setFrameRate(30)
             .setRemoveAudio(part.style.muted || separateSound || part.style.photo)
             .setSpeed(constantSpeed(part.style.speed))
-            .setEffects(Effects(emptyList(), part.style.effects(part.start) + Presentation.createForWidthAndHeight(
-                width, height, if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT))).build()
+            .setEffects(Effects(emptyList(), part.style.framedEffects(width,height,fill,part.start))).build()
     }
     val sequences = mutableListOf(if (separateSound || parts.all { it.style.muted || it.style.photo }) EditedMediaItemSequence.withVideoFrom(picture)
         else EditedMediaItemSequence.withAudioAndVideoFrom(picture))

@@ -1345,7 +1345,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val parts = listOf(
                 TimelinePart(uri, 0, 2000, TimelineStyle(speed = 2f, muted = true, title = "First clip", filter = "Monochrome", keys = listOf(MotionKey(0, 1f, 0f, 0f), MotionKey(1900, 1.8f, .1f, 0f)))),
                 TimelinePart(uri, 2000, 3500, TimelineStyle(mirror = true, cutaway = uri.toString(), cutawayOrigin = 2000)),
-                TimelinePart(android.net.Uri.fromFile(still), 0, 500, TimelineStyle(photo = true)),
+                TimelinePart(android.net.Uri.fromFile(still), 0, 500, TimelineStyle(photo = true, canvas = CanvasEdit(left=5, right=5, scale=80, x=10, blur=true))),
             )
             runOnMainSync {
                 val engine = androidx.media3.transformer.Transformer.Builder(app)
@@ -1384,6 +1384,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 val middle = motionAt(parts.first().style.keys, 950)
                 require(kotlin.math.abs(middle.zoom - 1.4f) < .001f && kotlin.math.abs(middle.x - .05f) < .001f)
                 val tail = requireNotNull(reader.getFrameAtTime(2800000, android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                val edge = tail.getPixel(4, 4)
+                require(android.graphics.Color.red(edge) > 140 && android.graphics.Color.green(edge) < 70) { "Canvas background did not fill the corner" }
                 val center = tail.getPixel(tail.width / 2, tail.height / 2)
                 tail.recycle()
                 require(android.graphics.Color.red(center) > android.graphics.Color.green(center) + 100) { "Missing photo at end of timeline" }
