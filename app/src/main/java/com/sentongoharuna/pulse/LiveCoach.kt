@@ -1,0 +1,239 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.*
+import android.webkit.WebView
+import android.widget.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import org.json.JSONArray
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+internal object LiveCoach {
+    private const val badgeTag="du.live.coach"
+    private const val guideTag="du.coach.guide"
+    private val navy=Color.rgb(19,37,64)
+    private val line=Color.rgb(112,155,188)
+    internal data class Item(val title:String,val detail:String,val bounds:Rect,val action:Boolean)
+    private fun dp(c:Context,n:Int)=(n*c.resources.displayMetrics.density).roundToInt()
+    private fun surface(c:Context)=GradientDrawable().apply {setColor(navy);cornerRadius=dp(c,16).toFloat();setStroke(dp(c,1),line)}
+    private fun owner(c:Context?):Activity? {
+        var current=c
+        repeat(12){if(current is Activity)return current as Activity
+            current=(current as? android.content.ContextWrapper)?.baseContext ?:return null}
+        return null
+    }
+
+    fun attach(a:Activity){
+        val root=a.window.decorView as? FrameLayout ?:return
+        attachWindow(a,root)
+    }
+    private fun scan(a:Activity){
+        if(Build.VERSION.SDK_INT<29 || a.isDestroyed || a.isFinishing)return
+        val main=a.window.decorView
+        for(v in android.view.inspector.WindowInspector.getGlobalWindowViews()){
+            if(v !is FrameLayout || v===main || v.javaClass!=main.javaClass || !v.isAttachedToWindow || !v.hasWindowFocus())continue
+            if(v.findViewWithTag<View>(guideTag)!=null)continue
+            val host=owner(v.findViewById<View>(android.R.id.content)?.getChildAtContext() ?: v.context)
+            val token=(v.layoutParams as? WindowManager.LayoutParams)?.token
+            if(host===a || token!=null && (token==main.windowToken || token==(main.layoutParams as? WindowManager.LayoutParams)?.token))attachWindow(a,v)
+        }
+    }
+    private fun View.getChildAtContext():Context = (this as? ViewGroup)?.let {if(it.childCount>0)it.getChildAt(0).context else null} ?:context
+
+    fun attachWindow(a:Activity,root:FrameLayout){
+        if(a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(badgeTag)!=null ||root.findViewWithTag<View>(guideTag)!=null)return
+        val badge=TextView(a).apply {
+            tag=badgeTag;text="Live Coach";contentDescription="Live Coach · guide to this screen"
+            gravity=Gravity.CENTER;textSize=13f;setTextColor(Color.WHITE);background=surface(a)
+            setPadding(dp(a,10),0,dp(a,10),0);isFocusable=true
+            setOnClickListener { open(a,root) }
+        }
+        val lp=FrameLayout.LayoutParams(-2,dp(a,42),Gravity.BOTTOM or Gravity.START)
+        val main=root===a.window.decorView
+        fun margins(){
+            val inset=if(main)ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) else null
+            lp.leftMargin=dp(a,6)+(inset?.left ?:0);lp.bottomMargin=dp(a,6)+(inset?.bottom ?:0)
+            badge.layoutParams=lp
+        }
+        root.addView(badge,lp);root.post{if(badge.parent===root)margins()}
+        var startX=0f;var startY=0f;var tx=0f;var ty=0f;var dragged=false
+        badge.setOnTouchListener {_,e->
+            when(e.actionMasked){
+                MotionEvent.ACTION_DOWN->{startX=e.rawX;startY=e.rawY;tx=badge.translationX;ty=badge.translationY;dragged=false;true}
+                MotionEvent.ACTION_MOVE->{
+                    val dx=e.rawX-startX;val dy=e.rawY-startY
+                    if(abs(dx)+abs(dy)>ViewConfiguration.get(a).scaledTouchSlop)dragged=true
+                    if(dragged){badge.translationX=(tx+dx).coerceIn(-badge.left.toFloat(),maxOf(-badge.left.toFloat(),(root.width-badge.right).toFloat()))
+                        badge.translationY=(ty+dy).coerceIn(-badge.top.toFloat(),maxOf(-badge.top.toFloat(),(root.height-badge.bottom).toFloat()))}
+                    true
+                }
+                MotionEvent.ACTION_UP->{if(!dragged)badge.performClick();true};else->false
+            }
+        }
+        val focus=ViewTreeObserver.OnWindowFocusChangeListener { focused->
+            if(!focused){ root.post{scan(a)};root.postDelayed({scan(a)},160) }
+        }
+        root.viewTreeObserver.addOnWindowFocusChangeListener(focus)
+        root.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
+            override fun onViewAttachedToWindow(v:View){}
+            override fun onViewDetachedFromWindow(v:View){if(root.viewTreeObserver.isAlive)root.viewTreeObserver.removeOnWindowFocusChangeListener(focus);root.removeOnAttachStateChangeListener(this)}
+        })
+    }
+
+    private fun idLabel(v:View):String = if(v.id==View.NO_ID)"" else runCatching{v.resources.getResourceEntryName(v.id)
+        .replace('_',' ').replace(Regex("([a-z])([A-Z])"),"$1 $2")}.getOrDefault("")
+    private fun label(v:View):String {
+        val bound=v.contentDescription?.toString()?.trim().orEmpty()
+        if(bound.isNotEmpty())return bound.take(160)
+        if(v is EditText)return v.hint?.toString()?.take(120) ?: "Text field"
+        if(v is TextView && v.text.isNotBlank())return v.text.toString().trim().take(160)
+        if(v is ViewGroup && v.isClickable){
+            for(i in 0 until minOf(8,v.childCount)){val c=v.getChildAt(i);if(c is TextView && c !is EditText && c.text.isNotBlank())return c.text.toString().take(120)}
+        }
+        if(v is SeekBar || v is Spinner){
+            val p=v.parent as? ViewGroup
+            val sibling=p?.let{ val i=it.indexOfChild(v);if(i>0)it.getChildAt(i-1) as? TextView else null }
+            if(sibling!=null && sibling !is EditText && sibling.text.isNotBlank())return sibling.text.toString().take(120)
+        }
+        val id=idLabel(v)
+        if(id.isNotBlank())return id
+        return when(v){is SeekBar->"Adjustment slider";is Spinner->"Options";is ImageButton->"Icon button";is WebView->"Interactive viewer"
+            else->v.javaClass.simpleName.removePrefix("DevelopUganda").replace(Regex("([a-z])([A-Z])"),"$1 $2").removeSuffix(" View").trim()}
+    }
+    private fun helper(v:View,title:String,action:Boolean):String {
+        val authored=LiveCoachCopy.authored(title)
+        val state=when(v){is CompoundButton->if(v.isChecked)" Currently on." else " Currently off.";is SeekBar->" Current position ${v.progress} of ${v.max}."
+            is Spinner->v.selectedItem?.toString()?.let{" Current choice: $it."}.orEmpty();else->""}
+        val explanation=authored ?: when(v){
+            is SeekBar->"Drag the slider to adjust $title. Check the value as you move it."
+            is CompoundButton->"Tap to switch $title on or off."
+            is Spinner->"Tap to see the available choices for $title."
+            is EditText->"Tap the field to enter or edit ${title.lowercase()}."
+            is ProgressBar->"Shows progress while this operation is running."
+            else->when{
+                title.startsWith("Open ",true)->"Opens ${title.drop(5)}. Use Back to return to this screen."
+                title.equals("Cancel",true)->"Close this prompt and discard the pending choice."
+                title.equals("Done",true)->"Close this panel and return to the previous screen."
+                v is WebView->"Use the viewer controls to edit the scene. Tap a labelled control in the guide for its purpose."
+                !action->"This is a readout on the current screen. Its displayed text is “$title”."
+                else->"Select “$title” on this screen. Close the guide to use the control."
+            }
+        }
+        return explanation+state+(if(!v.isEnabled)" This control is currently unavailable." else "")
+    }
+    internal fun items(root:View):List<Item> {
+        val list=mutableListOf<Item>()
+        val rootXY=IntArray(2);root.getLocationOnScreen(rootXY)
+        fun visit(v:View){
+            if(!v.isShown || v.alpha<=.02f || v.tag==badgeTag || v.tag==guideTag)return
+            val rect=Rect()
+            if(!v.getGlobalVisibleRect(rect) || rect.isEmpty)return
+            val action=v.isClickable || v.hasOnClickListeners() || v is SeekBar || v is Spinner || v is EditText || v is WebView || (v.parent as? AdapterView<*>)!=null
+            val custom=v !is ViewGroup && v.javaClass.name.startsWith("com.sentongoharuna")
+            if(action || custom || v is TextView && v.text.isNotBlank() || v is ProgressBar){
+                val title=label(v)
+                if(title.isNotBlank()){rect.offset(rootXY[0],rootXY[1]);list.add(Item(title,helper(v,title,action),rect,action || custom))}
+            }
+            if(v is ViewGroup) for(i in 0 until v.childCount)visit(v.getChildAt(i))
+        }
+        visit(root)
+        return list.distinctBy {it.title to it.bounds}.sortedWith(compareBy({it.bounds.top},{it.bounds.left}))
+    }
+    private fun open(a:Activity,root:ViewGroup){
+        val all=items(root).toMutableList()
+        fun web(v:View):WebView?{
+            if(v is WebView && v.isShown && v.url?.let{it.startsWith("https://scene.invalid/") || it.startsWith("https://reframe.invalid/")}==true)return v
+            if(v is ViewGroup)for(i in 0 until v.childCount)web(v.getChildAt(i))?.let{return it}
+            return null
+        }
+        val w=web(root)
+        if(w==null){show(a,all);return}
+        w.evaluateJavascript("""(function(){return Array.from(document.querySelectorAll('button,input,select,[role="button"]')).map(e=>{let r=e.getBoundingClientRect();return [e.getAttribute('aria-label')||e.title||e.innerText||e.id,r.left/innerWidth,r.top/innerHeight,r.right/innerWidth,r.bottom/innerHeight]}).filter(a=>a[0]&&a[3]>a[1]&&a[4]>a[2]&&a[2]<1&&a[4]>0)})()"""){raw->
+            if(a.isDestroyed || a.isFinishing)return@evaluateJavascript
+            runCatching{
+                val rows=JSONArray(raw);val xy=IntArray(2);w.getLocationOnScreen(xy)
+                for(i in 0 until rows.length()){val row=rows.getJSONArray(i);val name=row.getString(0).take(120)
+                    fun x(n:Int)=xy[0]+(w.width*row.getDouble(n).coerceIn(0.0,1.0)).roundToInt()
+                    fun y(n:Int)=xy[1]+(w.height*row.getDouble(n).coerceIn(0.0,1.0)).roundToInt()
+                    all.add(Item(name,LiveCoachCopy.authored(name) ?: "Select $name in the viewer to use this tool.",Rect(x(1),y(2),x(3),y(4)),true))}
+            }
+            show(a,all)
+        }
+    }
+
+    private fun show(a:Activity,all:List<Item>){
+        if(a.isFinishing || a.isDestroyed)return
+        val dialog=Dialog(a)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val host=FrameLayout(a).apply{tag=guideTag}
+        val controls=all.filter{it.action}.ifEmpty{all}
+        var index=-1;var current:Item?=null
+        val highlight=object:View(a){
+            val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas:Canvas){
+                canvas.drawColor(0x46000000)
+                val item=current?:return
+                val xy=IntArray(2);getLocationOnScreen(xy)
+                val r=android.graphics.RectF(item.bounds);r.offset(-xy[0].toFloat(),-xy[1].toFloat())
+                paint.color=Color.WHITE;paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(a,3).toFloat()
+                canvas.drawRoundRect(r,dp(a,10).toFloat(),dp(a,10).toFloat(),paint)
+            }
+        }
+        host.addView(highlight,FrameLayout.LayoutParams(-1,-1))
+        val card=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;background=surface(a);setPadding(dp(a,14),dp(a,8),dp(a,14),dp(a,6));isClickable=true}
+        val scroll=ScrollView(a).apply{addView(card);isFillViewport=false}
+        val lp=FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{setMargins(dp(a,12),dp(a,12),dp(a,12),dp(a,12))}
+        host.addView(scroll,lp)
+        val heading=TextView(a).apply{textSize=18f;setTextColor(Color.WHITE);typeface=android.graphics.Typeface.DEFAULT_BOLD}
+        val detail=TextView(a).apply{textSize=15f;setTextColor(Color.WHITE);setPadding(0,dp(a,4),0,dp(a,4))}
+        card.addView(heading);card.addView(detail)
+        val row=LinearLayout(a);card.addView(row)
+        fun button(label:String,run:()->Unit)=Button(a).apply{text=label;isAllCaps=false;textSize=13f;setTextColor(Color.WHITE);background=surface(a);setOnClickListener{run()}
+            row.addView(this,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=dp(a,3)})}
+        fun update(item:Item?){
+            current=item
+            heading.text=item?.title ?: "Live Coach"
+            detail.text=item?.detail ?: LiveCoachCopy.page(a.javaClass.simpleName)+" Tap a control behind this card for help, or take the tour."
+            val xy=IntArray(2);host.getLocationOnScreen(xy)
+            lp.gravity=if(item!=null && item.bounds.centerY()-xy[1]>host.height/2)Gravity.TOP else Gravity.BOTTOM
+            scroll.layoutParams=lp;scroll.scrollTo(0,0);highlight.invalidate()
+            heading.announceForAccessibility(heading.text.toString()+". "+detail.text)
+        }
+        button("Back"){if(index>0){index--;update(controls[index])}else{index=-1;update(null)}}
+        val next=button("Tour"){if(controls.isNotEmpty()){index=(index+1)%controls.size;update(controls[index])}}
+        button("Tools"){
+            val catalog=all.distinctBy{it.title}
+            if(catalog.isNotEmpty()){
+                val picker=android.app.AlertDialog.Builder(a).setTitle("Tools and readouts on this screen").setItems(catalog.map{it.title}.toTypedArray()){_,n->
+                    index=controls.indexOf(catalog[n]);update(catalog[n])
+                }.create()
+                picker.show();picker.window?.decorView?.tag=guideTag
+            }
+        }
+        button("Done"){dialog.dismiss()}
+        highlight.setOnTouchListener{_,e->
+            if(e.actionMasked==MotionEvent.ACTION_UP){
+                val matches=all.filter{it.bounds.contains(e.rawX.toInt(),e.rawY.toInt())}
+                val item=matches.minWithOrNull(compareBy<Item>({it.bounds.width().toLong()*it.bounds.height()},{if(it.action)0 else 1}))
+                if(item!=null){index=controls.indexOf(item);update(item)}
+                else if(current!=null)update(null)
+            }
+            true
+        }
+        heading.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_-> next.text=if(current==null)"Tour" else "Next"}
+        dialog.setContentView(host)
+        dialog.window?.apply{setBackgroundDrawableResource(android.R.color.transparent);clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)}
+        dialog.show();dialog.window?.setLayout(-1,-1)
+        update(null)
+    }
+}

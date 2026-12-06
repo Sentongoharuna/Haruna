@@ -190,6 +190,7 @@ class DevelopUgandaFivemods8Application : Application() {
                         )
                     }
                 }
+                runOptionalStartupStep("LIVE COACH") { LiveCoach.attach(activity) }
                 runOptionalStartupStep("LIVE READOUTS") {
                     if (!DevelopUgandaFivemods12StatusInsets.isImmersiveCamera(activity)) {
                         DevelopUgandaFivemods12LiveDigits.attach(activity, content)
