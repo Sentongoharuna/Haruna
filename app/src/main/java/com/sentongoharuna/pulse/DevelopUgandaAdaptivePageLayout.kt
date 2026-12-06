@@ -558,40 +558,13 @@ object DevelopUgandaAdaptivePageLayout {
     ) {
         val density = activity.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).roundToInt()
-        val physicalVerticalFold = state.foldBounds != null &&
-            state.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL
-        val horizontal = state.foldAxis != DevelopUgandaResponsiveDeviceLayout.FoldAxis.HORIZONTAL &&
-            (physicalVerticalFold || state.supportsTwoPane ||
-                (state.widthClass != DevelopUgandaResponsiveDeviceLayout.WidthClass.COMPACT &&
-                    state.heightClass == DevelopUgandaResponsiveDeviceLayout.HeightClass.COMPACT))
-        host.orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        if (horizontal) {
-            viewer.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.15f).apply {
-                marginEnd = dp(6)
-            }
-            controls.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.85f).apply {
-                marginStart = dp(6)
-            }
-        } else {
-            viewer.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.48f).apply {
-                bottomMargin = dp(6)
-            }
-            controls.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.52f).apply {
-                topMargin = dp(6)
-            }
-        }
-
+        host.orientation = LinearLayout.VERTICAL
+        viewer.layoutParams = LinearLayout.LayoutParams(-1, 0, 0.48f)
+        controls.layoutParams = LinearLayout.LayoutParams(-1, 0, 0.52f)
         val fold = state.foldBounds ?: return
         host.post {
             val location = IntArray(2).also(host::getLocationInWindow)
-            if (horizontal && state.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL) {
-                val leftWidth = (fold.left - location[0] - dp(6)).coerceAtLeast(dp(240))
-                val rightStart = (fold.right - location[0] + dp(6)).coerceAtMost(host.width - dp(240))
-                viewer.layoutParams = LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.MATCH_PARENT)
-                controls.layoutParams = LinearLayout.LayoutParams((host.width - rightStart).coerceAtLeast(dp(240)), ViewGroup.LayoutParams.MATCH_PARENT).apply {
-                    leftMargin = (rightStart - leftWidth).coerceAtLeast(dp(12))
-                }
-            } else if (!horizontal && state.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.HORIZONTAL) {
+            if (state.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.HORIZONTAL) {
                 val topHeight = (fold.top - location[1] - dp(6)).coerceAtLeast(dp(180))
                 val bottomStart = (fold.bottom - location[1] + dp(6)).coerceAtMost(host.height - dp(180))
                 viewer.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, topHeight)

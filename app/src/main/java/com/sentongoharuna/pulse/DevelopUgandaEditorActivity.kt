@@ -67,6 +67,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private lateinit var endLabel: TextView
     private lateinit var previewCutButton: Button
     private lateinit var clipStrip: LinearLayout
+    private var editorPage = 0
+    private lateinit var mediaBin: android.widget.GridLayout
+    private lateinit var trackSummary: TextView
+    private val thumbnails = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val thumbnailCache = android.util.LruCache<Uri, android.graphics.Bitmap>(36)
     private lateinit var assemblyView: TextView
     private lateinit var filmstripView: DevelopUgandaFilmstripView
     private lateinit var filmstripToggle: TextView
@@ -303,13 +308,19 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 ?.let { Uri.parse(it) }
 
         if (directUri != null) {
-            loadVideo(directUri, "RECENT CLIP")
+            val existing = assemblyClips.indexOfFirst { it.uri == directUri }
+            if (existing >= 0) {
+                assemblySelectedIndex = existing
+                refreshAssemblyView()
+                previewAssemblyClip()
+            } else addAssemblyClip(directUri)
         } else {
             if (assemblyClips.isEmpty()) statusView.text = "Add clips to start a timeline, or open a video for a quick cut."
         }
     }
 
     override fun onDestroy() {
+        thumbnails.shutdownNow()
         timeRenderer?.cancel()
         transformer?.cancel()
         transformer = null
@@ -486,7 +497,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
                 useController = true
                 controllerAutoShow = true
-                controllerShowTimeoutMs = 0
+                controllerShowTimeoutMs = 2200
                 resizeMode =
                     AspectRatioFrameLayout.RESIZE_MODE_FIT
             }
@@ -825,12 +836,16 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             addView(statusView)
             addView(resultStateView)
         }
-        val timelineTools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val toolButtons = LinearLayout(this)
+        val timelineTools = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = true
+            addView(toolButtons)
+        }
         root.addView(timelineTools)
         fun toolRow(vararg items: Pair<String, () -> Unit>) {
             val row = LinearLayout(this)
             items.forEach { (name, run) -> row.addView(action(name, DevelopUgandaFivemods8Theme.content, run), weight()) }
-            timelineTools.addView(row, LinearLayout.LayoutParams(-1, dp(48)))
+            toolButtons.addView(row, LinearLayout.LayoutParams(dp(116) * items.size, dp(48)))
         }
         fun menu(title: String, labels: Array<String>, run: (String) -> Unit) {
             AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
@@ -846,17 +861,27 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         toolRow("Transitions" to { editTimeline("Transition to next") }, "Effects" to { editTimeline("Shot effect") }, "Stickers" to { editTimeline("Stickers") })
         toolRow("Tracking and picture repair" to { menu("Tracking and picture repair", arrayOf("Track a person","Track a selected object","Stabilise","Relight","Reduce flicker"),::editTimeline) })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
-        val timelineViews = listOf(assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
+        trackSummary = label("Video track · empty", 12f, android.graphics.Color.WHITE, false)
+        root.addView(trackSummary)
+        // Keep the sequence and its filmstrip above the editing commands.
+        listOf(stripScroll, trackSummary, filmstripView, timelineTools, assemblyView).forEachIndexed { index, view ->
+            val params = view.layoutParams
+            root.removeView(view)
+            root.addView(view, index + 1, params)
+        }
+        val timelineViews = listOf(trackSummary, assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
         val importViews = listOf(pickerRow, secondPickerRow, editRow)
         val trimViews = listOf(startLabel, startSeek, endLabel, endSeek, markRow)
         val sharedViews = listOf(tabs, filmstripToggle, filmstripView)
         val outputs = (0 until root.childCount).map(root::getChildAt).filterNot { it in timelineViews + importViews + trimViews + sharedViews }
         val pages = listOf("Timeline", "Quick cut", "Output")
         fun showPage(index: Int) {
+            editorPage = index
             timelineViews.forEach { it.visibility = if (index == 0) View.VISIBLE else View.GONE }
             importViews.forEach { it.visibility = if (index == 1) View.VISIBLE else View.GONE }
             trimViews.forEach { it.visibility = if (index < 2) View.VISIBLE else View.GONE }
             outputs.forEach { it.visibility = if (index == 2) View.VISIBLE else View.GONE }
+            updateFilmstripVisibility()
             for (n in pages.indices) tabs.getChildAt(n)?.isSelected = n == index
         }
         pages.forEachIndexed { n, title -> tabs.addView(action(title, DevelopUgandaFivemods8Theme.accent) { showPage(n) }, weight()) }
@@ -872,10 +897,23 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 ),
             )
         }
+        mediaBin = android.widget.GridLayout(this).apply { columnCount = 2 }
+        val library = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(3), dp(5), dp(3))
+            addView(action("Project media  +", DevelopUgandaFivemods8Theme.accent) {
+                assemblyPicker.launch(arrayOf("video/*", "image/*"))
+            }, LinearLayout.LayoutParams(-1, dp(42)))
+            addView(android.widget.ScrollView(this@DevelopUgandaEditorActivity).apply { addView(mediaBin) })
+        }
+        val monitor = LinearLayout(this).apply {
+            addView(library, LinearLayout.LayoutParams(0, -1, 0.36f))
+            addView(viewerPane, LinearLayout.LayoutParams(0, -1, 0.64f))
+        }
         val workspace = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
-            addView(viewerPane)
+            addView(monitor)
             addView(controlsScroll)
         }
         ViewCompat.setOnApplyWindowInsetsListener(workspace) { view, insets ->
@@ -885,7 +923,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         DevelopUgandaBroadcastPresentation.decorate(workspace)
         setContentView(workspace)
-        DevelopUgandaAdaptivePageLayout.attachEditor(this, workspace, viewerPane, controlsScroll)
+        DevelopUgandaAdaptivePageLayout.attachEditor(this, workspace, monitor, controlsScroll)
     }
 
     private fun addAssemblyClip(uri: Uri) {
@@ -1005,7 +1043,54 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun refreshProjectMedia() {
+        mediaBin.removeAllViews()
+        assemblyClips.distinctBy { it.uri }.forEach { clip ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                contentDescription = "Preview ${clip.displayName}"
+                setOnClickListener {
+                    assemblySelectedIndex = assemblyClips.indexOfFirst { it.uri == clip.uri }
+                    refreshAssemblyView()
+                    previewAssemblyClip()
+                }
+            }
+            val image = android.widget.ImageView(this).apply {
+                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(0xff253854.toInt())
+            }
+            tile.addView(image, LinearLayout.LayoutParams(-1, dp(48)))
+            tile.addView(label(clip.displayName, 10f, android.graphics.Color.WHITE, false).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            mediaBin.addView(tile, android.widget.GridLayout.LayoutParams().apply {
+                columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                width = 0
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            })
+            val cached = thumbnailCache.get(clip.uri)
+            if (cached != null) image.setImageBitmap(cached)
+            else if (android.os.Build.VERSION.SDK_INT >= 29) thumbnails.execute {
+                val bitmap = thumbnailCache.get(clip.uri) ?: runCatching {
+                    contentResolver.loadThumbnail(clip.uri, android.util.Size(160, 100), null)
+                }.getOrNull()
+                if (bitmap != null) {
+                    thumbnailCache.put(clip.uri, bitmap)
+                    runOnUiThread { if (image.isAttachedToWindow) image.setImageBitmap(bitmap) }
+                }
+            }
+        }
+    }
+
     private fun refreshAssemblyView() {
+        refreshProjectMedia()
+        val layers = assemblyClips.sumOf { it.style.layers.size }
+        trackSummary.text = buildString {
+            append("Video  ·  ${assemblyClips.size} clips")
+            if (layers > 0) append("     Overlays  ·  $layers")
+            music?.let { append("     Audio  ·  ${displayName(it)}") }
+        }
         persistTimeline()
         clipStrip.removeAllViews()
         assemblyClips.forEachIndexed { index, item ->
@@ -1018,7 +1103,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }
             button.contentDescription = "Clip ${index + 1}, ${item.displayName}"
             button.isSelected = selected
-            clipStrip.addView(button, LinearLayout.LayoutParams(-2, dp(48)))
+            clipStrip.addView(button, LinearLayout.LayoutParams(dp((item.style.editedDuration(item.trimStartMs,item.trimEndMs).toDouble()/150.0).toInt().coerceIn(82, 320)), dp(42)))
         }
         val clip = assemblyClips.getOrNull(assemblySelectedIndex)
         assemblyView.text = if (clip == null) "Your timeline is empty" else buildString {
@@ -3188,9 +3273,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             DevelopUgandaParts9And10Settings.FILMSTRIP,
             true,
         )
-        filmstripView.visibility = if (enabled) View.VISIBLE else View.GONE
-        startSeek.visibility = if (enabled) View.GONE else View.VISIBLE
-        endSeek.visibility = if (enabled) View.GONE else View.VISIBLE
+        filmstripView.visibility = if (enabled && editorPage < 2) View.VISIBLE else View.GONE
+        startSeek.visibility = if (enabled || editorPage == 2) View.GONE else View.VISIBLE
+        endSeek.visibility = if (enabled || editorPage == 2) View.GONE else View.VISIBLE
         if (::filmstripToggle.isInitialized) {
             filmstripToggle.text = if (enabled) {
                 "FILMSTRIP • ON • TAP TO DISABLE"

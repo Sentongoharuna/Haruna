@@ -1335,12 +1335,23 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun trackingAndRepairFollowFootage() {
-        val editor = startActivitySync(Intent(app, DevelopUgandaEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val imported = java.io.File(app.cacheDir, "editor-entry-test.mp4")
+        context.assets.open("time-motion-test.mp4").use { input -> imported.outputStream().use { input.copyTo(it) } }
+        val editor = startActivitySync(Intent(app, DevelopUgandaEditorActivity::class.java)
+            .putExtra("develop_uganda_edit_uri", android.net.Uri.fromFile(imported).toString())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             waitForIdleSync()
             val root = editor.window.decorView as ViewGroup
             awaitTagged(root, "du.live.coach", 4_000L)
             runOnMainSync {
+                require(findViews(root, TextView::class.java).any { it.text.contains("editor-entry-test.mp4") })
+                require(findViews(root, View::class.java).any { it.contentDescription == "Preview editor-entry-test.mp4" })
+                val buttons = findViews(root, android.widget.Button::class.java)
+                for (tab in listOf("Quick cut", "Output", "Timeline")) {
+                    val button = buttons.first { it.text == tab }
+                    require(button.performClick() && button.isSelected)
+                }
                 require(LiveCoach.items(root).isNotEmpty())
                 require(root.findViewWithTag<android.view.View>("du.live.coach").performClick())
             }
