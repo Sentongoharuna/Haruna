@@ -222,6 +222,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun info(page: LinearLayout, title: String, detail: String, accent: Int = cyan) {
         page.addView(LinearLayout(this).apply {
+            setTag(R.id.du_coach_help, detail)
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(10), space(12), space(10))
             background = rounded(card, line, 14, 1)
@@ -232,6 +233,8 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun action(page: LinearLayout, title: String, detail: String, accent: Int = cyan, onClick: () -> Unit) {
         val row = LinearLayout(this).apply {
+            setTag(R.id.du_coach_help, detail)
+            contentDescription = title
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(space(12), space(9), space(9), space(9))
@@ -263,6 +266,8 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun toggle(page: LinearLayout, title: String, detail: String, state: () -> Boolean, onToggle: () -> Unit) {
         val row = LinearLayout(this).apply {
+            setTag(R.id.du_coach_help, detail)
+            contentDescription = title
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(space(12), space(9), space(9), space(9))
@@ -322,6 +327,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun choices(page: LinearLayout, title: String, detail: String, options: List<String>, selected: () -> String, onSelect: (String) -> Unit) {
         val box = LinearLayout(this).apply {
+            setTag(R.id.du_coach_help, detail)
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(9), space(12), space(10))
             background = rounded(card, line, 14, 1)

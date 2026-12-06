@@ -1335,6 +1335,25 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun trackingAndRepairFollowFootage() {
+        val editor = startActivitySync(Intent(app, DevelopUgandaEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            waitForIdleSync()
+            val root = editor.window.decorView
+            awaitTagged(root, "du.live.coach", 4_000L)
+            runOnMainSync {
+                require(LiveCoach.items(root).isNotEmpty())
+                require(root.findViewWithTag<android.view.View>("du.live.coach").performClick())
+            }
+            waitForIdleSync()
+            runOnMainSync {
+                require(android.view.inspector.WindowInspector.getGlobalWindowViews().any {
+                    it.findViewWithTag<android.view.View>("du.coach.guide") != null
+                })
+            }
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        } finally {
+            runOnMainSync { editor.finish() }
+        }
         val dir=java.io.File(app.cacheDir,"repair-test").apply{mkdirs()}
         try {
             fun asset(name:String)=java.io.File(dir,name).also { f->context.assets.open(name).use{input->f.outputStream().use{input.copyTo(it)}} }

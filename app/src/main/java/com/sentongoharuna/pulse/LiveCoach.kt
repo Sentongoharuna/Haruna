@@ -111,7 +111,9 @@ internal object LiveCoach {
             else->v.javaClass.simpleName.removePrefix("DevelopUganda").replace(Regex("([a-z])([A-Z])"),"$1 $2").removeSuffix(" View").trim()}
     }
     private fun helper(v:View,title:String,action:Boolean):String {
-        val authored=LiveCoachCopy.authored(title)
+        val settingsHelp = generateSequence(v) { it.parent as? View }
+            .mapNotNull { it.getTag(R.id.du_coach_help) as? String }.firstOrNull()
+        val authored = settingsHelp ?: LiveCoachCopy.authored(title)
         val state=when(v){is CompoundButton->if(v.isChecked)" Currently on." else " Currently off.";is SeekBar->" Current position ${v.progress} of ${v.max}."
             is Spinner->v.selectedItem?.toString()?.let{" Current choice: $it."}.orEmpty();else->""}
         val explanation=authored ?: when(v){
