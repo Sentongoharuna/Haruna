@@ -22,7 +22,7 @@ internal class ViewfinderControls(
 ) : LinearLayout(camera) {
     private data class Setting(val group: Int, val name: String, val label: String = name)
     private val theme = DevelopUgandaFivemods8Theme
-    private val accent get() = DevelopUgandaFivemods12Identity.forPage(page).accent
+    private val accent get() = DevelopUgandaModeProfiles.forPage(page).chromeAccentColor
     private val flyout = LinearLayout(camera).apply { orientation = VERTICAL; visibility = GONE }
     private val quickButtons = linkedMapOf<Setting, Button>()
     private var selection: Setting? = null
@@ -127,7 +127,7 @@ internal class ViewfinderControls(
             render()
         }
         val choices = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
-        if (dial.values.size <= 3) {
+        if (dial.values.size <= 3 || key.name == "Focus and subject" || key.name == "White balance") {
             for ((index, name) in dial.values.withIndex()) {
                 val chosen = index == dial.index
                 choices.addView(button(if (chosen) "✓  $name" else name, if (chosen) accent else theme.outline) {
@@ -199,7 +199,8 @@ internal class ViewfinderControls(
         val list = LinearLayout(camera).apply { orientation = VERTICAL }
         val scroll = ScrollView(camera).apply { addView(list) }
         panel.addView(scroll, LayoutParams(-1, 0, 1f))
-        val sections = MainCameraAdjustments.groups.indices.map { camera.viewfinderDials(it) }
+        val groups = MainCameraAdjustments.groups + "Display and camera tools"
+        val sections = groups.indices.map { camera.viewfinderDials(it) }
         fun populate(query: String) {
             list.removeAllViews()
             val q = query.trim()
@@ -208,7 +209,7 @@ internal class ViewfinderControls(
                     d.name.contains(q, true) || quickButtons.keys.any { it.name == d.name && it.label.contains(q, true) }
                 }
                 if (matched.isEmpty()) continue
-                val title = if (page == DevelopUgandaCameraPage.TIKTOK && group == 3) "TikTok picture and recording" else MainCameraAdjustments.groups[group]
+                val title = if (page == DevelopUgandaCameraPage.TIKTOK && group == 3) "TikTok picture and recording" else groups[group]
                 list.addView(label(title, 14f).apply { typeface = Typeface.DEFAULT_BOLD })
                 for (dial in matched) {
                     val shown = dial.value.takeUnless { it == "Details" }.orEmpty()
@@ -237,10 +238,14 @@ internal class ViewfinderControls(
         dialog.show()
         panel.requestFocus()
         dialog.window?.apply {
-            setGravity(Gravity.BOTTOM)
             setBackgroundDrawableResource(android.R.color.transparent)
             val screen = camera.window.decorView
-            setLayout(minOf(screen.width, dp(600)), (screen.height * .74f).roundToInt())
+            val panelWidth = minOf(this@ViewfinderControls.width.takeIf { it > 0 } ?: screen.width, dp(600))
+            val rail = IntArray(2).also(this@ViewfinderControls::getLocationInWindow)
+            val left = (rail[0] + (this@ViewfinderControls.width - panelWidth) / 2).coerceIn(0, (screen.width - panelWidth).coerceAtLeast(0))
+            setGravity(Gravity.BOTTOM or Gravity.LEFT)
+            attributes = attributes.apply { x = left }
+            setLayout(panelWidth, (screen.height * .74f).roundToInt())
         }
     }
 

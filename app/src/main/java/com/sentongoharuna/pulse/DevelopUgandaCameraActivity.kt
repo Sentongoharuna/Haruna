@@ -2024,6 +2024,33 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var viewfinderControls: ViewfinderControls? = null
 
     internal fun viewfinderDials(group: Int): List<CameraDial> {
+        if (group == 4) {
+            val anchor = viewfinderControls ?: settingsButton
+            fun route(name: String, open: () -> Unit) = CameraDial(name, "", open = open)
+            return listOf(
+                route("Display layout") { DevelopUgandaResponsiveDeviceLayout.showChooser(this, currentCameraPage()) { root.requestLayout() } },
+                route("Screen aids and guides", ::showParts9And10OverlaySettings),
+                route("Camera light") { showReportLightDropdown(anchor) },
+                route("Scene") { showReportSceneDropdown(anchor) },
+                route("Picture look") { showReportLookDropdown(anchor) },
+                route("Colour preset") { showV233ColorDropdown(anchor) },
+                route("Auto-hide controls") { showReportAutoUiDropdown(anchor) },
+                route("Operator lock") { showReportLockDropdown(anchor) },
+                route("Clean mode") { showReportCleanDropdown(anchor) },
+                route("Shot assist") { cycleShotAssist() },
+                route("Advanced display") { toggleAdvancedCameraHud() },
+                route("Display text size") { showReportHudSizeDropdown(anchor) },
+                route("Display contrast") { showReportHudContrastDropdown(anchor) },
+                route("Display backing") { showReportHudBackingDropdown(anchor) },
+                route("File integrity verification") { showReportIntegrityDropdown(anchor) },
+                route("Report preset") { showReportPresetDropdown(anchor) },
+                route("Auto director") { toggleAutoDirector() },
+                route("Director guidance") { toggleDirectorGuidance() },
+                route("Match last shot") { matchLastShotContinuity() },
+                route("Camera capabilities and health") { openV227CameraHealth() },
+                route("Brand tags and metadata") { openV228BrandMetadataStudio() }
+            )
+        }
         if (!isTikTokCam()) return proDials(group)
         if (group == 3) {
             val target = requestedVideoFps()

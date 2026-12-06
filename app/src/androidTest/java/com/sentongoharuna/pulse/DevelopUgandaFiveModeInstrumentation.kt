@@ -868,15 +868,15 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 }
                 waitForIdleSync()
                 val choice = awaitTagged(root, if (isTikTok) "quick_choice_1" else "quick_step_1", 3000)
+                var old = 0
                 runOnMainSync {
-                    val old = camera.viewfinderDials(3).first { it.name == key }.index
+                    old = camera.viewfinderDials(3).first { it.name == key }.index
                     touch(choice)
                     val dial = camera.viewfinderDials(3).first { it.name == key }
                     require(dial.index == if (isTikTok) 1 else old + 1)
                     if (isTikTok) {
                         require(camera.duSharedPreferences("tiktok_picture", Context.MODE_PRIVATE).getBoolean("flower_colour", false))
                     }
-                    dial.apply!!.invoke(old)
                 }
                 waitForIdleSync()
                 val shot = requireNotNull(uiAutomation.takeScreenshot())
@@ -885,7 +885,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     require(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
                 }
                 shot.recycle()
-                runOnMainSync { camera.onBackPressedDispatcher.onBackPressed() }
+                runOnMainSync {
+                    camera.viewfinderDials(3).first { it.name == key }.apply!!.invoke(old)
+                    camera.onBackPressedDispatcher.onBackPressed()
+                }
                 require(!camera.isFinishing && findTagged(root, "quick_done").isEmpty())
             } finally { runOnMainSync { camera.finish() }; waitForIdleSync() }
         }
