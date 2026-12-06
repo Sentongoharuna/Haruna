@@ -32,6 +32,25 @@ internal class TimelineTimeRender {
         } finally { activeId = -1 }
     }
 
+    fun repair(source:File,output:File,kind:String,level:Int) {
+        require(level in 0..2)
+        val filter=when(kind){
+            "Stabilise" -> {
+                val radius=listOf(16,32,48)[level]
+                "deshake=rx=$radius:ry=$radius:edge=mirror:blocksize=8:contrast=24:search=less"
+            }
+            "Reduce flicker" -> "deflicker=size=${listOf(3,7,15)[level]}:mode=am"
+            "Relight" -> when(level){
+                0 -> "curves=all='0/0 0.20/0.32 0.50/0.59 0.80/0.83 1/1'"
+                1 -> "curves=all='0/0 0.25/0.28 0.55/0.57 0.78/0.73 1/0.93'"
+                else -> "geq=lum='clip(lum(X,Y)+32*max(0,1-2*((X/W-0.5)*(X/W-0.5)+(Y/H-0.4)*(Y/H-0.4)))*(1-lum(X,Y)/255),0,255)':cb='cb(X,Y)':cr='cr(X,Y)'"
+            }
+            else -> error("Unknown picture repair")
+        }
+        run(listOf("-i",source.path,"-map","0:v:0","-map","0:a:0?","-vf",filter,"-c:v","mpeg4","-q:v","3",
+            "-pix_fmt","yuv420p","-threads","2","-c:a","copy",output.path))
+    }
+
     fun transition(source:File,output:File,splitMs:Long,lengthMs:Long,durationMs:Long,kind:String,hasAudio:Boolean) {
         require(kind in shotTransitions.values && durationMs in 1..minOf(splitMs,lengthMs-splitMs))
         fun sec(ms:Long)=String.format(Locale.US,"%.3f",ms/1000.0)

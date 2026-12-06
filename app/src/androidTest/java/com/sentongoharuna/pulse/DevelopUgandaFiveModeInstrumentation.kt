@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "trackingAndRepairFollowFootage" to ::trackingAndRepairFollowFootage,
             "graphicsAndTransitionsReachExport" to ::graphicsAndTransitionsReachExport,
             "compositingExportsLayersAndMasks" to ::compositingExportsLayersAndMasks,
             "colourGradingChangesExportedPixels" to ::colourGradingChangesExportedPixels,
@@ -1330,6 +1331,48 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 require(after > before + 20) { "Timed BRAND graph trace missing: $before -> $after" }
             } finally { reader.release() }
         } finally { input.delete() }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun trackingAndRepairFollowFootage() {
+        val dir=java.io.File(app.cacheDir,"repair-test").apply{mkdirs()}
+        try {
+            fun asset(name:String)=java.io.File(dir,name).also { f->context.assets.open(name).use{input->f.outputStream().use{input.copyTo(it)}} }
+            val motion=asset("time-motion-test.mp4")
+            val reader=android.media.MediaMetadataRetriever()
+            try{
+                reader.setDataSource(motion.path)
+                val first=requireNotNull(reader.getFrameAtTime(0,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                val tracker=try{ClipPointTracker(first,13f/159,26f/95)}finally{first.recycle()}
+                var last=0f
+                for(n in 1..12){
+                    val b=requireNotNull(reader.getFrameAtTime(n*100000L,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                    try{tracker.next(b)?.let{last=it.first}}finally{b.recycle()}
+                }
+                require(last in .47f.. .61f){"Selected corner lost: $last"}
+            }finally{reader.release()}
+            val source=asset("repair-test.mp4")
+            fun samples(file:java.io.File,ms:Long):IntArray{
+                val r=android.media.MediaMetadataRetriever()
+                try{
+                    r.setDataSource(file.path)
+                    require(r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")
+                    val b=requireNotNull(r.getFrameAtTime(ms*1000,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                    return try{IntArray(1200){android.graphics.Color.green(b.getPixel(50+(it%40)*5,40+(it/40)*5))}}finally{b.recycle()}
+                }finally{r.release()}
+            }
+            fun delta(file:java.io.File,t:Long):Double{val a=samples(file,t);val b=samples(file,t+50);return a.indices.map{kotlin.math.abs(a[it]-b[it])}.average()}
+            val render=TimelineTimeRender()
+            for(mode in listOf("Stabilise","Relight","Reduce flicker")){
+                val output=java.io.File(dir,"$mode.mp4")
+                render.repair(source,output,mode,if(mode=="Relight")0 else 1)
+                when(mode){
+                    "Stabilise"->require(delta(output,400)<delta(source,400)*.82){"Shake was not reduced"}
+                    "Relight"->require(samples(output,400).average()>samples(source,400).average()+8){"Shadows were not lifted"}
+                    else->require(delta(output,1350)<delta(source,1350)*.65){"Flicker was not reduced"}
+                }
+            }
+        }finally{dir.deleteRecursively()}
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

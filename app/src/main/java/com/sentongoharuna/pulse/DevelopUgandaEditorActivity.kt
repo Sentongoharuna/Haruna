@@ -844,6 +844,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             "Canvas" to { showTimelineCanvas() },
             "Speed and time" to { menu("Speed and time", arrayOf("Speed", "Reverse clip", "Freeze frame", "Speed ramp", "Optical flow slow motion"), ::editTimeline) })
         toolRow("Transitions" to { editTimeline("Transition to next") }, "Effects" to { editTimeline("Shot effect") }, "Stickers" to { editTimeline("Stickers") })
+        toolRow("Tracking and picture repair" to { menu("Tracking and picture repair", arrayOf("Track a person","Track a selected object","Stabilise","Relight","Reduce flicker"),::editTimeline) })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
         val timelineViews = listOf(assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
         val importViews = listOf(pickerRow, secondPickerRow, editRow)
@@ -1076,6 +1077,17 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 overlayPicker.launch(arrayOf("image/*","video/*"))
             }
             "Manage overlays" -> if(clip.style.layers.isEmpty()) toast("Add a photo or video overlay first") else overlayControls(i,clip).open()
+            "Track a person" -> analyzeFraming(clip,i,personOnly=true)
+            "Track a selected object" -> selectTrackingPoint(clip,i)
+            "Stabilise","Relight","Reduce flicker" -> {
+                if(clip.style.photo && operation!="Relight")return toast("Choose a video clip")
+                val choices=when(operation){
+                    "Stabilise"->arrayOf("Light · small shakes","Balanced","Strong · larger shakes")
+                    "Relight"->arrayOf("Lift shadows","Soften highlights","Centre fill light")
+                    else->arrayOf("Short · 3 frames","Balanced · 7 frames","Long · 15 frames")
+                }
+                AlertDialog.Builder(this).setTitle(operation).setItems(choices){_,n-> exportTimeline(i..i,operation,repairLevel=n) }.show()
+            }
             "Transition to next" -> {
                 val next=assemblyClips.getOrNull(i+1) ?: return toast("Select a clip with another shot after it")
                 val available=minOf(clip.style.editedDuration(clip.trimStartMs,clip.trimEndMs),next.style.editedDuration(next.trimStartMs,next.trimEndMs)).toLong()
@@ -1421,7 +1433,79 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }.show()
     }
 
-    private fun analyzeFraming(clip: AssemblySelection, index: Int) {
+    private fun selectTrackingPoint(clip:AssemblySelection,index:Int) {
+        if(clip.style.photo && clip.style.cutaway.isEmpty())return toast("Choose a moving clip")
+        val uri=clip.style.cutaway.takeIf { it.isNotEmpty() }?.let(Uri::parse) ?: clip.uri
+        val offset=if(clip.style.cutaway.isEmpty())0L else clip.style.cutawayOrigin
+        fun frame(reader:MediaMetadataRetriever,ms:Long,limit:Int):android.graphics.Bitmap? {
+            val us=(ms-offset)*1000
+            return if(Build.VERSION.SDK_INT>=27) reader.getScaledFrameAtTime(us,MediaMetadataRetriever.OPTION_CLOSEST,limit,limit)
+            else reader.getFrameAtTime(us,MediaMetadataRetriever.OPTION_CLOSEST)?.let { full ->
+                val scale=minOf(1f,limit.toFloat()/maxOf(full.width,full.height))
+                android.graphics.Bitmap.createScaledBitmap(full,maxOf(1,(full.width*scale).roundToInt()),maxOf(1,(full.height*scale).roundToInt()),true).also { if(it!==full)full.recycle() }
+            }
+        }
+        val image=runCatching{withEditorRetriever {it.setDataSource(this,uri);requireNotNull(frame(it,clip.trimStartMs,540))}}.getOrNull() ?: return toast("Could not read the first frame")
+        var selected:Pair<Float,Float>?=null
+        val view=object:View(this){
+            val area=android.graphics.RectF()
+            val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+            override fun onDraw(c:android.graphics.Canvas){
+                val k=minOf(width.toFloat()/image.width,height.toFloat()/image.height)
+                val w=image.width*k;val h=image.height*k
+                area.set((width-w)/2,(height-h)/2,(width+w)/2,(height+h)/2)
+                paint.style=android.graphics.Paint.Style.FILL;c.drawBitmap(image,null,area,paint)
+                selected?.let { (x,y)->paint.color=Color.WHITE;paint.strokeWidth=dp(2).toFloat();paint.style=android.graphics.Paint.Style.STROKE
+                    c.drawCircle(area.left+x*w,area.top+y*h,dp(12).toFloat(),paint) }
+            }
+            override fun onTouchEvent(e:android.view.MotionEvent):Boolean{
+                if(area.contains(e.x,e.y) && e.actionMasked==android.view.MotionEvent.ACTION_UP){
+                    selected=(e.x-area.left)/area.width() to (e.y-area.top)/area.height();invalidate();performClick()
+                };return true
+            }
+            override fun performClick():Boolean {super.performClick();return true}
+        }
+        val holder=android.widget.FrameLayout(this).apply {addView(view,android.widget.FrameLayout.LayoutParams(-1,dp(260)))}
+        val dialog=AlertDialog.Builder(this).setTitle("Tap a distinct detail on the subject").setView(holder).setNegativeButton("Cancel",null).setPositiveButton("Track",null).create()
+        dialog.setOnDismissListener{image.recycle()}
+        dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+            val seed=selected
+            if(seed==null)toast("Tap the detail to follow") else {
+                dialog.dismiss()
+                statusView.text="Tracking selected detail…"
+                Thread{
+                    val result=runCatching{withEditorRetriever{reader->
+                        reader.setDataSource(this,uri)
+                        val first=requireNotNull(frame(reader,clip.trimStartMs,192))
+                        val tracker=try{ClipPointTracker(first,seed.first,seed.second)}finally{first.recycle()}
+                        val points=mutableListOf(MotionKey(clip.trimStartMs,1f,seed.first,seed.second))
+                        var found=0
+                        var at=clip.trimStartMs+150
+                        while(at<clip.trimEndMs && !isDestroyed && !isFinishing){
+                            frame(reader,at,192)?.let{b->try{
+                                val point=tracker.next(b)
+                                if(point!=null){found++;points.add(MotionKey(at,1f,point.first,point.second))}
+                                else points.add(points.last().copy(ms=at))
+                            }finally{b.recycle()}}
+                            at+=150
+                        }
+                        require(found>0){"No reliable match · try a more textured detail"}
+                        points
+                    }}
+                    runOnUiThread{
+                        if(isDestroyed || isFinishing || assemblyClips.getOrNull(index)!=clip || assemblySelectedIndex!=index)return@runOnUiThread
+                        val points=result.getOrNull()
+                        if(points==null){statusView.text=result.exceptionOrNull()?.message ?: "Could not track subject";return@runOnUiThread}
+                        checkpoint()
+                        assemblyClips[index]=clip.copy(style=clip.style.copy(canvas=clip.style.canvas.copy(subject=points,x=0,y=0,scale=maxOf(140,clip.style.canvas.scale))))
+                        refreshAssemblyView();previewAssemblyClip();toast("Object tracking applied")
+                    }
+                }.start()
+            }
+        }};dialog.show()
+    }
+
+    private fun analyzeFraming(clip: AssemblySelection, index: Int,personOnly:Boolean=false) {
         val picture = clip.style.cutaway.takeIf { it.isNotEmpty() }?.let(Uri::parse) ?: clip.uri
         val isPhoto = clip.style.photo && clip.style.cutaway.isEmpty()
         statusView.text = "Finding the subject…"
@@ -1432,7 +1516,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     .setDetectorMode(com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().build()
                 val objects = com.google.mlkit.vision.objects.ObjectDetection.getClient(options)
                 val keys = mutableListOf<MotionKey>()
-                var followFace: Boolean? = null
+                var followFace: Boolean? = if(personOnly) true else null
                 fun inspect(img: com.google.mlkit.vision.common.InputImage, at: Long) {
                     val face = if (followFace == false) emptyList() else com.google.android.gms.tasks.Tasks.await(faces.process(img)).map { it.boundingBox }
                     val boxes = if (face.isNotEmpty() || followFace == true) face else com.google.android.gms.tasks.Tasks.await(objects.process(img)).map { it.boundingBox }
@@ -1469,7 +1553,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 val points = result.getOrNull()
                 if (points.isNullOrEmpty()) { statusView.text = if (result.isFailure) "Subject analysis unavailable · use Position and scale" else "No subject found · use Position and scale"; return@runOnUiThread }
                 checkpoint()
-                assemblyClips[index] = clip.copy(style=clip.style.copy(canvas=clip.style.canvas.copy(subject=points,x=0,y=0)))
+                assemblyClips[index] = clip.copy(style=clip.style.copy(canvas=clip.style.canvas.copy(subject=points,x=0,y=0,scale=if(personOnly) maxOf(130,clip.style.canvas.scale) else clip.style.canvas.scale)))
                 refreshAssemblyView()
                 previewAssemblyClip()
                 toast("Subject reframed · ${points.size} sampled positions")
@@ -1569,7 +1653,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private var timeRenderer: TimelineTimeRender? = null
     private var previewSerial = 0
-    private fun exportTimeline(group: IntRange? = null, timeMode: String? = null, rate: Float = 1f, transitionMs:Long=0L) {
+    private fun exportTimeline(group: IntRange? = null, timeMode: String? = null, rate: Float = 1f, transitionMs:Long=0L,repairLevel:Int?=null) {
         if (timeRenderer != null) return toast("A time edit is already rendering")
         if (assemblyClips.isEmpty()) return toast("Add timeline clips first")
         val project = assemblyClips.toList()
@@ -1591,7 +1675,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         resultStateView.setWorking(null,null,timeMode,"Processing frames and audio")
                         Thread {
                             val processed = runCatching {
-                                if(transitionMs>0) {
+                                if(repairLevel!=null) renderer.repair(temp,destination,timeMode,repairLevel)
+                                else if(transitionMs>0) {
                                     val first=clips.first()
                                     val boundary=first.style.editedDuration(first.trimStartMs,first.trimEndMs).toLong()
                                     val hasAudio=withEditorRetriever { it.setDataSource(temp.path); it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes" }
@@ -1620,7 +1705,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                     assemblySelectedIndex = group.first
                                     refreshAssemblyView()
                                     previewAssemblyClip()
-                                    resultStateView.setSuccess(if(transitionMs>0)"Transition ready" else "Time edit ready","Undo restores the source clips")
+                                    resultStateView.setSuccess(if(repairLevel!=null)"Repair ready" else if(transitionMs>0)"Transition ready" else "Time edit ready","Undo restores the source clips")
                                 }
                             }
                         }.start()
