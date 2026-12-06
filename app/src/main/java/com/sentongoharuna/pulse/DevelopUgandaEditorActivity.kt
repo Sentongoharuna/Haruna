@@ -183,6 +183,34 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         if (assemblySelectedIndex in assemblyClips.indices) previewAssemblyClip()
     }
 
+    private var lutTarget: Pair<Int,AssemblySelection>? = null
+    private val lutPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target=lutTarget
+        lutTarget=null
+        if(uri!=null && target!=null) {
+            val (index,clip)=target
+            val name=displayName(uri)
+            Thread {
+                val file=File(filesDir,"grade-${java.util.UUID.randomUUID()}.bin")
+                val result=runCatching {
+                    requireNotNull(contentResolver.openInputStream(uri)).use { importGradeCube(it,file) }
+                }
+                runOnUiThread {
+                    if(isDestroyed || isFinishing || result.isFailure || assemblyClips.getOrNull(index)!=clip) {
+                        file.delete()
+                        if(!isDestroyed && !isFinishing) toast(result.exceptionOrNull()?.message ?: "Clip changed during import")
+                    } else {
+                        checkpoint()
+                        assemblyClips[index]=clip.copy(style=clip.style.copy(grade=clip.style.grade.copy(lut=file.absolutePath,lutName=name,lutAmount=100)))
+                        refreshAssemblyView()
+                        if(assemblySelectedIndex==index) previewAssemblyClip()
+                        toast("LUT applied · $name")
+                    }
+                }
+            }.start()
+        }
+    }
+
     private val musicPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -776,7 +804,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
         }
         toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Duplicate", "Mute / unmute"), ::editTimeline) },
-            "Picture & text" to { menu("Picture and text", arrayOf("Filters", "Keyframes and animation", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
+            "Picture & text" to { menu("Picture and text", arrayOf("Filters and colour grading", "Keyframes and animation", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
             "Music" to { menu("Soundtrack", arrayOf("Choose audio file", "Remove soundtrack")) {
                 if (it == "Choose audio file") musicPicker.launch(arrayOf("audio/*")) else { checkpoint(); music = null; refreshAssemblyView() }
             } })
@@ -975,7 +1003,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }))))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json())))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -995,7 +1023,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 it.optDouble(4,0.0).toFloat(),it.optDouble(5,0.0).toFloat(),it.optDouble(6,-.8).toFloat(),
                                 it.optDouble(7,1.0).toFloat(),it.optDouble(8,1.0/3).toFloat(),it.optDouble(9,2.0/3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty()))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23))))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -1129,6 +1157,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 refreshAssemblyView()
                 previewAssemblyClip()
             }
+            "Filters and colour grading" -> GradeControls(this,clip.style,{ change(it) },{
+                lutTarget=i to clip
+                lutPicker.launch(arrayOf("*/*"))
+            },{ editTimeline("Filters") }).open()
             "Filters" -> {
                 val names = arrayOf("Original", "Warm", "Cool", "Monochrome", "Vivid")
                 AlertDialog.Builder(this).setTitle("Clip filter").setSingleChoiceItems(names, names.indexOf(clip.style.filter)) { dialog, n ->

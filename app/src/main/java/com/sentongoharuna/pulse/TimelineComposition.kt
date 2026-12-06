@@ -63,6 +63,7 @@ internal data class TimelineStyle(
     val group: String = "",
     val canvas: CanvasEdit = CanvasEdit(),
     val curve: List<Pair<Long,Float>> = emptyList(),
+    val grade: Grade = Grade(),
 ) {
     fun gainAt(ms: Long) = if (keys.isEmpty()) 1f else motionAt(keys,ms).gain
 
@@ -130,6 +131,7 @@ internal data class TimelineStyle(
             "Monochrome" -> add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(-100f * mix).build())
             "Vivid" -> add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(38f * mix).build())
         }
+        if (grade != Grade()) add(grade.effect())
         if (keys.isNotEmpty()) add(object : androidx.media3.effect.MatrixTransformation {
             private var aspect = 1f
             override fun configure(inputWidth: Int,inputHeight: Int): androidx.media3.common.util.Size {

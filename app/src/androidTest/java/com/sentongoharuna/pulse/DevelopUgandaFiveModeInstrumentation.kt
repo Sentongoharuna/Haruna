@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "colourGradingChangesExportedPixels" to ::colourGradingChangesExportedPixels,
             "keyframesAnimatePictureTitleAndGain" to ::keyframesAnimatePictureTitleAndGain,
             "timeEditsRenderMotionAndReverse" to ::timeEditsRenderMotionAndReverse,
             "timelineRendersTrimSpeedAndMusic" to ::timelineRendersTrimSpeedAndMusic,
@@ -1327,6 +1328,51 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 require(after > before + 20) { "Timed BRAND graph trace missing: $before -> $after" }
             } finally { reader.release() }
         } finally { input.delete() }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun colourGradingChangesExportedPixels() {
+        val dir=java.io.File(app.cacheDir,"grade-check").apply { mkdirs() }
+        try {
+            val photo=java.io.File(dir,"reference.png")
+            val bitmap=android.graphics.Bitmap.createBitmap(240,160,android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas=android.graphics.Canvas(bitmap)
+            canvas.drawColor(android.graphics.Color.rgb(110,110,110))
+            canvas.drawRect(0f,0f,120f,160f,android.graphics.Paint().apply {color=android.graphics.Color.RED})
+            photo.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+            bitmap.recycle()
+            val table=java.io.File(dir,"swap.bin")
+            val cube=buildString {
+                appendLine("LUT_3D_SIZE 2")
+                for(b in 0..1) for(g in 0..1) for(r in 0..1) appendLine("$g $r $b")
+            }
+            importGradeCube(cube.byteInputStream(),table)
+            val grades=listOf(Grade(),Grade(lut=table.path),Grade(bands=Grade().bands.mapIndexed { i,v -> if(i==0)listOf(60,0,0) else v }),
+                Grade(curves=listOf(listOf(30,65,80,95,100),neutralCurve,neutralCurve,neutralCurve)))
+            val parts=grades.map { TimelinePart(android.net.Uri.fromFile(photo),0,500,TimelineStyle(photo=true,grade=it)) }
+            val output=java.io.File(dir,"test.mp4")
+            val done=java.util.concurrent.CompletableFuture<Unit>()
+            runOnMainSync {
+                androidx.media3.transformer.Transformer.Builder(app).addListener(object:androidx.media3.transformer.Transformer.Listener {
+                    override fun onCompleted(c:androidx.media3.transformer.Composition,r:androidx.media3.transformer.ExportResult) { done.complete(Unit) }
+                    override fun onError(c:androidx.media3.transformer.Composition,r:androidx.media3.transformer.ExportResult,e:androidx.media3.transformer.ExportException){done.completeExceptionally(e)}
+                }).build().start(timelineComposition(parts,240,160,null),output.path)
+            }
+            done.get(75,TimeUnit.SECONDS)
+            val reader=android.media.MediaMetadataRetriever()
+            try {
+                reader.setDataSource(output.path)
+                fun sample(us:Long,x:Int):Int {
+                    val frame=requireNotNull(reader.getFrameAtTime(us,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                    return try {frame.getPixel(x,80)} finally {frame.recycle()}
+                }
+                val red=sample(200000,55); val green=sample(700000,55); val yellow=sample(1200000,55)
+                require(android.graphics.Color.red(red)>180 && android.graphics.Color.green(red)<80)
+                require(android.graphics.Color.green(green)>180 && android.graphics.Color.red(green)<80)
+                require(android.graphics.Color.green(yellow)>140 && android.graphics.Color.red(yellow)>160 && android.graphics.Color.blue(yellow)<80)
+                require(android.graphics.Color.green(sample(1700000,180))>android.graphics.Color.green(sample(200000,180))+18)
+            } finally {reader.release()}
+        } finally {dir.deleteRecursively()}
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
