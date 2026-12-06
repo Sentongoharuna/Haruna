@@ -586,6 +586,7 @@ object DevelopUgandaCaptionReview {
 @OptIn(UnstableApi::class)
 class DevelopUgandaReviewedCaptionOverlay(
     private val cues: List<DevelopUgandaCaptionCue>,
+    private val preset: String = "Standard",
 ) : TextOverlay() {
     private val placement: OverlaySettings = StaticOverlaySettings.Builder()
         // Platform UI safe-area measurements were not available in source.
@@ -607,11 +608,17 @@ class DevelopUgandaReviewedCaptionOverlay(
             setSpan(DevelopUgandaCaptionBackingSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             // 40sp is the existing du_type_40 step; no sixth caption size is introduced.
             setSpan(AbsoluteSizeSpan(40, true), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(TypefaceSpan("sans-serif-medium"), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(TypefaceSpan(when(preset) { "Editorial" -> "serif"; "Timecode" -> "monospace"; else -> "sans-serif-medium" }), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
-    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = placement
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+        if (preset != "Fade in") return placement
+        val ms = presentationTimeUs / 1000
+        val cue = cues.firstOrNull { ms in it.startMs until it.endMs } ?: return placement
+        return StaticOverlaySettings.Builder().setBackgroundFrameAnchor(0f,0.34f).setOverlayFrameAnchor(0f,0f)
+            .setScale(0.70f,0.70f).setAlphaScale(((ms-cue.startMs)/150f).coerceIn(0f,1f)).build()
+    }
 }
 
 /** Token-backed rounded line backing used by the existing Media3 text overlay. */

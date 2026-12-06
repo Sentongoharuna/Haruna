@@ -906,10 +906,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             "Speed and time" to { menu("Speed and time", arrayOf("Speed", "Reverse clip", "Freeze frame", "Speed ramp", "Optical flow slow motion"), ::editTimeline) })
         toolRow("Portrait retouching" to { menu("Portrait retouching",arrayOf("Soften skin tones"),::editTimeline) },
             "Multi-camera" to { menu("Match a shared event",arrayOf("Mark event on camera A","Switch to camera B at matching event"),::editTimeline) })
-        toolRow("Titles and captions" to { menu("Titles and captions", arrayOf("Clip title","Import SRT","Edit timed captions","Generate captions from speech"),::editTimeline) },
+        toolRow("Titles and captions" to { menu("Titles and captions", arrayOf("Clip title","Import SRT","Edit timed captions","Caption style","Generate captions from speech"),::editTimeline) },
             "Audio mixing" to { menu("Audio mixing",arrayOf("Add soundtrack","Record voiceover","Lower clip volume","Raise clip volume","Fade audio in and out"),::editTimeline) },
             "Dialogue cleanup" to { menu("Dialogue cleanup",arrayOf("Reduce background noise","Enhance dialogue","Normalise clip loudness"),::editTimeline) })
-        toolRow("Transcript edit" to { menu("Transcript edit",arrayOf("Generate captions from speech","Edit timed captions","Keep a spoken passage"),::editTimeline) },
+        toolRow("Transcript edit" to { menu("Transcript edit",arrayOf("Generate captions from speech","Edit timed captions","Find filler words and gaps","Keep a spoken passage"),::editTimeline) },
             "Automatic edits" to { menu("Automatic edits",arrayOf("Detect scene cuts","Assemble captioned passages","Generate narration"),::editTimeline) })
         toolRow("Transitions" to { editTimeline("Transition to next") }, "Effects" to { editTimeline("Shot effect") }, "Stickers" to { editTimeline("Stickers") })
         toolRow("Tracking and picture repair" to { menu("Tracking and picture repair", arrayOf("Track a person","Track a selected object","Stabilise","Relight","Reduce flicker"),::editTimeline) })
@@ -1260,7 +1260,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }),c.style.shotEffect,c.style.effectAmount,c.style.subtitles)))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }),c.style.shotEffect,c.style.effectAmount,c.style.subtitles,c.style.captionPreset)))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -1280,7 +1280,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 it.optDouble(4,0.0).toFloat(),it.optDouble(5,0.0).toFloat(),it.optDouble(6,-.8).toFloat(),
                                 it.optDouble(7,1.0).toFloat(),it.optDouble(8,1.0/3).toFloat(),it.optDouble(9,2.0/3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty(),a.optInt(25),a.optInt(26,70),a.optString(27))))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty(),a.optInt(25),a.optInt(26,70),a.optString(27),a.optString(28,"Standard"))))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -1374,6 +1374,21 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             "Add soundtrack" -> musicPicker.launch(arrayOf("audio/*"))
             in dialogueTools -> if(clip.style.muted || clip.style.photo) toast("Choose a video clip with audible sound")
                 else exportTimeline(i..i,operation)
+            "Caption style" -> {
+                val names=arrayOf("Standard","Editorial","Timecode","Fade in")
+                AlertDialog.Builder(this).setTitle("Caption style").setItems(names){_,n->change(clip.style.copy(captionPreset=names[n]))}.show()
+            }
+            "Find filler words and gaps" -> {
+                val cues=DevelopUgandaCaptionReview.parseSrt(clip.style.subtitles).filter { it.endMs>clip.trimStartMs && it.startMs<clip.trimEndMs }
+                if(cues.isEmpty())return toast("Add reviewed timed captions first")
+                val matches=mutableListOf<Pair<Long,String>>()
+                val filler=Regex("\\b(um+|uh+|erm+|hmm+)\\b",RegexOption.IGNORE_CASE)
+                cues.filter {filler.containsMatchIn(it.text)}.forEach { matches+=it.startMs to "Possible filler · ${it.text}" }
+                cues.zipWithNext().filter{it.second.startMs-it.first.endMs>=500}.forEach{matches+=it.first.endMs to "Caption gap · ${it.second.startMs-it.first.endMs} ms"}
+                if(matches.isEmpty()) return toast("No matching fillers or caption gaps of 0.5 seconds or longer")
+                val sorted=matches.sortedBy{it.first}
+                AlertDialog.Builder(this).setTitle("Tap a match to review the footage").setItems(sorted.map{it.second}.toTypedArray()){_,n->previewAssemblyClip(sorted[n].first)}.show()
+            }
             "Import SRT" -> { captionTarget=i to clip;captionPicker.launch(arrayOf("*/*")) }
             "Edit timed captions" -> reviewSubtitles(i,clip,clip.style.subtitles)
             "Generate captions from speech" -> {

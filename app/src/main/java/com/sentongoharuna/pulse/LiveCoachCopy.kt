@@ -2,6 +2,10 @@ package com.sentongoharuna.pulse
 
 internal object LiveCoachCopy {
     private val entries = listOf(
+        "Multi-camera" to "Select camera A and mark a visible event. Find the same event in the next clip, camera B, then confirm the switch. The exported sequence keeps camera A audio.",
+        "Dialogue cleanup" to "Apply noise reduction, speech enhancement or loudness normalisation to the selected clip. Preview the rendered result or use Undo.",
+        "Titles and captions" to "Import a timed subtitle file or generate a speech draft. Review the words and times, select a caption style, then export the timeline.",
+        "Automatic edits" to "Choose scene cuts, assemble confirmed captioned passages or generate a narration soundtrack from text.",
         "tracking and picture repair" to "Select a timeline clip. Open this section to follow a subject, steady the frame, adjust lighting or smooth flicker. Play the edited clip to check the result.",
         "track a person" to "Select a shot with a visible face. This samples face positions and reframes the shot to follow the person. Check the crop as they move.",
         "track a selected object" to "Tap a distinctive detail on the first frame, such as the corner of a logo. Tap Track. The crop follows matching detail and holds its last position when the match is uncertain.",

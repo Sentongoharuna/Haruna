@@ -65,7 +65,7 @@ internal data class TimelineStyle(
     val curve: List<Pair<Long,Float>> = emptyList(),
     val grade: Grade = Grade(),
     val layers: List<TimelineLayer> = emptyList(),
-    val shotEffect:Int=0, val effectAmount:Int=70, val subtitles:String="",
+    val shotEffect:Int=0, val effectAmount:Int=70, val subtitles:String="",val captionPreset:String="Standard",
 ) {
     fun gainAt(ms: Long) = if (keys.isEmpty()) 1f else motionAt(keys,ms).gain
 
@@ -121,7 +121,7 @@ internal data class TimelineStyle(
             else Presentation.createForWidthAndHeight(width,height,if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT)
         val cues = if (subtitles.isBlank()) emptyList() else DevelopUgandaCaptionReview.parseSrt(subtitles)
         val captionEffect = if (cues.isEmpty()) emptyList() else listOf(OverlayEffect(listOf(
-            DevelopUgandaReviewedCaptionOverlay(cues.map { it.copy(startMs=it.startMs-start,endMs=it.endMs-start) })
+            DevelopUgandaReviewedCaptionOverlay(cues.map { it.copy(startMs=it.startMs-start,endMs=it.endMs-start) },captionPreset)
         )))
         return effects(start) + geometry + (if(shotEffect in 1..3 && effectAmount>0) listOf(ShotEffect(shotEffect,effectAmount)) else emptyList()) + layers.map { CompositeLayer(it,start,exporting) } + captionEffect
     }
