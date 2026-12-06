@@ -2,6 +2,7 @@ package com.sentongoharuna.pulse
 
 internal object LiveCoachCopy {
     private val entries = listOf(
+        "find and follow" to "Tap a coloured region or describe its colour and shape. Check the first outline, then follow it through the clip. Reopen this tool to brighten the selection or soften its background.",
         "Multi-camera" to "Select camera A and mark a visible event. Find the same event in the next clip, camera B, then confirm the switch. The exported sequence keeps camera A audio.",
         "Dialogue cleanup" to "Apply noise reduction, speech enhancement or loudness normalisation to the selected clip. Preview the rendered result or use Undo.",
         "Titles and captions" to "Import a timed subtitle file or generate a speech draft. Review the words and times, select a caption style, then export the timeline.",

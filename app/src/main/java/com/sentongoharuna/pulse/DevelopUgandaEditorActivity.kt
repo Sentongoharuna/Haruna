@@ -896,6 +896,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         fun menu(title: String, labels: Array<String>, run: (String) -> Unit) {
             AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
         }
+        toolRow("Find and Follow" to { editTimeline("Find and Follow") })
         toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Duplicate", "Mute / unmute"), ::editTimeline) },
             "Picture & text" to { menu("Picture and text", arrayOf("Filters and colour grading", "Keyframes and animation", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
             "Music" to { menu("Soundtrack", arrayOf("Choose audio file", "Remove soundtrack")) {
@@ -1260,7 +1261,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }),c.style.shotEffect,c.style.effectAmount,c.style.subtitles,c.style.captionPreset)))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }),c.style.shotEffect,c.style.effectAmount,c.style.subtitles,c.style.captionPreset,c.style.followFile,c.style.followMode)))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -1280,7 +1281,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 it.optDouble(4,0.0).toFloat(),it.optDouble(5,0.0).toFloat(),it.optDouble(6,-.8).toFloat(),
                                 it.optDouble(7,1.0).toFloat(),it.optDouble(8,1.0/3).toFloat(),it.optDouble(9,2.0/3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty(),a.optInt(25),a.optInt(26,70),a.optString(27),a.optString(28,"Standard")))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty(),a.optInt(25),a.optInt(26,70),a.optString(27),a.optString(28,"Standard"),a.optString(29),a.optInt(30,1)))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -1420,6 +1421,19 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }
             "Manage overlays" -> if(clip.style.layers.isEmpty()) toast("Add a photo or video overlay first") else overlayControls(i,clip).open()
             "Track a person" -> analyzeFraming(clip,i,personOnly=true)
+            "Find and Follow" -> {
+                if(clip.style.cutaway.isNotEmpty())return toast("Make a compound clip before tracking a cutaway")
+                if(clip.style.photo)return toast("Choose a video clip")
+                val existing=File(clip.style.followFile).isFile
+                val names=if(existing)arrayOf("Outline","Brighten subject","Soften background","Pick a new subject","Remove mask") else arrayOf("Tap or describe a subject")
+                AlertDialog.Builder(this).setTitle(operation).setItems(names){_,n->
+                    when {
+                        !existing || n==3 -> selectTrackingPoint(clip,i,find=true)
+                        n==4 -> change(clip.style.copy(followFile=""))
+                        else -> change(clip.style.copy(followMode=n+1))
+                    }
+                }.show()
+            }
             "Track a selected object" -> selectTrackingPoint(clip,i)
             "Stabilise","Relight","Reduce flicker" -> {
                 if(clip.style.photo && operation!="Relight")return toast("Choose a video clip")
@@ -1819,7 +1833,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
     }
 
-    private fun selectTrackingPoint(clip:AssemblySelection,index:Int,session:Int?=null) {
+    @Volatile private var followSerial=0
+
+    private fun selectTrackingPoint(clip:AssemblySelection,index:Int,session:Int?=null,find:Boolean=false) {
         fun guiding() = session != null && session == coachSession
         if(clip.style.photo && clip.style.cutaway.isEmpty())return toast("Choose a moving clip")
         val uri=clip.style.cutaway.takeIf { it.isNotEmpty() }?.let(Uri::parse) ?: clip.uri
@@ -1841,6 +1857,22 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         val tip = label("Step 1 of 3 · Tap a distinctive detail on the object.", 14f, Color.WHITE, true)
         var selected:Pair<Float,Float>?=null
+        val pixels=if(find)FollowMask.pixels(image) else IntArray(0)
+        var subject:FollowMask.Region?=null
+        var overlay:android.graphics.Bitmap?=null
+        fun select(region:FollowMask.Region?) {
+            subject=region
+            overlay?.recycle();overlay=null
+            if(region!=null){
+                val n=FollowMask.N
+                val colors=IntArray(n*n){i->
+                    if(!FollowMask.inside(region.bits,i))0 else if(i%n==0 || i%n==n-1 || i<n || i>=n*(n-1) ||
+                        listOf(i-1,i+1,i-n,i+n).any{!FollowMask.inside(region.bits,it)}) 0xff49ffbd.toInt() else 0x3349ffbd
+                }
+                overlay=android.graphics.Bitmap.createBitmap(colors,n,n,android.graphics.Bitmap.Config.ARGB_8888)
+            }
+            tip.text=if(region==null)"No clear match. Tap another detail." else "Check the outline. Tap Follow or pick another point."
+        }
         val view=object:View(this){
             init { tag="du.tracking.point"; contentDescription="Select an object detail on the first frame" }
             val area=android.graphics.RectF()
@@ -1850,24 +1882,95 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 val w=image.width*k;val h=image.height*k
                 area.set((width-w)/2,(height-h)/2,(width+w)/2,(height+h)/2)
                 paint.style=android.graphics.Paint.Style.FILL;c.drawBitmap(image,null,area,paint)
-                selected?.let { (x,y)->paint.color=Color.WHITE;paint.strokeWidth=dp(2).toFloat();paint.style=android.graphics.Paint.Style.STROKE
+                overlay?.let { c.drawBitmap(it,null,area,paint) }
+                if(!find)selected?.let { (x,y)->paint.color=Color.WHITE;paint.strokeWidth=dp(2).toFloat();paint.style=android.graphics.Paint.Style.STROKE
                     c.drawCircle(area.left+x*w,area.top+y*h,dp(12).toFloat(),paint) }
             }
             override fun onTouchEvent(e:android.view.MotionEvent):Boolean{
                 if(area.contains(e.x,e.y) && e.actionMasked==android.view.MotionEvent.ACTION_UP){
-                    selected=(e.x-area.left)/area.width() to (e.y-area.top)/area.height();invalidate();tip.text="Step 2 of 3 · Point selected. Tap Track.";performClick()
+                    selected=(e.x-area.left)/area.width() to (e.y-area.top)/area.height();if(find){
+                        val (x,y)=selected!!;val n=FollowMask.N
+                        select(FollowMask.region(pixels,(y*(n-1)).roundToInt()*n+(x*(n-1)).roundToInt()))
+                    }else tip.text="Step 2 of 3 · Point selected. Tap Track."
+                    invalidate();performClick()
                 };return true
             }
             override fun performClick():Boolean {super.performClick();return true}
         }
-        val holder=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; if(guiding())addView(tip); addView(view,LinearLayout.LayoutParams(-1,dp(240))) }
-        val dialog=AlertDialog.Builder(this).setTitle("Tap a distinct detail on the subject").setView(holder).setNegativeButton("Cancel",null).setPositiveButton("Track",null).create()
+        val holder=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; if(guiding() || find)addView(tip); addView(view,LinearLayout.LayoutParams(-1,dp(240))) }
+        if(find){
+            tip.text="Tap the subject, or find it by colour and shape."
+            val prompt=android.widget.EditText(this).apply{isSingleLine=true;hint="e.g. white pipe on the paving"}
+            holder.addView(prompt)
+            holder.addView(action("Find match",Color.WHITE){
+                val words=prompt.text.toString().trim()
+                val local=FollowMask.describe(pixels,words)
+                if(local!=null){select(local);view.invalidate()}
+                else if(words.isNotBlank()){
+                    val copy=image.copy(android.graphics.Bitmap.Config.ARGB_8888,false)
+                    tip.text="Searching the first frame…"
+                    Thread {
+                        val match=try {runCatching {FollowMask.named(copy,pixels,words)}.getOrNull()} finally {copy.recycle()}
+                        runOnUiThread {if(view.isAttachedToWindow && prompt.text.toString().trim()==words){select(match);view.invalidate()}}
+                    }.start()
+                }
+            })
+        }
+        val dialog=AlertDialog.Builder(this).setTitle(if(find)"Find and Follow" else "Tap a distinct detail on the subject").setView(holder).setNegativeButton("Cancel",null).setPositiveButton(if(find)"Follow" else "Track",null).create()
         var started = false
         dialog.setOnDismissListener{
-            image.recycle()
+            image.recycle();overlay?.recycle()
             if (!started && guiding()) coachStep("Guide paused · No tracking changes made.", "Resume" to { startTrackingGuide() })
         }
         dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+            if(find){
+                val first=subject
+                if(first==null)toast("Select an outline first") else {
+                    started=true;dialog.dismiss()
+                    val serial=++followSerial
+                    statusView.text="Following subject…"
+                    Thread{
+                        val dest=File.createTempFile("follow-",".mask",filesDir)
+                        var misses=0;var hits=0
+                        val result=runCatching{
+                            java.io.DataOutputStream(dest.outputStream().buffered()).use { output ->
+                                output.writeLong(clip.trimStartMs);output.writeLong(clip.trimEndMs)
+                                withEditorRetriever { reader ->
+                                    reader.setDataSource(this,uri)
+                                    var last=first!!
+                                    var at=clip.trimStartMs
+                                    val empty=ByteArray(FollowMask.BYTES)
+                                    while(at<clip.trimEndMs){
+                                        check(serial==followSerial && !isDestroyed && !isFinishing)
+                                        val found=if(at==clip.trimStartMs)first else frame(reader,at,384)?.let{b->
+                                            try {FollowMask.next(FollowMask.pixels(b),last,first)} finally {b.recycle()}
+                                        }
+                                        if(found==null)misses++ else {last=found;hits++}
+                                        output.write(found?.bits ?: empty)
+                                        if((hits+misses)%8==1){
+                                            val state=if(found==null)"Searching" else "Following"
+                                            val percent=100*(at-clip.trimStartMs)/(clip.trimEndMs-clip.trimStartMs)
+                                            runOnUiThread{if(serial==followSerial && !isDestroyed)statusView.text="$state · $percent%"}
+                                        }
+                                        at+=FollowMask.STEP
+                                    }
+                                }
+                            }
+                        }
+                        runOnUiThread {
+                            if(result.isFailure || isDestroyed || isFinishing || serial!=followSerial || assemblyClips.getOrNull(index)!=clip){
+                                dest.delete()
+                                if(!isDestroyed && serial==followSerial)toast("Tracking stopped · select the clip again")
+                            }else{
+                                checkpoint();assemblyClips[index]=clip.copy(style=clip.style.copy(followFile=dest.path,followMode=1))
+                                refreshAssemblyView();if(assemblySelectedIndex==index)previewAssemblyClip()
+                                toast("Mask saved · $hits matched, $misses searching. Open Find and Follow for effects.")
+                            }
+                        }
+                    }.start()
+                }
+                return@setOnClickListener
+            }
             val seed=selected
             if(seed==null)toast("Tap the detail to follow") else {
                 started = true

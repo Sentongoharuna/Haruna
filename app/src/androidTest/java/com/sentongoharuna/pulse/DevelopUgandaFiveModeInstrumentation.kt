@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "findFollowOutlinesPipeAndHandlesLoss" to ::findFollowOutlinesPipeAndHandlesLoss,
             "postProductionRendersSoundAndPicture" to ::postProductionRendersSoundAndPicture,
             "trackingAndRepairFollowFootage" to ::trackingAndRepairFollowFootage,
             "graphicsAndTransitionsReachExport" to ::graphicsAndTransitionsReachExport,
@@ -1335,6 +1336,50 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun findFollowOutlinesPipeAndHandlesLoss() {
+        val dir=java.io.File(app.cacheDir,"follow-test").apply{mkdirs()}
+        try {
+            val photo=java.io.File(dir,"pipe.jpg")
+            context.assets.open("pipe-paving.jpg").use {input->photo.outputStream().use{input.copyTo(it)}}
+            val bitmap=android.graphics.BitmapFactory.decodeFile(photo.path)
+            val p=try{FollowMask.pixels(bitmap)}finally{bitmap.recycle()}
+            val first=requireNotNull(FollowMask.describe(p,"the white pipe on the paving"))
+            require(first.elongation>5 && first.count>150)
+            val n=FollowMask.N
+            val shifted=IntArray(p.size){i->if(i%n>=4)p[i-4] else p[i]}
+            val moved=requireNotNull(FollowMask.next(shifted,first,first))
+            require(moved.x in first.x+1..first.x+6)
+            require(FollowMask.next(IntArray(p.size){android.graphics.Color.BLACK},moved,first)==null)
+            require(FollowMask.next(shifted,moved,first)!=null)
+            val mask=java.io.File(dir,"pipe.mask")
+            java.io.DataOutputStream(mask.outputStream()).use{out->out.writeLong(0);out.writeLong(600);repeat(5){out.write(first.bits)}}
+            val parts=(0..3).map{mode->TimelinePart(android.net.Uri.fromFile(photo),0,600,TimelineStyle(photo=true,
+                followFile=if(mode==0)"" else mask.path,followMode=mode))}
+            val out=java.io.File(dir,"checks.mp4")
+            val done=java.util.concurrent.CompletableFuture<Unit>()
+            runOnMainSync {
+                androidx.media3.transformer.Transformer.Builder(app).addListener(object:androidx.media3.transformer.Transformer.Listener{
+                    override fun onCompleted(c:androidx.media3.transformer.Composition,r:androidx.media3.transformer.ExportResult){done.complete(Unit)}
+                    override fun onError(c:androidx.media3.transformer.Composition,r:androidx.media3.transformer.ExportResult,e:androidx.media3.transformer.ExportException){done.completeExceptionally(e)}
+                }).build().start(timelineComposition(parts,192,192,null),out.path)
+            }
+            done.get(75,TimeUnit.SECONDS)
+            val reader=android.media.MediaMetadataRetriever()
+            try{
+                reader.setDataSource(out.path)
+                fun pixels(ms:Long):IntArray {val b=requireNotNull(reader.getFrameAtTime(ms*1000,android.media.MediaMetadataRetriever.OPTION_CLOSEST));return try{FollowMask.pixels(b)}finally{b.recycle()}}
+                val base=pixels(200);val outline=pixels(800);val bright=pixels(1400);val blur=pixels(2000)
+                val inside=p.indices.filter{FollowMask.inside(first.bits,it)}
+                val outside=p.indices.filter{!FollowMask.inside(first.bits,it)}
+                fun green(c:Int)=android.graphics.Color.green(c)
+                require(inside.map{green(bright[it])-green(base[it])}.average()>5){"Subject brightness did not increase"}
+                require(outside.map{kotlin.math.abs(green(blur[it])-green(base[it]))}.average()>1){"Background did not change"}
+                require(outline.indices.count{green(outline[it])-android.graphics.Color.red(outline[it])>48}>30){"Outline missing"}
+            }finally{reader.release()}
+        }finally{dir.deleteRecursively()}
+    }
+
     private fun postProductionRendersSoundAndPicture() {
         val dir=java.io.File(app.cacheDir,"post-effects").apply{mkdirs()}
         try {

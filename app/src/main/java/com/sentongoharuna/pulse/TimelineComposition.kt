@@ -65,7 +65,7 @@ internal data class TimelineStyle(
     val curve: List<Pair<Long,Float>> = emptyList(),
     val grade: Grade = Grade(),
     val layers: List<TimelineLayer> = emptyList(),
-    val shotEffect:Int=0, val effectAmount:Int=70, val subtitles:String="",val captionPreset:String="Standard",
+    val shotEffect:Int=0, val effectAmount:Int=70, val subtitles:String="",val captionPreset:String="Standard",val followFile:String="",val followMode:Int=1,
 ) {
     fun gainAt(ms: Long) = if (keys.isEmpty()) 1f else motionAt(keys,ms).gain
 
@@ -123,7 +123,8 @@ internal data class TimelineStyle(
         val captionEffect = if (cues.isEmpty()) emptyList() else listOf(OverlayEffect(listOf(
             DevelopUgandaReviewedCaptionOverlay(cues.map { it.copy(startMs=it.startMs-start,endMs=it.endMs-start) },captionPreset)
         )))
-        return effects(start) + geometry + (if(shotEffect in 1..3 && effectAmount>0) listOf(ShotEffect(shotEffect,effectAmount)) else emptyList()) + layers.map { CompositeLayer(it,start,exporting) } + captionEffect
+        val tracked = if (followFile.isNotEmpty() && java.io.File(followFile).isFile) listOf(FollowEffect(followFile,followMode,start,exporting)) else emptyList()
+        return tracked + effects(start) + geometry + (if(shotEffect in 1..3 && effectAmount>0) listOf(ShotEffect(shotEffect,effectAmount)) else emptyList()) + layers.map { CompositeLayer(it,start,exporting) } + captionEffect
     }
     fun effects(startMs: Long = 0): List<Effect> = buildList {
         if (rotation != 0 || mirror) add(ScaleAndRotateTransformation.Builder()
