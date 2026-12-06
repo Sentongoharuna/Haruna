@@ -789,15 +789,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     private fun mainShutterSavesThreeSeparatePhotos() {
-        val images=android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        fun imageIds(): Set<Long> {
-            val ids=mutableSetOf<Long>()
-            app.contentResolver.query(images,arrayOf("_id"),"_display_name LIKE ?",arrayOf("%_DEVELOP_UGANDA_DU-%"),null)?.use {
-                while(it.moveToNext()) ids.add(it.getLong(0))
-            }
-            return ids
-        }
-        val initial=imageIds()
         val a=startActivitySync(Intent(app,DevelopUgandaAllProCameraActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaAllProCameraActivity
         try {
@@ -813,17 +804,21 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val deadline=SystemClock.uptimeMillis()+20_000
             var ready=false
             while (!ready && SystemClock.uptimeMillis()<deadline) {
-                runOnMainSync { ready=findViews(root,PreviewView::class.java).any { it.previewStreamState.value==PreviewView.StreamState.STREAMING } }
+                runOnMainSync { ready=a.mainPhotoReady() }
                 if(!ready) SystemClock.sleep(150)
             }
-            require(ready) { "Photo preview did not stream" }
+            var diagnostic=""
+            runOnMainSync { diagnostic=a.mainPhotoStatus() }
+            require(ready) { "Still capture did not become ready: $diagnostic" }
             runOnMainSync { require(shutter.performClick()) }
             val limit=SystemClock.uptimeMillis()+25_000
-            var photos=imageIds()-initial
-            while(photos.size<3 && SystemClock.uptimeMillis()<limit) { SystemClock.sleep(200); photos=imageIds()-initial }
-            require(photos.size==3) { "One press saved ${photos.size} JPEG files" }
-            for (id in photos) {
-                val uri=android.content.ContentUris.withAppendedId(images,id)
+            var photos=emptyList<android.net.Uri>()
+            while(photos.size<3 && SystemClock.uptimeMillis()<limit) {
+                SystemClock.sleep(200)
+                runOnMainSync { photos=a.lastMainPhotos(); diagnostic=a.mainPhotoStatus() }
+            }
+            require(photos.distinct().size==3) { "One press saved ${photos.size} JPEG files: $diagnostic" }
+            for (uri in photos) {
                 app.contentResolver.openInputStream(uri)!!.use {
                     val o=android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds=true }
                     android.graphics.BitmapFactory.decodeStream(it,null,o)

@@ -2001,6 +2001,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         "RAW / DNG" to ImageCapture.OUTPUT_FORMAT_RAW,
         "RAW + JPEG" to ImageCapture.OUTPUT_FORMAT_RAW_JPEG,
     )
+    private var proBindAt = 0L
+    private val proSavedPhotos = mutableListOf<Uri>()
+    private var proPhotoStatus = "Ready"
+
+    internal fun mainPhotoReady() = mainControlsEnabled() && cameraActivityResumed && !cameraBindInProgress &&
+        !cameraBindRequested && captureModes[captureModeIndex]=="PHOTO" && imageCapture!=null &&
+        ::previewView.isInitialized && previewView.previewStreamState.value==PreviewView.StreamState.STREAMING &&
+        freshIrisFrame()?.let { it.received >= proBindAt }==true
+    internal fun lastMainPhotos(): List<Uri> = proSavedPhotos.toList()
+    internal fun mainPhotoStatus() = "$proPhotoStatus · ${captureModes[captureModeIndex]} · bound ${imageCapture!=null} · ready ${mainPhotoReady()}"
+
     private var proPhotoTicket = 0L
     private var proPhotosPending = false
     private var proZebra = 93
@@ -2320,6 +2331,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if(captureModes[captureModeIndex]!="PHOTO") cycleCaptureMode() else bindCamera()
             } }
             action("Open Photo Pro") { beforeTake { startActivity(Intent(this,DevelopUgandaPhotoProCameraActivity::class.java)) } }
+            if (proSavedPhotos.isNotEmpty() || proPhotosPending) note("Last photo sequence · $proPhotoStatus",proPhotoStatus)
             dial("Photo timer","Delay the first exposure after tapping the shutter.",listOf("0","2","5","10").map { "$it s" },"$proTimer s") { beforeTake { proTimer=it.substringBefore(' ').toInt() } }
             dial("Photo burst","Save each JPEG before taking the next frame.",listOf("1","3","5","10"),proBurst.toString()) { beforeTake { proBurst=it.toInt() } }
             dial("Interval between photos","Wait after each saved photo in a burst.",listOf(0,1,2,5,10).map { "$it s" },"${proIntervalMs/1000} s") { beforeTake { proIntervalMs=it.substringBefore(' ').toInt()*1000 } }
@@ -12311,6 +12323,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // Never tear down an active CameraX recording because a UI preference,
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
+        proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
         subjectZoomBaseline = null
@@ -12533,7 +12546,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // The recorded-frame effect becomes active only when REC starts and can destabilize
         // the encoder/surface pipeline on some devices. Photo overlay remains available.
         var session =
-            if (photoMode && mainControlsEnabled() && proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG) {
+            if (photoMode && mainControlsEnabled() && (proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG || v271OutputMaster()==DevelopUgandaV271LiveCoach.MODE_CLEAN)) {
                 SessionConfig.Builder(preview,imageCapture!!).build()
             } else if (photoMode) {
                 overlayEffect = OverlayEffect(
@@ -15643,6 +15656,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun toggleRecording() {
+        if (mainControlsEnabled() && captureModes[captureModeIndex]=="PHOTO") {
+            if (mainPhotoReady() || (cameraActivityResumed && cameraPreviewStreaming && imageCapture!=null)) takePhoto()
+            else { proPhotoStatus="Waiting for still capture"; toast(proPhotoStatus) }
+            return
+        }
         if (recording == null && (!cameraActivityResumed || !cameraPreviewStreaming)) {
             toast("Wait for the camera preview before capturing")
             return
@@ -16165,6 +16183,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if ((proSeries=="Exposure bracket" && evSteps.size<2) || (proSeries=="Focus shift" && focusSteps.size<2)) {
             toast("Choose different endpoints or return to Standard photos"); return
         }
+        proSavedPhotos.clear(); proPhotoStatus="Starting photo sequence"
         val count = if (evSteps.isNotEmpty()) evSteps.size else if (focusSteps.isNotEmpty()) focusSteps.size else proBurst
         proPhotosPending = true
         val oldFocus=s.focus
@@ -16184,7 +16203,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         fun active() = ticket==proPhotoTicket && !isFinishing && cameraActivityResumed && imageCapture===owner
         fun next(index: Int) {
-            if (!active()) { finish(); return }
+            if (!active()) { proPhotoStatus="Photo session changed"; finish(); return }
             val targetEv=evSteps.getOrNull(index-1)
             val targetFocus=focusSteps.getOrNull(index-1)
             val start=SystemClock.elapsedRealtime()
@@ -16194,7 +16213,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 v244ApplyCamera2Controls()
             }
             fun captureWhenReady() {
-                if (!active()) { finish(); return }
+                if (!active()) { proPhotoStatus="Photo session changed"; finish(); return }
                 val frame=freshIrisFrame()
                 val focus=interviewLensDistance
                 val received=frame!=null && frame.received>start
@@ -16205,6 +16224,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     else { toast("Camera did not confirm the next step. Saved photos are in Gallery."); finish() }
                     return
                 }
+                proPhotoStatus="Capturing $index of $count"
                 takeSinglePhoto { saved ->
                     if (ticket!=proPhotoTicket) return@takeSinglePhoto
                     if (!saved || index==count) finish()
@@ -16254,6 +16274,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result:
                     ImageCapture.OutputFileResults
                 ) {
+                    if (mainControlsEnabled()) result.savedUri?.let { uri ->
+                        proSavedPhotos.add(uri); proPhotoStatus="Saved ${proSavedPhotos.size} photo files"
+                    }
                     if (failed || --outstanding>0) return
                     complete(true)
                     statusView.text = "PHOTO SAVED"
@@ -16279,6 +16302,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ) {
                     if (failed) return
                     failed=true
+                    proPhotoStatus="Photo error ${exception.imageCaptureError}: ${exception.message}"
+                    android.util.Log.e("DU_MAIN_PHOTO",proPhotoStatus,exception)
                     complete(false)
                     statusView.text = "PHOTO ERROR"
                     statusView.setTextColor(
@@ -16296,6 +16321,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         } catch (failure: RuntimeException) {
             failed=true
             complete(false)
+            proPhotoStatus="Photo error: ${failure.message}"
+            android.util.Log.e("DU_MAIN_PHOTO",proPhotoStatus,failure)
             toast("Photo format unavailable on this capture session")
         }
     }
