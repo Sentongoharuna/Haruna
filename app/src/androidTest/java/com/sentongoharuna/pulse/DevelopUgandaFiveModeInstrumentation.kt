@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "graphicsAndTransitionsReachExport" to ::graphicsAndTransitionsReachExport,
             "compositingExportsLayersAndMasks" to ::compositingExportsLayersAndMasks,
             "colourGradingChangesExportedPixels" to ::colourGradingChangesExportedPixels,
             "keyframesAnimatePictureTitleAndGain" to ::keyframesAnimatePictureTitleAndGain,
@@ -1329,6 +1330,57 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 require(after > before + 20) { "Timed BRAND graph trace missing: $before -> $after" }
             } finally { reader.release() }
         } finally { input.delete() }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun graphicsAndTransitionsReachExport() {
+        val dir=java.io.File(app.cacheDir,"graphics-test").apply{mkdirs()}
+        try{
+            val input=java.io.File(dir,"source.mp4")
+            context.assets.open("transition-test.mp4").use { stream-> input.outputStream().use{stream.copyTo(it)} }
+            val out=java.io.File(dir,"dissolve.mp4")
+            TimelineTimeRender().transition(input,out,1000,2000,500,"fade",true)
+            val reader=android.media.MediaMetadataRetriever()
+            try{
+                reader.setDataSource(out.path)
+                require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")
+                require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() in 1440..1580)
+                val middle=requireNotNull(reader.getFrameAtTime(750000,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                val pixel=middle.getPixel(80,48);middle.recycle()
+                require(android.graphics.Color.red(pixel)>65 && android.graphics.Color.blue(pixel)>65){"Missing dissolve overlap"}
+            }finally{reader.release()}
+            val pattern=android.graphics.Bitmap.createBitmap(240,160,android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas=android.graphics.Canvas(pattern)
+            for(x in 0 until 240 step 4) canvas.drawRect(x.toFloat(),0f,x+4f,160f,android.graphics.Paint().apply{color=if(x%8==0)android.graphics.Color.WHITE else android.graphics.Color.BLACK})
+            val file=java.io.File(dir,"pattern.png")
+            file.outputStream().use{pattern.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};pattern.recycle()
+            val sticker=GraphicSticker.draw("red star with text \"Guest\"")
+            val sf=java.io.File(dir,"sticker.png");sf.outputStream().use{sticker.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};sticker.recycle()
+            val styles=(0..3).map{TimelineStyle(photo=true,shotEffect=it,effectAmount=100)}+
+                TimelineStyle(photo=true,layers=listOf(TimelineLayer(android.net.Uri.fromFile(sf).toString(),"Guest",true,0,500,scale=80,x=50,y=50)))
+            val parts=styles.map{TimelinePart(android.net.Uri.fromFile(file),0,500,it)}
+            val effects=java.io.File(dir,"effects.mp4")
+            val done=java.util.concurrent.CompletableFuture<Unit>()
+            runOnMainSync{
+                androidx.media3.transformer.Transformer.Builder(app).addListener(object:androidx.media3.transformer.Transformer.Listener{
+                    override fun onCompleted(c:androidx.media3.transformer.Composition,r:androidx.media3.transformer.ExportResult){done.complete(Unit)}
+                    override fun onError(c:androidx.media3.transformer.Composition,r:androidx.media3.transformer.ExportResult,e:androidx.media3.transformer.ExportException){done.completeExceptionally(e)}
+                }).build().start(timelineComposition(parts,240,160,null),effects.path)
+            }
+            done.get(75,TimeUnit.SECONDS)
+            val frames=android.media.MediaMetadataRetriever()
+            try{
+                frames.setDataSource(effects.path)
+                fun frame(t:Long)=requireNotNull(frames.getFrameAtTime(t,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                val original=frame(200000);val blur=frame(700000);val glitch=frame(1200000);val tilt=frame(1700000);val graphic=frame(2200000)
+                fun edge(b:android.graphics.Bitmap)=(16..220).sumOf{ kotlin.math.abs(android.graphics.Color.green(b.getPixel(it+1,80))-android.graphics.Color.green(b.getPixel(it,80))) }
+                require(edge(blur)<edge(original)*.8){"Blur left edge contrast unchanged"}
+                require((15..220).any{val c=glitch.getPixel(it,60);kotlin.math.abs(android.graphics.Color.red(c)-android.graphics.Color.green(c))>35}){"RGB glitch absent"}
+                require((20..220).count{ kotlin.math.abs(android.graphics.Color.green(tilt.getPixel(it,82))-android.graphics.Color.green(original.getPixel(it,82)))>60 }>30){"Perspective tilt absent"}
+                require((50..180).any{ val c=graphic.getPixel(it,65);android.graphics.Color.red(c)>android.graphics.Color.blue(c)+70 }){"Sticker missing"}
+                listOf(original,blur,glitch,tilt,graphic).forEach{it.recycle()}
+            }finally{frames.release()}
+        }finally{dir.deleteRecursively()}
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

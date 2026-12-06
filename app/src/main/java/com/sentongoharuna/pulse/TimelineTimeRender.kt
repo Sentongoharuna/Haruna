@@ -32,6 +32,19 @@ internal class TimelineTimeRender {
         } finally { activeId = -1 }
     }
 
+    fun transition(source:File,output:File,splitMs:Long,lengthMs:Long,durationMs:Long,kind:String,hasAudio:Boolean) {
+        require(kind in shotTransitions.values && durationMs in 1..minOf(splitMs,lengthMs-splitMs))
+        fun sec(ms:Long)=String.format(Locale.US,"%.3f",ms/1000.0)
+        val duration=sec(durationMs)
+        val graph="[0:v]fps=30,settb=1/90000,setpts=PTS-STARTPTS[a];[1:v]fps=30,settb=1/90000,setpts=PTS-STARTPTS[b];"+
+            "[a][b]xfade=transition=$kind:duration=$duration:offset=${sec(splitMs-durationMs)},format=yuv420p[v]"+
+            if(hasAudio) ";[0:a][1:a]acrossfade=d=$duration[aout]" else ""
+        val args=mutableListOf("-t",sec(splitMs),"-i",source.path,"-ss",sec(splitMs),"-i",source.path,
+            "-filter_complex_threads","1","-filter_complex",graph,"-map","[v]")
+        if(hasAudio)args.addAll(listOf("-map","[aout]","-c:a","aac","-b:a","160k"))
+        run(args+listOf("-c:v","mpeg4","-q:v","3","-threads","2",output.path))
+    }
+
     fun render(source: File, output: File, lengthMs: Long, reverse: Boolean, rate: Float, progress: (Int) -> Unit) {
         require(lengthMs > 0 && rate in .25f..1f)
         val work = createWorkDir(output.parentFile!!)

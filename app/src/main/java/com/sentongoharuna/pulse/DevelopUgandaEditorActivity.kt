@@ -843,6 +843,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         toolRow("Layers" to { menu("Layers and compositing", arrayOf("Add photo or video overlay","Manage overlays","Add video cutaway", "Remove cutaway", "Group with next", "Ungroup", "Make compound clip", "Expand compound clip"), ::editTimeline) },
             "Canvas" to { showTimelineCanvas() },
             "Speed and time" to { menu("Speed and time", arrayOf("Speed", "Reverse clip", "Freeze frame", "Speed ramp", "Optical flow slow motion"), ::editTimeline) })
+        toolRow("Transitions" to { editTimeline("Transition to next") }, "Effects" to { editTimeline("Shot effect") }, "Stickers" to { editTimeline("Stickers") })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
         val timelineViews = listOf(assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
         val importViews = listOf(pickerRow, secondPickerRow, editRow)
@@ -1035,7 +1036,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }))))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }),c.style.shotEffect,c.style.effectAmount)))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -1055,7 +1056,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 it.optDouble(4,0.0).toFloat(),it.optDouble(5,0.0).toFloat(),it.optDouble(6,-.8).toFloat(),
                                 it.optDouble(7,1.0).toFloat(),it.optDouble(8,1.0/3).toFloat(),it.optDouble(9,2.0/3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty()))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty(),a.optInt(25),a.optInt(26,70)))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -1075,6 +1076,52 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 overlayPicker.launch(arrayOf("image/*","video/*"))
             }
             "Manage overlays" -> if(clip.style.layers.isEmpty()) toast("Add a photo or video overlay first") else overlayControls(i,clip).open()
+            "Transition to next" -> {
+                val next=assemblyClips.getOrNull(i+1) ?: return toast("Select a clip with another shot after it")
+                val available=minOf(clip.style.editedDuration(clip.trimStartMs,clip.trimEndMs),next.style.editedDuration(next.trimStartMs,next.trimEndMs)).toLong()
+                val timings=listOf(250L,500L,1000L,1500L).filter {it<available-34}
+                if(timings.isEmpty())return toast("Both shots need more than a quarter second")
+                val names=shotTransitions.keys.toList()
+                AlertDialog.Builder(this).setTitle("Transition into next shot").setItems(names.toTypedArray()){_,n->
+                    AlertDialog.Builder(this).setTitle(names[n]).setItems(timings.map{"${it/1000.0} seconds"}.toTypedArray()){_,j->
+                        exportTimeline(i..i+1,names[n],transitionMs=timings[j])
+                    }.show()
+                }.show()
+            }
+            "Shot effect" -> AlertDialog.Builder(this).setTitle("Visual effect").setItems(shotEffects.toTypedArray()){_,n->
+                if(n==0)change(clip.style.copy(shotEffect=0)) else {
+                    val amount=SeekBar(this).apply{max=100;progress=clip.style.effectAmount}
+                    AlertDialog.Builder(this).setTitle("${shotEffects[n]} strength").setView(amount).setNegativeButton("Cancel",null)
+                        .setPositiveButton("Apply"){_,_->change(clip.style.copy(shotEffect=n,effectAmount=amount.progress))}.show()
+                }
+            }.show()
+            "Stickers" -> {
+                fun addSticker(description:String) {
+                    if(description.isBlank())return toast("Enter a sticker description")
+                    val bitmap=GraphicSticker.draw(description)
+                    val preview=android.widget.ImageView(this).apply {setImageBitmap(bitmap);adjustViewBounds=true;maxHeight=dp(220)}
+                    AlertDialog.Builder(this).setTitle("Sticker preview").setView(preview).setNegativeButton("Cancel",null)
+                        .setPositiveButton("Add to clip"){_,_->
+                            val f=File.createTempFile("sticker-",".png",filesDir)
+                            val saved=runCatching { f.outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)) } }
+                            if(saved.isFailure){f.delete();toast("Could not save sticker")} else {
+                                val layer=TimelineLayer(Uri.fromFile(f).toString(),description,true,clip.trimStartMs,clip.trimEndMs-clip.trimStartMs,scale=28)
+                                val edited=clip.copy(style=clip.style.copy(layers=clip.style.layers+layer))
+                                change(edited.style)
+                                overlayControls(i,edited).edit(edited.style.layers.lastIndex)
+                            }
+                        }.setOnDismissListener{bitmap.recycle()}.show()
+                }
+                AlertDialog.Builder(this).setTitle("Stickers").setItems(arrayOf("Choose a sticker","Create from description","Import sticker image")){_,n->
+                    when(n){
+                        0->AlertDialog.Builder(this).setTitle("Choose a sticker").setItems(GraphicSticker.presets.toTypedArray()){_,j->addSticker(GraphicSticker.presets[j])}.show()
+                        1->{val input=android.widget.EditText(this).apply{hint="Gold crown badge with text \"Guest\"" }
+                            AlertDialog.Builder(this).setTitle("Describe a graphic sticker").setView(input).setNegativeButton("Cancel",null)
+                                .setPositiveButton("Generate"){_,_->addSticker(input.text.toString().trim().take(160))}.show()}
+                        else->{overlayTarget=i to clip;overlayPicker.launch(arrayOf("image/*"))}
+                    }
+                }.show()
+            }
             "Detect scene cuts" -> detectSceneCuts(clip, i)
             "Freeze frame" -> freezeFrame(clip, i)
             "Remove marked middle" -> {
@@ -1522,7 +1569,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private var timeRenderer: TimelineTimeRender? = null
     private var previewSerial = 0
-    private fun exportTimeline(group: IntRange? = null, timeMode: String? = null, rate: Float = 1f) {
+    private fun exportTimeline(group: IntRange? = null, timeMode: String? = null, rate: Float = 1f, transitionMs:Long=0L) {
         if (timeRenderer != null) return toast("A time edit is already rendering")
         if (assemblyClips.isEmpty()) return toast("Add timeline clips first")
         val project = assemblyClips.toList()
@@ -1544,7 +1591,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         resultStateView.setWorking(null,null,timeMode,"Processing frames and audio")
                         Thread {
                             val processed = runCatching {
-                                renderer.render(temp,destination,result.durationMs,timeMode == "Reverse",rate) { percent ->
+                                if(transitionMs>0) {
+                                    val first=clips.first()
+                                    val boundary=first.style.editedDuration(first.trimStartMs,first.trimEndMs).toLong()
+                                    val hasAudio=withEditorRetriever { it.setDataSource(temp.path); it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes" }
+                                    renderer.transition(temp,destination,boundary,result.durationMs,transitionMs,shotTransitions.getValue(timeMode),hasAudio)
+                                } else renderer.render(temp,destination,result.durationMs,timeMode == "Reverse",rate) { percent ->
                                     runOnUiThread { if (!isDestroyed) resultStateView.setWorking(percent.toLong(),100L,timeMode,"Processing frames and audio") }
                                 }
                                 withEditorRetriever { reader ->
@@ -1563,11 +1615,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                     val length = processed.getOrThrow()
                                     checkpoint()
                                     persistTimeline(clips,"compound:$uri")
-                                    assemblyClips[group.first] = AssemblySelection(uri,"$timeMode · ${clips.first().displayName}","UNKNOWN",length,0,length,0)
+                                    assemblyClips.subList(group.first,group.last+1).clear()
+                                    assemblyClips.add(group.first,AssemblySelection(uri,"$timeMode · ${clips.first().displayName}","UNKNOWN",length,0,length,0))
                                     assemblySelectedIndex = group.first
                                     refreshAssemblyView()
                                     previewAssemblyClip()
-                                    resultStateView.setSuccess("Time edit ready","Undo restores the original clip")
+                                    resultStateView.setSuccess(if(transitionMs>0)"Transition ready" else "Time edit ready","Undo restores the source clips")
                                 }
                             }
                         }.start()
