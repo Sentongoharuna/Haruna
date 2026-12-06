@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29067
-        versionName = "290.67-timeline-editor"
+        versionCode = 29068
+        versionName = "290.68-timeline-editor"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

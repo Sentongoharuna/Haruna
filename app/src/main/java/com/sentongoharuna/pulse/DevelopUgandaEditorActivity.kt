@@ -773,7 +773,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
         }
         toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Duplicate", "Speed", "Mute / unmute"), ::editTimeline) },
-            "Picture & text" to { menu("Picture and text", arrayOf("Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
+            "Picture & text" to { menu("Picture and text", arrayOf("Filters", "Motion keyframes", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
             "Music" to { menu("Soundtrack", arrayOf("Choose audio file", "Remove soundtrack")) {
                 if (it == "Choose audio file") musicPicker.launch(arrayOf("audio/*")) else { checkpoint(); music = null; refreshAssemblyView() }
             } })
@@ -903,7 +903,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         previewAssemblyClip()
     }
 
-    private fun previewAssemblyClip() {
+    private fun previewAssemblyClip(atMs: Long? = null) {
         val clip = assemblyClips.getOrNull(assemblySelectedIndex) ?: run {
             toast("Select an assembly clip")
             return
@@ -915,7 +915,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             startSeek.progress = positionToProgress(clip.trimStartMs)
             endSeek.progress = positionToProgress(clip.trimEndMs)
             updateTrimLabels()
-            seekPreview(clip.trimStartMs)
+            seekPreview(atMs?.coerceIn(clip.trimStartMs, clip.trimEndMs) ?: clip.trimStartMs)
         }
     }
 
@@ -948,7 +948,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         assemblyClips.forEach { c ->
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
-                c.style.brightness, c.style.contrast, c.style.muted, c.style.title)))
+                c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }))))
         }
         outputPrefs().edit().putString("timeline_draft", org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -961,7 +962,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             val a = rows.getJSONArray(i)
             AssemblySelection(Uri.parse(a.getString(0)), a.getString(1), a.getString(2), a.getLong(3),
                 a.getLong(4), a.getLong(5), a.getInt(6), TimelineStyle(a.getDouble(7).toFloat(), a.getInt(8),
-                    a.getBoolean(9), a.getDouble(10).toFloat(), a.getDouble(11).toFloat(), a.getBoolean(12), a.getString(13)))
+                    a.getBoolean(9), a.getDouble(10).toFloat(), a.getDouble(11).toFloat(), a.getBoolean(12), a.getString(13),
+                    a.optString(14, "Original"), a.optInt(15, 100), a.optJSONArray(16)?.let { keys ->
+                        (0 until keys.length()).map { keys.getJSONArray(it) }.map {
+                            MotionKey(it.getLong(0), it.getDouble(1).toFloat(), it.getDouble(2).toFloat(), it.getDouble(3).toFloat())
+                        }.sortedBy { it.ms }
+                    }.orEmpty()))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -969,11 +975,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private fun editTimeline(operation: String) {
         val i = assemblySelectedIndex
         val clip = assemblyClips.getOrNull(i) ?: return toast("Add a timeline clip first")
-        fun change(style: TimelineStyle) {
+        fun change(style: TimelineStyle, atMs: Long? = null) {
             checkpoint()
             assemblyClips[i] = clip.copy(style = style)
             refreshAssemblyView()
-            previewAssemblyClip()
+            previewAssemblyClip(atMs)
         }
         when (operation) {
             "Split at playhead", "Apply trim" -> {
@@ -1004,6 +1010,58 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 assemblySelectedIndex = i + 1
                 refreshAssemblyView()
                 previewAssemblyClip()
+            }
+            "Filters" -> {
+                val names = arrayOf("Original", "Warm", "Cool", "Monochrome", "Vivid")
+                AlertDialog.Builder(this).setTitle("Clip filter").setSingleChoiceItems(names, names.indexOf(clip.style.filter)) { dialog, n ->
+                    dialog.dismiss()
+                    if (n == 0) change(clip.style.copy(filter = names[n]))
+                    else {
+                        val strength = SeekBar(this).apply { max = 100; progress = clip.style.strength }
+                        AlertDialog.Builder(this).setTitle("${names[n]} intensity").setView(strength)
+                            .setNegativeButton("Cancel", null).setPositiveButton("Apply") { _, _ ->
+                                change(clip.style.copy(filter = names[n], strength = strength.progress))
+                            }.show()
+                    }
+                }.show()
+            }
+            "Motion keyframes" -> {
+                if (sourceUri != clip.uri || !firstFrameRendered) return toast("Preview the clip first")
+                player?.pause()
+                val ms = (player?.currentPosition ?: return).coerceIn(clip.trimStartMs, clip.trimEndMs)
+                val keys = clip.style.keys
+                val visible = keys.filter { it.ms in clip.trimStartMs..clip.trimEndMs }
+                val entries = listOf("Set keyframe at playhead") + visible.map { "Edit keyframe · ${it.ms / 1000.0} s" }
+                AlertDialog.Builder(this).setTitle("Motion keyframes").setItems(entries.toTypedArray()) { _, n ->
+                    val key = if (n > 0) visible[n - 1] else if (keys.isEmpty()) MotionKey(ms, 1f, 0f, 0f) else motionAt(keys, ms).copy(ms = ms)
+                    val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),0,dp(16),0) }
+                    fun slider(name: String, limit: Int, value: Int, offset: Int): SeekBar {
+                        val caption = TextView(this)
+                        panel.addView(caption)
+                        return SeekBar(this).apply {
+                            max = limit; progress = value
+                            fun update() { caption.text = "$name  ${progress + offset}%" }
+                            update()
+                            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                                override fun onProgressChanged(bar: SeekBar?, position: Int, fromUser: Boolean) = update()
+                                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                                override fun onStopTrackingTouch(bar: SeekBar?) {}
+                            })
+                            panel.addView(this)
+                        }
+                    }
+                    val zoom = slider("Zoom", 200, (key.zoom * 100).roundToInt()-100, 100)
+                    val pan = slider("Horizontal", 200, (key.x * 100).roundToInt()+100, -100)
+                    val tilt = slider("Vertical", 200, (key.y * 100).roundToInt()+100, -100)
+                    val others = keys.filter { it.ms != key.ms }
+                    val editor = AlertDialog.Builder(this).setTitle("Keyframe · ${key.ms / 1000.0} s").setView(panel)
+                        .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                            val point = MotionKey(key.ms, 1f + zoom.progress/100f, (pan.progress-100)/100f, (tilt.progress-100)/100f)
+                            change(clip.style.copy(keys = (others + point).sortedBy { it.ms }), key.ms)
+                        }
+                    if (keys.any { it.ms == key.ms }) editor.setNeutralButton("Delete") { _, _ -> change(clip.style.copy(keys = others), key.ms) }
+                    editor.show()
+                }.show()
             }
             "Speed" -> {
                 val rates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)

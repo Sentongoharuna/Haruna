@@ -1338,7 +1338,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
             val uri = android.net.Uri.fromFile(source)
             val parts = listOf(
-                TimelinePart(uri, 0, 2000, TimelineStyle(speed = 2f, muted = true, title = "First clip")),
+                TimelinePart(uri, 0, 2000, TimelineStyle(speed = 2f, muted = true, title = "First clip", filter = "Monochrome", keys = listOf(MotionKey(0, 1f, 0f, 0f), MotionKey(1900, 1.8f, .1f, 0f)))),
                 TimelinePart(uri, 2000, 4000, TimelineStyle(muted = true, mirror = true)),
             )
             runOnMainSync {

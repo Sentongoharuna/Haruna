@@ -25,6 +25,18 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import kotlin.math.ceil
 
+internal data class MotionKey(val ms: Long, val zoom: Float, val x: Float, val y: Float)
+
+internal fun motionAt(keys: List<MotionKey>, ms: Long): MotionKey {
+    val end = keys.indexOfFirst { it.ms >= ms }
+    if (end < 0) return keys.last()
+    if (end == 0) return keys.first()
+    val a = keys[end - 1]
+    val b = keys[end]
+    val t = (ms - a.ms).toFloat() / (b.ms - a.ms)
+    return MotionKey(ms, a.zoom + t * (b.zoom - a.zoom), a.x + t * (b.x - a.x), a.y + t * (b.y - a.y))
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 internal data class TimelineStyle(
     val speed: Float = 1f,
@@ -34,10 +46,26 @@ internal data class TimelineStyle(
     val contrast: Float = 0f,
     val muted: Boolean = false,
     val title: String = "",
+    val filter: String = "Original",
+    val strength: Int = 100,
+    val keys: List<MotionKey> = emptyList(),
 ) {
-    fun effects(): List<Effect> = buildList {
+    fun effects(startMs: Long = 0): List<Effect> = buildList {
         if (rotation != 0 || mirror) add(ScaleAndRotateTransformation.Builder()
             .setRotationDegrees(rotation.toFloat()).setScale(if (mirror) -1f else 1f, 1f).build())
+        val mix = strength.coerceIn(0, 100) / 100f
+        fun tint(r: Float, g: Float, b: Float) = androidx.media3.effect.RgbAdjustment.Builder()
+            .setRedScale(1f + mix * r).setGreenScale(1f + mix * g).setBlueScale(1f + mix * b).build()
+        when (filter) {
+            "Warm" -> add(tint(.16f, .02f, -.16f))
+            "Cool" -> add(tint(-.14f, .01f, .16f))
+            "Monochrome" -> add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(-100f * mix).build())
+            "Vivid" -> add(androidx.media3.effect.HslAdjustment.Builder().adjustSaturation(38f * mix).build())
+        }
+        if (keys.isNotEmpty()) add(androidx.media3.effect.MatrixTransformation { timeUs ->
+            val key = motionAt(keys, startMs + timeUs / 1000)
+            android.graphics.Matrix().apply { setScale(key.zoom, key.zoom); postTranslate(key.x, key.y) }
+        })
         if (brightness != 0f) add(Brightness(brightness))
         if (contrast != 0f) add(Contrast(contrast))
         if (title.isNotBlank()) {
@@ -66,7 +94,7 @@ internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: 
                 override fun getSpeed(timeUs: Long) = part.style.speed
                 override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
             })
-            .setEffects(Effects(emptyList(), part.style.effects() + Presentation.createForWidthAndHeight(
+            .setEffects(Effects(emptyList(), part.style.effects(part.start) + Presentation.createForWidthAndHeight(
                 width, height, Presentation.LAYOUT_SCALE_TO_FIT))).build()
     }
     val sequences = mutableListOf(if (parts.all { it.style.muted }) EditedMediaItemSequence.withVideoFrom(picture)
