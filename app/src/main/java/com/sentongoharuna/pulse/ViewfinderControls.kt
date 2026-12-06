@@ -123,7 +123,15 @@ internal class ViewfinderControls(
             return
         }
         fun commit(i: Int) {
-            if (camera.irisLensKey() == lastLens) dial.apply.invoke(i)
+            if (camera.irisLensKey() == lastLens) {
+                dial.apply.invoke(i)
+            } else {
+                // A binding may finish between drawing a value and tapping it.
+                // Re-resolve that value against the new lens's advertised options.
+                val current = camera.viewfinderDials(key.group).firstOrNull { it.name == key.name }
+                val index = current?.values?.indexOf(dial.values[i]) ?: -1
+                if (index >= 0) current?.apply?.invoke(index)
+            }
             render()
         }
         val choices = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }

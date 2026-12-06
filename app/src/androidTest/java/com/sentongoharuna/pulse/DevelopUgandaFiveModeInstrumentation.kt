@@ -830,6 +830,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     private fun viewfinderSettingsOpenOnBothCameras() {
+        fun onUi(action: () -> Unit) {
+            var failure: Throwable? = null
+            runOnMainSync { try { action() } catch (t: Throwable) { failure = t } }
+            failure?.let { throw it }
+        }
         for (type in listOf(DevelopUgandaAllProCameraActivity::class.java, DevelopUgandaTikTokCameraActivity::class.java)) {
             val camera = startActivitySync(Intent(app, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
             try {
@@ -855,12 +860,12 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         try { require(decor.dispatchTouchEvent(e)) } finally { e.recycle() }
                     }
                 }
-                runOnMainSync { touch(exposure) }
+                onUi { touch(exposure) }
                 awaitTagged(root, "quick_done", 3000)
-                runOnMainSync { touch(all) }
+                onUi { touch(all) }
                 waitForIdleSync()
                 val key = if (isTikTok) "Flower colour" else "Zebra threshold"
-                runOnMainSync {
+                onUi {
                     val window = android.view.inspector.WindowInspector.getGlobalWindowViews()
                         .first { it.findViewWithTag<View>("quick_search") != null }
                     window.findViewWithTag<android.widget.EditText>("quick_search").setText(key)
@@ -869,11 +874,15 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 waitForIdleSync()
                 val choice = awaitTagged(root, if (isTikTok) "quick_choice_1" else "quick_step_1", 3000)
                 var old = 0
-                runOnMainSync {
+                onUi {
                     old = camera.viewfinderDials(3).first { it.name == key }.index
                     touch(choice)
+                }
+                // View posts its click after ACTION_UP. Read the persisted value on a later UI turn.
+                waitForIdleSync()
+                onUi {
                     val dial = camera.viewfinderDials(3).first { it.name == key }
-                    require(dial.index == if (isTikTok) 1 else old + 1)
+                    require(dial.index == if (isTikTok) 1 else old + 1) { "$key did not change after a touch (was $old, now ${dial.index}, lens ${camera.irisLensKey()})" }
                     if (isTikTok) {
                         require(camera.duSharedPreferences("tiktok_picture", Context.MODE_PRIVATE).getBoolean("flower_colour", false))
                     }
@@ -885,12 +894,12 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     require(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
                 }
                 shot.recycle()
-                runOnMainSync {
+                onUi {
                     camera.viewfinderDials(3).first { it.name == key }.apply!!.invoke(old)
                     camera.onBackPressedDispatcher.onBackPressed()
                 }
                 require(!camera.isFinishing && findTagged(root, "quick_done").isEmpty())
-            } finally { runOnMainSync { camera.finish() }; waitForIdleSync() }
+            } finally { onUi { camera.finish() }; waitForIdleSync() }
         }
     }
 
