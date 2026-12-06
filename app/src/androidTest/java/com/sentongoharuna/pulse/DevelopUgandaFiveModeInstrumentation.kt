@@ -844,7 +844,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     require(view.getGlobalVisibleRect(bound) && record.getGlobalVisibleRect(shutter))
                     require(!android.graphics.Rect.intersects(bound, shutter)) { "Setting overlaps Record" }
                     val min = (48 * app.resources.displayMetrics.density + .5f).toInt()
-                    require(bound.height() >= min && bound.width() >= min) { "Clipped setting: $bound" }
+                    require(bound.height() >= min && bound.width() >= min) { "Clipped ${view.tag}: visible $bound, laid out ${view.width}×${view.height}, minimum $min" }
                     val decor = camera.window.decorView
                     val location = IntArray(2).also(decor::getLocationOnScreen)
                     val p = IntArray(2).also(view::getLocationOnScreen)

@@ -45,7 +45,7 @@ internal class ViewfinderControls(
         background = shape(theme.surfaceScrim(235), theme.outline)
         setPadding(dp(3), dp(2), dp(3), dp(2))
         addView(flyout, LayoutParams(-1, -2))
-        val strip = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
+        val strip = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
         val scroller = HorizontalScrollView(camera).apply {
             isHorizontalScrollBarEnabled = true
             isFillViewport = false
@@ -105,7 +105,7 @@ internal class ViewfinderControls(
         flyout.visibility = if (key == null) GONE else VISIBLE
         if (key == null) return
         val dial = camera.viewfinderDials(key.group).firstOrNull { it.name == key.name }
-        val row = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
+        val row = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
         val value = label("", 16f).apply {
             typeface = Typeface.DEFAULT_BOLD
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -126,7 +126,7 @@ internal class ViewfinderControls(
             if (camera.irisLensKey() == lastLens) dial.apply.invoke(i)
             render()
         }
-        val choices = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
+        val choices = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
         if (dial.values.size <= 3 || key.name == "Focus and subject" || key.name == "White balance") {
             for ((index, name) in dial.values.withIndex()) {
                 val chosen = index == dial.index
@@ -180,7 +180,7 @@ internal class ViewfinderControls(
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = shape(theme.surface, theme.outline)
         }
-        val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
+        val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
         header.addView(label("All controls", 20f).apply { typeface = Typeface.DEFAULT_BOLD }, LayoutParams(0, -2, 1f))
         header.addView(button("Done") { allDialog?.dismiss() })
         panel.addView(header)
@@ -268,7 +268,7 @@ internal class ViewfinderControls(
     private fun button(caption: String, edge: Int = theme.outline, action: () -> Unit) = Button(camera).apply {
         text = caption; isAllCaps = false
         theme.applyTypeScale(this, 14f); setTextColor(theme.content)
-        minWidth = dp(48); minimumWidth = dp(48); minHeight = dp(48); minimumHeight = dp(48)
+        minWidth = dp(54); minimumWidth = dp(54); minHeight = dp(54); minimumHeight = dp(54)
         setPadding(dp(9), dp(3), dp(9), dp(3))
         background = shape(theme.surface, edge)
         setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); action() }
