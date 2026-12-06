@@ -21656,7 +21656,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     Paint.Style.FILL
 
                 color =
-                    DevelopUgandaFivemods8Theme.accent
+                    DevelopUgandaFivemods8Theme.surfaceRaised
             }
 
         init {
@@ -21672,22 +21672,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 null
         }
 
-        private fun selectedWordColor(): Int =
-            DevelopUgandaFivemods8Theme.surface
-
         override fun drawableStateChanged() {
             super.drawableStateChanged()
-
-            setTextColor(
-                if (
-                    isSelected
-                ) {
-                    selectedWordColor()
-                } else {
-                    DevelopUgandaFivemods8Theme.content
-                }
-            )
-
+            setTextColor(DevelopUgandaFivemods8Theme.content)
             invalidate()
         }
 
@@ -21699,7 +21686,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     density
 
             val radius =
-                5f * density
+                DevelopUgandaFivemods8Theme.radiusPx.toFloat()
 
             // Dark/transparent centre until a real selection is active.
             canvas.drawRoundRect(

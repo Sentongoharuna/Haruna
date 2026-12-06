@@ -298,7 +298,7 @@ object DevelopUgandaV242QualityMatchPro {
             drawer.addView(TextView(activity).apply {
                 text = "A7 V operating ideas: touch/face tracking, live exposure status and recall. EOS R5 Mark II operating ideas: Q control, zebra, false colour, waveform and lens truth. Every value below comes from the active phone Camera2/CameraX session; this is not Sony or Canon hardware."
                 textSize = 7.3f
-                setTextColor(DevelopUgandaFivemods8Theme.accent)
+                setTextColor(DevelopUgandaFivemods8Theme.content)
                 setPadding(dp(2), 0, dp(2), dp(7))
             })
 
@@ -2606,7 +2606,7 @@ object DevelopUgandaV242QualityMatchPro {
                 tag = "v260_settings_section|${title.lowercase()}"
                 text = title
                 textSize = 7.5f
-                setTextColor(DevelopUgandaFivemods8Theme.accent)
+                setTextColor(DevelopUgandaFivemods8Theme.content)
                 typeface = Typeface.DEFAULT_BOLD
                 setPadding(dp(3), dp(10), 0, dp(4))
             })
@@ -2714,7 +2714,7 @@ object DevelopUgandaV242QualityMatchPro {
                 textSize = 6.4f
                 gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(DevelopUgandaFivemods8Theme.accent)
+                setTextColor(DevelopUgandaFivemods8Theme.content)
             }
             val onLabel = TextView(activity).apply {
                 tag = "v256_switch_on_label"
@@ -2722,7 +2722,7 @@ object DevelopUgandaV242QualityMatchPro {
                 textSize = 6.4f
                 gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(DevelopUgandaFivemods8Theme.accent)
+                setTextColor(DevelopUgandaFivemods8Theme.content)
             }
             track.addView(offLabel, FrameLayout.LayoutParams(dp(33), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START or Gravity.CENTER_VERTICAL))
             track.addView(onLabel, FrameLayout.LayoutParams(dp(33), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END or Gravity.CENTER_VERTICAL))
@@ -2822,7 +2822,7 @@ object DevelopUgandaV242QualityMatchPro {
                 text = status()
                 textSize = 7.1f
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                setTextColor(DevelopUgandaFivemods8Theme.accent)
+                setTextColor(DevelopUgandaFivemods8Theme.content)
                 typeface = Typeface.DEFAULT_BOLD
                 maxLines = 2
             }
@@ -2831,7 +2831,7 @@ object DevelopUgandaV242QualityMatchPro {
                 text = "⌄"
                 textSize = 13f
                 gravity = Gravity.CENTER
-                setTextColor(DevelopUgandaFivemods8Theme.accent)
+                setTextColor(DevelopUgandaFivemods8Theme.content)
             }
             header.addView(arrow, LinearLayout.LayoutParams(dp(20), dp(30)))
             shell.addView(header)
@@ -2892,7 +2892,7 @@ object DevelopUgandaV242QualityMatchPro {
                     text = "ⓘ"
                     textSize = 10.5f
                     gravity = Gravity.CENTER
-                    setTextColor(DevelopUgandaFivemods8Theme.accent)
+                    setTextColor(DevelopUgandaFivemods8Theme.content)
                     typeface = Typeface.DEFAULT_BOLD
                     isClickable = true
                     isFocusable = true
@@ -2925,7 +2925,7 @@ object DevelopUgandaV242QualityMatchPro {
             addView(TextView(activity).apply {
                 text = detail
                 textSize = 6.8f
-                setTextColor(DevelopUgandaFivemods8Theme.accent)
+                setTextColor(DevelopUgandaFivemods8Theme.content)
                 setPadding(0, dp(1), dp(4), 0)
             })
         }
@@ -2933,7 +2933,7 @@ object DevelopUgandaV242QualityMatchPro {
         private fun v253SubLabel(textValue: String): TextView = TextView(activity).apply {
             text = textValue
             textSize = 6.8f
-            setTextColor(DevelopUgandaFivemods8Theme.accent)
+            setTextColor(DevelopUgandaFivemods8Theme.content)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(2), dp(7), 0, dp(3))
         }
@@ -2951,7 +2951,7 @@ object DevelopUgandaV242QualityMatchPro {
             text = label
             textSize = 7.2f
             gravity = Gravity.CENTER
-            setTextColor(DevelopUgandaFivemods8Theme.accent)
+            setTextColor(DevelopUgandaFivemods8Theme.content)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(170), DevelopUgandaFivemods8Theme.outline, 10)
@@ -3015,7 +3015,7 @@ object DevelopUgandaV242QualityMatchPro {
                     val option = options[i]
                     val isActive = active == value || (!exact && active.contains(option.first, ignoreCase = true))
                     chip.text = (if (isActive) "✓ " else "") + option.first
-                    chip.setTextColor(if (isActive) DevelopUgandaFivemods8Theme.content else DevelopUgandaFivemods8Theme.accent)
+                    chip.setTextColor(DevelopUgandaFivemods8Theme.content)
                     chip.background = rounded(
                         if (isActive) DevelopUgandaFivemods8Theme.surface else DevelopUgandaFivemods8Theme.surfaceScrim(170),
                         if (isActive) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.outline,
@@ -3501,7 +3501,7 @@ object DevelopUgandaV242QualityMatchPro {
                 TextView(activity).apply {
                     text = title
                     textSize = 7.8f
-                    setTextColor(DevelopUgandaFivemods8Theme.accent)
+                    setTextColor(DevelopUgandaFivemods8Theme.content)
                     typeface = Typeface.DEFAULT_BOLD
                     setPadding(0, dp(9), 0, dp(4))
                 }
@@ -3541,7 +3541,7 @@ object DevelopUgandaV242QualityMatchPro {
                 TextView(activity).apply {
                     text = detail
                     textSize = 7f
-                    setTextColor(DevelopUgandaFivemods8Theme.accent)
+                    setTextColor(DevelopUgandaFivemods8Theme.content)
                     setPadding(0, dp(2), 0, 0)
                 }
             )
@@ -3615,7 +3615,7 @@ object DevelopUgandaV242QualityMatchPro {
             GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 setColor(fill)
-                cornerRadius = dp(radius).toFloat()
+                cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
                 setStroke(dp(1), stroke)
             }
 

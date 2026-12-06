@@ -182,7 +182,7 @@ object DevelopUgandaBroadcastPresentation {
         latched: Boolean,
     ) {
         val fill = when (weight) {
-            DevelopUgandaButtonWeight.PRIMARY -> if (view.isEnabled) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.surfaceRaised
+            DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.surfaceRaised
             DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
             else -> DevelopUgandaFivemods8Theme.surfaceRaised
         }
@@ -191,14 +191,7 @@ object DevelopUgandaBroadcastPresentation {
             weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
             else -> DevelopUgandaFivemods8Theme.outline
         }
-        val content = when {
-            !view.isEnabled -> DevelopUgandaFivemods8Theme.contentDim
-            weight == DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.surface
-            latched -> accent
-            weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
-            weight == DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.contentDim
-            else -> DevelopUgandaFivemods8Theme.content
-        }
+        val content = DevelopUgandaFivemods8Theme.content
         val focusedBorder = when (weight) {
             DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
             DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.content
@@ -262,15 +255,8 @@ object DevelopUgandaBroadcastPresentation {
         busy: Boolean = false,
     ) {
         view.isSelected = latched
-        val content = when (weight) {
-            DevelopUgandaButtonWeight.PRIMARY,
-            DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.surface
-            DevelopUgandaButtonWeight.SECONDARY -> DevelopUgandaFivemods8Theme.content
-            DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.contentDim
-        }
         styleActionSurface(view, weight, modeAccent, latched)
-        val resolvedContent = if (latched) DevelopUgandaFivemods8Theme.surface else content
-        view.setTextColor(if (view.isEnabled) resolvedContent else DevelopUgandaFivemods8Theme.contentDim)
+        view.setTextColor(DevelopUgandaFivemods8Theme.content)
         val pad = DevelopUgandaFivemods8Theme.spacingUnitPx
         view.setPadding(pad, maxOf(1, pad / 2), pad, maxOf(1, pad / 2))
         view.isAllCaps = false
@@ -292,19 +278,13 @@ object DevelopUgandaBroadcastPresentation {
         modeAccent: Int = DevelopUgandaFivemods8Theme.accent,
         latched: Boolean = false,
     ) {
-        val fill = when (weight) {
-            DevelopUgandaButtonWeight.PRIMARY -> modeAccent
-            DevelopUgandaButtonWeight.SECONDARY -> DevelopUgandaFivemods8Theme.surfaceRaised
-            DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
-            DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
-        }
-        // ON cards remain dark with an accent border. Only the compact ON pill
-        // (a TextView/Button) receives the accent fill, so white titles never
-        // sit on gold.
-        val resolvedFill = if (latched && view is TextView) modeAccent else fill
-        val border = when (weight) {
-            DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
-            else -> if (latched) modeAccent else DevelopUgandaFivemods8Theme.outline
+        val resolvedFill = if (weight == DevelopUgandaButtonWeight.TERTIARY && !latched)
+            DevelopUgandaFivemods8Theme.transparent else DevelopUgandaFivemods8Theme.surfaceRaised
+        val border = when {
+            weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
+            latched || weight == DevelopUgandaButtonWeight.PRIMARY -> modeAccent
+            weight == DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
+            else -> DevelopUgandaFivemods8Theme.outline
         }
         view.background = RippleDrawable(
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.content, 56)),

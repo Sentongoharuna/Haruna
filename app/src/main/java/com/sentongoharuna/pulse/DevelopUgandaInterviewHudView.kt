@@ -337,7 +337,7 @@ class DevelopUgandaInterviewHudView(context: Context) : View(context) {
 
     private fun drawPanel(canvas: Canvas, x: Float, y: Float, w: Float, h: Float) {
         panelPaint.color = backing
-        canvas.drawRoundRect(RectF(x, y, x + w, y + h), dp(7f), dp(7f), panelPaint)
+        canvas.drawRoundRect(RectF(x, y, x + w, y + h), DevelopUgandaFivemods8Theme.radiusPx.toFloat(), DevelopUgandaFivemods8Theme.radiusPx.toFloat(), panelPaint)
     }
 
     private fun isSubjectLocked(): Boolean =

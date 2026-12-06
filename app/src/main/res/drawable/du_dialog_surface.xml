@@ -2,6 +2,6 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/du_surface_raised" />
     <stroke android:width="1dp" android:color="@color/du_outline" />
-    <corners android:radius="2dp" />
+    <corners android:radius="@dimen/du_radius" />
     <padding android:left="8dp" android:top="8dp" android:right="8dp" android:bottom="8dp" />
 </shape>

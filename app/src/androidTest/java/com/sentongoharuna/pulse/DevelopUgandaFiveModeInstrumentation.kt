@@ -695,6 +695,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
         val shortcut = findTagged(root, "camera_mode_settings").single()
         require(shortcut.isShown && shortcut.isClickable)
+        require((shortcut as TextView).currentTextColor == android.graphics.Color.WHITE)
+        require(app.getColor(R.color.du_content_dim) == android.graphics.Color.WHITE)
+        require(DevelopUgandaAppearance.corners(app) == DevelopUgandaAppearance.Corners.SOFT)
+        val shape = shortcut.background as android.graphics.drawable.GradientDrawable
+        require(kotlin.math.abs(shape.cornerRadius - 18f * app.resources.displayMetrics.density) <= 1f)
         val bounds = android.graphics.Rect()
         require(shortcut.getGlobalVisibleRect(bounds))
         runOnMainSync {

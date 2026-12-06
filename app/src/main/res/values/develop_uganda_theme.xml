@@ -14,7 +14,7 @@
     <color name="du_surface">#0F1B3D</color>
     <color name="du_surface_raised">#19294F</color>
     <color name="du_content">#FFFFFF</color>
-    <color name="du_content_dim">#C0CBE2</color>
+    <color name="du_content_dim">#FFFFFF</color>
     <color name="du_accent">#FF3D8B</color>
     <color name="du_custom_graphite">#181C23</color>
     <color name="du_custom_forest">#102C25</color>
@@ -86,7 +86,7 @@
     <!-- Applied chrome spacing, touch and radius tokens. -->
     <dimen name="du_spacing_unit">8dp</dimen>
     <dimen name="du_touch_minimum">48dp</dimen>
-    <dimen name="du_radius">2dp</dimen>
+    <dimen name="du_radius">18dp</dimen>
 
     <!-- Applied chrome motion token. -->
     <integer name="du_motion_fast_out_slow_in_duration">160</integer>

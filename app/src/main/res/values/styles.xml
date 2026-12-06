@@ -1,6 +1,8 @@
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:fontFamily">sans</item>
+        <item name="android:textColorPrimary">@color/du_content</item>
+        <item name="android:textColorSecondary">@color/du_content_dim</item>
         <item name="android:windowBackground">@color/du_surface</item>
         <item name="android:colorBackground">@color/du_surface</item>
         <item name="android:windowDisablePreview">false</item>

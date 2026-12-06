@@ -4,21 +4,21 @@
         <shape android:shape="rectangle">
             <solid android:color="@color/du_surface_raised" />
             <stroke android:width="1dp" android:color="@color/du_accent" />
-            <corners android:radius="2dp" />
+            <corners android:radius="@dimen/du_radius" />
         </shape>
     </item>
     <item android:state_focused="true">
         <shape android:shape="rectangle">
             <solid android:color="@color/du_surface_raised" />
             <stroke android:width="1dp" android:color="@color/du_accent" />
-            <corners android:radius="2dp" />
+            <corners android:radius="@dimen/du_radius" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/du_surface_raised" />
             <stroke android:width="1dp" android:color="@color/du_outline" />
-            <corners android:radius="2dp" />
+            <corners android:radius="@dimen/du_radius" />
         </shape>
     </item>
 </selector>

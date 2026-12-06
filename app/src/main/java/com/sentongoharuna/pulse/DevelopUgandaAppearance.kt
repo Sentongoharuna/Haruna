@@ -146,7 +146,7 @@ internal object DevelopUgandaAppearance {
 
     fun corners(context: Context): Corners =
         prefs(context).getString("corners", null).let { saved ->
-            Corners.entries.firstOrNull { it.name == saved } ?: Corners.STANDARD
+            Corners.entries.firstOrNull { it.name == saved } ?: Corners.SOFT
         }
 
     fun setTextSize(context: Context, choice: TextSize) {

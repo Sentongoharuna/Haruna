@@ -338,7 +338,7 @@ object DevelopUgandaFivemods12CameraShell {
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            background = rounded(DevelopUgandaFivemods8Theme.transparent, identity.accent, dp(2), dp(1))
+            background = rounded(DevelopUgandaFivemods8Theme.transparent, identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
             elevation = 0f
             tag = "f12_status_strip"
         }
@@ -354,7 +354,7 @@ object DevelopUgandaFivemods12CameraShell {
             // to the required fixed code + name so it remains legible at 200%
             // system text without dropping identity information.
             text = identity.burnLabel.uppercase(Locale.US)
-            setTextColor(identity.accent)
+            setTextColor(DevelopUgandaFivemods8Theme.content)
             DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
             typeface = Typeface.MONOSPACE
             letterSpacing = 0.06f
@@ -401,8 +401,8 @@ object DevelopUgandaFivemods12CameraShell {
             isSingleLine = true
             tag = "camera_mode_settings"
             contentDescription = "Open ${identity.name} settings"
-            setTextColor(android.graphics.Color.WHITE)
-            background = rounded(android.graphics.Color.rgb(16, 37, 52), identity.accent, dp(8), dp(1))
+            setTextColor(DevelopUgandaFivemods8Theme.content)
+            background = rounded(android.graphics.Color.rgb(16, 37, 52), identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
             setPadding(dp(6), 0, dp(6), 0)
             setAutoSizeTextTypeUniformWithConfiguration(10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             setOnClickListener { openCameraSettings() }
@@ -698,8 +698,8 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
                 text = "${identity.iconLabel}\n${identity.code}"
                 textSize = 11f
                 isAllCaps = false
-                setTextColor(if (active) DevelopUgandaFivemods8Theme.surface else white)
-                background = rounded(if (active) identity.accent else cardColor, identity.accent, 2, 1)
+                setTextColor(white)
+                background = rounded(if (active) ink else cardColor, identity.accent, 2, 1)
                 setOnClickListener {
                     selected = identity.page
                     DevelopUgandaModeProfiles.rememberSelected(this@DevelopUgandaFivemods12FieldConsoleActivity, selected)
@@ -936,10 +936,10 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
             addView(text(detail, 11f, muted, false).apply { setPadding(0, dp(2), 0, 0) })
         }
         addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(text(state, 11f, if (state.startsWith("ON") || state == "STANDARD" || state == "FULL") DevelopUgandaFivemods8Theme.surface else white, true).apply {
+        addView(text(state, 11f, white, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(5), dp(8), dp(5))
-            background = rounded(if (state.startsWith("ON") || state == "STANDARD" || state == "FULL") DevelopUgandaFivemods8Theme.accent else ink, DevelopUgandaFivemods8Theme.accent, 2, 1)
+            background = rounded(ink, DevelopUgandaFivemods8Theme.accent, 2, 1)
         })
         pageStyleMargin(this)
     }
@@ -948,9 +948,9 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         text = label
         textSize = 11f
         isAllCaps = false
-        setTextColor(DevelopUgandaFivemods8Theme.surface)
+        setTextColor(white)
         typeface = Typeface.DEFAULT_BOLD
-        background = rounded(accent, accent, 2, 1)
+        background = rounded(cardColor, accent, 2, 1)
         setOnClickListener { action() }
     }
 

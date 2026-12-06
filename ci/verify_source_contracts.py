@@ -490,9 +490,9 @@ for resource, label in (
     (dialog_surface, "dialog surface"),
     (dialog_action, "dialog action"),
 ):
-    need('android:radius="2dp"' in resource and 'android:width="1dp"' in resource,
-         f"{label} left the small-radius thin-rule system")
-need('@color/du_content_dim' in dialog_action_text and '@color/du_accent' in dialog_action_text,
+    need('android:radius="@dimen/du_radius"' in resource and 'android:width="1dp"' in resource,
+         f"{label} left the shared rounded thin-rule system")
+need('@color/du_content_dim' in dialog_action_text and '@color/du_content' in dialog_action_text,
      "dialog action state colours are missing")
 for anchor in (
     "DevelopUgandaBroadcastPresentation.styleDialogAction(",
@@ -555,8 +555,8 @@ for anchor in (
 ):
     need(anchor in presentation, f"instrument presentation mapping missing: {anchor}")
 theme_values = (ROOT / "app/src/main/res/values/develop_uganda_theme.xml").read_text(encoding="utf-8")
-need('<dimen name="du_radius">2dp</dimen>' in theme_values,
-     "single small instrument radius changed")
+need('<dimen name="du_radius">18dp</dimen>' in theme_values,
+     "shared soft corner radius changed")
 need('Develop Uganda' in read("DevelopUgandaGeneralHubActivity.kt"),
      "single-line compact hub title missing")
 for anchor in (
