@@ -772,12 +772,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         fun menu(title: String, labels: Array<String>, run: (String) -> Unit) {
             AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
         }
-        toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Freeze frame", "Duplicate", "Speed", "Mute / unmute"), ::editTimeline) },
+        toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Freeze frame", "Duplicate", "Speed", "Speed ramp", "Mute / unmute"), ::editTimeline) },
             "Picture & text" to { menu("Picture and text", arrayOf("Filters", "Motion keyframes", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
             "Music" to { menu("Soundtrack", arrayOf("Choose audio file", "Remove soundtrack")) {
                 if (it == "Choose audio file") musicPicker.launch(arrayOf("audio/*")) else { checkpoint(); music = null; refreshAssemblyView() }
             } })
-        toolRow("Layers" to { menu("Picture and sound tracks", arrayOf("Add video cutaway", "Remove cutaway", "Group with next", "Ungroup"), ::editTimeline) },
+        toolRow("Layers" to { menu("Picture and sound tracks", arrayOf("Add video cutaway", "Remove cutaway", "Group with next", "Ungroup", "Make compound clip", "Expand compound clip"), ::editTimeline) },
             "Canvas" to { showTimelineCanvas() })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
         val timelineViews = listOf(assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
@@ -965,20 +965,20 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
     }
 
-    private fun persistTimeline() {
+    private fun persistTimeline(items: List<AssemblySelection> = assemblyClips, key: String = "timeline_draft") {
         val clips = org.json.JSONArray()
-        assemblyClips.forEach { c ->
+        items.forEach { c ->
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
                 org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group)))
         }
-        outputPrefs().edit().putString("timeline_draft", org.json.JSONObject()
+        outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
     }
 
-    private fun readTimelineDraft(): Draft? = runCatching {
-        val draft = org.json.JSONObject(outputPrefs().getString("timeline_draft", null) ?: return null)
+    private fun readTimelineDraft(key: String = "timeline_draft"): Draft? = runCatching {
+        val draft = org.json.JSONObject(outputPrefs().getString(key, null) ?: return null)
         val rows = draft.getJSONArray("clips")
         val clips = (0 until rows.length()).map { i ->
             val a = rows.getJSONArray(i)
@@ -1022,6 +1022,43 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 cutawayPicker.launch(arrayOf("video/*"))
             }
             "Remove cutaway" -> change(clip.style.copy(cutaway = ""))
+            "Make compound clip" -> {
+                val range = groupRange(i)
+                if (range.count() < 2 && clip.style.cutaway.isEmpty()) return toast("Group neighbouring clips or add a cutaway first")
+                exportTimeline(range)
+            }
+            "Expand compound clip" -> {
+                val original = readTimelineDraft("compound:${clip.uri}") ?: return toast("Select a compound clip")
+                AlertDialog.Builder(this).setTitle("Restore compound sources?")
+                    .setMessage("Restores the source clips and their edits from the moment this compound was created.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("Restore") { _, _ ->
+                        checkpoint()
+                        assemblyClips.removeAt(i)
+                        assemblyClips.addAll(i, original.clips)
+                        refreshAssemblyView()
+                        previewAssemblyClip()
+                    }.show()
+            }
+            "Speed ramp" -> {
+                val length = clip.trimEndMs - clip.trimStartMs
+                if (length < 600) return toast("Select at least 0.6 seconds")
+                val names = arrayOf("Accelerate · 0.5× to 2×", "Decelerate · 2× to 0.5×")
+                AlertDialog.Builder(this).setTitle("Stepped speed ramp").setItems(names) { _, n ->
+                    checkpoint()
+                    val count = minOf(12, (length / 100).toInt())
+                    val group = clip.style.group.ifEmpty { java.util.UUID.randomUUID().toString() }
+                    val parts = (0 until count).map { step ->
+                        val t = (if (n == 0) step else count - step - 1).toFloat() / (count - 1)
+                        clip.copy(trimStartMs = clip.trimStartMs + length * step / count,
+                            trimEndMs = clip.trimStartMs + length * (step + 1) / count,
+                            style = clip.style.copy(speed = .5f + 1.5f * t, group = group))
+                    }
+                    assemblyClips.removeAt(i)
+                    assemblyClips.addAll(i, parts)
+                    refreshAssemblyView()
+                    previewAssemblyClip()
+                }.show()
+            }
             "Group with next" -> {
                 val left = groupRange(i)
                 if (left.last == assemblyClips.lastIndex) return toast("Place another clip after this group")
@@ -1262,11 +1299,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         previewAssemblyClip()
     }
 
-    private fun exportTimeline() {
+    private fun exportTimeline(group: IntRange? = null) {
         if (assemblyClips.isEmpty()) return toast("Add timeline clips first")
-        val clips = assemblyClips.toList()
-        val sound = music
-        val temp = File.createTempFile("timeline-", ".mp4", cacheDir)
+        val project = assemblyClips.toList()
+        val clips = group?.let { project.slice(it) } ?: project
+        val sound = if (group == null) music else null
+        val temp = File.createTempFile("timeline-", ".mp4", if (group == null) cacheDir else filesDir)
         val frame = customOutput().frame
         try {
             val composition = timelineComposition(clips.map { TimelinePart(it.uri, it.trimStartMs, it.trimEndMs, it.style) },
@@ -1275,6 +1313,29 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             val engine = Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, result: ExportResult) {
                     transformer = null
+                    if (group != null) {
+                        if (assemblyClips != project) {
+                            temp.delete()
+                            resultStateView.setFailure("Timeline changed", "Select the group again")
+                            return
+                        }
+                        val uri = Uri.fromFile(temp)
+                        val length = result.durationMs
+                        if (length <= 0) {
+                            temp.delete()
+                            resultStateView.setFailure("Compound failed", "No duration reported")
+                            return
+                        }
+                        checkpoint()
+                        persistTimeline(clips, "compound:$uri")
+                        assemblyClips.subList(group.first, group.last+1).clear()
+                        assemblyClips.add(group.first, AssemblySelection(uri, "Compound · ${clips.size} clips", "UNKNOWN", length, 0, length, 0))
+                        assemblySelectedIndex = group.first
+                        refreshAssemblyView()
+                        previewAssemblyClip()
+                        resultStateView.setSuccess("Compound ready", "Use Layers to restore its sources")
+                        return
+                    }
                     try {
                         exportedUri = publishTempVideo(temp, sound == null && clips.all { it.style.muted })
                         resultStateView.setSuccess("Timeline saved", "Open Play saved to review the complete edit")
