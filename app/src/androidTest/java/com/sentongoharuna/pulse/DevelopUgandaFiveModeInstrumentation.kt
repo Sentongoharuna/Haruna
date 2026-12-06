@@ -1086,6 +1086,24 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     camera.viewfinderDials(3).first { it.name == key }.apply!!.invoke(old)
                 }
                 require(!camera.isFinishing && findTagged(root, "quick_done").isEmpty())
+                val labMonitor=addMonitor(ImagingLabActivity::class.java.name,null,false)
+                var activity:android.app.Activity?=null
+                try {
+                    onUi { all.performClick() };waitForIdleSync()
+                    onUi {
+                        val window=android.view.inspector.WindowInspector.getGlobalWindowViews()
+                            .first { it.findViewWithTag<View>("quick_search") != null }
+                        val term=if(isTikTok) "UV" else "HDR"
+                        val tool=if(isTikTok) ImagingMode.UV else ImagingMode.HDR
+                        window.findViewWithTag<android.widget.EditText>("quick_search").setText(term)
+                        require(findViews(window,android.widget.Button::class.java).first { it.text==tool.title }.performClick())
+                    }
+                    activity=requireNotNull(waitForMonitorWithTimeout(labMonitor,4500))
+                    val screen=activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+                    val title=(awaitTagged(screen,"lab_mode",3500) as android.widget.Button).text.toString()
+                    require(title.contains(if(isTikTok) ImagingMode.UV.title else ImagingMode.HDR.title))
+                } finally { removeMonitor(labMonitor);onUi {activity?.finish()};waitForIdleSync() }
+
             } finally { onUi { camera.finish() }; waitForIdleSync() }
         }
     }

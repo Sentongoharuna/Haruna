@@ -295,15 +295,21 @@ internal class ViewfinderControls(
                 list.addView(label("Pinned controls", 14f))
                 list.addView(pinnedTools())
             }
-            if (q.isEmpty() || ImagingMode.entries.any { it.title.contains(q, true) } || "Imaging Lab".contains(q, true)) {
-                list.addView(button("Imaging Lab") {
-                    if (camera.studioRecording()) {
-                        Toast.makeText(camera, "Finish recording to open the Imaging Lab", Toast.LENGTH_SHORT).show()
-                    } else {
-                        allDialog?.dismiss()
-                        camera.openImagingLab()
-                    }
-                }.apply { tag = "open_imaging_lab" }, spaced(-1))
+            fun openLab(tool: ImagingMode?) {
+                if (camera.studioRecording()) {
+                    Toast.makeText(camera, "Finish recording to open the Imaging Lab", Toast.LENGTH_SHORT).show()
+                } else {
+                    allDialog?.dismiss()
+                    camera.openImagingLab(tool)
+                }
+            }
+            if (q.isEmpty() || "Imaging Lab".contains(q, true)) {
+                list.addView(button("Imaging Lab") { openLab(null) }.apply { tag = "open_imaging_lab" }, spaced(-1))
+            }
+            if (q.isNotEmpty()) {
+                for (tool in ImagingMode.entries.filter { it.matches(q) }) {
+                    list.addView(button(tool.title) { openLab(tool) }, spaced(-1))
+                }
             }
             for ((group, dials) in sections.withIndex()) {
                 val matched = dials.filter { d ->

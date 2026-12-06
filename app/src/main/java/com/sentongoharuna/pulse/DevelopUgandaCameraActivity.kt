@@ -2202,8 +2202,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     internal fun studioPreview() = previewView
-    internal fun openImagingLab() {
+    internal fun openImagingLab(mode: ImagingMode? = null) {
+        if (proPhotosPending) { toast("Finish the photo sequence before opening Imaging Lab"); return }
         val intent = Intent(this, ImagingLabActivity::class.java)
+        mode?.let { intent.putExtra("tool", it.name) }
         if (lastSavedBracket.size == 3) intent.putStringArrayListExtra("bracket", ArrayList(lastSavedBracket.map { it.toString() }))
         startActivity(intent)
     }
@@ -16523,6 +16525,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 proPhotoStatus="Capturing $index of $count"
                 takeSinglePhoto { saved ->
                     if (ticket!=proPhotoTicket) return@takeSinglePhoto
+                    if (saved && index == count && evSteps.size == 3) {
+                        val jpeg = proSavedPhotos.filter { contentResolver.getType(it) == "image/jpeg" }
+                        if (jpeg.size == 3) lastSavedBracket = jpeg
+                    }
                     if (!saved || index==count) finish()
                     else uiHandler.postDelayed({ next(index+1) },proIntervalMs.toLong())
                 }
@@ -16572,7 +16578,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ) {
                     result.savedUri?.let { rememberOriginal(it,false) }
                     if (mainControlsEnabled()) result.savedUri?.let { uri ->
-                        proSavedPhotos.add(uri); if (proSeries == "Exposure bracket" && proSavedPhotos.size == 3) lastSavedBracket = proSavedPhotos.toList()
+                        proSavedPhotos.add(uri)
                         proPhotoStatus="Saved ${proSavedPhotos.size} photo files"
                     }
                     if (failed || --outstanding>0) return

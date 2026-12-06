@@ -22,11 +22,31 @@ internal enum class ImagingMode(val title: String, val inputs: List<String>, val
     UV("Compare reflected UV", listOf("Visible-light photo", "Reflected-UV photo"),
         "Use matching, registered pictures taken using visible light and a UV-capable camera with a UV-pass filter. The overlay shows relative UV brightness in magenta. A phone RGB image alone cannot measure ultraviolet.", "UV overlay");
 
+    fun matches(query: String): Boolean {
+        val aliases = when (this) {
+            MOTION -> "motion magnification stabilization"
+            LIGHT -> "virtual relighting"
+            NIGHT -> "night noise reduction denoise"
+            HDR -> "HDR exposure fusion bracket"
+            SURFACE -> "photometric stereo brick texture"
+            GLASS -> "glass glare reflection polarizer"
+            HOLOGRAM -> "holography holographic Fresnel"
+            UV -> "ultraviolet UV multispectral"
+        }
+        return title.contains(query, true) || aliases.contains(query, true)
+    }
     val video get() = this == MOTION || this == LIGHT || this == NIGHT
 }
 
 internal object LabStill {
     private val linear = DoubleArray(256) { (it / 255.0).pow(2.2) }
+    private val exposureWeight = DoubleArray(256) {
+        val tone = it / 255.0 - .5
+        exp(-tone*tone/.05)
+    }
+    private fun ensureRunning() {
+        if (Thread.currentThread().isInterrupted) throw InterruptedException()
+    }
     private fun byte(x: Double) = x.roundToInt().coerceIn(0,255)
     private fun y(c: Int) = (.2126 * Color.red(c) + .7152 * Color.green(c) + .0722 * Color.blue(c))
     private fun rgb(r: Double, g: Double, b: Double) = Color.rgb(byte(r),byte(g),byte(b))
@@ -39,6 +59,7 @@ internal object LabStill {
         var best = Double.POSITIVE_INFINITY
         var offset = 0 to 0
         for (dy in -margin..margin) for (dx in -margin..margin) {
+            ensureRunning()
             var error = (abs(dx)+abs(dy))*.001
             for (j in margin+1 until h-margin-1 step step) for (i in margin+1 until w-margin-1 step step) {
                 val p=j*w+i
@@ -66,8 +87,8 @@ internal object LabStill {
         val k=strength/100.0
         val c=IntArray(stack.size)
         val weights=DoubleArray(stack.size)
-        val channels = listOf<(Int)->Int>(Color::red,Color::green,Color::blue)
         for(j in 0 until h) for(i in 0 until w) {
+            if(i==0) ensureRunning()
             val index=j*w+i
             for(n in stack.indices) {
                 val (dx,dy)=offsets[n]
@@ -76,16 +97,15 @@ internal object LabStill {
             out[index]=when(mode) {
                 ImagingMode.HDR -> {
                     for(n in c.indices) {
-                        val tone=y(c[n])/255
-                        weights[n]=exp(-((tone-.5)*(tone-.5))/.05)
+                        weights[n]=exposureWeight[byte(y(c[n]))]
                     }
                     val total=weights.sum()
-                    fun channel(read:(Int)->Int):Double {
+                    fun channel(shift:Int):Double {
                         var sum=0.0
-                        for(n in c.indices) sum+=read(c[n])*weights[n]
-                        return read(c[1])*(1-k)+sum/total*k
+                        for(n in c.indices) sum+=((c[n] ushr shift) and 255)*weights[n]
+                        return ((c[1] ushr shift) and 255)*(1-k)+sum/total*k
                     }
-                    rgb(channel(channels[0]),channel(channels[1]),channel(channels[2]))
+                    rgb(channel(16),channel(8),channel(0))
                 }
                 ImagingMode.SURFACE -> {
                     fun intensity(v:Int)=.2126*linear[Color.red(v)]+.7152*linear[Color.green(v)]+.0722*linear[Color.blue(v)]
@@ -96,8 +116,8 @@ internal object LabStill {
                 }
                 ImagingMode.GLASS -> {
                     val weight=((y(c[0])-y(c[1]))/16+.5).coerceIn(0.0,1.0)*k
-                    fun mix(read:(Int)->Int)=read(c[0])*(1-weight)+read(c[1])*weight
-                    rgb(mix(channels[0]),mix(channels[1]),mix(channels[2]))
+                    fun mix(shift:Int)=((c[0] ushr shift) and 255)*(1-weight)+((c[1] ushr shift) and 255)*weight
+                    rgb(mix(16),mix(8),mix(0))
                 }
                 ImagingMode.UV -> rgb(Color.red(c[0])*(1-k)+y(c[1])*k,Color.green(c[0])*(1-k),Color.blue(c[0])*(1-k)+y(c[1])*k)
                 else -> error("Choose a still image tool")
@@ -137,6 +157,7 @@ internal object LabStill {
         val r=DoubleArray(n);val i=DoubleArray(n)
         fun transform(inverse:Boolean) {
             for(axis in 0..1) for(line in 0 until n) {
+                ensureRunning()
                 fun at(k:Int)=if(axis==0) line*n+k else k*n+line
                 for(k in 0 until n) { r[k]=real[at(k)];i[k]=imag[at(k)] }
                 fft(r,i,inverse)

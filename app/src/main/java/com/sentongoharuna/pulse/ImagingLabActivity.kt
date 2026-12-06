@@ -63,8 +63,13 @@ class ImagingLabActivity : AppCompatActivity() {
             strength=state.getInt("amount",65);cx=state.getFloat("x",.5f);cy=state.getFloat("y",.5f)
             pickIndex=state.getInt("slot");waveform=state.getString("wave","532");pitch=state.getString("pitch","3.45")
             output=state.getString("result")?.let { name -> File(cacheDir,File(name).name).takeIf { it.isFile } }
-        } else sources[0]=intent.data
+        } else {
+            mode=ImagingMode.entries.firstOrNull { it.name==intent.getStringExtra("tool") } ?: ImagingMode.MOTION
+            if (mode==ImagingMode.HOLOGRAM) strength=50
+            if (mode.video) sources[0]=intent.data
+        }
         draw()
+        if (state==null && !intent.hasExtra("tool")) chooseTool()
     }
     override fun onSaveInstanceState(out:Bundle) {
         super.onSaveInstanceState(out);out.putString("mode",mode.name);out.putStringArray("sources",sources.map { it?.toString().orEmpty() }.toTypedArray())
@@ -89,16 +94,9 @@ class ImagingLabActivity : AppCompatActivity() {
         val header=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
         header.addView(txt("Imaging Lab",23f),LinearLayout.LayoutParams(0,-2,1f))
         header.addView(button("Close"){finish()});page.addView(header)
-        page.addView(button(mode.title+"  ▾") {
-            androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Choose an imaging tool").setItems(ImagingMode.entries.map { it.title }.toTypedArray()) { _, i ->
-                val next=ImagingMode.entries[i]
-                if(next!=mode){
-                    val video=if(mode.video && next.video) sources[0] else null
-                    invalidateResult();sources.fill(null);sources[0]=video;mode=next;strength=if(next==ImagingMode.HOLOGRAM) 50 else 65;draw()
-                }
-            }.show()
-        }.apply {tag="lab_mode"})
-        page.addView(txt(mode.guide,15f))
+        page.addView(button("Choose tool  ·  "+mode.title) {chooseTool()}.apply {tag="lab_mode"})
+        val sizeNote = if (!mode.video && mode != ImagingMode.HOLOGRAM) " PNG output is up to 1600 pixels on the long side." else ""
+        page.addView(txt(mode.guide + sizeNote,15f))
         if(mode==ImagingMode.HDR && bracket!=null) page.addView(button("Use last Main Cam bracket") {
             invalidateResult(); bracket!!.forEachIndexed { i, s-> sources[i]=Uri.parse(s) };draw()
         })
@@ -142,7 +140,6 @@ class ImagingLabActivity : AppCompatActivity() {
             val name="DU-"+mode.name.lowercase()+"-"+System.currentTimeMillis()
             if(mode.video) saveVideo.launch(name+".mp4") else saveStill.launch(name+".png")
         }.apply {isEnabled=output!=null};page.addView(saveButton)
-        if(output!=null){showOutput(output!!);return}
         if(mode==ImagingMode.MOTION) {
             photo.contentDescription="Tap the subject in the source preview"
             photo.setOnTouchListener { v,e->
@@ -154,8 +151,24 @@ class ImagingLabActivity : AppCompatActivity() {
                 };true
             }
         }
-        loadSource()
+        if(output!=null) showOutput(output!!) else loadSource()
     }
+    private fun chooseTool() {
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Choose an imaging tool")
+            .setItems(ImagingMode.entries.map { it.title }.toTypedArray()) { _, index ->
+                val next = ImagingMode.entries[index]
+                if (next != mode) {
+                    val clip = sources[0]?.takeIf { mode.video && next.video } ?: intent.data?.takeIf { next.video }
+                    invalidateResult()
+                    sources.fill(null)
+                    sources[0] = clip
+                    mode = next
+                    strength = if (next == ImagingMode.HOLOGRAM) 50 else 65
+                    draw()
+                }
+            }.show()
+    }
+
     private fun controlLabel():String = mode.control+"  ·  "+when(mode) {
         ImagingMode.HOLOGRAM -> (strength-50).toString()+" mm"
         ImagingMode.LIGHT -> ((strength-50)*1.8).roundToInt().toString()+"°"
