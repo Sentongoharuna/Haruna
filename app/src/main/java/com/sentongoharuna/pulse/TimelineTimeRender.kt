@@ -36,7 +36,7 @@ internal class TimelineTimeRender {
         require(kind in shotTransitions.values && durationMs in 1..minOf(splitMs,lengthMs-splitMs))
         fun sec(ms:Long)=String.format(Locale.US,"%.3f",ms/1000.0)
         val duration=sec(durationMs)
-        val graph="[0:v]fps=30,settb=1/90000,setpts=PTS-STARTPTS[a];[1:v]fps=30,settb=1/90000,setpts=PTS-STARTPTS[b];"+
+        val graph="[0:v]setpts=PTS-STARTPTS,fps=30[a];[1:v]setpts=PTS-STARTPTS,fps=30[b];"+
             "[a][b]xfade=transition=$kind:duration=$duration:offset=${sec(splitMs-durationMs)},format=yuv420p[v]"+
             if(hasAudio) ";[0:a][1:a]acrossfade=d=$duration[aout]" else ""
         val args=mutableListOf("-t",sec(splitMs),"-i",source.path,"-ss",sec(splitMs),"-i",source.path,
