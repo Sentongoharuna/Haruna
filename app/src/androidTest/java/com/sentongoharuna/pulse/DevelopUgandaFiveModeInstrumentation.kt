@@ -1372,7 +1372,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 fun blue(p:Int)=android.graphics.Color.blue(p)>160 && android.graphics.Color.red(p)<90 && android.graphics.Color.green(p)<90
                 fun red(p:Int)=android.graphics.Color.red(p)>160 && android.graphics.Color.green(p)<90
                 require(blue(rgb(230,12,12)) && red(rgb(230,80,48))){"Chroma key missed foreground or background"}
-                require(blue(rgb(730,42,26)) && red(rgb(730,80,48))){"Masked inset was misplaced"}
+                require(blue(rgb(730,42,26)) && red(rgb(730,80,48))){"Masked inset: corner=${rgb(730,42,26).toUInt().toString(16)}, centre=${rgb(730,80,48).toUInt().toString(16)}"}
                 require(android.graphics.Color.blue(rgb(1230,80,48))>160 && red(rgb(1230,80,48))){"Screen blend failed"}
                 require(blue(rgb(1730,120,48)) && android.graphics.Color.green(rgb(1730,20,48))>160){"Freehand mask failed"}
                 require(android.graphics.Color.red(rgb(2100,32,48))>140 && android.graphics.Color.red(rgb(2850,32,48))<90){"Video layer did not advance"}

@@ -52,7 +52,7 @@ internal fun layerPhoto(context:Context,uri:Uri,maxSize:Int):Bitmap {
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal class CompositeLayer(private val layer:TimelineLayer,private val startMs:Long):GlEffect {
+internal class CompositeLayer(private val layer:TimelineLayer,private val startMs:Long,private val exporting:Boolean):GlEffect {
     override fun toGlShaderProgram(context:Context,useHdr:Boolean)=object:BaseGlShaderProgram(useHdr,1) {
         private val program=GlProgram("attribute vec2 p; varying vec2 uv; void main(){uv=(p+1.0)*0.5;gl_Position=vec4(p,0.,1.);}",
             """precision highp float;
@@ -84,6 +84,7 @@ internal class CompositeLayer(private val layer:TimelineLayer,private val startM
         private val reader=if(layer.photo)null else MediaMetadataRetriever().apply {setDataSource(context,Uri.parse(layer.uri))}
         private val person=lazy { Segmentation.getClient(SelfieSegmenterOptions.Builder()
             .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE).enableRawSizeMask().build()) }
+        private var firstPresentationUs:Long?=null
         private var last=-1L
         private var aspect=1f
         private var outputAspect=1f
@@ -139,7 +140,9 @@ internal class CompositeLayer(private val layer:TimelineLayer,private val startM
             } finally { frame.recycle() }
         }
         override fun drawFrame(inputTexId:Int,presentationTimeUs:Long){
-            val time=startMs+presentationTimeUs/1000-layer.at
+            if(firstPresentationUs==null) firstPresentationUs=presentationTimeUs
+            val relativeUs=if(exporting) presentationTimeUs-firstPresentationUs!! else presentationTimeUs
+            val time=startMs+relativeUs/1000-layer.at
             val active=time>=0 && time<layer.duration
             if(active)updateFrame(time)
             program.use()
