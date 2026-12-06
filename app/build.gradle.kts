@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29070
-        versionName = "290.70-timeline-editor"
+        versionCode = 29071
+        versionName = "290.71-timeline-editor"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -41,6 +41,7 @@ dependencies {
         implementation("com.google.flogger:flogger-system-backend:0.8")
         implementation("com.google.protobuf:protobuf-javalite:4.29.3")
     }
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.7")
     val camerax = "1.6.1"
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.core:core-ktx:1.17.0")

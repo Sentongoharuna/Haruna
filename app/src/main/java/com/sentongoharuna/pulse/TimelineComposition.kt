@@ -54,7 +54,40 @@ internal data class TimelineStyle(
     val cutawayOrigin: Long = 0,
     val group: String = "",
     val canvas: CanvasEdit = CanvasEdit(),
+    val curve: List<Pair<Long,Float>> = emptyList(),
 ) {
+    fun rateAt(ms: Long): Float {
+        if (curve.isEmpty()) return speed
+        val i = curve.indexOfFirst { it.first >= ms }
+        if (i < 0) return curve.last().second
+        if (i == 0) return curve.first().second
+        val (a, v) = curve[i-1]
+        val (b, w) = curve[i]
+        val t = ((ms-a).toFloat()/(b-a)).coerceIn(0f,1f)
+        return v + (w-v)*t*t*(3-2*t)
+    }
+
+    fun provider(start: Long, end: Long) = object : SpeedProvider {
+        override fun getSpeed(timeUs: Long) = rateAt(start + (timeUs/40000)*40)
+        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long {
+            if (curve.isEmpty()) return C.TIME_UNSET
+            val next = (timeUs/40000+1)*40000
+            return if (next < (end-start)*1000) next else C.TIME_UNSET
+        }
+    }
+
+    fun editedDuration(start: Long, end: Long): Double {
+        if (curve.isEmpty()) return (end-start)/speed.toDouble()
+        var length = 0.0
+        var at = start
+        while (at < end) {
+            val step = minOf(40L,end-at)
+            length += step/rateAt(at).toDouble()
+            at += step
+        }
+        return length
+    }
+
     fun framedEffects(width: Int, height: Int, fill: Boolean, start: Long = 0): List<Effect> {
         val geometry = if (canvas != CanvasEdit()) TimelineCanvas(width,height,fill,this,start)
             else Presentation.createForWidthAndHeight(width,height,if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT)
@@ -108,7 +141,7 @@ internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: 
         }
         EditedMediaItem.Builder(builder.build()).setFrameRate(30)
             .setRemoveAudio(part.style.muted || separateSound || part.style.photo)
-            .setSpeed(constantSpeed(part.style.speed))
+            .setSpeed(part.style.provider(part.start,part.end))
             .setEffects(Effects(emptyList(), part.style.framedEffects(width,height,fill,part.start))).build()
     }
     val sequences = mutableListOf(if (separateSound || parts.all { it.style.muted || it.style.photo }) EditedMediaItemSequence.withVideoFrom(picture)
@@ -117,26 +150,20 @@ internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: 
         val audioTrack = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
         for (part in parts) {
             if (part.style.photo || part.style.muted) {
-                audioTrack.addGap(((part.end-part.start)*1000 / part.style.speed.toDouble()).toLong())
+                audioTrack.addGap((part.style.editedDuration(part.start,part.end)*1000).toLong())
             } else {
                 val source = MediaItem.Builder().setUri(part.uri).setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder().setStartPositionMs(part.start).setEndPositionMs(part.end).build()).build()
-                audioTrack.addItem(EditedMediaItem.Builder(source).setRemoveVideo(true).setSpeed(constantSpeed(part.style.speed)).build())
+                audioTrack.addItem(EditedMediaItem.Builder(source).setRemoveVideo(true).setSpeed(part.style.provider(part.start,part.end)).build())
             }
         }
         sequences.add(audioTrack.build())
     }
     if (music != null) {
-        val duration = ceil(parts.sumOf { (it.end - it.start) / it.style.speed.toDouble() }).toLong()
+        val duration = ceil(parts.sumOf { it.style.editedDuration(it.start,it.end) }).toLong()
         val audio = MediaItem.Builder().setUri(music).setClippingConfiguration(
             MediaItem.ClippingConfiguration.Builder().setEndPositionMs(duration).build()).build()
         sequences.add(EditedMediaItemSequence.withAudioFrom(listOf(EditedMediaItem.Builder(audio).setRemoveVideo(true).build())))
     }
     return Composition.Builder(sequences).build()
-}
-
-
-private fun constantSpeed(value: Float) = object : SpeedProvider {
-    override fun getSpeed(timeUs: Long) = value
-    override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
 }

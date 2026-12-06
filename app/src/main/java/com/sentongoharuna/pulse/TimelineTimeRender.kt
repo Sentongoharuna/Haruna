@@ -1,0 +1,70 @@
+package com.sentongoharuna.pulse
+
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.ReturnCode
+import java.io.File
+import java.util.Locale
+import kotlin.math.min
+
+/** Renders an already trimmed and styled clip. Reverse decoding uses short chunks
+ * so decoder memory does not grow with the duration of the take. */
+internal class TimelineTimeRender {
+    @Volatile private var cancelled = false
+    @Volatile private var activeId: Long = -1
+    fun cancel() {
+        cancelled = true
+        val id = activeId
+        if (id >= 0) FFmpegKit.cancel(id)
+    }
+
+    private fun run(args: List<String>) {
+        check(!cancelled) { "Cancelled" }
+        val done = java.util.concurrent.CountDownLatch(1)
+        val job = FFmpegKit.executeWithArgumentsAsync((listOf("-hide_banner", "-loglevel", "error", "-y") + args).toTypedArray(),
+            { done.countDown() })
+        activeId = job.sessionId
+        if (cancelled) FFmpegKit.cancel(job.sessionId)
+        try {
+            done.await()
+            check(!cancelled && ReturnCode.isSuccess(job.returnCode)) {
+                if (cancelled) "Cancelled" else job.allLogsAsString.trim().takeLast(300).ifEmpty { "Video processing failed" }
+            }
+        } finally { activeId = -1 }
+    }
+
+    fun render(source: File, output: File, lengthMs: Long, reverse: Boolean, rate: Float, progress: (Int) -> Unit) {
+        require(lengthMs > 0 && rate in .25f..1f)
+        val work = createWorkDir(output.parentFile!!)
+        val codecs = listOf("-c:v","mpeg4","-q:v","3","-pix_fmt","yuv420p","-threads","2","-c:a","aac","-b:a","160k")
+        fun seconds(ms: Long) = String.format(Locale.US, "%.3f", ms/1000.0)
+        try {
+            if (reverse) {
+                val files = mutableListOf<File>()
+                var start = 0L
+                while (start < lengthMs) {
+                    val count = min(1000L,lengthMs-start)
+                    val chunk = File(work,"part-${files.size}.mkv")
+                    run(listOf("-ss",seconds(start),"-t",seconds(count),"-i",source.path,
+                        "-map","0:v:0","-map","0:a:0?","-vf","reverse,setpts=PTS-STARTPTS",
+                        "-af","areverse,asetpts=PTS-STARTPTS") + codecs + listOf("-c:a","pcm_s16le",chunk.path))
+                    files.add(chunk)
+                    start += count
+                    progress((start*90/lengthMs).toInt())
+                }
+                val manifest = File(work,"order.txt")
+                manifest.writeText(files.asReversed().joinToString("\n") { "file '${it.name}'" })
+                run(listOf("-f","concat","-safe","1","-i",manifest.path,"-c:v","copy","-c:a","aac","-b:a","160k",output.path))
+            } else {
+                val audio = if (rate == .25f) "atempo=0.5,atempo=0.5" else "atempo=$rate"
+                val video = "setpts=(PTS-STARTPTS)/$rate,tpad=stop_mode=clone:stop_duration=0.5," +
+                    "minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+                run(listOf("-i",source.path,"-map","0:v:0","-map","0:a:0?","-vf",video,"-af",audio,
+                    "-t",seconds((lengthMs/rate.toDouble()).toLong())) + codecs + output.path)
+            }
+            progress(100)
+        } finally { work.deleteRecursively() }
+    }
+}
+
+private fun createWorkDir(parent: File): File =
+    File(parent, "time-work-${java.util.UUID.randomUUID()}").also { check(it.mkdir()) }

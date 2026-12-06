@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "timeEditsRenderMotionAndReverse" to ::timeEditsRenderMotionAndReverse,
             "timelineRendersTrimSpeedAndMusic" to ::timelineRendersTrimSpeedAndMusic,
             "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
@@ -1325,6 +1326,43 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 require(after > before + 20) { "Timed BRAND graph trace missing: $before -> $after" }
             } finally { reader.release() }
         } finally { input.delete() }
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun timeEditsRenderMotionAndReverse() {
+        val dir = java.io.File(app.cacheDir,"time-check").apply { mkdirs() }
+        try {
+            val source = java.io.File(dir,"input.mp4")
+            context.assets.open("time-motion-test.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+            fun center(reader: android.media.MediaMetadataRetriever, us: Long): Double {
+                val b = requireNotNull(reader.getFrameAtTime(us, android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                var sum=0
+                var n=0
+                for(x in 0 until b.width) if(android.graphics.Color.red(b.getPixel(x,b.height/2)) > 135) { sum+=x; n++ }
+                b.recycle()
+                require(n > 0)
+                return sum.toDouble()/n
+            }
+            val curve = TimelineStyle(curve=listOf(0L to .5f, 1000L to 2f))
+            require(curve.rateAt(500) == 1.25f && curve.editedDuration(0,1000) in 900.0..1150.0)
+            for (reverse in listOf(true,false)) {
+                val dest = java.io.File(dir,"out-$reverse.mp4")
+                TimelineTimeRender().render(source,dest,2000,reverse,if(reverse) 1f else .5f) {}
+                val reader = android.media.MediaMetadataRetriever()
+                try {
+                    reader.setDataSource(dest.path)
+                    require(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
+                    val length = reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+                    if(reverse) {
+                        require(length in 1900..2150 && center(reader,100000) > center(reader,1750000)+65)
+                    } else {
+                        require(length in 3850..4180)
+                        val xs=(0..5).map { center(reader,1000000L+it*33333L) }
+                        require(xs.distinct().size >= 3) { "No intermediate motion: $xs" }
+                    }
+                } finally { reader.release() }
+            }
+        } finally { dir.deleteRecursively() }
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

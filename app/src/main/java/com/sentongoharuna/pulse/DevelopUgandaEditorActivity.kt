@@ -250,6 +250,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        timeRenderer?.cancel()
         transformer?.cancel()
         transformer = null
         assemblyExporter?.cancel()
@@ -774,13 +775,14 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         fun menu(title: String, labels: Array<String>, run: (String) -> Unit) {
             AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
         }
-        toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Freeze frame", "Duplicate", "Speed", "Speed ramp", "Mute / unmute"), ::editTimeline) },
+        toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Duplicate", "Mute / unmute"), ::editTimeline) },
             "Picture & text" to { menu("Picture and text", arrayOf("Filters", "Motion keyframes", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
             "Music" to { menu("Soundtrack", arrayOf("Choose audio file", "Remove soundtrack")) {
                 if (it == "Choose audio file") musicPicker.launch(arrayOf("audio/*")) else { checkpoint(); music = null; refreshAssemblyView() }
             } })
         toolRow("Layers" to { menu("Picture and sound tracks", arrayOf("Add video cutaway", "Remove cutaway", "Group with next", "Ungroup", "Make compound clip", "Expand compound clip"), ::editTimeline) },
-            "Canvas" to { showTimelineCanvas() })
+            "Canvas" to { showTimelineCanvas() },
+            "Speed and time" to { menu("Speed and time", arrayOf("Speed", "Reverse clip", "Freeze frame", "Speed ramp", "Optical flow slow motion"), ::editTimeline) })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
         val timelineViews = listOf(assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
         val importViews = listOf(pickerRow, secondPickerRow, editRow)
@@ -946,7 +948,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         clipStrip.removeAllViews()
         assemblyClips.forEachIndexed { index, item ->
             val selected = index == assemblySelectedIndex
-            val name = "${index + 1}  ${formatTime(((item.trimEndMs-item.trimStartMs)/item.style.speed).toLong())}"
+            val name = "${index + 1}  ${formatTime(item.style.editedDuration(item.trimStartMs,item.trimEndMs).toLong())}"
             val button = action(if (selected) "● $name" else name, DevelopUgandaFivemods8Theme.content) {
                 assemblySelectedIndex = index
                 refreshAssemblyView()
@@ -960,7 +962,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         assemblyView.text = if (clip == null) "Your timeline is empty" else buildString {
             if (clip.style.group.isNotBlank()) append("Group · ")
             append("Clip ${assemblySelectedIndex + 1} of ${assemblyClips.size}   ·   ${clip.displayName}")
-            append("\n${formatTime(clip.trimStartMs)} – ${formatTime(clip.trimEndMs)}   ·   ${clip.style.speed}×")
+            append("\n${formatTime(clip.trimStartMs)} – ${formatTime(clip.trimEndMs)}   ·   ${if (clip.style.curve.isEmpty()) "${clip.style.speed}×" else "Speed curve"}")
             if (clip.style.muted) append("   ·   Muted")
             if (clip.style.cutaway.isNotEmpty()) append("\nCutaway · ${displayName(Uri.parse(clip.style.cutaway))}")
             if (music != null) append("\nMusic: ${displayName(music!!)}")
@@ -973,7 +975,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json())))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }))))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -991,7 +993,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         (0 until keys.length()).map { keys.getJSONArray(it) }.map {
                             MotionKey(it.getLong(0), it.getDouble(1).toFloat(), it.getDouble(2).toFloat(), it.getDouble(3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21))))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty()))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -1041,24 +1043,44 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         previewAssemblyClip()
                     }.show()
             }
+            "Reverse clip", "Optical flow slow motion" -> {
+                if (clip.style.photo) return toast("Choose a video clip")
+                if (timeRenderer != null) return toast("A time edit is already rendering")
+                if (operation == "Reverse clip") exportTimeline(i..i, "Reverse", 1f)
+                else AlertDialog.Builder(this).setTitle("Motion-interpolated slow motion").setItems(arrayOf("Half speed · 0.5×", "Quarter speed · 0.25×")) { _, n ->
+                    exportTimeline(i..i,"Optical flow",if (n == 0) .5f else .25f)
+                }.show()
+            }
             "Speed ramp" -> {
-                val length = clip.trimEndMs - clip.trimStartMs
-                if (length < 600) return toast("Select at least 0.6 seconds")
-                val names = arrayOf("Accelerate · 0.5× to 2×", "Decelerate · 2× to 0.5×")
-                AlertDialog.Builder(this).setTitle("Stepped speed ramp").setItems(names) { _, n ->
-                    checkpoint()
-                    val count = minOf(12, (length / 100).toInt())
-                    val group = clip.style.group.ifEmpty { java.util.UUID.randomUUID().toString() }
-                    val parts = (0 until count).map { step ->
-                        val t = (if (n == 0) step else count - step - 1).toFloat() / (count - 1)
-                        clip.copy(trimStartMs = clip.trimStartMs + length * step / count,
-                            trimEndMs = clip.trimStartMs + length * (step + 1) / count,
-                            style = clip.style.copy(speed = .5f + 1.5f * t, group = group))
+                val range = clip.trimEndMs - clip.trimStartMs
+                if (range < 5) return toast("Select a longer section")
+                val names = arrayOf("Accelerate","Decelerate","Slow middle","Custom curve")
+                val presets = listOf(listOf(.5f,.75f,1f,1.5f,2f),listOf(2f,1.5f,1f,.75f,.5f),listOf(1f,.5f,.25f,.5f,1f))
+                fun apply(values: List<Float>) = change(clip.style.copy(speed=1f,curve=values.mapIndexed { index, value ->
+                    clip.trimStartMs + range*index/(values.size-1) to value }))
+                AlertDialog.Builder(this).setTitle("Speed ramp").setItems(names) { _, n ->
+                    if (n < presets.size) apply(presets[n])
+                    else {
+                        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),0,dp(16),0) }
+                        val bars = (0..4).map { point ->
+                            val label = TextView(this)
+                            panel.addView(label)
+                            SeekBar(this).apply {
+                                max=15
+                                progress=(clip.style.rateAt(clip.trimStartMs+range*point/4)*4).roundToInt().coerceIn(1,16)-1
+                                fun update() { label.text = "${point*25}% of clip    ${(progress+1)/4f}×" }
+                                update()
+                                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                                    override fun onProgressChanged(bar: SeekBar?,value: Int,user: Boolean) = update()
+                                    override fun onStartTrackingTouch(bar: SeekBar?) {}
+                                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+                                })
+                                panel.addView(this)
+                            }
+                        }
+                        AlertDialog.Builder(this).setTitle("Custom speed curve").setView(android.widget.ScrollView(this).apply { addView(panel) })
+                            .setNegativeButton("Cancel",null).setPositiveButton("Apply") { _, _ -> apply(bars.map { (it.progress+1)/4f }) }.show()
                     }
-                    assemblyClips.removeAt(i)
-                    assemblyClips.addAll(i, parts)
-                    refreshAssemblyView()
-                    previewAssemblyClip()
                 }.show()
             }
             "Group with next" -> {
@@ -1158,9 +1180,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 }.show()
             }
             "Speed" -> {
-                val rates = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+                val rates = listOf(.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
                 AlertDialog.Builder(this).setTitle("Clip speed").setItems(rates.map { "${it}×" }.toTypedArray()) { _, n ->
-                    change(clip.style.copy(speed = rates[n]))
+                    change(clip.style.copy(speed = rates[n], curve = emptyList()))
                 }.show()
             }
             "Rotate" -> change(clip.style.copy(rotation = (clip.style.rotation + 90) % 360))
@@ -1412,7 +1434,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         previewAssemblyClip()
     }
 
-    private fun exportTimeline(group: IntRange? = null) {
+    private var timeRenderer: TimelineTimeRender? = null
+    private var previewSerial = 0
+    private fun exportTimeline(group: IntRange? = null, timeMode: String? = null, rate: Float = 1f) {
+        if (timeRenderer != null) return toast("A time edit is already rendering")
         if (assemblyClips.isEmpty()) return toast("Add timeline clips first")
         val project = assemblyClips.toList()
         val clips = group?.let { project.slice(it) } ?: project
@@ -1426,6 +1451,42 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             val engine = Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, result: ExportResult) {
                     transformer = null
+                    if (timeMode != null && group != null) {
+                        val renderer = TimelineTimeRender()
+                        timeRenderer = renderer
+                        val destination = File.createTempFile("retimed-", ".mp4", filesDir)
+                        resultStateView.setWorking(null,null,timeMode,"Processing frames and audio")
+                        Thread {
+                            val processed = runCatching {
+                                renderer.render(temp,destination,result.durationMs,timeMode == "Reverse",rate) { percent ->
+                                    runOnUiThread { if (!isDestroyed) resultStateView.setWorking(percent.toLong(),100L,timeMode,"Processing frames and audio") }
+                                }
+                                withEditorRetriever { reader ->
+                                    reader.setDataSource(destination.path)
+                                    requireNotNull(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)).toLong().also { require(it > 0) }
+                                }
+                            }
+                            temp.delete()
+                            runOnUiThread {
+                                timeRenderer = null
+                                if (isDestroyed || isFinishing || processed.isFailure || assemblyClips != project) {
+                                    destination.delete()
+                                    if (!isDestroyed && !isFinishing) resultStateView.setFailure("Time edit unavailable", processed.exceptionOrNull()?.message ?: "Timeline changed")
+                                } else {
+                                    val uri = Uri.fromFile(destination)
+                                    val length = processed.getOrThrow()
+                                    checkpoint()
+                                    persistTimeline(clips,"compound:$uri")
+                                    assemblyClips[group.first] = AssemblySelection(uri,"$timeMode · ${clips.first().displayName}","UNKNOWN",length,0,length,0)
+                                    assemblySelectedIndex = group.first
+                                    refreshAssemblyView()
+                                    previewAssemblyClip()
+                                    resultStateView.setSuccess("Time edit ready","Undo restores the original clip")
+                                }
+                            }
+                        }.start()
+                        return
+                    }
                     if (group != null) {
                         if (assemblyClips != project) {
                             temp.delete()
@@ -1616,7 +1677,16 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
         exo.stop()
         exo.clearMediaItems()
-        exo.setPlaybackSpeed(style.speed)
+        val serial = ++previewSerial
+        exo.setPlaybackSpeed(style.rateAt(0))
+        if (style.curve.isNotEmpty()) playerView.post(object : Runnable {
+            override fun run() {
+                if (serial != previewSerial || player !== exo || isDestroyed) return
+                val speed = style.rateAt(exo.currentPosition)
+                if (kotlin.math.abs(exo.playbackParameters.speed-speed) > .01f) exo.setPlaybackSpeed(speed)
+                playerView.postDelayed(this,40)
+            }
+        })
         exo.volume = if (style.muted) 0f else 1f
         val format = customOutput()
         exo.setVideoEffects(if (source.startsWith("ASSEMBLY ")) style.framedEffects(format.frame.width, format.frame.height, format.fillFrame) else style.effects())
