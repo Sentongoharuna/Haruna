@@ -315,9 +315,9 @@ object DevelopUgandaFivemods12CameraShell {
             view.animate().cancel()
             view.visibility = View.VISIBLE
             val present = value?.takeIf { it.isNotBlank() }
-            view.text = "$label ${present ?: "UNKNOWN"}"
+            view.text = "$label ${present ?: "—"}"
             view.setTextColor(if (present == null) DevelopUgandaFivemods8Theme.contentDim else color)
-            view.contentDescription = view.text
+            view.contentDescription = if (present == null) "$label unavailable" else view.text
         }
     }
 
@@ -338,7 +338,7 @@ object DevelopUgandaFivemods12CameraShell {
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            background = rounded(DevelopUgandaFivemods8Theme.transparent, identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
+            background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(184), identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
             elevation = 0f
             tag = "f12_status_strip"
         }

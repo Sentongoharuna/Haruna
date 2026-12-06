@@ -3502,6 +3502,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (isInterviewCamera()) {
             interviewHudView =
                 DevelopUgandaInterviewHudView(this).apply {
+                    detailedPreview = interviewCameraPrefs().getBoolean("detailed_preview", false)
                     isClickable = false
                     isFocusable = false
                     setAnalysisEnabled(interviewAnalysisEnabled)
@@ -11210,28 +11211,35 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun f9ShowInterviewSettingsSheet() {
-        val items = arrayOf(
-            "CAMERA CONFIGURATION",
-            "VIEW / GUIDES",
-            "OPERATOR SAFETY",
-            "DIRECTOR / METADATA",
-            "INTERVIEW READ-OUT OPTIONS",
-            "RESET CAMERA",
-            "GUEST FOCUS • EXPOSURE • COLOUR • FRAMING",
-            "OPEN LAST GRAPH VIDEO"
-        )
+        val items = arrayOf("Focus and framing", "Readings and graphs", "Preview layout", "Open last graph video", "More settings")
         AlertDialog.Builder(this)
-            .setTitle("INTERVIEW SETTINGS")
+            .setTitle("Interview settings")
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> f9ShowInterviewCameraSettings()
-                    1 -> f9ShowInterviewViewSettings()
-                    2 -> f9ShowInterviewSafetySettings()
-                    3 -> f9ShowInterviewDirectorSettings()
-                    4 -> f9ShowInterviewReadoutOptions()
-                    5 -> resetReportCameraSettings()
-                    6 -> interviewPictureControls()
-                    7 -> {
+                    0 -> interviewPictureControls()
+                    1 -> f9ShowInterviewReadoutOptions()
+                    2 -> {
+                        val detailed = interviewCameraPrefs().getBoolean("detailed_preview", false)
+                        AlertDialog.Builder(this).setTitle("Preview layout")
+                            .setSingleChoiceItems(arrayOf("Essential · guest status", "Detailed · all readings"), if (detailed) 1 else 0) { dialog, choice ->
+                                interviewCameraPrefs().edit().putBoolean("detailed_preview", choice == 1).apply()
+                                interviewHudView?.detailedPreview = choice == 1
+                                dialog.dismiss()
+                            }.setNegativeButton("Cancel", null).show()
+                    }
+                    4 -> AlertDialog.Builder(this).setTitle("More settings")
+                        .setItems(arrayOf("Camera setup", "View and guides", "Recording safeguards", "Shot tools and metadata", "Reset camera")) { _, item ->
+                            when (item) {
+                                0 -> f9ShowInterviewCameraSettings()
+                                1 -> f9ShowInterviewViewSettings()
+                                2 -> f9ShowInterviewSafetySettings()
+                                3 -> f9ShowInterviewDirectorSettings()
+                                4 -> AlertDialog.Builder(this).setTitle("Reset camera settings?")
+                                    .setNegativeButton("Cancel", null)
+                                    .setPositiveButton("Reset") { _, _ -> resetReportCameraSettings() }.show()
+                            }
+                        }.setNegativeButton("Back") { _, _ -> f9ShowInterviewSettingsSheet() }.show()
+                    3 -> {
                         val uri = interviewCameraPrefs().getString("last_graph_video", null)
                         if (uri == null) toast("Record an interview and wait for graph export to finish")
                         else runCatching {
@@ -11242,8 +11250,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     }
                 }
             }
-            .setPositiveButton("DONE", null)
-            .show()
+            .setPositiveButton("Done", null)
+            .show().also { dialog ->
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                    isAllCaps = false
+                    setTextColor(DevelopUgandaFivemods8Theme.content)
+                }
+            }
     }
 
     private fun interviewSwitchFocus() {
@@ -11442,12 +11455,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         var twoShot = interviewTwoShotEnabled
         var brandTrend = interviewBurnInEnabled
         val labels = arrayOf(
-            "Observed-signal read-outs",
-            "Require tap-selected subject",
-            "Burn composure trend in BRAND copy"
+            "Measure visible face movements",
+            "Wait for me to select a guest",
+            "Include the additional composure trend"
         )
         AlertDialog.Builder(this)
-            .setTitle("INTERVIEW READ-OUT OPTIONS")
+            .setTitle("Readings and graphs")
             .setMultiChoiceItems(labels, booleanArrayOf(analysis, twoShot, brandTrend)) { _, which, checked ->
                 when (which) {
                     0 -> analysis = checked

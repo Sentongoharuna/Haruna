@@ -126,6 +126,12 @@ class DevelopUgandaInterviewHudView(context: Context) : View(context) {
     fun setBurnInEnabled(@Suppress("UNUSED_PARAMETER") value: Boolean) = Unit
     fun setTwoShotEnabled(@Suppress("UNUSED_PARAMETER") value: Boolean) = Unit
 
+    var detailedPreview = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val safeBottom = height.toFloat() - max(dp(204f), height * 0.20f)
@@ -142,7 +148,17 @@ class DevelopUgandaInterviewHudView(context: Context) : View(context) {
         var leftY = top
         var rightY = top
 
-        if (analysisEnabled) {
+        if (!detailedPreview) {
+            val status = when {
+                !analysisEnabled -> "Readings off"
+                isSubjectLocked() -> "Tracking guest"
+                else -> "Waiting for a face"
+            }
+            val chipWidth = valuePaint.measureText(status) + dp(24f)
+            drawPanel(canvas, left, safeBottom - dp(35f), chipWidth, dp(31f))
+            valuePaint.color = content
+            canvas.drawText(status, left + dp(12f), safeBottom - dp(15f), valuePaint)
+        } else if (analysisEnabled) {
             drawExposureBlock(canvas, left, leftY, panelWidth)?.let { leftY += it + gap }
             drawAudioBlock(canvas, left, leftY, panelWidth)?.let { leftY += it + gap }
             drawTakeBlock(canvas, left, leftY, panelWidth)?.let { leftY += it + gap }

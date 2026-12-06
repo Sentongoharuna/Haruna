@@ -721,11 +721,21 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val windows = android.view.inspector.WindowInspector.getGlobalWindowViews()
             val dialog = windows.lastOrNull { window ->
                 val views = arrayListOf<View>()
-                window.findViewsWithText(views, "OPEN LAST GRAPH VIDEO", View.FIND_VIEWS_WITH_TEXT)
+                window.findViewsWithText(views, "Open last graph video", View.FIND_VIEWS_WITH_TEXT)
                 views.any { it.isShown }
             }
             require(dialog != null) { "Tap did not open the graph video menu. Windows: " +
                 windows.joinToString { w -> (w as? ViewGroup)?.let { visibleText(it).take(12).joinToString { tv -> tv.text.toString() } } ?: w.toString() } }
+            val menu = dialog.findViewById<android.widget.ListView>(android.R.id.list)
+                ?: (dialog as ViewGroup).let { window ->
+                    fun listIn(view: View): android.widget.ListView? {
+                        if (view is android.widget.ListView) return view
+                        if (view is ViewGroup) for (i in 0 until view.childCount) listIn(view.getChildAt(i))?.let { return it }
+                        return null
+                    }
+                    listIn(window)
+                }
+            require(menu?.count == 5 && menu.getItemAtPosition(0) == "Focus and framing")
             dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
             dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK))
         }
