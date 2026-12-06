@@ -1336,7 +1336,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun findFollowOutlinesPipeAndHandlesLoss() {
         val dir=java.io.File(app.cacheDir,"follow-test").apply{mkdirs()}
         try {
