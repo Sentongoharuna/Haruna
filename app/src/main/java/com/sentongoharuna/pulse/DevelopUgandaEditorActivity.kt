@@ -347,7 +347,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         assemblyControlRow.addView(
             action("ADD CLIPS", DevelopUgandaFivemods8Theme.accent) {
-                assemblyPicker.launch(arrayOf("video/*"))
+                assemblyPicker.launch(arrayOf("video/*", "image/*"))
             },
             weight(),
         )
@@ -772,11 +772,13 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         fun menu(title: String, labels: Array<String>, run: (String) -> Unit) {
             AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
         }
-        toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Duplicate", "Speed", "Mute / unmute"), ::editTimeline) },
+        toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Freeze frame", "Duplicate", "Speed", "Mute / unmute"), ::editTimeline) },
             "Picture & text" to { menu("Picture and text", arrayOf("Filters", "Motion keyframes", "Rotate", "Mirror", "Brightness", "Contrast", "Clip title"), ::editTimeline) },
             "Music" to { menu("Soundtrack", arrayOf("Choose audio file", "Remove soundtrack")) {
                 if (it == "Choose audio file") musicPicker.launch(arrayOf("audio/*")) else { checkpoint(); music = null; refreshAssemblyView() }
             } })
+        toolRow("Layers" to { menu("Picture and sound tracks", arrayOf("Add video cutaway", "Remove cutaway", "Group with next", "Ungroup"), ::editTimeline) },
+            "Canvas" to { showTimelineCanvas() })
         toolRow("Undo" to { history(true) }, "Redo" to { history(false) }, "Export timeline" to { exportTimeline() })
         val timelineViews = listOf(assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
         val importViews = listOf(pickerRow, secondPickerRow, editRow)
@@ -826,7 +828,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             return
         }
         val name = displayName(uri)
-        val duration = runCatching {
+        val photo = contentResolver.getType(uri)?.startsWith("image/") == true
+        val duration = if (photo) 5000L else runCatching {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(this, uri)
@@ -859,6 +862,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             trimStartMs = start,
             trimEndMs = end,
             markCount = marks.size,
+            style = TimelineStyle(photo = photo),
         )
         assemblySelectedIndex = assemblyClips.lastIndex
         refreshAssemblyView()
@@ -871,6 +875,22 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             return
         }
         if (assemblySelectedIndex !in assemblyClips.indices) assemblySelectedIndex = 0
+        val selectedRange = groupRange(assemblySelectedIndex)
+        val adjacent = if (delta < 0) selectedRange.first - 1 else selectedRange.last + 1
+        if (adjacent !in assemblyClips.indices) return
+        val neighbor = groupRange(adjacent)
+        if (selectedRange.count() > 1 || neighbor.count() > 1) {
+            checkpoint()
+            val indexInGroup = assemblySelectedIndex - selectedRange.first
+            val block = assemblyClips.slice(selectedRange)
+            assemblyClips.subList(selectedRange.first, selectedRange.last + 1).clear()
+            val dest = if (delta < 0) neighbor.first else neighbor.last + 1 - block.size
+            assemblyClips.addAll(dest, block)
+            assemblySelectedIndex = dest + indexInGroup
+            refreshAssemblyView()
+            previewAssemblyClip()
+            return
+        }
         val target = (assemblySelectedIndex + delta).coerceIn(0, assemblyClips.lastIndex)
         if (target == assemblySelectedIndex) return
         checkpoint()
@@ -936,9 +956,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         val clip = assemblyClips.getOrNull(assemblySelectedIndex)
         assemblyView.text = if (clip == null) "Your timeline is empty" else buildString {
+            if (clip.style.group.isNotBlank()) append("Group · ")
             append("Clip ${assemblySelectedIndex + 1} of ${assemblyClips.size}   ·   ${clip.displayName}")
             append("\n${formatTime(clip.trimStartMs)} – ${formatTime(clip.trimEndMs)}   ·   ${clip.style.speed}×")
             if (clip.style.muted) append("   ·   Muted")
+            if (clip.style.cutaway.isNotEmpty()) append("\nCutaway · ${displayName(Uri.parse(clip.style.cutaway))}")
             if (music != null) append("\nMusic: ${displayName(music!!)}")
         }
     }
@@ -949,7 +971,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }))))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group)))
         }
         outputPrefs().edit().putString("timeline_draft", org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -967,7 +989,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         (0 until keys.length()).map { keys.getJSONArray(it) }.map {
                             MotionKey(it.getLong(0), it.getDouble(1).toFloat(), it.getDouble(2).toFloat(), it.getDouble(3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty()))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20)))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -982,6 +1004,38 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             previewAssemblyClip(atMs)
         }
         when (operation) {
+            "Detect scene cuts" -> detectSceneCuts(clip, i)
+            "Freeze frame" -> freezeFrame(clip, i)
+            "Remove marked middle" -> {
+                val start = currentStartMs()
+                val end = currentEndMs()
+                if (sourceUri != clip.uri || start <= clip.trimStartMs || end >= clip.trimEndMs || start >= end)
+                    return toast("Set the two trim handles inside the clip around the section to remove")
+                checkpoint()
+                assemblyClips[i] = clip.copy(trimEndMs = start)
+                assemblyClips.add(i + 1, clip.copy(trimStartMs = end))
+                refreshAssemblyView()
+                previewAssemblyClip()
+            }
+            "Add video cutaway" -> {
+                cutawayTarget = i to clip
+                cutawayPicker.launch(arrayOf("video/*"))
+            }
+            "Remove cutaway" -> change(clip.style.copy(cutaway = ""))
+            "Group with next" -> {
+                val left = groupRange(i)
+                if (left.last == assemblyClips.lastIndex) return toast("Place another clip after this group")
+                val right = groupRange(left.last + 1)
+                checkpoint()
+                val id = java.util.UUID.randomUUID().toString()
+                for (j in left.first..right.last) assemblyClips[j] = assemblyClips[j].let { it.copy(style = it.style.copy(group = id)) }
+                refreshAssemblyView()
+            }
+            "Ungroup" -> {
+                checkpoint()
+                for (j in groupRange(i)) assemblyClips[j] = assemblyClips[j].let { it.copy(style = it.style.copy(group = "")) }
+                refreshAssemblyView()
+            }
             "Split at playhead", "Apply trim" -> {
                 if (sourceUri != clip.uri || !firstFrameRendered) {
                     previewAssemblyClip()
@@ -997,6 +1051,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 } else {
                     val start = currentStartMs()
                     val end = currentEndMs()
+                    if (clip.style.cutaway.isNotEmpty() && (start < clip.trimStartMs || end > clip.trimEndMs)) return toast("Remove the cutaway before extending this clip")
                     if (end <= start || end > clip.durationMs) return toast("Choose a valid trim range")
                     checkpoint()
                     assemblyClips[i] = clip.copy(trimStartMs = start, trimEndMs = end)
@@ -1086,6 +1141,127 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
     }
 
+    private inline fun <T> withEditorRetriever(read: (MediaMetadataRetriever) -> T): T {
+        val reader = MediaMetadataRetriever()
+        return try { read(reader) } finally { reader.release() }
+    }
+
+    private fun groupRange(i: Int): IntRange {
+        val id = assemblyClips[i].style.group
+        var first = i
+        var last = i
+        if (id.isNotEmpty()) {
+            while (first > 0 && assemblyClips[first-1].style.group == id) first--
+            while (last < assemblyClips.lastIndex && assemblyClips[last+1].style.group == id) last++
+        }
+        return first..last
+    }
+
+    private var cutawayTarget: Pair<Int, AssemblySelection>? = null
+    private val cutawayPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val (i, clip) = cutawayTarget ?: return@registerForActivityResult
+        cutawayTarget = null
+        if (uri == null || assemblyClips.getOrNull(i) != clip) return@registerForActivityResult
+        val duration = runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            withEditorRetriever { it.setDataSource(this, uri); it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0L }
+        }.getOrDefault(0L)
+        if (duration < clip.trimEndMs - clip.trimStartMs) return@registerForActivityResult toast("Choose a cutaway at least as long as the selected section, or split the section first")
+        checkpoint()
+        assemblyClips[i] = clip.copy(style = clip.style.copy(cutaway = uri.toString(), cutawayOrigin = clip.trimStartMs))
+        refreshAssemblyView()
+        toast("Cutaway covers this section in the export. Source audio stays in place.")
+    }
+
+    private fun showTimelineCanvas() {
+        val names = OutputFrame.entries.map { it.label }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Timeline canvas").setSingleChoiceItems(names, customOutput().frame.ordinal) { dialog, n ->
+            dialog.dismiss()
+            AlertDialog.Builder(this).setTitle("Picture fit").setItems(arrayOf("Fit whole picture", "Fill and crop edges")) { _, fit ->
+                outputPrefs().edit().putString("frame", OutputFrame.entries[n].name).putBoolean("fill_frame", fit == 1).apply()
+                customOutputSummary.text = customOutput().summary
+                toast("Canvas saved · ${names[n]}")
+            }.show()
+        }.show()
+    }
+
+    private fun detectSceneCuts(clip: AssemblySelection, i: Int) {
+        if (clip.style.photo) return toast("Choose a video for scene detection")
+        statusView.text = "Looking for scene changes…"
+        Thread {
+            val result = runCatching {
+                withEditorRetriever { reader ->
+                    reader.setDataSource(this, clip.uri)
+                    val cuts = mutableListOf<Long>()
+                    var previous: IntArray? = null
+                    var at = clip.trimStartMs
+                    while (at < clip.trimEndMs && !isDestroyed && !isFinishing) {
+                        val frame = if (android.os.Build.VERSION.SDK_INT >= 27)
+                            reader.getScaledFrameAtTime(at*1000, MediaMetadataRetriever.OPTION_CLOSEST, 32, 18)
+                        else reader.getFrameAtTime(at*1000, MediaMetadataRetriever.OPTION_CLOSEST)?.let { full ->
+                            android.graphics.Bitmap.createScaledBitmap(full, 32, 18, true).also { if (it !== full) full.recycle() }
+                        }
+                        if (frame != null) {
+                            val pixels = IntArray(frame.width * frame.height)
+                            frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+                            frame.recycle()
+                            val hist = IntArray(64)
+                            for (rgb in pixels) hist[((rgb ushr 18) and 48) or ((rgb ushr 12) and 12) or ((rgb ushr 6) and 3)]++
+                            val prev = previous
+                            if (prev != null && at - (cuts.lastOrNull() ?: clip.trimStartMs) >= 500 &&
+                                clip.trimEndMs - at >= 250 && hist.indices.sumOf { kotlin.math.abs(hist[it]-prev[it]) } > pixels.size * 1.15) cuts.add(at)
+                            previous = hist
+                        }
+                        at += 250
+                    }
+                    cuts
+                }
+            }
+            runOnUiThread {
+                if (isDestroyed || isFinishing || assemblyClips.getOrNull(i) != clip) return@runOnUiThread
+                val cuts = result.getOrNull()
+                statusView.text = when { cuts == null -> "Could not read scene frames"; cuts.isEmpty() -> "No distinct scene cuts found"; else -> "${cuts.size} suggested cuts" }
+                if (!cuts.isNullOrEmpty()) AlertDialog.Builder(this).setTitle("Split at ${cuts.size} scene changes?")
+                    .setMessage("Review the clips after splitting. Undo restores the original section.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("Split") { _, _ ->
+                        checkpoint()
+                        val edges = listOf(clip.trimStartMs) + cuts + clip.trimEndMs
+                        assemblyClips.removeAt(i)
+                        assemblyClips.addAll(i, edges.zipWithNext { a, b -> clip.copy(trimStartMs = a, trimEndMs = b) })
+                        assemblySelectedIndex = i
+                        refreshAssemblyView()
+                        previewAssemblyClip()
+                    }.show()
+            }
+        }.start()
+    }
+
+    private fun freezeFrame(clip: AssemblySelection, i: Int) {
+        if (clip.style.photo || sourceUri != clip.uri || clip.style.cutaway.isNotEmpty()) return toast("Preview a source video frame first")
+        val at = (player?.currentPosition ?: return).coerceIn(clip.trimStartMs, clip.trimEndMs-1)
+        val file = File.createTempFile("freeze-", ".jpg", filesDir)
+        val ok = runCatching {
+            withEditorRetriever { reader ->
+                reader.setDataSource(this, clip.uri)
+                val frame = requireNotNull(reader.getFrameAtTime(at*1000, MediaMetadataRetriever.OPTION_CLOSEST))
+                try { file.outputStream().use { frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) } } finally { frame.recycle() }
+            }
+        }.getOrDefault(false)
+        if (!ok) { file.delete(); return toast("Could not extract this frame") }
+        checkpoint()
+        val items = buildList {
+            if (at > clip.trimStartMs) add(clip.copy(trimEndMs = at))
+            add(clip.copy(uri = Uri.fromFile(file), displayName = "Freeze frame", durationMs = 2000, trimStartMs = 0, trimEndMs = 2000,
+                style = clip.style.copy(photo = true, speed = 1f, keys = if (clip.style.keys.isEmpty()) emptyList() else listOf(motionAt(clip.style.keys, at).copy(ms = 0)))))
+            add(clip.copy(trimStartMs = at))
+        }
+        assemblyClips.removeAt(i)
+        assemblyClips.addAll(i, items)
+        assemblySelectedIndex = i + if (at > clip.trimStartMs) 1 else 0
+        refreshAssemblyView()
+        previewAssemblyClip()
+    }
+
     private fun exportTimeline() {
         if (assemblyClips.isEmpty()) return toast("Add timeline clips first")
         val clips = assemblyClips.toList()
@@ -1094,7 +1270,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val frame = customOutput().frame
         try {
             val composition = timelineComposition(clips.map { TimelinePart(it.uri, it.trimStartMs, it.trimEndMs, it.style) },
-                frame.width, frame.height, sound)
+                frame.width, frame.height, sound, customOutput().fillFrame)
             transformer?.cancel()
             val engine = Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, result: ExportResult) {
@@ -1270,7 +1446,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         exo.volume = if (style.muted) 0f else 1f
         exo.setVideoEffects(style.effects())
         exo.setMediaItem(
-            MediaItem.fromUri(uri)
+            if (style.photo) MediaItem.Builder().setUri(uri).setMimeType(contentResolver.getType(uri) ?: "image/jpeg").setImageDurationMs(assemblyClips.getOrNull(assemblySelectedIndex)?.durationMs ?: 5000).build() else MediaItem.fromUri(uri)
         )
         exo.prepare()
         exo.playWhenReady = false

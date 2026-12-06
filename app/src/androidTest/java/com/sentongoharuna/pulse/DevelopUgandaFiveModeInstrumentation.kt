@@ -1337,9 +1337,15 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 source.outputStream().use { input.copyTo(it) }
             }
             val uri = android.net.Uri.fromFile(source)
+            val still = java.io.File.createTempFile("timeline-photo", ".jpg", app.cacheDir)
+            val image = android.graphics.Bitmap.createBitmap(300, 300, android.graphics.Bitmap.Config.ARGB_8888)
+            image.eraseColor(android.graphics.Color.RED)
+            still.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+            image.recycle()
             val parts = listOf(
                 TimelinePart(uri, 0, 2000, TimelineStyle(speed = 2f, muted = true, title = "First clip", filter = "Monochrome", keys = listOf(MotionKey(0, 1f, 0f, 0f), MotionKey(1900, 1.8f, .1f, 0f)))),
-                TimelinePart(uri, 2000, 4000, TimelineStyle(muted = true, mirror = true)),
+                TimelinePart(uri, 2000, 3500, TimelineStyle(mirror = true, cutaway = uri.toString(), cutawayOrigin = 2000)),
+                TimelinePart(android.net.Uri.fromFile(still), 0, 500, TimelineStyle(photo = true)),
             )
             runOnMainSync {
                 val engine = androidx.media3.transformer.Transformer.Builder(app)
@@ -1377,6 +1383,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 } finally { early.recycle() }
                 val middle = motionAt(parts.first().style.keys, 950)
                 require(kotlin.math.abs(middle.zoom - 1.4f) < .001f && kotlin.math.abs(middle.x - .05f) < .001f)
+                val tail = requireNotNull(reader.getFrameAtTime(2800000, android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                val center = tail.getPixel(tail.width / 2, tail.height / 2)
+                tail.recycle()
+                require(android.graphics.Color.red(center) > android.graphics.Color.green(center) + 100) { "Missing photo at end of timeline" }
+                still.delete()
                 val frame = requireNotNull(reader.getFrameAtTime(2400000))
                 try { require(frame.width == 480 && frame.height == 640) } finally { frame.recycle() }
             } finally { reader.release() }

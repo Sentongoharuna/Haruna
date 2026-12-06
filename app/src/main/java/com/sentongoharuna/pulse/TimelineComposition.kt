@@ -49,6 +49,10 @@ internal data class TimelineStyle(
     val filter: String = "Original",
     val strength: Int = 100,
     val keys: List<MotionKey> = emptyList(),
+    val photo: Boolean = false,
+    val cutaway: String = "",
+    val cutawayOrigin: Long = 0,
+    val group: String = "",
 ) {
     fun effects(startMs: Long = 0): List<Effect> = buildList {
         if (rotation != 0 || mirror) add(ScaleAndRotateTransformation.Builder()
@@ -83,22 +87,40 @@ internal data class TimelineStyle(
 internal data class TimelinePart(val uri: Uri, val start: Long, val end: Long, val style: TimelineStyle)
 
 @androidx.annotation.OptIn(UnstableApi::class)
-internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: Int, music: Uri?): Composition {
+internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: Int, music: Uri?, fill: Boolean = false): Composition {
     require(parts.isNotEmpty())
+    val separateSound = parts.any { it.style.cutaway.isNotEmpty() }
     val picture = parts.map { part ->
         require(part.start >= 0 && part.end > part.start && part.style.speed > 0)
-        val media = MediaItem.Builder().setUri(part.uri).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
-            .setStartPositionMs(part.start).setEndPositionMs(part.end).build()).build()
-        EditedMediaItem.Builder(media).setRemoveAudio(part.style.muted)
-            .setSpeed(object : SpeedProvider {
-                override fun getSpeed(timeUs: Long) = part.style.speed
-                override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
-            })
+        val layer = part.style.cutaway.isNotEmpty()
+        val builder = MediaItem.Builder().setUri(if (layer) Uri.parse(part.style.cutaway) else part.uri)
+        if (part.style.photo && !layer) builder.setImageDurationMs(part.end - part.start)
+        else {
+            val offset = if (layer) part.style.cutawayOrigin else 0L
+            builder.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(part.start - offset).setEndPositionMs(part.end - offset).build())
+        }
+        EditedMediaItem.Builder(builder.build()).setFrameRate(30)
+            .setRemoveAudio(part.style.muted || separateSound || part.style.photo)
+            .setSpeed(constantSpeed(part.style.speed))
             .setEffects(Effects(emptyList(), part.style.effects(part.start) + Presentation.createForWidthAndHeight(
-                width, height, Presentation.LAYOUT_SCALE_TO_FIT))).build()
+                width, height, if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT))).build()
     }
-    val sequences = mutableListOf(if (parts.all { it.style.muted }) EditedMediaItemSequence.withVideoFrom(picture)
+    val sequences = mutableListOf(if (separateSound || parts.all { it.style.muted || it.style.photo }) EditedMediaItemSequence.withVideoFrom(picture)
         else EditedMediaItemSequence.withAudioAndVideoFrom(picture))
+    if (separateSound && parts.any { !it.style.photo && !it.style.muted }) {
+        val audioTrack = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+        for (part in parts) {
+            if (part.style.photo || part.style.muted) {
+                audioTrack.addGap(((part.end-part.start)*1000 / part.style.speed.toDouble()).toLong())
+            } else {
+                val source = MediaItem.Builder().setUri(part.uri).setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(part.start).setEndPositionMs(part.end).build()).build()
+                audioTrack.addItem(EditedMediaItem.Builder(source).setRemoveVideo(true).setSpeed(constantSpeed(part.style.speed)).build())
+            }
+        }
+        sequences.add(audioTrack.build())
+    }
     if (music != null) {
         val duration = ceil(parts.sumOf { (it.end - it.start) / it.style.speed.toDouble() }).toLong()
         val audio = MediaItem.Builder().setUri(music).setClippingConfiguration(
@@ -106,4 +128,10 @@ internal fun timelineComposition(parts: List<TimelinePart>, width: Int, height: 
         sequences.add(EditedMediaItemSequence.withAudioFrom(listOf(EditedMediaItem.Builder(audio).setRemoveVideo(true).build())))
     }
     return Composition.Builder(sequences).build()
+}
+
+
+private fun constantSpeed(value: Float) = object : SpeedProvider {
+    override fun getSpeed(timeUs: Long) = value
+    override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
 }
