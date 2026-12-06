@@ -1344,6 +1344,45 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             waitForIdleSync()
             val root = editor.window.decorView as ViewGroup
             awaitTagged(root, "du.live.coach", 4_000L)
+            fun tapButton(text: String) = runOnMainSync {
+                val button = findViews(root, android.widget.Button::class.java).first { it.text == text }
+                require(button.performClick())
+            }
+            val menus = mapOf(
+                "Clip tools" to "Duplicate",
+                "Picture & text" to "Keyframes and animation",
+                "Layers" to "Manage overlays",
+                "Speed and time" to "Reverse clip",
+                "Music" to "Choose audio file",
+                "Tracking and picture repair" to "Stabilise"
+            )
+            for ((button, item) in menus) {
+                tapButton(button)
+                waitForIdleSync()
+                runOnMainSync {
+                    val list = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                        .flatMap { findViews(it, android.widget.ListView::class.java) }.last()
+                    val position = (0 until list.count).first { list.getItemAtPosition(it).toString() == item }
+                    if (item == "Duplicate") {
+                        require(list.performItemClick(list.getChildAt(position - list.firstVisiblePosition), position, list.getItemIdAtPosition(position)))
+                    }
+                }
+                if (item != "Duplicate") sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                waitForIdleSync()
+            }
+            fun clipCount(): Int {
+                var count = 0
+                runOnMainSync { count = findViews(root, android.widget.Button::class.java).count {
+                    it.contentDescription?.toString()?.matches(Regex("Clip [0-9]+, .*")) == true
+                } }
+                return count
+            }
+            val duplicated = clipCount()
+            require(duplicated >= 2)
+            tapButton("Undo")
+            require(clipCount() == duplicated - 1)
+            tapButton("Redo")
+            require(clipCount() == duplicated)
             runOnMainSync {
                 require(findViews(root, TextView::class.java).any { it.text.contains("editor-entry-test.mp4") })
                 require(findViews(root, View::class.java).any { it.contentDescription == "Preview editor-entry-test.mp4" })

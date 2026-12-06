@@ -2026,6 +2026,17 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         exo.clearMediaItems()
         val serial = ++previewSerial
         exo.setPlaybackSpeed(style.rateAt(0))
+        if (source.startsWith("ASSEMBLY ")) playerView.post(object : Runnable {
+            override fun run() {
+                if (serial != previewSerial || player !== exo || isDestroyed) return
+                val clip = assemblyClips.getOrNull(assemblySelectedIndex) ?: return
+                if (!sequenceSeek.isPressed && clip.uri == uri) {
+                    sequenceSeek.progress = ((exo.currentPosition - clip.trimStartMs) * 1000 /
+                        (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1)).coerceIn(0, 1000).toInt()
+                }
+                playerView.postDelayed(this, 150)
+            }
+        })
         if (style.curve.isNotEmpty() || style.keys.any { it.gain != 1f }) playerView.post(object : Runnable {
             override fun run() {
                 if (serial != previewSerial || player !== exo || isDestroyed) return
