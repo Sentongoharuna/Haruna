@@ -451,7 +451,12 @@ object DevelopUgandaFivemods12CameraShell {
         val timecode = metric().apply { tag = "record_tally" }
         val storage = metric()
         val battery = metric()
-        val audio = metric()
+        val audio = metric().apply {
+            if (activity is DevelopUgandaCameraActivity && page in listOf(DevelopUgandaCameraPage.MAIN, DevelopUgandaCameraPage.TIKTOK)) {
+                contentDescription = "Movie audio level and mute"
+                setOnClickListener { activity.openStudioAudio() }
+            }
+        }
         fun row(vararg views: View): LinearLayout = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             views.forEach { addView(it, LinearLayout.LayoutParams(0, dp(22), 1f)) }

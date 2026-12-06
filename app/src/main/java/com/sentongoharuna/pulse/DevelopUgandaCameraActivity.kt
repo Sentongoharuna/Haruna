@@ -256,7 +256,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private data class IrisFrame(val cameraId: String, val physicalId: String?, val stop: Float?,
         val requested: Float?, val iso: Int?, val exposure: Long?, val received: Long,
-        val evIndex: Int?, val aeMode: Int?, val aeLock: Boolean?, val aeState: Int?)
+        val evIndex: Int?, val aeMode: Int?, val aeLock: Boolean?, val aeState: Int?,
+        val focal: Float?, val wb: Int?, val af: Int?, val distance: Float?, val frameNs: Long?)
     @Volatile private var irisFrame: IrisFrame? = null
     private var irisOwner: androidx.camera.core.Camera? = null
     private var irisTarget: Float? = null
@@ -445,7 +446,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_EXPOSURE_COMPENSATION),
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_MODE),
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_LOCK),
-                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE))
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE),
+                    result.get(android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH),
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AWB_MODE),
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AF_MODE),
+                    result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE),
+                    result.get(android.hardware.camera2.CaptureResult.SENSOR_FRAME_DURATION))
                 interviewLensDistance = result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE)
                 f9ActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
@@ -1190,7 +1196,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .setMessage(guide)
             .setPositiveButton("Done", null)
             .setNegativeButton(if (flower) "Flower colour: on" else "Flower colour: off") { _, _ ->
-                tikTokPrefs.edit().putBoolean("flower_colour", !flower).apply()
+                selectFlowerLook(!flower)
                 toast(if (flower) "Natural colour selected" else "Flower colour selected for TikTok Ready")
             }
             .setNeutralButton("Capture rate · $target fps target") { _, _ ->
@@ -2023,7 +2029,165 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private var viewfinderControls: ViewfinderControls? = null
 
+    private val studioPrefs by lazy { duSharedPreferences("studio_" + currentCameraPage().name, Context.MODE_PRIVATE) }
+    private var studioMuted = false
+    private var recordedFlower = false
+    private var flowerPreviewActive = false
+    private var studioMoveGeneration = 0
+    private var studioZoomA = 1f
+    private var studioZoomB = 2f
+    private var studioSeconds = 2
+    private var studioCurve = "Smooth"
+    private var studioReview: CameraTakeReview? = null
+
+    internal fun studioRecording() = recording != null
+    internal fun studioRefreshable() = cameraActivityResumed && !isFinishing && !isDestroyed
+    internal fun openStudioAudio() { viewfinderControls?.openAudio() }
+    internal fun pressStudioRecord() { if (recordButton.isEnabled) recordButton.performClick() }
+
+    internal fun studioReadings(): Map<String,String> {
+        val frame = freshIrisFrame()
+        val ev = camera?.cameraInfo?.exposureState
+        val wb = when (frame?.wb) {
+            1 -> "Auto"; 2 -> "Tungsten"; 3 -> "Fluorescent"; 4 -> "Warm fluor."
+            5 -> "Daylight"; 6 -> "Cloudy"; 7 -> "Twilight"; 8 -> "Shade"; else -> "—"
+        }
+        val focus = if (frame?.af == CaptureRequest.CONTROL_AF_MODE_OFF) {
+            frame.distance?.let { if (it == 0f) "Infinity" else String.format(Locale.US,"%.1f D",it) } ?: "Manual"
+        } else if (frame == null) "—" else if (v287FocusModeLabel()=="CONTINUOUS") "Auto" else v287FocusModeLabel()
+        val measuredEv = if (ev?.isExposureCompensationSupported == true && frame?.evIndex != null)
+            String.format(Locale.US,"%+.1f",frame.evIndex * ev.exposureCompensationStep.toFloat()) else "—"
+        val fps = requestedVideoFps()
+        val flower = tikTokPrefs.getBoolean("flower_colour",false)
+        return mapOf(
+            "Exposure compensation" to measuredEv,
+            "ISO / gain" to (frame?.iso?.toString() ?: "—"),
+            "Shutter speed" to (frame?.exposure?.takeIf { it > 0 }?.let { "1/" + (1e9 / it).roundToInt() } ?: "—"),
+            "White balance" to (if (proSensor.kelvin != null && proSensorTouched) "${proSensor.kelvin} K set" else wb),
+            "Focus and subject" to focus,
+            "Lens and focal length" to (frame?.focal?.let { String.format(Locale.US,"%.1f mm",it) } ?: "—"),
+            "Frame rate" to (frame?.frameNs?.takeIf { it > 0 }?.let { String.format(Locale.US,"%.1f live",1e9/it) } ?: if (fps > 0) "$fps target" else "Auto"),
+            "Zoom" to (camera?.cameraInfo?.zoomState?.value?.zoomRatio?.let { String.format(Locale.US,"%.1f×",it) } ?: "—"),
+            "Flower colour" to (if (flower) "Flower" else "Natural"),
+            "Movie audio" to when {
+                !proMic && mainControlsEnabled() -> "Off"
+                studioMuted -> "Muted"
+                recording == null -> "Ready"
+                audioAmplitude <= .000001 -> "Silent"
+                else -> "${(20.0 * log10(audioAmplitude)).roundToInt()} dBFS"
+            },
+            "Focus peaking and zebras" to v287AssistModeLabel(),
+            "Review last take" to (if (studioPrefs.contains("original")) "Last take" else "Empty")
+        )
+    }
+
+    private fun selectFlowerLook(enabled: Boolean) {
+        if (recording != null) { toast("Change the look before the next take"); return }
+        tikTokPrefs.edit().putBoolean("flower_colour", enabled).apply()
+        updateFlowerPreview()
+    }
+
+    private fun updateFlowerPreview() {
+        if (!isTikTokCam() || !::previewView.isInitialized || Build.VERSION.SDK_INT < 33) return
+        val enabled = tikTokPrefs.getBoolean("flower_colour", false)
+        flowerPreviewActive = runCatching {
+            previewView.setRenderEffect(if (enabled) TikTokPicture.flowerPreview() else null)
+            enabled
+        }.getOrDefault(false)
+    }
+
+    internal fun studioLookDescription(): String {
+        val enabled = tikTokPrefs.getBoolean("flower_colour", false)
+        return when {
+            !enabled -> "Original · natural   /   TikTok Ready · natural"
+            flowerPreviewActive -> "Preview · flower   /   Original · natural   /   TikTok Ready · flower"
+            else -> "Original · natural   /   TikTok Ready · flower (export only)"
+        }
+    }
+
+    private fun rememberOriginal(uri: Uri, video: Boolean) {
+        if (!viewfinderControlsEnabled() || uri == Uri.EMPTY) return
+        studioPrefs.edit().putString("original", uri.toString()).putBoolean("video",video)
+            .remove("ready").remove("readyLook").apply()
+    }
+
+    private fun showTakeReview() {
+        val original = studioPrefs.getString("original",null)
+        if (original == null) { toast("Capture a photo or video first"); return }
+        studioReview?.close()
+        studioReview = CameraTakeReview(this, root, previewView, bottomDeck).also { review ->
+            review.show(Uri.parse(original), studioPrefs.getBoolean("video",true),
+                studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural")
+        }
+    }
+
+    private fun studioDials(): List<CameraDial> {
+        val zoom = camera?.cameraInfo?.zoomState?.value
+        val z = if (zoom == null || zoom.maxZoomRatio <= zoom.minZoomRatio) emptyList() else
+            (listOf(zoom.minZoomRatio,zoom.maxZoomRatio,zoom.zoomRatio,studioZoomA,studioZoomB) +
+                listOf(.5f,1f,1.5f,2f,3f,4f,5f,10f)).filter { it in zoom.minZoomRatio..zoom.maxZoomRatio }.distinct().sorted()
+        fun endpoint(name:String, value:Float, apply:(Float)->Unit): CameraDial {
+            return CameraDial(name, "Choose a zoom ratio supported by the active lens.",
+                z.map { String.format(Locale.US,"%.2f×",it) }, z.indexOf(value).coerceAtLeast(0), if(z.size>1) { i -> apply(z[i]) } else null)
+        }
+        return listOf(
+            CameraDial("Movie audio", "Controls the microphone in the MP4. Companion WAV controls are separate.",
+                if (mainControlsEnabled() && !proMic) listOf("Disabled for this take") else listOf("Live","Muted"),
+                if (studioMuted && !(mainControlsEnabled() && !proMic)) 1 else 0, { i ->
+                    val mute = i == 1
+                    runCatching { recording?.mute(mute) }.onSuccess { studioMuted = mute }.onFailure { toast("Audio control unavailable on this take") }
+                }),
+            CameraDial("Review last take", "", open = ::showTakeReview),
+            CameraDial("Clear viewfinder", "", open = { viewfinderControls?.toggleClean() }),
+            endpoint("Zoom point A", studioZoomA) { studioZoomA=it },
+            endpoint("Zoom point B", studioZoomB) { studioZoomB=it },
+            CameraDial("Zoom move duration","Seconds from one zoom mark to the other.",listOf("1 s","2 s","3 s","4 s","5 s","6 s"),studioSeconds-1,{ studioSeconds=it+1 }),
+            CameraDial("Move curve","Interpolation for programmable zoom and A/B focus pulls.",listOf("Linear","Smooth"),if(studioCurve=="Smooth") 1 else 0,{ studioCurve=if(it==0) "Linear" else "Smooth" }),
+            CameraDial("Run zoom A → B","",open={ runStudioZoom(false) }),
+            CameraDial("Run zoom B → A","",open={ runStudioZoom(true) }),
+            CameraDial("Stop move","",open={ stopStudioMoves() })
+        )
+    }
+
+    private fun stopStudioMoves() {
+        studioMoveGeneration++
+        v255FocusPullGeneration++
+        v255FocusPullRunning=false
+    }
+
+    private fun runStudioZoom(reverse: Boolean) {
+        val cam = camera ?: return toast("Camera is starting")
+        val z = cam.cameraInfo.zoomState.value ?: return
+        if (z.maxZoomRatio <= z.minZoomRatio) return toast("This lens has fixed zoom")
+        val a = (if(reverse) studioZoomB else studioZoomA).coerceIn(z.minZoomRatio,z.maxZoomRatio)
+        val b = (if(reverse) studioZoomA else studioZoomB).coerceIn(z.minZoomRatio,z.maxZoomRatio)
+        if (a == b) return toast("Choose two different zoom marks")
+        val token = ++studioMoveGeneration
+        val smooth = studioCurve == "Smooth"
+        val start = SystemClock.uptimeMillis()
+        val ms = studioSeconds * 1000f
+        fun advance() {
+            if (token != studioMoveGeneration) return
+            if (camera !== cam || !studioRefreshable()) return
+            val t = ((SystemClock.uptimeMillis()-start)/ms).coerceIn(0f,1f)
+            val p = if(smooth) t*t*(3f-2f*t) else t
+            val future = cam.cameraControl.setZoomRatio((a+(b-a)*p).coerceIn(z.minZoomRatio,z.maxZoomRatio))
+            if (t<1f) uiHandler.postDelayed({ advance() },40L) else {
+                future.addListener({
+                    if (token==studioMoveGeneration) {
+                            toast(if(runCatching { future.get() }.isSuccess) "Zoom move complete" else "Zoom move interrupted")
+                    }
+                },ContextCompat.getMainExecutor(this))
+            }
+        }
+        advance()
+    }
+
+    internal fun studioPreview() = previewView
+    internal fun studioRoot() = root
+
     internal fun viewfinderDials(group: Int): List<CameraDial> {
+        if (group == 5) return studioDials()
         if (group == 4) {
             val anchor = viewfinderControls ?: settingsButton
             fun route(name: String, open: () -> Unit) = CameraDial(name, "", open = open)
@@ -2065,10 +2229,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     }),
                 CameraDial("Flower colour", "Adds vibrance to leaves and petals in the TikTok Ready export.",
                     listOf("Off", "On"), if (tikTokPrefs.getBoolean("flower_colour", false)) 1 else 0, { index ->
-                        tikTokPrefs.edit().putBoolean("flower_colour", index == 1).apply()
+                        selectFlowerLook(index == 1)
                     }),
                 CameraDial("Last saved frame rate", tikTokPrefs.getString("measured", null) ?: "Record a clip to measure its frame rate."),
                 CameraDial("TikTok picture guide", "", open = ::showTikTokPicture)
+            ) + listOf(
+                CameraDial("Focus peaking and zebras","Show sharp edges or bright highlights in the preview.",
+                    listOf("OFF","PEAK","ZEBRA","PEAK + ZEBRA"),
+                    listOf("OFF","PEAK","ZEBRA","PEAK + ZEBRA").indexOf(v287AssistModeLabel()).coerceAtLeast(0),
+                    { v287SetAssistMode(listOf("OFF","PEAK","ZEBRA","PEAK + ZEBRA")[it]) }),
+                CameraDial("Zebra threshold","Brightness at which stripes appear.",(70..100).map { "$it%" },proZebra-70,
+                    { proZebra=it+70; shotAssistView.zebraThreshold=(255*proZebra/100f).roundToInt() })
             )
         }
         val rows = proDials(group)
@@ -3898,6 +4069,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             )
         )
 
+        if (isTikTokCam()) updateFlowerPreview()
         if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
             applyNightPreview(v254Text("night_preview", "OFF"))
             motionEventsView = DevelopUgandaMotionEventsView(this).also {
@@ -5549,7 +5721,23 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
         )
 
+        var studioGesture = false
+        var gestureAt = 0L
+        var secondY = 0f
         previewView.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) studioGesture=false
+            if (viewfinderControlsEnabled() && !operatorLocked && event.actionMasked==MotionEvent.ACTION_POINTER_DOWN && event.pointerCount==2) {
+                studioGesture=true; gestureAt=event.eventTime; secondY=(event.getY(0)+event.getY(1))/2
+                gestureMoved=true; uiHandler.removeCallbacks(focusLockRunnable)
+            }
+            if (studioGesture) {
+                if (event.actionMasked==MotionEvent.ACTION_POINTER_UP && event.pointerCount==2) {
+                    val travel=abs((event.getY(0)+event.getY(1))/2-secondY)
+                    if (event.eventTime-gestureAt<320 || travel>=dp(60)) viewfinderControls?.toggleClean()
+                }
+                if (event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL) studioGesture=false
+                return@setOnTouchListener true
+            }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     showReportOperatorControlsTemporarily()
@@ -6943,7 +7131,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 inputUri = inputUri,
                 sourceName = sourceName,
                 profile = profile,
-                flowerColour = isTikTokCam() && tikTokPrefs.getBoolean("flower_colour", false)
+                flowerColour = isTikTokCam() && recordedFlower
             )
         )
         startNextAdditiveDelivery()
@@ -7087,7 +7275,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 publishAdditiveDelivery(
                                     temp = temp,
                                     folder = outputFolder,
-                                    filePrefix = outputPrefix
+                                    filePrefix = if(isStatus) outputPrefix else outputPrefix + if(request.flowerColour) "_FLOWER" else "_NATURAL"
                                 )
 
                             temp.delete()
@@ -7097,6 +7285,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 if (::statusView.isInitialized) {
                                     statusView.text = "$friendlyName READY"
                                     statusView.setTextColor(request.profile.chromeAccentColor)
+                                }
+                                if (!isStatus && studioPrefs.getString("original",null)==request.inputUri.toString()) {
+                                    studioPrefs.edit().putString("ready",deliveryUri.toString())
+                                        .putString("readyLook",if(request.flowerColour) "Flower" else "Natural").apply()
                                 }
                                 toast("$friendlyName READY • $verification")
                                 if (isStatus) {
@@ -9358,7 +9550,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             uiHandler.postDelayed({
                 if (v273ZoomRampGeneration != generation) return@postDelayed
                 val t = i.toFloat() / steps.toFloat()
-                val eased = t * t * (3f - 2f * t)
+                val eased = if (smooth) t * t * (3f - 2f * t) else t
                 val ratio = start + (end - start) * eased
                 try { cam.cameraControl.setZoomRatio(ratio) } catch (_: Exception) {}
                 if (i == steps) toast(String.format(Locale.US, "ZOOM RAMP COMPLETE • %.1f×", end))
@@ -14839,6 +15031,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        stopStudioMoves()
+        studioReview?.close(); studioReview=null
+        viewfinderControls?.leaveClean()
         proPhotoTicket++
         proPhotosPending = false
         proRestoreSeries?.invoke(); proRestoreSeries=null
@@ -15876,12 +16071,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             // worker may open a separate companion safety WAV; it never
             // replaces or rewrites CameraX's track.
             val prepared = vc.output.prepareRecording(this, outputOptions)
-            val pending = if (mainControlsEnabled() && !proMic) prepared else prepared.withAudioEnabled()
+            val pending = if (mainControlsEnabled() && !proMic) prepared else prepared.withAudioEnabled(viewfinderControlsEnabled() && studioMuted)
 
             var v28019LastRouteCheckMs = 0L
             var v28019AudioRouteWarned = false
 
             if (isInterviewCamera()) DevelopUgandaV271LiveCoach.silence(this)
+            if (isTikTokCam()) recordedFlower = tikTokPrefs.getBoolean("flower_colour",false)
             recording = pending.start(
                 ContextCompat.getMainExecutor(this)
             ) recordingEvents@{ event ->
@@ -16048,6 +16244,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             v255RecordedDurationNs = event.recordingStats.recordedDurationNanos
                             v255RecordedBytes = bytes
                             val cleanUri = event.outputResults.outputUri
+                            if (!hadError) rememberOriginal(cleanUri,true)
                             crashSafeTake?.onSegmentFinalized(
                                 cleanUri.takeIf { it != Uri.EMPTY },
                                 durationMs,
@@ -16347,6 +16544,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result:
                     ImageCapture.OutputFileResults
                 ) {
+                    result.savedUri?.let { rememberOriginal(it,false) }
                     if (mainControlsEnabled()) result.savedUri?.let { uri ->
                         proSavedPhotos.add(uri); proPhotoStatus="Saved ${proSavedPhotos.size} photo files"
                     }
@@ -18923,12 +19121,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val duration = v255FocusPullMsState.coerceIn(500, 2500)
         val steps = (duration / 50).coerceIn(10, 50)
         val token = ++v255FocusPullGeneration
+        val smooth = !viewfinderControlsEnabled() || studioCurve == "Smooth"
         v255FocusPullRunning = true
 
         for (i in 0..steps) {
             val delay = duration.toLong() * i.toLong() / steps.toLong()
             uiHandler.postDelayed({
                 if (token != v255FocusPullGeneration || !v255FocusPullOn) return@postDelayed
+                if (camera !== cam || !cameraActivityResumed) { v255FocusPullGeneration++; v255FocusPullRunning=false; return@postDelayed }
                 val t = i.toFloat() / steps.toFloat()
                 val eased = t * t * (3f - 2f * t)
                 val p = (start + (end - start) * eased).roundToInt()

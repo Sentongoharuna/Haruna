@@ -13,6 +13,22 @@ import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 
 internal object TikTokPicture {
+    @androidx.annotation.RequiresApi(33)
+    fun flowerPreview(): android.graphics.RenderEffect {
+        val shader=android.graphics.RuntimeShader("""
+            uniform shader inputFrame;
+            half4 main(float2 xy) {
+                half4 src=inputFrame.eval(xy);
+                float3 c=float3(src.rgb)/max(float(src.a),.001);
+                float y=dot(c,float3(.2126,.7152,.0722));
+                float mask=smoothstep(.015,.12,max(c.g-max(c.r,c.b),min(c.r,c.b)-c.g));
+                float room=1.-smoothstep(.78,.99,max(max(c.r,c.g),c.b));
+                return half4(half3(clamp(c+.18*mask*room*(c-float3(y)),0.,1.))*src.a,src.a);
+            }
+        """.trimIndent())
+        return android.graphics.RenderEffect.createRuntimeShaderEffect(shader,"inputFrame")
+    }
+
     fun portraitRaster(width: Int, height: Int, rotation: Int): Boolean =
         if (rotation % 180 != 0) height == 1080 && width == 1920 else width == 1080 && height == 1920
 

@@ -72,6 +72,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "generalImprove3CameraSurfaceStaysMinimal" to ::generalImprove3CameraSurfaceStaysMinimal,
             "generalImprove4RecordControlsAndGuidesStayProfessional" to ::generalImprove4RecordControlsAndGuidesStayProfessional,
             "mainShutterSavesThreeSeparatePhotos" to ::mainShutterSavesThreeSeparatePhotos,
+            "studioShortcutsPersistPerCamera" to ::studioShortcutsPersistPerCamera,
             "viewfinderSettingsOpenOnBothCameras" to ::viewfinderSettingsOpenOnBothCameras,
             "mainAdjustmentDialsReachCaptureSettings" to ::mainAdjustmentDialsReachCaptureSettings,
             "mainCameraHasMeasuredHybridQuickControl" to ::mainCameraHasMeasuredHybridQuickControl,
@@ -826,7 +827,83 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     require(o.outWidth>0 && o.outHeight>0 && o.outMimeType=="image/jpeg")
                 }
             }
+            runOnMainSync { a.viewfinderDials(5).first { it.name=="Review last take" }.open!!.invoke() }
+            val review=awaitTagged(root,"studio_review",4000)
+            require(review.isShown)
+            runOnMainSync { a.onBackPressedDispatcher.onBackPressed() }
         } finally { runOnMainSync { a.finish() }; waitForIdleSync() }
+    }
+
+    private fun studioShortcutsPersistPerCamera() {
+        val prefs=app.duSharedPreferences("camera_shortcuts",Context.MODE_PRIVATE)
+        val previous=prefs.all.mapValues { it.value.toString() }
+        prefs.edit().clear().commit()
+        fun onUi(work:()->Unit) {
+            var fail:Throwable?=null
+            runOnMainSync { try { work() } catch(e:Throwable) { fail=e } }
+            fail?.let { throw it }
+        }
+        fun open(type:Class<out DevelopUgandaCameraActivity>) =
+            startActivitySync(Intent(app,type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
+        fun finish(a:DevelopUgandaCameraActivity) { onUi { a.finish() }; waitForIdleSync() }
+        fun window(tag:String):View = android.view.inspector.WindowInspector.getGlobalWindowViews().mapNotNull {
+            it.findViewWithTag<View>(tag)
+        }.first()
+        try {
+            val main=open(DevelopUgandaAllProCameraActivity::class.java)
+            try {
+                val root=main.findViewById<ViewGroup>(android.R.id.content)
+                val toolbar=awaitTagged(root,"viewfinder_controls",5000) as ViewfinderControls
+                val all=awaitTagged(root,"quick_all",5000)
+                onUi { all.performClick() }
+                waitForIdleSync()
+                onUi {
+                    window("edit_studio_pins").performClick()
+                    window("pin_Movie audio").performClick()
+                    window("pin_Exposure compensation").performClick()
+                    require(prefs.getString("MAIN","")!!.contains("Movie audio"))
+                    require(!prefs.getString("MAIN","")!!.contains("Exposure compensation"))
+                }
+                onUi { window("edit_studio_pins").rootView.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,android.view.KeyEvent.KEYCODE_BACK))
+                    window("edit_studio_pins").rootView.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,android.view.KeyEvent.KEYCODE_BACK)) }
+                waitForIdleSync()
+                onUi {
+                    toolbar.toggleClean()
+                    require(root.findViewWithTag<View>("studio_show_controls").isShown)
+                    root.findViewWithTag<View>("studio_show_controls").performClick()
+                    require(root.findViewWithTag<View>("studio_show_controls")==null)
+                    main.openStudioAudio()
+                    require(root.findViewWithTag<View>("quick_choice_1").performClick())
+                    require(main.studioReadings()["Movie audio"]=="Muted")
+                    root.findViewWithTag<View>("quick_choice_0").performClick()
+                    val moves=main.viewfinderDials(5)
+                    moves.first { it.name=="Move curve" }.apply!!.invoke(0)
+                    require(main.viewfinderDials(5).first { it.name=="Move curve" }.value=="Linear")
+                }
+            } finally { finish(main) }
+            val again=open(DevelopUgandaAllProCameraActivity::class.java)
+            try {
+                val root=again.findViewById<ViewGroup>(android.R.id.content)
+                val shutter=awaitTagged(root,"quick_Shutter speed",5000) as android.widget.Button
+                require(shutter.text.toString().contains("\n"))
+                require(findTagged(root,"quick_Exposure compensation").isEmpty())
+            } finally { finish(again) }
+            val tik=open(DevelopUgandaTikTokCameraActivity::class.java)
+            try {
+                val root=tik.findViewById<ViewGroup>(android.R.id.content)
+                awaitTagged(root,"quick_Exposure compensation",5000)
+                onUi {
+                    val flower=tik.viewfinderDials(3).first { it.name=="Flower colour" }
+                    val old=flower.index
+                    flower.apply!!.invoke(1)
+                    require(tik.studioLookDescription().contains("Original · natural"))
+                    if(android.os.Build.VERSION.SDK_INT>=33) require(tik.studioLookDescription().startsWith("Preview · flower"))
+                    flower.apply.invoke(old)
+                }
+            } finally { finish(tik) }
+        } finally {
+            val edit=prefs.edit().clear(); previous.forEach { (key,value)->edit.putString(key,value) }; edit.commit()
+        }
     }
 
     private fun viewfinderSettingsOpenOnBothCameras() {

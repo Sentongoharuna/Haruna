@@ -24,6 +24,30 @@ internal class ViewfinderControls(
     private val theme = DevelopUgandaFivemods8Theme
     private val accent get() = DevelopUgandaModeProfiles.forPage(page).chromeAccentColor
     private val flyout = LinearLayout(camera).apply { orientation = VERTICAL; visibility = GONE }
+    private val catalogue = buildList {
+        add(Setting(0,"Exposure compensation","EV")); add(Setting(0,"Shutter speed","Shutter"))
+        add(Setting(0,"ISO / gain","ISO")); add(Setting(2,"White balance","WB"))
+        add(Setting(1,"Focus and subject","Focus")); add(Setting(3,"Frame rate","FPS"))
+        if(page==DevelopUgandaCameraPage.TIKTOK) add(Setting(3,"Flower colour","Look"))
+        add(Setting(1,"Lens and focal length","Lens")); add(Setting(1,"Zoom"))
+        add(Setting(5,"Movie audio","Audio")); add(Setting(3,"Focus peaking and zebras","Guides"))
+        add(Setting(5,"Review last take","Review")); add(Setting(5,"Clear viewfinder","Clear view"))
+        add(Setting(1,"Run focus pull A → B","Focus A→B")); add(Setting(5,"Run zoom A → B","Zoom A→B"))
+    }
+    private val preferences = camera.duSharedPreferences("camera_shortcuts",android.content.Context.MODE_PRIVATE)
+    private val defaultNames = if(page==DevelopUgandaCameraPage.TIKTOK) listOf("Exposure compensation","Flower colour","Focus and subject","Frame rate")
+        else listOf("Exposure compensation","Shutter speed","ISO / gain","White balance")
+    private var pins = (preferences.getString(page.name,null)?.split('|') ?: defaultNames)
+        .mapNotNull { name -> catalogue.firstOrNull { it.name == name } }.distinct().ifEmpty { catalogue.take(1) }
+    private val shortcuts = LinearLayout(camera)
+    private lateinit var next: Button
+    private var first = 0
+    private var slots = 1
+    private var cleanPanel: LinearLayout? = null
+    private var cleanRecord: Button? = null
+    private var oldZ = 0f
+    private var oldGearVisibility: Int? = null
+    private val cleanBack = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = leaveClean() }
     private val quickButtons = linkedMapOf<Setting, Button>()
     private var selection: Setting? = null
     private var lastLens: String? = null
@@ -31,11 +55,14 @@ internal class ViewfinderControls(
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closeEditor()
     }
-    private val observeLens = object : Runnable {
+    private val liveUpdate = object : Runnable {
         override fun run() {
-            if (!isAttachedToWindow || selection == null) return
-            if (lastLens != camera.irisLensKey()) render()
-            postDelayed(this, 650)
+            if (!isAttachedToWindow) return
+            if (camera.studioRefreshable() && windowVisibility == VISIBLE) {
+                if (selection != null && lastLens != camera.irisLensKey()) render()
+                refreshReadouts()
+            }
+            postDelayed(this, 500)
         }
     }
 
@@ -46,47 +73,105 @@ internal class ViewfinderControls(
         setPadding(dp(3), dp(2), dp(3), dp(2))
         addView(flyout, LayoutParams(-1, -2))
         val strip = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
-        val scroller = HorizontalScrollView(camera).apply {
-            isHorizontalScrollBarEnabled = true
-            isFillViewport = false
+        strip.addView(shortcuts,LayoutParams(0,-2,1f))
+        next = button("More ›") {
+            first = if(first+slots >= pins.size) 0 else first+slots
+            buildShortcuts()
+        }.apply { tag="quick_next"; contentDescription="Next page of pinned controls" }
+        strip.addView(next,spaced())
+        strip.addView(button("All",accent) { showAll() }.apply { tag="quick_all"; contentDescription="All controls" },spaced())
+        shortcuts.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val minWidth = maxOf(dp(83), (dp(83) * resources.configuration.fontScale).roundToInt())
+            val count = ((right-left)/minWidth).coerceAtLeast(1)
+            if(count!=slots) { slots=count; first=0; buildShortcuts() }
         }
-        val shortcuts = LinearLayout(camera)
-        val quick = buildList {
-            add(Setting(0, "Exposure compensation", "Exposure"))
-            add(Setting(1, "Focus and subject", "Focus"))
-            if (page == DevelopUgandaCameraPage.TIKTOK) add(Setting(3, "Flower colour"))
-            add(Setting(3, "Frame rate", "FPS"))
-            add(Setting(2, "White balance"))
-            add(Setting(1, "Zoom"))
-            add(Setting(0, "Shutter speed", "Shutter"))
-            add(Setting(0, "ISO / gain", "ISO"))
-        }
-        for (key in quick) {
-            val b = button(key.label) {
-                if (selection == key) closeEditor() else select(key)
-            }.apply { tag = "quick_${key.name}"; contentDescription = key.name }
-            shortcuts.addView(b, spaced())
-            quickButtons[key] = b
-        }
-        scroller.addView(shortcuts)
-        strip.addView(scroller, LayoutParams(0, -2, 1f))
-        strip.addView(button("All controls", accent) { showAll() }.apply { tag = "quick_all" }, spaced())
+        buildShortcuts()
+        camera.onBackPressedDispatcher.addCallback(camera,cleanBack)
         addView(strip, LayoutParams(-1, -2))
         camera.onBackPressedDispatcher.addCallback(camera, back)
     }
+
+    private fun buildShortcuts() {
+        shortcuts.removeAllViews(); quickButtons.clear()
+        val visible = pins.drop(first).take(slots)
+        for (key in visible) {
+            val b = button(key.label) {
+                val row=camera.viewfinderDials(key.group).firstOrNull { it.name==key.name }
+                when {
+                    row?.open!=null -> { closeEditor(); row.open.invoke() }
+                    selection?.name==key.name -> closeEditor()
+                    else -> select(key)
+                }
+            }.apply {
+                tag="quick_${key.name}"; isSelected=selection?.name==key.name
+                minWidth=dp(48); minimumWidth=dp(48); setPadding(dp(2),dp(2),dp(2),dp(2))
+            }
+            shortcuts.addView(b,LayoutParams(0,-2,1f).apply { marginEnd=dp(2) }); quickButtons[key]=b
+        }
+        // Keeping the page button's width stable avoids oscillating at a column boundary.
+        next.isEnabled = pins.size>slots
+        next.alpha = if(next.isEnabled) 1f else .55f
+        refreshReadouts()
+    }
+
+    private fun refreshReadouts() {
+        val values=camera.studioReadings()
+        for ((key,b) in quickButtons) {
+            val value=values[key.name]
+            val caption=if(value==null) key.label else "${key.label}\n$value"
+            if(b.text.toString()!=caption) {
+                b.text=caption; b.contentDescription=listOfNotNull(key.name,value).joinToString(", ")
+            }
+        }
+        val recordLabel=if(camera.studioRecording()) "Stop recording" else "Record"
+        cleanRecord?.let { if(it.text!=recordLabel) it.text=recordLabel }
+    }
+
+    fun toggleClean() {
+        if(cleanPanel!=null) { leaveClean(); return }
+        closeEditor()
+        val preview=camera.studioPreview()
+        val root=camera.studioRoot()
+        val gear=camera.findViewById<FrameLayout>(android.R.id.content).findViewWithTag<View>("camera_mode_settings")
+        oldGearVisibility=gear?.visibility; gear?.visibility=INVISIBLE
+        oldZ=preview.translationZ
+        val front=(0 until root.childCount).maxOfOrNull { root.getChildAt(it).z } ?: 0f
+        preview.translationZ=front+dp(8)
+        val panel=LinearLayout(camera).apply {
+            tag="studio_clear_controls"
+            addView(button("Show controls") { leaveClean() }.apply { tag="studio_show_controls" })
+            cleanRecord=button(if(camera.studioRecording()) "Stop recording" else "Record") { camera.pressStudioRecord(); refreshReadouts() }
+            addView(cleanRecord)
+            translationZ=preview.z+dp(8)
+        }
+        root.addView(panel,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin=(root.rootWindowInsets?.systemWindowInsetBottom ?: 0)+dp(8)
+        })
+        cleanPanel=panel; cleanBack.isEnabled=true
+    }
+
+    fun leaveClean() {
+        val panel=cleanPanel ?: return
+        (panel.parent as? FrameLayout)?.removeView(panel)
+        camera.studioPreview().translationZ=oldZ
+        val gear=camera.findViewById<FrameLayout>(android.R.id.content).findViewWithTag<View>("camera_mode_settings")
+        oldGearVisibility?.let { gear?.visibility=it }
+        cleanPanel=null; cleanRecord=null; cleanBack.isEnabled=false
+    }
+
+    fun openAudio() = select(Setting(5,"Movie audio","Audio"))
 
     private fun select(key: Setting) {
         selection = key
         back.isEnabled = true
         render()
-        removeCallbacks(observeLens)
-        postDelayed(observeLens, 650)
+
     }
 
     private fun closeEditor() {
         selection = null
         back.isEnabled = false
-        removeCallbacks(observeLens)
+        // The readout timer follows window attachment.
         render()
     }
 
@@ -114,10 +199,18 @@ internal class ViewfinderControls(
             value.text = if (text.isBlank() || text == "Details") key.label else "${key.label}  ·  $text"
         }
         showValue(dial?.value.orEmpty())
+        refreshReadouts()
         row.addView(value, LayoutParams(0, -2, 1f))
         row.addView(button("Done") { closeEditor(); quickButtons.entries.firstOrNull { it.key.name == key.name }?.value?.requestFocus() }
             .apply { tag = "quick_done" }, spaced())
         flyout.addView(row)
+        if (key.name=="Flower colour") flyout.addView(label(camera.studioLookDescription(),14f))
+        if (key.name=="Focus and subject" || key.name=="Manual focus distance") {
+            val aids=LinearLayout(camera)
+            if(key.name!="Manual focus distance") aids.addView(button("Distance") { select(Setting(1,"Manual focus distance","Focus distance")) })
+            aids.addView(button("Focus peaking") { select(Setting(3,"Focus peaking and zebras","Guides")) })
+            flyout.addView(HorizontalScrollView(camera).apply { addView(aids) })
+        }
         if (dial == null || dial.apply == null || dial.values.size < 2) {
             flyout.addView(label(dial?.detail?.takeIf { it.isNotBlank() } ?: "Unavailable on the active lens or in this capture mode.", 14f))
             return
@@ -190,6 +283,8 @@ internal class ViewfinderControls(
         }
         val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
         header.addView(label("All controls", 20f).apply { typeface = Typeface.DEFAULT_BOLD }, LayoutParams(0, -2, 1f))
+        lateinit var editPins: () -> Unit
+        header.addView(button("Edit pins") { editPins() }.apply { tag="edit_studio_pins"; contentDescription="Edit pinned shortcuts" })
         header.addView(button("Done") { allDialog?.dismiss() })
         panel.addView(header)
         val search = EditText(camera).apply {
@@ -207,14 +302,14 @@ internal class ViewfinderControls(
         val list = LinearLayout(camera).apply { orientation = VERTICAL }
         val scroll = ScrollView(camera).apply { addView(list) }
         panel.addView(scroll, LayoutParams(-1, 0, 1f))
-        val groups = MainCameraAdjustments.groups + "Display and camera tools"
+        val groups = MainCameraAdjustments.groups + listOf("Display and camera tools","Monitoring, review and moves")
         val sections = groups.indices.map { camera.viewfinderDials(it) }
         fun populate(query: String) {
             list.removeAllViews()
             val q = query.trim()
             for ((group, dials) in sections.withIndex()) {
                 val matched = dials.filter { d ->
-                    d.name.contains(q, true) || quickButtons.keys.any { it.name == d.name && it.label.contains(q, true) }
+                    d.name.contains(q, true) || catalogue.any { it.name == d.name && it.label.contains(q, true) }
                 }
                 if (matched.isEmpty()) continue
                 val title = if (page == DevelopUgandaCameraPage.TIKTOK && group == 3) "TikTok picture and recording" else groups[group]
@@ -232,6 +327,34 @@ internal class ViewfinderControls(
             }
             if (list.childCount == 0) list.addView(label("No matching settings", 16f))
             scroll.scrollTo(0, 0)
+        }
+        fun savePins(newPins: List<Setting>) {
+            pins=newPins
+            preferences.edit().putString(page.name,pins.joinToString("|") { it.name }).apply()
+            first=0; buildShortcuts()
+        }
+        editPins = {
+            search.visibility=GONE
+            list.removeAllViews()
+            list.addView(label("Pinned tools · ${page.name.lowercase()}",16f))
+            for (key in pins + catalogue.filter { it !in pins }) {
+                val pinned=key in pins
+                val row=LinearLayout(camera)
+                row.addView(button((if(pinned) "✓  " else "+  ")+key.label) {
+                    if(!pinned) savePins(pins+key)
+                    else if(pins.size>1) savePins(pins-key)
+                    else Toast.makeText(camera,"Keep at least one shortcut",Toast.LENGTH_SHORT).show()
+                    editPins()
+                }.apply { tag="pin_${key.name}"; isSelected=pinned; contentDescription=(if(pinned) "Unpin " else "Pin ")+key.name },LayoutParams(0,-2,1f))
+                if(pinned && key!=pins.first()) row.addView(button("Move up") {
+                    val items=pins.toMutableList(); java.util.Collections.swap(items,items.indexOf(key),items.indexOf(key)-1)
+                    savePins(items); editPins()
+                }.apply { contentDescription="Move ${key.name} earlier" })
+                list.addView(row)
+            }
+            list.addView(button("Restore default pins") {
+                savePins(defaultNames.map { name->catalogue.first { it.name==name } }); editPins()
+            })
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -257,8 +380,12 @@ internal class ViewfinderControls(
         }
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow(); removeCallbacks(liveUpdate); post(liveUpdate)
+    }
     override fun onDetachedFromWindow() {
-        removeCallbacks(observeLens)
+        leaveClean()
+        removeCallbacks(liveUpdate)
         back.isEnabled = false
         allDialog?.dismiss()
         super.onDetachedFromWindow()
