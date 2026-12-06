@@ -366,6 +366,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         narrationEngine?.shutdown();narrationEngine=null
+        playbackMask?.close();playbackMask=null
         thumbnails.shutdownNow()
         timeRenderer?.cancel()
         transformer?.cancel()
@@ -1833,6 +1834,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
     }
 
+    private var playbackMask:java.io.RandomAccessFile?=null
     @Volatile private var followSerial=0
 
     private fun selectTrackingPoint(clip:AssemblySelection,index:Int,session:Int?=null,find:Boolean=false) {
@@ -2431,11 +2433,26 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         exo.stop()
         exo.clearMediaItems()
         val serial = ++previewSerial
+        playbackMask?.close()
+        playbackMask=if(style.followFile.isBlank())null else runCatching{java.io.RandomAccessFile(style.followFile,"r")}.getOrNull()
+        val maskOrigin=playbackMask?.readLong() ?:0L
+        val maskEnd=playbackMask?.readLong() ?:0L
+        val sample=ByteArray(FollowMask.BYTES)
+        var shownSample=Long.MIN_VALUE
         exo.setPlaybackSpeed(style.rateAt(0))
         if (source.startsWith("ASSEMBLY ")) playerView.post(object : Runnable {
             override fun run() {
                 if (serial != previewSerial || player !== exo || isDestroyed) return
                 val clip = assemblyClips.getOrNull(assemblySelectedIndex) ?: return
+                playbackMask?.let { mask ->
+                    val ms=exo.currentPosition
+                    val index=if(ms in maskOrigin until maskEnd)(ms-maskOrigin)/FollowMask.STEP else -1
+                    if(index!=shownSample){
+                        shownSample=index
+                        val matched=index>=0 && runCatching{mask.seek(16+index*sample.size);mask.readFully(sample);sample.any{it.toInt()!=0}}.getOrDefault(false)
+                        statusView.text=if(index<0)"Outside analysed range" else if(matched)"Following · subject mask" else "Searching · effect paused"
+                    }
+                }
                 if (!sequenceSeek.isPressed && clip.uri == uri) {
                     sequenceSeek.progress = ((exo.currentPosition - clip.trimStartMs) * 1000 /
                         (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1)).coerceIn(0, 1000).toInt()
