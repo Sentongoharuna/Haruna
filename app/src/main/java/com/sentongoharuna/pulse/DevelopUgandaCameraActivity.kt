@@ -256,7 +256,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private data class IrisFrame(val cameraId: String, val physicalId: String?, val stop: Float?,
         val requested: Float?, val iso: Int?, val exposure: Long?, val received: Long,
-        val evIndex: Int?, val aeMode: Int?, val aeLock: Boolean?)
+        val evIndex: Int?, val aeMode: Int?, val aeLock: Boolean?, val aeState: Int?)
     @Volatile private var irisFrame: IrisFrame? = null
     private var irisOwner: androidx.camera.core.Camera? = null
     private var irisTarget: Float? = null
@@ -444,7 +444,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME), android.os.SystemClock.elapsedRealtime(),
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_EXPOSURE_COMPENSATION),
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_MODE),
-                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_LOCK))
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_LOCK),
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE))
                 interviewLensDistance = result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE)
                 f9ActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
@@ -1171,6 +1172,92 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     internal fun quietInterviewCoach() = recording != null && isInterviewCamera()
 
+    private fun isTikTokCam() = currentCameraPage() == DevelopUgandaCameraPage.TIKTOK
+    private val tikTokPrefs by lazy { duSharedPreferences("tiktok_picture", Context.MODE_PRIVATE) }
+    private var tikTokExposureOwner: Camera? = null
+    private var tikTokSessionFps: android.util.Range<Int>? = null
+
+    private fun showTikTokPicture() {
+        val target = requestedVideoFps()
+        val last = tikTokPrefs.getString("measured", "Record a clip to measure its frame rate.")
+        val guide = "Bring the subject close and leave space behind it. Use light from the side to reveal fine grooves and leaf edges. " +
+            "Tap the subject to focus and meter. Press and hold until exposure is held. Tap again to release.  " +
+            "TikTok Ready applies a light detail pass to the upload copy.\n\nLast original: $last"
+        val dialog = AlertDialog.Builder(this).setTitle("TikTok picture")
+            .setMessage(guide)
+            .setPositiveButton("Done", null)
+            .setNeutralButton("Capture rate · $target fps target") { _, _ ->
+                if (recording != null) {
+                    toast("Finish recording before changing frame rate")
+                } else {
+                    AlertDialog.Builder(this).setTitle("Capture frame rate")
+                        .setItems(arrayOf("Detail · 30 fps", "Motion · up to 60 fps")) { _, index ->
+                            tikTokPrefs.edit().putInt("target", if (index == 0) 30 else 60).apply()
+                            bindCamera()
+                        }.show()
+                }
+            }.create()
+        DevelopUgandaDialogStyler.show(dialog, currentCameraPage())
+    }
+
+    private fun measureTikTokTake(uri: Uri) {
+        val key = uri.toString()
+        tikTokPrefs.edit().putString("take", key).putString("measured", "Measuring saved file…").apply()
+        Thread {
+            val fps = TikTokPicture.savedFps(applicationContext, uri)
+            val label = fps?.let { String.format(Locale.US, "%.2f fps", it) } ?: "Frame rate unavailable"
+            runOnUiThread {
+                if (tikTokPrefs.getString("take", null) == key) {
+                    tikTokPrefs.edit().putString("measured", label).apply()
+                    if (!isDestroyed && cameraActivityResumed && recording == null) toast("Saved original · $label")
+                }
+            }
+        }.start()
+    }
+
+    private fun clearTikTokExposure() {
+        val owner = tikTokExposureOwner ?: return
+        tikTokExposureOwner = null
+        runCatching {
+            Camera2CameraControl.from(owner.cameraControl).addCaptureRequestOptions(
+                CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, false).build())
+        }
+    }
+
+    private fun holdTikTokExposure(cam: Camera, tap: Long) {
+        val supported = runCatching { Camera2CameraInfo.from(cam.cameraInfo)
+            .getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true }.getOrDefault(false)
+        if (!supported) { toast("Subject metered · exposure lock unavailable on this lens"); return }
+        val start = SystemClock.elapsedRealtime()
+        fun waitForFrame() {
+            if (coreFocusGeneration != tap || camera !== cam || !cameraActivityResumed || !focusLockActive) return
+            val frame = freshIrisFrame()
+            if (frame != null && frame.received > start && tikTokExposureOwner === cam && frame.aeLock == true) {
+                focusReticleView.text = "EXPOSURE HELD"
+                toast("Subject exposure held · tap to release")
+                return
+            }
+            if (SystemClock.elapsedRealtime() - start > 2400L) {
+                clearTikTokExposure()
+                focusReticleView.text = "METERED"
+                toast("Metered · exposure hold unconfirmed")
+                return
+            }
+            if (tikTokExposureOwner == null && frame != null && frame.received > start &&
+                frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_CONVERGED) {
+                val sent = runCatching {
+                    Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(
+                        CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true).build())
+                }.isSuccess
+                if (!sent) { toast("Exposure hold unavailable"); return }
+                tikTokExposureOwner = cam
+            }
+            uiHandler.postDelayed({ waitForFrame() }, 70L)
+        }
+        focusReticleView.text = "METERING"
+        waitForFrame()
+    }
+
     private fun isInterviewCamera(): Boolean =
         additiveModeProfile()?.page == DevelopUgandaCameraPage.INTERVIEW
 
@@ -1191,6 +1278,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         cameraPreviewStreaming = false
         uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
 
+        clearTikTokExposure()
         val ownedProvider = provider
         if (clearProvider) provider = null
         try {
@@ -1853,6 +1941,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val selectedFpsRange =
                 if (isInterviewCamera()) {
                     f9InterviewFrameRateRange(cam.cameraInfo)
+                } else if (isTikTokCam()) {
+                    tikTokSessionFps?.takeIf { it in fpsRanges }
                 } else if (requestedFps > 0) {
                     fpsRanges
                         .filter { it.upper >= requestedFps }
@@ -1929,6 +2019,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     CaptureRequest.CONTROL_AE_MODE,
                     CaptureRequest.CONTROL_AE_MODE_ON
                 )
+                if (isTikTokCam() && tikTokExposureOwner === cam) {
+                    builder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true)
+                }
                 if (isInterviewCamera()) {
                     // Restore the operator’s lock choice when applying a complete request.
                     builder.setCaptureRequestOption(
@@ -5436,6 +5529,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "SCREEN AIDS • MODE-SCOPED",
         )
         if (isInterviewCamera()) choices += "INTERVIEW CONTROLS"
+        if (isTikTokCam()) choices += "TIKTOK PICTURE · detail, exposure and saved fps"
 
         val dialog = AlertDialog.Builder(this)
             .setTitle("${currentCameraPage().name} CAMERA SETTINGS")
@@ -5492,7 +5586,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         ),
                     )
                     5 -> showParts9And10OverlaySettings()
-                    6 -> f9ShowInterviewSettingsSheet()
+                    6 -> if (isTikTokCam()) showTikTokPicture() else f9ShowInterviewSettingsSheet()
                 }
             }
             .setNegativeButton("CANCEL", null)
@@ -6390,6 +6484,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             // TikTok's delivery copy gets a restrained, reversible-looking
             // perceptual lift before its own re-encode.  The CameraX master
             // remains untouched, and this deliberately avoids grain/noise.
+            videoEffects += TikTokTextureEffect()
             videoEffects += Contrast(0.045f)
             videoEffects +=
                 HslAdjustment.Builder()
@@ -6456,11 +6551,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                     Thread {
                         try {
-                            val verification =
+                            val formatVerification =
                                 verifyAdditiveDelivery(
                                     temp = temp,
                                     expectedBitrateBps = deliveryBitrate
                                 )
+                            val verification = if (isStatus) formatVerification else {
+                                val fps = TikTokPicture.savedFps(applicationContext, Uri.fromFile(temp))
+                                val measured = fps?.let { String.format(Locale.US, "%.2f fps", it) } ?: "fps unavailable"
+                                "$formatVerification • $measured"
+                            }
                             val deliveryUri =
                                 publishAdditiveDelivery(
                                     temp = temp,
@@ -10574,7 +10674,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     }
                 }
 
-                if (!confirmed) {
+                if (hold && isTikTokCam() && supportsAe && result.isSuccess) {
+                    focusLockActive = true
+                    holdTikTokExposure(cam, token)
+                } else if (!confirmed) {
                     runCatching { cam.cameraControl.cancelFocusAndMetering() }
                     toast("Subject focus not confirmed")
                 } else if (hold) {
@@ -10611,6 +10714,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun releaseFocusLockForTap() {
+        clearTikTokExposure()
         coreFocusGeneration += 1L
         if (focusLockActive) {
             runCatching { camera?.cameraControl?.cancelFocusAndMetering() }
@@ -11770,6 +11874,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
         subjectZoomBaseline = null
         subjectZoomLastSeen = 0L
+        clearTikTokExposure()
+        tikTokSessionFps = null
         coreFocusGeneration += 1L
 
         applyThermalSafeProfileIfNeeded()
@@ -11933,6 +12039,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val videoBuilder =
                     VideoCapture.Builder(recorder)
 
+                if (isTikTokCam() && selectedCameraInfo != null) {
+                    tikTokSessionFps = TikTokPicture.captureRange(selectedCameraInfo.supportedFrameRateRanges, requestedVideoFps())
+                    tikTokSessionFps?.let { videoBuilder.setTargetFrameRate(it) }
+                }
                 if (isInterviewCamera()) {
                     val frameRange = f9InterviewFrameRateRange(selectedCameraInfo)
                     if (frameRange != null) {
@@ -11958,6 +12068,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     coreDeliveredBitrateBps
                 )
             } catch (_: Exception) {
+                tikTokSessionFps = null
                 VideoCapture.withOutput(Recorder.Builder().build()).also {
                     coreDeliveredProfileLabel = "DEVICE AUTO"
                     activeVideoFpsLabel = "AUTO FPS"
@@ -12024,6 +12135,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     p.bindToLifecycle(this, selector, preview, videoCapture!!)
                 } catch (unsupported: IllegalArgumentException) {
                     // Retry this lens with device-managed bitrate, FPS, SDR and stabilization.
+                    tikTokSessionFps = null
                     var bound: androidx.camera.core.Camera? = null
                     for (profile in (preferredQualities + sdrProfiles).distinct().filter { it in sdrProfiles } + Quality.HIGHEST) {
                         p.unbindAll()
@@ -15410,6 +15522,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 }.getOrNull()
 
                             if (!hadError && cleanUri != Uri.EMPTY) {
+                                if (isTikTokCam()) measureTikTokTake(cleanUri)
                                 DevelopUgandaFivemods12Identity.writeCleanSidecar(
                                     this@DevelopUgandaCameraActivity,
                                     cameraPage,
@@ -15727,7 +15840,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 format = chromeProfile.takeIf { it.hasProfileData }?.let { profile ->
                     listOfNotNull(
                         profile.qualityName,
-                        profile.frameRate?.let { "${it}FPS" },
+                        if (isTikTokCam()) "${requestedVideoFps()} FPS TARGET" else profile.frameRate?.let { "${it}FPS" },
                     ).joinToString(" • ")
                 },
                 // CameraX does not expose the negotiated encoder MIME here.
@@ -18668,6 +18781,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun requestedVideoFps(): Int {
+        if (isTikTokCam()) return tikTokPrefs.getInt("target", 30)
         additiveModeProfile()?.let { profile ->
             return if (
                 profile.page == DevelopUgandaCameraPage.INTERVIEW &&

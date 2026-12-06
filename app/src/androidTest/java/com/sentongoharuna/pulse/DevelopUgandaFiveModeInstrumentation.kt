@@ -88,6 +88,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
             "actionPriorityRejectsSharedMotion" to ::actionPriorityRejectsSharedMotion,
             "interviewBrandContainsRecordedGraphTrace" to ::interviewBrandContainsRecordedGraphTrace,
+            "tikTokPictureRetainsTextureAfterTwoEncodes" to { checkTikTokPicture(this, app) },
             "findFollowOutlinesPipeAndHandlesLoss" to ::findFollowOutlinesPipeAndHandlesLoss,
             "postProductionRendersSoundAndPicture" to ::postProductionRendersSoundAndPicture,
             "trackingAndRepairFollowFootage" to ::trackingAndRepairFollowFootage,
