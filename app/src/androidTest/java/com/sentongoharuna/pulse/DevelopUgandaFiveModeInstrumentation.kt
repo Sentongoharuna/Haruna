@@ -1416,8 +1416,30 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             runOnMainSync { require(findText(root) { it.contains("Guide paused") }) }
             tapButton("Resume")
             waitForIdleSync()
-            windowButton("Cancel")
-            waitForIdleSync()
+            runOnMainSync {
+                val target = android.view.inspector.WindowInspector.getGlobalWindowViews()
+                    .firstNotNullOf { it.findViewWithTag<View>("du.tracking.point") }
+                val field = target.javaClass.getDeclaredField("area").apply { isAccessible = true }
+                val area = field.get(target) as android.graphics.RectF
+                require(!area.isEmpty)
+                val now = android.os.SystemClock.uptimeMillis()
+                for (action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
+                    val event = android.view.MotionEvent.obtain(now, now, action,
+                        area.left + area.width()*13f/159, area.top + area.height()*26f/95, 0)
+                    try { target.dispatchTouchEvent(event) } finally { event.recycle() }
+                }
+            }
+            windowButton("Track")
+            val deadline = android.os.SystemClock.uptimeMillis()+12000
+            var complete = false
+            while (!complete && android.os.SystemClock.uptimeMillis()<deadline) {
+                runOnMainSync { complete = findText(root) { it.contains("Complete · Object tracking applied") } }
+                if (!complete) android.os.SystemClock.sleep(80)
+            }
+            require(complete) { "Guided tracking did not produce a result" }
+            tapButton("Preview result")
+            tapButton("Undo tracking")
+            runOnMainSync { require(findText(root) { it.contains("Tracking undone") }) }
             tapButton("Dismiss")
         } finally {
             runOnMainSync { editor.finish() }
