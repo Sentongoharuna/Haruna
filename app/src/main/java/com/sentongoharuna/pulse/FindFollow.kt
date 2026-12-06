@@ -23,7 +23,8 @@ internal object FollowMask {
         val small=Bitmap.createScaledBitmap(bitmap,N,N,true)
         return IntArray(N*N).also { small.getPixels(it,0,N,0,0,N,N); if(small!==bitmap)small.recycle() }
     }
-    data class Region(val bits:ByteArray,val count:Int,val x:Int,val y:Int,val shade:Int,val elongation:Double)
+    data class Region(val bits:ByteArray,val count:Int,val x:Int,val y:Int,val shade:Int,val elongation:Double,
+                      val frame:IntArray?=null)
     private fun distance(a:Int,b:Int)=maxOf(abs(Color.red(a)-Color.red(b)),abs(Color.green(a)-Color.green(b)),abs(Color.blue(a)-Color.blue(b)))
     fun region(p:IntArray,seed:Int,seen:BooleanArray=BooleanArray(p.size),queue:IntArray=IntArray(p.size)):Region? {
         if(seed !in p.indices || seen[seed])return null
@@ -42,7 +43,7 @@ internal object FollowMask {
         val d=hypot(vx-vy,2*cov)
         val bits=ByteArray(BYTES)
         for(k in 0 until count){val i=queue[k];bits[i/8]=(bits[i/8].toInt() or (1 shl (i%8))).toByte()}
-        return Region(bits,count,cx.roundToInt(),cy.roundToInt(),color,(vx+vy+d+1)/(vx+vy-d+1))
+        return Region(bits,count,cx.roundToInt(),cy.roundToInt(),color,(vx+vy+d+1)/(vx+vy-d+1),p)
     }
     fun inside(bits:ByteArray,i:Int)=(bits[i/8].toInt() and (1 shl (i%8)))!=0
     fun describe(p:IntArray,description:String):Region? {
@@ -108,7 +109,78 @@ internal object FollowMask {
     fun faceDetector()=com.google.mlkit.vision.face.FaceDetection.getClient(
         com.google.mlkit.vision.face.FaceDetectorOptions.Builder().setContourMode(com.google.mlkit.vision.face.FaceDetectorOptions.CONTOUR_MODE_ALL).build())
 
+    // Match the selected texture and its edges before growing a new region from a nearby colour.
+    // A fresh flood fill can select a different part of a long, unevenly lit object.
+    private fun translatedMask(pixels: IntArray, last: Region): Region? {
+        val previous = last.frame ?: return null
+        val samples = ArrayList<Int>()
+        val stride = (last.count + 63) / 64
+        var member = 0
+        for (i in previous.indices) {
+            if (!inside(last.bits, i)) continue
+            val x = i % N
+            val y = i / N
+            if (member++ % stride != 0) continue
+            samples.add(i)
+            if (x > 0 && !inside(last.bits, i - 1)) samples.add(i - 1)
+            if (x + 1 < N && !inside(last.bits, i + 1)) samples.add(i + 1)
+            if (y > 0 && !inside(last.bits, i - N)) samples.add(i - N)
+            if (y + 1 < N && !inside(last.bits, i + N)) samples.add(i + N)
+        }
+        if (samples.isEmpty()) return null
+
+        val positions = samples.toIntArray()
+        val minimumVisible = (positions.size * 4 + 4) / 5
+        var bestError = Double.POSITIVE_INFINITY
+        var bestTravel = Int.MAX_VALUE
+        var bestX = 0
+        var bestY = 0
+        for (dy in -20..20) {
+            for (dx in -20..20) {
+                val travel = dx * dx + dy * dy
+                if (travel > 23 * 23) continue
+                val offset = dy * N + dx
+                var error = 0
+                var visible = 0
+                for (i in positions) {
+                    if (i % N + dx !in 0 until N || i / N + dy !in 0 until N) continue
+                    error += distance(previous[i], pixels[i + offset])
+                    visible++
+                }
+                if (visible < minimumVisible) continue
+                val mean = error.toDouble() / visible
+                if (mean <= 6.0 && (mean < bestError || (mean == bestError && travel < bestTravel))) {
+                    bestError = mean
+                    bestTravel = travel
+                    bestX = dx
+                    bestY = dy
+                }
+            }
+        }
+        if (bestTravel == Int.MAX_VALUE) return null
+        if (bestTravel == 0) return last.copy(frame = pixels)
+        val bits = ByteArray(BYTES)
+        var count = 0
+        var sumX = 0
+        var sumY = 0
+        for (i in previous.indices) {
+            if (!inside(last.bits, i)) continue
+            val x = i % N + bestX
+            val y = i / N + bestY
+            if (x !in 0 until N || y !in 0 until N) continue
+            val j = y * N + x
+            bits[j / 8] = (bits[j / 8].toInt() or (1 shl (j % 8))).toByte()
+            sumX += x
+            sumY += y
+            count++
+        }
+        if (count < 5) return null
+        return last.copy(bits = bits, count = count, x = (sumX.toDouble() / count).roundToInt(),
+            y = (sumY.toDouble() / count).roundToInt(), frame = pixels)
+    }
+
     fun next(p:IntArray,last:Region,original:Region):Region? {
+        translatedMask(p, last)?.let { return it }
         val queue=IntArray(p.size);val seen=BooleanArray(p.size);var best:Region?=null;var bestCost=Double.MAX_VALUE
         for(y in maxOf(0,last.y-20)..minOf(N-1,last.y+20) step 2)
             for(x in maxOf(0,last.x-20)..minOf(N-1,last.x+20) step 2){
