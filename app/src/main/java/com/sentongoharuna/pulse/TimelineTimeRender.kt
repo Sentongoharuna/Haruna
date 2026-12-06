@@ -32,6 +32,31 @@ internal class TimelineTimeRender {
         } finally { activeId = -1 }
     }
 
+    fun portrait(source:File,output:File) {
+        // Extract warm skin-range chroma as a soft matte, then blend a spatially smoothed copy.
+        val graph="[0:v]format=yuv444p,split=3[base][smooth][key];"+
+            "[smooth]gblur=sigma=1.8[soft];[key]format=yuva444p,chromakey=0xBD896E:0.12:0.09,alphaextract,negate[mask];"+
+            "[base][soft][mask]maskedmerge,format=yuv420p[v]"
+        run(listOf("-i",source.path,"-filter_complex_threads","1","-filter_complex",graph,"-map","[v]","-map","0:a:0?",
+            "-c:v","mpeg4","-q:v","3","-threads","2","-c:a","copy",output.path))
+    }
+
+    fun dialogue(source: File, output: File, kind: String, durationMs: Long) {
+        val seconds = durationMs / 1000.0
+        val fade = minOf(1.0, seconds / 2)
+        val filter = when (kind) {
+            "Reduce background noise" -> "afftdn=nf=-25"
+            "Enhance dialogue" -> "highpass=f=90,equalizer=f=3000:t=q:w=1:g=3,acompressor=threshold=0.13:ratio=2"
+            "Normalise clip loudness" -> "loudnorm=I=-16:TP=-1.5:LRA=11"
+            "Fade audio in and out" -> "afade=t=in:d=$fade,afade=t=out:st=${seconds-fade}:d=$fade"
+            "Lower clip volume" -> "volume=0.5"
+            "Raise clip volume" -> "volume=1.4,alimiter=limit=0.96"
+            else -> error("Unknown audio edit")
+        }
+        run(listOf("-i",source.path,"-map","0:v:0","-map","0:a:0","-af",filter,
+            "-c:v","copy","-c:a","aac","-ar","48000","-b:a","160k",output.path))
+    }
+
     fun repair(source:File,output:File,kind:String,level:Int) {
         require(level in 0..2)
         val filter=when(kind){

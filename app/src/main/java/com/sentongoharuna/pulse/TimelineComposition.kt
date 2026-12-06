@@ -65,7 +65,7 @@ internal data class TimelineStyle(
     val curve: List<Pair<Long,Float>> = emptyList(),
     val grade: Grade = Grade(),
     val layers: List<TimelineLayer> = emptyList(),
-    val shotEffect:Int=0, val effectAmount:Int=70,
+    val shotEffect:Int=0, val effectAmount:Int=70, val subtitles:String="",
 ) {
     fun gainAt(ms: Long) = if (keys.isEmpty()) 1f else motionAt(keys,ms).gain
 
@@ -119,7 +119,11 @@ internal data class TimelineStyle(
     fun framedEffects(width: Int, height: Int, fill: Boolean, start: Long = 0, exporting: Boolean = false): List<Effect> {
         val geometry = if (canvas != CanvasEdit()) TimelineCanvas(width,height,fill,this,start)
             else Presentation.createForWidthAndHeight(width,height,if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT)
-        return effects(start) + geometry + (if(shotEffect in 1..3 && effectAmount>0) listOf(ShotEffect(shotEffect,effectAmount)) else emptyList()) + layers.map { CompositeLayer(it,start,exporting) }
+        val cues = if (subtitles.isBlank()) emptyList() else DevelopUgandaCaptionReview.parseSrt(subtitles)
+        val captionEffect = if (cues.isEmpty()) emptyList() else listOf(OverlayEffect(listOf(
+            DevelopUgandaReviewedCaptionOverlay(cues.map { it.copy(startMs=it.startMs-start,endMs=it.endMs-start) })
+        )))
+        return effects(start) + geometry + (if(shotEffect in 1..3 && effectAmount>0) listOf(ShotEffect(shotEffect,effectAmount)) else emptyList()) + layers.map { CompositeLayer(it,start,exporting) } + captionEffect
     }
     fun effects(startMs: Long = 0): List<Effect> = buildList {
         if (rotation != 0 || mirror) add(ScaleAndRotateTransformation.Builder()
