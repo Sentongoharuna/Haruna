@@ -890,10 +890,27 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 waitForIdleSync()
                 val shot = requireNotNull(uiAutomation.takeScreenshot())
                 val name = if (isTikTok) "TikTok-Camera-Controls.png" else "Main-Camera-Controls.png"
-                java.io.File(camera.getExternalFilesDir(null), name).outputStream().use {
-                    require(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                // Gradle removes the debug app after instrumentation. Publish the test image
+                // to shared Pictures so the workflow can collect it after that uninstall.
+                val images = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val fields = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/develop.uganda")
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
                 }
-                shot.recycle()
+                val image = requireNotNull(camera.contentResolver.insert(images, fields))
+                try {
+                    requireNotNull(camera.contentResolver.openOutputStream(image)).use {
+                        require(shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                    fields.clear()
+                    fields.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                    require(camera.contentResolver.update(image, fields, null, null) == 1)
+                } catch (error: Throwable) {
+                    camera.contentResolver.delete(image, null, null)
+                    throw error
+                } finally { shot.recycle() }
                 onUi {
                     camera.viewfinderDials(3).first { it.name == key }.apply!!.invoke(old)
                     camera.onBackPressedDispatcher.onBackPressed()

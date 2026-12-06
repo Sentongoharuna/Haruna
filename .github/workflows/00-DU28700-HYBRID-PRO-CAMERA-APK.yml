@@ -96,8 +96,8 @@ jobs:
           disable-animations: true
           script: |
             timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
-            adb pull /sdcard/Android/data/com.sentongoharuna.pulse/files/TikTok-Camera-Controls.png
-            adb pull /sdcard/Android/data/com.sentongoharuna.pulse/files/Main-Camera-Controls.png
+            adb pull /sdcard/Pictures/develop.uganda/TikTok-Camera-Controls.png
+            adb pull /sdcard/Pictures/develop.uganda/Main-Camera-Controls.png
             adb pull /sdcard/Movies/develop.uganda/INTERVIEW_GRAPH_FIXTURE_BRAND.mp4 Interview-Graph-Export-Test.mp4
 
       - name: Upload decoded-frame verified graph example
