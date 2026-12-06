@@ -918,7 +918,12 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     val old=flower.index
                     flower.apply!!.invoke(1)
                     require(tik.studioLookDescription().contains("Original · natural"))
-                    if(android.os.Build.VERSION.SDK_INT>=33) require(tik.studioLookDescription().startsWith("Preview · flower"))
+                    if(android.os.Build.VERSION.SDK_INT>=33) {
+                        require(tik.studioLookDescription().startsWith("Preview · flower"))
+                        flower.apply!!.invoke(2)
+                        require(tik.studioLookDescription().startsWith("Preview only · flower"))
+                        require(!tik.duSharedPreferences("tiktok_picture",Context.MODE_PRIVATE).getBoolean("flower_colour",true))
+                    }
                     flower.apply!!.invoke(old)
                 }
             } finally { finish(tik) }

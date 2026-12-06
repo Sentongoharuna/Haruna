@@ -2079,7 +2079,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "Lens and focal length" to (frame?.focal?.let { String.format(Locale.US,"%.1f mm",it) } ?: "—"),
             "Frame rate" to (frame?.frameNs?.takeIf { it > 0 }?.let { String.format(Locale.US,"%.1f live",1e9/it) } ?: if (fps > 0) "$fps target" else "Auto"),
             "Zoom" to (camera?.cameraInfo?.zoomState?.value?.zoomRatio?.let { String.format(Locale.US,"%.1f×",it) } ?: "—"),
-            "Flower colour" to (if (flower) "Flower" else "Natural"),
+            "Flower colour" to (if (flower) "Flower" else if (flowerPreviewActive) "Preview" else "Natural"),
             "Movie audio" to when {
                 !proMic && mainControlsEnabled() -> "Off"
                 studioMuted -> "Muted"
@@ -2092,15 +2092,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         )
     }
 
-    private fun selectFlowerLook(enabled: Boolean) {
+    private fun selectFlowerLook(enabled: Boolean, previewOnly: Boolean = false) {
         if (recording != null) { toast("Change the look before the next take"); return }
-        tikTokPrefs.edit().putBoolean("flower_colour", enabled).apply()
+        tikTokPrefs.edit().putBoolean("flower_colour", enabled && !previewOnly)
+            .putBoolean("flower_preview_only", enabled && previewOnly).apply()
         updateFlowerPreview()
     }
 
     private fun updateFlowerPreview() {
         if (!isTikTokCam() || !::previewView.isInitialized || Build.VERSION.SDK_INT < 33) return
-        val enabled = tikTokPrefs.getBoolean("flower_colour", false)
+        val enabled = tikTokPrefs.getBoolean("flower_colour", false) || tikTokPrefs.getBoolean("flower_preview_only",false)
         flowerPreviewActive = runCatching {
             previewView.setRenderEffect(if (enabled) TikTokPicture.flowerPreview() else null)
             enabled
@@ -2110,6 +2111,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun studioLookDescription(): String {
         val enabled = tikTokPrefs.getBoolean("flower_colour", false)
         return when {
+            !enabled && tikTokPrefs.getBoolean("flower_preview_only", false) && flowerPreviewActive ->
+                "Preview only · flower   /   Original and TikTok Ready · natural"
             !enabled -> "Original · natural   /   TikTok Ready · natural"
             flowerPreviewActive -> "Preview · flower   /   Original · natural   /   TikTok Ready · flower"
             else -> "Original · natural   /   TikTok Ready · flower (export only)"
@@ -2243,8 +2246,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
                     }),
                 CameraDial("Flower colour", "Adds vibrance to leaves and petals in the TikTok Ready export.",
-                    listOf("Off", "On"), if (tikTokPrefs.getBoolean("flower_colour", false)) 1 else 0, { index ->
-                        selectFlowerLook(index == 1)
+                    if(Build.VERSION.SDK_INT>=33) listOf("Natural","Save flower","Preview only") else listOf("Natural","Save flower"),
+                    if(tikTokPrefs.getBoolean("flower_colour",false)) 1 else if(flowerPreviewActive) 2 else 0, { index ->
+                        selectFlowerLook(index!=0, previewOnly=index==2)
                     }),
                 CameraDial("Last saved frame rate", tikTokPrefs.getString("measured", null) ?: "Record a clip to measure its frame rate."),
                 CameraDial("TikTok picture guide", "", open = ::showTikTokPicture)

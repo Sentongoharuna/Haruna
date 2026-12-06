@@ -207,6 +207,12 @@ internal class ViewfinderControls(
             .apply { tag = "quick_done" }, spaced())
         flyout.addView(row)
         if (key.name=="Flower colour") flyout.addView(label(camera.studioLookDescription(),14f))
+        if (key.name=="Movie audio" && page==DevelopUgandaCameraPage.MAIN) {
+            val audio=LinearLayout(camera)
+            audio.addView(button("WAV gain") { select(Setting(3,"WAV input gain","WAV input gain")) })
+            audio.addView(button("WAV limiter") { select(Setting(3,"WAV limiter")) })
+            flyout.addView(HorizontalScrollView(camera).apply { addView(audio) })
+        }
         if (key.name=="Focus and subject" || key.name=="Manual focus distance") {
             val aids=LinearLayout(camera)
             if(key.name!="Manual focus distance") aids.addView(button("Distance") { select(Setting(1,"Manual focus distance","Focus distance")) })
