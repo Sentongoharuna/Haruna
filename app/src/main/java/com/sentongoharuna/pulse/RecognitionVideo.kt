@@ -9,11 +9,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.CanvasOverlay
 import kotlin.math.roundToInt
 
-internal data class RecognitionSetting(val mode: String, val minimumScore: Float) {
-    val enabled get() = DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION"
+internal data class RecognitionSetting(val mode: String, val minimumScore: Float, val people: List<String> = emptyList()) {
+    val enabled get() = DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION" && (mode != ParticipantRoster.MODE || people.isNotEmpty())
 }
 
-data class RecognitionCue(val startUs: Long, val mode: String, val minimumScore: Float)
+data class RecognitionCue(val startUs: Long, val mode: String, val minimumScore: Float, val people: List<String> = emptyList())
 
 internal class RecognitionTimeline {
     private val cues = mutableListOf<RecognitionCue>()
@@ -21,10 +21,10 @@ internal class RecognitionTimeline {
     fun update(timeUs: Long, setting: RecognitionSetting) {
         val last = cues.lastOrNull()
         val mode = if (setting.enabled) setting.mode else "OFF"
-        if (last?.mode == mode && (mode == "OFF" || last.minimumScore == setting.minimumScore)) return
+        if (last?.mode == mode && (mode == "OFF" || last.minimumScore == setting.minimumScore && last.people == setting.people)) return
         val at = maxOf(0, timeUs, last?.startUs ?: 0)
         if (last?.startUs == at) cues.removeAt(cues.lastIndex)
-        cues.add(RecognitionCue(at, mode, setting.minimumScore))
+        cues.add(RecognitionCue(at, mode, setting.minimumScore, setting.people.toList()))
     }
     fun finish() = cues.toList().takeIf { copy -> copy.any { it.mode != "OFF" } }.orEmpty()
 }
@@ -108,7 +108,7 @@ internal class RecognitionVideoOverlay(
         } ?: error("Unable to read the recognition video frame")
         try {
             val model = detector ?: DevelopUgandaTypedDetector(context).also { detector = it }
-            val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode), cue.minimumScore)
+            val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode, cue.people), cue.minimumScore)
             frames.draw(canvas, matches, bitmap.width, bitmap.height)
         } finally { bitmap.recycle() }
     }

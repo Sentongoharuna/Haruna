@@ -1,5 +1,5 @@
-name: 00 - DU 291.39 CONSTRUCTION APK
-# Builds V291.39 from the committed Android project.
+name: 00 - DU 291.40 CAMERA CONTROLS APK
+# Builds V291.40 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29139-construction'
+      - 'codex/du29140-camera-controls'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29139' app/build.gradle.kts
-          grep -F 'versionName = "291.39-construction"' app/build.gradle.kts
+          grep -F 'versionCode = 29140' app/build.gradle.kts
+          grep -F 'versionName = "291.40-camera-controls"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29139-CONSTRUCTION-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29140-CAMERA-CONTROLS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 74 bounded API 35 device tests
+      - name: Run all 76 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -100,12 +100,13 @@ jobs:
             adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt
             adb pull /sdcard/Download/develop.uganda/Telephoto-Check.txt
             adb pull /sdcard/Movies/develop.uganda/RECOGNITION_TOOL_FIXTURE_RECOGNITION.mp4 Recognition-Export-Test.mp4
+            adb pull /sdcard/Movies/develop.uganda/PARTICIPANT_CHECK_RECOGNITION.mp4 Participant-Names-Test.mp4
             adb pull /sdcard/Movies/develop.uganda/CONSTRUCTION_FIXTURE_RECOGNITION.mp4 Construction-Recognition-Test.mp4
             adb pull /sdcard/Movies/develop.uganda/MOVING_RECOGNITION_FIXTURE_RECOGNITION.mp4 Moving-Recognition-Test.mp4
             adb pull /sdcard/Download/develop.uganda/Zoom-Burst-Check.txt
             adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
-            for page in Reference Coach Tools Recognition ClearPhone ClearFold; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
+            for page in Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
             adb pull /sdcard/Pictures/develop.uganda/Editor-Tracks.png
             adb pull /sdcard/Pictures/develop.uganda/Tabletop-Interview.png
             adb pull /sdcard/Pictures/develop.uganda/Gallery-Actions.png
@@ -124,13 +125,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29139-CONSTRUCTION-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29140-CAMERA-CONTROLS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
             Recognition-Export-Test.mp4
             Moving-Recognition-Test.mp4
             Construction-Recognition-Test.mp4
+            Participant-Names-Test.mp4
             Zoom-Burst-Check.txt
             Aperture-Check.txt
             Highlight-Protect-Check.txt
@@ -148,7 +150,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29139-CONSTRUCTION-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29140-CAMERA-CONTROLS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

@@ -247,10 +247,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
     private var graphTakeId: String? = null
+    private val participantDesk = ParticipantDesk(this)
+    internal fun showParticipants() = participantDesk.showRoster()
     private val recognitionTimeline = RecognitionTimeline()
     private var recognitionStatusAtNs = 0L
     private fun recognitionSetting() = RecognitionSetting(v255SubjectTracking,
-        if (TrackerControls.get(this, TrackerControls.Setting.RECOGNITION_SCORE) == "STRICT") .55f else .30f)
+        if (TrackerControls.get(this, TrackerControls.Setting.RECOGNITION_SCORE) == "STRICT") .55f else .30f,
+        if (v255SubjectTracking == ParticipantRoster.MODE) ParticipantRoster.exportIds(this) else emptyList())
     internal fun markRecognitionChange() {
         if (f9ActiveTake != null && mainControlsEnabled() && recognitionStatusAtNs > 0L) {
             recognitionTimeline.update((v255RecordedDurationNs + (SystemClock.elapsedRealtimeNanos() - recognitionStatusAtNs)) / 1000,
@@ -1633,8 +1636,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        participantDesk.save(outState)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        participantDesk.restore(savedInstanceState)
 
         // Install an application-owned surface before touching any camera,
         // sensor, location or preference service.  On some Fold firmware the
@@ -2538,6 +2546,36 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
     private var lastSavedBracket = emptyList<Uri>()
 
+    private val cameraKeyDown = mutableMapOf<Int, Pair<Long,String>>()
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val code = event.keyCode
+        if (code != android.view.KeyEvent.KEYCODE_VOLUME_UP && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
+            return super.dispatchKeyEvent(event)
+        val held = cameraKeyDown[code]
+        val ready = cameraActivityResumed && mainControlsEnabled() && !operatorLocked && hasWindowFocus() &&
+            !isFinishing && currentFocus !is android.widget.EditText && viewfinderControls != null
+        if (event.action == android.view.KeyEvent.ACTION_UP && held != null) {
+            cameraKeyDown.remove(code)
+            if (ready && !event.isCanceled && event.downTime == held.first) runAssignedControl(held.second)
+            return true
+        }
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && ready) {
+            val action = CameraButtonSetup.volume(this,code)
+            if (held != null && held.first == event.downTime) return true
+            if (action != "System volume" && event.repeatCount == 0) {
+                cameraKeyDown[code] = event.downTime to action
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+    private fun runAssignedControl(action: String) {
+        when (action) {
+            "Shutter" -> pressStudioRecord()
+            "Tools 1–12" -> viewfinderControls?.openToolList()
+            "Clear view" -> viewfinderControls?.toggleClean()
+        }
+    }
     internal fun installCameraTools(rows: List<CameraToolRow>) { viewfinderControls?.installCameraTools(rows) }
     internal fun closeCameraTools() { viewfinderControls?.closeCameraTools() }
     internal fun studioRoot() = root
@@ -2829,7 +2867,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val labels=levels.map { String.format(Locale.US,"%.2f×",it) }
                 dial("Zoom","Optical and digital range reported by the active camera.",labels,labels[levels.indexOf(zoom.zoomRatio)]) { cam.cameraControl.setZoomRatio(levels[labels.indexOf(it)]) }
             } else note("Zoom","This lens reports a fixed field of view.")
-            dial("Focus and subject","Tap a subject on the viewfinder. Choose continuous AF, a subject type or a held focus.",listOf("CONTINUOUS","AF LOCK","TAP OBJECT","AUTO TYPE","PERSON","VEHICLE","ANIMAL","BIRD","AIRCRAFT","CONSTRUCTION"),v287FocusModeLabel()) {
+            dial("Focus and subject","Tap a subject on the viewfinder. Choose continuous AF, a subject type or a held focus.",listOf("CONTINUOUS","AF LOCK","TAP OBJECT","AUTO TYPE","PERSON","VEHICLE","ANIMAL","BIRD","AIRCRAFT","CONSTRUCTION",ParticipantRoster.MODE),v287FocusModeLabel()) {
                 beforeTake { commitMainSensor { s.focus=null }; v287SetFocusMode(it) }
             }
             val near=c?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
@@ -6298,13 +6336,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         val now =
                             SystemClock.elapsedRealtime()
 
+                        val gesture = if (mainControlsEnabled()) CameraButtonSetup.get(this,CameraButtonSetup.Option.DOUBLE) else "Lens / punch-in"
                         if (
-                            now -
+                            gesture != "Focus only" && now -
                                 lastPreviewTapMs <
                             340L &&
                             !operatorLocked
                         ) {
-                            if (recording == null) {
+                            if (gesture != "Lens / punch-in") {
+                                runAssignedControl(gesture)
+                            } else if (recording == null) {
                                 selectedCameraDeviceId =
                                     null
 
@@ -6493,7 +6534,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             toast("MARK SIDECAR WRITE FAILED")
             return
         }
-        recordButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        CameraButtonSetup.feedback(recordButton,HapticFeedbackConstants.KEYBOARD_TAP)
         toast("MARK ${DevelopUgandaTakeMarks.format(mark.elapsedMs)}")
     }
 
@@ -15445,6 +15486,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        cameraKeyDown.clear()
         closeCameraTools()
         stopStudioMoves()
         studioReview?.close(); studioReview=null
@@ -17686,7 +17728,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return when (mode) {
             "PRIMARY FACE", "FACE TRACK" -> v255SetSubjectTrackingMode("PRIMARY FACE")
             "TAP FACE", "TOUCH TRACK" -> v255SetSubjectTrackingMode("TAP FACE")
-            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION" -> v255SetSubjectTrackingMode(mode)
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE -> v255SetSubjectTrackingMode(mode)
             "AF LOCK" -> {
                 v255SetSubjectTrackingMode("OFF")
                 if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) {
@@ -19189,7 +19231,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val mode = when (value.trim().uppercase(Locale.US)) {
             "PRIMARY FACE" -> "PRIMARY FACE"
             "TAP FACE" -> "TAP FACE"
-            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
             else -> "OFF"
         }
         if (mode != "OFF" && v255FocusPullOn) {
@@ -22934,13 +22976,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun handleRecordControlTap() {
         if (!::recordButton.isInitialized) return
         if (!recordButton.isEnabled) {
-            recordButton.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            CameraButtonSetup.feedback(recordButton,HapticFeedbackConstants.LONG_PRESS)
             return
         }
 
         val now = SystemClock.elapsedRealtime()
         if (now - lastRecordControlTapMs < 700L) {
-            recordButton.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            CameraButtonSetup.feedback(recordButton)
             return
         }
 

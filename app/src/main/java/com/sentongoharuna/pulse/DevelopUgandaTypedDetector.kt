@@ -24,7 +24,9 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
     ) }
     private val materials by lazy { ConstructionMaterials(context.assets.open("construction-materials.bin")) }
 
-    fun detect(bitmap: Bitmap, mode: String = "AUTO TYPE"): List<Subject> {
+    private val participants = lazy { ParticipantFaces(context.applicationContext) }
+    fun detect(bitmap: Bitmap, mode: String = "AUTO TYPE", exportIds: List<String>? = null): List<Subject> {
+        if (mode == ParticipantRoster.MODE) return participants.value.detect(bitmap, exportIds)
         if (mode == "CONSTRUCTION") return detectMaterials(bitmap)
         val image = BitmapImageBuilder(bitmap).build()
         try {
@@ -64,6 +66,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
     }
 
     override fun close() {
+        if (participants.isInitialized()) participants.value.close()
         if (general.isInitialized()) general.value.close()
     }
 
@@ -75,7 +78,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
         private val aircraft = setOf("AIRPLANE")
 
         fun isTypedMode(mode: String): Boolean = mode in setOf(
-            "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION",
+            "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE,
         )
 
         // Recognition owns native resources. A cold camera launch always opens
@@ -93,6 +96,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
                 "BIRD" -> birds
                 "AIRCRAFT" -> aircraft
                 "CONSTRUCTION" -> setOf("TIMBER FORMWORK", "REBAR CAGE")
+                ParticipantRoster.MODE -> return detections.filter { it.label.startsWith("≈ ") && it.score >= minimumScore }
                 "AUTO TYPE" -> return detections.filter { it.score >= minimumScore }
                 else -> emptySet()
             }

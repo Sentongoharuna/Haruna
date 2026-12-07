@@ -498,6 +498,7 @@ object DevelopUgandaV242QualityMatchPro {
                             "OFF" to "OFF", "AUTO TYPE" to "AUTO TYPE", "PERSON" to "PERSON",
                             "VEHICLE" to "VEHICLE", "ANIMAL" to "ANIMAL", "BIRD" to "BIRD",
                             "AIRCRAFT" to "AIRCRAFT", "CONSTRUCTION" to "CONSTRUCTION",
+                            "PARTICIPANTS" to ParticipantRoster.MODE,
                         ),
                         {
                             val mode = activity.v255SubjectTrackingMode()
@@ -510,6 +511,7 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                         refresh()
                     }
+                    box.addView(v253MiniAction("PARTICIPANT NAMES") { activity.showParticipants() })
                     box.addView(v253MiniAction("USE SUBJECT CONTROLS ON CAMERA") {
                         val current = activity.v255SubjectTrackingMode()
                         if (!DevelopUgandaTypedDetector.isTypedMode(current) || current == "ACTION") activity.v287SetFocusMode("AUTO TYPE")
@@ -3048,7 +3050,7 @@ object DevelopUgandaV242QualityMatchPro {
                     chip.text = (if (isActive) "✓ " else "") + option.first
                     chip.isSelected = isActive
                     chip.setOnClickListener {
-                        chip.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        CameraButtonSetup.feedback(chip)
                         onSelect(value)
                         sync()
                     }

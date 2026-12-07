@@ -1,0 +1,5 @@
+Participant matching uses OpenCV Zoo's quantized SFace model
+(face_recognition_sface_2021dec_int8.onnx), distributed under Apache License 2.0.
+See SFace-LICENSE.txt. The Gradle task pins the source revision and SHA-256.
+SFace: Sigmoid-Constrained Hypersphere Loss for Robust Face Recognition,
+Yaoyao Zhong, Weihong Deng et al. Runtime: Microsoft ONNX Runtime (MIT).

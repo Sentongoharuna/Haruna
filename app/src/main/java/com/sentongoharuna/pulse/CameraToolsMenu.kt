@@ -66,7 +66,7 @@ internal class CameraToolsMenu(
                 setSpan(ForegroundColorSpan(accent), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         } else typeface = android.graphics.Typeface.DEFAULT_BOLD
-        setOnClickListener { click() }
+        setOnClickListener { CameraButtonSetup.feedback(this); click() }
     }
 
     fun reveal(list: Boolean = false) {
@@ -158,7 +158,8 @@ internal class CameraToolsMenu(
             if (wide) minOf(dp(314), area.width() * 2 / 5) else minOf(dp(314), area.width())
         } else minOf(dp(158), area.width())
         val target = CameraControlSpace.slot(area, obstacles, listOf(width, minOf(width, dp(if (expanded) 208 else 116))),
-            dp(if (expanded) 350 else 54), dp(if (expanded) 108 else 48))
+            dp(if (expanded) 350 else 54), dp(if (expanded) 108 else 48),
+            CameraButtonSetup.get(camera,CameraButtonSetup.Option.EDGE) == "Right")
         if (target == null) { view.visibility = View.INVISIBLE; return }
         view.visibility = View.VISIBLE
         val lp = view.layoutParams as FrameLayout.LayoutParams

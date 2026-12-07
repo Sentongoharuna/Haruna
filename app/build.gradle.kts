@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29139
-        versionName = "291.39-construction"
+        versionCode = 29140
+        versionName = "291.40-camera-controls"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -63,6 +63,7 @@ dependencies {
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.mlkit:object-detection:17.0.2")
     implementation("com.google.mediapipe:tasks-vision:0.10.35")
@@ -95,6 +96,19 @@ fun prepareTrackerAsset(destination: File, temporary: File, url: String, checksu
     check(digest == checksum) { "Checksum mismatch for ${destination.name}" }
     temporary.copyTo(destination, overwrite = true)
 }
+
+val participantAssets = layout.buildDirectory.dir("generated/participant/assets")
+val prepareParticipantModel by tasks.registering {
+    val destination = participantAssets.map { it.file("participant-sface.onnx") }
+    outputs.file(destination)
+    doLast {
+        prepareTrackerAsset(destination.get().asFile, temporaryDir.resolve("sface.onnx"),
+            "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec_int8.onnx",
+            "2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a")
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(participantAssets)
+tasks.named("preBuild") { dependsOn(prepareParticipantModel) }
 
 val typedTrackerAssets = layout.buildDirectory.dir("generated/typed-tracker/assets")
 val prepareTypedTracker by tasks.registering {

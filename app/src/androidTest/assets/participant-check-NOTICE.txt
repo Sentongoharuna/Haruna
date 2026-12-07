@@ -1,0 +1,4 @@
+Participant export test images come from the scikit-image astronaut sample (NASA)
+and the Matplotlib grace_hopper sample (United States Navy). Source versions are
+scikit-image v0.25.2 and Matplotlib v3.9.2. "Studio guest" is fixture data.
+The test enrolls and removes a temporary local profile on the emulator.

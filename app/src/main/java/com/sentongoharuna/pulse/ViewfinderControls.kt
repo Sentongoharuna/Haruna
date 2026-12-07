@@ -206,6 +206,7 @@ internal class ViewfinderControls(
         numberedTools?.close()
         numberedTools = CameraToolsMenu(camera, rows, ::exposureBounds, ::hideExposure)
     }
+    fun openToolList() { leaveClean(); numberedTools?.reveal(true) }
     fun closeCameraTools() { numberedTools?.close() }
 
     fun onFocusTap(y: Float) {
@@ -739,6 +740,14 @@ internal class ViewfinderControls(
                     allDialog?.dismiss(); CameraOptionTimeout.settings(camera)
                 }.apply { tag="camera_option_timing" },spaced(-1))
             }
+            if (page == DevelopUgandaCameraPage.MAIN && (q.isEmpty() || "Camera buttons volume double tap outdoor vibration".contains(q,true))) {
+                list.addView(button("Camera buttons") { allDialog?.dismiss(); CameraButtonSetup.show(camera) }
+                    .apply { tag="settings_camera_buttons" }, spaced(-1))
+            }
+            if (page == DevelopUgandaCameraPage.MAIN && (q.isEmpty() || "Participant names face roster".contains(q,true))) {
+                list.addView(button("Participant names") { allDialog?.dismiss(); camera.showParticipants() }
+                    .apply { tag="settings_participant_names" }, spaced(-1))
+            }
             if (page == DevelopUgandaCameraPage.MAIN && "Night Video".contains(q, true)) {
                 list.addView(button("Night Video") { allDialog?.dismiss(); openNightVideo() }.apply {
                     tag = "settings_night_video"
@@ -897,7 +906,7 @@ internal class ViewfinderControls(
         DevelopUgandaBroadcastPresentation.workflowAction(this, primary = edge == accent, accent = accent)
         minWidth = dp(54); minimumWidth = dp(54)
         minHeight = dp(54); minimumHeight = dp(54)
-        setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); action() }
+        setOnClickListener { CameraButtonSetup.feedback(this); action() }
     }
     private fun stateDescriptionCompat(v: View, value: String) {
         if (android.os.Build.VERSION.SDK_INT >= 30) v.stateDescription = value

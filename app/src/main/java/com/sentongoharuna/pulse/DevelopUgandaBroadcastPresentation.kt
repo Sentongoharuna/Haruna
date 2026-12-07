@@ -181,8 +181,9 @@ object DevelopUgandaBroadcastPresentation {
         accent: Int,
         latched: Boolean,
         expandTarget: Boolean = true,
+        outdoor: Boolean = false,
     ) {
-        val fill = when (weight) {
+        val fill = if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
             DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.surfaceRaised
             DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
             else -> DevelopUgandaFivemods8Theme.surfaceRaised
@@ -190,6 +191,7 @@ object DevelopUgandaBroadcastPresentation {
         val border = when {
             latched || weight == DevelopUgandaButtonWeight.PRIMARY -> accent
             weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
+            outdoor -> android.graphics.Color.rgb(187,204,221)
             else -> DevelopUgandaFivemods8Theme.outline
         }
         val content = DevelopUgandaFivemods8Theme.content
@@ -206,7 +208,7 @@ object DevelopUgandaBroadcastPresentation {
             )
             addState(
                 intArrayOf(android.R.attr.state_pressed),
-                rounded(fill, focusedBorder),
+                rounded(ColorUtils.blendARGB(fill, accent, if (outdoor) .42f else .22f), focusedBorder),
             )
             addState(
                 intArrayOf(android.R.attr.state_focused),
@@ -214,7 +216,7 @@ object DevelopUgandaBroadcastPresentation {
             )
             addState(
                 intArrayOf(android.R.attr.state_selected),
-                rounded(fill, focusedBorder),
+                rounded(ColorUtils.blendARGB(fill, accent, .24f), focusedBorder),
             )
             addState(intArrayOf(), rounded(fill, border))
         }
@@ -242,7 +244,8 @@ object DevelopUgandaBroadcastPresentation {
         val theme = DevelopUgandaFivemods8Theme
         view.backgroundTintList = null
         stylePageAction(view, if (primary) DevelopUgandaButtonWeight.PRIMARY else DevelopUgandaButtonWeight.SECONDARY,
-            accent, latched = false, expandTarget = false)
+            accent, latched = false, expandTarget = false,
+            outdoor = CameraButtonSetup.get(view.context,CameraButtonSetup.Option.LOOK) == "Outdoor")
         view.setTextColor(ColorStateList(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(ColorUtils.setAlphaComponent(theme.contentDim, 145), theme.content)))
