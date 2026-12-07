@@ -15,10 +15,10 @@ import android.view.ViewGroup
 import androidx.camera.view.PreviewView
 
 internal fun checkTabletop(runner: Instrumentation, context: Context, tests: Context) {
-    fun ui(block: () -> Unit) {
-        var problem: Throwable? = null
-        runner.runOnMainSync { try { block() } catch (e: Throwable) { problem = e } }
-        problem?.let { throw it }
+    fun <T> ui(block: () -> T): T {
+        var result: Result<T>? = null
+        runner.runOnMainSync { result = runCatching(block) }
+        return requireNotNull(result).getOrThrow()
     }
     fun await(label: String, check: () -> Boolean) {
         val end = SystemClock.elapsedRealtime() + 20000
@@ -47,19 +47,18 @@ internal fun checkTabletop(runner: Instrumentation, context: Context, tests: Con
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaInterviewCameraActivity
     val host = camera.findViewById<ViewGroup>(android.R.id.content)
     fun tagged(name: String): View = requireNotNull(host.findViewWithTag<View>(name)) { "Missing $name" }
-    var saved: Uri? = null
     try {
         await("live interview preview") { camera.tabletop != null && camera.studioPreview().previewStreamState.value == PreviewView.StreamState.STREAMING }
-        val position = rect(host)
+        val position = ui { rect(host) }
         val y = position.top + position.height() * 46 / 100
         val hinge = Rect(position.left, y, position.right, y + 12)
-        val normal = DevelopUgandaResponsiveDeviceLayout.state(camera)
+        val normal = ui { DevelopUgandaResponsiveDeviceLayout.state(camera) }
         val half = normal.copy(foldBounds = hinge, foldAxis = DevelopUgandaResponsiveDeviceLayout.FoldAxis.HORIZONTAL,
             posture = DevelopUgandaResponsiveDeviceLayout.Posture.TABLETOP, isSeparating = true)
         val controller = requireNotNull(camera.tabletop)
-        val shutter = tagged("gi4_professional_record_tally")
+        val shutter = ui { tagged("gi4_professional_record_tally") }
         val preview = camera.studioPreview()
-        val flatScale = preview.scaleType
+        val flatScale = ui { preview.scaleType }
         ui { controller.applyWindow(half) }
         await("folded preview geometry") { rect(preview).bottom == hinge.top && tagged("tabletop_last").isEnabled }
         ui {
@@ -111,7 +110,7 @@ internal fun checkTabletop(runner: Instrumentation, context: Context, tests: Con
             arrayOf("Movies/develop.uganda/", "%_CLEAN.mp4", seed.lastPathSegment), "_id DESC")?.use {
                 if (it.moveToFirst()) android.content.ContentUris.withAppendedId(videoCollection, it.getLong(0)) else null
             }
-        saved = requireNotNull(output) { "No new clean interview clip" }
+        val saved = requireNotNull(output) { "No new clean interview clip" }
         val metadata = MediaMetadataRetriever()
         try {
             metadata.setDataSource(context, saved)
