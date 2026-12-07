@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29137
-        versionName = "291.37-workflow-ui"
+        versionCode = 29138
+        versionName = "291.38-camera-clear"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

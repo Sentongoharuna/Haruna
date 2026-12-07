@@ -200,13 +200,14 @@ internal class ViewfinderControls(
     }
 
     private var numberedTools: CameraToolsMenu? = null
-    fun installCameraTools(rows: List<Pair<String, LinearLayout>>) {
+    fun installCameraTools(rows: List<CameraToolRow>) {
         numberedTools?.close()
-        numberedTools = CameraToolsMenu(camera, rows, ::exposureBounds)
+        numberedTools = CameraToolsMenu(camera, rows, ::exposureBounds, ::hideExposure)
     }
     fun closeCameraTools() { numberedTools?.close() }
 
     fun onFocusTap(y: Float) {
+        if (numberedTools?.expanded == true) return
         numberedTools?.reveal()
         if (showingNight || reopenNightOnTap) openNightVideo() else showExposure(false, y)
     }

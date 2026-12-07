@@ -2433,7 +2433,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun rememberOriginal(uri: Uri, video: Boolean) {
         if (!viewfinderControlsEnabled() || uri == Uri.EMPTY) return
         studioPrefs.edit().putString("original", uri.toString()).putBoolean("video",video)
-            .remove("ready").remove("readyLook").remove("recognition_copy").remove("verified_video_format").apply()
+            .remove("ready").remove("readyLook").remove("recognition_copy").remove("boxes_copy").remove("branded_copy").remove("verified_video_format").apply()
         if (mainControlsEnabled() && video) {
             val prefs = studioPrefs
             val context = applicationContext
@@ -2454,7 +2454,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         studioReview?.close()
         studioReview = CameraTakeReview(this, root, previewView, bottomDeck).also { review ->
             review.show(Uri.parse(original), studioPrefs.getBoolean("video",true),
-                studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural", inspectFormat = mainControlsEnabled(), recognition = studioPrefs.getString("recognition_copy", null)?.let(Uri::parse))
+                studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural", inspectFormat = mainControlsEnabled(), recognition = studioPrefs.getString("boxes_copy", null)?.let(Uri::parse),
+                branded = (studioPrefs.getString("branded_copy", null) ?: studioPrefs.getString("recognition_copy", null))?.let(Uri::parse))
         }
     }
 
@@ -2534,7 +2535,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
     private var lastSavedBracket = emptyList<Uri>()
 
-    internal fun installCameraTools(rows: List<Pair<String, LinearLayout>>) { viewfinderControls?.installCameraTools(rows) }
+    internal fun installCameraTools(rows: List<CameraToolRow>) { viewfinderControls?.installCameraTools(rows) }
     internal fun closeCameraTools() { viewfinderControls?.closeCameraTools() }
     internal fun studioRoot() = root
 
@@ -12374,9 +12375,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun f9HandleDualOutput(outcome: DevelopUgandaFivemods9DualOutputExporter.Outcome) {
-        if (outcome.take.recognition.isNotEmpty() && outcome.brandUri != null &&
-            studioPrefs.getString("original", null) == outcome.cleanUri.toString()) {
-            studioPrefs.edit().putString("recognition_copy", outcome.brandUri.toString()).apply()
+        if (studioPrefs.getString("original", null) == outcome.cleanUri.toString()) {
+            studioPrefs.edit().putString("boxes_copy", outcome.recognitionUri?.toString())
+                .putString("branded_copy", outcome.brandUri?.toString()).apply()
         }
         statusView.text = outcome.detail
         statusView.setTextColor(
@@ -12397,8 +12398,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     outcome.detail.lowercase(Locale.US),
                 )
             }
-            if (outcome.take.recognition.isNotEmpty() && outcome.brandUri != null) {
-                val uri = outcome.brandUri
+            if (outcome.recognitionUri != null) {
+                val uri = outcome.recognitionUri
                 brandResultView.setSuccess("Play recognition video", "View the saved item boxes and names")
                 brandResultView.isFocusable = true
                 brandResultView.setOnClickListener { openInterviewVideo(uri) }

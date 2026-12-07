@@ -83,7 +83,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val take: TakeMetadata,
         val cleanUri: Uri,
         val brandUri: Uri?,
-        val detail: String
+        val detail: String,
+        val recognitionUri: Uri? = null
     ) {
         val complete: Boolean
             get() = brandUri != null
@@ -146,6 +147,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
     private val main = Handler(Looper.getMainLooper())
     private val queue = ArrayDeque<Request>()
     private var active = false
+    private var currentRequest: Request? = null
     private var transformer: Transformer? = null
 
     fun enqueue(cleanUri: Uri, take: TakeMetadata) {
@@ -154,6 +156,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
     }
 
     fun cancel() {
+        currentRequest = null
         transformer?.cancel()
         transformer = null
         queue.clear()
@@ -225,11 +228,13 @@ class DevelopUgandaFivemods9DualOutputExporter(
     private fun startNext() {
         if (active) return
         val request = queue.pollFirst() ?: return
+        currentRequest = request
         active = true
 
         Thread {
             val cleanProbe = runCatching { probeUri(request.cleanUri) }
             main.post {
+                if (currentRequest !== request) return@post
                 cleanProbe.fold(
                     onSuccess = { probe -> prepareReviewedCaptions(request, probe) },
                     onFailure = {
@@ -257,7 +262,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
         ) { confirmedCues ->
             // A null list means captions are off, unavailable, untimed or
             // explicitly declined. It can never mean an unreviewed draft.
-            startTransform(request, cleanProbe, confirmedCues)
+            if (currentRequest === request) startTransform(request, cleanProbe, confirmedCues)
         }
     }
 
@@ -265,6 +270,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
         request: Request,
         cleanProbe: Probe,
         confirmedCues: List<DevelopUgandaCaptionCue>?,
+        previous: Outcome? = null,
     ) {
         val exportDirectory = File(context.cacheDir, "fivemods9_dual_output").apply { mkdirs() }
         val temp = File(exportDirectory, "${request.take.takeId}_${System.currentTimeMillis()}.mp4")
@@ -274,59 +280,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
         if (request.take.recognition.isNotEmpty()) {
             overlays += RecognitionVideoOverlay(context.applicationContext, request.cleanUri, request.take.recognition)
         }
-        overlays += DevelopUgandaBrandIdentity.overlays(
-            context = context,
-            identity = DevelopUgandaFivemods12Identity.forModeText(request.take.mode),
-            takeId = request.take.takeId,
-            durationMs = cleanProbe.durationMs,
-            includeEndCard = true,
-        )
-        overlays += TextOverlay.createStaticTextOverlay(
-            styled(brandTechnicalLine(request.take, cleanProbe)),
-            StaticOverlaySettings.Builder()
-                .setBackgroundFrameAnchor(-0.97f, 0.89f)
-                .setOverlayFrameAnchor(-1f, 1f)
-                .setScale(0.54f, 0.54f)
-                .build()
-        )
-        if (request.take.interviewDisclaimer) {
-            overlays += TextOverlay.createStaticTextOverlay(
-                styled("Observed physical signals only.\nNot an indicator of truthfulness."),
-                StaticOverlaySettings.Builder()
-                    .setBackgroundFrameAnchor(0.45f, 0.89f)
-                    .setOverlayFrameAnchor(0f, 1f)
-                    .setScale(0.46f, 0.46f)
-                    .build()
-            )
-        }
-        request.take.composureTrend.takeIf { it.size >= 2 }?.let { trend ->
-            overlays += TextOverlay.createStaticTextOverlay(
-                styled("COMP  ${sparkline(trend)}"),
-                StaticOverlaySettings.Builder()
-                    .setBackgroundFrameAnchor(0.96f, -0.92f)
-                    .setOverlayFrameAnchor(1f, -1f)
-                    .setScale(0.52f, 0.52f)
-                    .build()
-            )
-        }
-        confirmedCues?.takeIf { it.isNotEmpty() }?.let { cues ->
-            // The existing one-pass BRAND overlay chain gains a timed text
-            // overlay. CLEAN remains the finalized CameraX MediaStore file and
-            // is never opened for writing.
-            overlays += DevelopUgandaReviewedCaptionOverlay(cues)
-        }
-
-        if (request.take.interviewDisclaimer) {
-            val readings = request.take.interviewReadings ?:
-                DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(emptyList(), false, false)
-            val shortEdge = minOf(cleanProbe.width, cleanProbe.height).takeIf { it > 0 } ?: 1080
-            val scale = shortEdge * 0.95f / 1024f
-            overlays += InterviewReadingPanel(readings, StaticOverlaySettings.Builder()
-                .setBackgroundFrameAnchor(0f, -0.95f)
-                .setOverlayFrameAnchor(0f, -1f)
-                .setScale(scale, scale)
-                .build())
-        }
+        if (previous == null) overlays.addAll(brandOverlays(request, cleanProbe, confirmedCues))
 
         val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(request.cleanUri).build())
             // No Presentation, rate conversion, crop, grade or speed effect:
@@ -366,19 +320,24 @@ class DevelopUgandaFivemods9DualOutputExporter(
                         val outcome = runCatching {
                             val brandProbe = probeFile(temp)
                             verifyFrameAlignment(cleanProbe, brandProbe)
-                            val brandUri = publish(temp, request.take.takeId)
-                            Outcome(
-                                request.take,
-                                request.cleanUri,
-                                brandUri,
-                                if (confirmedCues.isNullOrEmpty()) {
-                                    "DUAL SAVED • CLEAN + BRAND • CAPTIONS NOT BURNED"
-                                } else {
-                                    "DUAL SAVED • CLEAN + BRAND • REVIEWED CAPTIONS"
-                                }
-                            )
+                            if (previous != null) {
+                                val uri = publish(temp, request.take.takeId, "RECOGNITION")
+                                previous.copy(recognitionUri = uri, detail = previous.detail + " • BOXES AND NAMES SAVED")
+                            } else {
+                                val brandUri = publish(temp, request.take.takeId)
+                                Outcome(
+                                    request.take,
+                                    request.cleanUri,
+                                    brandUri,
+                                    if (confirmedCues.isNullOrEmpty()) {
+                                        "DUAL SAVED • CLEAN + BRAND • CAPTIONS NOT BURNED"
+                                    } else {
+                                        "DUAL SAVED • CLEAN + BRAND • REVIEWED CAPTIONS"
+                                    }
+                                )
+                            }
                         }.getOrElse {
-                            Outcome(
+                            previous?.copy(detail = previous.detail + " • BOXES AND NAMES SAVE FAILED") ?: Outcome(
                                 request.take,
                                 request.cleanUri,
                                 null,
@@ -386,7 +345,12 @@ class DevelopUgandaFivemods9DualOutputExporter(
                             )
                         }
                         temp.delete()
-                        main.post { complete(outcome) }
+                        main.post {
+                            if (currentRequest !== request) return@post
+                            if (previous == null && request.take.recognition.isNotEmpty()) {
+                                startTransform(request, cleanProbe, null, outcome)
+                            } else complete(outcome)
+                        }
                     }.start()
                 }
 
@@ -397,14 +361,14 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 ) {
                     transformer = null
                     temp.delete()
-                    complete(
-                        Outcome(
-                            request.take,
-                            request.cleanUri,
-                            null,
-                            "CLEAN SAVED • BRAND MISSING • render failed: " + generateSequence<Throwable>(exception) { it.cause }.joinToString(" / ") { it.message ?: it.javaClass.simpleName }
-                        )
-                    )
+                    if (currentRequest !== request) return
+                    if (previous != null) {
+                        complete(previous.copy(detail = previous.detail + " • BOXES AND NAMES RENDER FAILED"))
+                    } else {
+                        val failed = Outcome(request.take, request.cleanUri, null, "CLEAN SAVED • BRAND MISSING • render failed: " + exception.message)
+                        if (request.take.recognition.isEmpty()) complete(failed)
+                        else startTransform(request, cleanProbe, null, failed)
+                    }
                 }
             })
             .build()
@@ -567,7 +531,66 @@ class DevelopUgandaFivemods9DualOutputExporter(
             .also { it.start(composition, temp.absolutePath) }
     }
 
+    private fun brandOverlays(request: Request, cleanProbe: Probe, confirmedCues: List<DevelopUgandaCaptionCue>?): List<TextureOverlay> {
+        val overlays = mutableListOf<TextureOverlay>()
+        overlays += DevelopUgandaBrandIdentity.overlays(
+            context = context,
+            identity = DevelopUgandaFivemods12Identity.forModeText(request.take.mode),
+            takeId = request.take.takeId,
+            durationMs = cleanProbe.durationMs,
+            includeEndCard = true,
+        )
+        overlays += TextOverlay.createStaticTextOverlay(
+            styled(brandTechnicalLine(request.take, cleanProbe)),
+            StaticOverlaySettings.Builder()
+                .setBackgroundFrameAnchor(-0.97f, 0.89f)
+                .setOverlayFrameAnchor(-1f, 1f)
+                .setScale(0.54f, 0.54f)
+                .build()
+        )
+        if (request.take.interviewDisclaimer) {
+            overlays += TextOverlay.createStaticTextOverlay(
+                styled("Observed physical signals only.\nNot an indicator of truthfulness."),
+                StaticOverlaySettings.Builder()
+                    .setBackgroundFrameAnchor(0.45f, 0.89f)
+                    .setOverlayFrameAnchor(0f, 1f)
+                    .setScale(0.46f, 0.46f)
+                    .build()
+            )
+        }
+        request.take.composureTrend.takeIf { it.size >= 2 }?.let { trend ->
+            overlays += TextOverlay.createStaticTextOverlay(
+                styled("COMP  ${sparkline(trend)}"),
+                StaticOverlaySettings.Builder()
+                    .setBackgroundFrameAnchor(0.96f, -0.92f)
+                    .setOverlayFrameAnchor(1f, -1f)
+                    .setScale(0.52f, 0.52f)
+                    .build()
+            )
+        }
+        confirmedCues?.takeIf { it.isNotEmpty() }?.let { cues ->
+            // The existing one-pass BRAND overlay chain gains a timed text
+            // overlay. CLEAN remains the finalized CameraX MediaStore file and
+            // is never opened for writing.
+            overlays += DevelopUgandaReviewedCaptionOverlay(cues)
+        }
+
+        if (request.take.interviewDisclaimer) {
+            val readings = request.take.interviewReadings ?:
+                DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(emptyList(), false, false)
+            val shortEdge = minOf(cleanProbe.width, cleanProbe.height).takeIf { it > 0 } ?: 1080
+            val scale = shortEdge * 0.95f / 1024f
+            overlays += InterviewReadingPanel(readings, StaticOverlaySettings.Builder()
+                .setBackgroundFrameAnchor(0f, -0.95f)
+                .setOverlayFrameAnchor(0f, -1f)
+                .setScale(scale, scale)
+                .build())
+        }
+        return overlays
+    }
+
     private fun complete(outcome: Outcome) {
+        currentRequest = null
         active = false
         onFinished(outcome)
         startNext()
@@ -791,11 +814,11 @@ class DevelopUgandaFivemods9DualOutputExporter(
         )
     }
 
-    private fun publish(temp: File, takeId: String): Uri {
+    private fun publish(temp: File, takeId: String, variant: String = "BRAND"): Uri {
         if (!temp.exists() || temp.length() <= 0L) error("Brand render is empty")
         val safeId = takeId.replace(Regex("[^A-Za-z0-9_-]"), "_")
         val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, "${safeId}_BRAND.mp4")
+            put(MediaStore.Video.Media.DISPLAY_NAME, "${safeId}_${variant}.mp4")
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/develop.uganda")

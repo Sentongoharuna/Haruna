@@ -49,7 +49,7 @@ object DevelopUgandaV242QualityMatchPro {
         private val activity: DevelopUgandaCameraActivity,
         private val root: FrameLayout
     ) {
-        private val numberedRows = mutableListOf<Pair<String, LinearLayout>>()
+        private val numberedRows = mutableListOf<CameraToolRow>()
         private val handler = Handler(Looper.getMainLooper())
         private lateinit var marker: View
         private lateinit var settingsTab: Button
@@ -157,13 +157,40 @@ object DevelopUgandaV242QualityMatchPro {
                 settingsTab,
                 FrameLayout.LayoutParams(
                     dp(82),
-                    dp(38)
+                    dp(48)
                 ).apply {
                     gravity = Gravity.END or Gravity.TOP
-                    topMargin = dp(116)
+                    topMargin = dp(8)
                     rightMargin = dp(8)
                 }
             )
+            val observer = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                val decor = activity.window.decorView
+                val hud = listOf("f12_status_strip", "camera_mode_settings").mapNotNull {
+                    CameraControlSpace.rect(root, decor.findViewWithTag<View>(it))
+                }
+                val lut = root.findViewWithTag<View>(LUT_TAG)
+                val chip = CameraControlSpace.rect(root, lut)
+                if (lut != null && chip != null) {
+                    val baseTop = chip.top - lut.translationY.toInt()
+                    val bottom = hud.filter { it.left < chip.right && it.right > chip.left }.maxOfOrNull { it.bottom }
+                    lut.translationY = if (bottom == null) 0f else (bottom + dp(6) - baseTop).coerceAtLeast(0).toFloat()
+                }
+                val params = settingsTab.layoutParams as FrameLayout.LayoutParams
+                val edge = root.width - params.rightMargin
+                val above = listOf("f12_status_strip", "camera_mode_settings", LUT_TAG).mapNotNull {
+                    CameraControlSpace.rect(root, activity.window.decorView.findViewWithTag<View>(it))
+                }.filter { it.left < edge && it.right > edge - params.width }
+                val top = (above.maxOfOrNull { it.bottom } ?: 0) + dp(6)
+                if (params.topMargin != top) { params.topMargin = top; settingsTab.layoutParams = params }
+            }
+            root.viewTreeObserver.addOnGlobalLayoutListener(observer)
+            settingsTab.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) {
+                    if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(observer)
+                }
+            })
         }
 
         private fun v258WorkflowPrefs() =
@@ -2877,7 +2904,7 @@ object DevelopUgandaV242QualityMatchPro {
                     if (v253OpenBox === box) { v253OpenBox = null; v253OpenArrow = null }
                 }
             }
-            if (title.startsWith("Tool ")) numberedRows.add(title to shell)
+            if (title.startsWith("Tool ")) numberedRows.add(CameraToolRow(title, shell, status))
             return shell
         }
 

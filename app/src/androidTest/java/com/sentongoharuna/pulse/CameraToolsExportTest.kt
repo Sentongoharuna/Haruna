@@ -104,7 +104,8 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
             DevelopUgandaFivemods9DualOutputExporter(app, { false }) { saved.complete(it) }.enqueue(Uri.fromFile(source), take)
         }
         val outcome = saved.get(45, TimeUnit.SECONDS)
-        val uri = requireNotNull(outcome.brandUri) { outcome.detail }
+        check(outcome.brandUri != null && outcome.brandUri != outcome.recognitionUri)
+        val uri = requireNotNull(outcome.recognitionUri) { outcome.detail }
         fun frame(uri: Uri, us: Long): Bitmap {
             val reader = MediaMetadataRetriever()
             return try { reader.setDataSource(app, uri); requireNotNull(reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST)) }

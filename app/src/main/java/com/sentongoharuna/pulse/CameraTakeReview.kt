@@ -40,7 +40,7 @@ internal class CameraTakeReview(
     private var geometry: List<Int> = emptyList()
     private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
 
-    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false, recognition: Uri? = null) {
+    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false, recognition: Uri? = null, branded: Uri? = null) {
         this.inspectFormat = inspectFormat
         originalParams = FrameLayout.LayoutParams(preview.layoutParams as FrameLayout.LayoutParams)
         isVideo = video
@@ -55,8 +55,19 @@ internal class CameraTakeReview(
         if (inspectFormat) panel.addView(format)
         panel.addView(picture,LinearLayout.LayoutParams(-1,0,1f))
         choices.addView(button("Original") { load(original,"Original",video) })
-        if (recognition != null) choices.addView(button("Recognition") { load(recognition, "Recognition", true) })
+        if (recognition != null) choices.addView(button("Boxes and names") { load(recognition, "Boxes and names", true) })
+        if (branded != null) choices.addView(button("Branded") { load(branded, "Branded", true) })
         if (ready != null) choices.addView(button("TikTok Ready") { load(ready,"TikTok Ready · $look",true) })
+        choices.addView(button("Share") {
+            val uri = current ?: return@button
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = if (isVideo) "video/mp4" else "image/*"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newRawUri("Saved take", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            camera.startActivity(Intent.createChooser(share, "Share " + title.text))
+        })
         choices.addView(button("Open") {
             val uri = current ?: return@button
             if(camera.studioRecording()) { Toast.makeText(camera,"Finish recording to open the saved file",Toast.LENGTH_SHORT).show(); return@button }
@@ -70,7 +81,7 @@ internal class CameraTakeReview(
         root.addOnLayoutChangeListener(resize)
         camera.onBackPressedDispatcher.addCallback(camera,back)
         layout()
-        if (recognition == null) load(original,"Original",video) else load(recognition, "Recognition", true)
+        if (recognition == null) load(original,"Original",video) else load(recognition, "Boxes and names", true)
     }
 
     private fun layout() {

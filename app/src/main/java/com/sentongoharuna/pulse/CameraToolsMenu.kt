@@ -12,17 +12,22 @@ import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import kotlin.math.roundToInt
 
+internal data class CameraToolRow(val title: String, val controls: LinearLayout, val status: () -> String)
+
 /** Uses the same controls as Q so both entry points operate the same camera state. */
 internal class CameraToolsMenu(
     private val camera: DevelopUgandaCameraActivity,
-    private val tools: List<Pair<String, LinearLayout>>,
+    private val tools: List<CameraToolRow>,
     private val bounds: () -> Rect?,
+    private val dismissReadouts: () -> Unit,
 ) {
     private val root get() = camera.studioRoot()
     private val theme = DevelopUgandaFivemods8Theme
     private val accent get() = DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).chromeAccentColor
     private var panel: LinearLayout? = null
-    private var expanded = false
+    var expanded = false
+        private set
+    private var tuckedCoach: View? = null
     private var restore: (() -> Unit)? = null
     private var timer: CameraOptionTimeout? = null
     private val back = object : OnBackPressedCallback(false) {
@@ -40,6 +45,8 @@ internal class CameraToolsMenu(
             if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
             root.removeView(it)
         }
+        tuckedCoach?.visibility = View.VISIBLE
+        tuckedCoach = null
         panel = null
         back.isEnabled = false
         expanded = false
@@ -67,6 +74,15 @@ internal class CameraToolsMenu(
         close()
         if (tools.isEmpty() || bounds() == null) return
         expanded = list
+        if (list) {
+            dismissReadouts()
+            tuckedCoach = camera.window.decorView.findViewWithTag<View>("du.live.coach")?.takeIf { it.visibility == View.VISIBLE }
+            tuckedCoach?.visibility = View.INVISIBLE
+        }
+        val active = listOf(1, 3, 4, 5, 6).count { index ->
+            tools.getOrNull(index)?.status?.invoke()?.let { it != "OFF" && it != "UNAVAILABLE" } == true
+        }
+        val caption = if (active == 0) "Tools 1–12" else "Tools 1–12 · $active active"
         val box = LinearLayout(camera).apply {
             orientation = LinearLayout.VERTICAL
             tag = "numbered_tools_panel"
@@ -76,12 +92,19 @@ internal class CameraToolsMenu(
             clipToOutline = true
         }
         panel = box
-        if (!list) box.addView(button("Tools 1–12 ▾", "numbered_tools_touch") { reveal(true) })
+        if (!list) box.addView(button("$caption ▾", "numbered_tools_touch") { reveal(true) })
         else {
-            box.addView(button("Tools 1–12  ▴", "numbered_tools_close", ::close))
+            val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
+            header.addView(button("$caption ▴", "numbered_tools_close", ::close), LinearLayout.LayoutParams(0, -2, 1f))
+            header.addView(button("?", "numbered_tools_coach") {
+                val coach = tuckedCoach ?: camera.window.decorView.findViewWithTag<View>("du.live.coach")
+                close()
+                coach?.performClick()
+            }.apply { gravity = Gravity.CENTER; contentDescription = "Live Coach" }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            box.addView(header)
             val items = LinearLayout(camera).apply { orientation = LinearLayout.VERTICAL }
-            tools.forEachIndexed { index, (title, original) ->
-                items.addView(button(title.removePrefix("Tool "), "numbered_tool_${index + 1}") {
+            tools.forEachIndexed { index, (title, original, status) ->
+                items.addView(button(title.removePrefix("Tool ") + "\n" + status(), "numbered_tool_${index + 1}") {
                     showControls(box, title, original)
                 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
             }
@@ -126,13 +149,22 @@ internal class CameraToolsMenu(
             view.visibility = View.INVISIBLE
             return
         }
+        val decor = camera.window.decorView
+        val tags = CameraControlSpace.fixedControls + if (expanded) emptyList() else listOf("du.live.coach")
+        val obstacles = tags.mapNotNull { CameraControlSpace.rect(root, decor.findViewWithTag<View>(it)) }
+            .onEach { it.inset(-dp(4), -dp(4)) }
+        val wide = area.width() >= dp(600)
+        val width = if (expanded) {
+            if (wide) minOf(dp(314), area.width() * 2 / 5) else minOf(dp(314), area.width())
+        } else minOf(dp(158), area.width())
+        val target = CameraControlSpace.slot(area, obstacles, listOf(width, minOf(width, dp(if (expanded) 208 else 116))),
+            dp(if (expanded) 350 else 54), dp(if (expanded) 108 else 48))
+        if (target == null) { view.visibility = View.INVISIBLE; return }
         view.visibility = View.VISIBLE
-        val width = minOf(area.width(), dp(if (expanded) 314 else 120))
-        val height = minOf(area.height(), if (expanded) dp(350) else dp(54))
-        val y = area.top + minOf(dp(62), (area.height() - height).coerceAtLeast(0))
         val lp = view.layoutParams as FrameLayout.LayoutParams
-        if (lp.width != width || lp.height != height || lp.leftMargin != area.left || lp.topMargin != y) {
-            lp.width = width; lp.height = height; lp.leftMargin = area.left; lp.topMargin = y
+        if (lp.width != target.width() || lp.height != target.height() || lp.leftMargin != target.left || lp.topMargin != target.top) {
+            lp.width = target.width(); lp.height = target.height()
+            lp.leftMargin = target.left; lp.topMargin = target.top
             view.layoutParams = lp
         }
     }

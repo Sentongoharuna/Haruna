@@ -41,19 +41,36 @@ internal class RecognitionFrames {
         outline.strokeWidth = maxOf(2f, scale / 240f)
         ink.textSize = (scale / 34f).coerceIn(12f, 80f)
         val pad = outline.strokeWidth
-        for (item in objects) {
+        val boxes = objects.map { item ->
             val r = item.bounds
-            val left = r.left * w / width
-            val top = r.top * h / height
-            val right = r.right * w / width
-            val bottom = r.bottom * h / height
-            canvas.drawRect(left, top, right, bottom, outline)
-            val tagWidth = ink.measureText(item.label) + 2 * pad
-            val x = minOf(left, (w - tagWidth).coerceAtLeast(0f))
-            val tagHeight = ink.descent() - ink.ascent() + 2 * pad
-            val y = if (top >= tagHeight) top - tagHeight else top.coerceAtMost((h - tagHeight).coerceAtLeast(0f))
-            canvas.drawRect(x, y, x + tagWidth, y + tagHeight, tag)
-            canvas.drawText(item.label, x + pad, y + pad - ink.ascent(), ink)
+            RectF(r.left * w / width, r.top * h / height, r.right * w / width, r.bottom * h / height)
+        }
+        boxes.forEach { canvas.drawRect(it, outline) }
+        val occupied = mutableListOf<RectF>()
+        for ((index, item) in objects.withIndex()) {
+            val box = boxes[index]
+            val tw = (ink.measureText(item.label) + 2 * pad).coerceAtMost(w)
+            val th = (ink.descent() - ink.ascent() + 2 * pad).coerceAtMost(h)
+            val xs = listOf(box.left, box.right - tw, box.right, box.left - tw)
+            val ys = listOf(box.top - th, box.top, box.bottom - th, box.bottom)
+            fun position(x: Float, y: Float): RectF {
+                val l = x.coerceIn(0f, w - tw)
+                val t = y.coerceIn(0f, h - th)
+                return RectF(l, t, l + tw, t + th)
+            }
+            var label = ys.asSequence().flatMap { y -> xs.asSequence().map { x -> position(x, y) } }
+                .firstOrNull { r -> occupied.none { RectF.intersects(it, r) } }
+            if (label == null) {
+                label = occupied.asSequence().flatMap { used -> sequenceOf(
+                    position(box.left, used.bottom + pad), position(box.left, used.top - th - pad),
+                    position(used.right + pad, box.top), position(used.left - tw - pad, box.top)) }
+                    .filter { r -> occupied.none { RectF.intersects(it, r) } }
+                    .minByOrNull { r -> kotlin.math.abs(r.left - box.left) + kotlin.math.abs(r.bottom - box.top) }
+            }
+            val place = label ?: continue
+            occupied.add(place)
+            canvas.drawRect(place, tag)
+            canvas.drawText(item.label, place.left + pad, place.top + pad - ink.ascent(), ink)
         }
     }
 }

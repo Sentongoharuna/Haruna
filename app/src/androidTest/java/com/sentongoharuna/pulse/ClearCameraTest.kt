@@ -1,0 +1,122 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.graphics.*
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.View
+import android.widget.TextView
+import androidx.media3.common.util.UnstableApi
+import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+
+internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
+    fun shell(s: String) = ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(s))
+        .bufferedReader().use { it.readText() }
+    fun ui(action: () -> Unit) {
+        var result: Result<Unit>? = null
+        test.runOnMainSync { result = runCatching(action) }
+        requireNotNull(result).getOrThrow()
+    }
+    val override = Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
+    try {
+        for ((name, size) in listOf("Phone" to "360x780", "Fold" to "900x1020")) {
+            shell("wm size $size")
+            SystemClock.sleep(400)
+            val a = test.startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
+            try {
+                val host = a.window.decorView
+                fun find(tag: String) = host.findViewWithTag<View>(tag)
+                fun rect(tag: String) = requireNotNull(CameraControlSpace.rect(host, find(tag))) { "Missing $tag on $name" }
+                fun separated(first: String, second: String) {
+                    val aRect = rect(first); val bRect = rect(second)
+                    check(!Rect.intersects(aRect, bRect)) { "$name: $first $aRect overlaps $second $bRect" }
+                }
+                test.waitForIdleSync(); SystemClock.sleep(850)
+                ui { (find("viewfinder_controls") as ViewfinderControls).onFocusTap(host.height * .55f) }
+                test.waitForIdleSync(); SystemClock.sleep(200)
+                val hud = "f12_status_strip"; val q = "v287_main_q_button"; val lut = "develop_uganda_v235_live_grade_panel"
+                ui {
+                    separated(hud, q); separated(hud, lut); separated(q, lut)
+                    separated("numbered_tools_touch", lut); separated("numbered_tools_touch", hud)
+                    check(find("numbered_tools_touch")!!.performClick())
+                }
+                test.waitForIdleSync(); SystemClock.sleep(220)
+                ui {
+                    for (tag in listOf(hud, q, lut, "gi4_professional_record_tally")) separated("numbered_tools_panel", tag)
+                    check(find("du.live.coach")?.isShown != true)
+                    check(find("numbered_tools_coach")!!.isShown)
+                    val row = find("numbered_tool_6") as TextView
+                    check(row.text.toString().substringAfterLast('\n').isNotBlank() && '\n' in row.text)
+                    if (name == "Fold") check(rect("numbered_tools_panel").width() < host.width / 2)
+                }
+                saveWorkflowScreenshot(test, app, "Clear$name")
+            } finally { ui { a.finish() }; test.waitForIdleSync() }
+        }
+    } finally { shell("wm size " + (override ?: "reset")); SystemClock.sleep(450) }
+}
+
+/** A pedestrian crosses two others while the background pans, then all subjects leave. */
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
+    val source = File(app.cacheDir, "moving-recognition-source.mp4")
+    try {
+        test.context.assets.open("recognition-crossing.mp4").use { input -> source.outputStream().use(input::copyTo) }
+        val clean = Uri.fromFile(source)
+        val timeline = listOf(RecognitionCue(0, "AUTO TYPE", .3f))
+        val take = DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("MOVING_RECOGNITION_FIXTURE", "MAIN", 0, "",
+            null, null, null, null, null, null, null, false, recognition = timeline)
+        val saved = CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
+        test.runOnMainSync { DevelopUgandaFivemods9DualOutputExporter(app, { false }, saved::complete).enqueue(clean, take) }
+        val outcome = saved.get(100, TimeUnit.SECONDS)
+        val boxes = requireNotNull(outcome.recognitionUri) { outcome.detail }
+        val brand = requireNotNull(outcome.brandUri) { outcome.detail }
+        check(boxes != brand && boxes != clean && brand != clean)
+        val original = MediaMetadataRetriever()
+        val labeled = MediaMetadataRetriever()
+        val branded = MediaMetadataRetriever()
+        try {
+            original.setDataSource(app, clean); labeled.setDataSource(app, boxes); branded.setDataSource(app, brand)
+            DevelopUgandaTypedDetector(app).use { detector ->
+                val positions = mutableListOf<List<Int>>()
+                for (time in listOf(400000L, 1300000L, 1900000L, 4200000L)) {
+                    val frame = requireNotNull(original.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, 512, 512))
+                    val tagged = requireNotNull(labeled.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST))
+                    val subjects = detector.detect(frame)
+                    val mask = Bitmap.createBitmap(tagged.width, tagged.height, Bitmap.Config.ARGB_8888)
+                    RecognitionFrames().draw(Canvas(mask), subjects, frame.width, frame.height)
+                    var edge = 0; var ink = 0; var blankError = 0L
+                    for (y in 0 until tagged.height) for (x in 0 until tagged.width) {
+                        val expected = mask.getPixel(x, y); val actual = tagged.getPixel(x, y)
+                        if (Color.alpha(expected) > 225 && Color.green(expected) - Color.red(expected) > 90 &&
+                            Color.green(actual) - Color.red(actual) > 55) edge++
+                        if (Color.alpha(expected) > 225 && Color.red(expected) > 235 && Color.red(actual) > 185 && Color.blue(actual) > 185) ink++
+                        if (subjects.isEmpty()) blankError += abs(Color.red(actual) - Color.red(frame.getPixel(x*frame.width/tagged.width, y*frame.height/tagged.height)))
+                    }
+                    if (time < 4000000) {
+                        val people = subjects.filter { it.label == "PERSON" }
+                        check(people.isNotEmpty() && edge > 80 && ink > 8) { "Motion at $time: ${people.size} people, $edge edges, $ink letters" }
+                        positions.add(people.map { it.bounds.centerX() })
+                    } else {
+                        check(subjects.isEmpty() && blankError < tagged.width.toLong()*tagged.height*3) { "Stale marks after people left" }
+                        val identity = requireNotNull(branded.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST))
+                        var marked = 0
+                        for (y in 0 until tagged.height step 2) for (x in 0 until tagged.width step 2)
+                            if (abs(Color.red(identity.getPixel(x,y))-Color.red(tagged.getPixel(x,y))) > 35) marked++
+                        check(marked > 80) { "Branded and boxes-only frames look identical" }
+                        identity.recycle()
+                    }
+                    mask.recycle(); tagged.recycle(); frame.recycle()
+                }
+                check(positions.distinct().size >= 2)
+            }
+        } finally { original.release(); labeled.release(); branded.release() }
+    } finally { source.delete() }
+}

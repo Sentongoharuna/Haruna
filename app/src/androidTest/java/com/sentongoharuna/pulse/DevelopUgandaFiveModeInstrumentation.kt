@@ -53,6 +53,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "workflowGuideUsesPageActions" to { checkWorkflowCoach(this, app) },
             "cameraToolsOneThroughTwelveOpenAndFade" to { checkNumberedTools(this, app) },
             "recognitionFramesAndNamesInSavedVideo" to { checkRecognitionExport(this, app) },
+            "phoneAndUnfoldedControlsDoNotOverlap" to { checkCameraControlSpace(this, app) },
+            "movingRecognitionAndThreeSavedCopies" to { checkMovingRecognition(this, app) },
             "nightVideoReadingsAndOneTakeRate" to { checkNightVideo(this, app) },
             "telephotoLensAndIdleCameraOptions" to { checkTelephotoOptions(this, app) },
             "zoomBurstRetainsOriginalAndComparesAlignedDetail" to { checkZoomBurst(this, app) },
