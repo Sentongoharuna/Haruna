@@ -195,6 +195,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private var overlayEffect: OverlayEffect? = null
+    private var liveBindGeneration = 0L
+
+    private fun closePreviewEffect() {
+        overlayEffect?.close()
+        overlayEffect = null
+    }
 
     private var useFront = false
     private var audioEnabled = true
@@ -453,6 +459,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        liveBindGeneration++
+        closePreviewEffect()
         if (::liveDirectorOverlayView.isInitialized) liveDirectorOverlayView.dispose()
         broadcastCameraChrome?.onPause()
         uiHandler.removeCallbacksAndMessages(
@@ -493,16 +501,13 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     /** Release Live while idle before opening another camera mode. */
     private fun releaseLiveCameraForModeSwitch() {
         if (recording != null) return
+        liveBindGeneration++
+        closePreviewEffect()
         try {
             liveCameraProvider?.unbindAll()
         } catch (_: Exception) {
         }
-        try {
-            overlayEffect?.close()
-        } catch (_: Exception) {
-        }
         liveCameraProvider = null
-        overlayEffect = null
         camera = null
         videoCapture = null
     }
@@ -2151,6 +2156,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     private fun bindCamera() {
+        if (isFinishing || isDestroyed || recording != null) return
+        val generation = ++liveBindGeneration
         applyLiveThermalSafeProfileIfNeeded()
 
         val future =
@@ -2163,6 +2170,9 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 val provider =
                     future.get()
 
+                if (generation != liveBindGeneration || isFinishing || isDestroyed || recording != null) return@addListener
+                // The GL effect and its frame callbacks belong to this preview session.
+                closePreviewEffect()
                 liveCameraProvider = provider
                 provider.unbindAll()
 
