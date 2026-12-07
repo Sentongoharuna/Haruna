@@ -88,6 +88,8 @@ internal class TabletopCameraLayout(
     private var state = DevelopUgandaResponsiveDeviceLayout.state(activity)
     private var deckPlacement: Placement? = null
     private var gearPlacement: Placement? = null
+    private var navigation: View? = null
+    private var navigationOffset = 0f
     private var status: View? = null
     private var statusVisibility = View.VISIBLE
     private var originalHeight = -1
@@ -159,6 +161,8 @@ internal class TabletopCameraLayout(
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER
         previewZ = preview.translationZ
         placePicture()
+        navigation = deck.findViewWithTag("fivemods_8_icon_strip")
+        navigation?.let { navigationOffset = it.translationY; it.translationY = 0f }
         deckPlacement = Placement(deck)
         camera.removeView(deck)
         deckSlot.addView(deck, FrameLayout.LayoutParams(-1, -2))
@@ -182,6 +186,8 @@ internal class TabletopCameraLayout(
         generation++
         clipJob?.cancel(true)
         host.removeView(lower)
+        navigation?.translationY = navigationOffset
+        navigation = null
         deckPlacement?.restore(); deckPlacement = null
         gearPlacement?.restore(); gearPlacement = null
         status?.visibility = statusVisibility
