@@ -45,6 +45,8 @@ class GalleryActivity : AppCompatActivity() {
     private var photoY=.5f
     private fun resetPhotoCrop() { photoZoom=1f; photoX=.5f; photoY=.5f }
     private var player: ExoPlayer? = null
+    private var lensCard: TextView?=null
+    private var lensTimer: CameraOptionTimeout?=null
     private var saveBusy = false
     private var generation = 0
     private val worker = Executors.newSingleThreadExecutor()
@@ -120,6 +122,7 @@ class GalleryActivity : AppCompatActivity() {
     }
 
     private fun draw() {
+        hideLensCard()
         generation++
         frameJob?.cancel(true)
         releasePlayer()
@@ -139,6 +142,7 @@ class GalleryActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
         }
         header.addView(heading, weight())
+        if (item!=null && !video) header.addView(button("Lens","Show saved capture lens") { showLensCard() }.apply { tag="gallery_lens" })
         header.addView(button("Browse") { browse() })
         page.addView(header)
         toolsRow = LinearLayout(this).apply { gravity = Gravity.CENTER; visibility = View.GONE }
@@ -181,6 +185,30 @@ class GalleryActivity : AppCompatActivity() {
         val width = minOf(dp(360), (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(180)))
         body.addView(strip, FrameLayout.LayoutParams(width, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(10) })
         markSelection()
+    }
+
+    private fun hideLensCard() {
+        lensTimer?.stop(); lensTimer=null
+        lensCard?.let { (it.parent as? FrameLayout)?.removeView(it) }; lensCard=null
+    }
+
+    private fun showLensCard() {
+        if (lensCard!=null) { hideLensCard(); return }
+        val photo=item ?: return
+        val other=reference.takeIf { comparing }
+        val card=label("Reading capture lens…").apply {
+            tag="gallery_lens_reading"; setPadding(dp(12),dp(8),dp(12),dp(8))
+            background=shape(0xEB191C20.toInt(),0x7798A5AD)
+            setOnClickListener { hideLensCard() }
+        }
+        lensCard=card
+        body.addView(card,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
+        lensTimer=CameraOptionTimeout.watch(card,window,::hideLensCard)
+        worker.execute {
+            val a=CaptureLens.read(this,photo,nameOf(photo))
+            val details=if(other==null) a else "Top / left · $a\nBottom / right · " + CaptureLens.read(this,other,nameOf(other))
+            runOnUiThread { if(!isDestroyed && lensCard===card) card.text=details }
+        }
     }
 
     private fun choose(next: Action) {

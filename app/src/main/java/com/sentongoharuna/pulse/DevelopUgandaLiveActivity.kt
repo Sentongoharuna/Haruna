@@ -2057,6 +2057,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     private fun showLiveCraftSettings() {
         val actions = listOf<Pair<String, () -> Unit>>(
+            "HIDE OPTIONS · ${CameraOptionTimeout.caption(this)}" to { CameraOptionTimeout.settings(this) },
             "LIVE PROFILE" to { showLiveProfileDropdown(recordButton) },
             "QUALITY" to { showLiveQualityDropdown(recordButton) },
             "AUDIO" to { showLiveAudioDropdown(recordButton) },
@@ -6211,6 +6212,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             )
         }
 
+        CameraOptionTimeout.popup(popup)
         popup.showAsDropDown(
             anchor,
             0,

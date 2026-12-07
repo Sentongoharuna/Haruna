@@ -63,6 +63,7 @@ object DevelopUgandaLiveGradePanel {
     ) {
         private val handler = Handler(Looper.getMainLooper())
         private var bypass = false
+        private var timer: CameraOptionTimeout? = null
         private var expanded = false
         private var loading = false
         private var lastSignature = ""
@@ -120,9 +121,13 @@ object DevelopUgandaLiveGradePanel {
                     5
                 )
                 setOnClickListener {
+                    timer?.stop()
                     expanded = !expanded
                     card.visibility =
                         if (expanded) View.VISIBLE else View.GONE
+                    if (expanded) timer=CameraOptionTimeout.watch(card,activity.window) {
+                        expanded=false; card.visibility=View.GONE
+                    }
                     refreshUi(force = true)
                 }
             }
@@ -187,6 +192,7 @@ object DevelopUgandaLiveGradePanel {
                     12
                 )
                 setOnClickListener {
+                    timer?.stop(); timer=null
                     expanded = false
                     card.visibility = View.GONE
                 }

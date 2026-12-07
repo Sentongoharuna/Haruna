@@ -35,6 +35,7 @@ object DevelopUgandaDialogStyler {
             DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
             title.setTextColor(DevelopUgandaFivemods8Theme.content)
         }
+        if (page!=null && dialog.listView!=null) CameraOptionTimeout.dialog(dialog)
         styleWindow(dialog.window)
         DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
@@ -68,6 +69,7 @@ object DevelopUgandaDialogStyler {
             DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
             title.setTextColor(DevelopUgandaFivemods8Theme.content)
         }
+        if (page!=null && dialog.listView!=null) CameraOptionTimeout.dialog(dialog)
         styleWindow(dialog.window)
         DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog

@@ -40,7 +40,7 @@ internal fun checkZoomBurst(runner:Instrumentation,app:Context) {
         val base=MainZoomReading.Lens("0","wide",5f)
         check(MainZoomReading.describe(5f,null,base,null)=="5×")
         check(MainZoomReading.describe(5f,base,base,1f).contains("Main camera · digital crop"))
-        check(MainZoomReading.describe(5f,MainZoomReading.Lens("0","long",16f),base,5f).contains("Telephoto"))
+        check(MainZoomReading.describe(5f,MainZoomReading.Lens("0","long",16f),base,5f).contains("5× telephoto"))
         val w=320; val h=240
         val rand=java.util.Random(913)
         val texture=IntArray(w*h){ 48+rand.nextInt(144) }
@@ -125,6 +125,14 @@ internal fun checkZoomBurst(runner:Instrumentation,app:Context) {
         while (ui { cam.lastMainPhotos().isEmpty() } && SystemClock.elapsedRealtime()<saveDeadline) SystemClock.sleep(125)
         check(ui { cam.lastMainPhotos().isNotEmpty() }) { "Burst shutter: "+ui { cam.mainPhotoStatus() } }
         media.addAll(ui { cam.lastMainPhotos() })
+        for ((index,uri) in ui { cam.lastMainPhotos() }.withIndex()) {
+            val name=app.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)!!.use {
+                check(it.moveToFirst()); it.getString(0)
+            }
+            val detail=CaptureLens.read(app,uri,name)
+            if(index==0) check(detail.contains("requested")) { detail } else check(detail.startsWith("Combined from")) { detail }
+            report.add("Saved lens: $detail")
+        }
         report.add("Main Camera shutter: "+ui { cam.mainPhotoStatus() })
         val fields=ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME,"Zoom-Burst-Check.txt"); put(MediaStore.MediaColumns.MIME_TYPE,"text/plain")

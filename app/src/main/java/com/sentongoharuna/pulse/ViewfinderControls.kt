@@ -47,6 +47,8 @@ internal class ViewfinderControls(
     private val quickButtons = linkedMapOf<Setting, Button>()
     private var selection: Setting? = null
     private var exposure: MainExposureScale? = null
+    private var exposureTimer: CameraOptionTimeout? = null
+    private var editorTimer: CameraOptionTimeout? = null
     private var protectEntry: Button? = null
     private var formatBadge: Button? = null
     private var apertureBadge: Button? = null
@@ -137,6 +139,7 @@ internal class ViewfinderControls(
     }
 
     fun hideExposure() {
+        exposureTimer?.stop(); exposureTimer=null
         zoomBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; zoomBadge=null
         removeCallbacks(apertureUpdate)
         apertureBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; apertureBadge = null
@@ -188,7 +191,7 @@ internal class ViewfinderControls(
         val dialog = AlertDialog.Builder(camera).setTitle("Zoom").setView(column).setNegativeButton("Done",null).create()
         zoomDialog=dialog
         dialog.setOnDismissListener { value.removeCallbacks(update); zoomDialog=null }
-        dialog.show(); update.run()
+        dialog.show(); CameraOptionTimeout.dialog(dialog); update.run()
     }
 
     private fun openRecordCheck() {
@@ -209,6 +212,7 @@ internal class ViewfinderControls(
         dialog.setOnDismissListener { content.removeCallbacks(update); formatDialog = null }
         formatDialog = dialog
         dialog.show()
+        CameraOptionTimeout.dialog(dialog)
         update.run()
     }
 
@@ -255,6 +259,7 @@ internal class ViewfinderControls(
                 if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
             }
         })
+        exposureTimer=CameraOptionTimeout.watch(panel,camera.window,::hideExposure)
         protection = panel
         protectionBack.isEnabled = true
         panel.translationZ = maxOf(preview.z, record?.z ?: 0f) + dp(12)
@@ -313,6 +318,7 @@ internal class ViewfinderControls(
                 if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
             }
         })
+        exposureTimer=CameraOptionTimeout.watch(viewport,camera.window,::hideExposure)
         apertureViewport = viewport
         aperturePicker = picker
         apertureBack.isEnabled = true
@@ -383,8 +389,7 @@ internal class ViewfinderControls(
                 })
                 badge.translationZ = z
                 apertureUpdate.run()
-                if (dial == null) badge.postDelayed({ if (apertureBadge === badge &&
-                    camera.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) hideExposure() }, 5000)
+                if (dial == null) exposureTimer=CameraOptionTimeout.watch(badge,camera.window,::hideExposure)
             }
         }
         if (dial == null) return
@@ -392,10 +397,11 @@ internal class ViewfinderControls(
         view = MainExposureScale(camera, dial.indices, dial.step, dial.index, expanded,
             expand = { showExposure(true, (y + height / 2f) - previewPos[1] + origin[1]) },
             setIndex = dial.set,
-            dismiss = { if (exposure === view) hideExposure() })
+            dismiss = { if (exposure === view) hideExposure() }, managedIdle = true)
         val recorder = camera.recordingFormat().takeUnless { it == "Photo mode" }
         if (!expanded && recorder != null) view.recordingLabel = recorder
         exposure = view
+        exposureTimer=CameraOptionTimeout.watch(view,camera.window,::hideExposure)
         root.addView(view, FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT).apply {
             leftMargin = x; topMargin = y
         })
@@ -469,7 +475,9 @@ internal class ViewfinderControls(
             return
         }
         hideExposure()
+        editorTimer?.stop()
         selection = key
+        editorTimer=CameraOptionTimeout.watch(flyout,camera.window,::closeEditor)
         camera.markStudioFocus(key.name=="Manual focus distance" && camera.viewfinderDials(1).any { it.name==key.name && it.apply!=null })
         back.isEnabled = true
         render()
@@ -477,6 +485,7 @@ internal class ViewfinderControls(
     }
 
     private fun closeEditor() {
+        editorTimer?.stop(); editorTimer=null
         selection = null
         camera.markStudioFocus(false)
         back.isEnabled = false
@@ -628,6 +637,11 @@ internal class ViewfinderControls(
                 list.addView(label("Pinned controls", 14f))
                 list.addView(pinnedTools())
             }
+            if ("Hide camera options after".contains(q,true)) {
+                list.addView(button("Hide options · ${CameraOptionTimeout.caption(camera)}") {
+                    allDialog?.dismiss(); CameraOptionTimeout.settings(camera)
+                }.apply { tag="camera_option_timing" },spaced(-1))
+            }
             if (page==DevelopUgandaCameraPage.MAIN && "Zoom and burst".contains(q,true)) {
                 list.addView(button("Zoom · ${camera.zoomCaption()}") { allDialog?.dismiss(); openZoom() }.apply {
                     tag="settings_zoom_burst"
@@ -738,6 +752,7 @@ internal class ViewfinderControls(
         dialog.setOnDismissListener { allDialog = null; quickButtons.clear() }
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         dialog.show()
+        CameraOptionTimeout.dialog(dialog)
         panel.requestFocus()
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)

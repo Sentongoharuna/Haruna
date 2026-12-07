@@ -121,7 +121,7 @@ internal object ZoomBurst {
         } catch (err: Exception) { resolver.delete(uri,null,null); throw err }
     }
 
-    fun save(context: Context, files: List<File>): Saved {
+    fun save(context: Context, files: List<File>, requests: Map<File,CaptureLens.Shot> = emptyMap()): Saved {
         val shots = files.mapNotNull { runCatching { signature(context,it) }.getOrNull() }
         val base = shots.maxByOrNull { it.sharpness } ?: error("No readable JPEG")
         val key = "DU_ZOOM_" + UUID.randomUUID().toString()
@@ -131,6 +131,10 @@ internal object ZoomBurst {
         val combined = if (used > 1) runCatching { publish(context,key+"_Combined.jpg",out) }.getOrNull() else null
         if (combined != null) context.duSharedPreferences("zoom_burst_pairs",Context.MODE_PRIVATE).edit()
             .putString(key+"_Original.jpg",combined.toString()).putString(key+"_Combined.jpg",original.toString()).commit()
+        requests[base.file]?.let { shot ->
+            CaptureLens.save(context,original,key+"_Original.jpg",shot)
+            if (combined!=null) CaptureLens.save(context,combined,key+"_Combined.jpg",shot,used)
+        }
         return Saved(original,combined,if (combined == null) 1 else used)
     }
 

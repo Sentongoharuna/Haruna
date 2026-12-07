@@ -194,6 +194,7 @@ object DevelopUgandaNavySheet {
         }
 
         dialog.show()
+        if (activity is DevelopUgandaCameraActivity || activity is DevelopUgandaLiveActivity) CameraOptionTimeout.dialog(dialog)
     }
 
     private fun rounded(

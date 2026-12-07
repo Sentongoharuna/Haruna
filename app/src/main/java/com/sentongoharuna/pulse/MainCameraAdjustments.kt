@@ -53,6 +53,7 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
         dialog = AlertDialog.Builder(activity).setView(panel).create()
         dialog.setOnDismissListener { live.removeCallbacks(tick) }
         dialog.show()
+        CameraOptionTimeout.dialog(dialog)
         dialog.window?.apply {
             setGravity(Gravity.BOTTOM)
             setBackgroundDrawableResource(android.R.color.transparent)

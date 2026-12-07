@@ -25,6 +25,7 @@ internal class MainExposureScale(
     private val expand: () -> Unit,
     private val setIndex: (Int) -> Boolean,
     private val dismiss: () -> Unit,
+    private val managedIdle: Boolean = false,
 ) : View(context) {
     var recordingLabel: String = ""
         set(value) { field = value; describe(); invalidate() }
@@ -110,8 +111,9 @@ internal class MainExposureScale(
     private fun hold() { removeCallbacks(fade); animate().cancel(); alpha = 1f }
     private fun fadeAfter(ms: Long) {
         hold()
-        val accessibility = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-        if (accessibility?.isTouchExplorationEnabled != true) postDelayed(fade, ms)
+        if (managedIdle && ms>=5000) return
+        val timeout=CameraOptionTimeout.duration(context,ms)
+        if (timeout>0) postDelayed(fade,timeout)
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); fadeAfter(5000) }
