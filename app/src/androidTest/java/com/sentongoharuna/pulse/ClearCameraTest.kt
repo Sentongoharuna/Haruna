@@ -50,7 +50,10 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                 }
                 test.waitForIdleSync(); SystemClock.sleep(220)
                 ui {
-                    for (tag in listOf(hud, q, lut, "gi4_professional_record_tally")) separated("numbered_tools_panel", tag)
+                    val meter = "main_exposure_status"
+                    check(rect(hud).contains(rect(meter))) { "Exposure meter escaped the status strip on $name" }
+                    separated(meter, "camera_mode_settings")
+                    for (tag in listOf(hud, q, lut, meter, "gi4_professional_record_tally")) separated("numbered_tools_panel", tag)
                     check(find("du.live.coach")?.isShown != true)
                     check(find("numbered_tools_coach")!!.isShown)
                     val row = find("numbered_tool_6") as TextView

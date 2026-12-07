@@ -1335,6 +1335,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun currentCameraPage(): DevelopUgandaCameraPage =
         additiveModeProfile()?.page ?: DevelopUgandaCameraPage.MAIN
 
+    internal fun cameraExposureStatus(): CharSequence? =
+        if (::v255MonitorView.isInitialized) v255MonitorView.exposureStatus() else null
+
     internal fun part10CameraPage(): DevelopUgandaCameraPage = currentCameraPage()
 
     private fun isAdditiveCameraPage(): Boolean =
@@ -4495,6 +4498,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             DevelopUgandaV255ProMonitorView(
                 this
             ).apply {
+                exposureInStatusStrip = mainControlsEnabled()
                 setWaveformEnabled(v255WaveformOn)
                 setFalseColorEnabled(v255FalseColorOn)
                 setFalseColorStrength(v255FalseColorStrengthState / 100f)

@@ -140,6 +140,7 @@ object DevelopUgandaFivemods12CameraShell {
         private val batteryView: DevelopUgandaLiveMetricTextView,
         private val audioView: DevelopUgandaLiveMetricTextView,
         private val deviceView: TextView,
+        private val exposureView: TextView?,
     ) {
         private val main = Handler(Looper.getMainLooper())
         private var started = false
@@ -197,6 +198,11 @@ object DevelopUgandaFivemods12CameraShell {
 
         /** Exactly one call site per owned value; ci enforces this inventory. */
         private fun update() {
+            exposureView?.let { row ->
+                val reading = (activity as? DevelopUgandaCameraActivity)?.cameraExposureStatus()
+                row.visibility = if (reading == null) View.GONE else View.VISIBLE
+                if (reading != null && row.text.toString() != reading.toString()) row.text = reading
+            }
             val animate = DevelopUgandaBroadcastPresentation.motionLevel(activity) != DevelopUgandaMotionLevel.OFF
             statusText(modeView, "MODE", identity.code, identity.accent)
             statusText(
@@ -419,9 +425,14 @@ object DevelopUgandaFivemods12CameraShell {
             topMargin = dp(6)
             marginEnd = dp(8)
         })
+        fun reservedTop(v: View, insets: android.view.WindowInsets): Int {
+            val compat = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, v)
+            return compat.getInsetsIgnoringVisibility(androidx.core.view.WindowInsetsCompat.Type.statusBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top
+        }
         settings.setOnApplyWindowInsetsListener { v, insets ->
             val params = v.layoutParams as FrameLayout.LayoutParams
-            val top = dp(6) + insets.systemWindowInsetTop
+            val top = dp(6) + reservedTop(v, insets)
             val end = dp(8) + if (v.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
                 insets.systemWindowInsetLeft else insets.systemWindowInsetRight
             if (params.topMargin != top || params.marginEnd != end) {
@@ -489,6 +500,15 @@ object DevelopUgandaFivemods12CameraShell {
             }
         }
         panel.addView(device, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
+        val exposure = if (page == DevelopUgandaCameraPage.MAIN) TextView(activity).apply {
+            tag = "main_exposure_status"
+            visibility = View.GONE
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER_VERTICAL
+            isSingleLine = true
+            setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            panel.addView(this, LinearLayout.LayoutParams(-1, dp(20)))
+        } else null
         root.addView(
             panel,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP).apply {
@@ -499,7 +519,7 @@ object DevelopUgandaFivemods12CameraShell {
         )
         panel.setOnApplyWindowInsetsListener { view, insets ->
             (view.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
-                params.topMargin = maxOf(dp(6), insets.systemWindowInsetTop + dp(4))
+                params.topMargin = maxOf(dp(6), reservedTop(view, insets) + dp(4))
                 view.layoutParams = params
             }
             insets
@@ -522,6 +542,7 @@ object DevelopUgandaFivemods12CameraShell {
             battery,
             audio,
             device,
+            exposure,
         ).also { it.onResume() }
     }
 

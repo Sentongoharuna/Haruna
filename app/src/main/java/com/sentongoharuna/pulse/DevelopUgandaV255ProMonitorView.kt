@@ -403,8 +403,28 @@ class DevelopUgandaV255ProMonitorView(
         canvas.drawText(frameGuideAspect, left + 8f, top - 8f, smallPaint)
     }
 
+    internal var exposureInStatusStrip = false
+
+    internal fun exposureStatus(): CharSequence? {
+        if (!exposureInStatusStrip || visibility != VISIBLE || !highlightShadowAssistEnabled) return null
+        val brightWarning = highlightPct >= 3f
+        val darkWarning = shadowPct >= 18f
+        if (directorHudMode == "MINIMAL" && !brightWarning && !darkWarning) return null
+        val reading = android.text.SpannableStringBuilder()
+        fun appendMetric(name: String, value: Float, color: Int) {
+            if (reading.isNotEmpty()) reading.append("   ")
+            val start = reading.length
+            reading.append(String.format(Locale.US, "%s %.1f%%", name, value))
+            reading.setSpan(android.text.style.ForegroundColorSpan(color), start, reading.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        appendMetric("HIGHLIGHT", highlightPct, if (brightWarning) 0xFFC76D73.toInt() else 0xFFD0B06F.toInt())
+        appendMetric("SHADOW", shadowPct, if (darkWarning) 0xFF73B7D9.toInt() else 0xFF91B6A0.toInt())
+        if (directorHudMode == "FULL") appendMetric("MID DETAIL", midPct, 0xFFB8CBD6.toInt())
+        return reading
+    }
+
     private fun drawExposureAssist(canvas: Canvas, w: Float) {
-        if (!highlightShadowAssistEnabled) return
+        if (exposureInStatusStrip || !highlightShadowAssistEnabled) return
         val warnHighlight = highlightPct >= 3.0f
         val warnShadow = shadowPct >= 18.0f
         if (directorHudMode == "MINIMAL" && !warnHighlight && !warnShadow) return
