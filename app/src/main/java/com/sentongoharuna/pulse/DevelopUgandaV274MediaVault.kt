@@ -564,6 +564,11 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         val titleRow = LinearLayout(this@DevelopUgandaV274MediaVaultActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         titleRow.addView(text(DevelopUgandaV274MediaVaultStore.shortName(c.name), 10.5f, white, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         titleRow.addView(text(if (c.isProtected) "🔒" else c.rating, 8.5f, if (c.isProtected) gold else green, true).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT))
+        titleRow.setOnClickListener {
+            startActivity(Intent(this@DevelopUgandaV274MediaVaultActivity, GalleryActivity::class.java)
+                .setDataAndType(Uri.parse(c.uri), "video/*"))
+        }
+        titleRow.contentDescription = "Open ${c.name} in Gallery"
         addView(titleRow)
         addView(text(identity?.badge ?: "MODE UNKNOWN • IDENTITY UNAVAILABLE", 8.6f, identity?.accent ?: muted, true).apply { setPadding(0, dp(3), 0, 0) })
         val sceneCode = c.scene.coerceIn(0, 999).toString().padStart(3, '0')

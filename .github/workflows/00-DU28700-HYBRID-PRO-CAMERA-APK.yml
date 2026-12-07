@@ -1,5 +1,5 @@
-name: 00 - DU 291.26 IMAGING LOOKS APK
-# Builds V291.26 from the committed Android project.
+name: 00 - DU 291.27 GALLERY APK
+# Builds V291.27 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29126-imaging-looks'
+      - 'codex/du29127-gallery'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29126' app/build.gradle.kts
-          grep -F 'versionName = "291.26-imaging-looks"' app/build.gradle.kts
+          grep -F 'versionCode = 29127' app/build.gradle.kts
+          grep -F 'versionName = "291.27-gallery"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29126-IMAGING-LOOKS-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29127-GALLERY-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 59 bounded API 35 device tests
+      - name: Run all 60 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -97,6 +97,7 @@ jobs:
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
             timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
+            adb pull /sdcard/Pictures/develop.uganda/Gallery-Actions.png
             adb pull /sdcard/Pictures/develop.uganda/TikTok-Camera-Controls.png
             adb pull /sdcard/Pictures/develop.uganda/Main-Camera-Controls.png
             adb pull /sdcard/Movies/develop.uganda/INTERVIEW_GRAPH_FIXTURE_BRAND.mp4 Interview-Graph-Export-Test.mp4
@@ -112,8 +113,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29126-IMAGING-LOOKS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29127-GALLERY-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
+            Gallery-Actions.png
             TikTok-Camera-Controls.png
             Main-Camera-Controls.png
             app/build/outputs/androidTest-results/connected/**
@@ -124,7 +126,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29126-IMAGING-LOOKS-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29127-GALLERY-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

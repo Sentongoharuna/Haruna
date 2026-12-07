@@ -76,6 +76,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "viewfinderSettingsOpenOnBothCameras" to ::viewfinderSettingsOpenOnBothCameras,
             "mainExposureScaleTracksAndFades" to ::mainExposureScaleTracksAndFades,
             "imagingLooksCompareAndExportOneFrame" to { checkImagingLooks(this, app, context) },
+            "galleryEditsComparesAndSharesSelectedMedia" to { checkGallery(this, app, context) },
             "imagingStillMeasurements" to ::imagingStillMeasurements,
             "imagingVideoExports" to ::imagingVideoExports,
             "mainAdjustmentDialsReachCaptureSettings" to ::mainAdjustmentDialsReachCaptureSettings,

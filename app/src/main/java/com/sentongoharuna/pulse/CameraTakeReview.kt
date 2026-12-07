@@ -55,8 +55,9 @@ internal class CameraTakeReview(
         choices.addView(button("Open") {
             val uri = current ?: return@button
             if(camera.studioRecording()) { Toast.makeText(camera,"Finish recording to open the saved file",Toast.LENGTH_SHORT).show(); return@button }
-            runCatching { camera.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, if(isVideo) "video/*" else "image/*")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.onFailure { Toast.makeText(camera,"No viewer available",Toast.LENGTH_SHORT).show() }
+            camera.startActivity(Intent(camera, GalleryActivity::class.java)
+                .setDataAndType(uri, if (isVideo) "video/*" else "image/*")
+                .putExtra("comparison", (if (uri == original) ready else original)?.toString()))
         })
         panel.addView(HorizontalScrollView(camera).apply { addView(choices) })
         picture.setOnClickListener { picture.scaleType = if(picture.scaleType==ImageView.ScaleType.FIT_CENTER) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER }

@@ -374,6 +374,16 @@ internal class ViewfinderControls(
             if (q.isEmpty() || "Imaging Lab".contains(q, true)) {
                 list.addView(button("Imaging Lab") { openLab(null) }.apply { tag = "open_imaging_lab" }, spaced(-1))
             }
+            if (q.isEmpty() || "Gallery".contains(q, true)) {
+                list.addView(button("Gallery") {
+                    if (camera.studioRecording()) {
+                        Toast.makeText(camera, "Finish recording to open Gallery", Toast.LENGTH_SHORT).show()
+                    } else {
+                        allDialog?.dismiss()
+                        camera.startActivity(android.content.Intent(camera, GalleryActivity::class.java))
+                    }
+                }.apply { tag = "open_gallery" }, spaced(-1))
+            }
             if (q.isNotEmpty()) {
                 for (tool in ImagingMode.entries.filter { it.matches(q) }) {
                     list.addView(button(tool.title) { openLab(tool) }, spaced(-1))
