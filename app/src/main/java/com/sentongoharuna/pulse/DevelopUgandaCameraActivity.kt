@@ -2829,7 +2829,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val labels=levels.map { String.format(Locale.US,"%.2f×",it) }
                 dial("Zoom","Optical and digital range reported by the active camera.",labels,labels[levels.indexOf(zoom.zoomRatio)]) { cam.cameraControl.setZoomRatio(levels[labels.indexOf(it)]) }
             } else note("Zoom","This lens reports a fixed field of view.")
-            dial("Focus and subject","Tap a subject on the viewfinder. Choose continuous AF, a subject type or a held focus.",listOf("CONTINUOUS","AF LOCK","TAP OBJECT","AUTO TYPE","PERSON","VEHICLE","ANIMAL","BIRD","AIRCRAFT"),v287FocusModeLabel()) {
+            dial("Focus and subject","Tap a subject on the viewfinder. Choose continuous AF, a subject type or a held focus.",listOf("CONTINUOUS","AF LOCK","TAP OBJECT","AUTO TYPE","PERSON","VEHICLE","ANIMAL","BIRD","AIRCRAFT","CONSTRUCTION"),v287FocusModeLabel()) {
                 beforeTake { commitMainSensor { s.focus=null }; v287SetFocusMode(it) }
             }
             val near=c?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
@@ -17686,7 +17686,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return when (mode) {
             "PRIMARY FACE", "FACE TRACK" -> v255SetSubjectTrackingMode("PRIMARY FACE")
             "TAP FACE", "TOUCH TRACK" -> v255SetSubjectTrackingMode("TAP FACE")
-            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE" -> v255SetSubjectTrackingMode(mode)
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION" -> v255SetSubjectTrackingMode(mode)
             "AF LOCK" -> {
                 v255SetSubjectTrackingMode("OFF")
                 if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) {
@@ -19189,7 +19189,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val mode = when (value.trim().uppercase(Locale.US)) {
             "PRIMARY FACE" -> "PRIMARY FACE"
             "TAP FACE" -> "TAP FACE"
-            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION" -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
             else -> "OFF"
         }
         if (mode != "OFF" && v255FocusPullOn) {

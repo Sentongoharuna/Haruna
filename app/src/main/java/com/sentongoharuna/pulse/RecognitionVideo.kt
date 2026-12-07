@@ -108,7 +108,7 @@ internal class RecognitionVideoOverlay(
         } ?: error("Unable to read the recognition video frame")
         try {
             val model = detector ?: DevelopUgandaTypedDetector(context).also { detector = it }
-            val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap), cue.minimumScore)
+            val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode), cue.minimumScore)
             frames.draw(canvas, matches, bitmap.width, bitmap.height)
         } finally { bitmap.recycle() }
     }

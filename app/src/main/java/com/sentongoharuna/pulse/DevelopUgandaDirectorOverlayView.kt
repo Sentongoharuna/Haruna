@@ -486,6 +486,8 @@ class DevelopUgandaDirectorOverlayView(
             actionTapLock = false
             trackedTypeLabel = null
             typedTrackModeGeneration += 1
+            typedAnalysisUnavailable = false
+            objectAnalysisFailed = false
             compactTrackSeenAt = 0L
             compactFaceCount = 0
             compactPoiNumber = 0
@@ -514,6 +516,8 @@ class DevelopUgandaDirectorOverlayView(
             actionTapLock = false
             trackedTypeLabel = null
             typedTrackModeGeneration += 1
+            typedAnalysisUnavailable = false
+            objectAnalysisFailed = false
             compactTrackSeenAt = 0L
             clearDetectionBoxes()
         }
@@ -682,15 +686,19 @@ class DevelopUgandaDirectorOverlayView(
 
             if (compactSubjectGuide && isTypedTracking()) {
                 val generation = typedTrackModeGeneration
+                val mode = trackingMode
                 try {
                     val started = SystemClock.uptimeMillis()
-                    val named = typedDetector.value.detect(imageForClose)
-                    val detail = if (trackingMode == "AUTO TYPE") {
+                    // Auto Type also needs the original pixels for detail tracking after MediaPipe closes its image.
+                    val detectorInput = if (mode == "AUTO TYPE") imageForClose.copy(Bitmap.Config.ARGB_8888, false) else imageForClose
+                    val named = try { typedDetector.value.detect(detectorInput, mode) }
+                        finally { if (detectorInput !== imageForClose) detectorInput.recycle() }
+                    val detail = if (mode == "AUTO TYPE") {
                         detailTracker.update(imageForClose, generation, trackingAnchorX, trackingAnchorY, named)
                     } else null
                     val subjects = when {
                         detail != null -> named + detail
-                        trackingMode == "AUTO TYPE" && named.isEmpty() -> {
+                        mode == "AUTO TYPE" && named.isEmpty() -> {
                             try {
                                 com.google.android.gms.tasks.Tasks.await(objectDetector.value.process(image))
                                     .map { DevelopUgandaTypedDetector.Subject("OBJECT", android.graphics.Rect(it.boundingBox)) }
@@ -710,13 +718,13 @@ class DevelopUgandaDirectorOverlayView(
                     }
                 } catch (error: Throwable) {
                     if (error !is Exception && error !is LinkageError) throw error
-                    typedAnalysisUnavailable = true
                     android.util.Log.w("DU_TYPED_TRACKER", "Typed detection unavailable", error)
                     post {
                         runCatching {
                             DevelopUgandaV28012RuntimeGuard.recordUiFault(context, "SUBJECT RECOGNITION", error)
                         }
                         if (frameIsCurrent(frame) && isTypedTracking() && generation == typedTrackModeGeneration) {
+                            typedAnalysisUnavailable = true
                             objectAnalysisFailed = true
                             compactFrameAt = 0L
                             clearDetectionBoxes()
@@ -1416,6 +1424,7 @@ class DevelopUgandaDirectorOverlayView(
             "ANIMAL" -> "ANIMALS"
             "BIRD" -> "BIRDS"
             "AIRCRAFT" -> "AIRCRAFT"
+            "CONSTRUCTION" -> "MATERIALS"
             "AUTO TYPE" -> "SUBJECTS"
             else -> if (isObjectTracking()) "OBJECTS" else "FACES"
         }
@@ -1444,6 +1453,7 @@ class DevelopUgandaDirectorOverlayView(
                 trackingMode == "ANIMAL" -> "LOOKING FOR ANIMAL"
                 trackingMode == "BIRD" -> "LOOKING FOR BIRD"
                 trackingMode == "AIRCRAFT" -> "LOOKING FOR AIRCRAFT"
+                trackingMode == "CONSTRUCTION" -> "LOOKING FOR TIMBER OR REBAR"
                 trackingMode == "AUTO TYPE" -> "LOOKING FOR SUPPORTED SUBJECT"
                 trackingMode == "AUTO OBJECT" -> "LOOKING FOR OBJECT"
                 trackingMode == "TAP OBJECT" && compactTrackId == null -> "TAP AN OBJECT"

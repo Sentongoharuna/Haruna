@@ -490,14 +490,14 @@ object DevelopUgandaV242QualityMatchPro {
                         if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
                     },
                     "Tool B object recognition draws a frame and name around each recognized item. Open the Recognition copy after recording to see them in the exported video.",
-                    "Choose Auto Type to turn recognition on for all supported items, or select one category. Tap an item to focus on it. Choose Off to stop adding frames and labels."
+                    "Choose Construction for timber formwork and upright rebar cages. Auto Type detects everyday objects. Tap an item to focus on it. Choose Off to stop adding frames and labels."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,
                         listOf(
                             "OFF" to "OFF", "AUTO TYPE" to "AUTO TYPE", "PERSON" to "PERSON",
                             "VEHICLE" to "VEHICLE", "ANIMAL" to "ANIMAL", "BIRD" to "BIRD",
-                            "AIRCRAFT" to "AIRCRAFT",
+                            "AIRCRAFT" to "AIRCRAFT", "CONSTRUCTION" to "CONSTRUCTION",
                         ),
                         {
                             val mode = activity.v255SubjectTrackingMode()
@@ -517,7 +517,7 @@ object DevelopUgandaV242QualityMatchPro {
                         setDrawer(false)
                         showSubjectBar()
                     })
-                    box.addView(v253LiveValue("Auto Type scans every category in the installed model. Tap a textured detail on an unnamed subject, such as a carpet pattern or an insect, to follow that patch. Move closer if the detail is too small. A Visual Detail label means the patch is tracked without identifying its species or material. Hold keeps Auto from choosing a replacement after loss. Tap again to select a new target."))
+                    box.addView(v253LiveValue("Construction marks visible material regions. Blur, distance and similar textures affect the result. Auto Type scans everyday objects. Tap a textured detail on an unnamed subject, such as a carpet pattern or an insect, to follow that patch. Move closer if the detail is too small. A Visual Detail label means the patch is tracked without identifying its species or material. Hold keeps Auto from choosing a replacement after loss. Tap again to select a new target."))
                     box.addView(v253SubLabel("FOCUS RESPONSE • HOW OFTEN THE CAMERA REMETERS"))
                     v253ChoiceGrid(box, listOf("STEADY" to "SMOOTH", "BALANCED" to "NORMAL", "FAST" to "FAST"), { activity.v255TrackingResponse() }) {
                         activity.v255SetTrackingResponse(it)

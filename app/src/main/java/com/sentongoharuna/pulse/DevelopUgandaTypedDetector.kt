@@ -8,24 +8,27 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import java.util.Locale
+import kotlin.math.roundToInt
 
 internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
     data class Subject(val label: String, val bounds: Rect, val score: Float = 1f)
 
-    private val detector = ObjectDetector.createFromOptions(
-        context,
+    private val general = lazy { ObjectDetector.createFromOptions(
+        context.applicationContext,
         ObjectDetector.ObjectDetectorOptions.builder()
             .setBaseOptions(BaseOptions.builder().setModelAssetPath("efficientdet_lite0.tflite").build())
             .setRunningMode(RunningMode.IMAGE)
             .setScoreThreshold(0.30f)
             .setMaxResults(20)
             .build(),
-    )
+    ) }
+    private val materials by lazy { ConstructionMaterials(context.assets.open("construction-materials.bin")) }
 
-    fun detect(bitmap: Bitmap): List<Subject> {
+    fun detect(bitmap: Bitmap, mode: String = "AUTO TYPE"): List<Subject> {
+        if (mode == "CONSTRUCTION") return detectMaterials(bitmap)
         val image = BitmapImageBuilder(bitmap).build()
         try {
-            return detector.detect(image).detections().mapNotNull { detection ->
+            return general.value.detect(image).detections().mapNotNull { detection ->
                 val category = detection.categories().firstOrNull() ?: return@mapNotNull null
                 val label = category.categoryName()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val score = category.score().takeIf { it.isFinite() && it in 0f..1f } ?: return@mapNotNull null
@@ -39,7 +42,30 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
         }
     }
 
-    override fun close() = detector.close()
+    private fun detectMaterials(bitmap: Bitmap): List<Subject> {
+        val width = bitmap.width
+        val height = bitmap.height
+        val scale = ConstructionMaterials.LONG_EDGE.toFloat() / maxOf(width, height)
+        val small = Bitmap.createScaledBitmap(bitmap, maxOf(1, (width * scale).roundToInt()),
+            maxOf(1, (height * scale).roundToInt()), true)
+        try {
+            val w = small.width
+            val h = small.height
+            val pixels = IntArray(w * h)
+            small.getPixels(pixels, 0, w, 0, 0, w, h)
+            return materials.detect(pixels, w, h).map { region ->
+                val bounds = Rect(region.left * width / w, region.top * height / h,
+                    region.right * width / w, region.bottom * height / h)
+                Subject(if (region.type == 1) "TIMBER FORMWORK" else "REBAR CAGE", bounds, region.score)
+            }
+        } finally {
+            if (small !== bitmap) small.recycle()
+        }
+    }
+
+    override fun close() {
+        if (general.isInitialized()) general.value.close()
+    }
 
     companion object {
         private val people = setOf("PERSON")
@@ -49,7 +75,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
         private val aircraft = setOf("AIRPLANE")
 
         fun isTypedMode(mode: String): Boolean = mode in setOf(
-            "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE",
+            "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION",
         )
 
         // Recognition owns native resources. A cold camera launch always opens
@@ -66,6 +92,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
                 "ANIMAL" -> animals
                 "BIRD" -> birds
                 "AIRCRAFT" -> aircraft
+                "CONSTRUCTION" -> setOf("TIMBER FORMWORK", "REBAR CAGE")
                 "AUTO TYPE" -> return detections.filter { it.score >= minimumScore }
                 else -> emptySet()
             }
