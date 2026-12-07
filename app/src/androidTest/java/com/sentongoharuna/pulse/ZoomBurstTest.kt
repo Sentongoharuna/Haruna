@@ -117,9 +117,13 @@ internal fun checkZoomBurst(runner:Instrumentation,app:Context) {
         await("lens readout") { tag("zoom_lens_reading")?.isShown==true }
         report.add("Main Camera emulator zoom: "+ui { (tag("zoom_lens_reading") as TextView).text.toString() })
         ui { check(requireNotNull(tag("zoom_burst_toggle")).performClick()) }
-        await("JPEG shutter ready") { cam.zoomBurstActive() && cam.mainPhotoReady() }
-        ui { check(root.findViewWithTag<View>("gi4_professional_record_tally").performClick()) }
-        await("zoom burst saved") { cam.lastMainPhotos().isNotEmpty() }
+        await("JPEG shutter ready") {
+            val shutter=root.findViewWithTag<View>("gi4_professional_record_tally")
+            cam.zoomBurstActive() && cam.mainPhotoReady() && shutter?.isShown==true && shutter.isEnabled && shutter.performClick()
+        }
+        val saveDeadline=SystemClock.elapsedRealtime()+35000
+        while (ui { cam.lastMainPhotos().isEmpty() } && SystemClock.elapsedRealtime()<saveDeadline) SystemClock.sleep(125)
+        check(ui { cam.lastMainPhotos().isNotEmpty() }) { "Burst shutter: "+ui { cam.mainPhotoStatus() } }
         media.addAll(ui { cam.lastMainPhotos() })
         report.add("Main Camera shutter: "+ui { cam.mainPhotoStatus() })
         val fields=ContentValues().apply {

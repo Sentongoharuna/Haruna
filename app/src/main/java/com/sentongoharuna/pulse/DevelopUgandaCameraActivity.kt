@@ -2129,6 +2129,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private var proPhotoTicket = 0L
     private var proPhotosPending = false
+    private var zoomBurstCapturing = false
+    private var bindAfterZoomBurst = false
     private var proZebra = 93
     private var proExtraScope = "Off"
 
@@ -12802,6 +12804,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun bindCamera() {
+        if (zoomBurstCapturing && cameraActivityResumed) {
+            bindAfterZoomBurst=true
+            return
+        }
         if (
             !cameraUiReady ||
             !cameraActivityResumed ||
@@ -15317,6 +15323,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         viewfinderControls?.leaveClean()
         proPhotoTicket++
         proPhotosPending = false
+        zoomBurstCapturing=false; bindAfterZoomBurst=false
         proRestoreSeries?.invoke(); proRestoreSeries=null
         cameraActivityResumed = false
         motionEventsView?.reset()
@@ -16808,11 +16815,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val startZoom = camera?.cameraInfo?.zoomState?.value?.zoomRatio
         fun active() = ticket == proPhotoTicket && cameraActivityResumed && imageCapture === owner && !isFinishing
         proPhotosPending = true
+        zoomBurstCapturing = true
         proSavedPhotos.clear()
-        fun finish() {
+        fun finish(reason: String = "") {
+            if (ticket==proPhotoTicket) {
+                zoomBurstCapturing=false
+                if (bindAfterZoomBurst) { bindAfterZoomBurst=false; uiHandler.post { bindCamera() } }
+            }
             if (frames.isEmpty()) {
                 directory.deleteRecursively()
-                if (ticket==proPhotoTicket) { proPhotosPending=false; proPhotoStatus="No photo captured"; if (studioRefreshable()) toast(proPhotoStatus) }
+                if (ticket==proPhotoTicket) { proPhotosPending=false; proPhotoStatus="No photo captured · $reason"; if (studioRefreshable()) toast(proPhotoStatus) }
                 return
             }
             proPhotoStatus = "Aligning zoom burst"
@@ -16825,27 +16837,28 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         proSavedPhotos.add(pair.original); pair.combined?.let(proSavedPhotos::add)
                         rememberOriginal(pair.original,false)
                         proPhotoStatus = if (pair.combined==null) "Original saved · no reliable match" else "Original + ${pair.used}-frame combined photo saved"
-                    }.onFailure { proPhotoStatus="Could not save zoom burst" }
+                    }.onFailure { proPhotoStatus="Could not save zoom burst: ${it.message}"; android.util.Log.e("DU_MAIN_PHOTO",proPhotoStatus,it) }
                     statusView.text = proPhotoStatus; toast(proPhotoStatus)
                 }
             }, "Zoom-burst-save").start()
         }
         fun capture() {
-            if (!active() || (startLens != null && freshIrisFrame()?.physicalId != startLens) ||
-                camera?.cameraInfo?.zoomState?.value?.zoomRatio != startZoom) { finish(); return }
+            val physical=freshIrisFrame()?.physicalId
+            if (!active() || (startLens!=null && physical!=null && physical!=startLens) ||
+                camera?.cameraInfo?.zoomState?.value?.zoomRatio != startZoom) { finish("camera changed"); return }
             val file = File(directory,"frame-${frames.size}.jpg")
             proPhotoStatus = "Zoom burst · ${frames.size+1} of 3"
             statusView.text = proPhotoStatus
             try {
                 owner.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(),ContextCompat.getMainExecutor(this),
                     object : ImageCapture.OnImageSavedCallback {
-                        override fun onError(exception: ImageCaptureException) { finish() }
+                        override fun onError(exception: ImageCaptureException) { finish(exception.message ?: "capture failed") }
                         override fun onImageSaved(result: ImageCapture.OutputFileResults) {
                             if (file.length()>0) frames.add(file)
-                            if (!active() || frames.size>=3 || file.length()==0L) finish() else capture()
+                            if (!active() || frames.size>=3 || file.length()==0L) finish("empty or interrupted capture") else uiHandler.post { capture() }
                         }
                     })
-            } catch (_: RuntimeException) { finish() }
+            } catch (error: RuntimeException) { finish(error.message ?: "camera unavailable") }
         }
         if (proTimer > 0) uiHandler.postDelayed({ capture() }, proTimer*1000L) else capture()
     }
