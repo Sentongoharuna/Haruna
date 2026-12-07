@@ -1344,6 +1344,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var lockChange = 0L
     private var lockPending = false
     private var unconfirmedHoldLens: String? = null
+    private var lockIssueUntil = 0L
+    private var lockIssue = ""
+    private var lockSubmissions = 0
 
     internal fun cameraExposureStatus(): ExposureReadout {
         val frame = freshIrisFrame()?.takeIf { cameraPreviewStreaming && it.received >= proBindAt }
@@ -1356,6 +1359,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             frame.aeLock == true || frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED -> "AE LOCKED"
             unconfirmedHoldLens != null && unconfirmedHoldLens == exposureLensKey() &&
                 proSensor.aeLock == true && frame.requestedAeLock == true -> "HOLD SENT"
+            SystemClock.elapsedRealtime() < lockIssueUntil -> "AE DECLINED"
             frame.aeMode == null -> "AE —"
             else -> "AE AUTO"
         }
@@ -1368,7 +1372,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     internal fun exposureVerification(): String {
         val frame = freshIrisFrame()
-        return "HUD=${cameraExposureStatus().lock} request=${frame?.requestedAeLock} result=${frame?.aeLock} AE state=${frame?.aeState} pending=$lockPending"
+        return "HUD=${cameraExposureStatus().lock} request=${frame?.requestedAeLock} result=${frame?.aeLock} AE state=${frame?.aeState} pending=$lockPending writes=$lockSubmissions $lockIssue focus=${currentFocus?.javaClass?.simpleName} mapping=${CameraButtonSetup.volume(this,android.view.KeyEvent.KEYCODE_VOLUME_DOWN)}"
     }
 
     private fun changeMainExposureLock(want: Boolean? = null) {
@@ -1404,9 +1408,22 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             else setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, hold)
         }.build()
         val control = Camera2CameraControl.from(cam.cameraControl)
-        val future = runCatching { control.addCaptureRequestOptions(request) }.getOrElse {
-            toast("Camera declined exposure lock"); return
+        lockIssueUntil = 0
+        lockIssue = ""
+        lockSubmissions = 0
+        fun send() = runCatching {
+            lockSubmissions++
+            control.addCaptureRequestOptions(request)
+        }.getOrNull()
+        fun declined(reason: String) {
+            state.aeLock = prior
+            lockPending = false
+            lockIssue = reason
+            lockIssueUntil = SystemClock.elapsedRealtime() + 6000
+            toast(reason)
         }
+        var future = send() ?: run { declined("Camera declined the exposure request"); return }
+        var retryAt = submitted + 650
         lockPending = true
         state.aeLock = hold
         proSensorTouched = true
@@ -1427,12 +1444,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         (live.aeLock != null || live.aeState != null)
             }
             when {
-                future.isDone && runCatching { future.get() }.isFailure -> {
-                    state.aeLock = prior
-                    lockPending = false
-                    toast("Camera declined exposure lock")
-                }
-                future.isDone && applied -> {
+                applied -> {
                     lockPending = false
                     state.aeLock = hold
                     unconfirmedHoldLens = null
@@ -1441,20 +1453,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     CameraButtonSetup.feedback(root)
                     toast(if (hold) "Exposure locked" else "Automatic exposure resumed")
                 }
-                SystemClock.elapsedRealtime() - submitted >= 3200 -> {
+                !software && live != null && live.received > submitted && live.requestedAeLock == hold &&
+                    SystemClock.elapsedRealtime() - submitted >= 1500 -> {
                     lockPending = false
-                    if (!software && future.isDone && live != null && live.received > submitted &&
-                        live.requestedAeLock == hold) {
-                        unconfirmedHoldLens = if (hold) exposureLensKey() else null
-                        toast(if (hold) "Hold sent · lens has not confirmed it" else "Automatic exposure requested")
-                        return
-                    }
-                    state.aeLock = prior
+                    unconfirmedHoldLens = if (hold) exposureLensKey() else null
+                    toast(if (hold) "Hold sent · lens has not confirmed it" else "Automatic exposure requested")
+                }
+                SystemClock.elapsedRealtime() >= retryAt && lockSubmissions < 2 -> {
+                    // A concurrent CameraX option update can supersede a pending future.
+                    // Resubmit only this option and give the lens time to report it.
+                    retryAt = Long.MAX_VALUE
+                    future = send() ?: run { declined("Camera declined the exposure request"); return }
+                    uiHandler.postDelayed({ confirm() }, 90L)
+                }
+                SystemClock.elapsedRealtime() - submitted >= 4200 -> {
                     if (!software) runCatching {
                         control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
                             .setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, held).build())
                     }
-                    toast("Exposure change unconfirmed")
+                    val rejected = future.isDone && runCatching { future.get() }.isFailure
+                    declined(if (rejected) "Exposure request was declined" else "Lens did not apply the exposure request")
                 }
                 else -> uiHandler.postDelayed({ confirm() }, 90L)
             }
@@ -2674,7 +2692,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return super.dispatchKeyEvent(event)
         val held = cameraKeyDown[code]
         val ready = cameraActivityResumed && mainControlsEnabled() && !operatorLocked && hasWindowFocus() &&
-            !isFinishing && currentFocus !is android.widget.EditText && viewfinderControls != null
+            !isFinishing && (currentFocus !is android.widget.EditText || currentFocus?.isShown == false) && viewfinderControls != null
         if (event.action == android.view.KeyEvent.ACTION_UP && held != null) {
             cameraKeyDown.remove(code)
             if (ready && !event.isCanceled && event.downTime == held.first) runAssignedControl(held.second)
@@ -13148,6 +13166,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         edgeEvRevision++
         lockChange++
         unconfirmedHoldLens = null
+        lockIssueUntil = 0L
         lockPending = false
         proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false

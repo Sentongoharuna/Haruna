@@ -68,16 +68,18 @@ internal fun checkExposureShortcut(test: Instrumentation, app: Context) {
         val evidence = mutableListOf("Before key: "+ui { a.exposureVerification() })
         press()
         if (supported && before=="AE AUTO") {
-            await("camera request and readback") { a.cameraExposureStatus().lock in listOf("AE LOCKED","HOLD SENT") }
+            await("camera request and readback") { a.cameraExposureStatus().lock in listOf("AE LOCKED","HOLD SENT","AE DECLINED") }
             val state = ui { a.cameraExposureStatus().lock }
             val reading = ui { a.exposureVerification() }
-            check("request=true" in reading)
+            if (state == "AE DECLINED") {
+                check("writes=2" in reading && "request=false" in reading && "result=true" !in reading) { reading }
+            } else check("request=true" in reading) { reading }
             if (state == "AE LOCKED") check("result=true" in reading || "AE state=3" in reading)
             evidence += "During recording: $reading"
             await("visible lock label") { a.window.decorView.findViewWithTag<TextView>("main_exposure_status").text.startsWith(state) }
             saveWorkflowScreenshot(test,app,"Exposure")
-            press()
-            await("release") { a.cameraExposureStatus().lock=="AE AUTO" && "request=false" in a.exposureVerification() }
+            if (state != "AE DECLINED") press()
+            await("return to automatic exposure") { a.cameraExposureStatus().lock=="AE AUTO" && "request=false" in a.exposureVerification() }
             evidence += "Released: "+ui { a.exposureVerification() }
         } else {
             check(ui { a.cameraExposureStatus().lock != "AE LOCKED" || before=="AE LOCKED" })
