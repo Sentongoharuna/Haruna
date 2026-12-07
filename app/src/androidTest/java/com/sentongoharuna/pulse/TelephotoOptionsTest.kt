@@ -69,8 +69,16 @@ internal fun checkTelephotoOptions(runner:Instrumentation,app:Context) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as GalleryActivity
         gallery=g
         val root=ui { g.findViewById<View>(android.R.id.content) }
+        await("Gallery ready") { g.hasWindowFocus() && root.findViewWithTag<Button>("gallery_lens")?.isShown==true }
         ui { check(root.findViewWithTag<Button>("gallery_lens").performClick()) }
-        await("saved-file lens card") { root.findViewWithTag<TextView>("gallery_lens_reading")?.text==actual }
+        var observed="missing"
+        val until=SystemClock.uptimeMillis()+7000
+        while (observed!=actual && SystemClock.uptimeMillis()<until) {
+            val current=ui { root.findViewWithTag<TextView>("gallery_lens_reading")?.text?.toString() }
+            if(current!=null) observed=current
+            SystemClock.sleep(60)
+        }
+        check(observed==actual) { "Gallery showed '$observed', expected '$actual', provider name: "+app.contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use { it.moveToFirst(); it.getString(0) } }
         await("gallery lens card to disappear") { root.findViewWithTag<View>("gallery_lens_reading")==null }
         ui { g.finish() };runner.waitForIdleSync()
         val a=runner.startActivitySync(Intent(app,DevelopUgandaAllProCameraActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity

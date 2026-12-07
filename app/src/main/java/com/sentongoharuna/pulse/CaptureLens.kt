@@ -66,11 +66,19 @@ internal object CaptureLens {
         return "$volume/$id"
     }
 
+    private fun generation(context:Context, uri:Uri):Long? {
+        if(Build.VERSION.SDK_INT<30) return null
+        val media=if(uri.authority=="media") uri else runCatching { MediaStore.getMediaUri(context,uri) }.getOrNull() ?: return null
+        return runCatching { context.contentResolver.query(media,arrayOf(MediaStore.MediaColumns.GENERATION_ADDED),null,null,null)?.use {
+            if(it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
+        } }.getOrNull()
+    }
+
     fun save(context: Context, uri: Uri, name: String, shot: Shot, frames: Int = 1) {
         val k=key(context,uri) ?: return
         val optics=JSONArray()
         for (o in shot.optics) optics.put(JSONObject().put("id",o.id).put("mm",o.mm.toDouble()).put("rel",o.relative?.toDouble()))
-        val json=JSONObject().put("name",name).put("zoom",shot.requested.toDouble()).put("physical",shot.physical).put("ambiguous",shot.ambiguous).put("frames",frames).put("optics",optics)
+        val json=JSONObject().put("generation",generation(context,uri)).put("name",name).put("zoom",shot.requested.toDouble()).put("physical",shot.physical).put("ambiguous",shot.ambiguous).put("frames",frames).put("optics",optics)
         context.duSharedPreferences("capture_lens",Context.MODE_PRIVATE).edit().putString(k,json.toString()).apply()
     }
 
@@ -79,7 +87,10 @@ internal object CaptureLens {
             val k=key(context,uri) ?: return@runCatching null
             val raw=context.duSharedPreferences("capture_lens",Context.MODE_PRIVATE).getString(k,null) ?: return@runCatching null
             val json=JSONObject(raw)
-            if (json.getString("name")!=name) return@runCatching null
+            val added=generation(context,uri)
+            if (added!=null && json.has("generation")) {
+                if (json.getLong("generation")!=added) return@runCatching null
+            } else if (json.getString("name")!=name) return@runCatching null
             val a=json.getJSONArray("optics")
             val optics=(0 until a.length()).map { i -> a.getJSONObject(i).let {
                 Optic(it.getString("id"),it.getDouble("mm").toFloat(),it.optDouble("rel").toFloat().takeIf(Float::isFinite))

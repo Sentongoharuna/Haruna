@@ -203,11 +203,15 @@ class GalleryActivity : AppCompatActivity() {
         }
         lensCard=card
         body.addView(card,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
-        lensTimer=CameraOptionTimeout.watch(card,window,::hideLensCard)
         worker.execute {
             val a=CaptureLens.read(this,photo,nameOf(photo))
             val details=if(other==null) a else "Top / left · $a\nBottom / right · " + CaptureLens.read(this,other,nameOf(other))
-            runOnUiThread { if(!isDestroyed && lensCard===card) card.text=details }
+            runOnUiThread {
+                if(!isDestroyed && lensCard===card) {
+                    card.text=details
+                    lensTimer=CameraOptionTimeout.watch(card,window,::hideLensCard)
+                }
+            }
         }
     }
 
@@ -505,7 +509,11 @@ class GalleryActivity : AppCompatActivity() {
     }
     override fun onConfigurationChanged(config: android.content.res.Configuration) {
         super.onConfigurationChanged(config)
-        if (!saveBusy) draw()
+        if (!saveBusy) {
+            val reopen=lensCard!=null
+            draw()
+            if (reopen) showLensCard()
+        }
     }
     override fun onStop() { player?.pause(); super.onStop() }
     override fun onSaveInstanceState(out: Bundle) {

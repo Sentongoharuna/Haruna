@@ -26,7 +26,8 @@ internal class CameraOptionTimeout private constructor(
         fun duration(c:Context, defaultMs:Long):Long {
             val access=c.getSystemService(AccessibilityManager::class.java)
             val s=seconds(c)
-            if (s==0 || access?.isEnabled==true) return 0
+            if (s==0 || access?.isTouchExplorationEnabled==true ||
+                access?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)?.isNotEmpty()==true) return 0
             val ms=if (s==10) defaultMs else s*1000L
             return if (Build.VERSION.SDK_INT>=29) (access?.getRecommendedTimeoutMillis(ms.toInt(),
                 AccessibilityManager.FLAG_CONTENT_CONTROLS or AccessibilityManager.FLAG_CONTENT_TEXT)?.toLong() ?: ms) else ms
