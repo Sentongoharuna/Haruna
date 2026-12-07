@@ -803,8 +803,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 if (
-                    (proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
-                    (!cleanModeEnabled || proSensor.metersIso) &&
+                    (viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (!cleanModeEnabled || proSensor.metersIso || viewfinderControls?.measuringHighlights == true) &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
                     ::directorOverlayView.isInitialized &&
@@ -839,6 +839,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         // screen-only exposure/light reading. No CameraX use case is
                         // added and no V277 guide can be burned into the saved master.
                         try {
+                            viewfinderControls?.highlightFrame(bitmap, proZebra)
                             if (proSensor.metersIso && viewfinderControlsEnabled()) meterMainShutter(bitmap)
                             motionEventsView?.submitFrame(bitmap)
                             lightScopeSample = DevelopUgandaV277LightingExposure.analysePreview(
@@ -856,7 +857,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 uiHandler.postDelayed(
                     this,
                     when {
-                        proSensor.metersIso || objectTrackingActive() -> 340L
+                        proSensor.metersIso || objectTrackingActive() || viewfinderControls?.measuringHighlights == true -> 340L
                         headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
                         else -> 1100L

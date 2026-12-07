@@ -1,5 +1,5 @@
-name: 00 - DU 291.29 EDITOR TRACKS APK
-# Builds V291.29 from the committed Android project.
+name: 00 - DU 291.30 HIGHLIGHT PROTECT APK
+# Builds V291.30 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29129-editor-tracks'
+      - 'codex/du29130-highlight-protect'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29129' app/build.gradle.kts
-          grep -F 'versionName = "291.29-editor-tracks"' app/build.gradle.kts
+          grep -F 'versionCode = 29130' app/build.gradle.kts
+          grep -F 'versionName = "291.30-highlight-protect"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29129-EDITOR-TRACKS-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29130-HIGHLIGHT-PROTECT-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 62 bounded API 35 device tests
+      - name: Run all 63 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -115,7 +115,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29129-EDITOR-TRACKS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29130-HIGHLIGHT-PROTECT-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             Editor-Tracks.png
             Tabletop-Interview.png
@@ -130,7 +130,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29129-EDITOR-TRACKS-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29130-HIGHLIGHT-PROTECT-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

@@ -47,6 +47,12 @@ internal class ViewfinderControls(
     private val quickButtons = linkedMapOf<Setting, Button>()
     private var selection: Setting? = null
     private var exposure: MainExposureScale? = null
+    private var protectEntry: Button? = null
+    private var protection: HighlightProtect? = null
+    val measuringHighlights get() = protection != null
+    private val protectionBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = hideExposure()
+    }
     private var lastLens: String? = null
     private var allDialog: AlertDialog? = null
     private val back = object : OnBackPressedCallback(false) {
@@ -72,6 +78,7 @@ internal class ViewfinderControls(
         visibility = GONE
         camera.onBackPressedDispatcher.addCallback(camera,cleanBack)
         camera.onBackPressedDispatcher.addCallback(camera, back)
+        camera.onBackPressedDispatcher.addCallback(camera, protectionBack)
     }
 
     private fun pinnedTools(): View {
@@ -106,14 +113,66 @@ internal class ViewfinderControls(
     fun hideExposure() {
         exposure?.let { (it.parent as? FrameLayout)?.removeView(it) }
         exposure = null
+        protectEntry?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        protectEntry = null
+        protection?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        protection = null
+        protectionBack.isEnabled = false
+    }
+
+    fun highlightFrame(bitmap: android.graphics.Bitmap, threshold: Int) {
+        protection?.frame(bitmap, threshold)
+    }
+
+    private fun openHighlightProtect() {
+        if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
+        hideExposure()
+        if (selection != null) closeEditor()
+        val root = camera.studioRoot()
+        val preview = camera.studioPreview()
+        val panel = HighlightProtect(camera, preview, camera::mainEvDial, ::hideExposure)
+        val rect = android.graphics.Rect()
+        val record = root.findViewWithTag<View>("gi4_professional_record_tally")
+        fun place() {
+            if (!preview.getGlobalVisibleRect(rect)) return
+            val origin = IntArray(2).also(root::getLocationOnScreen)
+            val recordBounds = android.graphics.Rect()
+            val bottom = if (record?.getGlobalVisibleRect(recordBounds) == true && recordBounds.top > rect.top)
+                minOf(rect.bottom, recordBounds.top) else rect.bottom
+            val width = minOf(dp(290), (rect.width() - dp(12)).coerceAtLeast(1))
+            val x = if (preferences.getBoolean("main_ev_left", false)) rect.left + dp(6) else rect.right - width - dp(6)
+            val height = bottom - rect.top - dp(12)
+            panel.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
+            val fits = panel.measuredHeight <= height
+            panel.visibility = if (fits) VISIBLE else INVISIBLE
+            val lp = panel.layoutParams as FrameLayout.LayoutParams
+            val left = x - origin[0]
+            val top = maxOf(rect.top + dp(6), bottom - panel.measuredHeight - dp(6)) - origin[1]
+            if (lp.width != width || lp.leftMargin != left || lp.topMargin != top) {
+                lp.width = width; lp.leftMargin = left; lp.topMargin = top; panel.layoutParams = lp
+            }
+        }
+        val layout = android.view.ViewTreeObserver.OnGlobalLayoutListener { place() }
+        panel.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { root.viewTreeObserver.addOnGlobalLayoutListener(layout) }
+            override fun onViewDetachedFromWindow(v: View) {
+                if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
+            }
+        })
+        protection = panel
+        protectionBack.isEnabled = true
+        panel.translationZ = maxOf(preview.z, record?.z ?: 0f) + dp(12)
+        root.addView(panel, FrameLayout.LayoutParams(dp(290), -2, Gravity.TOP or Gravity.LEFT))
+        place()
     }
 
     fun showExposure(expanded: Boolean, previewY: Float? = null) {
         if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
+        if (!expanded && measuringHighlights) return
         hideExposure()
         val dial = camera.mainEvDial()
         if (dial == null) {
-            if (expanded) Toast.makeText(camera, "EV needs a ready lens with unlocked auto exposure.", Toast.LENGTH_SHORT).show()
+            if (expanded) openHighlightProtect()
             return
         }
         if (selection != null) closeEditor()
@@ -152,6 +211,20 @@ internal class ViewfinderControls(
             leftMargin = x; topMargin = y
         })
         view.translationZ = maxOf(preview.z, (record?.z ?: 0f)) + dp(12)
+        if (expanded) {
+            val entryWidth = minOf(dp(110), right - left - width - dp(4))
+            if (entryWidth >= dp(80)) {
+                val entry = button("Highlight Protect") { openHighlightProtect() }.apply {
+                    tag = "main_ev_highlight_protect"; textSize = 13f; minHeight = 0; minimumHeight = 0
+                }
+                protectEntry = entry
+                val beside = if (x == left) x + width + dp(4) else x - entryWidth - dp(4)
+                root.addView(entry, FrameLayout.LayoutParams(entryWidth, dp(48), Gravity.TOP or Gravity.LEFT).apply {
+                    leftMargin = beside; topMargin = y
+                })
+                entry.translationZ = view.translationZ
+            }
+        }
     }
 
     fun toggleClean() {
@@ -354,6 +427,11 @@ internal class ViewfinderControls(
             if (q.isEmpty()) {
                 list.addView(label("Pinned controls", 14f))
                 list.addView(pinnedTools())
+            }
+            if (page == DevelopUgandaCameraPage.MAIN && "Highlight Protect".contains(q, true)) {
+                list.addView(button("Highlight Protect") { allDialog?.dismiss(); openHighlightProtect() }.apply {
+                    tag = "settings_highlight_protect"
+                }, spaced(-1))
             }
             if (page == DevelopUgandaCameraPage.MAIN && (q.isEmpty() || "Exposure scale side".contains(q, true))) {
                 fun sideLabel() = "Exposure scale · " + if (preferences.getBoolean("main_ev_left", false)) "Left edge" else "Right edge"

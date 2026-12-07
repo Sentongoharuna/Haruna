@@ -75,6 +75,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "mainShutterSavesThreeSeparatePhotos" to ::mainShutterSavesThreeSeparatePhotos,
             "studioShortcutsPersistPerCamera" to ::studioShortcutsPersistPerCamera,
             "viewfinderSettingsOpenOnBothCameras" to ::viewfinderSettingsOpenOnBothCameras,
+            "highlightProtectMeasuresPreviewAndAppliesExposure" to { checkHighlightProtect(this, app) },
             "mainExposureScaleTracksAndFades" to ::mainExposureScaleTracksAndFades,
             "imagingLooksCompareAndExportOneFrame" to { checkImagingLooks(this, app, context) },
             "galleryEditsComparesAndSharesSelectedMedia" to { checkGallery(this, app, context) },
