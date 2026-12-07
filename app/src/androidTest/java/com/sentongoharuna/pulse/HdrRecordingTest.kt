@@ -35,7 +35,7 @@ internal fun checkHdrRecording(runner: Instrumentation, app: Context, assets: Co
     var cam: DevelopUgandaCameraActivity? = null
     try {
         val listings = listOf("hlg" to "HLG HDR · 10-bit · BT.2020", "pq" to "PQ HDR · 10-bit · BT.2020",
-            "sdr" to "SDR (BT.709) · 8-bit · BT.709")
+            "sdr" to "SDR (BT.709) · 8-bit · BT.709", "stream" to "HLG HDR · 10-bit · BT.2020")
         for ((sample, expected) in listings) {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "du-hdr-check-$sample.mp4")

@@ -2,6 +2,10 @@ package com.sentongoharuna.pulse
 
 import android.content.Context
 import android.net.Uri
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import androidx.media3.common.C
+import androidx.media3.container.NalUnitUtil
 import com.arthenica.ffmpegkit.FFmpegKitConfig
 import com.arthenica.ffmpegkit.FFprobeKit
 import org.json.JSONObject
@@ -24,6 +28,7 @@ internal object HdrRecordingFile {
             "arib-std-b67" -> "HLG"
             "smpte2084" -> "PQ"
             "bt709" -> "SDR (BT.709)"
+            "sdr" -> "SDR"
             "smpte170m", "bt470bg", "bt470m", "smpte240m", "iec61966-2-1", "gamma22", "gamma28" -> "SDR ($t)"
             "", "unknown", "unspecified", "reserved" -> "Transfer unspecified"
             else -> "Transfer $t"
@@ -39,6 +44,43 @@ internal object HdrRecordingFile {
         return "$label · " + (bits?.let { "$it-bit" } ?: "Bit depth unknown") + " · $primaries"
     }
 
+    private data class StreamColor(val bits: Int, val transfer: Int, val primaries: Int)
+
+    // An MP4 sample entry may omit colr while the encoded pictures carry their own VUI.
+    private fun readStreamColor(context: Context, uri: Uri, index: Int, codec: String): StreamColor? {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(context, uri, null)
+            if (index !in 0 until extractor.trackCount) return null
+            val format = extractor.getTrackFormat(index)
+            val hevc = when (format.getString(MediaFormat.KEY_MIME)) {
+                "video/hevc" -> if (codec == "hevc") true else return null
+                "video/avc" -> if (codec == "h264") false else return null
+                else -> return null
+            }
+            val buffer = format.getByteBuffer("csd-0")?.duplicate() ?: return null
+            if (buffer.remaining() !in 4..1048576) return null
+            val data = ByteArray(buffer.remaining()).also { buffer.get(it) }
+            var from = 0
+            while (from < data.size - 3) {
+                val prefix = NalUnitUtil.findNalUnit(data, from, data.size, null)
+                val header = prefix + 3
+                if (header >= data.size) break
+                val end = NalUnitUtil.findNalUnit(data, header + 1, data.size, null)
+                if (hevc && ((data[header].toInt() and 126) shr 1) == 33) {
+                    val sps = NalUnitUtil.parseH265SpsNalUnit(data, header, end, null)
+                    return StreamColor(sps.bitDepthLumaMinus8 + 8, sps.colorTransfer, sps.colorSpace)
+                }
+                if (!hevc && (data[header].toInt() and 31) == 7) {
+                    val sps = NalUnitUtil.parseSpsNalUnit(data, header, end)
+                    return StreamColor(sps.bitDepthLumaMinus8 + 8, sps.colorTransfer, sps.colorSpace)
+                }
+                from = end
+            }
+            null
+        } catch (_: Exception) { null } finally { extractor.release() }
+    }
+
     fun inspect(context: Context, uri: Uri): String = runCatching {
         val source = when (uri.scheme) {
             "content" -> FFmpegKitConfig.getSafParameterForRead(context, uri)
@@ -47,6 +89,23 @@ internal object HdrRecordingFile {
         }
         val streams = FFprobeKit.getMediaInformation(source).mediaInformation?.streams.orEmpty()
         val video = streams.firstOrNull { it.type == "video" && it.allProperties.optJSONObject("disposition")?.optInt("attached_pic") != 1 }
-        video?.let { describe(it.allProperties) } ?: unavailable
+        val tags = video?.allProperties ?: return unavailable
+        fun missing(key: String) = tags.optString(key) in listOf("", "unknown", "unspecified", "reserved")
+        if (missing("color_transfer") || missing("color_primaries") || missing("pix_fmt")) {
+            val sps = readStreamColor(context, uri, tags.optInt("index", -1), tags.optString("codec_name"))
+            if (sps != null) {
+                if (missing("pix_fmt") && tags.optInt("bits_per_raw_sample") <= 0) tags.put("bits_per_raw_sample", sps.bits)
+                if (missing("color_transfer")) when (sps.transfer) {
+                    C.COLOR_TRANSFER_HLG -> tags.put("color_transfer", "arib-std-b67")
+                    C.COLOR_TRANSFER_ST2084 -> tags.put("color_transfer", "smpte2084")
+                    C.COLOR_TRANSFER_SDR -> tags.put("color_transfer", "sdr")
+                }
+                if (missing("color_primaries")) when (sps.primaries) {
+                    C.COLOR_SPACE_BT2020 -> tags.put("color_primaries", "bt2020")
+                    C.COLOR_SPACE_BT709 -> tags.put("color_primaries", "bt709")
+                }
+            }
+        }
+        describe(tags)
     }.getOrDefault(unavailable)
 }
