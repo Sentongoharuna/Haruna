@@ -50,6 +50,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "editorTrackToolsCutGradeAndMixTheExport" to { checkEditorTracks(this, app, context) },
             "wrongTypedLivePreferenceMigratesAndLiveOpens" to ::wrongTypedLivePreferenceMigratesAndLiveOpens,
             "measuredStorageIsPositive" to ::measuredStorageIsPositive,
             "moderateThermalAndUnknownStorageAllowRecording" to ::moderateThermalAndUnknownStorageAllowRecording,
@@ -107,7 +108,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "colourGradingChangesExportedPixels" to ::colourGradingChangesExportedPixels,
             "keyframesAnimatePictureTitleAndGain" to ::keyframesAnimatePictureTitleAndGain,
             "timeEditsRenderMotionAndReverse" to ::timeEditsRenderMotionAndReverse,
-            "editorTrackToolsCutGradeAndMixTheExport" to { checkEditorTracks(this, app, context) },
             "timelineRendersTrimSpeedAndMusic" to ::timelineRendersTrimSpeedAndMusic,
             "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
@@ -811,15 +811,16 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 select("Capture mode","PHOTO"); select("Photo burst","3")
             }
             val deadline=SystemClock.uptimeMillis()+20_000
-            var ready=false
-            while (!ready && SystemClock.uptimeMillis()<deadline) {
-                runOnMainSync { ready=a.mainPhotoReady() }
-                if(!ready) SystemClock.sleep(150)
+            var pressed = false
+            var diagnostic = ""
+            while (!pressed && SystemClock.uptimeMillis() < deadline) {
+                runOnMainSync {
+                    diagnostic = a.mainPhotoStatus()
+                    if (a.mainPhotoReady()) pressed = shutter.performClick()
+                }
+                if (!pressed) SystemClock.sleep(150)
             }
-            var diagnostic=""
-            runOnMainSync { diagnostic=a.mainPhotoStatus() }
-            require(ready) { "Still capture did not become ready: $diagnostic" }
-            runOnMainSync { require(shutter.performClick()) }
+            require(pressed) { "Still capture did not become ready: $diagnostic" }
             val limit=SystemClock.uptimeMillis()+25_000
             var photos=emptyList<android.net.Uri>()
             while(photos.size<3 && SystemClock.uptimeMillis()<limit) {
