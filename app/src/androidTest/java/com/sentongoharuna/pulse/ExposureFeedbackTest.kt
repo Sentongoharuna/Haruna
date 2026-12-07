@@ -61,6 +61,7 @@ internal fun checkExposureShortcut(test: Instrumentation, app: Context) {
         await("video ready") { a.recordingFormat() in listOf("SDR","HLG 10-bit","SDR fallback") && a.cameraExposureStatus().sample != null }
         ui { a.pressStudioRecord() }
         await("recording") { a.studioRecording() }
+        val started = SystemClock.elapsedRealtime()
         val supported = ui { a.proDials(0).any { it.name == "Exposure lock" && it.values.contains("On") } }
         val before=ui { a.cameraExposureStatus().lock }
         press()
@@ -74,6 +75,8 @@ internal fun checkExposureShortcut(test: Instrumentation, app: Context) {
             check(ui { a.cameraExposureStatus().lock != "AE LOCKED" || before=="AE LOCKED" })
             saveWorkflowScreenshot(test,app,"Exposure")
         }
+        // Allow a decodable take and the normal shutter debounce when this lens has no hardware lock.
+        SystemClock.sleep((1500 - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0))
         check(ui { a.studioRecording() })
         ui { a.pressStudioRecord() }
         await("recording finalized") { !a.studioRecording() }

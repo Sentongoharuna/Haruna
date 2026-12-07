@@ -420,10 +420,7 @@ object DevelopUgandaFivemods12CameraShell {
         content.findViewWithTag<android.view.View>("camera_mode_settings")?.let { old ->
             (old.parent as? ViewGroup)?.removeView(old)
         }
-        content.addView(settings, FrameLayout.LayoutParams(buttonWidth, dp(48), Gravity.TOP or Gravity.END).apply {
-            topMargin = dp(6)
-            marginEnd = dp(8)
-        })
+        content.addView(settings, FrameLayout.LayoutParams(buttonWidth, dp(48), Gravity.TOP or Gravity.LEFT))
         fun reservedTop(v: View, insets: android.view.WindowInsets): Int {
             val compat = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, v)
             return compat.getInsetsIgnoringVisibility(androidx.core.view.WindowInsetsCompat.Type.statusBars() or
@@ -435,16 +432,8 @@ object DevelopUgandaFivemods12CameraShell {
             if (slot.isLaidOut) {
                 val anchor = IntArray(2).also(slot::getLocationInWindow)
                 val parent = IntArray(2).also(content::getLocationInWindow)
-                val lp = settings.layoutParams as FrameLayout.LayoutParams
-                val left = anchor[0] - parent[0]
-                val top = anchor[1] - parent[1]
-                if (lp.gravity != (Gravity.TOP or Gravity.LEFT) || lp.leftMargin != left || lp.topMargin != top) {
-                    lp.gravity = Gravity.TOP or Gravity.LEFT
-                    lp.marginEnd = 0
-                    lp.leftMargin = left
-                    lp.topMargin = top
-                    settings.layoutParams = lp
-                }
+                settings.translationX = (anchor[0] - parent[0]).toFloat()
+                settings.translationY = (anchor[1] - parent[1]).toFloat()
             }
         }
         lane.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
