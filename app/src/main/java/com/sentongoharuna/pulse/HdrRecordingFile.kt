@@ -61,12 +61,13 @@ internal object HdrRecordingFile {
             val buffer = format.getByteBuffer("csd-0")?.duplicate() ?: return null
             if (buffer.remaining() !in 4..1048576) return null
             val data = ByteArray(buffer.remaining()).also { buffer.get(it) }
+            val prefixFlags = BooleanArray(3)
             var from = 0
             while (from < data.size - 3) {
-                val prefix = NalUnitUtil.findNalUnit(data, from, data.size, null)
+                val prefix = NalUnitUtil.findNalUnit(data, from, data.size, prefixFlags)
                 val header = prefix + 3
                 if (header >= data.size) break
-                val end = NalUnitUtil.findNalUnit(data, header + 1, data.size, null)
+                val end = NalUnitUtil.findNalUnit(data, header + 1, data.size, prefixFlags)
                 if (hevc && ((data[header].toInt() and 126) shr 1) == 33) {
                     val sps = NalUnitUtil.parseH265SpsNalUnit(data, header, end, null)
                     return StreamColor(sps.bitDepthLumaMinus8 + 8, sps.colorTransfer, sps.colorSpace)
