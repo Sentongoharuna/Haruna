@@ -200,7 +200,15 @@ internal class ViewfinderControls(
         dialog.show(); CameraOptionTimeout.dialog(dialog); update.run()
     }
 
+    private var numberedTools: CameraToolsMenu? = null
+    fun installCameraTools(rows: List<Pair<String, LinearLayout>>) {
+        numberedTools?.close()
+        numberedTools = CameraToolsMenu(camera, rows, ::exposureBounds)
+    }
+    fun closeCameraTools() { numberedTools?.close() }
+
     fun onFocusTap(y: Float) {
+        numberedTools?.reveal()
         if (showingNight || reopenNightOnTap) openNightVideo() else showExposure(false, y)
     }
 
@@ -507,6 +515,7 @@ internal class ViewfinderControls(
     }
 
     fun toggleClean() {
+        closeCameraTools()
         if (camera.tabletop?.active == true) return
         hideExposure()
         if(cleanPanel!=null) { leaveClean(); return }
@@ -672,6 +681,7 @@ internal class ViewfinderControls(
     }
 
     fun showAll() {
+        closeCameraTools()
         hideExposure()
         if (allDialog?.isShowing == true) return
         closeEditor()
@@ -706,6 +716,10 @@ internal class ViewfinderControls(
         fun populate(query: String) {
             list.removeAllViews()
             val q = query.trim()
+            if (numberedTools != null && "Camera tools 1–12".contains(q, true)) {
+                list.addView(button("Tools 1–12 ▾") { allDialog?.dismiss(); numberedTools?.reveal(true) }
+                    .apply { tag = "settings_numbered_tools" }, spaced(-1))
+            }
             if (q.isEmpty()) {
                 list.addView(label("Pinned controls", 14f))
                 list.addView(pinnedTools())
@@ -850,6 +864,7 @@ internal class ViewfinderControls(
         super.onAttachedToWindow(); removeCallbacks(liveUpdate); post(liveUpdate)
     }
     override fun onDetachedFromWindow() {
+        closeCameraTools()
         zoomDialog?.dismiss()
         formatDialog?.dismiss()
         hideExposure()

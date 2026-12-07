@@ -75,7 +75,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val interviewDisclaimer: Boolean,
         val composureTrend: List<Int> = emptyList(),
         val statusSegment: Boolean = false,
-        val interviewReadings: DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary? = null
+        val interviewReadings: DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary? = null,
+        val recognition: List<RecognitionCue> = emptyList()
     )
 
     data class Outcome(
@@ -270,6 +271,9 @@ class DevelopUgandaFivemods9DualOutputExporter(
         if (temp.exists()) temp.delete()
 
         val overlays: MutableList<TextureOverlay> = mutableListOf()
+        if (request.take.recognition.isNotEmpty()) {
+            overlays += RecognitionVideoOverlay(context.applicationContext, request.cleanUri, request.take.recognition)
+        }
         overlays += DevelopUgandaBrandIdentity.overlays(
             context = context,
             identity = DevelopUgandaFivemods12Identity.forModeText(request.take.mode),

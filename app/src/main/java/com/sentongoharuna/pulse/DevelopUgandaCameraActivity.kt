@@ -247,6 +247,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
     private var graphTakeId: String? = null
+    private val recognitionTimeline = RecognitionTimeline()
+    private var recognitionStatusAtNs = 0L
+    private fun recognitionSetting() = RecognitionSetting(v255SubjectTracking,
+        if (TrackerControls.get(this, TrackerControls.Setting.RECOGNITION_SCORE) == "STRICT") .55f else .30f)
+    internal fun markRecognitionChange() {
+        if (f9ActiveTake != null && mainControlsEnabled() && recognitionStatusAtNs > 0L) {
+            recognitionTimeline.update((v255RecordedDurationNs + (SystemClock.elapsedRealtimeNanos() - recognitionStatusAtNs)) / 1000,
+                recognitionSetting())
+        }
+    }
     private var f9ActiveTake: DevelopUgandaFivemods9DualOutputExporter.TakeMetadata? = null
     @Volatile private var f9ActualIso: Int? = null
     @Volatile private var f9ActualShutterNs: Long? = null
@@ -2423,7 +2433,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun rememberOriginal(uri: Uri, video: Boolean) {
         if (!viewfinderControlsEnabled() || uri == Uri.EMPTY) return
         studioPrefs.edit().putString("original", uri.toString()).putBoolean("video",video)
-            .remove("ready").remove("readyLook").remove("verified_video_format").apply()
+            .remove("ready").remove("readyLook").remove("recognition_copy").remove("verified_video_format").apply()
         if (mainControlsEnabled() && video) {
             val prefs = studioPrefs
             val context = applicationContext
@@ -2444,7 +2454,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         studioReview?.close()
         studioReview = CameraTakeReview(this, root, previewView, bottomDeck).also { review ->
             review.show(Uri.parse(original), studioPrefs.getBoolean("video",true),
-                studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural", inspectFormat = mainControlsEnabled())
+                studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural", inspectFormat = mainControlsEnabled(), recognition = studioPrefs.getString("recognition_copy", null)?.let(Uri::parse))
         }
     }
 
@@ -2524,6 +2534,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
     private var lastSavedBracket = emptyList<Uri>()
 
+    internal fun installCameraTools(rows: List<Pair<String, LinearLayout>>) { viewfinderControls?.installCameraTools(rows) }
+    internal fun closeCameraTools() { viewfinderControls?.closeCameraTools() }
     internal fun studioRoot() = root
 
     internal fun viewfinderDials(group: Int): List<CameraDial> {
@@ -12356,11 +12368,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             shutterNs = f9ActualShutterNs ?: initial.shutterNs,
             iso = f9ActualIso ?: initial.iso,
             interviewReadings = interview,
-            composureTrend = trend
+            composureTrend = trend,
+            recognition = if (mainControlsEnabled()) recognitionTimeline.finish() else emptyList()
         )
     }
 
     private fun f9HandleDualOutput(outcome: DevelopUgandaFivemods9DualOutputExporter.Outcome) {
+        if (outcome.take.recognition.isNotEmpty() && outcome.brandUri != null &&
+            studioPrefs.getString("original", null) == outcome.cleanUri.toString()) {
+            studioPrefs.edit().putString("recognition_copy", outcome.brandUri.toString()).apply()
+        }
         statusView.text = outcome.detail
         statusView.setTextColor(
             if (outcome.complete) DevelopUgandaFivemods8Theme.accent
@@ -12371,7 +12388,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val generation = ++brandResultGeneration
             if (outcome.complete) {
                 brandResultView.setSuccess(
-                    "BRAND COMPLETE",
+                    if (outcome.take.recognition.isEmpty()) "BRAND COMPLETE" else "Recognition video ready",
                     "the BRAND copy was rendered and verified; CLEAN is preserved",
                 )
             } else {
@@ -12380,7 +12397,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     outcome.detail.lowercase(Locale.US),
                 )
             }
-            if (currentGraph && outcome.brandUri != null) {
+            if (outcome.take.recognition.isNotEmpty() && outcome.brandUri != null) {
+                val uri = outcome.brandUri
+                brandResultView.setSuccess("Play recognition video", "View the saved item boxes and names")
+                brandResultView.isFocusable = true
+                brandResultView.setOnClickListener { openInterviewVideo(uri) }
+                uiHandler.postDelayed({ if (brandResultGeneration == generation) brandResultView.visibility = View.GONE }, 10_000L)
+            } else if (currentGraph && outcome.brandUri != null) {
                 val uri = outcome.brandUri
                 brandResultView.setSuccess("Play graph video", "Tap to watch the saved interview with readings")
                 brandResultView.isFocusable = true
@@ -12410,7 +12433,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun openInterviewVideo(uri: Uri) {
         runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
             .setDataAndType(uri, "video/mp4").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
-            .onFailure { toast("Graph video could not be opened") }
+            .onFailure { toast("Saved video could not be opened") }
     }
 
     private fun f9ShowInterviewSettingsSheet() {
@@ -15417,6 +15440,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onPause() {
+        closeCameraTools()
         stopStudioMoves()
         studioReview?.close(); studioReview=null
         viewfinderControls?.hideExposure()
@@ -16485,6 +16509,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             recordStartUtc = Instant.now().toString()
                             recStarted = System.currentTimeMillis()
                             f9ActiveTake = f9CreateTakeMetadata(f9TakeId)
+                            if (mainControlsEnabled()) {
+                                recognitionTimeline.start(recognitionSetting())
+                                recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
+                            }
                             crashSafeTake?.onSegmentStarting(diagnosticName)
                             f9ApplyInterviewExposure()
                             if (isInterviewCamera()) {
@@ -16542,6 +16570,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 event.recordingStats.recordedDurationNanos
                             v255RecordedBytes =
                                 event.recordingStats.numBytesRecorded
+                            if (mainControlsEnabled()) {
+                                recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
+                                recognitionTimeline.update(v255RecordedDurationNs / 1000, recognitionSetting())
+                            }
                             tabletop?.levels(event.recordingStats.audioStats)
                             f9UpdateAudioTelemetry(event.recordingStats.audioStats.audioAmplitude)
 
@@ -19161,6 +19193,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return message
         }
         v255SubjectTracking = mode
+        markRecognitionChange()
         v255Prefs().edit().putString("subject_tracking", mode).apply()
         if (mode == "OFF") {
             v255LastTrackMeterMs = 0L

@@ -92,6 +92,7 @@ class DevelopUgandaDirectorOverlayView(
 
     fun invalidatePendingFrames() {
         frameGeneration += 1
+        visibleItems = emptyList()
         actionPrevious = emptyList()
         actionChallenger = null
         clearDetectionBoxes()
@@ -295,6 +296,11 @@ class DevelopUgandaDirectorOverlayView(
     private var typedTrackModeGeneration = 0
     private var trackedTypeLabel: String? = null
     private var typedCounts = emptyMap<String, Int>()
+    private val itemFrames = RecognitionFrames()
+    private var visibleItems = emptyList<DevelopUgandaTypedDetector.Subject>()
+    private var visibleItemsAt = 0L
+    private var itemsWidth = 1
+    private var itemsHeight = 1
 
     private fun previouslySeenWithoutBox() = typedTarget != null && detectionBoxes.isEmpty()
 
@@ -470,6 +476,7 @@ class DevelopUgandaDirectorOverlayView(
     fun setTrackingMode(value: String) {
         val next = value.trim().uppercase()
         if (compactSubjectGuide && trackingMode != next) {
+            visibleItems = emptyList()
             setRecognitionHold(false)
             recognitionFocus = "AF pending"
             compactTrackId = null
@@ -926,6 +933,10 @@ class DevelopUgandaDirectorOverlayView(
             TrackerControls.get(context, TrackerControls.Setting.RECOGNITION_SCORE) == "STRICT"
         ) 0.55f else 0.30f
         val candidates = DevelopUgandaTypedDetector.subjectsFor(trackingMode, subjects, minimumScore)
+        visibleItems = if (trackingMode == "ACTION") emptyList() else candidates
+        visibleItemsAt = now
+        itemsWidth = inputWidth
+        itemsHeight = inputHeight
         typedCounts = candidates.groupingBy { it.label }.eachCount().toSortedMap()
         val previous = typedTarget
         val followed = previous?.let { if (pinAfterTap) DevelopUgandaTypedDetector.followHeld(it, candidates) else DevelopUgandaTypedDetector.follow(it, candidates) }
@@ -1521,6 +1532,13 @@ class DevelopUgandaDirectorOverlayView(
         if (interviewObservationsEnabled) drawInterviewGuide(canvas, w, h)
         if (compactSubjectGuide && trackingMode != "OFF") {
             drawCompactSubjectGuide(canvas, w, h)
+            if (visibleItems.isNotEmpty() && isTypedTracking() && trackingMode != "ACTION") {
+                val age = SystemClock.uptimeMillis() - visibleItemsAt
+                if (age < 1200) {
+                    itemFrames.draw(canvas, visibleItems, itemsWidth, itemsHeight)
+                    postInvalidateDelayed(1200 - age)
+                }
+            }
             return
         }
 

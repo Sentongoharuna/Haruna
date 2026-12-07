@@ -50,6 +50,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "cameraToolsOneThroughTwelveOpenAndFade" to { checkNumberedTools(this, app) },
+            "recognitionFramesAndNamesInSavedVideo" to { checkRecognitionExport(this, app) },
             "nightVideoReadingsAndOneTakeRate" to { checkNightVideo(this, app) },
             "telephotoLensAndIdleCameraOptions" to { checkTelephotoOptions(this, app) },
             "zoomBurstRetainsOriginalAndComparesAlignedDetail" to { checkZoomBurst(this, app) },

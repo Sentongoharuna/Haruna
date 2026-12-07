@@ -41,7 +41,7 @@ internal class CameraTakeReview(
     private var geometry: List<Int> = emptyList()
     private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
 
-    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false) {
+    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false, recognition: Uri? = null) {
         this.inspectFormat = inspectFormat
         originalParams = FrameLayout.LayoutParams(preview.layoutParams as FrameLayout.LayoutParams)
         isVideo = video
@@ -58,6 +58,7 @@ internal class CameraTakeReview(
         if (inspectFormat) panel.addView(format)
         panel.addView(picture,LinearLayout.LayoutParams(-1,0,1f))
         choices.addView(button("Original") { load(original,"Original",video) })
+        if (recognition != null) choices.addView(button("Recognition") { load(recognition, "Recognition", true) })
         if (ready != null) choices.addView(button("TikTok Ready") { load(ready,"TikTok Ready · $look",true) })
         choices.addView(button("Open") {
             val uri = current ?: return@button
@@ -72,7 +73,7 @@ internal class CameraTakeReview(
         root.addOnLayoutChangeListener(resize)
         camera.onBackPressedDispatcher.addCallback(camera,back)
         layout()
-        load(original,"Original",video)
+        if (recognition == null) load(original,"Original",video) else load(recognition, "Recognition", true)
     }
 
     private fun layout() {

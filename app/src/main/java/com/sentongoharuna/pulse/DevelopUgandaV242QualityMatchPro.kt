@@ -49,6 +49,7 @@ object DevelopUgandaV242QualityMatchPro {
         private val activity: DevelopUgandaCameraActivity,
         private val root: FrameLayout
     ) {
+        private val numberedRows = mutableListOf<Pair<String, LinearLayout>>()
         private val handler = Handler(Looper.getMainLooper())
         private lateinit var marker: View
         private lateinit var settingsTab: Button
@@ -94,6 +95,7 @@ object DevelopUgandaV242QualityMatchPro {
 
             buildScrim()
             buildDrawer()
+            if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) activity.installCameraTools(numberedRows)
             buildSettingsTab()
             buildZoomRuler()
             buildExposureRuler()
@@ -466,7 +468,7 @@ object DevelopUgandaV242QualityMatchPro {
                         val mode = activity.v255SubjectTrackingMode()
                         if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
                     },
-                    "Choose a subject type for tracking and focus. Auto can select among supported types. Tap a detected subject to choose it yourself.",
+                    "Auto Type frames and names recognized items. Choose a category to filter them. The BRAND video includes these boxes and names.",
                     "Select Auto Type or a subject type, then frame the subject. Tap a detected subject to select it. Adjust Detection Score Filter if you want to change which detections qualify."
                 ) { box, refresh ->
                     v253ChoiceGrid(
@@ -2886,6 +2888,7 @@ object DevelopUgandaV242QualityMatchPro {
                     if (v253OpenBox === box) { v253OpenBox = null; v253OpenArrow = null }
                 }
             }
+            if (title.startsWith("Tool ")) numberedRows.add(title to shell)
             return shell
         }
 
@@ -2995,6 +2998,7 @@ object DevelopUgandaV242QualityMatchPro {
             box.addView(v253SubLabel(label))
             v253ChoiceGrid(box, setting.choices.map { it to it }, { TrackerControls.get(activity, setting) }, exact = true) {
                 TrackerControls.set(activity, setting, it)
+                if (setting == TrackerControls.Setting.RECOGNITION_SCORE) activity.markRecognitionChange()
                 refresh()
             }
         }
@@ -3107,6 +3111,7 @@ object DevelopUgandaV242QualityMatchPro {
             row.addView(hold, LinearLayout.LayoutParams(0, dp(44), 2f))
             row.addView(v253MiniAction("×") { root.removeView(panel) }.apply { contentDescription = "Hide subject controls" }, LinearLayout.LayoutParams(0, dp(44), 1f))
             root.addView(panel, FrameLayout.LayoutParams(minOf(dp(290), root.width.coerceAtLeast(dp(160))), -2, Gravity.START or Gravity.CENTER_VERTICAL))
+            CameraOptionTimeout.watch(panel, activity.window) { root.removeView(panel) }
             panel.post(object : Runnable {
                 override fun run() {
                     if (!panel.isAttachedToWindow) return
@@ -3187,6 +3192,7 @@ object DevelopUgandaV242QualityMatchPro {
             root.addView(panel, FrameLayout.LayoutParams(minOf(dp(360), (root.width - dp(24)).coerceAtLeast(dp(160))), -2,
                 Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(12) })
             refresh()
+            CameraOptionTimeout.watch(panel, activity.window) { root.removeView(panel); irisBar = null }
             val tick = object : Runnable {
                 override fun run() {
                     if (irisBar !== panel || !panel.isAttachedToWindow) return
@@ -3198,6 +3204,7 @@ object DevelopUgandaV242QualityMatchPro {
         }
 
         private fun setDrawer(open: Boolean) {
+            activity.closeCameraTools()
             val settings = activity.window.decorView.findViewWithTag<View>("camera_mode_settings")
             if (open) settings?.visibility = View.GONE
             if (open) { irisBar?.let { root.removeView(it) }; irisBar = null }

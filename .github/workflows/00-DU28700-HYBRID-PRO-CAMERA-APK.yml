@@ -1,5 +1,5 @@
-name: 00 - DU 291.35 NIGHT VIDEO APK
-# Builds V291.35 from the committed Android project.
+name: 00 - DU 291.36 CAMERA TOOLS APK
+# Builds V291.36 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29135-night-video'
+      - 'codex/du29136-camera-tools'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29135' app/build.gradle.kts
-          grep -F 'versionName = "291.35-night-video"' app/build.gradle.kts
+          grep -F 'versionCode = 29136' app/build.gradle.kts
+          grep -F 'versionName = "291.36-camera-tools"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29135-NIGHT-VIDEO-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29136-CAMERA-TOOLS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 68 bounded API 35 device tests
+      - name: Run all 70 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -99,6 +99,7 @@ jobs:
             timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
             adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt
             adb pull /sdcard/Download/develop.uganda/Telephoto-Check.txt
+            adb pull /sdcard/Movies/develop.uganda/RECOGNITION_TOOL_FIXTURE_BRAND.mp4 Recognition-Export-Test.mp4
             adb pull /sdcard/Download/develop.uganda/Zoom-Burst-Check.txt
             adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
@@ -120,10 +121,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29135-NIGHT-VIDEO-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29136-CAMERA-TOOLS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
+            Recognition-Export-Test.mp4
             Zoom-Burst-Check.txt
             Aperture-Check.txt
             Highlight-Protect-Check.txt
@@ -140,7 +142,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29135-NIGHT-VIDEO-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29136-CAMERA-TOOLS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
