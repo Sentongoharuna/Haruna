@@ -96,7 +96,7 @@ jobs:
           disable-animations: true
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
-            timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
+            timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
             adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
             adb pull /sdcard/Pictures/develop.uganda/Editor-Tracks.png

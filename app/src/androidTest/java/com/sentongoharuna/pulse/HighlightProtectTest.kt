@@ -77,7 +77,7 @@ internal fun checkHighlightProtect(runner: Instrumentation, app: Context) {
         }
         val realReading = ui { root.findViewWithTag<TextView>("highlight_reading").text.toString() }
         if (nativeIndex != null) {
-            await("camera readback after lowering EV") { a.mainEvDial()?.index == nativeIndex - 1 && root.findViewWithTag<Button>("highlight_restore").isEnabled }
+            await("camera readback after lowering EV") { a.mainEvDial()?.index == nativeIndex - 1 && root.findViewWithTag<Button>("highlight_restore")?.isEnabled == true }
             ui { check(root.findViewWithTag<Button>("highlight_restore").performClick()) }
             await("restored camera readback") { a.mainEvDial()?.index == nativeIndex }
         }

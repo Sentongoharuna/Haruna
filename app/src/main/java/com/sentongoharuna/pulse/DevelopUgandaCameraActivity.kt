@@ -2065,7 +2065,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal data class MainEvDial(val indices: IntRange, val step: Float, val index: Int, val set: (Int) -> Boolean)
 
     internal fun mainEvDial(): MainEvDial? {
-        if (!mainControlsEnabled() || !studioRefreshable() || !cameraPreviewStreaming || operatorLocked || proPhotosPending) return null
+        if (!mainControlsEnabled() || !studioRefreshable() || !cameraPreviewStreaming || cameraBindInProgress || cameraBindRequested || operatorLocked || proPhotosPending) return null
         val cam = camera ?: return null
         val state = irisEvState() ?: return null
         val lens = irisLensKey() ?: return null
@@ -2097,9 +2097,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     future.addListener({
                         if (cam === camera && sensor === proSensor && revision == edgeEvRevision && sensor.ev == next &&
                             runCatching { future.get() }.isFailure && studioRefreshable()) {
-                            sensor.ev = freshIrisFrame()?.evIndex
-                            viewfinderControls?.hideExposure()
-                            toast("Exposure change was interrupted")
+                            val confirmed = freshIrisFrame()?.evIndex
+                            if (confirmed != next) {
+                                sensor.ev = confirmed
+                                if (viewfinderControls?.measuringHighlights != true) viewfinderControls?.hideExposure()
+                                toast("Exposure change was interrupted")
+                            }
                         }
                     }, ContextCompat.getMainExecutor(this))
                 }
@@ -12733,7 +12736,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // Never tear down an active CameraX recording because a UI preference,
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
-        viewfinderControls?.hideExposure()
+        if (viewfinderControls?.measuringHighlights != true) viewfinderControls?.hideExposure()
         edgeEvRevision++
         proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false
@@ -12869,8 +12872,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         request.willNotProvideSurface()
                     } else {
                         val hdr = request.dynamicRange == DynamicRange.HLG_10_BIT && hlgDisplay()
-                        previewView.implementationMode = if (hdr) PreviewView.ImplementationMode.PERFORMANCE
-                            else PreviewView.ImplementationMode.COMPATIBLE
+                        val mode = if (hdr) PreviewView.ImplementationMode.PERFORMANCE else PreviewView.ImplementationMode.COMPATIBLE
+                        if (previewView.implementationMode != mode) previewView.implementationMode = mode
                         useHdrWindow(hdr)
                         previewRange = request.dynamicRange
                         previewView.surfaceProvider.onSurfaceRequested(request)

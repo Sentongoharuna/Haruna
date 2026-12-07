@@ -51,6 +51,7 @@ internal class ViewfinderControls(
     private var formatBadge: Button? = null
     private var formatDialog: AlertDialog? = null
     private var protection: HighlightProtect? = null
+    private var protectionLens: String? = null
     val measuringHighlights get() = protection != null
     private val protectionBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = hideExposure()
@@ -120,11 +121,19 @@ internal class ViewfinderControls(
         formatBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; formatBadge = null
         protection?.let { (it.parent as? FrameLayout)?.removeView(it) }
         protection = null
+        protectionLens = null
         protectionBack.isEnabled = false
     }
 
     fun highlightFrame(bitmap: android.graphics.Bitmap, threshold: Int) {
-        protection?.frame(bitmap, threshold)
+        val panel = protection ?: return
+        val lens = camera.irisLensKey()
+        if (lens != null && protectionLens != null && lens != protectionLens) {
+            hideExposure()
+            return
+        }
+        if (protectionLens == null) protectionLens = lens
+        panel.frame(bitmap, threshold)
     }
 
     private fun openRecordCheck() {
@@ -154,8 +163,11 @@ internal class ViewfinderControls(
         if (selection != null) closeEditor()
         val root = camera.studioRoot()
         val preview = camera.studioPreview()
-        val panel = HighlightProtect(camera, preview, camera::mainEvDial, ::hideExposure)
-        if (camera.recordingFormat() != "Photo mode") {
+        protectionLens = camera.irisLensKey()
+        val panel = HighlightProtect(camera, preview, {
+            if (camera.irisLensKey() == protectionLens) camera.mainEvDial() else null
+        }, ::hideExposure)
+        if (camera.mainEvDial() == null && camera.recordingFormat() != "Photo mode") {
             panel.addView(button("Recorder · ${camera.recordingFormat()}") { openRecordCheck() }.apply {
                 tag = "highlight_recorder_format"; minHeight = dp(42); minimumHeight = dp(42)
             }, LayoutParams(-1, -2))
