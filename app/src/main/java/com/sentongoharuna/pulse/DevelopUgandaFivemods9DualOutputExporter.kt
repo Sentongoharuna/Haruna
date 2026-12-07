@@ -337,11 +337,11 @@ class DevelopUgandaFivemods9DualOutputExporter(
                                 )
                             }
                         }.getOrElse {
-                            previous?.copy(detail = previous.detail + " • BOXES AND NAMES SAVE FAILED") ?: Outcome(
+                            previous?.copy(detail = previous.detail + " • BOXES AND NAMES SAVE FAILED: " + it.message) ?: Outcome(
                                 request.take,
                                 request.cleanUri,
                                 null,
-                                "CLEAN SAVED • BRAND MISSING • render verification failed"
+                                "CLEAN SAVED • BRAND MISSING • render verification failed: " + it.message
                             )
                         }
                         temp.delete()
@@ -673,21 +673,15 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 extractor.selectTrack(videoTrack)
                 val startUs = prepared.startMs * 1_000L
                 val endUs = prepared.endMs * 1_000L
-                var firstSourceUs = -1L
-                while (true) {
-                    val sourceTimeUs = extractor.sampleTime
-                    if (sourceTimeUs < 0L) break
-                    if (sourceTimeUs in startUs until endUs) {
-                        if (firstSourceUs < 0L) firstSourceUs = sourceTimeUs
-                        val globalUs = outputOffsetUs + sourceTimeUs - firstSourceUs
-                        if (firstUs < 0L) firstUs = globalUs
-                        lastUs = globalUs
-                        samples += 1L
-                        fingerprint = fingerprint * 31L + globalUs
-                    }
-                    if (!extractor.advance()) break
+                val times = presentationTimes(extractor, startUs, endUs)
+                require(times.isNotEmpty()) { "Assembly trim contains no video samples" }
+                for (sourceTimeUs in times) {
+                    val globalUs = outputOffsetUs + sourceTimeUs - times.first()
+                    if (firstUs < 0L) firstUs = globalUs
+                    lastUs = globalUs
+                    samples += 1L
+                    fingerprint = fingerprint * 31L + globalUs
                 }
-                require(firstSourceUs >= 0L) { "Assembly trim contains no video samples" }
             } finally {
                 runCatching { extractor.release() }
             }
@@ -761,6 +755,22 @@ class DevelopUgandaFivemods9DualOutputExporter(
         }
     }
 
+    /** Extractor packets may be in decode order (B-frames). Compare the exact PTS multiset in display order. */
+    private fun presentationTimes(extractor: MediaExtractor, startUs: Long = 0L, endUs: Long = Long.MAX_VALUE): LongArray {
+        var times = LongArray(1024)
+        var count = 0
+        while (true) {
+            val time = extractor.sampleTime
+            if (time < 0L) break
+            if (time >= startUs && time < endUs) {
+                if (count == times.size) times = times.copyOf(times.size * 2)
+                times[count++] = time
+            }
+            if (!extractor.advance()) break
+        }
+        return times.copyOf(count).apply { sort() }
+    }
+
     private fun buildProbe(
         width: Int,
         height: Int,
@@ -787,19 +797,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         }
         if (track < 0) error("Video track unavailable")
         extractor.selectTrack(track)
-        var samples = 0L
-        var firstUs = -1L
-        var lastUs = -1L
-        var fingerprint = 1_125_899_906_842_597L
-        while (true) {
-            val timeUs = extractor.sampleTime
-            if (timeUs < 0L) break
-            if (firstUs < 0L) firstUs = timeUs
-            lastUs = timeUs
-            samples += 1L
-            fingerprint = fingerprint * 31L + timeUs
-            if (!extractor.advance()) break
-        }
+        val times = presentationTimes(extractor)
+        val fingerprint = times.fold(1_125_899_906_842_597L) { hash, time -> hash * 31L + time }
         return Probe(
             width,
             height,
@@ -807,9 +806,9 @@ class DevelopUgandaFivemods9DualOutputExporter(
             bitrate,
             mime,
             frameRate,
-            firstUs,
-            lastUs,
-            samples,
+            times.firstOrNull() ?: -1L,
+            times.lastOrNull() ?: -1L,
+            times.size.toLong(),
             fingerprint
         )
     }
