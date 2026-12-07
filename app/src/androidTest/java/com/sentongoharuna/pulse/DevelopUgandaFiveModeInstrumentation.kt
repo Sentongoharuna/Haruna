@@ -907,7 +907,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val again=open(DevelopUgandaAllProCameraActivity::class.java)
             try {
                 val root=again.findViewById<ViewGroup>(android.R.id.content)
-                onUi { require(!root.findViewWithTag<View>("viewfinder_controls").isShown); root.findViewWithTag<View>("camera_mode_settings").performClick() }; waitForIdleSync()
+                val controls=awaitTagged(root,"viewfinder_controls",5000)
+                val settings=awaitTagged(root,"camera_mode_settings",5000)
+                onUi { require(!controls.isShown); settings.performClick() }; waitForIdleSync()
                 val shutter=window("quick_Shutter speed") as android.widget.Button
                 require(shutter.text.toString().contains("\n"))
                 require(android.view.inspector.WindowInspector.getGlobalWindowViews().none { it.findViewWithTag<View>("quick_Exposure compensation") != null })
