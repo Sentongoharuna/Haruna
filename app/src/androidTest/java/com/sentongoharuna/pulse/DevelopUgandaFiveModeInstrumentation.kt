@@ -1871,7 +1871,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val root = editor.window.decorView as ViewGroup
             awaitTagged(root, "du.live.coach", 4_000L)
             fun tapButton(text: String) = runOnMainSync {
-                val button = findViews(root, android.widget.Button::class.java).first { it.text == text }
+                val button = findViews(root, android.widget.Button::class.java).firstOrNull { it.isShown && it.text == text }
+                requireNotNull(button) { "Editor action missing: $text" }
                 require(button.performClick())
             }
             tapButton("More tools")
@@ -1888,8 +1889,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 waitForIdleSync()
                 runOnMainSync {
                     val list = android.view.inspector.WindowInspector.getGlobalWindowViews()
-                        .flatMap { findViews(it, android.widget.ListView::class.java) }.last()
-                    val position = (0 until list.count).first { list.getItemAtPosition(it).toString() == item }
+                        .flatMap { findViews(it, android.widget.ListView::class.java) }.last { it.isShown }
+                    val entries = (0 until list.count).map { list.getItemAtPosition(it).toString() }
+                    val position = entries.indexOf(item)
+                    check(position >= 0) { "$button should show $item, opened $entries" }
                     if (item == "Duplicate") {
                         require(list.performItemClick(list.getChildAt(position - list.firstVisiblePosition), position, list.getItemIdAtPosition(position)))
                     }
