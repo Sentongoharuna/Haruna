@@ -75,6 +75,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "studioShortcutsPersistPerCamera" to ::studioShortcutsPersistPerCamera,
             "viewfinderSettingsOpenOnBothCameras" to ::viewfinderSettingsOpenOnBothCameras,
             "mainExposureScaleTracksAndFades" to ::mainExposureScaleTracksAndFades,
+            "imagingLooksCompareAndExportOneFrame" to { checkImagingLooks(this, app, context) },
             "imagingStillMeasurements" to ::imagingStillMeasurements,
             "imagingVideoExports" to ::imagingVideoExports,
             "mainAdjustmentDialsReachCaptureSettings" to ::mainAdjustmentDialsReachCaptureSettings,

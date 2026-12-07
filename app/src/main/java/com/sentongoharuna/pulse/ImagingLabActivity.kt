@@ -36,6 +36,9 @@ class ImagingLabActivity : AppCompatActivity() {
     private var building:File?=null
     private var waveform="532";private var pitch="3.45"
     private var sourceWidth=0;private var sourceHeight=0
+    private var selectedLook = FilmLook.ORIGINAL
+    private var comparisonPosition = 500
+    private var looks: ImagingLookPicker? = null
     private var saving=false
     private lateinit var page:LinearLayout
     private lateinit var status:TextView
@@ -48,6 +51,7 @@ class ImagingLabActivity : AppCompatActivity() {
     private val picker=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if(uri!=null){
             runCatching { contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            if (uri != sources[pickIndex] && mode == ImagingMode.LOOKS) comparisonPosition = 500
             sources[pickIndex]=uri; invalidateResult(); draw()
         }
     }
@@ -58,6 +62,8 @@ class ImagingLabActivity : AppCompatActivity() {
         super.onCreate(state)
         title="Imaging Lab"
         if(state!=null) {
+            selectedLook = FilmLook.entries.firstOrNull { it.name == state.getString("look") } ?: FilmLook.ORIGINAL
+            comparisonPosition = state.getInt("look_frame", 500).coerceIn(0, 1000)
             mode=ImagingMode.valueOf(state.getString("mode") ?: "MOTION")
             state.getStringArray("sources")?.forEachIndexed { i, v-> sources[i]=v.takeIf(String::isNotEmpty)?.let(Uri::parse) }
             strength=state.getInt("amount",65);cx=state.getFloat("x",.5f);cy=state.getFloat("y",.5f)
@@ -74,6 +80,7 @@ class ImagingLabActivity : AppCompatActivity() {
     override fun onSaveInstanceState(out:Bundle) {
         super.onSaveInstanceState(out);out.putString("mode",mode.name);out.putStringArray("sources",sources.map { it?.toString().orEmpty() }.toTypedArray())
         out.putInt("amount",strength);out.putFloat("x",cx);out.putFloat("y",cy);out.putInt("slot",pickIndex)
+        out.putString("look", selectedLook.name); out.putInt("look_frame", comparisonPosition)
         out.putString("wave",waveform);out.putString("pitch",pitch);out.putString("result",output?.name)
     }
     private fun dp(n:Int)=(resources.displayMetrics.density*n).roundToInt()
@@ -89,6 +96,7 @@ class ImagingLabActivity : AppCompatActivity() {
         if(::saveButton.isInitialized){saveButton.isEnabled=false;renderButton.isEnabled=true}
     }
     private fun draw() {
+        looks?.close(); looks = null
         page=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(14),dp(16),dp(18));setBackgroundColor(theme.surface) }
         setContentView(ScrollView(this).apply {setBackgroundColor(theme.surface);addView(page)})
         val header=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
@@ -135,11 +143,35 @@ class ImagingLabActivity : AppCompatActivity() {
                 })
             })
         }
-        renderButton=button("Render preview"){render()}.apply {tag="lab_render"};page.addView(renderButton)
+        if (mode == ImagingMode.LOOKS && sources[0] != null) {
+            looks = ImagingLookPicker(this, sources[0]!!, work, selectedLook, comparisonPosition,
+                select = { look ->
+                    if (look != selectedLook) {
+                        selectedLook = look
+                        settingsChanged()
+                        status.text = ""
+                    } else {
+                        movie.stopPlayback(); movie.visibility = View.GONE; photo.visibility = View.VISIBLE
+                    }
+                },
+                setPosition = { fraction ->
+                    comparisonPosition = fraction
+                    if (output != null) {
+                        movie.stopPlayback(); movie.visibility = View.GONE; photo.visibility = View.VISIBLE
+                    }
+                },
+                showFrame = { bitmap ->
+                    photo.setImageBitmap(bitmap)
+                    photo.contentDescription = selectedLook.title + " comparison frame"
+                    renderButton.isEnabled = bitmap != null && building == null
+                })
+            page.addView(looks)
+        }
+        renderButton=button(if(mode==ImagingMode.LOOKS) "Render selected look" else "Render preview"){render()}.apply {tag="lab_render"};page.addView(renderButton)
         saveButton=button(if(mode.video) "Save MP4 copy" else "Save PNG copy") {
             val name="DU-"+mode.name.lowercase()+"-"+System.currentTimeMillis()
             if(mode.video) saveVideo.launch(name+".mp4") else saveStill.launch(name+".png")
-        }.apply {isEnabled=output!=null};page.addView(saveButton)
+        }.apply {tag="lab_save";isEnabled=output!=null};page.addView(saveButton)
         if(mode==ImagingMode.MOTION) {
             photo.contentDescription="Tap the subject in the source preview"
             photo.setOnTouchListener { v,e->
@@ -151,12 +183,17 @@ class ImagingLabActivity : AppCompatActivity() {
                 };true
             }
         }
-        if(output!=null) showOutput(output!!) else loadSource()
+        if (mode == ImagingMode.LOOKS) {
+            renderButton.isEnabled = false
+            looks?.load()
+            if (output != null) showOutput(output!!)
+        } else if(output!=null) showOutput(output!!) else loadSource()
     }
     private fun chooseTool() {
+        val tools = listOf(ImagingMode.LOOKS) + ImagingMode.entries.filter { it != ImagingMode.LOOKS }
         androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Choose an imaging tool")
-            .setItems(ImagingMode.entries.map { it.title }.toTypedArray()) { _, index ->
-                val next = ImagingMode.entries[index]
+            .setItems(tools.map { it.title }.toTypedArray()) { _, index ->
+                val next = tools[index]
                 if (next != mode) {
                     val clip = sources[0]?.takeIf { mode.video && next.video } ?: intent.data?.takeIf { next.video }
                     invalidateResult()
@@ -176,7 +213,7 @@ class ImagingLabActivity : AppCompatActivity() {
         else -> strength.toString()+"%"
     }
     private fun settingsChanged(){
-        invalidateResult();renderButton.text="Render preview";renderButton.setOnClickListener {render()};movie.visibility=View.GONE;photo.visibility=View.VISIBLE
+        invalidateResult();renderButton.text=if (mode == ImagingMode.LOOKS) "Render selected look" else "Render preview";renderButton.setOnClickListener {render()};movie.visibility=View.GONE;photo.visibility=View.VISIBLE
         status.text="Render to see this adjustment"
         if(sourceWidth==0 || photo.contentDescription=="Rendered image") loadSource()
     }
@@ -232,22 +269,40 @@ class ImagingLabActivity : AppCompatActivity() {
         if(files.size!=mode.inputs.size){status.text="Choose all "+mode.inputs.size+" required inputs";return}
         val wave=waveform.toDoubleOrNull();val sample=pitch.toDoubleOrNull()
         if(mode==ImagingMode.HOLOGRAM && (wave==null || sample==null || wave<=0 || sample<=0)){status.text="Enter positive calibration values";return}
-        invalidateResult();val ticket=generation;val selected=mode;val amount=strength;val x=cx;val y=cy
+        invalidateResult();val ticket=generation;val selected=mode;val look=selectedLook;val amount=strength;val x=cx;val y=cy
         val tmp=runCatching {File.createTempFile("du-imaging-",if(mode.video) ".mp4" else ".png",cacheDir)}.getOrElse {status.text="Free some storage and try again";return}
         building=tmp;renderButton.isEnabled=false;status.text="Rendering preview…"
         job=work.submit {
             try{
                 if(selected.video){
                     val offsets=if(selected==ImagingMode.MOTION) LabMotion.analyse(this,files[0],x,y){p->runOnUiThread{if(generation==ticket)status.text="Measuring motion · "+p+"%"}} else emptyList()
+                    val effects = when {
+                        selected != ImagingMode.LOOKS -> listOf(LabVideoEffect(selected,amount,x,y,offsets))
+                        look == FilmLook.ORIGINAL -> emptyList()
+                        else -> listOf(Grade(film = look.ordinal).effect())
+                    }
+                    val edited = EditedMediaItem.Builder(MediaItem.fromUri(files[0]))
+                        .setEffects(Effects(emptyList(), effects)).build()
+                    val composition = if (selected == ImagingMode.LOOKS) {
+                        val reader = MediaMetadataRetriever()
+                        val hasAudio = try {
+                            reader.setDataSource(this, files[0])
+                            reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+                        } finally { reader.release() }
+                        val sequence = if (hasAudio) EditedMediaItemSequence.withAudioAndVideoFrom(listOf(edited))
+                            else EditedMediaItemSequence.withVideoFrom(listOf(edited))
+                        Composition.Builder(sequence).setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
+                    } else null
                     runOnUiThread { if(ticket==generation && !isDestroyed) {
                         try {
                             status.text="Rendering MP4…"
-                            val edited=EditedMediaItem.Builder(MediaItem.fromUri(files[0])).setEffects(Effects(emptyList(),listOf(LabVideoEffect(selected,amount,x,y,offsets)))).build()
                             transformer=Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264)
                                 .addListener(object:Transformer.Listener{
                                     override fun onCompleted(composition:Composition,result:ExportResult){complete(tmp,ticket)}
                                     override fun onError(composition:Composition,result:ExportResult,exception:ExportException){failed(tmp,ticket,exception)}
-                                }).build().also { it.start(edited,tmp.absolutePath) }
+                                }).build().also {
+                                    if (composition != null) it.start(composition,tmp.absolutePath) else it.start(edited,tmp.absolutePath)
+                                }
                         }catch(e:Exception){failed(tmp,ticket,e)}
                     } else tmp.delete() }
                 } else {
@@ -291,6 +346,7 @@ class ImagingLabActivity : AppCompatActivity() {
         }
     }
     override fun onDestroy(){
+        looks?.close(); looks=null
         generation++;job?.cancel(true);transformer?.cancel();building?.delete()
         if(!saving && isFinishing)output?.delete()
         if(::movie.isInitialized)movie.stopPlayback()

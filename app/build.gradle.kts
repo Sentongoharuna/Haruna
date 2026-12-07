@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29125
-        versionName = "291.25-edge-exposure"
+        versionCode = 29126
+        versionName = "291.26-imaging-looks"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -51,6 +51,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.0")
     implementation("androidx.media3:media3-ui:1.11.0")
     implementation("androidx.media3:media3-transformer:1.11.0")
+    implementation("androidx.media3:media3-inspector-frame:1.11.0")
     implementation("androidx.media3:media3-effect:1.11.0")
     implementation("androidx.camera:camera-core:$camerax")
     implementation("androidx.camera:camera-camera2:$camerax")

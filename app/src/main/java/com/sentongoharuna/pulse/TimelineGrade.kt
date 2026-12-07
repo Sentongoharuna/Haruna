@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 private const val GRID = 33
 internal val neutralCurve = listOf(0,25,50,75,100)
 internal val hueBands = listOf("Red","Yellow","Green","Cyan","Blue","Magenta")
-internal val filmLooks = listOf("Original","Amber highlights","Faded print","Cool shadows")
+internal val filmLooks = FilmLook.entries.map { it.title }
 
 internal data class Grade(
     val film: Int = 0, val filmAmount: Int = 100, val warmth: Int = 0, val tint: Int = 0,
@@ -44,6 +44,8 @@ internal data class Grade(
         val imported = if(lut.isEmpty()) null else DataInputStream(File(lut).inputStream().buffered()).use { data ->
             IntArray(GRID*GRID*GRID) { data.readInt() }
         }
+        val look = FilmLook.entries.getOrElse(film) { FilmLook.ORIGINAL }
+        val filmRgb = FloatArray(3)
         val hsl = FloatArray(3)
         val needsHsl = bands.any { row -> row.any { it != 0 } }
         fun curve(values: List<Int>, v: Float): Float {
@@ -61,13 +63,9 @@ internal data class Grade(
                 g+=(Color.green(sample)/255f-g)*t
                 b+=(Color.blue(sample)/255f-b)*t
             }
-            val light=.2126f*r+.7152f*g+.0722f*b
-            val amount=filmAmount/100f
-            when(film) {
-                1 -> {r+=amount*.17f*light; g+=amount*.04f*light; b-=amount*.12f*light}
-                2 -> {r+=amount*(.09f-.15f*r);g+=amount*(.07f-.15f*g);b+=amount*(.085f-.20f*b)}
-                3 -> {val shadow=(1-light)*(1-light)*amount;r-=shadow*.07f;g+=shadow*.035f;b+=shadow*.14f}
-            }
+            filmRgb[0] = r; filmRgb[1] = g; filmRgb[2] = b
+            look.transform(filmRgb, filmAmount / 100f)
+            r = filmRgb[0]; g = filmRgb[1]; b = filmRgb[2]
             r*=1+warmth*.003f+tint*.001f; g*=1-tint*.003f; b*=1-warmth*.003f+tint*.001f
             if(needsHsl) {
                 ColorUtils.RGBToHSL(byte(r),byte(g),byte(b),hsl)

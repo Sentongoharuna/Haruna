@@ -20,7 +20,9 @@ internal enum class ImagingMode(val title: String, val inputs: List<String>, val
     HOLOGRAM("Refocus a measured hologram", listOf("Real field image", "Imaginary field image"),
         "Import registered monochrome, lossless real and imaginary field images from a holography instrument. Sample zero is grey 128 in both. Enter the calibrated wavelength and sample pitch. The central square, up to 512 samples, is reconstructed at your selected distance.", "Propagation distance"),
     UV("Compare reflected UV", listOf("Visible-light photo", "Reflected-UV photo"),
-        "Use matching, registered pictures taken using visible light and a UV-capable camera with a UV-pass filter. The overlay shows relative UV brightness in magenta. A phone RGB image alone cannot measure ultraviolet.", "UV overlay");
+        "Use matching, registered pictures taken using visible light and a UV-capable camera with a UV-pass filter. The overlay shows relative UV brightness in magenta. A phone RGB image alone cannot measure ultraviolet.", "UV overlay"),
+    LOOKS("Looks", listOf("Video clip"),
+        "Choose a clip, then compare the same frame in each look. Render your selection to save a colour-graded MP4 copy.", "");
 
     fun matches(query: String): Boolean {
         val aliases = when (this) {
@@ -32,10 +34,11 @@ internal enum class ImagingMode(val title: String, val inputs: List<String>, val
             GLASS -> "glass glare reflection polarizer"
             HOLOGRAM -> "holography holographic Fresnel"
             UV -> "ultraviolet UV multispectral"
+            LOOKS -> "film colour color grade filters compare footage"
         }
         return title.contains(query, true) || aliases.contains(query, true)
     }
-    val video get() = this == MOTION || this == LIGHT || this == NIGHT
+    val video get() = this == MOTION || this == LIGHT || this == NIGHT || this == LOOKS
 }
 
 internal object LabStill {

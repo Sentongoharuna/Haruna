@@ -1,5 +1,5 @@
-name: 00 - DU 291.25 EDGE EXPOSURE APK
-# Builds V291.25 from the committed Android project.
+name: 00 - DU 291.26 IMAGING LOOKS APK
+# Builds V291.26 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29125-edge-exposure'
+      - 'codex/du29126-imaging-looks'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29125' app/build.gradle.kts
-          grep -F 'versionName = "291.25-edge-exposure"' app/build.gradle.kts
+          grep -F 'versionCode = 29126' app/build.gradle.kts
+          grep -F 'versionName = "291.26-imaging-looks"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29125-EDGE-EXPOSURE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29126-IMAGING-LOOKS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 58 bounded API 35 device tests
+      - name: Run all 59 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -112,7 +112,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29125-EDGE-EXPOSURE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29126-IMAGING-LOOKS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             TikTok-Camera-Controls.png
             Main-Camera-Controls.png
@@ -124,7 +124,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29125-EDGE-EXPOSURE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29126-IMAGING-LOOKS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
