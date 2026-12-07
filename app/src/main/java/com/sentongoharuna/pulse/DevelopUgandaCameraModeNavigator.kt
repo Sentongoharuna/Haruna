@@ -195,6 +195,8 @@ private class DevelopUgandaCameraModeGlyphView(
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
 
+    init { CameraControlInk.register(this) }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val unit = minOf(width, height).toFloat()
@@ -206,20 +208,14 @@ private class DevelopUgandaCameraModeGlyphView(
             } else {
                 DevelopUgandaFivemods8Theme.contentDim
             }
-        iconPaint.color = color
-        iconPaint.strokeWidth = unit * 0.065f
-        // Selection changes colour/backing, never glyph weight.
-        iconPaint.style = Paint.Style.STROKE
-
-        when (glyph) {
-            DevelopUgandaModeGlyph.MAIN_CAMERA -> drawCamera(canvas, unit, false)
-            DevelopUgandaModeGlyph.LIVE_CAMERA -> drawCamera(canvas, unit, true)
-            DevelopUgandaModeGlyph.TIKTOK_NOTE -> drawMusicNote(canvas, unit)
-            DevelopUgandaModeGlyph.STATUS_BUBBLE -> drawStatusBubble(canvas, unit)
-            DevelopUgandaModeGlyph.INTERVIEW_MIC -> drawMicrophone(canvas, unit)
-        }
+        val edge = CameraControlInk.edge(this)
+        val thickness = 2f * edge.widthDp * resources.displayMetrics.density
+        drawGlyph(canvas, unit, edge.ink, thickness)
+        drawGlyph(canvas, unit, color, 0f)
 
         if (active) {
+            backgroundPaint.color = edge.ink
+            canvas.drawCircle(width * .5f, height * .86f, unit * .042f + thickness / 2, backgroundPaint)
             backgroundPaint.color = accent
             canvas.drawCircle(
                 width * 0.5f,
@@ -228,22 +224,33 @@ private class DevelopUgandaCameraModeGlyphView(
                 backgroundPaint
             )
         }
-        codePaint.color = color
         codePaint.textSize = unit * 0.13f
+        codePaint.color = edge.ink
+        codePaint.style = Paint.Style.STROKE
+        codePaint.strokeWidth = thickness
         canvas.drawText(code, width * 0.5f, height * 0.98f, codePaint)
+        codePaint.color = color
+        codePaint.style = Paint.Style.FILL
+        canvas.drawText(code, width * 0.5f, height * 0.98f, codePaint)
+    }
+
+    private fun drawGlyph(canvas: Canvas, unit: Float, color: Int, extra: Float) {
+        iconPaint.color = color
+        iconPaint.style = Paint.Style.STROKE
+        iconPaint.strokeWidth = unit * .065f + extra
+        when (glyph) {
+            DevelopUgandaModeGlyph.MAIN_CAMERA -> drawCamera(canvas, unit, false)
+            DevelopUgandaModeGlyph.LIVE_CAMERA -> drawCamera(canvas, unit, true)
+            DevelopUgandaModeGlyph.TIKTOK_NOTE -> drawMusicNote(canvas, unit, extra)
+            DevelopUgandaModeGlyph.STATUS_BUBBLE -> drawStatusBubble(canvas, unit, extra)
+            DevelopUgandaModeGlyph.INTERVIEW_MIC -> drawMicrophone(canvas, unit)
+        }
     }
 
     private fun drawCamera(canvas: Canvas, u: Float, live: Boolean) {
         val body = RectF(width * 0.25f, height * 0.36f, width * 0.75f, height * 0.68f)
         canvas.drawRoundRect(body, u * 0.07f, u * 0.07f, iconPaint)
         canvas.drawCircle(width * 0.5f, height * 0.52f, u * 0.105f, iconPaint)
-        iconPaint.color =
-            if (active) {
-                accent
-            } else {
-                DevelopUgandaFivemods8Theme.contentDim
-            }
-        iconPaint.style = Paint.Style.STROKE
         canvas.drawRoundRect(
             RectF(width * 0.36f, height * 0.28f, width * 0.52f, height * 0.38f),
             u * 0.025f,
@@ -268,9 +275,9 @@ private class DevelopUgandaCameraModeGlyphView(
         }
     }
 
-    private fun drawMusicNote(canvas: Canvas, u: Float) {
+    private fun drawMusicNote(canvas: Canvas, u: Float, extra: Float) {
         iconPaint.style = Paint.Style.STROKE
-        iconPaint.strokeWidth = u * 0.075f
+        iconPaint.strokeWidth = u * 0.075f + extra
         canvas.drawLine(width * 0.60f, height * 0.25f, width * 0.60f, height * 0.66f, iconPaint)
         canvas.drawLine(width * 0.60f, height * 0.25f, width * 0.79f, height * 0.31f, iconPaint)
         iconPaint.style = Paint.Style.STROKE
@@ -280,13 +287,13 @@ private class DevelopUgandaCameraModeGlyphView(
         )
     }
 
-    private fun drawStatusBubble(canvas: Canvas, u: Float) {
+    private fun drawStatusBubble(canvas: Canvas, u: Float, extra: Float) {
         val bubble = RectF(width * 0.24f, height * 0.28f, width * 0.76f, height * 0.66f)
         canvas.drawRoundRect(bubble, u * 0.14f, u * 0.14f, iconPaint)
         iconPaint.style = Paint.Style.STROKE
         canvas.drawLine(width * 0.39f, height * 0.66f, width * 0.34f, height * 0.78f, iconPaint)
         canvas.drawLine(width * 0.34f, height * 0.78f, width * 0.49f, height * 0.69f, iconPaint)
-        iconPaint.strokeWidth = u * 0.048f
+        iconPaint.strokeWidth = u * 0.048f + extra
         canvas.drawLine(width * 0.35f, height * 0.47f, width * 0.65f, height * 0.47f, iconPaint)
     }
 

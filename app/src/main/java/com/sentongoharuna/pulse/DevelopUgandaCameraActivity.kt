@@ -23196,6 +23196,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 invalidate()
             }
 
+        init { CameraControlInk.register(this) }
         private val readySignal = ContextCompat.getColor(context, R.color.du_signal_ready)
         private val density = resources.displayMetrics.density
         private val scaledDensity = resources.displayMetrics.scaledDensity
@@ -23232,6 +23233,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 (minOf(width.toFloat(), height - labelBand) / 2f - 2.5f * density)
                     .coerceAtLeast(12f * density)
 
+            val edge = CameraControlInk.edge(this)
+            ring.color = edge.ink
+            ring.strokeWidth = (1.6f + 2 * edge.widthDp) * density
+            canvas.drawCircle(cx, cy, radius, ring)
+            ring.strokeWidth = 1.6f * density
             ring.color =
                 when {
                     isRecording -> DevelopUgandaFivemods8Theme.record
@@ -23268,6 +23274,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     isPhoto -> "PHOTO"
                     else -> "REC"
                 }
+            label.color = edge.ink
+            label.style = Paint.Style.STROKE
+            label.strokeWidth = 2 * edge.widthDp * density
+            canvas.drawText(word, cx, height - 1.5f * density, label)
+            label.style = Paint.Style.FILL
             label.color = ring.color
             label.alpha = ring.alpha
             canvas.drawText(word, cx, height - 1.5f * density, label)

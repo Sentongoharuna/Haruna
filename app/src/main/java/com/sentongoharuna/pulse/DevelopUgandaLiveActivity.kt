@@ -7549,6 +7549,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             false
 
         init {
+            CameraControlInk.register(this)
             isClickable =
                 true
         }
@@ -7590,6 +7591,14 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     height
                 ) *
                     0.29f
+
+            val edge = CameraControlInk.edge(this)
+            val ringColor = ring.color
+            ring.color = edge.ink
+            ring.strokeWidth = 5f + 2f * edge.widthDp * resources.displayMetrics.density
+            canvas.drawCircle(cx, cy, base + 7f, ring)
+            ring.color = ringColor
+            ring.strokeWidth = 5f
 
             canvas.drawCircle(
                 cx,

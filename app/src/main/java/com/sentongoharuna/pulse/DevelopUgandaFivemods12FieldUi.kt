@@ -163,6 +163,7 @@ object DevelopUgandaFivemods12CameraShell {
             stateView.setTextColor(if (warning) DevelopUgandaFivemods8Theme.warning else DevelopUgandaFivemods8Theme.contentDim)
             DevelopUgandaStatusMotion.setBreathing(activity, stateView, warning)
         }
+        private val outlines = CameraOutlineSampler(preview)
         private val refresh = object : Runnable {
             override fun run() {
                 if (!started) return
@@ -186,12 +187,14 @@ object DevelopUgandaFivemods12CameraShell {
             if (started) return
             started = true
             monitor.start()
+            outlines.start()
             main.post(refresh)
         }
 
         fun onPause() {
             started = false
             monitor.stop()
+            outlines.stop()
             main.removeCallbacks(refresh)
             DevelopUgandaStatusMotion.setBreathing(activity, stateView, false)
         }

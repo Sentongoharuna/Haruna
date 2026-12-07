@@ -24,7 +24,8 @@ internal object CameraPreviewStyle {
 
     fun readable(view: TextView) {
         val density = view.resources.displayMetrics.density
-        view.setShadowLayer(2.5f*density, 0f, density, Color.BLACK)
+        view.setShadowLayer(density, 0f, 0f, Color.BLACK)
+        CameraControlInk.text(view)
     }
 
     fun outline(accent: Int, edge: Int): RippleDrawable {

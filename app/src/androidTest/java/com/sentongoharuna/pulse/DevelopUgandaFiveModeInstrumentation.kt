@@ -56,6 +56,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "phoneAndUnfoldedControlsDoNotOverlap" to { checkCameraControlSpace(this, app) },
             "highlightAlertHysteresisAndFreshness" to { checkHighlightFeedback(this, app) },
             "exposureShortcutUsesLiveCamera" to { checkExposureShortcut(this, app) },
+            "adaptiveCameraOutlinesFollowLocalLightAndPreserveTouch" to { checkCameraOutlines(this, app) },
             "cameraButtonAssignmentsAndOutdoorStyle" to { checkButtonAssignments(this, app) },
             "participantNamePrivacyAndSavedVideo" to { checkParticipantExport(this, app) },
             "constructionRegionLabelsFollowExportCues" to { checkConstructionExport(this, app) },

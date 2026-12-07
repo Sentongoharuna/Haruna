@@ -1,5 +1,5 @@
-name: 00 - DU 291.41 CLEAR CAMERA AND EXPOSURE APK
-# Builds V291.41 from the committed Android project.
+name: 00 - DU 291.42 ADAPTIVE CAMERA OUTLINES APK
+# Builds V291.42 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29141-exposure-feedback'
+      - 'codex/du29142-adaptive-outlines'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29141' app/build.gradle.kts
-          grep -F 'versionName = "291.41-exposure-feedback"' app/build.gradle.kts
+          grep -F 'versionCode = 29142' app/build.gradle.kts
+          grep -F 'versionName = "291.42-adaptive-outlines"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29141-EXPOSURE-FEEDBACK-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29142-ADAPTIVE-OUTLINES-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 78 bounded API 35 device tests
+      - name: Run all 79 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -125,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29141-EXPOSURE-FEEDBACK-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29142-ADAPTIVE-OUTLINES-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
@@ -150,7 +150,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29141-EXPOSURE-FEEDBACK-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29142-ADAPTIVE-OUTLINES-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
