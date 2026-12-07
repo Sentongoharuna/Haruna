@@ -2056,6 +2056,54 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun openStudioAudio() { viewfinderControls?.openAudio() }
     internal fun pressStudioRecord() { if (recordButton.isEnabled) recordButton.performClick() }
 
+    internal data class MainEvDial(val indices: IntRange, val step: Float, val index: Int, val set: (Int) -> Boolean)
+
+    internal fun mainEvDial(): MainEvDial? {
+        if (!mainControlsEnabled() || !studioRefreshable() || !cameraPreviewStreaming || operatorLocked || proPhotosPending) return null
+        val cam = camera ?: return null
+        val state = irisEvState() ?: return null
+        val lens = irisLensKey() ?: return null
+        val caps = proCameraData() ?: return null
+        val sensor = proSensor
+        val frame = freshIrisFrame() ?: return null
+        if (sensor.mode == "Manual" || sensor.aeLock == true || frame.aeLock == true ||
+            (!sensor.metersIso && (frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF ||
+                CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION !in caps.availableCaptureRequestKeys.orEmpty()))) return null
+        val range = state.exposureCompensationRange
+        if (range.lower >= range.upper) return null
+        val start = if (sensor.metersIso) sensor.ev ?: 0 else frame.evIndex ?: state.exposureCompensationIndex
+        return MainEvDial(range.lower..range.upper, state.exposureCompensationStep.toFloat(), range.clamp(start)) { next ->
+            val live = freshIrisFrame()
+            if (cam !== camera || sensor !== proSensor || lens != irisLensKey() || !cameraPreviewStreaming || !studioRefreshable() ||
+                operatorLocked || proPhotosPending || !range.contains(next) || sensor.mode == "Manual" || sensor.aeLock == true ||
+                live == null || live.aeLock == true || (!sensor.metersIso && live.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF)) {
+                false
+            } else if (sensor.metersIso) {
+                sensor.ev = next
+                true
+            } else {
+                val options = CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, next).build()
+                val future = runCatching { Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(options) }.getOrNull()
+                if (future != null) {
+                    sensor.ev = next
+                    proSensorTouched = true
+                    val revision = ++edgeEvRevision
+                    future.addListener({
+                        if (cam === camera && sensor === proSensor && revision == edgeEvRevision && sensor.ev == next &&
+                            runCatching { future.get() }.isFailure && studioRefreshable()) {
+                            sensor.ev = freshIrisFrame()?.evIndex
+                            viewfinderControls?.hideExposure()
+                            toast("Exposure change was interrupted")
+                        }
+                    }, ContextCompat.getMainExecutor(this))
+                }
+                future != null
+            }
+        }
+    }
+
+    private var edgeEvRevision = 0L
+
     internal fun studioReadings(): Map<String,String> {
         val frame = freshIrisFrame()
         val ev = camera?.cameraInfo?.exposureState
@@ -5785,7 +5833,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             ?: 1f
 
                     gestureStartExposure =
-                        camera
+                        (if (mainControlsEnabled()) proSensor.ev else null) ?: camera
                             ?.cameraInfo
                             ?.exposureState
                             ?.exposureCompensationIndex
@@ -5932,10 +5980,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                             range.upper
                                         )
 
-                                cam.cameraControl
-                                    .setExposureCompensationIndex(
-                                        target
-                                    )
+                                if (mainControlsEnabled() && proSensor.ev != null) {
+                                    mainEvDial()?.set?.invoke(target)
+                                } else {
+                                    cam.cameraControl.setExposureCompensationIndex(target)
+                                }
                             }
                         }
                     }
@@ -6002,6 +6051,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }
 
                             v255ArmTapTracking(event.x, event.y)
+                            if (mainControlsEnabled() && !operatorLocked) viewfinderControls?.showExposure(false, event.y)
 
                             tapToFocus(
                                 event.x,
@@ -12616,6 +12666,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // Never tear down an active CameraX recording because a UI preference,
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
+        viewfinderControls?.hideExposure()
+        edgeEvRevision++
         proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
@@ -15061,6 +15113,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     override fun onPause() {
         stopStudioMoves()
         studioReview?.close(); studioReview=null
+        viewfinderControls?.hideExposure()
         viewfinderControls?.leaveClean()
         proPhotoTicket++
         proPhotosPending = false

@@ -46,6 +46,7 @@ internal class ViewfinderControls(
     private val cleanBack = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = leaveClean() }
     private val quickButtons = linkedMapOf<Setting, Button>()
     private var selection: Setting? = null
+    private var exposure: MainExposureScale? = null
     private var lastLens: String? = null
     private var allDialog: AlertDialog? = null
     private val back = object : OnBackPressedCallback(false) {
@@ -102,7 +103,59 @@ internal class ViewfinderControls(
         cleanRecord?.let { if(it.text!=recordLabel) it.text=recordLabel }
     }
 
+    fun hideExposure() {
+        exposure?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        exposure = null
+    }
+
+    fun showExposure(expanded: Boolean, previewY: Float? = null) {
+        if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
+        hideExposure()
+        val dial = camera.mainEvDial()
+        if (dial == null) {
+            if (expanded) Toast.makeText(camera, "EV needs a ready lens with unlocked auto exposure.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (selection != null) closeEditor()
+        val root = camera.studioRoot()
+        val preview = camera.studioPreview()
+        val origin = IntArray(2).also(root::getLocationOnScreen)
+        val visible = android.graphics.Rect()
+        if (!preview.getGlobalVisibleRect(visible)) return
+        visible.offset(-origin[0], -origin[1])
+        val inset = root.rootWindowInsets
+        val left = maxOf(visible.left, inset?.systemWindowInsetLeft ?: 0) + dp(8)
+        val right = minOf(visible.right, root.width - (inset?.systemWindowInsetRight ?: 0)) - dp(8)
+        val top = maxOf(visible.top, inset?.systemWindowInsetTop ?: 0) + dp(8)
+        val record = root.findViewWithTag<View>("gi4_professional_record_tally")
+        val recordBounds = android.graphics.Rect()
+        val bottom = if (record?.getGlobalVisibleRect(recordBounds) == true)
+            minOf(visible.bottom, recordBounds.top - origin[1]) - dp(6)
+            else visible.bottom - (inset?.systemWindowInsetBottom ?: 0) - dp(8)
+        val height = minOf(dp(if (expanded) 210 else 48), bottom - top)
+        val width = minOf(dp(78), right - left)
+        if (height < dp(48) || width < dp(48)) return
+        val previewPos = IntArray(2).also(preview::getLocationOnScreen)
+        val anchor = previewY?.let { it + previewPos[1] - origin[1] } ?: (top + bottom) / 2f
+        val margin = minOf(height * .20f, dp(22).toFloat())
+        val tickY = if (expanded) margin + (dial.indices.last - dial.index).toFloat() /
+            (dial.indices.last - dial.indices.first) * (height - 2 * margin) else height / 2f
+        val y = (anchor - tickY).roundToInt().coerceIn(top, bottom - height)
+        val x = if (preferences.getBoolean("main_ev_left", false)) left else right - width
+        lateinit var view: MainExposureScale
+        view = MainExposureScale(camera, dial.indices, dial.step, dial.index, expanded,
+            expand = { showExposure(true, (y + height / 2f) - previewPos[1] + origin[1]) },
+            setIndex = dial.set,
+            dismiss = { if (exposure === view) hideExposure() })
+        exposure = view
+        root.addView(view, FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT).apply {
+            leftMargin = x; topMargin = y
+        })
+        view.translationZ = maxOf(preview.z, (record?.z ?: 0f)) + dp(12)
+    }
+
     fun toggleClean() {
+        hideExposure()
         if(cleanPanel!=null) { leaveClean(); return }
         closeEditor()
         val preview=camera.studioPreview()
@@ -137,6 +190,11 @@ internal class ViewfinderControls(
     fun openAudio() = select(Setting(5,"Movie audio","Audio"))
 
     private fun select(key: Setting) {
+        if (page == DevelopUgandaCameraPage.MAIN && key.name == "Exposure compensation") {
+            showExposure(true)
+            return
+        }
+        hideExposure()
         selection = key
         camera.markStudioFocus(key.name=="Manual focus distance" && camera.viewfinderDials(1).any { it.name==key.name && it.apply!=null })
         back.isEnabled = true
@@ -258,6 +316,7 @@ internal class ViewfinderControls(
     }
 
     fun showAll() {
+        hideExposure()
         if (allDialog?.isShowing == true) return
         closeEditor()
         val panel = LinearLayout(camera).apply {
@@ -294,6 +353,15 @@ internal class ViewfinderControls(
             if (q.isEmpty()) {
                 list.addView(label("Pinned controls", 14f))
                 list.addView(pinnedTools())
+            }
+            if (page == DevelopUgandaCameraPage.MAIN && (q.isEmpty() || "Exposure scale side".contains(q, true))) {
+                fun sideLabel() = "Exposure scale · " + if (preferences.getBoolean("main_ev_left", false)) "Left edge" else "Right edge"
+                val side = button(sideLabel()) {}.apply { tag = "main_ev_side" }
+                side.setOnClickListener {
+                    preferences.edit().putBoolean("main_ev_left", !preferences.getBoolean("main_ev_left", false)).apply()
+                    side.text = sideLabel()
+                }
+                list.addView(side, spaced(-1))
             }
             fun openLab(tool: ImagingMode?) {
                 if (camera.studioRecording()) {
@@ -390,6 +458,7 @@ internal class ViewfinderControls(
         super.onAttachedToWindow(); removeCallbacks(liveUpdate); post(liveUpdate)
     }
     override fun onDetachedFromWindow() {
+        hideExposure()
         leaveClean()
         camera.markStudioFocus(false)
         removeCallbacks(liveUpdate)

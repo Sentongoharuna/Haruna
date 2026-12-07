@@ -74,6 +74,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "mainShutterSavesThreeSeparatePhotos" to ::mainShutterSavesThreeSeparatePhotos,
             "studioShortcutsPersistPerCamera" to ::studioShortcutsPersistPerCamera,
             "viewfinderSettingsOpenOnBothCameras" to ::viewfinderSettingsOpenOnBothCameras,
+            "mainExposureScaleTracksAndFades" to ::mainExposureScaleTracksAndFades,
             "imagingStillMeasurements" to ::imagingStillMeasurements,
             "imagingVideoExports" to ::imagingVideoExports,
             "mainAdjustmentDialsReachCaptureSettings" to ::mainAdjustmentDialsReachCaptureSettings,
@@ -936,6 +937,90 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             } finally { finish(tik) }
         } finally {
             val edit=prefs.edit().clear(); previous.forEach { (key,value)->edit.putString(key,value) }; edit.commit()
+        }
+    }
+
+    private fun mainExposureScaleTracksAndFades() {
+        val camera = startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
+        val prefs = app.duSharedPreferences("camera_shortcuts", Context.MODE_PRIVATE)
+        val formerSide = prefs.all["main_ev_left"] as? Boolean
+        fun ui(work: () -> Unit) {
+            var failure: Throwable? = null
+            runOnMainSync { try { work() } catch (t: Throwable) { failure = t } }
+            failure?.let { throw it }
+        }
+        fun gesture(view: View, action: Int, y: Float) {
+            val now = SystemClock.uptimeMillis()
+            val event = android.view.MotionEvent.obtain(now, now, action, view.width / 2f, y, 0)
+            try { require(view.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+        try {
+            val root = camera.findViewById<ViewGroup>(android.R.id.content)
+            val gear = awaitTagged(root, "camera_mode_settings", 5000)
+            // The API 35 virtual camera can have a fixed [0,0] EV range. Exercise
+            // touch mapping and dismissal with a known one-third-stop lens in either case.
+            val changes = mutableListOf<Int>()
+            lateinit var ruler: MainExposureScale
+            ui {
+                val host = camera.studioRoot()
+                ruler = MainExposureScale(camera, -3..3, 1f/3f, 0, true, {}, { changes.add(it); true }, { host.removeView(ruler) })
+                host.addView(ruler, FrameLayout.LayoutParams(90, 250))
+            }
+            waitForIdleSync()
+            ui {
+                val pad = minOf(ruler.height * .20f, 22f * camera.resources.displayMetrics.density)
+                gesture(ruler, android.view.MotionEvent.ACTION_DOWN, ruler.height / 2f)
+                gesture(ruler, android.view.MotionEvent.ACTION_MOVE, pad + (ruler.height - 2*pad) / 6f)
+                require(changes.last() == 2 && ruler.contentDescription.contains("+0.7")) { "Third-stop drag did not apply before release" }
+                gesture(ruler, android.view.MotionEvent.ACTION_MOVE, ruler.height / 2f)
+                require(changes.last() == 0)
+                gesture(ruler, android.view.MotionEvent.ACTION_UP, ruler.height / 2f)
+            }
+            val deadline = SystemClock.uptimeMillis() + 2200
+            while (ruler.isAttachedToWindow && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(50)
+            require(!ruler.isAttachedToWindow) { "Scale did not disappear after release" }
+
+            prefs.edit().putBoolean("main_ev_left", false).commit()
+            ui { gear.performClick() }; waitForIdleSync()
+            ui {
+                val dialog = android.view.inspector.WindowInspector.getGlobalWindowViews().first { it.findViewWithTag<View>("main_ev_side") != null }
+                dialog.findViewWithTag<View>("main_ev_side").performClick()
+                require(prefs.getBoolean("main_ev_left", false))
+                dialog.findViewWithTag<View>("setting_Exposure compensation").performClick()
+            }
+            waitForIdleSync()
+            var expectedIndex: Int? = null
+            ui {
+                val dial = camera.mainEvDial()
+                val scale = root.findViewWithTag<View>("main_ev_scale")
+                if (dial == null) {
+                    require(scale == null) { "Fixed or unavailable lens claimed EV support" }
+                } else {
+                    requireNotNull(scale)
+                    val rect = Rect(); val record = Rect()
+                    require(scale.getGlobalVisibleRect(rect) && root.findViewWithTag<View>("gi4_professional_record_tally").getGlobalVisibleRect(record))
+                    require(rect.centerX() < root.width / 2 && !Rect.intersects(rect, record))
+                    val info = scale.createAccessibilityNodeInfo()
+                    require(info.rangeInfo.min == dial.indices.first * dial.step && info.rangeInfo.max == dial.indices.last * dial.step)
+                    val target = if (dial.index < dial.indices.last) dial.index + 1 else dial.index - 1
+                    val args = Bundle().apply { putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, target * dial.step) }
+                    require(scale.performAccessibilityAction(android.R.id.accessibilityActionSetProgress, args))
+                    expectedIndex = target
+                }
+            }
+            expectedIndex?.let { expected ->
+                var observed: Int? = null
+                val until = SystemClock.uptimeMillis() + 4000
+                while (observed != expected && SystemClock.uptimeMillis() < until) {
+                    SystemClock.sleep(75)
+                    ui { observed = camera.mainEvDial()?.index }
+                }
+                require(observed == expected) { "Lens reported EV index $observed after requesting $expected" }
+            }
+        } finally {
+            prefs.edit().also { if (formerSide == null) it.remove("main_ev_left") else it.putBoolean("main_ev_left", formerSide) }.commit()
+            ui { camera.finish() }; waitForIdleSync()
         }
     }
 
