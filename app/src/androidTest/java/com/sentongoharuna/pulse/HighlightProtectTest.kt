@@ -35,8 +35,12 @@ internal fun checkHighlightProtect(runner: Instrumentation, app: Context) {
     val a = runner.startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
     try {
-        val root = a.studioRoot()
-        val preview = a.studioPreview()
+        val root = ui { a.findViewById<View>(android.R.id.content) }
+        await("camera controls to finish opening") {
+            root.findViewWithTag<View>("camera_mode_settings")?.isShown == true
+        }
+        val preview = ui { a.studioPreview() }
+        val host = ui { a.studioRoot() }
         ui {
             val map = HighlightMap()
             val reading = map.measure(image, 93)
@@ -86,7 +90,7 @@ internal fun checkHighlightProtect(runner: Instrumentation, app: Context) {
         val panel = ui {
             HighlightProtect(a, preview, {
                 if (writable) DevelopUgandaCameraActivity.MainEvDial(-2..2, 1f / 3, index) { requested = it; true } else null
-            }, {}).also { root.addView(it, FrameLayout.LayoutParams(300, -2)) }
+            }, {}).also { host.addView(it, FrameLayout.LayoutParams(300, -2)) }
         }
         await("test panel layout") { panel.width > 0 }
         ui {
@@ -104,7 +108,7 @@ internal fun checkHighlightProtect(runner: Instrumentation, app: Context) {
             writable = false; refresh(); check(!lower.isEnabled && !restore.isEnabled)
         }
         await("stale preview to clear") { panel.findViewWithTag<TextView>("highlight_reading").text == "Waiting for preview" }
-        ui { root.removeView(panel) }
+        ui { host.removeView(panel) }
         val hardware = nativeIndex?.let { "Live lens confirmed EV indices $it → ${it - 1} → $it" }
             ?: "The emulator lens had no lower EV step available. Its EV button stayed disabled."
         val report = listOf(realReading, hardware,
