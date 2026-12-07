@@ -2,7 +2,6 @@ package com.sentongoharuna.pulse
 
 import android.content.res.ColorStateList
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -102,7 +101,7 @@ internal class ViewfinderControls(
     init {
         tag = "viewfinder_controls"
         orientation = VERTICAL
-        background = shape(theme.surfaceScrim(235), theme.outline)
+        background = DevelopUgandaBroadcastPresentation.workflowPanel()
         setPadding(dp(3), dp(2), dp(3), dp(2))
         addView(flyout, LayoutParams(-1, -2))
         visibility = GONE
@@ -197,7 +196,7 @@ internal class ViewfinderControls(
         val dialog = AlertDialog.Builder(camera).setTitle("Zoom").setView(column).setNegativeButton("Done",null).create()
         zoomDialog=dialog
         dialog.setOnDismissListener { value.removeCallbacks(update); zoomDialog=null }
-        dialog.show(); CameraOptionTimeout.dialog(dialog); update.run()
+        DevelopUgandaDialogStyler.show(dialog, page); CameraOptionTimeout.dialog(dialog); update.run()
     }
 
     private var numberedTools: CameraToolsMenu? = null
@@ -220,15 +219,19 @@ internal class ViewfinderControls(
         val content = LinearLayout(camera).apply {
             orientation = VERTICAL
             setPadding(dp(8), dp(4), dp(8), dp(4))
-            background = shape(theme.surfaceScrim(240), theme.outline)
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = accent)
         }
         val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(label("Night Video", 17f), LayoutParams(0, -2, 1f))
         header.addView(button("Done", theme.outline, ::hideExposure))
         content.addView(header)
-        val reading = label("", 15f).apply { tag = "night_video_reading" }
+        val reading = label("", 13f).apply {
+            tag = "night_video_reading"
+            typeface = Typeface.MONOSPACE
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised)
+        }
         val action = button("") { camera.toggleNightVideoRate() }.apply { tag = "night_video_rate" }
-        content.addView(reading)
+        content.addView(reading, LayoutParams(-1, -2).apply { setMargins(0,theme.spacingUnitPx/2,0,theme.spacingUnitPx/2) })
         content.addView(action)
         val panel = ScrollView(camera).apply { addView(content) }
         val update = object : Runnable {
@@ -292,7 +295,7 @@ internal class ViewfinderControls(
             .setPositiveButton("Review last take") { _, _ -> camera.reviewLastFormat() }.create()
         dialog.setOnDismissListener { content.removeCallbacks(update); formatDialog = null }
         formatDialog = dialog
-        dialog.show()
+        DevelopUgandaDialogStyler.show(dialog, page)
         CameraOptionTimeout.dialog(dialog)
         update.run()
     }
@@ -531,7 +534,7 @@ internal class ViewfinderControls(
             tag="studio_clear_controls"
             addView(button("Show controls") { leaveClean() }.apply { tag="studio_show_controls" })
             cleanRecord=button(if(camera.studioRecording()) "Stop recording" else "Record") { camera.pressStudioRecord(); refreshReadouts() }
-            addView(cleanRecord)
+            addView(cleanRecord, LayoutParams(-2,-2).apply { marginStart=theme.spacingUnitPx/2 })
             translationZ=preview.z+dp(8)
         }
         root.addView(panel,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -582,7 +585,6 @@ internal class ViewfinderControls(
             val chosen = key != null && key.name == item.name && key.group == item.group
             if (b.isSelected != chosen) {
                 b.isSelected = chosen
-                b.background = shape(if (chosen) theme.surfaceRaised else theme.surface, if (chosen) accent else theme.outline)
             }
         }
         val oldFocus = flyout.findFocus()?.tag as? String
@@ -688,7 +690,7 @@ internal class ViewfinderControls(
         val panel = LinearLayout(camera).apply {
             orientation = VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = shape(theme.surface, theme.outline)
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = accent)
         }
         val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
         header.addView(label("All controls", 20f).apply { typeface = Typeface.DEFAULT_BOLD }, LayoutParams(0, -2, 1f))
@@ -699,6 +701,9 @@ internal class ViewfinderControls(
         val search = EditText(camera).apply {
             tag = "quick_search"
             hint = "Search camera settings"
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised)
+            val pad = theme.spacingUnitPx
+            setPadding(pad, pad/2, pad, pad/2)
             contentDescription = hint
             isSingleLine = true
             minHeight = dp(48)
@@ -878,19 +883,14 @@ internal class ViewfinderControls(
 
     private fun dp(value: Int) = (resources.displayMetrics.density * value).roundToInt()
     private fun spaced(width: Int = -2) = LayoutParams(width, -2).apply { marginEnd = dp(2); bottomMargin = dp(1) }
-    private fun shape(fill: Int, edge: Int) = GradientDrawable().apply {
-        setColor(fill); cornerRadius = theme.radiusPx.toFloat(); setStroke(dp(1), edge)
-    }
     private fun label(caption: String, size: Float) = TextView(camera).apply {
         theme.applyTypeScale(this, size); text = caption; setTextColor(theme.content)
         setPadding(dp(8), dp(4), dp(8), dp(4))
     }
     private fun button(caption: String, edge: Int = theme.outline, action: () -> Unit) = Button(camera).apply {
         text = caption; isAllCaps = false
-        theme.applyTypeScale(this, 14f); setTextColor(theme.content)
-        minWidth = dp(54); minimumWidth = dp(54); minHeight = dp(54); minimumHeight = dp(54)
-        setPadding(dp(9), dp(3), dp(9), dp(3))
-        background = shape(theme.surface, edge)
+        DevelopUgandaBroadcastPresentation.workflowAction(this, primary = edge == accent, accent = accent)
+        minWidth = dp(54); minimumWidth = dp(54)
         setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); action() }
     }
     private fun stateDescriptionCompat(v: View, value: String) {

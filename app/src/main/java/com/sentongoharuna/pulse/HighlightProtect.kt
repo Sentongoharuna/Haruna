@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -100,8 +99,8 @@ internal class HighlightProtect(
     private val theme = DevelopUgandaFivemods8Theme
     private val map = HighlightMap()
     private fun dp(n: Int) = (n * resources.displayMetrics.density).roundToInt()
-    private val meter = TextView(context).apply { textSize = 13f; setTextColor(theme.content); tag = "highlight_reading" }
-    private val exposure = TextView(context).apply { textSize = 13f; setTextColor(theme.contentDim) }
+    private val meter = TextView(context).apply { theme.applyTypeScale(this,13f); setTextColor(theme.content); typeface = android.graphics.Typeface.MONOSPACE; tag = "highlight_reading" }
+    private val exposure = TextView(context).apply { theme.applyTypeScale(this,12f); setTextColor(theme.contentDim) }
     private var baseline: Int? = null
     private var pending: Int? = null
     private var lastSet: Int? = null
@@ -113,12 +112,9 @@ internal class HighlightProtect(
         refresh()
     }
     private fun action(caption: String, id: String, work: () -> Unit) = Button(context).apply {
-        text = caption; tag = id; isAllCaps = false; textSize = 13f; minWidth = 0; minimumWidth = 0
-        setPadding(dp(3), 0, dp(3), 0); setTextColor(theme.content)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
-            setColor(theme.surface); setStroke(dp(1), theme.outline)
-        }
+        text = caption; tag = id
+        DevelopUgandaBroadcastPresentation.workflowAction(this, primary = id == "highlight_lower")
+        minWidth = 0; minimumWidth = 0
         setOnClickListener { work() }
     }
     private val lower = action("Lower EV", "highlight_lower") { change(false) }
@@ -127,9 +123,7 @@ internal class HighlightProtect(
     init {
         tag = "highlight_protect_panel"; orientation = VERTICAL; isClickable = true
         setPadding(dp(8), dp(4), dp(8), 0)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(10).toFloat(); setColor(theme.surfaceScrim(232)); setStroke(dp(1), theme.outline)
-        }
+        background = DevelopUgandaBroadcastPresentation.workflowPanel()
         meter.text = "Waiting for preview"
         addView(meter); addView(exposure)
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }

@@ -1,0 +1,29 @@
+body {
+  color-scheme: dark;
+  margin: var(--gap);
+  background: var(--page);
+  color: var(--ink);
+  font: var(--type)/1.4 Roboto, sans-serif;
+}
+p, details, output {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--gap);
+}
+p:empty, output:empty { display: none; }
+label, summary { color: var(--muted); }
+button, select, input[type="number"], input::file-selector-button {
+  box-sizing: border-box;
+  min-height: 44px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 var(--gap);
+}
+button:disabled { opacity: .55; }
+button:active, :focus-visible { outline: 2px solid var(--accent); }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+#save:not(:disabled) { border-color: var(--accent); }

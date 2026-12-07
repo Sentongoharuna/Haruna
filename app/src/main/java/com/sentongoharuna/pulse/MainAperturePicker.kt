@@ -41,20 +41,18 @@ internal class MainAperturePicker(
     private var previous: MainApertureState? = null
     private fun dp(n: Int) = (resources.displayMetrics.density * n).roundToInt()
     private fun chip(label: String, action: () -> Unit) = Button(context).apply {
-        text = label; isAllCaps = false; textSize = 14f
-        minimumWidth = dp(48); minWidth = dp(48); setPadding(dp(8), 0, dp(8), 0)
-        setTextColor(theme.content); backgroundTintList = android.content.res.ColorStateList.valueOf(theme.surfaceScrim(245))
+        text = label
+        DevelopUgandaBroadcastPresentation.workflowAction(this, accent = DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).chromeAccentColor)
+        minimumWidth = dp(48); minWidth = dp(48)
         setOnClickListener { action() }
     }
 
     init {
         tag = "main_aperture_picker"; orientation = VERTICAL; isClickable = true
         setPadding(dp(5), 0, dp(5), 0)
-        background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(theme.surfaceScrim(242)); cornerRadius = dp(10).toFloat(); setStroke(dp(1), theme.outline)
-        }
+        background = DevelopUgandaBroadcastPresentation.workflowPanel()
         val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        reading.tag = "main_aperture_reading"; reading.setTextColor(theme.content); reading.textSize = 14f
+        reading.tag = "main_aperture_reading"; reading.setTextColor(theme.content); theme.applyTypeScale(reading, 13f); reading.typeface = android.graphics.Typeface.MONOSPACE
         reading.setPadding(dp(5), 0, 0, 0)
         header.addView(reading, LayoutParams(0, -2, 1f))
         header.addView(chip("Done", close).apply { tag = "main_aperture_done" }, LayoutParams(-2, dp(48)))

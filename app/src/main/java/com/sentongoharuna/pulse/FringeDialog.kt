@@ -91,9 +91,15 @@ class FringeDialog : DialogFragment() {
     private fun showPreview(){preview.setImageBitmap(if(compare)original else output);compareButton.text=if(compare)"Show corrected" else "Show original"}
     override fun onCreateDialog(savedInstanceState:Bundle?):Dialog{
         val ctx=requireContext()
-        val page=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL;setPadding(20,12,20,12)}
+        val page=LinearLayout(ctx).apply{orientation=LinearLayout.VERTICAL
+            val pad=DevelopUgandaFivemods8Theme.spacingUnitPx
+            setPadding(pad,pad,pad,pad)
+            background=DevelopUgandaBroadcastPresentation.workflowPanel()}
         val scroll=ScrollView(ctx).apply{addView(page)}
-        fun button(label:String,fn:()->Unit)=Button(ctx).apply{text=label;setOnClickListener{fn()};page.addView(this)}
+        fun button(label:String,fn:()->Unit)=Button(ctx).apply{text=label
+            DevelopUgandaBroadcastPresentation.workflowAction(this, primary = label == "Save corrected PNG")
+            setOnClickListener{fn()}
+            page.addView(this,LinearLayout.LayoutParams(-1,-2).apply { topMargin=DevelopUgandaFivemods8Theme.spacingUnitPx/2 })}
         status=TextView(ctx).apply{text="Freeze the camera preview or open a photo. Align red and blue edges to green. Saved stills use up to 1200 pixels on the long edge.";page.addView(this)}
         preview=ImageView(ctx).apply{scaleType=ImageView.ScaleType.FIT_CENTER;page.addView(this,LinearLayout.LayoutParams(-1,(170*resources.displayMetrics.density).toInt()))}
         button("Freeze camera frame"){val b=(activity as? DevelopUgandaCameraActivity)?.fringePreview();if(b!=null)install(b)else status.text="Wait for a live camera preview."}
@@ -121,6 +127,7 @@ class FringeDialog : DialogFragment() {
         compareButton=button("Show original"){compare=!compare;showPreview()}
         button("Reset shifts"){setting=true;red.progress=24;blue.progress=24;setting=false;compare=false;render()}
         saveButton=button("Save corrected PNG"){output?.let {pendingSave=it;save.launch("Fringe-corrected.png")}}.apply{isEnabled=false}
+        listOf(status,values).forEach { DevelopUgandaFivemods8Theme.applyTypeScale(it,13f); it.setTextColor(DevelopUgandaFivemods8Theme.content) }
         return AlertDialog.Builder(ctx).setTitle("Tool 12 · Color fringe correction").setView(scroll).setNegativeButton("Close",null).create()
     }
     override fun onDestroy(){revision.incrementAndGet();worker.shutdown();super.onDestroy()}

@@ -41,9 +41,11 @@ internal fun checkNumberedTools(test: Instrumentation, app: Context) {
         waitFor("camera_mode_settings")
         ui { find("camera_mode_settings")!!.performClick() }; waitFor("settings_numbered_tools")
         ui { find("settings_numbered_tools")!!.performClick() }; waitFor("numbered_tool_1")
+        saveWorkflowScreenshot(test, app, "Tools")
         for (n in 1..12) {
             ui {
                 val row = requireNotNull(find("numbered_tool_$n")) as TextView
+                check(row.background is android.graphics.drawable.RippleDrawable)
                 check(row.text.startsWith(n.toString().padStart(2, '0')))
                 row.requestRectangleOnScreen(Rect(0, 0, row.width, row.height), true)
                 check(row.performClick())
@@ -55,8 +57,9 @@ internal fun checkNumberedTools(test: Instrumentation, app: Context) {
                     check(find("gi4_professional_record_tally")!!.getGlobalVisibleRect(shutter))
                     check(frame.bottom <= shutter.top)
                 }
-                find("numbered_tool_back")!!.performClick()
             }
+            if (n == 6) saveWorkflowScreenshot(test, app, "Recognition")
+            ui { find("numbered_tool_back")!!.performClick() }
         }
         waitFor("numbered_tools_panel", false)
         ui { (find("viewfinder_controls") as ViewfinderControls).onFocusTap(120f) }

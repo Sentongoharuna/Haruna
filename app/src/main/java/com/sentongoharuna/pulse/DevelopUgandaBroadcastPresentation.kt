@@ -180,6 +180,7 @@ object DevelopUgandaBroadcastPresentation {
         weight: DevelopUgandaButtonWeight,
         accent: Int,
         latched: Boolean,
+        expandTarget: Boolean = true,
     ) {
         val fill = when (weight) {
             DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.surfaceRaised
@@ -232,8 +233,26 @@ object DevelopUgandaBroadcastPresentation {
         view.stateListAnimator = null
         view.elevation = 0f
         view.translationZ = 0f
-        DevelopUgandaFivemods8Theme.expandTouchTarget(view)
+        if (expandTarget) DevelopUgandaFivemods8Theme.expandTouchTarget(view)
     }
+
+    /** Workflow-page styling for controls laid out inside the camera or a guide. */
+    internal fun workflowAction(view: TextView, primary: Boolean = false,
+                                accent: Int = DevelopUgandaFivemods8Theme.accent) {
+        val theme = DevelopUgandaFivemods8Theme
+        view.backgroundTintList = null
+        stylePageAction(view, if (primary) DevelopUgandaButtonWeight.PRIMARY else DevelopUgandaButtonWeight.SECONDARY,
+            accent, latched = false, expandTarget = false)
+        view.setTextColor(ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(ColorUtils.setAlphaComponent(theme.contentDim, 145), theme.content)))
+        view.minHeight = theme.touchMinimumPx
+        view.minimumHeight = theme.touchMinimumPx
+        view.isFocusable = true
+    }
+
+    internal fun workflowPanel(fill: Int = DevelopUgandaFivemods8Theme.surface,
+                               edge: Int = DevelopUgandaFivemods8Theme.outline) = rounded(fill, edge)
 
     /** Dialog actions use the same outlined control language as workflow pages. */
     fun styleDialogAction(view: TextView, accent: Int, primary: Boolean) {

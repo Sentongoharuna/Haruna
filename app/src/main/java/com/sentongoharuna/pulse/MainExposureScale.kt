@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -34,7 +33,7 @@ internal class MainExposureScale(
     private val accent = DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).chromeAccentColor
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        textSize = 12f * resources.displayMetrics.scaledDensity
+        textSize = 12f * resources.displayMetrics.scaledDensity * DevelopUgandaAppearance.textSize(context).scale
     }
     private val fade = Runnable { animate().alpha(0f).setDuration(180).withEndAction { dismiss() }.start() }
     private val margin get() = minOf(height * .20f, 22f * density)
@@ -47,10 +46,7 @@ internal class MainExposureScale(
         tag = if (expanded) "main_ev_scale" else "main_ev_value"
         isFocusable = true
         isClickable = true
-        background = GradientDrawable().apply {
-            setColor(theme.surfaceScrim(225)); cornerRadius = 10f * density
-            setStroke(density.roundToInt().coerceAtLeast(1), theme.outline)
-        }
+        background = DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised)
         describe()
     }
 

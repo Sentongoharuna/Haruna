@@ -286,7 +286,7 @@ object DevelopUgandaV242QualityMatchPro {
             header.addView(
                 TextView(activity).apply {
                     text = "MAIN CAMERA • Q CONTROL"
-                    textSize = 11.4f
+                    DevelopUgandaFivemods8Theme.applyTypeScale(this, 16f)
                     setTextColor(DevelopUgandaFivemods8Theme.content)
                     typeface = Typeface.DEFAULT_BOLD
                 },
@@ -299,7 +299,7 @@ object DevelopUgandaV242QualityMatchPro {
             drawer.addView(header)
             drawer.addView(TextView(activity).apply {
                 text = "Choose a group, then tap a setting to adjust it while watching the preview."
-                textSize = 7.3f
+                DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 setPadding(dp(2), 0, dp(2), dp(7))
             })
@@ -308,7 +308,7 @@ object DevelopUgandaV242QualityMatchPro {
 
             val v260Search = android.widget.EditText(activity).apply {
                 hint = "Search settings • audio, LUT, tracking, project, thermal…"
-                textSize = 9f
+                DevelopUgandaFivemods8Theme.applyTypeScale(this, 13f)
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 setHintTextColor(DevelopUgandaFivemods8Theme.contentDim)
                 setSingleLine(true)
@@ -326,12 +326,6 @@ object DevelopUgandaV242QualityMatchPro {
                 override fun afterTextChanged(s: android.text.Editable?) = Unit
             })
 
-            drawer.addView(TextView(activity).apply {
-                text = "Q CONTROL FIRST • complete cumulative settings continue below. Tap a row to operate it; unsupported hardware stays unavailable."
-                textSize = 7.1f
-                setTextColor(DevelopUgandaFivemods8Theme.contentDim)
-                setPadding(dp(5), dp(4), dp(5), dp(7))
-            })
 
             if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
                 v253Section(body, "CAMERA ADJUSTMENTS")
@@ -468,8 +462,8 @@ object DevelopUgandaV242QualityMatchPro {
                         val mode = activity.v255SubjectTrackingMode()
                         if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
                     },
-                    "Auto Type frames and names recognized items. Choose a category to filter them. The BRAND video includes these boxes and names.",
-                    "Select Auto Type or a subject type, then frame the subject. Tap a detected subject to select it. Adjust Detection Score Filter if you want to change which detections qualify."
+                    "Tool B object recognition draws a frame and name around each recognized item. Open the Recognition copy after recording to see them in the exported video.",
+                    "Choose Auto Type to turn recognition on for all supported items, or select one category. Tap an item to focus on it. Choose Off to stop adding frames and labels."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,
@@ -629,6 +623,7 @@ object DevelopUgandaV242QualityMatchPro {
                                 if (stops.size > 1 && activity.irisWritable()) {
                                     (listOf<Float?>(null) + stops).forEach { stop ->
                                         val button = Button(activity).apply {
+                                            DevelopUgandaBroadcastPresentation.workflowAction(this)
                                             text = stop?.let { "f/" + it } ?: "Auto"
                                             setOnClickListener {
                                                 Toast.makeText(activity, activity.selectIris(stop), Toast.LENGTH_SHORT).show()
@@ -640,6 +635,7 @@ object DevelopUgandaV242QualityMatchPro {
                                     }
                                     listOf("Capture A", "Capture B").forEachIndexed { index, title ->
                                         compare.addView(Button(activity).apply {
+                                            DevelopUgandaBroadcastPresentation.workflowAction(this)
                                             text = title
                                             setOnClickListener {
                                                 val sample = activity.irisSample()
@@ -2566,13 +2562,6 @@ object DevelopUgandaV242QualityMatchPro {
                 addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
             drawer.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-            drawer.addView(TextView(activity).apply {
-                text = "V273 is cumulative: it preserves V272 Field Sound + Continuity, V271 Output Master + Live Coach, V269 Story Desk, V262→V264 director work, V265 proxy review, the established palette and clean deck. Motion/rehearsal controls are added without removing earlier builds; old bottom bars remain removed."
-                textSize = 7.1f
-                setTextColor(DevelopUgandaFivemods8Theme.contentDim)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(2), dp(7), dp(2), 0)
-            })
 
             val width = (activity.resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtMost(dp(430))
             root.addView(drawer, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT).apply {
@@ -2836,7 +2825,7 @@ object DevelopUgandaV242QualityMatchPro {
             header.addView(v253Copy(title, detail), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val statusView = TextView(activity).apply {
                 text = status()
-                textSize = 7.1f
+                DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 typeface = Typeface.DEFAULT_BOLD
@@ -2900,7 +2889,7 @@ object DevelopUgandaV242QualityMatchPro {
             }
             top.addView(TextView(activity).apply {
                 text = title
-                textSize = if (title.startsWith("Tool ")) 12f else 8.6f
+                DevelopUgandaFivemods8Theme.applyTypeScale(this, 13f)
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -2941,7 +2930,7 @@ object DevelopUgandaV242QualityMatchPro {
             addView(top)
             addView(TextView(activity).apply {
                 text = detail
-                textSize = 6.8f
+                DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 setPadding(0, dp(1), dp(4), 0)
             })
@@ -2949,7 +2938,8 @@ object DevelopUgandaV242QualityMatchPro {
 
         private fun v253SubLabel(textValue: String): TextView = TextView(activity).apply {
             text = textValue
-            textSize = 6.8f
+            DevelopUgandaFivemods8Theme.applyTypeScale(this, 12f)
+            letterSpacing = .08f
             setTextColor(DevelopUgandaFivemods8Theme.content)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(2), dp(7), 0, dp(3))
@@ -2957,21 +2947,17 @@ object DevelopUgandaV242QualityMatchPro {
 
         private fun v253LiveValue(textValue: String): TextView = TextView(activity).apply {
             text = textValue
-            textSize = 7.1f
+            DevelopUgandaFivemods8Theme.applyTypeScale(this, 13f)
             setTextColor(DevelopUgandaFivemods8Theme.contentDim)
             typeface = Typeface.MONOSPACE
             setPadding(dp(8), dp(7), dp(8), dp(7))
-            background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(136), DevelopUgandaFivemods8Theme.outlineScrim(85), 10)
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceRaised)
         }
 
         private fun v253MiniAction(label: String, action: () -> Unit): TextView = TextView(activity).apply {
             text = label
-            textSize = 7.2f
+            DevelopUgandaBroadcastPresentation.workflowAction(this)
             gravity = Gravity.CENTER
-            setTextColor(DevelopUgandaFivemods8Theme.content)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(170), DevelopUgandaFivemods8Theme.outline, 10)
             setOnClickListener { view ->
                 performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 DevelopUgandaV28012SafeActions.run(view.context, "PRO SETTINGS ACTION • $label") { action() }
@@ -3015,13 +3001,13 @@ object DevelopUgandaV242QualityMatchPro {
                 val line = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
                 pair.forEachIndexed { index, option ->
                     val chip = TextView(activity).apply {
-                        textSize = 7.2f
+                        DevelopUgandaBroadcastPresentation.workflowAction(this)
                         gravity = Gravity.CENTER
                         typeface = Typeface.DEFAULT_BOLD
                         setPadding(dp(5), dp(7), dp(5), dp(7))
                     }
                     views += chip to option.second
-                    line.addView(chip, LinearLayout.LayoutParams(0, dp(36), 1f).apply { if (index > 0) leftMargin = dp(5) })
+                    line.addView(chip, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (index > 0) leftMargin = dp(5) })
                 }
                 parent.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(5) })
             }
@@ -3033,12 +3019,7 @@ object DevelopUgandaV242QualityMatchPro {
                     val option = options[i]
                     val isActive = active == value || (!exact && active.contains(option.first, ignoreCase = true))
                     chip.text = (if (isActive) "✓ " else "") + option.first
-                    chip.setTextColor(DevelopUgandaFivemods8Theme.content)
-                    chip.background = rounded(
-                        if (isActive) DevelopUgandaFivemods8Theme.surface else DevelopUgandaFivemods8Theme.surfaceScrim(170),
-                        if (isActive) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.outline,
-                        10
-                    )
+                    chip.isSelected = isActive
                     chip.setOnClickListener {
                         chip.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         onSelect(value)
@@ -3619,16 +3600,9 @@ object DevelopUgandaV242QualityMatchPro {
         private fun proButton(value: String): Button =
             Button(activity).apply {
                 text = value
-                textSize = 7.8f
-                isAllCaps = false
+                DevelopUgandaBroadcastPresentation.workflowAction(this, primary = true)
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(DevelopUgandaFivemods8Theme.content)
                 setPadding(dp(5), 0, dp(5), 0)
-                background = rounded(
-                    DevelopUgandaFivemods8Theme.transparent,
-                    DevelopUgandaFivemods8Theme.accent,
-                    2
-                )
             }
 
         private fun rounded(

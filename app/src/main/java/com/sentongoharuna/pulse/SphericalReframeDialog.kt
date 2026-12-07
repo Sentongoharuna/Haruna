@@ -66,7 +66,7 @@ class SphericalReframeDialog : DialogFragment() {
             }
         }, "Output")
         val html = ctx.assets.open("spherical_reframe.html").bufferedReader().use { it.readText() }
-        view.loadDataWithBaseURL("https://reframe.invalid/", html, "text/html", "UTF-8", null)
+        view.loadDataWithBaseURL("https://reframe.invalid/", WorkflowToolPage.style(ctx, html), "text/html", "UTF-8", null)
         return AlertDialog.Builder(ctx).setTitle("Tool 09 · Reframe 360° video").setView(view)
             .setNegativeButton("Close", null).create()
     }

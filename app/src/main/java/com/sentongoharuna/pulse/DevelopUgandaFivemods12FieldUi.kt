@@ -402,11 +402,13 @@ object DevelopUgandaFivemods12CameraShell {
             tag = "camera_mode_settings"
             contentDescription = "Open ${identity.name} settings"
             setTextColor(DevelopUgandaFivemods8Theme.content)
-            background = rounded(android.graphics.Color.rgb(16, 37, 52), identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
+            backgroundTintList = null
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceRaised, identity.accent)
             setPadding(dp(6), 0, dp(6), 0)
             setAutoSizeTextTypeUniformWithConfiguration(10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             setOnClickListener { openCameraSettings() }
         }
+        header.minimumHeight = dp(48)
         header.setPadding(0, 0, buttonWidth + dp(4), 0)
         panel.addView(header)
         val content = activity.findViewById<FrameLayout>(android.R.id.content)

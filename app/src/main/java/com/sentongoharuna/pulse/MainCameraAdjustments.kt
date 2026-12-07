@@ -1,7 +1,6 @@
 package com.sentongoharuna.pulse
 
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
@@ -42,7 +41,7 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = surface(theme.surface, theme.outline)
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = theme.accent)
         }
         val bar = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
         bar.addView(label(groups[group], 18f).apply { typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -111,7 +110,7 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
                     tools.addView(button("+") { commit((row.index+1).coerceAtMost(row.values.lastIndex)) }.apply { contentDescription = "Increase " + row.name; isEnabled = row.index < row.values.lastIndex })
                     body.addView(tools)
                     if (row.values.size <= 10) row.values.forEachIndexed { i, name ->
-                        body.addView(button(if (i == row.index) "✓  $name" else name) { commit(i) })
+                        body.addView(button(if (i == row.index) "✓  $name" else name) { commit(i) }.apply { isSelected = i == row.index })
                     }
                 }
             }
@@ -120,15 +119,13 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
     }
 
     private fun dp(n: Int) = (activity.resources.displayMetrics.density*n).roundToInt()
-    private fun surface(fill: Int, border: Int) = GradientDrawable().apply {
-        setColor(fill); cornerRadius = dp(12).toFloat(); setStroke(dp(1), border)
-    }
     private fun label(value: String, size: Float) = TextView(activity).apply {
-        text = value; textSize = size; setTextColor(theme.content); setPadding(dp(8),dp(6),dp(8),dp(6))
+        text = value; theme.applyTypeScale(this, size); setTextColor(theme.content); setPadding(dp(8),dp(6),dp(8),dp(6))
     }
     private fun button(value: String, tap: () -> Unit) = Button(activity).apply {
-        text = value; isAllCaps = false; textSize = 15f; minWidth = dp(48); minimumWidth = dp(48)
-        minHeight = dp(48); setTextColor(theme.content); background = surface(theme.surface, theme.outline)
+        text = value
+        DevelopUgandaBroadcastPresentation.workflowAction(this)
+        minWidth = dp(48); minimumWidth = dp(48)
         setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); tap() }
     }
 }

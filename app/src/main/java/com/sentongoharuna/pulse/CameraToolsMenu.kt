@@ -1,7 +1,10 @@
 package com.sentongoharuna.pulse
 
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.TypefaceSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver
@@ -17,6 +20,7 @@ internal class CameraToolsMenu(
 ) {
     private val root get() = camera.studioRoot()
     private val theme = DevelopUgandaFivemods8Theme
+    private val accent get() = DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).chromeAccentColor
     private var panel: LinearLayout? = null
     private var expanded = false
     private var restore: (() -> Unit)? = null
@@ -47,10 +51,14 @@ internal class CameraToolsMenu(
         tag = id
         isAllCaps = false
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        minHeight = dp(48)
-        textSize = 14f
-        setTextColor(theme.content)
-        setBackgroundColor(theme.surface)
+        val numbered = id.startsWith("numbered_tool_") && title.firstOrNull()?.isDigit() == true
+        DevelopUgandaBroadcastPresentation.workflowAction(this, primary = !numbered, accent = accent)
+        if (numbered) {
+            text = SpannableString(title).apply {
+                setSpan(TypefaceSpan("monospace"), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(ForegroundColorSpan(accent), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        } else typeface = android.graphics.Typeface.DEFAULT_BOLD
         setOnClickListener { click() }
     }
 
@@ -62,10 +70,9 @@ internal class CameraToolsMenu(
         val box = LinearLayout(camera).apply {
             orientation = LinearLayout.VERTICAL
             tag = "numbered_tools_panel"
-            background = GradientDrawable().apply {
-                setColor(theme.surface); setStroke(dp(1), theme.outline); cornerRadius = dp(8).toFloat()
-            }
-            setPadding(dp(2), dp(2), dp(2), dp(2))
+            if (list) background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = accent)
+            val pad = if (list) theme.spacingUnitPx else dp(2)
+            setPadding(pad, pad, pad, pad)
             clipToOutline = true
         }
         panel = box
@@ -76,7 +83,7 @@ internal class CameraToolsMenu(
             tools.forEachIndexed { index, (title, original) ->
                 items.addView(button(title.removePrefix("Tool "), "numbered_tool_${index + 1}") {
                     showControls(box, title, original)
-                })
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
             }
             box.addView(ScrollView(camera).apply { addView(items) }, LinearLayout.LayoutParams(-1, 0, 1f))
         }

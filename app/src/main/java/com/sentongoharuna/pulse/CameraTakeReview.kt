@@ -3,7 +3,6 @@ package com.sentongoharuna.pulse
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -45,9 +44,7 @@ internal class CameraTakeReview(
         this.inspectFormat = inspectFormat
         originalParams = FrameLayout.LayoutParams(preview.layoutParams as FrameLayout.LayoutParams)
         isVideo = video
-        panel.background = GradientDrawable().apply {
-            setColor(theme.surface); cornerRadius = theme.radiusPx.toFloat(); setStroke(dp(1),theme.outline)
-        }
+        panel.background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = theme.accent)
         val header = LinearLayout(camera).apply { gravity=Gravity.CENTER_VERTICAL }
         title.setTextColor(theme.content)
         theme.applyTypeScale(title,16f)
@@ -144,7 +141,6 @@ internal class CameraTakeReview(
     private fun dp(n:Int)=(n*camera.resources.displayMetrics.density).roundToInt()
     private fun button(name:String, click:()->Unit)=Button(camera).apply {
         text=name; isAllCaps=false; minHeight=dp(48); setOnClickListener { click() }
-        theme.applyTypeScale(this,14f); setTextColor(theme.content)
-        background=GradientDrawable().apply { setColor(theme.surfaceRaised); cornerRadius=theme.radiusPx.toFloat(); setStroke(dp(1),theme.outline) }
+        DevelopUgandaBroadcastPresentation.workflowAction(this)
     }
 }

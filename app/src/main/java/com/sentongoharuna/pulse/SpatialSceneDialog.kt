@@ -66,7 +66,7 @@ class SpatialSceneDialog : DialogFragment() {
             }
         }, "Output")
         val html = ctx.assets.open("spatial_scene.html").bufferedReader().use { it.readText() }
-        view.loadDataWithBaseURL("https://scene.invalid/", html, "text/html", "UTF-8", null)
+        view.loadDataWithBaseURL("https://scene.invalid/", WorkflowToolPage.style(ctx, html), "text/html", "UTF-8", null)
         return AlertDialog.Builder(ctx).setTitle("Tool 10 · Filmed location to 3D").setView(view)
             .setNegativeButton("Close", null).create()
     }

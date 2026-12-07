@@ -1044,7 +1044,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             setPadding(dp(6),dp(3),dp(6),dp(3))
-            background = LiveCoach.surface(this@DevelopUgandaEditorActivity)
+            background = LiveCoach.surface()
         }
         fun placeCoach(wide: Boolean) {
             val parent = if (wide) library else viewerPane

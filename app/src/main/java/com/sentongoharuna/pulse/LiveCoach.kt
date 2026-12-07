@@ -24,7 +24,7 @@ internal object LiveCoach {
     private val theme get() = DevelopUgandaFivemods8Theme
     internal data class Item(val title:String,val detail:String,val bounds:Rect,val action:Boolean,val target:View?=null)
     private fun dp(c:Context,n:Int)=(n*c.resources.displayMetrics.density).roundToInt()
-    internal fun surface(c:Context)=GradientDrawable().apply {setColor(theme.surfaceRaised);cornerRadius=dp(c,14).toFloat();setStroke(dp(c,1),theme.outline)}
+    internal fun surface() = DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised)
     private fun owner(c:Context?):Activity? {
         var current=c
         repeat(12){if(current is Activity)return current as Activity
@@ -54,8 +54,9 @@ internal object LiveCoach {
         val badge=TextView(a).apply {
             tag=badgeTag;text="?";contentDescription="Live Coach ready · explain controls or start a guide"
             gravity=Gravity.CENTER;textSize=15f;setTextColor(theme.content);typeface=android.graphics.Typeface.DEFAULT_BOLD
-            val pad=dp(a,10)
-            background=android.graphics.drawable.InsetDrawable(surface(a),pad,pad,pad,pad)
+            val pad=dp(a,8)
+            background=android.graphics.drawable.InsetDrawable(
+                DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised, theme.accent),pad,pad,pad,pad)
             if(Build.VERSION.SDK_INT>=26) tooltipText="Live Coach"
             setPadding(0,0,0,0);isFocusable=true
             setOnClickListener { open(a,root) }
@@ -195,7 +196,10 @@ internal object LiveCoach {
             }
         }
         host.addView(highlight,FrameLayout.LayoutParams(-1,-1))
-        val card=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;background=surface(a);setPadding(dp(a,14),dp(a,8),dp(a,14),dp(a,6));isClickable=true}
+        val card=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL
+            background=DevelopUgandaBroadcastPresentation.workflowPanel(edge=theme.accent)
+            val pad=theme.spacingUnitPx
+            setPadding(pad,pad,pad,pad);isClickable=true}
         val scroll=ScrollView(a).apply{addView(card);isFillViewport=false}
         val lp=FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.START).apply{setMargins(dp(a,12),dp(a,12),dp(a,12),dp(a,12))}
         host.addView(scroll,lp)
@@ -203,11 +207,20 @@ internal object LiveCoach {
             val width=minOf(dp(a,330),right-left-lp.leftMargin-lp.rightMargin)
             if(width>0 && lp.width!=width){lp.width=width;scroll.layoutParams=lp}
         }
-        val heading=TextView(a).apply{textSize=14f;setTextColor(theme.content);typeface=android.graphics.Typeface.DEFAULT_BOLD}
-        val detail=TextView(a).apply{textSize=13f;setTextColor(theme.content);setPadding(0,dp(a,4),0,dp(a,4))}
-        card.addView(heading);card.addView(detail)
+        val heading=TextView(a).apply {
+            tag="coach_heading";theme.applyTypeScale(this,16f);setTextColor(theme.content)
+            typeface=android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val detail=TextView(a).apply {
+            theme.applyTypeScale(this,13f);setTextColor(theme.contentDim);background=surface()
+            val pad=theme.spacingUnitPx;setPadding(pad,pad,pad,pad)
+        }
+        card.addView(heading)
+        card.addView(detail,LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,theme.spacingUnitPx/2,0,theme.spacingUnitPx) })
         val row=LinearLayout(a);card.addView(row)
-        fun button(label:String,run:()->Unit)=Button(a, null, android.R.attr.borderlessButtonStyle).apply{text=label;isAllCaps=false;textSize=12f;setTextColor(theme.content);minWidth=0;minimumWidth=0;setPadding(0,0,0,0);setOnClickListener{run()}
+        fun button(label:String,run:()->Unit)=Button(a, null, android.R.attr.borderlessButtonStyle).apply{text=label
+            DevelopUgandaBroadcastPresentation.workflowAction(this, primary=label=="Guide")
+            minWidth=0;minimumWidth=0;setOnClickListener{run()}
             row.addView(this,LinearLayout.LayoutParams(0,dp(a,48),1f).apply{marginEnd=dp(a,3)})}
         fun update(item:Item?){
             current=item
@@ -248,16 +261,26 @@ internal object LiveCoach {
                 val picker=android.app.AlertDialog.Builder(a).setTitle("Tools and readouts on this screen").setItems(catalog.map{it.title}.toTypedArray()){_,n->
                     index=controls.indexOf(catalog[n]);update(catalog[n])
                 }.create()
-                picker.show();picker.window?.decorView?.tag=guideTag
+                DevelopUgandaDialogStyler.show(picker);picker.window?.decorView?.tag=guideTag
             }
         }
-        lateinit var more: Button
-        more=button("More"){
-            PopupMenu(a,more).apply {
-                menu.add("Previous step").setOnMenuItemClickListener { previous();true }
-                menu.add("Tools on this screen").setOnMenuItemClickListener { tools();true }
-                show()
+        val moreOptions = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        fun extraAction(title: String, action: () -> Unit) {
+            val item = Button(a).apply {
+                text = title
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
+                setOnClickListener { moreOptions.visibility = View.GONE; action() }
             }
+            moreOptions.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
+        }
+        extraAction("Previous step", ::previous)
+        extraAction("Tools on this screen", ::tools)
+        card.addView(moreOptions)
+        button("More") {
+            moreOptions.visibility = if (moreOptions.isShown) View.GONE else View.VISIBLE
         }
         button("Done"){dialog.dismiss()}
         highlight.setOnTouchListener{_,e->

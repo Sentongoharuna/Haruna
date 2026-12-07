@@ -3,7 +3,6 @@ package com.sentongoharuna.pulse
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -90,12 +89,11 @@ object DevelopUgandaV271LiveCoach {
 
         val chip = TextView(activity).apply {
             tag = "v271_live_coach_chip"
-            textSize = 9.2f
+            DevelopUgandaBroadcastPresentation.workflowAction(this, primary = true)
             setTextColor(DevelopUgandaFivemods8Theme.content)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(dp(activity, 12), dp(activity, 7), dp(activity, 12), dp(activity, 7))
-            background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(217), DevelopUgandaFivemods8Theme.accent, 18)
             elevation = 0f
             alpha = 0f
             visibility = View.GONE
@@ -191,13 +189,6 @@ object DevelopUgandaV271LiveCoach {
     }
 
     fun toast(context: Context, message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-
-    private fun rounded(fill: Int, stroke: Int, radius: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(fill)
-        setStroke(1, stroke)
-        cornerRadius = radius.toFloat()
-    }
 
     private fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 }
