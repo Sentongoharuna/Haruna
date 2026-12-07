@@ -69,9 +69,23 @@ internal object LiveCoach {
             lp.leftMargin=dp(a,6)+(inset?.left ?:0);lp.bottomMargin=dp(a,6)+(inset?.bottom ?:0)
             badge.layoutParams=lp
         }
-        root.addView(badge,lp);root.post{if(badge.parent===root)margins()}
+        // A dialog's button bar belongs to the dialog. Put Help beside its title in normal layout.
+        val title = if (main) null else root.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+            ?: root.findViewById<TextView>(root.resources.getIdentifier("alertTitle","id","android"))
+        val titleRow = (title?.parent as? LinearLayout)?.takeIf { it.orientation == LinearLayout.HORIZONTAL && it.isShown }
+        if (title != null && titleRow != null) {
+            val titleParams = title.layoutParams as LinearLayout.LayoutParams
+            titleParams.width = 0
+            titleParams.weight = 1f
+            title.layoutParams = titleParams
+            titleRow.gravity = Gravity.CENTER_VERTICAL
+            titleRow.addView(badge, LinearLayout.LayoutParams(dp(a,48),dp(a,48)))
+        } else {
+            root.addView(badge,lp)
+            root.post{if(badge.parent===root)margins()}
+        }
         var startX=0f;var startY=0f;var tx=0f;var ty=0f;var dragged=false
-        badge.setOnTouchListener {_,e->
+        if (titleRow == null) badge.setOnTouchListener {_,e->
             when(e.actionMasked){
                 MotionEvent.ACTION_DOWN->{startX=e.rawX;startY=e.rawY;tx=badge.translationX;ty=badge.translationY;dragged=false;true}
                 MotionEvent.ACTION_MOVE->{

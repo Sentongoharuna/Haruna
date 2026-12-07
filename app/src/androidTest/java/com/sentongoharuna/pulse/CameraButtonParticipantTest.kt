@@ -59,6 +59,29 @@ internal fun checkButtonAssignments(test: Instrumentation, app: Context) {
         }
         test.waitForIdleSync()
         check(CameraButtonSetup.get(app,CameraButtonSetup.Option.LOOK)=="Outdoor")
+        // Wait for the coach to attach to the foreground dialog, then check its real touch rectangle.
+        val until = SystemClock.uptimeMillis() + 4000
+        var positioned = false
+        while (SystemClock.uptimeMillis() < until && !positioned) {
+            ui {
+                val panel = requireNotNull(tagged("button_setup_UP")).rootView
+                val help = panel.findViewWithTag<View>("du.live.coach") ?: return@ui
+                val helpBounds = Rect()
+                if (!help.getGlobalVisibleRect(helpBounds)) return@ui
+                val controls = all(panel).filterIsInstance<TextView>().filter {
+                    it !== help && it.isShown && (it.isClickable || it.id == androidx.appcompat.R.id.alertTitle)
+                }
+                for (control in controls) {
+                    val bounds = Rect()
+                    if (control.getGlobalVisibleRect(bounds)) check(!Rect.intersects(bounds,helpBounds)) {
+                        "Coach overlaps ${control.text}: $bounds, $helpBounds"
+                    }
+                }
+                positioned = true
+            }
+            if (!positioned) SystemClock.sleep(100)
+        }
+        check(positioned) { "Live Coach did not find the dialog title" }
         saveWorkflowScreenshot(test,app,"CameraButtons")
         ui { text("Done").performClick() }
         test.waitForIdleSync(); SystemClock.sleep(300)

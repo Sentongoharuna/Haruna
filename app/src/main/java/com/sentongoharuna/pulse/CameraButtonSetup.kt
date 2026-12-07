@@ -39,9 +39,15 @@ internal object CameraButtonSetup {
             for (option in Option.entries) {
                 val setting = get(camera,option)
                 rows.addView(Button(camera).apply {
-                    text = option.title + "   ·   " + setting; tag="button_setup_" + option.name
+                    text = android.text.SpannableString(option.title + "   ·   " + setting).apply {
+                        setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,option.title.length,
+                            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                    tag="button_setup_" + option.name
                     gravity=android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
                     DevelopUgandaBroadcastPresentation.workflowAction(this)
+                    textSize = 14f
+                    setPadding(padding, padding/2, padding, padding/2)
                     setOnClickListener {
                         feedback(this)
                         val picker=AlertDialog.Builder(camera).setTitle(option.title)
@@ -50,7 +56,7 @@ internal object CameraButtonSetup {
                             }.setNegativeButton("Cancel",null).create()
                         DevelopUgandaDialogStyler.show(picker,DevelopUgandaCameraPage.MAIN)
                     }
-                })
+                }, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = padding/3 })
             }
         }
         render()
