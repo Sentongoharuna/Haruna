@@ -448,6 +448,7 @@ object DevelopUgandaResponsiveDeviceLayout {
     ) {
         val density = activity.resources.displayMetrics.density
         fun dp(value: Int): Int = (value * density).roundToInt()
+        if ((deck.parent as? View)?.tag == "tabletop_deck_slot") return
         val current = deck.layoutParams as? FrameLayout.LayoutParams
             ?: FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         current.height = ViewGroup.LayoutParams.WRAP_CONTENT

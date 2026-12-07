@@ -79,6 +79,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     private lateinit var root: FrameLayout
+    internal var tabletop: TabletopCameraLayout? = null
+        private set
     private lateinit var previewView: PreviewView
     private lateinit var livePreviewToneView: View
     private lateinit var liveDirectorOverlayView: DevelopUgandaDirectorOverlayView
@@ -1649,6 +1651,9 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             restartSession = ::bindCamera,
             openCameraSettings = ::showLiveCraftSettings,
         )
+        tabletop = TabletopCameraLayout(this, root, previewView, liveDeck,
+            recording = { recording != null }, micEnabled = { audioEnabled })
+
     }
 
     private fun togglePreviewMode() {
@@ -4846,6 +4851,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 )
                 .build()
 
+        tabletop?.beforeRecording()
         var pending =
             capture.output
                 .prepareRecording(
@@ -4916,6 +4922,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                     is VideoRecordEvent.Status -> {
+                        tabletop?.levels(event.recordingStats.audioStats)
                         DevelopUgandaV276RecordingSafety.onRecordingStatus(
                             this@DevelopUgandaLiveActivity,
                             event.recordingStats.recordedDurationNanos,
@@ -5022,6 +5029,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         f12PreflightWarnings = emptyList()
                         livePreflightOverrideWarnings = emptyList()
 
+                        tabletop?.finished(event.outputResults.outputUri.takeUnless { event.hasError() || it == Uri.EMPTY })
                         if (!event.hasError() && event.outputResults.outputUri != Uri.EMPTY) {
                             DevelopUgandaFivemods12Identity.writeCleanSidecar(
                                 this@DevelopUgandaLiveActivity,

@@ -329,7 +329,7 @@ object DevelopUgandaAdaptiveFormatUi {
 
         @Suppress("UNCHECKED_CAST")
         private fun <T : View> view(tag: String): T? =
-            root.findViewWithTag<View>(tag) as? T
+            (root.findViewWithTag<View>(tag) ?: (root.parent as? View)?.findViewWithTag<View>(tag)) as? T
 
         private fun dp(value: Int): Int =
             (value * activity.resources.displayMetrics.density).toInt()

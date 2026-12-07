@@ -181,6 +181,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
 
     private lateinit var root: FrameLayout
+    internal var tabletop: TabletopCameraLayout? = null
+        private set
     private lateinit var previewView: PreviewView
     private lateinit var guidesView: GuidesView
     private var cameraUiReady = false
@@ -6096,6 +6098,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     }
                 },
             )
+            tabletop = TabletopCameraLayout(this, root, previewView, bottomDeck,
+                recording = { recording != null },
+                micEnabled = { !(mainControlsEnabled() && !proMic || viewfinderControlsEnabled() && studioMuted) },
+                entering = { viewfinderControls?.leaveClean(); studioReview?.close(); studioReview = null })
         }
     }
 
@@ -16151,6 +16157,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             // CameraX keeps ownership of the embedded CLEAN audio. The V272
             // worker may open a separate companion safety WAV; it never
             // replaces or rewrites CameraX's track.
+            tabletop?.beforeRecording()
             val prepared = vc.output.prepareRecording(this, outputOptions)
             val pending = if (mainControlsEnabled() && !proMic) prepared else prepared.withAudioEnabled(viewfinderControlsEnabled() && studioMuted)
 
@@ -16233,6 +16240,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 event.recordingStats.recordedDurationNanos
                             v255RecordedBytes =
                                 event.recordingStats.numBytesRecorded
+                            tabletop?.levels(event.recordingStats.audioStats)
                             f9UpdateAudioTelemetry(event.recordingStats.audioStats.audioAmplitude)
 
                             runCatching {
@@ -16374,6 +16382,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 )
                             }
                             recording = null
+                            tabletop?.finished(cleanUri.takeUnless { hadError || it == Uri.EMPTY })
                             val releaseCameraNow =
                                 releaseAfterRecordingFinalizes ||
                                     !cameraActivityResumed

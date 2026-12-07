@@ -87,6 +87,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "foldableAndPhoneLayoutsAreSelectableAndHonest" to ::foldableAndPhoneLayoutsAreSelectableAndHonest,
             "adaptiveWindowClassesAndSharedDisplayControl" to ::adaptiveWindowClassesAndSharedDisplayControl,
             "sharedAdaptiveObserverAndHudPaneAreLive" to ::sharedAdaptiveObserverAndHudPaneAreLive,
+            "tabletopInterviewKeepsPreviewAndRecordingAcrossFold" to { checkTabletop(this, app, context) },
             "foldHudPaneChoiceControlsGeometry" to ::foldHudPaneChoiceControlsGeometry,
             "ordinaryPagesShareOneInstrumentChrome" to ::ordinaryPagesShareOneInstrumentChrome,
             "instrumentDetailsStayCompactAndStateHonest" to ::instrumentDetailsStayCompactAndStateHonest,
