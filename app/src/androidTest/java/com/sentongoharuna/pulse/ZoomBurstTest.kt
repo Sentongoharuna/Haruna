@@ -102,7 +102,7 @@ internal fun checkZoomBurst(runner:Instrumentation,app:Context) {
 
         val cam=runner.startActivitySync(Intent(app,DevelopUgandaAllProCameraActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
         activity=cam
-        val root=ui { cam.studioRoot() }
+        val root=ui { cam.findViewById<View>(android.R.id.content) }
         await("live camera") { cam.mainApertureState().ready && root.findViewWithTag<View>("camera_mode_settings")?.isShown==true }
         ui {
             val preview=cam.studioPreview(); val now=SystemClock.uptimeMillis()
@@ -118,7 +118,7 @@ internal fun checkZoomBurst(runner:Instrumentation,app:Context) {
         report.add("Main Camera emulator zoom: "+ui { (tag("zoom_lens_reading") as TextView).text.toString() })
         ui { check(requireNotNull(tag("zoom_burst_toggle")).performClick()) }
         await("JPEG shutter ready") { cam.zoomBurstActive() && cam.mainPhotoReady() }
-        ui { cam.pressStudioRecord() }
+        ui { check(root.findViewWithTag<View>("gi4_professional_record_tally").performClick()) }
         await("zoom burst saved") { cam.lastMainPhotos().isNotEmpty() }
         media.addAll(ui { cam.lastMainPhotos() })
         report.add("Main Camera shutter: "+ui { cam.mainPhotoStatus() })

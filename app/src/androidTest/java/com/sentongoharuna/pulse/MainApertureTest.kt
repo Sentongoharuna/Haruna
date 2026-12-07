@@ -29,7 +29,7 @@ internal fun checkMainAperture(runner: Instrumentation, app: Context) {
     val a = runner.startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
     try {
-        val root = ui { a.studioRoot() }
+        val root = ui { a.findViewById<View>(android.R.id.content) }
         await("live camera and measured lens") { a.mainApertureState().let { it.ready && it.lens != null } }
         fun tapPreview() = ui {
             val preview = a.studioPreview()
