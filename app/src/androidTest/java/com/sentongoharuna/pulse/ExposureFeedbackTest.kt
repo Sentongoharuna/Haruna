@@ -42,7 +42,7 @@ internal fun checkExposureShortcut(test: Instrumentation, app: Context) {
     fun await(label:String, check:()->Boolean) {
         val until=SystemClock.elapsedRealtime()+8500
         while(SystemClock.elapsedRealtime()<until) { if(ui(check)) return; SystemClock.sleep(100) }
-        error("Timed out waiting for "+label)
+        error("Timed out waiting for "+label+" · "+ui { a.exposureVerification() })
     }
     fun press() = ui {
         val t=SystemClock.uptimeMillis()
@@ -63,14 +63,22 @@ internal fun checkExposureShortcut(test: Instrumentation, app: Context) {
         await("recording") { a.studioRecording() }
         val started = SystemClock.elapsedRealtime()
         val supported = ui { a.proDials(0).any { it.name == "Exposure lock" && it.values.contains("On") } }
+        await("recording exposure telemetry") { a.hasWindowFocus() && a.cameraExposureStatus().sample != null && a.cameraExposureStatus().lock != "AE —" }
         val before=ui { a.cameraExposureStatus().lock }
+        val evidence = mutableListOf("Before key: "+ui { a.exposureVerification() })
         press()
         if (supported && before=="AE AUTO") {
-            await("confirmed exposure lock") { a.cameraExposureStatus().lock=="AE LOCKED" }
-            await("visible lock label") { a.window.decorView.findViewWithTag<TextView>("main_exposure_status").text.startsWith("AE LOCKED") }
+            await("camera request and readback") { a.cameraExposureStatus().lock in listOf("AE LOCKED","HOLD SENT") }
+            val state = ui { a.cameraExposureStatus().lock }
+            val reading = ui { a.exposureVerification() }
+            check("request=true" in reading)
+            if (state == "AE LOCKED") check("result=true" in reading || "AE state=3" in reading)
+            evidence += "During recording: $reading"
+            await("visible lock label") { a.window.decorView.findViewWithTag<TextView>("main_exposure_status").text.startsWith(state) }
             saveWorkflowScreenshot(test,app,"Exposure")
             press()
-            await("release") { a.cameraExposureStatus().lock=="AE AUTO" }
+            await("release") { a.cameraExposureStatus().lock=="AE AUTO" && "request=false" in a.exposureVerification() }
+            evidence += "Released: "+ui { a.exposureVerification() }
         } else {
             check(ui { a.cameraExposureStatus().lock != "AE LOCKED" || before=="AE LOCKED" })
             saveWorkflowScreenshot(test,app,"Exposure")
@@ -78,6 +86,7 @@ internal fun checkExposureShortcut(test: Instrumentation, app: Context) {
         // Allow a decodable take and the normal shutter debounce when this lens has no hardware lock.
         SystemClock.sleep((1500 - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0))
         check(ui { a.studioRecording() })
+        android.util.Log.i("DU_EXPOSURE", evidence.joinToString(" / "))
         ui { a.pressStudioRecord() }
         await("recording finalized") { !a.studioRecording() }
     } finally {

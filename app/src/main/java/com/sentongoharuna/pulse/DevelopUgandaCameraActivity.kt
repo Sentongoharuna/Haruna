@@ -272,7 +272,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private data class IrisFrame(val cameraId: String, val physicalId: String?, val stop: Float?,
         val requested: Float?, val iso: Int?, val exposure: Long?, val received: Long,
         val evIndex: Int?, val aeMode: Int?, val aeLock: Boolean?, val aeState: Int?,
-        val focal: Float?, val wb: Int?, val af: Int?, val distance: Float?, val frameNs: Long?)
+        val focal: Float?, val wb: Int?, val af: Int?, val distance: Float?, val frameNs: Long?, val requestedAeLock: Boolean?)
     @Volatile private var irisFrame: IrisFrame? = null
     private var irisOwner: androidx.camera.core.Camera? = null
     private var irisTarget: Float? = null
@@ -612,7 +612,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AWB_MODE),
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AF_MODE),
                     result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE),
-                    result.get(android.hardware.camera2.CaptureResult.SENSOR_FRAME_DURATION))
+                    result.get(android.hardware.camera2.CaptureResult.SENSOR_FRAME_DURATION), request.get(CaptureRequest.CONTROL_AE_LOCK))
                 if (previousFrame?.physicalId != physical && previousFrame?.cameraId == session.device.id) {
                     runOnUiThread { releasePreviousPhysicalIris() }
                 }
@@ -1343,6 +1343,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun exposureLensKey() = irisLensKey()?.let { "$proBindAt/$it" }
     private var lockChange = 0L
     private var lockPending = false
+    private var unconfirmedHoldLens: String? = null
 
     internal fun cameraExposureStatus(): ExposureReadout {
         val frame = freshIrisFrame()?.takeIf { cameraPreviewStreaming && it.received >= proBindAt }
@@ -1353,6 +1354,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (proSensor.aeLock == true && frame.iso == proSensor.iso) "ISO HELD" else "AUTO ISO"
             frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF -> "MANUAL"
             frame.aeLock == true || frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED -> "AE LOCKED"
+            unconfirmedHoldLens != null && unconfirmedHoldLens == exposureLensKey() &&
+                proSensor.aeLock == true && frame.requestedAeLock == true -> "HOLD SENT"
             frame.aeMode == null -> "AE —"
             else -> "AE AUTO"
         }
@@ -1361,6 +1364,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return ExposureReadout(lock, sample, stripHighlightWarnings(), v261HighlightShadowAssistOn &&
             (v261DirectorHudModeState != "MINIMAL" || sample?.warning == true || (sample?.shadow ?: 0f) >= 18f),
             v261DirectorHudModeState == "FULL")
+    }
+
+    internal fun exposureVerification(): String {
+        val frame = freshIrisFrame()
+        return "HUD=${cameraExposureStatus().lock} request=${frame?.requestedAeLock} result=${frame?.aeLock} AE state=${frame?.aeState} pending=$lockPending"
     }
 
     private fun changeMainExposureLock(want: Boolean? = null) {
@@ -1380,7 +1388,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val held = if (software) state.aeLock == true else frame.aeLock == true ||
             frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED
-        val hold = want ?: !held
+        val hold = want ?: !(held || (unconfirmedHoldLens == exposureLensKey() && state.aeLock == true))
         if (software && !hold) {
             state.aeLock = false
             CameraButtonSetup.feedback(root)
@@ -1400,11 +1408,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             toast("Camera declined exposure lock"); return
         }
         lockPending = true
-        if (software) state.aeLock = true
+        state.aeLock = hold
+        proSensorTouched = true
         fun confirm() {
             if (token != lockChange) return
             if (camera !== cam || proSensor !== state || binding != proBindAt || lens != irisLensKey() || !cameraActivityResumed) {
-                if (software && proSensor === state) state.aeLock = prior
+                if (proSensor === state) state.aeLock = prior
                 lockPending = false; return
             }
             val live = freshIrisFrame()
@@ -1412,26 +1421,36 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 live.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF && live.iso == frame.iso
             } else {
                 live.aeMode != null && live.aeMode != CaptureRequest.CONTROL_AE_MODE_OFF &&
-                    (live.aeLock == hold || (live.aeLock == null && live.aeState != null &&
-                        (live.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED) == hold))
+                    live.requestedAeLock == hold &&
+                    if (hold) live.aeLock == true || live.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED
+                    else live.aeLock != true && live.aeState != android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED &&
+                        (live.aeLock != null || live.aeState != null)
             }
             when {
                 future.isDone && runCatching { future.get() }.isFailure -> {
-                    if (software) state.aeLock = prior
+                    state.aeLock = prior
                     lockPending = false
                     toast("Camera declined exposure lock")
                 }
                 future.isDone && applied -> {
                     lockPending = false
                     state.aeLock = hold
+                    unconfirmedHoldLens = null
                     if (software) state.iso = requireNotNull(frame.iso)
                     proSensorTouched = true
                     CameraButtonSetup.feedback(root)
                     toast(if (hold) "Exposure locked" else "Automatic exposure resumed")
                 }
-                SystemClock.elapsedRealtime() - submitted >= 2500 -> {
+                SystemClock.elapsedRealtime() - submitted >= 3200 -> {
                     lockPending = false
-                    if (software) state.aeLock = prior else runCatching {
+                    if (!software && future.isDone && live != null && live.received > submitted &&
+                        live.requestedAeLock == hold) {
+                        unconfirmedHoldLens = if (hold) exposureLensKey() else null
+                        toast(if (hold) "Hold sent · lens has not confirmed it" else "Automatic exposure requested")
+                        return
+                    }
+                    state.aeLock = prior
+                    if (!software) runCatching {
                         control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
                             .setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, held).build())
                     }
@@ -13128,6 +13147,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             viewfinderControls?.hideExposure()
         edgeEvRevision++
         lockChange++
+        unconfirmedHoldLens = null
         lockPending = false
         proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false

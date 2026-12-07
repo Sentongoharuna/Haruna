@@ -142,7 +142,7 @@ internal class ViewfinderControls(
         cleanRecord?.let { if(it.text!=recordLabel) it.text=recordLabel }
         cleanExposure?.let { row ->
             val readout = camera.cameraExposureStatus()
-            row.visibility = if (camera.studioRecording() && (readout.warning || readout.lock in listOf("AE LOCKED", "ISO HELD","AE WAIT"))) VISIBLE else GONE
+            row.visibility = if (camera.studioRecording() && (readout.warning || readout.lock in listOf("AE LOCKED", "ISO HELD","AE WAIT","HOLD SENT"))) VISIBLE else GONE
             if (row.visibility == VISIBLE) row.bind(readout.copy(detail = false))
         }
     }
