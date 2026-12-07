@@ -64,11 +64,16 @@ internal fun checkHighlightProtect(runner: Instrumentation, app: Context) {
             check(entry.performClick())
         }
         await("live preview measurement") { root.findViewWithTag<TextView>("highlight_reading")?.text?.contains("RGB near max") == true }
+        await("Highlight Protect and shutter laid out") {
+            listOf("highlight_protect_panel", "gi4_professional_record_tally").all { tag ->
+                root.findViewWithTag<View>(tag)?.getGlobalVisibleRect(Rect()) == true
+            }
+        }
         val nativeIndex = ui {
             val panel = root.findViewWithTag<View>("highlight_protect_panel")
             val record = root.findViewWithTag<View>("gi4_professional_record_tally")
             val panelRect = Rect(); val recordRect = Rect()
-            check(panel.getGlobalVisibleRect(panelRect) && record.getGlobalVisibleRect(recordRect) && !Rect.intersects(panelRect, recordRect))
+            check(panel.getGlobalVisibleRect(panelRect) && record.getGlobalVisibleRect(recordRect) && !Rect.intersects(panelRect, recordRect)) { "Highlight Protect $panelRect overlaps shutter $recordRect" }
             val dial = a.mainEvDial()
             val lower = root.findViewWithTag<Button>("highlight_lower")
             if (dial != null && dial.index > dial.indices.first) {

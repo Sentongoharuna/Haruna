@@ -76,6 +76,7 @@ internal class ViewfinderControls(
     private var reopenNightOnTap = false
     val showingNight get() = nightPanel != null
     private var formatDialog: AlertDialog? = null
+    private var protectionViewport: ScrollView? = null
     private var protection: HighlightProtect? = null
     private var protectionLens: String? = null
     val measuringHighlights get() = protection != null
@@ -156,7 +157,8 @@ internal class ViewfinderControls(
         protectEntry?.let { (it.parent as? FrameLayout)?.removeView(it) }
         protectEntry = null
         formatBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; formatBadge = null
-        protection?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        protectionViewport?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        protectionViewport = null
         protection = null
         protectionLens = null
         protectionBack.isEnabled = false
@@ -316,39 +318,41 @@ internal class ViewfinderControls(
                 tag = "highlight_recorder_format"; minHeight = dp(42); minimumHeight = dp(42)
             }, LayoutParams(-1, -2))
         }
-        val rect = android.graphics.Rect()
+        val viewport = ScrollView(camera).apply { addView(panel) }
+        val decor = camera.window.decorView
         val record = root.findViewWithTag<View>("gi4_professional_record_tally")
         fun place() {
-            if (!preview.getGlobalVisibleRect(rect)) return
-            val origin = IntArray(2).also(root::getLocationOnScreen)
-            val recordBounds = android.graphics.Rect()
-            val bottom = if (record?.getGlobalVisibleRect(recordBounds) == true && recordBounds.top > rect.top)
-                minOf(rect.bottom, recordBounds.top) else rect.bottom
-            val width = minOf(dp(290), (rect.width() - dp(12)).coerceAtLeast(1))
-            val x = if (preferences.getBoolean("main_ev_left", false)) rect.left + dp(6) else rect.right - width - dp(6)
-            val height = bottom - rect.top - dp(12)
+            val area = exposureBounds() ?: return
+            val width = minOf(dp(290), area.width())
+            if (width < dp(48)) return
             panel.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
-            val fits = panel.measuredHeight <= height
-            panel.visibility = if (fits) VISIBLE else INVISIBLE
-            val lp = panel.layoutParams as FrameLayout.LayoutParams
-            val left = x - origin[0]
-            val top = maxOf(rect.top + dp(6), bottom - panel.measuredHeight - dp(6)) - origin[1]
-            if (lp.width != width || lp.leftMargin != left || lp.topMargin != top) {
-                lp.width = width; lp.leftMargin = left; lp.topMargin = top; panel.layoutParams = lp
+            val occupied = (CameraControlSpace.fixedControls + "du.live.coach").mapNotNull {
+                CameraControlSpace.rect(root, decor.findViewWithTag<View>(it))
+            }.onEach { it.inset(-dp(4), -dp(4)) }
+            val target = CameraControlSpace.slot(area, occupied, listOf(width, minOf(width, dp(200))),
+                panel.measuredHeight.coerceAtLeast(dp(48)), dp(48), !preferences.getBoolean("main_ev_left", false))
+            viewport.visibility = if (target == null) INVISIBLE else VISIBLE
+            if (target == null) return
+            val lp = viewport.layoutParams as FrameLayout.LayoutParams
+            if (lp.width != target.width() || lp.height != target.height() || lp.leftMargin != target.left || lp.topMargin != target.top) {
+                lp.width = target.width(); lp.height = target.height()
+                lp.leftMargin = target.left; lp.topMargin = target.top
+                viewport.layoutParams = lp
             }
         }
         val layout = android.view.ViewTreeObserver.OnGlobalLayoutListener { place() }
-        panel.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        viewport.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { root.viewTreeObserver.addOnGlobalLayoutListener(layout) }
             override fun onViewDetachedFromWindow(v: View) {
                 if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
             }
         })
-        exposureTimer=CameraOptionTimeout.watch(panel,camera.window,::hideExposure)
+        exposureTimer=CameraOptionTimeout.watch(viewport,camera.window,::hideExposure)
+        protectionViewport = viewport
         protection = panel
         protectionBack.isEnabled = true
-        panel.translationZ = maxOf(preview.z, record?.z ?: 0f) + dp(12)
-        root.addView(panel, FrameLayout.LayoutParams(dp(290), -2, Gravity.TOP or Gravity.LEFT))
+        viewport.translationZ = maxOf(preview.z, record?.z ?: 0f) + dp(12)
+        root.addView(viewport, FrameLayout.LayoutParams(dp(290), dp(48), Gravity.TOP or Gravity.LEFT))
         place()
     }
 
