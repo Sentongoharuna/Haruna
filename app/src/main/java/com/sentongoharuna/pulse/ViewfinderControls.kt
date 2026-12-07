@@ -891,6 +891,7 @@ internal class ViewfinderControls(
         text = caption; isAllCaps = false
         DevelopUgandaBroadcastPresentation.workflowAction(this, primary = edge == accent, accent = accent)
         minWidth = dp(54); minimumWidth = dp(54)
+        minHeight = dp(54); minimumHeight = dp(54)
         setOnClickListener { performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); action() }
     }
     private fun stateDescriptionCompat(v: View, value: String) {
