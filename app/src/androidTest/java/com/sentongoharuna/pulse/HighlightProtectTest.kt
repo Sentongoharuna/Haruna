@@ -59,7 +59,7 @@ internal fun checkHighlightProtect(runner: Instrumentation, app: Context) {
             val entry = WindowInspector.getGlobalWindowViews().firstNotNullOf { it.findViewWithTag<View>("settings_highlight_protect") }
             check(entry.performClick())
         }
-        await("live preview measurement") { root.findViewWithTag<TextView>("highlight_reading")?.text?.contains("RGB limit") == true }
+        await("live preview measurement") { root.findViewWithTag<TextView>("highlight_reading")?.text?.contains("RGB near max") == true }
         val nativeIndex = ui {
             val panel = root.findViewWithTag<View>("highlight_protect_panel")
             val record = root.findViewWithTag<View>("gi4_professional_record_tally")
@@ -71,6 +71,7 @@ internal fun checkHighlightProtect(runner: Instrumentation, app: Context) {
                 check(lower.isEnabled && lower.performClick()); dial.index
             } else { check(!lower.isEnabled); null }
         }
+        val realReading = ui { root.findViewWithTag<TextView>("highlight_reading").text.toString() }
         if (nativeIndex != null) {
             await("camera readback after lowering EV") { a.mainEvDial()?.index == nativeIndex - 1 && root.findViewWithTag<Button>("highlight_restore").isEnabled }
             ui { check(root.findViewWithTag<Button>("highlight_restore").performClick()) }
@@ -104,6 +105,19 @@ internal fun checkHighlightProtect(runner: Instrumentation, app: Context) {
         }
         await("stale preview to clear") { panel.findViewWithTag<TextView>("highlight_reading").text == "Waiting for preview" }
         ui { root.removeView(panel) }
+        val hardware = nativeIndex?.let { "Live lens confirmed EV indices $it → ${it - 1} → $it" }
+            ?: "The emulator lens had no lower EV step available. Its EV button stayed disabled."
+        val report = listOf(realReading, hardware,
+            "Reference image: 50% bright samples at the 93% threshold, 50% of samples near an RGB limit.",
+            "Adjustable-lens fixture confirmed two steps down, lower bound, restore and external change handling.",
+            "Fixed-lens fixture disabled EV writes. A stale preview cleared its meter and stripes.").joinToString("\n")
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "Highlight-Protect-Check.txt")
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/develop.uganda/")
+        }
+        val uri = requireNotNull(app.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+        requireNotNull(app.contentResolver.openOutputStream(uri)).bufferedWriter().use { it.write(report) }
     } finally {
         image.recycle(); ui { a.finish() }; runner.waitForIdleSync()
     }

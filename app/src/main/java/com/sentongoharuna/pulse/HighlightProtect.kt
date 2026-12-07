@@ -107,10 +107,18 @@ internal class HighlightProtect(
     private var lastSet: Int? = null
     private var requestAt = 0L
     private var fresh = false
-    private val stale = Runnable { fresh = false; map.clear(); meter.text = "Waiting for preview"; refresh() }
+    private val stale = Runnable {
+        fresh = false; map.clear()
+        meter.text = "Waiting for preview"; meter.contentDescription = null
+        refresh()
+    }
     private fun action(caption: String, id: String, work: () -> Unit) = Button(context).apply {
         text = caption; tag = id; isAllCaps = false; textSize = 13f; minWidth = 0; minimumWidth = 0
         setPadding(dp(3), 0, dp(3), 0); setTextColor(theme.content)
+        background = GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            setColor(theme.surface); setStroke(dp(1), theme.outline)
+        }
         setOnClickListener { work() }
     }
     private val lower = action("Lower EV", "highlight_lower") { change(false) }
@@ -126,7 +134,7 @@ internal class HighlightProtect(
         addView(meter); addView(exposure)
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         for (button in listOf(lower, restore, action("Done", "highlight_done", close))) {
-            row.addView(button, LayoutParams(0, dp(48), 1f))
+            row.addView(button, LayoutParams(0, dp(48), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
         }
         addView(row)
         refresh()
@@ -144,7 +152,7 @@ internal class HighlightProtect(
         if (width <= 0 || preview.width <= 0 || preview.height <= 0) return
         map.setBounds(0, 0, preview.width, preview.height)
         val reading = map.measure(bitmap, threshold)
-        meter.text = "Bright ${reading.percent(reading.bright)}  ·  RGB limit ${reading.percent(reading.channel)}"
+        meter.text = "Preview · Bright ${reading.percent(reading.bright)} · RGB near max ${reading.percent(reading.channel)}"
         meter.contentDescription = "Preview area at or above $threshold percent brightness: ${reading.percent(reading.bright)}. " +
             "Area with a colour channel near its limit: ${reading.percent(reading.channel)}."
         fresh = true
