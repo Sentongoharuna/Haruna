@@ -40,6 +40,10 @@ class GalleryActivity : AppCompatActivity() {
     private var quarterTurns = 0
     private var position = 0L
     private var comparisonMs = 0L
+    private var photoZoom=1f
+    private var photoX=.5f
+    private var photoY=.5f
+    private fun resetPhotoCrop() { photoZoom=1f; photoX=.5f; photoY=.5f }
     private var player: ExoPlayer? = null
     private var saveBusy = false
     private var generation = 0
@@ -62,6 +66,7 @@ class GalleryActivity : AppCompatActivity() {
                 item = uri
                 mime = type
                 reference = null
+                resetPhotoCrop()
                 action = null
                 position = 0
                 quarterTurns = 0
@@ -76,6 +81,7 @@ class GalleryActivity : AppCompatActivity() {
                 message(if (video) "Choose a different clip" else "Choose a different photo")
             } else {
                 retain(uri)
+                resetPhotoCrop()
                 reference = uri
                 comparisonMs = player?.currentPosition ?: position
                 quarterTurns = 0
@@ -97,6 +103,8 @@ class GalleryActivity : AppCompatActivity() {
         quarterTurns = state?.getInt("turns") ?: 0
         position = state?.getLong("position") ?: 0L
         comparisonMs = state?.getLong("comparisonMs") ?: 0L
+        photoZoom=state?.getFloat("photoZoom",1f) ?: 1f
+        photoX=state?.getFloat("photoX",.5f) ?: .5f; photoY=state?.getFloat("photoY",.5f) ?: .5f
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (saveBusy) return
@@ -186,6 +194,7 @@ class GalleryActivity : AppCompatActivity() {
                     .putExtra("develop_uganda_edit_uri", uri.toString()))
             }
             Action.COMPARE -> {
+                if (!video && reference==null) reference=ZoomBurst.partner(this,nameOf(uri))
                 if (reference == null) {
                     markSelection(Action.COMPARE)
                     pickReference.launch(arrayOf(if (video) "video/*" else "image/*"))
@@ -267,9 +276,11 @@ class GalleryActivity : AppCompatActivity() {
             }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
             return image
         }
-        val images = listOf(pane("Selected", left), pane("Reference", right))
+        val pair = !video && ZoomBurst.partner(this,nameOf(left))==right
+        fun title(uri:Uri, fallback:String) = if (!pair) fallback else if (nameOf(uri).endsWith("_Original.jpg")) "Sharpest original" else "Combined"
+        val images = listOf(pane(title(left,"Selected"), left), pane(title(right,"Reference"), right))
         if (!video) {
-            loadFrames({ listOf(decodePhoto(left, 1440), decodePhoto(right, 1440)) }, images)
+            bindPhotoComparison(left,right,images)
             return
         }
         val scrub = SeekBar(this).apply { tag = "gallery_time"; contentDescription = "Comparison time"; isEnabled = false; minimumHeight = dp(48) }
@@ -301,6 +312,59 @@ class GalleryActivity : AppCompatActivity() {
                 })
             }
         }
+    }
+
+    private fun bindPhotoComparison(left: Uri, right: Uri, images: List<ImageView>) {
+        lateinit var magnify: Button
+        fun refresh() {
+            val z=photoZoom; val x=photoX; val y=photoY
+            magnify.text=MainZoomReading.ratio(z)
+            magnify.contentDescription="Comparison magnification, ${magnify.text}. Tap to change."
+            loadFrames({
+                val a=compareCrop(left,z,x,y)
+                try { listOf(a,compareCrop(right,z,x,y)) } catch (failure: Exception) { a.recycle(); throw failure }
+            },images)
+        }
+        fun constrain() {
+            val half=.5f/photoZoom
+            photoX=photoX.coerceIn(half,1f-half); photoY=photoY.coerceIn(half,1f-half)
+        }
+        magnify=button("") {
+            photoZoom=when { photoZoom<1.99f -> 2f; photoZoom<3.99f -> 4f; photoZoom<7.99f -> 8f; else -> 1f }
+            constrain(); refresh()
+        }.apply { tag="gallery_compare_zoom" }
+        toolsRow.addView(magnify)
+        for (image in images) {
+            var lastX=0f; var lastY=0f; var dirty=false
+            val scale=android.view.ScaleGestureDetector(this,object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
+                override fun onScale(d:android.view.ScaleGestureDetector):Boolean {
+                    photoZoom=(photoZoom*d.scaleFactor).coerceIn(1f,8f); constrain(); dirty=true; return true
+                }
+            })
+            image.setOnTouchListener { _, event ->
+                scale.onTouchEvent(event)
+                when(event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { dirty=false; lastX=event.x; lastY=event.y }
+                    android.view.MotionEvent.ACTION_POINTER_UP -> {
+                        val index=if (event.actionIndex==0) 1 else 0
+                        lastX=event.getX(index); lastY=event.getY(index)
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> if (!scale.isInProgress && event.pointerCount==1 && photoZoom>1) {
+                        val drawable=image.drawable
+                        if (drawable!=null) {
+                            val fit=minOf(image.width.toFloat()/drawable.intrinsicWidth,image.height.toFloat()/drawable.intrinsicHeight)
+                            photoX+=(lastX-event.x)/(drawable.intrinsicWidth*fit*photoZoom).coerceAtLeast(1f)
+                            photoY+=(lastY-event.y)/(drawable.intrinsicHeight*fit*photoZoom).coerceAtLeast(1f)
+                            constrain(); dirty=true
+                        }
+                        lastX=event.x; lastY=event.y
+                    }
+                    android.view.MotionEvent.ACTION_UP -> if (dirty) refresh() else image.performClick()
+                }
+                true
+            }
+        }
+        refresh()
     }
 
     private fun loadFrames(read: () -> List<Bitmap>, images: List<ImageView>) {
@@ -417,6 +481,7 @@ class GalleryActivity : AppCompatActivity() {
     }
     override fun onStop() { player?.pause(); super.onStop() }
     override fun onSaveInstanceState(out: Bundle) {
+        out.putFloat("photoZoom",photoZoom); out.putFloat("photoX",photoX); out.putFloat("photoY",photoY)
         super.onSaveInstanceState(out)
         out.putString("item", item?.toString()); out.putString("mime", mime)
         out.putString("reference", reference?.toString()); out.putString("action", action?.name)

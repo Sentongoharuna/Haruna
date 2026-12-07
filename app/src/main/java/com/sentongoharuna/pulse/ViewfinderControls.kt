@@ -50,6 +50,8 @@ internal class ViewfinderControls(
     private var protectEntry: Button? = null
     private var formatBadge: Button? = null
     private var apertureBadge: Button? = null
+    private var zoomBadge: Button? = null
+    private var zoomDialog: AlertDialog? = null
     private var aperturePicker: MainAperturePicker? = null
     private var apertureViewport: ScrollView? = null
     val showingAperture get() = aperturePicker != null
@@ -59,6 +61,7 @@ internal class ViewfinderControls(
     private val apertureUpdate = object : Runnable {
         override fun run() {
             if (apertureBadge == null && aperturePicker == null) return
+            zoomBadge?.apply { val caption = camera.zoomCaption(); if (text != caption) text = caption }
             val state = camera.mainApertureState()
             apertureBadge?.apply {
                 if (text != state.badge) text = state.badge
@@ -134,6 +137,7 @@ internal class ViewfinderControls(
     }
 
     fun hideExposure() {
+        zoomBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; zoomBadge=null
         removeCallbacks(apertureUpdate)
         apertureBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; apertureBadge = null
         apertureViewport?.let { (it.parent as? FrameLayout)?.removeView(it) }; apertureViewport = null
@@ -159,6 +163,32 @@ internal class ViewfinderControls(
         }
         if (protectionLens == null) protectionLens = lens
         panel.frame(bitmap, threshold)
+    }
+
+    private fun openZoom() {
+        if (zoomDialog?.isShowing==true) return
+        hideExposure()
+        val column = LinearLayout(camera).apply { orientation = VERTICAL; setPadding(dp(16),dp(8),dp(16),dp(8)) }
+        val value = label(camera.zoomDetail(),16f).apply { tag = "zoom_lens_reading" }
+        column.addView(value)
+        val dial = camera.viewfinderDials(1).firstOrNull { it.name=="Zoom" }
+        if (dial?.apply != null) {
+            val row=LinearLayout(camera)
+            dial.values.forEachIndexed { index, caption -> row.addView(button(caption) { dial.apply.invoke(index) }) }
+            column.addView(HorizontalScrollView(camera).apply { addView(row) })
+        }
+        val action = button(if (camera.zoomBurstActive()) "Turn zoom burst off" else "Use zoom burst · JPEG photo") {
+            camera.toggleZoomBurst(); zoomDialog?.dismiss()
+        }.apply { tag="zoom_burst_toggle"; isEnabled=!camera.studioRecording() }
+        column.addView(action)
+        val update = object : Runnable { override fun run() {
+            val text = camera.zoomDetail(); if (value.text != text) value.text = text
+            value.postDelayed(this,200)
+        } }
+        val dialog = AlertDialog.Builder(camera).setTitle("Zoom").setView(column).setNegativeButton("Done",null).create()
+        zoomDialog=dialog
+        dialog.setOnDismissListener { value.removeCallbacks(update); zoomDialog=null }
+        dialog.show(); update.run()
     }
 
     private fun openRecordCheck() {
@@ -329,6 +359,23 @@ internal class ViewfinderControls(
             if (ax >= left && ax + badgeWidth <= right) {
                 val badge = button("Aperture") { openAperture(left, right, top, bottom, by, z) }.apply {
                     tag = "main_aperture_value"; minHeight = 0; minimumHeight = 0; textSize = 14f
+                }
+                if (!expanded) {
+                    val zoomWidth = minOf(dp(64), right-left)
+                    val horizontal = if (x==left && dial!=null || dial==null && preferences.getBoolean("main_ev_left",false))
+                        ax+badgeWidth+gap else ax-zoomWidth-gap
+                    val stacked = if (by+dp(98)<=bottom) by+dp(50) else by-dp(50)
+                    val inline = horizontal>=left && horizontal+zoomWidth<=right
+                    if (inline || stacked>=top && stacked+dp(48)<=bottom) {
+                        val zoom = button(camera.zoomCaption()) { openZoom() }.apply {
+                            tag="main_zoom_value"; contentDescription="Zoom and active lens"; minHeight=0; minimumHeight=0
+                        }
+                        zoomBadge=zoom
+                        root.addView(zoom, FrameLayout.LayoutParams(zoomWidth, dp(48), Gravity.LEFT or Gravity.TOP).apply {
+                            leftMargin=if (inline) horizontal else ax; topMargin=if (inline) by else stacked
+                        })
+                        zoom.translationZ=z
+                    }
                 }
                 apertureBadge = badge
                 root.addView(badge, FrameLayout.LayoutParams(badgeWidth, dp(48), Gravity.LEFT or Gravity.TOP).apply {
@@ -581,6 +628,11 @@ internal class ViewfinderControls(
                 list.addView(label("Pinned controls", 14f))
                 list.addView(pinnedTools())
             }
+            if (page==DevelopUgandaCameraPage.MAIN && "Zoom and burst".contains(q,true)) {
+                list.addView(button("Zoom · ${camera.zoomCaption()}") { allDialog?.dismiss(); openZoom() }.apply {
+                    tag="settings_zoom_burst"
+                },spaced(-1))
+            }
             if (page == DevelopUgandaCameraPage.MAIN && "HDR recording".contains(q, true)) {
                 list.addView(button("HDR recording · ${camera.recordingFormat()}") {
                     allDialog?.dismiss(); openRecordCheck()
@@ -705,6 +757,7 @@ internal class ViewfinderControls(
         super.onAttachedToWindow(); removeCallbacks(liveUpdate); post(liveUpdate)
     }
     override fun onDetachedFromWindow() {
+        zoomDialog?.dismiss()
         formatDialog?.dismiss()
         hideExposure()
         leaveClean()

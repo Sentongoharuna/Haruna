@@ -491,6 +491,40 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }.getOrDefault(false)
     }
 
+    @Volatile private var zoomBase: MainZoomReading.Lens? = null
+    @Volatile private var zoomObservation: Pair<Float, MainZoomReading.Lens?>? = null
+    private val zoomSensorWidths = mutableMapOf<String, Float?>()
+
+    internal fun zoomCaption(): String = camera?.cameraInfo?.zoomState?.value?.let { MainZoomReading.ratio(it.zoomRatio) } ?: "Zoom"
+    internal fun zoomDetail(): String {
+        val cam = camera ?: return "Waiting for camera"
+        val ratio = cam.cameraInfo.zoomState.value?.zoomRatio ?: return "Waiting for zoom"
+        val observation = zoomObservation
+        val frame = freshIrisFrame()
+        val active = observation?.second?.takeIf { frame != null && frame.cameraId == it.logical && frame.physicalId == it.physical &&
+            kotlin.math.abs(observation.first-ratio) < maxOf(.04f, ratio*.025f) }
+        val base = zoomBase?.takeIf { it.logical == active?.logical }
+        fun width(id: String): Float? = zoomSensorWidths.getOrPut(id) {
+            runCatching { getSystemService(android.hardware.camera2.CameraManager::class.java)
+                .getCameraCharacteristics(id)[CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE]?.width }.getOrNull()?.takeIf { it>0 }
+        }
+        val native = if (active == null || base == null) null else width(active.physical)?.let { w ->
+            width(base.physical)?.let { (active.focal/w)/(base.focal/it) }
+        }
+        return MainZoomReading.describe(ratio,active,base,native)
+    }
+
+    internal fun zoomBurstActive() = proSeries == ZoomBurst.mode && captureModes[captureModeIndex]=="PHOTO" && proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG
+    internal fun toggleZoomBurst() {
+        if (recording!=null || proPhotosPending || operatorLocked) { toast("Finish the current take first"); return }
+        if (zoomBurstActive()) { proSeries="Standard"; return }
+        val changeFormat = proPhotoFormat != ImageCapture.OUTPUT_FORMAT_JPEG
+        proPhotoFormat = ImageCapture.OUTPUT_FORMAT_JPEG
+        proSeries = ZoomBurst.mode
+        if (captureModes[captureModeIndex]!="PHOTO") cycleCaptureMode() else if (changeFormat) bindCamera()
+        toast("Zoom burst ready · hold on a stationary subject")
+    }
+
     private val f9CaptureCallback =
         object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(
@@ -500,6 +534,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ) {
                 val physical = if (android.os.Build.VERSION.SDK_INT >= 29)
                     result.get(android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) else null
+                if (mainControlsEnabled() && android.os.Build.VERSION.SDK_INT>=30) {
+                    val zoom = result.get(android.hardware.camera2.CaptureResult.CONTROL_ZOOM_RATIO)
+                    val focal = result.get(android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH)
+                    val lens = if (physical != null && focal != null && focal > 0) MainZoomReading.Lens(session.device.id,physical,focal) else null
+                    zoomObservation = zoom?.let { it to lens }
+                    if (lens != null && zoom != null && zoom in .995f..1.005f) zoomBase = lens
+                }
                 val previousFrame = irisFrame
                 irisFrame = IrisFrame(session.device.id, physical, result.get(android.hardware.camera2.CaptureResult.LENS_APERTURE),
                     request.get(CaptureRequest.LENS_APERTURE), result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY),
@@ -2777,6 +2818,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val stillFormats=cam?.let { runCatching { ImageCapture.getImageCaptureCapabilities(it.cameraInfo).supportedOutputFormats }.getOrNull() }.orEmpty()
             dial("Photo file format","Choose the format for the main shutter. RAW + JPEG saves both versions of each exposure.",proPhotoFormats.filterValues { it in stillFormats }.keys.toList(),proPhotoFormats.entries.firstOrNull { it.value==proPhotoFormat }?.key ?: "JPEG") { beforeTake {
                 proPhotoFormat=proPhotoFormats.getValue(it)
+                if (proSeries==ZoomBurst.mode && proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG) proSeries="Standard"
                 if(captureModes[captureModeIndex]!="PHOTO") cycleCaptureMode() else bindCamera()
             } }
             action("Open Photo Pro") { beforeTake { startActivity(Intent(this,DevelopUgandaPhotoProCameraActivity::class.java)) } }
@@ -2786,10 +2828,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             dial("Interval between photos","Wait after each saved photo in a burst.",listOf(0,1,2,5,10).map { "$it s" },"${proIntervalMs/1000} s") { beforeTake { proIntervalMs=it.substringBefore(' ').toInt()*1000 } }
             val series=buildList {
                 add("Standard")
+                if (mainControlsEnabled() && proPhotoFormat == ImageCapture.OUTPUT_FORMAT_JPEG) add(ZoomBurst.mode)
                 if (irisEvState()?.exposureCompensationRange?.let { it.lower<0 && it.upper>0 }==true && s.mode!="Manual" && s.aeLock!=true) add("Exposure bracket")
                 if ((c?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f)>0f && CaptureRequest.LENS_FOCUS_DISTANCE in keys && c?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.contains(CaptureRequest.CONTROL_AF_MODE_OFF)==true) add("Focus shift")
             }
-            dial("Photo sequence","Exposure bracket saves three JPEGs around the current exposure. Focus shift captures three distances between A and B. The timer and interval apply to both.",series,proSeries) { beforeTake { proSeries=it } }
+            dial("Photo sequence","Zoom burst aligns three JPEGs and keeps the sharpest original. Exposure bracket saves three JPEGs around the current exposure. Focus shift captures three distances between A and B. The timer and interval apply to both.",series,proSeries) { beforeTake { proSeries=it } }
             val flashModes=mapOf("Off" to ImageCapture.FLASH_MODE_OFF,"Auto" to ImageCapture.FLASH_MODE_AUTO,"On" to ImageCapture.FLASH_MODE_ON)
             dial("Still flash","Use the built-in flash during still capture.",if(cam?.cameraInfo?.hasFlashUnit()==true) flashModes.keys.toList() else emptyList(),flashModes.entries.first { it.value==proFlash }.key) { beforeTake { proFlash=flashModes.getValue(it); imageCapture?.flashMode=proFlash } }
             note("Production hardware","The MP4 uses system microphone routing and analogue gain. WAV controls are separate. Dual-card relay, genlock and external flash groups require compatible hardware.")
@@ -16683,6 +16726,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val owner = imageCapture ?: return
         val ticket = ++proPhotoTicket
         val cam = camera ?: return
+        if (proSeries == ZoomBurst.mode && proPhotoFormat == ImageCapture.OUTPUT_FORMAT_JPEG) {
+            takeZoomBurst(owner, ticket)
+            return
+        }
         val s = proSensor
         val ev = irisEvState()
         val startEv = s.ev ?: ev?.exposureCompensationIndex ?: 0
@@ -16750,6 +16797,57 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         if (proTimer > 0) toast("Photo in $proTimer seconds")
         uiHandler.postDelayed({ next(1) }, proTimer*1000L)
+    }
+
+    private fun takeZoomBurst(owner: ImageCapture, ticket: Long) {
+        val directory = File(cacheDir,"zoom-burst-" + java.util.UUID.randomUUID())
+        if (!directory.mkdirs()) { toast("Cannot prepare photo storage"); return }
+        val frames = mutableListOf<File>()
+        val context = applicationContext
+        val startLens = freshIrisFrame()?.physicalId
+        val startZoom = camera?.cameraInfo?.zoomState?.value?.zoomRatio
+        fun active() = ticket == proPhotoTicket && cameraActivityResumed && imageCapture === owner && !isFinishing
+        proPhotosPending = true
+        proSavedPhotos.clear()
+        fun finish() {
+            if (frames.isEmpty()) {
+                directory.deleteRecursively()
+                if (ticket==proPhotoTicket) { proPhotosPending=false; proPhotoStatus="No photo captured"; if (studioRefreshable()) toast(proPhotoStatus) }
+                return
+            }
+            proPhotoStatus = "Aligning zoom burst"
+            Thread({
+                val result = try { runCatching { ZoomBurst.save(context,frames) } } finally { directory.deleteRecursively() }
+                runOnUiThread {
+                    if (ticket != proPhotoTicket || isDestroyed) return@runOnUiThread
+                    proPhotosPending = false
+                    result.onSuccess { pair ->
+                        proSavedPhotos.add(pair.original); pair.combined?.let(proSavedPhotos::add)
+                        rememberOriginal(pair.original,false)
+                        proPhotoStatus = if (pair.combined==null) "Original saved · no reliable match" else "Original + ${pair.used}-frame combined photo saved"
+                    }.onFailure { proPhotoStatus="Could not save zoom burst" }
+                    statusView.text = proPhotoStatus; toast(proPhotoStatus)
+                }
+            }, "Zoom-burst-save").start()
+        }
+        fun capture() {
+            if (!active() || (startLens != null && freshIrisFrame()?.physicalId != startLens) ||
+                camera?.cameraInfo?.zoomState?.value?.zoomRatio != startZoom) { finish(); return }
+            val file = File(directory,"frame-${frames.size}.jpg")
+            proPhotoStatus = "Zoom burst · ${frames.size+1} of 3"
+            statusView.text = proPhotoStatus
+            try {
+                owner.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(),ContextCompat.getMainExecutor(this),
+                    object : ImageCapture.OnImageSavedCallback {
+                        override fun onError(exception: ImageCaptureException) { finish() }
+                        override fun onImageSaved(result: ImageCapture.OutputFileResults) {
+                            if (file.length()>0) frames.add(file)
+                            if (!active() || frames.size>=3 || file.length()==0L) finish() else capture()
+                        }
+                    })
+            } catch (_: RuntimeException) { finish() }
+        }
+        if (proTimer > 0) uiHandler.postDelayed({ capture() }, proTimer*1000L) else capture()
     }
 
     private fun takeSinglePhoto(complete: (Boolean) -> Unit = {}) {

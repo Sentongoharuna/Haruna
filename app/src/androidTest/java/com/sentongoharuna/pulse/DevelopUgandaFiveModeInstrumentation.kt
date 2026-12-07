@@ -50,6 +50,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "zoomBurstRetainsOriginalAndComparesAlignedDetail" to { checkZoomBurst(this, app) },
             "aperturePickerFollowsActiveLens" to { checkMainAperture(this, app) },
             "hdrRecordingReportsBoundStreamAndFinalFile" to { checkHdrRecording(this, app, context) },
             "editorTrackToolsCutGradeAndMixTheExport" to { checkEditorTracks(this, app, context) },

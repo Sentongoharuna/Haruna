@@ -34,3 +34,40 @@ internal fun android.content.Context.decodePhoto(uri:Uri, limit:Int, field:Boole
     if(matrix.isIdentity) return b
     return Bitmap.createBitmap(b,0,0,b.width,b.height,matrix,true).also {if(it!==b)b.recycle()}
 }
+
+/** Normalized coordinates in the displayed (EXIF-oriented) photo. */
+internal fun android.content.Context.compareCrop(uri: Uri, zoom: Float, cx: Float, cy: Float): Bitmap {
+    if (zoom <= 1f) return decodePhoto(uri,1600)
+    val half = .5f/zoom
+    val x=cx.coerceIn(half,1f-half); val y=cy.coerceIn(half,1f-half)
+    fun region(w:Int,h:Int,px:Float,py:Float):Rect {
+        val rw=(w/zoom).roundToInt().coerceIn(1,w); val rh=(h/zoom).roundToInt().coerceIn(1,h)
+        val l=(px*w-rw/2f).roundToInt().coerceIn(0,w-rw); val t=(py*h-rh/2f).roundToInt().coerceIn(0,h-rh)
+        return Rect(l,t,l+rw,t+rh)
+    }
+    if (Build.VERSION.SDK_INT>=28) return ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver,uri)) { decoder, info, _ ->
+        decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
+        val factor=minOf(1f,1600f*zoom/max(info.size.width,info.size.height))
+        val w=max(1,(info.size.width*factor).roundToInt()); val h=max(1,(info.size.height*factor).roundToInt())
+        decoder.setTargetSize(w,h); decoder.crop=region(w,h,x,y)
+    }
+    val orientation=runCatching { contentResolver.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt("Orientation",1) } }.getOrNull() ?: 1
+    val point=when(orientation) {
+        2 -> 1f-x to y; 3 -> 1f-x to 1f-y; 4 -> x to 1f-y; 5 -> y to x
+        6 -> y to 1f-x; 7 -> 1f-y to 1f-x; 8 -> 1f-y to x; else -> x to y
+    }
+    val bitmap=requireNotNull(contentResolver.openInputStream(uri)).use {
+        val decoder=requireNotNull(BitmapRegionDecoder.newInstance(it,false))
+        try {
+            val r=region(decoder.width,decoder.height,point.first,point.second)
+            val opts=BitmapFactory.Options().apply { inSampleSize=Integer.highestOneBit(max(r.width(),r.height())/1600).coerceAtLeast(1) }
+            requireNotNull(decoder.decodeRegion(r,opts))
+        } finally { decoder.recycle() }
+    }
+    val m=Matrix()
+    when(orientation){2->m.setScale(-1f,1f);3->m.setRotate(180f);4->m.setScale(1f,-1f)
+        5->{m.setRotate(90f);m.postScale(-1f,1f)};6->m.setRotate(90f)
+        7->{m.setRotate(270f);m.postScale(-1f,1f)};8->m.setRotate(270f)}
+    if(m.isIdentity) return bitmap
+    return Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,m,true).also { if(it!==bitmap) bitmap.recycle() }
+}
