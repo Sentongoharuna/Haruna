@@ -196,6 +196,15 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private var recording: Recording? = null
     private var overlayEffect: OverlayEffect? = null
     private var liveBindGeneration = 0L
+    private var liveGraphicsThread: android.os.HandlerThread? = null
+
+    private fun previewGraphicsHandler(): Handler {
+        val thread = liveGraphicsThread ?: android.os.HandlerThread("Live-preview-GL").apply {
+            start()
+            liveGraphicsThread = this
+        }
+        return Handler(thread.looper)
+    }
 
     private fun closePreviewEffect() {
         overlayEffect?.close()
@@ -461,6 +470,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     override fun onDestroy() {
         liveBindGeneration++
         closePreviewEffect()
+        liveGraphicsThread?.quitSafely()
+        liveGraphicsThread = null
         if (::liveDirectorOverlayView.isInitialized) liveDirectorOverlayView.dispose()
         broadcastCameraChrome?.onPause()
         uiHandler.removeCallbacksAndMessages(
@@ -2373,14 +2384,11 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     OverlayEffect(
                         CameraEffect.PREVIEW,
                         0,
-                        Handler(
-                            Looper.getMainLooper()
-                        )
+                        previewGraphicsHandler()
                     ) { throwable ->
-                        toast(
-                            "LIVE graphics warning: " +
-                                (throwable.message ?: "unknown")
-                        )
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) toast("LIVE graphics warning: " + (throwable.message ?: "unknown"))
+                        }
                     }.also { effect ->
                         effect.setOnDrawListener { frame ->
                             drawLiveBroadcastOverlay(
