@@ -49,6 +49,25 @@ internal class ViewfinderControls(
     private var exposure: MainExposureScale? = null
     private var protectEntry: Button? = null
     private var formatBadge: Button? = null
+    private var apertureBadge: Button? = null
+    private var aperturePicker: MainAperturePicker? = null
+    private var apertureViewport: ScrollView? = null
+    val showingAperture get() = aperturePicker != null
+    private val apertureBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = hideExposure()
+    }
+    private val apertureUpdate = object : Runnable {
+        override fun run() {
+            if (apertureBadge == null && aperturePicker == null) return
+            val state = camera.mainApertureState()
+            apertureBadge?.apply {
+                if (text != state.badge) text = state.badge
+                contentDescription = "Aperture. " + state.detail
+            }
+            aperturePicker?.render(state)
+            postDelayed(this, 200)
+        }
+    }
     private var formatDialog: AlertDialog? = null
     private var protection: HighlightProtect? = null
     private var protectionLens: String? = null
@@ -82,6 +101,7 @@ internal class ViewfinderControls(
         camera.onBackPressedDispatcher.addCallback(camera,cleanBack)
         camera.onBackPressedDispatcher.addCallback(camera, back)
         camera.onBackPressedDispatcher.addCallback(camera, protectionBack)
+        camera.onBackPressedDispatcher.addCallback(camera, apertureBack)
     }
 
     private fun pinnedTools(): View {
@@ -114,6 +134,11 @@ internal class ViewfinderControls(
     }
 
     fun hideExposure() {
+        removeCallbacks(apertureUpdate)
+        apertureBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; apertureBadge = null
+        apertureViewport?.let { (it.parent as? FrameLayout)?.removeView(it) }; apertureViewport = null
+        aperturePicker = null
+        apertureBack.isEnabled = false
         exposure?.let { (it.parent as? FrameLayout)?.removeView(it) }
         exposure = null
         protectEntry?.let { (it.parent as? FrameLayout)?.removeView(it) }
@@ -207,41 +232,115 @@ internal class ViewfinderControls(
         place()
     }
 
+    private fun exposureBounds(): android.graphics.Rect? {
+        val root = camera.studioRoot()
+        val rect = android.graphics.Rect()
+        if (!camera.studioPreview().getGlobalVisibleRect(rect)) return null
+        val origin = IntArray(2).also(root::getLocationOnScreen)
+        rect.offset(-origin[0], -origin[1])
+        val inset = root.rootWindowInsets
+        val record = root.findViewWithTag<View>("gi4_professional_record_tally")
+        val shutter = android.graphics.Rect()
+        rect.bottom = if (record?.getGlobalVisibleRect(shutter) == true)
+            minOf(rect.bottom, shutter.top - origin[1]) - dp(6)
+        else rect.bottom - (inset?.systemWindowInsetBottom ?: 0) - dp(8)
+        rect.left = maxOf(rect.left, inset?.systemWindowInsetLeft ?: 0) + dp(8)
+        rect.right = minOf(rect.right, root.width - (inset?.systemWindowInsetRight ?: 0)) - dp(8)
+        rect.top = maxOf(rect.top, inset?.systemWindowInsetTop ?: 0) + dp(8)
+        return rect
+    }
+
+    private fun openAperture(left: Int, right: Int, top: Int, bottom: Int, anchorY: Int, z: Float) {
+        hideExposure()
+        val root = camera.studioRoot()
+        val picker = MainAperturePicker(camera, { lens, stop ->
+            camera.chooseMainAperture(lens, stop)
+            aperturePicker?.render(camera.mainApertureState())
+        }, ::hideExposure)
+        val viewport = ScrollView(camera).apply { addView(picker) }
+        val lp = FrameLayout.LayoutParams(minOf(dp(310), right - left), minOf(dp(96), bottom - top),
+            Gravity.LEFT or Gravity.TOP)
+        val anchorFraction = ((anchorY - top).toFloat() / (bottom - top).coerceAtLeast(1)).coerceIn(0f, 1f)
+        fun place(l: Int, r: Int, t: Int, b: Int) {
+            val w = minOf(dp(310), r - l)
+            val h = minOf(dp(96), b - t)
+            if (w < dp(48) || h < dp(48)) { viewport.visibility = INVISIBLE; return }
+            viewport.visibility = VISIBLE
+            val x = if (preferences.getBoolean("main_ev_left", false)) l else r - w
+            val y = (t + (b - t) * anchorFraction).roundToInt().coerceIn(t, b - h)
+            if (lp.width != w || lp.height != h || lp.leftMargin != x || lp.topMargin != y) {
+                lp.width = w; lp.height = h; lp.leftMargin = x; lp.topMargin = y
+                if (viewport.isAttachedToWindow) viewport.layoutParams = lp
+            }
+        }
+        place(left, right, top, bottom)
+        val layout = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            exposureBounds()?.let { place(it.left, it.right, it.top, it.bottom) }
+        }
+        viewport.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { root.viewTreeObserver.addOnGlobalLayoutListener(layout) }
+            override fun onViewDetachedFromWindow(v: View) {
+                if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
+            }
+        })
+        apertureViewport = viewport
+        aperturePicker = picker
+        apertureBack.isEnabled = true
+        root.addView(viewport, lp); viewport.translationZ = z
+        apertureUpdate.run()
+    }
+
     fun showExposure(expanded: Boolean, previewY: Float? = null) {
         if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
-        if (!expanded && measuringHighlights) return
+        if (!expanded && (measuringHighlights || showingAperture)) return
         hideExposure()
         val dial = camera.mainEvDial()
-        if (dial == null) {
-            if (expanded) openHighlightProtect()
-            return
-        }
+        if (dial == null && expanded) { openHighlightProtect(); return }
         if (selection != null) closeEditor()
         val root = camera.studioRoot()
         val preview = camera.studioPreview()
         val origin = IntArray(2).also(root::getLocationOnScreen)
-        val visible = android.graphics.Rect()
-        if (!preview.getGlobalVisibleRect(visible)) return
-        visible.offset(-origin[0], -origin[1])
-        val inset = root.rootWindowInsets
-        val left = maxOf(visible.left, inset?.systemWindowInsetLeft ?: 0) + dp(8)
-        val right = minOf(visible.right, root.width - (inset?.systemWindowInsetRight ?: 0)) - dp(8)
-        val top = maxOf(visible.top, inset?.systemWindowInsetTop ?: 0) + dp(8)
+        val bounds = exposureBounds() ?: return
+        val left = bounds.left; val right = bounds.right
+        val top = bounds.top; val bottom = bounds.bottom
         val record = root.findViewWithTag<View>("gi4_professional_record_tally")
-        val recordBounds = android.graphics.Rect()
-        val bottom = if (record?.getGlobalVisibleRect(recordBounds) == true)
-            minOf(visible.bottom, recordBounds.top - origin[1]) - dp(6)
-            else visible.bottom - (inset?.systemWindowInsetBottom ?: 0) - dp(8)
         val height = minOf(dp(if (expanded) 210 else 48), bottom - top)
         val width = minOf(dp(78), right - left)
         if (height < dp(48) || width < dp(48)) return
         val previewPos = IntArray(2).also(preview::getLocationOnScreen)
         val anchor = previewY?.let { it + previewPos[1] - origin[1] } ?: (top + bottom) / 2f
         val margin = minOf(height * .20f, dp(22).toFloat())
-        val tickY = if (expanded) margin + (dial.indices.last - dial.index).toFloat() /
+        val tickY = if (expanded && dial != null) margin + (dial.indices.last - dial.index).toFloat() /
             (dial.indices.last - dial.indices.first) * (height - 2 * margin) else height / 2f
         val y = (anchor - tickY).roundToInt().coerceIn(top, bottom - height)
         val x = if (preferences.getBoolean("main_ev_left", false)) left else right - width
+        val gap = dp(4)
+        val innerWidth = right - left - width - gap
+        val badgeWidth = if (dial == null) width else minOf(dp(92), innerWidth)
+        val z = maxOf(preview.z, record?.z ?: 0f) + dp(12)
+        if (badgeWidth >= dp(48)) {
+            val bx = if (dial == null) x else if (x == left) x + width + gap else x - badgeWidth - gap
+            val by = if (expanded && height >= dp(144)) y + dp(96) else y
+            // On a short expanded ruler the other actions use this same column.
+            val ax = if (expanded && height < dp(144)) {
+                if (x == left) x + width + gap + minOf(dp(110), innerWidth) + gap
+                else x - minOf(dp(110), innerWidth) - 2 * gap - badgeWidth
+            } else bx
+            if (ax >= left && ax + badgeWidth <= right) {
+                val badge = button("Aperture") { openAperture(left, right, top, bottom, by, z) }.apply {
+                    tag = "main_aperture_value"; minHeight = 0; minimumHeight = 0; textSize = 14f
+                }
+                apertureBadge = badge
+                root.addView(badge, FrameLayout.LayoutParams(badgeWidth, dp(48), Gravity.LEFT or Gravity.TOP).apply {
+                    leftMargin = ax; topMargin = by
+                })
+                badge.translationZ = z
+                apertureUpdate.run()
+                if (dial == null) badge.postDelayed({ if (apertureBadge === badge &&
+                    camera.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) hideExposure() }, 5000)
+            }
+        }
+        if (dial == null) return
         lateinit var view: MainExposureScale
         view = MainExposureScale(camera, dial.indices, dial.step, dial.index, expanded,
             expand = { showExposure(true, (y + height / 2f) - previewPos[1] + origin[1]) },

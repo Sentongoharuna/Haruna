@@ -1,5 +1,5 @@
-name: 00 - DU 291.31 HDR RECORD CHECK APK
-# Builds V291.31 from the committed Android project.
+name: 00 - DU 291.32 APERTURE APK
+# Builds V291.32 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29131-hdr-record-check'
+      - 'codex/du29132-aperture'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29131' app/build.gradle.kts
-          grep -F 'versionName = "291.31-hdr-record-check"' app/build.gradle.kts
+          grep -F 'versionCode = 29132' app/build.gradle.kts
+          grep -F 'versionName = "291.32-aperture"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29131-HDR-RECORD-CHECK-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29132-APERTURE-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 64 bounded API 35 device tests
+      - name: Run all 65 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -98,6 +98,7 @@ jobs:
             adb shell settings put secure immersive_mode_confirmations confirmed
             timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
             adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt
+            adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
             adb pull /sdcard/Pictures/develop.uganda/Editor-Tracks.png
             adb pull /sdcard/Pictures/develop.uganda/Tabletop-Interview.png
@@ -117,9 +118,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29131-HDR-RECORD-CHECK-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29132-APERTURE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
+            Aperture-Check.txt
             Highlight-Protect-Check.txt
             Editor-Tracks.png
             Tabletop-Interview.png
@@ -134,7 +136,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29131-HDR-RECORD-CHECK-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29132-APERTURE-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

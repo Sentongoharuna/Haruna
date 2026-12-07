@@ -399,18 +399,76 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return IrisSample(lens, stop, thumb, (stop?.let { "f/" + it } ?: "Aperture unreported") + evLabel + " · Shutter " + shutter + " · ISO " + (frame.iso ?: "unknown"), frame.evIndex)
     }
 
+    internal fun mainApertureState(): MainApertureState {
+        val lens = irisLensKey()
+        val frame = freshIrisFrame()
+        val caps = proCameraData()
+        val local = lens != null && irisOwner === camera && irisRequestLens == lens
+        val stops = irisStops()
+        val target = if (local) irisTarget else proSensor.iris?.takeIf { it in stops }
+        val confirmed = when {
+            local && target != null -> irisAppliedStop() != null
+            local -> irisAcknowledged && frame != null && frame.received >= irisSubmittedAt
+            target != null -> frame?.stop == target && frame.requested == target
+            else -> true
+        }
+        val ready = studioRefreshable() && cameraPreviewStreaming && !cameraBindInProgress && !cameraBindRequested
+        return MainApertureState(lens, stops, frame?.stop, target,
+            !operatorLocked && !proPhotosPending && frame != null &&
+                CaptureRequest.LENS_APERTURE in caps?.availableCaptureRequestKeys.orEmpty(),
+            ready, confirmed, irisError.takeIf { local })
+    }
+
+    internal fun chooseMainAperture(lens: String, stop: Float?) {
+        val state = mainApertureState()
+        if (!mainControlsEnabled() || state.lens != lens || !state.adjustable || (stop != null && stop !in state.stops)) return
+        val cam = camera ?: return
+        if (!submitIris(cam, stop)) { toast("Aperture request unavailable"); return }
+        // Keep subsequent camera requests in sync. The immediate request edits only LENS_APERTURE
+        // so a change during a take preserves the running recorder and its exposure controls.
+        proSensor.iris = stop
+        if (proSensor.mode == "Aperture priority" && stop == null) proSensor.mode = "Program auto"
+        if (stop != null && proSensor.mode in listOf(null, "Program auto")) proSensor.mode = "Aperture priority"
+        proSensorTouched = true
+    }
+
+    private fun releasePreviousPhysicalIris() {
+        val cam = camera ?: return
+        if (irisOwner !== cam || irisRequestLens == null || irisRequestLens == irisLensKey()) return
+        // A logical camera can switch to its macro lens without creating another CameraX camera.
+        if (irisTarget != null) {
+            val control = Camera2CameraControl.from(cam.cameraControl)
+            runCatching { clearIrisOption(control) }
+            proSensor.iris = null
+            if (proSensor.mode == "Aperture priority") proSensor.mode = "Program auto"
+        }
+        irisRevision++
+        irisOwner = null
+        irisRequestLens = null
+        irisTarget = null
+        irisError = null
+    }
+
+    private fun clearIrisOption(control: Camera2CameraControl): com.google.common.util.concurrent.ListenableFuture<Void?> {
+        val config = androidx.camera.core.impl.MutableOptionsBundle.from(control.getCaptureRequestOptions())
+        config.listOptions().filter { it.token == CaptureRequest.LENS_APERTURE }.forEach { config.removeOption(it) }
+        return control.setCaptureRequestOptions(CaptureRequestOptions.Builder.from(config).build())
+    }
+
     internal fun selectIris(stop: Float?): String {
         val cam = camera ?: return "Camera is starting."
         if (recording != null) return "Finish the take before adjusting the iris."
         val stops = irisStops()
         if (stops.size < 2 || !irisWritable() || (stop != null && stop !in stops)) return "This lens does not offer that adjustment."
+        return if (submitIris(cam, stop)) irisReading() else "Aperture request unavailable."
+    }
+
+    private fun submitIris(cam: androidx.camera.core.Camera, stop: Float?): Boolean {
         val revision = ++irisRevision
         return runCatching {
             val control = Camera2CameraControl.from(cam.cameraControl)
             val future = if (stop == null) {
-                val config = androidx.camera.core.impl.MutableOptionsBundle.from(control.getCaptureRequestOptions())
-                config.listOptions().filter { it.token == CaptureRequest.LENS_APERTURE }.forEach { config.removeOption(it) }
-                control.setCaptureRequestOptions(CaptureRequestOptions.Builder.from(config).build())
+                clearIrisOption(control)
             } else {
                 control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
                     .setCaptureRequestOption(CaptureRequest.LENS_APERTURE, stop).build())
@@ -429,8 +487,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     irisError = "Request failed"
                 }
             }, ContextCompat.getMainExecutor(this))
-            irisReading()
-        }.getOrElse { "Aperture request unavailable." }
+            true
+        }.getOrDefault(false)
     }
 
     private val f9CaptureCallback =
@@ -442,6 +500,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ) {
                 val physical = if (android.os.Build.VERSION.SDK_INT >= 29)
                     result.get(android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) else null
+                val previousFrame = irisFrame
                 irisFrame = IrisFrame(session.device.id, physical, result.get(android.hardware.camera2.CaptureResult.LENS_APERTURE),
                     request.get(CaptureRequest.LENS_APERTURE), result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY),
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME), android.os.SystemClock.elapsedRealtime(),
@@ -454,6 +513,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AF_MODE),
                     result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE),
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_FRAME_DURATION))
+                if (previousFrame?.physicalId != physical && previousFrame?.cameraId == session.device.id) {
+                    runOnUiThread { releasePreviousPhysicalIris() }
+                }
                 interviewLensDistance = result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE)
                 f9ActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
@@ -2457,7 +2519,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun commitMainSensor(action: () -> Unit) {
         if (recording != null || proPhotosPending) { toast("Finish this take before changing sensor settings"); return }
         if (proCameraData() == null) { toast("Waiting for the camera"); return }
+        val priorStop = proSensor.iris
+        val priorMode = proSensor.mode
         action()
+        if (irisOwner === camera && (priorStop != proSensor.iris ||
+                (priorMode != proSensor.mode && proSensor.mode == "Program auto"))) {
+            irisRevision++
+            irisOwner = null
+            irisRequestLens = null
+            irisTarget = null
+            irisError = null
+        }
         proSensorTouched = true
         proRequestStatus = "Request pending"
         val message = v244ApplyCamera2Controls(restoreImageProcessing = true)
@@ -12736,7 +12808,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // Never tear down an active CameraX recording because a UI preference,
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
-        if (viewfinderControls?.measuringHighlights != true) viewfinderControls?.hideExposure()
+        if (viewfinderControls?.measuringHighlights != true && viewfinderControls?.showingAperture != true)
+            viewfinderControls?.hideExposure()
         edgeEvRevision++
         proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false
