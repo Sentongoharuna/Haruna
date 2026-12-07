@@ -66,8 +66,19 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private lateinit var startLabel: TextView
     private lateinit var endLabel: TextView
     private lateinit var previewCutButton: Button
+    private lateinit var musicLane: Button
     private lateinit var clipStrip: LinearLayout
     private var editorPage = 0
+    private var audioSelected = false
+    private lateinit var contextTools: LinearLayout
+    private lateinit var frameControls: LinearLayout
+    private lateinit var frameReadout: TextView
+    private val indexes = android.util.LruCache<Uri, ClipFrames>(4)
+    private val indexing = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var indexJob: java.util.concurrent.Future<*>? = null
+    private var requestedIndex: Uri? = null
+    private val trackTools by lazy { ClipTrackTools(this) }
+
     private lateinit var mediaBin: android.widget.GridLayout
     private lateinit var trackSummary: TextView
     private lateinit var sequenceSeek: SeekBar
@@ -160,6 +171,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val trimEndMs: Long,
         val markCount: Int,
         val style: TimelineStyle = TimelineStyle(),
+        val hasAudio: Boolean? = null,
     )
 
     private data class Draft(val clips: List<AssemblySelection>, val index: Int, val music: Uri?)
@@ -353,7 +365,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 ?.let { Uri.parse(it) }
 
         if (directUri != null) {
-            val existing = assemblyClips.indexOfFirst { it.uri == directUri }
+            val existing = if (savedInstanceState != null && assemblyClips.getOrNull(assemblySelectedIndex)?.uri == directUri)
+                assemblySelectedIndex else assemblyClips.indexOfFirst { it.uri == directUri }
             if (existing >= 0) {
                 assemblySelectedIndex = existing
                 refreshAssemblyView()
@@ -362,11 +375,22 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         } else {
             if (assemblyClips.isEmpty()) statusView.text = "Add clips to start a timeline, or open a video for a quick cut."
         }
+        if (savedInstanceState?.getBoolean("audio_track_selected") == true && assemblySelectedIndex in assemblyClips.indices) {
+            audioSelected = true
+            refreshAssemblyView()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("audio_track_selected", audioSelected)
     }
 
     override fun onDestroy() {
         narrationEngine?.shutdown();narrationEngine=null
         playbackMask?.close();playbackMask=null
+        indexJob?.cancel(true)
+        indexing.shutdownNow()
         thumbnails.shutdownNow()
         timeRenderer?.cancel()
         transformer?.cancel()
@@ -526,7 +550,17 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         val stripScroll = android.widget.HorizontalScrollView(this)
         clipStrip = LinearLayout(this)
-        stripScroll.addView(clipStrip)
+        musicLane = action("Music", DevelopUgandaFivemods8Theme.accent) {
+            AlertDialog.Builder(this).setTitle("Soundtrack").setItems(arrayOf("Replace soundtrack", "Remove soundtrack")) { _, item ->
+                if (item == 0) musicPicker.launch(arrayOf("audio/*"))
+                else { checkpoint(); music = null; refreshAssemblyView() }
+            }.show()
+        }.apply { visibility = View.GONE; tag = "timeline_music"; gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+        stripScroll.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(clipStrip)
+            addView(musicLane, LinearLayout.LayoutParams(-1, dp(48)))
+        })
         root.addView(stripScroll)
         root.addView(assemblyView)
 
@@ -873,6 +907,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         // phone they stack; on a wide/book window they occupy separate panes;
         // in tabletop posture the physical fold separates viewer and tools.
         listOf(sourceView, playerView, statusView, resultStateView).forEach(root::removeView)
+        playerView.tag = "editor_preview"
         val viewerPane = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
@@ -927,18 +962,41 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             contentDescription = "Scrub the selected clip"
             setOnSeekBarChangeListener(seekListener { fraction ->
                 assemblyClips.getOrNull(assemblySelectedIndex)?.let { clip ->
-                    seekPreview(clip.trimStartMs + (clip.trimEndMs - clip.trimStartMs) * fraction / 1000)
+                    val frames = indexes.get(clip.uri)
+                    if (frames == null) seekPreview(clip.trimStartMs + (clip.trimEndMs - clip.trimStartMs) * fraction / 1000)
+                    else seekPreview(frames.times[(frames.firstAt(clip.trimStartMs) + fraction).coerceIn(0, frames.times.lastIndex)])
                 }
             })
         }
         root.addView(sequenceSeek)
+        contextTools = LinearLayout(this).apply { tag = "editor_context_tools" }
+        frameControls = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        frameReadout = label("", 12f, DevelopUgandaFivemods8Theme.content, true).apply { gravity = Gravity.CENTER; tag = "editor_frame" }
+        fun frameButton(delta: Int) = action(if (delta < 0) "‹" else "›", DevelopUgandaFivemods8Theme.content) {
+            stepFrame(delta)
+        }.apply { contentDescription = if (delta < 0) "Previous frame" else "Next frame"; textSize = 20f }
+        frameControls.addView(frameButton(-1), LinearLayout.LayoutParams(dp(48), dp(48)))
+        frameControls.addView(frameReadout, weight())
+        frameControls.addView(frameButton(1), LinearLayout.LayoutParams(dp(48), dp(48)))
+        val timelineHeader = LinearLayout(this)
+        var more = false
+        val extraTools = listOf(timelineTools, assemblyControlRow, assemblyActionRow, assemblyView)
+        fun moreVisibility() {
+            extraTools.forEach { it.visibility = if (editorPage == 0 && more) View.VISIBLE else View.GONE }
+        }
+        timelineHeader.addView(action("Add clips", DevelopUgandaFivemods8Theme.accent) {
+            assemblyPicker.launch(arrayOf("video/*", "image/*"))
+        }, weight())
+        timelineHeader.addView(action("More tools", DevelopUgandaFivemods8Theme.content) { more = !more; moreVisibility() }, weight())
+        timelineHeader.addView(action("Export", DevelopUgandaFivemods8Theme.accent) { exportTimeline() }, weight())
+        listOf(contextTools, frameControls, timelineHeader).forEach { root.addView(it) }
         // Keep the sequence and its filmstrip above the editing commands.
-        listOf(stripScroll, trackSummary, sequenceSeek, filmstripView, timelineTools, assemblyView).forEachIndexed { index, view ->
+        listOf(stripScroll, contextTools, frameControls, sequenceSeek, timelineHeader, trackSummary, filmstripView, timelineTools, assemblyView).forEachIndexed { index, view ->
             val params = view.layoutParams
             root.removeView(view)
             root.addView(view, index + 1, params)
         }
-        val timelineViews = listOf(sequenceSeek, trackSummary, assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
+        val timelineViews = listOf(contextTools, frameControls, timelineHeader, sequenceSeek, trackSummary, assemblyControlRow, assemblyActionRow, stripScroll, assemblyView, timelineTools)
         val importViews = listOf(pickerRow, secondPickerRow, editRow)
         val trimViews = listOf(startLabel, startSeek, endLabel, endSeek, markRow)
         val sharedViews = listOf(tabs, filmstripToggle, filmstripView)
@@ -948,8 +1006,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             editorPage = index
             timelineViews.forEach { it.visibility = if (index == 0) View.VISIBLE else View.GONE }
             importViews.forEach { it.visibility = if (index == 1) View.VISIBLE else View.GONE }
-            trimViews.forEach { it.visibility = if (index < 2) View.VISIBLE else View.GONE }
+            trimViews.forEach { it.visibility = if (index == 1) View.VISIBLE else View.GONE }
             outputs.forEach { it.visibility = if (index == 2) View.VISIBLE else View.GONE }
+            moreVisibility()
+            refreshContextTools()
             updateFilmstripVisibility()
             for (n in pages.indices) tabs.getChildAt(n)?.isSelected = n == index
         }
@@ -975,6 +1035,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(-1, dp(42)))
             addView(android.widget.ScrollView(this@DevelopUgandaEditorActivity).apply { addView(mediaBin) })
         }
+        library.visibility = if (resources.configuration.screenWidthDp >= 840) View.VISIBLE else View.GONE
         val monitor = LinearLayout(this).apply {
             addView(library, LinearLayout.LayoutParams(0, -1, 0.36f))
             addView(viewerPane, LinearLayout.LayoutParams(0, -1, 0.64f))
@@ -992,11 +1053,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 parent.addView(coachPanel, if (wide) 1 else parent.childCount)
             }
         }
-        placeCoach(resources.configuration.screenWidthDp >= 600)
+        placeCoach(library.visibility == View.VISIBLE)
         val posture = DevelopUgandaResponsiveDeviceLayout.observe(this) { state ->
             monitor.post {
                 if (!isDestroyed) {
-                    placeCoach(state.supportsTwoPane)
                     val hinge = state.foldBounds
                     val split = hinge != null && state.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL
                     val xy = IntArray(2).also(monitor::getLocationInWindow)
@@ -1011,6 +1071,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         params.weight = 0.36f
                         params.rightMargin = 0
                     }
+                    library.visibility = if (split || state.widthDp >= 840) View.VISIBLE else View.GONE
+                    placeCoach(library.visibility == View.VISIBLE)
                     library.layoutParams = params
                 }
             }
@@ -1049,10 +1111,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         val name = displayName(uri)
         val photo = contentResolver.getType(uri)?.startsWith("image/") == true
+        var hasAudio = false
         val duration = if (photo) 5000L else runCatching {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(this, uri)
+                hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                     ?.toLongOrNull()
                     ?: 0L
@@ -1083,8 +1147,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             trimEndMs = end,
             markCount = marks.size,
             style = TimelineStyle(photo = photo),
+            hasAudio = hasAudio,
         )
         assemblySelectedIndex = assemblyClips.lastIndex
+        audioSelected = false
         refreshAssemblyView()
         previewAssemblyClip()
         if (waitingForGuideClip) startTrackingGuide()
@@ -1158,8 +1224,125 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             updateTrimLabels()
             val position = atMs?.coerceIn(clip.trimStartMs, clip.trimEndMs) ?: clip.trimStartMs
             seekPreview(position)
-            sequenceSeek.progress = ((position - clip.trimStartMs) * 1000 / (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1)).toInt()
+            updateFramePosition(clip, position)
         }
+    }
+
+    private fun selectTrack(index: Int, audio: Boolean) {
+        val changed = assemblySelectedIndex != index || sourceUri != assemblyClips[index].uri
+        audioSelected = audio
+        assemblySelectedIndex = index
+        refreshAssemblyView()
+        if (changed) previewAssemblyClip()
+    }
+
+    private fun indexSelectedClip(clip: AssemblySelection?) {
+        if (clip?.uri == requestedIndex) return
+        indexJob?.cancel(true)
+        requestedIndex = clip?.uri
+        if (clip == null || indexes.get(clip.uri) != null) return
+        indexJob = indexing.submit {
+            val frames = runCatching { ClipFrames.read(this, clip.uri, clip.durationMs, clip.style.photo) }.getOrNull()
+            runOnUiThread {
+                if (isDestroyed || requestedIndex != clip.uri) return@runOnUiThread
+                if (frames != null) {
+                    indexes.put(clip.uri, frames)
+                    if (!frames.audio) audioSelected = false
+                    refreshAssemblyView()
+                } else {
+                    frameReadout.text = "Frame timing unavailable"
+                }
+            }
+        }
+    }
+
+    private fun updateFramePosition(clip: AssemblySelection, position: Long) {
+        val frames = indexes.get(clip.uri)
+        if (frames == null) {
+            sequenceSeek.max = 1000
+            sequenceSeek.progress = ((position - clip.trimStartMs) * 1000 /
+                (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1)).coerceIn(0, 1000).toInt()
+            return
+        }
+        val first = frames.firstAt(clip.trimStartMs)
+        val last = frames.lastBefore(clip.trimEndMs).coerceAtLeast(first)
+        val frame = frames.nearest(position).coerceIn(first, last)
+        sequenceSeek.max = last - first
+        sequenceSeek.progress = frame - first
+        frameReadout.text = "Frame ${frame + 1} / ${frames.times.size}"
+    }
+
+    private fun stepFrame(delta: Int) {
+        val clip = assemblyClips.getOrNull(assemblySelectedIndex) ?: return
+        val frames = indexes.get(clip.uri) ?: return
+        val exo = player ?: return
+        exo.pause()
+        val first = frames.firstAt(clip.trimStartMs)
+        val next = (frames.nearest(exo.currentPosition) + delta).coerceIn(first, frames.lastBefore(clip.trimEndMs).coerceAtLeast(first))
+        seekPreview(frames.times[next])
+        updateFramePosition(clip, frames.times[next])
+    }
+
+    private fun refreshContextTools() {
+        if (!::contextTools.isInitialized) return
+        contextTools.removeAllViews()
+        val index = assemblySelectedIndex
+        val clip = assemblyClips.getOrNull(index)
+        val visible = clip != null && editorPage == 0
+        contextTools.visibility = if (visible) View.VISIBLE else View.GONE
+        frameControls.visibility = if (visible) View.VISIBLE else View.GONE
+        sequenceSeek.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible || clip == null) return
+        val frames = indexes.get(clip.uri)
+        fun tool(name: String, enabled: Boolean = true, run: () -> Unit) {
+            contextTools.addView(action(name, DevelopUgandaFivemods8Theme.accent, run).apply {
+                tag = "track_tool_" + name.lowercase(Locale.ROOT); isEnabled = enabled; textSize = 14f
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        fun soundChange(sound: ClipSound) {
+            if (assemblyClips.getOrNull(index) != clip || sound == clip.style.sound) return
+            val position = player?.currentPosition
+            checkpoint()
+            assemblyClips[index] = clip.copy(style = clip.style.copy(sound = sound))
+            refreshAssemblyView()
+            previewAssemblyClip(position)
+        }
+        if (audioSelected) {
+            tool("Volume") { trackTools.volume(clip.style.sound, ::soundChange) }
+            tool("Fade") { trackTools.fade(clip.style.sound, clip.trimStartMs, clip.trimEndMs, ::soundChange) }
+            tool(if (clip.style.muted) "Unmute" else "Mute") {
+                val position = player?.currentPosition
+                checkpoint()
+                assemblyClips[index] = clip.copy(style = clip.style.copy(muted = !clip.style.muted))
+                refreshAssemblyView()
+                previewAssemblyClip(position)
+            }
+        } else {
+            tool("Trim", frames != null) {
+                if (frames != null) {
+                    val oldPosition = player?.currentPosition ?: clip.trimStartMs
+                    player?.pause()
+                    trackTools.trim(frames, clip.durationMs, clip.trimStartMs, clip.trimEndMs, ::seekPreview,
+                        { seekPreview(oldPosition) }) { start, end ->
+                        if (assemblyClips.getOrNull(index) == clip) {
+                            if (clip.style.cutaway.isNotEmpty() && (start < clip.trimStartMs || end > clip.trimEndMs)) {
+                                toast("Remove the cutaway before extending this clip")
+                            } else {
+                                checkpoint()
+                                assemblyClips[index] = clip.copy(trimStartMs = start, trimEndMs = end)
+                                refreshAssemblyView()
+                                previewAssemblyClip()
+                            }
+                        }
+                    }
+                }
+            }
+            tool("Split", frames != null) { editTimeline("Split at playhead") }
+            tool("Colour") { editTimeline("Filters and colour grading") }
+        }
+        if (frames == null) frameReadout.text = "Reading frames…"
+        else updateFramePosition(clip, player?.currentPosition ?: clip.trimStartMs)
+        for (i in 0 until frameControls.childCount) frameControls.getChildAt(i).isEnabled = frames != null
     }
 
     private fun refreshProjectMedia() {
@@ -1169,6 +1352,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 contentDescription = "Preview ${clip.displayName}"
                 setOnClickListener {
+                    audioSelected = false
                     assemblySelectedIndex = assemblyClips.indexOfFirst { it.uri == clip.uri }
                     refreshAssemblyView()
                     previewAssemblyClip()
@@ -1207,6 +1391,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private fun refreshAssemblyView() {
         refreshProjectMedia()
+        musicLane.visibility = if (music == null) View.GONE else View.VISIBLE
+        music?.let { musicLane.text = "Music · " + displayName(it) }
         val layers = assemblyClips.sumOf { it.style.layers.size }
         trackSummary.text = buildString {
             append("Video  ·  ${assemblyClips.size} clips")
@@ -1219,16 +1405,27 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         assemblyClips.forEachIndexed { index, item ->
             val selected = index == assemblySelectedIndex
             val name = "${index + 1}  ${formatTime(item.style.editedDuration(item.trimStartMs,item.trimEndMs).toLong())}"
-            val button = action(if (selected) "● $name" else name, DevelopUgandaFivemods8Theme.content) {
-                assemblySelectedIndex = index
-                refreshAssemblyView()
-                previewAssemblyClip()
-            }
+            val button = action((if (item.style.photo) "Photo " else "Video ") + name, DevelopUgandaFivemods8Theme.content) {
+                selectTrack(index, false)
+            }.apply { tag = "track_video_$index"; textSize = 12f; maxLines = 1 }
             button.contentDescription = "Clip ${index + 1}, ${item.displayName}"
-            button.isSelected = selected
+            button.isSelected = selected && !audioSelected
+            if (button.isSelected) button.setTextColor(DevelopUgandaFivemods8Theme.accent)
             val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            val width = dp((item.style.editedDuration(item.trimStartMs,item.trimEndMs)/150).toInt().coerceIn(82, 320))
-            column.addView(button, LinearLayout.LayoutParams(-1, dp(42)))
+            val width = dp((item.style.editedDuration(item.trimStartMs,item.trimEndMs)/150).toInt().coerceIn(128, 320))
+            column.addView(button, LinearLayout.LayoutParams(-1, dp(48)))
+            val audio = !item.style.photo && (indexes.get(item.uri)?.audio ?: item.hasAudio ?: true)
+            val soundLane = action(if (audio) (if (item.style.muted) "Audio · muted" else "Clip audio") else "No clip audio",
+                if (selected && audioSelected) DevelopUgandaFivemods8Theme.accent else 0xff426d68.toInt()) {
+                selectTrack(index, true)
+            }.apply {
+                tag = "track_audio_$index"
+                isEnabled = audio; isSelected = selected && audioSelected && audio
+                contentDescription = "Audio for clip ${index + 1}, ${item.displayName}"
+                textSize = 12f
+                if (isSelected) setTextColor(DevelopUgandaFivemods8Theme.accent)
+            }
+            column.addView(soundLane, LinearLayout.LayoutParams(-1, dp(48)))
             fun lane(name: String, color: Int, open: () -> Unit) {
                 val lane = label(name, 10f, android.graphics.Color.WHITE, false).apply {
                     setBackgroundColor(color)
@@ -1244,12 +1441,18 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 }
                 column.addView(lane, LinearLayout.LayoutParams(-1, dp(32)))
             }
+            if (item.style.subtitles.isNotBlank()) lane("Captions", 0xff54416a.toInt()) { editTimeline("Edit timed captions") }
+            if (item.style.title.isNotEmpty()) lane("Text · " + item.style.title, 0xff54416a.toInt()) { editTimeline("Clip title") }
+            if (item.style.shotEffect != 0) lane("Effect", 0xff35516c.toInt()) { editTimeline("Shot effect") }
             if (item.style.layers.isNotEmpty()) lane("Overlay · ${item.style.layers.size}", 0xff615080.toInt()) { editTimeline("Manage overlays") }
             if (item.style.cutaway.isNotEmpty()) lane("Cutaway", 0xff266275.toInt()) { editTimeline("Add video cutaway") }
             clipStrip.addView(column, LinearLayout.LayoutParams(width, -2))
 
         }
         val clip = assemblyClips.getOrNull(assemblySelectedIndex)
+        if (clip?.style?.photo == true || clip?.let { indexes.get(it.uri)?.audio ?: it.hasAudio } == false) audioSelected = false
+        indexSelectedClip(clip)
+        refreshContextTools()
         assemblyView.text = if (clip == null) "Your timeline is empty" else buildString {
             if (clip.style.group.isNotBlank()) append("Group · ")
             append("Clip ${assemblySelectedIndex + 1} of ${assemblyClips.size}   ·   ${clip.displayName}")
@@ -1266,7 +1469,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             clips.put(org.json.JSONArray(listOf(c.uri.toString(), c.displayName, c.mode, c.durationMs,
                 c.trimStartMs, c.trimEndMs, c.markCount, c.style.speed, c.style.rotation, c.style.mirror,
                 c.style.brightness, c.style.contrast, c.style.muted, c.style.title, c.style.filter, c.style.strength,
-                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }),c.style.shotEffect,c.style.effectAmount,c.style.subtitles,c.style.captionPreset,c.style.followFile,c.style.followMode)))
+                org.json.JSONArray(c.style.keys.map { listOf(it.ms, it.zoom, it.x, it.y, it.angle,it.titleX,it.titleY,it.gain,it.easeStart,it.easeEnd) }), c.style.photo, c.style.cutaway, c.style.cutawayOrigin, c.style.group, c.style.canvas.json(), org.json.JSONArray(c.style.curve.map { listOf(it.first,it.second) }), c.style.grade.json(), org.json.JSONArray(c.style.layers.map { it.json() }),c.style.shotEffect,c.style.effectAmount,c.style.subtitles,c.style.captionPreset,c.style.followFile,c.style.followMode,c.style.sound.json(),c.hasAudio)))
         }
         outputPrefs().edit().putString(key, org.json.JSONObject()
             .put("clips", clips).put("selected", assemblySelectedIndex).put("music", music?.toString()).toString()).apply()
@@ -1286,7 +1489,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 it.optDouble(4,0.0).toFloat(),it.optDouble(5,0.0).toFloat(),it.optDouble(6,-.8).toFloat(),
                                 it.optDouble(7,1.0).toFloat(),it.optDouble(8,1.0/3).toFloat(),it.optDouble(9,2.0/3).toFloat())
                         }.sortedBy { it.ms }
-                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty(),a.optInt(25),a.optInt(26,70),a.optString(27),a.optString(28,"Standard"),a.optString(29),a.optInt(30,1)))
+                    }.orEmpty(), a.optBoolean(17), a.optString(18), a.optLong(19), a.optString(20), CanvasEdit.read(a.optJSONArray(21)), a.optJSONArray(22)?.let { points -> (0 until points.length()).map { points.getJSONArray(it) }.map { it.getLong(0) to it.getDouble(1).toFloat() } }.orEmpty(), Grade.read(a.optJSONObject(23)), a.optJSONArray(24)?.let { layers -> (0 until layers.length()).map { TimelineLayer.read(layers.getJSONObject(it)) } }.orEmpty(),a.optInt(25),a.optInt(26,70),a.optString(27),a.optString(28,"Standard"),a.optString(29),a.optInt(30,1),ClipSound.read(a.optJSONArray(31))), if (a.isNull(32)) null else a.getBoolean(32))
         }
         Draft(clips, draft.optInt("selected", 0), draft.optString("music").takeIf { it.isNotBlank() }?.let(Uri::parse))
     }.getOrNull()
@@ -1590,7 +1793,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     return toast("Preview the selected clip, then choose the cut point")
                 }
                 if (operation == "Split at playhead") {
-                    val cut = player?.currentPosition ?: return
+                    val now = player?.currentPosition ?: return
+                    val frames = indexes.get(clip.uri) ?: return toast("Reading source frames. Try Split again when the frame number appears.")
+                    val cut = frames.times[frames.nearest(now)]
                     if (cut <= clip.trimStartMs || cut >= clip.trimEndMs) {
                         coachStep("Split paused · Move the playhead inside the clip.", "Split here" to {
                             coachPanel.visibility = View.GONE
@@ -2369,6 +2574,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             ExoPlayer.Builder(this)
                 .build()
                 .also { exo ->
+                    exo.setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
                     playerView.player = exo
 
                     exo.addListener(
@@ -2472,13 +2678,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     }
                 }
                 if (!sequenceSeek.isPressed && clip.uri == uri) {
-                    sequenceSeek.progress = ((exo.currentPosition - clip.trimStartMs) * 1000 /
-                        (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1)).coerceIn(0, 1000).toInt()
+                    updateFramePosition(clip, exo.currentPosition)
                 }
                 playerView.postDelayed(this, 150)
             }
         })
-        if (style.curve.isNotEmpty() || style.keys.any { it.gain != 1f }) playerView.post(object : Runnable {
+        if (style.sound.fadeIn > 0 || style.sound.fadeOut > 0 || style.curve.isNotEmpty() || style.keys.any { it.gain != 1f }) playerView.post(object : Runnable {
             override fun run() {
                 if (serial != previewSerial || player !== exo || isDestroyed) return
                 exo.volume = if (style.muted) 0f else style.gainAt(exo.currentPosition)
@@ -3763,9 +3968,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             DevelopUgandaParts9And10Settings.FILMSTRIP,
             true,
         )
-        filmstripView.visibility = if (enabled && editorPage < 2) View.VISIBLE else View.GONE
-        startSeek.visibility = if (enabled || editorPage == 2) View.GONE else View.VISIBLE
-        endSeek.visibility = if (enabled || editorPage == 2) View.GONE else View.VISIBLE
+        filmstripToggle.visibility = if (editorPage == 1) View.VISIBLE else View.GONE
+        filmstripView.visibility = if (enabled && editorPage == 1) View.VISIBLE else View.GONE
+        startSeek.visibility = if (enabled || editorPage != 1) View.GONE else View.VISIBLE
+        endSeek.visibility = if (enabled || editorPage != 1) View.GONE else View.VISIBLE
         if (::filmstripToggle.isInitialized) {
             filmstripToggle.text = if (enabled) {
                 "FILMSTRIP • ON • TAP TO DISABLE"

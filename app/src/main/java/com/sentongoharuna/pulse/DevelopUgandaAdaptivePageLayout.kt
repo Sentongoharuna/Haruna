@@ -558,9 +558,10 @@ object DevelopUgandaAdaptivePageLayout {
     ) {
         val density = activity.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).roundToInt()
-        host.orientation = LinearLayout.VERTICAL
-        viewer.layoutParams = LinearLayout.LayoutParams(-1, 0, 0.48f)
-        controls.layoutParams = LinearLayout.LayoutParams(-1, 0, 0.52f)
+        val shortLandscape = state.foldBounds == null && state.widthDp > state.heightDp && state.heightDp < 480
+        host.orientation = if (shortLandscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        viewer.layoutParams = if (shortLandscape) LinearLayout.LayoutParams(0, -1, .58f) else LinearLayout.LayoutParams(-1, 0, .58f)
+        controls.layoutParams = if (shortLandscape) LinearLayout.LayoutParams(0, -1, .42f) else LinearLayout.LayoutParams(-1, 0, .42f)
         val fold = state.foldBounds ?: return
         host.post {
             val location = IntArray(2).also(host::getLocationInWindow)

@@ -66,11 +66,12 @@ internal data class TimelineStyle(
     val grade: Grade = Grade(),
     val layers: List<TimelineLayer> = emptyList(),
     val shotEffect:Int=0, val effectAmount:Int=70, val subtitles:String="",val captionPreset:String="Standard",val followFile:String="",val followMode:Int=1,
+    val sound: ClipSound = ClipSound(),
 ) {
-    fun gainAt(ms: Long) = if (keys.isEmpty()) 1f else motionAt(keys,ms).gain
+    fun gainAt(ms: Long) = sound.gain(ms) * (if (keys.isEmpty()) 1f else motionAt(keys,ms).gain)
 
     fun audioEffects(start: Long): List<androidx.media3.common.audio.AudioProcessor> {
-        if (keys.none { it.gain != 1f }) return emptyList()
+        if (sound.volume == 100 && sound.fadeIn == 0L && sound.fadeOut == 0L && keys.none { it.gain != 1f }) return emptyList()
         return listOf(androidx.media3.common.audio.GainProcessor(object : androidx.media3.common.audio.GainProcessor.GainProvider {
             private var lastMs = Long.MIN_VALUE
             private var lastGain = 1f

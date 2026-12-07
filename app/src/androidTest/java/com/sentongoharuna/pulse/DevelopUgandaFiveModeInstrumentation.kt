@@ -107,6 +107,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "colourGradingChangesExportedPixels" to ::colourGradingChangesExportedPixels,
             "keyframesAnimatePictureTitleAndGain" to ::keyframesAnimatePictureTitleAndGain,
             "timeEditsRenderMotionAndReverse" to ::timeEditsRenderMotionAndReverse,
+            "editorTrackToolsCutGradeAndMixTheExport" to { checkEditorTracks(this, app, context) },
             "timelineRendersTrimSpeedAndMusic" to ::timelineRendersTrimSpeedAndMusic,
             "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
@@ -1872,6 +1873,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 val button = findViews(root, android.widget.Button::class.java).first { it.text == text }
                 require(button.performClick())
             }
+            tapButton("More tools")
             val menus = mapOf(
                 "Clip tools" to "Duplicate",
                 "Picture & text" to "Keyframes and animation",
