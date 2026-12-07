@@ -26,6 +26,11 @@ internal class CameraTakeReview(
     private val panel = LinearLayout(camera).apply { orientation = LinearLayout.VERTICAL; tag = "studio_review"; isClickable = true }
     private val picture = ImageView(camera).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Saved frame" }
     private val title = TextView(camera)
+    private val format = TextView(camera).apply {
+        tag = "saved_video_format"
+        setTextColor(theme.content); theme.applyTypeScale(this, 13f)
+    }
+    private var inspectFormat = false
     private val choices = LinearLayout(camera)
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var originalParams: FrameLayout.LayoutParams? = null
@@ -36,7 +41,8 @@ internal class CameraTakeReview(
     private var geometry: List<Int> = emptyList()
     private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
 
-    fun show(original:Uri, video:Boolean, ready:Uri?, look:String) {
+    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false) {
+        this.inspectFormat = inspectFormat
         originalParams = FrameLayout.LayoutParams(preview.layoutParams as FrameLayout.LayoutParams)
         isVideo = video
         panel.background = GradientDrawable().apply {
@@ -49,6 +55,7 @@ internal class CameraTakeReview(
         header.addView(button("Done",::close))
         panel.setPadding(dp(6),dp(4),dp(6),dp(4))
         panel.addView(header)
+        if (inspectFormat) panel.addView(format)
         panel.addView(picture,LinearLayout.LayoutParams(-1,0,1f))
         choices.addView(button("Original") { load(original,"Original",video) })
         if (ready != null) choices.addView(button("TikTok Ready") { load(ready,"TikTok Ready · $look",true) })
@@ -92,8 +99,17 @@ internal class CameraTakeReview(
         current=uri; isVideo=video; title.text=label
         picture.scaleType=ImageView.ScaleType.FIT_CENTER
         picture.setImageDrawable(null)
+        val inspect = inspectFormat && video
+        format.visibility = if (inspect) View.VISIBLE else View.GONE
+        if (inspect) format.text = "Checking saved video…"
         loadTask?.cancel(true)
         loadTask=worker.submit {
+            if (inspect) {
+                val details = HdrRecordingFile.inspect(camera.applicationContext, uri)
+                camera.runOnUiThread {
+                    if (panel.parent != null && current == uri) format.text = "Saved · $details"
+                }
+            }
             val frame=runCatching { thumbnail(uri,video) }.getOrNull()
             camera.runOnUiThread {
                 if(panel.parent!=null && current==uri) {

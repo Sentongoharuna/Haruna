@@ -1294,6 +1294,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         cameraPreviewStreaming = false
         uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
 
+        hdrSurfaceGeneration++
+        previewRange = null
+        useHdrWindow(false)
         clearTikTokExposure()
         val ownedProvider = provider
         if (clearProvider) provider = null
@@ -2170,10 +2173,67 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private var hdrSurfaceGeneration = 0L
+    private var previewRange: DynamicRange? = null
+    private var hdrWindowBefore: Int? = null
+
+    private fun hlgDisplay() = Build.VERSION.SDK_INT >= 26 && previewView.display?.hdrCapabilities
+        ?.supportedHdrTypes?.contains(android.view.Display.HdrCapabilities.HDR_TYPE_HLG) == true
+
+    private fun useHdrWindow(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT < 26) return
+        if (enabled) {
+            if (hdrWindowBefore == null) hdrWindowBefore = window.colorMode
+            window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_HDR
+        } else {
+            hdrWindowBefore?.let { window.colorMode = it }
+            hdrWindowBefore = null
+        }
+    }
+
+    internal fun recordingFormat(): String = when {
+        camera == null || !cameraPreviewStreaming || cameraBindInProgress -> "Waiting for camera"
+        captureModes[captureModeIndex] == "PHOTO" -> "Photo mode"
+        activeVideoDynamicRangeLabel == "HLG10 HDR" -> "HLG 10-bit"
+        wantsVideoHdr() -> "SDR fallback"
+        else -> "SDR"
+    }
+
+    internal fun captureRangeDescription(): String {
+        val preview = when {
+            !cameraPreviewStreaming || previewRange == null -> "Waiting for stream"
+            previewRange == DynamicRange.SDR -> "SDR"
+            previewRange == DynamicRange.HLG_10_BIT ->
+                if (hlgDisplay()) "HLG 10-bit · HLG display supported" else "HLG 10-bit · HLG display unconfirmed"
+            else -> "Other camera dynamic range"
+        }
+        return "Recorder · ${recordingFormat()}\nPreview stream · $preview"
+    }
+
+    internal fun lastSavedFormat(): String {
+        if (!studioPrefs.getBoolean("video", true) || studioPrefs.getString("original", null) == null)
+            return "No video selected"
+        return studioPrefs.getString("verified_video_format", null) ?: "Open Review last take to inspect"
+    }
+
+    internal fun reviewLastFormat() = showTakeReview()
+
     private fun rememberOriginal(uri: Uri, video: Boolean) {
         if (!viewfinderControlsEnabled() || uri == Uri.EMPTY) return
         studioPrefs.edit().putString("original", uri.toString()).putBoolean("video",video)
-            .remove("ready").remove("readyLook").apply()
+            .remove("ready").remove("readyLook").remove("verified_video_format").apply()
+        if (mainControlsEnabled() && video) {
+            val prefs = studioPrefs
+            val context = applicationContext
+            Thread({
+                val measured = HdrRecordingFile.inspect(context, uri)
+                uiHandler.post {
+                    if (prefs.getString("original", null) == uri.toString()) {
+                        prefs.edit().putString("verified_video_format", measured).apply()
+                    }
+                }
+            }, "read-saved-video-format").start()
+        }
     }
 
     private fun showTakeReview() {
@@ -2182,7 +2242,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         studioReview?.close()
         studioReview = CameraTakeReview(this, root, previewView, bottomDeck).also { review ->
             review.show(Uri.parse(original), studioPrefs.getBoolean("video",true),
-                studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural")
+                studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural", inspectFormat = mainControlsEnabled())
         }
     }
 
@@ -12796,12 +12856,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         activeVideoAspectLabel =
             DevelopUgandaFieldIntelligencePanel.activeFormatLabel(this)
 
+        val surfaceGeneration = ++hdrSurfaceGeneration
+        previewRange = null
         val previewBuilder = Preview.Builder()
         f9AttachCaptureTelemetry(previewBuilder)
         val preview = previewBuilder
             .build()
             .also {
-                it.setSurfaceProvider(previewView.surfaceProvider)
+                if (!mainControlsEnabled()) it.setSurfaceProvider(previewView.surfaceProvider)
+                else it.setSurfaceProvider { request ->
+                    if (surfaceGeneration != hdrSurfaceGeneration) {
+                        request.willNotProvideSurface()
+                    } else {
+                        val hdr = request.dynamicRange == DynamicRange.HLG_10_BIT && hlgDisplay()
+                        previewView.implementationMode = if (hdr) PreviewView.ImplementationMode.PERFORMANCE
+                            else PreviewView.ImplementationMode.COMPATIBLE
+                        useHdrWindow(hdr)
+                        previewRange = request.dynamicRange
+                        previewView.surfaceProvider.onSurfaceRequested(request)
+                    }
+                }
             }
 
         val photoMode =

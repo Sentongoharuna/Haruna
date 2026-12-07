@@ -26,6 +26,8 @@ internal class MainExposureScale(
     private val setIndex: (Int) -> Boolean,
     private val dismiss: () -> Unit,
 ) : View(context) {
+    var recordingLabel: String = ""
+        set(value) { field = value; describe(); invalidate() }
     private val density = resources.displayMetrics.density
     private val theme = DevelopUgandaFivemods8Theme
     private val accent = DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).chromeAccentColor
@@ -53,7 +55,7 @@ internal class MainExposureScale(
 
     private fun describe() {
         contentDescription = if (expanded) "Exposure compensation, ${label(index)} EV. Slide up to brighten or down to darken."
-            else "Exposure ${label(index)} EV. Show exposure scale."
+            else listOf("Exposure ${label(index)} EV.", recordingLabel, "Show exposure scale.").filter { it.isNotEmpty() }.joinToString(" ")
     }
 
     private fun choose(value: Int) {
@@ -74,7 +76,15 @@ internal class MainExposureScale(
         ink.color = theme.content
         if (!expanded) {
             ink.textAlign = Paint.Align.CENTER
-            canvas.drawText("EV ${label(index)}", width / 2f, (height - ink.ascent() - ink.descent()) / 2f, ink)
+            val middle = (height - ink.ascent() - ink.descent()) / 2f
+            if (recordingLabel.isEmpty()) canvas.drawText("EV ${label(index)}", width / 2f, middle, ink)
+            else {
+                canvas.drawText("EV ${label(index)}", width / 2f, middle - ink.fontSpacing * .47f, ink)
+                val size = ink.textSize
+                ink.textSize = minOf(size * .87f, size * (width - 6f * density) / ink.measureText(recordingLabel).coerceAtLeast(1f))
+                canvas.drawText(recordingLabel, width / 2f, middle + ink.fontSpacing * .67f, ink)
+                ink.textSize = size
+            }
             return
         }
         ink.textAlign = Paint.Align.LEFT

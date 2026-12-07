@@ -48,6 +48,8 @@ internal class ViewfinderControls(
     private var selection: Setting? = null
     private var exposure: MainExposureScale? = null
     private var protectEntry: Button? = null
+    private var formatBadge: Button? = null
+    private var formatDialog: AlertDialog? = null
     private var protection: HighlightProtect? = null
     val measuringHighlights get() = protection != null
     private val protectionBack = object : OnBackPressedCallback(false) {
@@ -115,6 +117,7 @@ internal class ViewfinderControls(
         exposure = null
         protectEntry?.let { (it.parent as? FrameLayout)?.removeView(it) }
         protectEntry = null
+        formatBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; formatBadge = null
         protection?.let { (it.parent as? FrameLayout)?.removeView(it) }
         protection = null
         protectionBack.isEnabled = false
@@ -124,6 +127,27 @@ internal class ViewfinderControls(
         protection?.frame(bitmap, threshold)
     }
 
+    private fun openRecordCheck() {
+        if (formatDialog?.isShowing == true) return
+        hideExposure()
+        val content = label("", 15f).apply {
+            tag = "record_check_details"; setPadding(dp(18), dp(12), dp(18), dp(12))
+        }
+        val update = object : Runnable {
+            override fun run() {
+                content.text = camera.captureRangeDescription() + "\n\nLast saved video\n" + camera.lastSavedFormat()
+                content.postDelayed(this, 500)
+            }
+        }
+        val dialog = AlertDialog.Builder(camera).setTitle("HDR recording")
+            .setView(content).setNegativeButton("Done", null)
+            .setPositiveButton("Review last take") { _, _ -> camera.reviewLastFormat() }.create()
+        dialog.setOnDismissListener { content.removeCallbacks(update); formatDialog = null }
+        formatDialog = dialog
+        dialog.show()
+        update.run()
+    }
+
     private fun openHighlightProtect() {
         if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
         hideExposure()
@@ -131,6 +155,11 @@ internal class ViewfinderControls(
         val root = camera.studioRoot()
         val preview = camera.studioPreview()
         val panel = HighlightProtect(camera, preview, camera::mainEvDial, ::hideExposure)
+        if (camera.recordingFormat() != "Photo mode") {
+            panel.addView(button("Recorder · ${camera.recordingFormat()}") { openRecordCheck() }.apply {
+                tag = "highlight_recorder_format"; minHeight = dp(42); minimumHeight = dp(42)
+            }, LayoutParams(-1, -2))
+        }
         val rect = android.graphics.Rect()
         val record = root.findViewWithTag<View>("gi4_professional_record_tally")
         fun place() {
@@ -206,6 +235,8 @@ internal class ViewfinderControls(
             expand = { showExposure(true, (y + height / 2f) - previewPos[1] + origin[1]) },
             setIndex = dial.set,
             dismiss = { if (exposure === view) hideExposure() })
+        val recorder = camera.recordingFormat().takeUnless { it == "Photo mode" }
+        if (!expanded && recorder != null) view.recordingLabel = recorder
         exposure = view
         root.addView(view, FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT).apply {
             leftMargin = x; topMargin = y
@@ -223,6 +254,17 @@ internal class ViewfinderControls(
                     leftMargin = beside; topMargin = y
                 })
                 entry.translationZ = view.translationZ
+                if (recorder != null && height >= dp(96)) {
+                    val info = button(recorder) { openRecordCheck() }.apply {
+                        tag = "main_ev_record_format"; textSize = 12f; minHeight = 0; minimumHeight = 0
+                        contentDescription = "Recording format · $recorder. Show HDR recording details"
+                    }
+                    formatBadge = info
+                    root.addView(info, FrameLayout.LayoutParams(entryWidth, dp(48), Gravity.TOP or Gravity.LEFT).apply {
+                        leftMargin = beside; topMargin = y + dp(48)
+                    })
+                    info.translationZ = view.translationZ
+                }
             }
         }
     }
@@ -428,6 +470,11 @@ internal class ViewfinderControls(
                 list.addView(label("Pinned controls", 14f))
                 list.addView(pinnedTools())
             }
+            if (page == DevelopUgandaCameraPage.MAIN && "HDR recording".contains(q, true)) {
+                list.addView(button("HDR recording · ${camera.recordingFormat()}") {
+                    allDialog?.dismiss(); openRecordCheck()
+                }.apply { tag = "settings_hdr_recording" }, spaced(-1))
+            }
             if (page == DevelopUgandaCameraPage.MAIN && "Highlight Protect".contains(q, true)) {
                 list.addView(button("Highlight Protect") { allDialog?.dismiss(); openHighlightProtect() }.apply {
                     tag = "settings_highlight_protect"
@@ -547,6 +594,7 @@ internal class ViewfinderControls(
         super.onAttachedToWindow(); removeCallbacks(liveUpdate); post(liveUpdate)
     }
     override fun onDetachedFromWindow() {
+        formatDialog?.dismiss()
         hideExposure()
         leaveClean()
         camera.markStudioFocus(false)

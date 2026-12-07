@@ -50,6 +50,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "hdrRecordingReportsBoundStreamAndFinalFile" to { checkHdrRecording(this, app, context) },
             "editorTrackToolsCutGradeAndMixTheExport" to { checkEditorTracks(this, app, context) },
             "wrongTypedLivePreferenceMigratesAndLiveOpens" to ::wrongTypedLivePreferenceMigratesAndLiveOpens,
             "measuredStorageIsPositive" to ::measuredStorageIsPositive,
