@@ -92,11 +92,13 @@ internal class TabletopCameraLayout(
     private var statusVisibility = View.VISIBLE
     private var originalHeight = -1
     private var previewParams: FrameLayout.LayoutParams? = null
+    private var previewZ = 0f
     private var previewScale = preview.scaleType
     private var clip: Uri? = null
     private var generation = 0
     private var clipJob: Future<*>? = null
-    private var active = false
+    internal var active = false
+        private set
     private var resumed = false
     private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
     private val observation = DevelopUgandaResponsiveDeviceLayout.observe(activity, ::applyWindow)
@@ -108,6 +110,7 @@ internal class TabletopCameraLayout(
         }
         host.addOnLayoutChangeListener(resize)
         activity.lifecycle.addObserver(this)
+        preview.previewStreamState.observe(activity) { if (active) placePicture() }
     }
 
     internal fun applyWindow(next: DevelopUgandaResponsiveDeviceLayout.WindowState) {
@@ -138,6 +141,14 @@ internal class TabletopCameraLayout(
         }
     }
 
+    private fun placePicture() {
+        // Leave camera recovery messages visible while a stream is unavailable.
+        preview.translationZ = if (preview.previewStreamState.value == PreviewView.StreamState.STREAMING) {
+            val chrome = (0 until camera.childCount).map(camera::getChildAt).filter { it !== preview }
+            maxOf(previewZ, (chrome.maxOfOrNull { it.z } ?: 0f) - preview.elevation + dp(2))
+        } else previewZ
+    }
+
     private fun enter() {
         entering()
         active = true
@@ -146,6 +157,8 @@ internal class TabletopCameraLayout(
         preview.layoutParams = FrameLayout.LayoutParams(-1, -1)
         previewScale = preview.scaleType
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER
+        previewZ = preview.translationZ
+        placePicture()
         deckPlacement = Placement(deck)
         camera.removeView(deck)
         deckSlot.addView(deck, FrameLayout.LayoutParams(-1, -2))
@@ -172,6 +185,7 @@ internal class TabletopCameraLayout(
         deckPlacement?.restore(); deckPlacement = null
         gearPlacement?.restore(); gearPlacement = null
         status?.visibility = statusVisibility
+        preview.translationZ = previewZ
         preview.scaleType = previewScale
         previewParams?.let { preview.layoutParams = it }; previewParams = null
         val top = camera.layoutParams as FrameLayout.LayoutParams

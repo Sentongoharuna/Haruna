@@ -155,6 +155,7 @@ internal class ViewfinderControls(
     }
 
     fun toggleClean() {
+        if (camera.tabletop?.active == true) return
         hideExposure()
         if(cleanPanel!=null) { leaveClean(); return }
         closeEditor()

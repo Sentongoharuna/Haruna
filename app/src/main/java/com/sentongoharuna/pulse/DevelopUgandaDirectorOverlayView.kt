@@ -1626,19 +1626,12 @@ class DevelopUgandaDirectorOverlayView(
             detectionLegendBounds.setEmpty()
         }
 
-        val panelLeft =
-            18f
-
-        val panelTop =
-            (
-                h *
-                    0.56f
-                )
-                .coerceIn(
-                    190f,
-                    h -
-                        300f
-                )
+        // Short preview panes leave room for framing guides only.
+        val firstPanelY = 190f
+        val lastPanelY = h - 300f
+        if (lastPanelY < firstPanelY || w < 64f) return
+        val panelLeft = 18f
+        val panelTop = (h * 0.56f).coerceIn(firstPanelY, lastPanelY)
 
         val panelBottom =
             panelTop +
