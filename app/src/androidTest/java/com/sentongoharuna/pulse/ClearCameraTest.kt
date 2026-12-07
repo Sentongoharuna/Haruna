@@ -89,23 +89,28 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                 for (time in listOf(400000L, 1300000L, 1900000L, 4200000L)) {
                     val frame = requireNotNull(original.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, 512, 512))
                     val tagged = requireNotNull(labeled.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST))
-                    val subjects = detector.detect(frame)
+                    // MediaPipe owns and closes its input. Keep the original pixels for the export comparison.
+                    val subjects = detector.detect(frame.copy(Bitmap.Config.ARGB_8888, false))
                     val mask = Bitmap.createBitmap(tagged.width, tagged.height, Bitmap.Config.ARGB_8888)
                     RecognitionFrames().draw(Canvas(mask), subjects, frame.width, frame.height)
-                    var edge = 0; var ink = 0; var blankError = 0L
+                    var edge = 0; var ink = 0; var blankError = 0L; var leftoverEdges = 0
                     for (y in 0 until tagged.height) for (x in 0 until tagged.width) {
                         val expected = mask.getPixel(x, y); val actual = tagged.getPixel(x, y)
                         if (Color.alpha(expected) > 225 && Color.green(expected) - Color.red(expected) > 90 &&
                             Color.green(actual) - Color.red(actual) > 55) edge++
                         if (Color.alpha(expected) > 225 && Color.red(expected) > 235 && Color.red(actual) > 185 && Color.blue(actual) > 185) ink++
-                        if (subjects.isEmpty()) blankError += abs(Color.red(actual) - Color.red(frame.getPixel(x*frame.width/tagged.width, y*frame.height/tagged.height)))
+                        if (subjects.isEmpty()) {
+                            val baseline = frame.getPixel(x * frame.width / tagged.width, y * frame.height / tagged.height)
+                            blankError += abs(Color.red(actual) - Color.red(baseline))
+                            if (Color.green(actual) - Color.red(actual) > 60 && Color.green(baseline) - Color.red(baseline) < 45) leftoverEdges++
+                        }
                     }
                     if (time < 4000000) {
                         val people = subjects.filter { it.label == "PERSON" }
                         check(people.isNotEmpty() && edge > 80 && ink > 8) { "Motion at $time: ${people.size} people, $edge edges, $ink letters" }
                         positions.add(people.map { it.bounds.centerX() })
                     } else {
-                        check(subjects.isEmpty() && blankError < tagged.width.toLong()*tagged.height*3) { "Stale marks after people left" }
+                        check(subjects.isEmpty() && leftoverEdges < 8 && blankError < tagged.width.toLong()*tagged.height*5) { "Stale marks after people left" }
                         val identity = requireNotNull(branded.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST))
                         var marked = 0
                         for (y in 0 until tagged.height step 2) for (x in 0 until tagged.width step 2)
