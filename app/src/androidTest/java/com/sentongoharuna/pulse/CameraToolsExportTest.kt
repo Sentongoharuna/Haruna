@@ -31,7 +31,8 @@ internal fun checkNumberedTools(test: Instrumentation, app: Context) {
             if (ui { (find(tag)?.isShown == true) == visible }) return
             SystemClock.sleep(100)
         } while (SystemClock.uptimeMillis() < until)
-        error("Tools menu failed at $tag ($visible)")
+        error("Tools menu failed at $tag ($visible): timeout=${CameraOptionTimeout.duration(app,10000)} ms, " +
+            ui { find(tag)?.let { "focus=${it.hasWindowFocus()} / ${it.findFocus()?.javaClass?.simpleName}, visible=${it.isShown}" }.orEmpty() })
     }
     val prior = CameraOptionTimeout.seconds(app)
     CameraOptionTimeout.setSeconds(app, 5)

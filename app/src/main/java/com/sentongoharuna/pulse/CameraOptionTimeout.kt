@@ -26,8 +26,9 @@ internal class CameraOptionTimeout private constructor(
         fun duration(c:Context, defaultMs:Long):Long {
             val access=c.getSystemService(AccessibilityManager::class.java)
             val s=seconds(c)
-            if (s==0 || access?.isTouchExplorationEnabled==true ||
-                access?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)?.isNotEmpty()==true) return 0
+            val enabledServices = android.provider.Settings.Secure.getString(c.contentResolver,
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            if (s == 0 || access?.isTouchExplorationEnabled == true || !enabledServices.isNullOrBlank()) return 0
             val ms=if (s==10) defaultMs else s*1000L
             return if (Build.VERSION.SDK_INT>=29) (access?.getRecommendedTimeoutMillis(ms.toInt(),
                 AccessibilityManager.FLAG_CONTENT_CONTROLS or AccessibilityManager.FLAG_CONTENT_TEXT)?.toLong() ?: ms) else ms
@@ -86,7 +87,10 @@ internal class CameraOptionTimeout private constructor(
     private var input:Input?=null
     private val timeout=Runnable {
         if (ended || held || pressedKey!=null || duration(host.context,10000)==0L) return@Runnable
-        if (!host.hasWindowFocus() || host.rootView.findFocus() is EditText) { reset(); return@Runnable }
+        // Only the field being edited in this panel can keep it open. An offscreen
+        // search field may retain keyboard focus after a camera settings drawer closes.
+        val editor = host.findFocus() as? EditText
+        if (!host.hasWindowFocus() || editor?.isShown == true) { reset(); return@Runnable }
         if (DevelopUgandaBroadcastPresentation.motionLevel(host.context) == DevelopUgandaMotionLevel.OFF) {
             stop(); close(); return@Runnable
         }
