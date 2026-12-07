@@ -73,6 +73,9 @@ internal class ViewfinderControls(
             postDelayed(this, 200)
         }
     }
+    private var nightPanel: ScrollView? = null
+    private var reopenNightOnTap = false
+    val showingNight get() = nightPanel != null
     private var formatDialog: AlertDialog? = null
     private var protection: HighlightProtect? = null
     private var protectionLens: String? = null
@@ -139,6 +142,9 @@ internal class ViewfinderControls(
     }
 
     fun hideExposure() {
+        reopenNightOnTap = false
+        nightPanel?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        nightPanel = null
         exposureTimer?.stop(); exposureTimer=null
         zoomBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; zoomBadge=null
         removeCallbacks(apertureUpdate)
@@ -192,6 +198,73 @@ internal class ViewfinderControls(
         zoomDialog=dialog
         dialog.setOnDismissListener { value.removeCallbacks(update); zoomDialog=null }
         dialog.show(); CameraOptionTimeout.dialog(dialog); update.run()
+    }
+
+    fun onFocusTap(y: Float) {
+        if (showingNight || reopenNightOnTap) openNightVideo() else showExposure(false, y)
+    }
+
+    fun openNightVideo() {
+        if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
+        hideExposure()
+        if (selection != null) closeEditor()
+        val root = camera.studioRoot()
+        val content = LinearLayout(camera).apply {
+            orientation = VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = shape(theme.surfaceScrim(240), theme.outline)
+        }
+        val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(label("Night Video", 17f), LayoutParams(0, -2, 1f))
+        header.addView(button("Done", theme.outline, ::hideExposure))
+        content.addView(header)
+        val reading = label("", 15f).apply { tag = "night_video_reading" }
+        val action = button("") { camera.toggleNightVideoRate() }.apply { tag = "night_video_rate" }
+        content.addView(reading)
+        content.addView(action)
+        val panel = ScrollView(camera).apply { addView(content) }
+        val update = object : Runnable {
+            override fun run() {
+                val state = camera.nightVideoReading()
+                if (reading.text != state.details) reading.text = state.details
+                if (action.text != state.action.orEmpty()) action.text = state.action.orEmpty()
+                action.visibility = if (state.action != null) VISIBLE else GONE
+                panel.postDelayed(this, 400)
+            }
+        }
+        fun place() {
+            val area = exposureBounds()
+            if (area == null || area.width() < dp(48) || area.height() < dp(48)) { panel.visibility = INVISIBLE; return }
+            panel.visibility = VISIBLE
+            val width = minOf(dp(310), area.width())
+            content.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
+            val height = minOf(area.height(), content.measuredHeight)
+            val x = if (preferences.getBoolean("main_ev_left", false)) area.left else area.right - width
+            val y = area.bottom - height
+            val lp = panel.layoutParams as FrameLayout.LayoutParams
+            if (lp.width != width || lp.height != height || lp.leftMargin != x || lp.topMargin != y) {
+                lp.width = width; lp.height = height; lp.leftMargin = x; lp.topMargin = y
+                panel.layoutParams = lp
+            }
+        }
+        val layout = android.view.ViewTreeObserver.OnGlobalLayoutListener { place() }
+        panel.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { root.viewTreeObserver.addOnGlobalLayoutListener(layout) }
+            override fun onViewDetachedFromWindow(v: View) {
+                if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
+                panel.removeCallbacks(update)
+            }
+        })
+        nightPanel = panel
+        apertureBack.isEnabled = true
+        panel.translationZ = maxOf(camera.studioPreview().z, root.findViewWithTag<View>("gi4_professional_record_tally")?.z ?: 0f) + dp(12)
+        root.addView(panel, FrameLayout.LayoutParams(dp(310), -2, Gravity.TOP or Gravity.LEFT))
+        exposureTimer = CameraOptionTimeout.watch(panel, camera.window) {
+            hideExposure()
+            reopenNightOnTap = true
+        }
+        update.run()
+        place()
     }
 
     private fun openRecordCheck() {
@@ -641,6 +714,11 @@ internal class ViewfinderControls(
                 list.addView(button("Hide options · ${CameraOptionTimeout.caption(camera)}") {
                     allDialog?.dismiss(); CameraOptionTimeout.settings(camera)
                 }.apply { tag="camera_option_timing" },spaced(-1))
+            }
+            if (page == DevelopUgandaCameraPage.MAIN && "Night Video".contains(q, true)) {
+                list.addView(button("Night Video") { allDialog?.dismiss(); openNightVideo() }.apply {
+                    tag = "settings_night_video"
+                }, spaced(-1))
             }
             if (page==DevelopUgandaCameraPage.MAIN && "Zoom and burst".contains(q,true)) {
                 list.addView(button("Zoom · ${camera.zoomCaption()}") { allDialog?.dismiss(); openZoom() }.apply {

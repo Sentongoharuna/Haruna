@@ -2095,7 +2095,55 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var proSensorTouched = false
     private var proRequestNumber = 0L
     private var proRequestStatus = ""
+    private val nightRate = NightVideoRate()
     private var proFps: Int? = null
+
+    private fun nightScope(info: androidx.camera.core.CameraInfo?): NightVideoRate.Scope? {
+        if (!mainControlsEnabled() || captureModes[captureModeIndex] == "PHOTO" || info == null) return null
+        val id = runCatching { Camera2CameraInfo.from(info).cameraId }.getOrNull() ?: return null
+        return NightVideoRate.Scope(id, qualityModes[qualityIndex], profileVideoFps())
+    }
+
+    private fun supportsNight30(info: androidx.camera.core.CameraInfo?) =
+        info?.supportedFrameRateRanges?.any { it.lower == 30 && it.upper == 30 } == true
+
+    internal data class NightReading(val details: String, val action: String?)
+
+    internal fun nightVideoReading(): NightReading {
+        val frame = freshIrisFrame()?.takeIf { it.received >= proBindAt && cameraPreviewStreaming }
+        val info = camera?.cameraInfo
+        val scope = nightScope(info)
+        val lens = frame?.let {
+            val focal = it.focal?.let { mm -> String.format(Locale.US, "%.1f mm", mm) }
+            val source = it.physicalId?.let { id -> "Lens $id" } ?: "Camera ${it.cameraId}"
+            listOfNotNull(source, focal, zoomDetail().takeIf { desc -> desc.contains("telephoto") || desc.contains("digital crop") }
+                ?.substringBefore("  ·  Lens")).joinToString(" · ")
+        } ?: "Lens —"
+        val action = when {
+            nightRate.queued != null && !(nightRate.bound && recording != null) -> "Cancel 30 fps for next take"
+            nightRate.queued == null && scope != null && frame != null && !operatorLocked &&
+                NightVideoRate.offer(scope.target, supportsNight30(info), ambientLux, frame.iso,
+                    qualityModes[qualityIndex] == "LOW LIGHT" || sceneModes[sceneIndex] == "NIGHT") -> "Use 30 fps for next take"
+            else -> null
+        }
+        val rate = when {
+            scope == null -> if (captureModes[captureModeIndex] == "PHOTO") "Photo mode" else "Waiting for video"
+            nightRate.bound -> if (recording == null) "Next take · 30 fps target" else "This take · 30 fps target"
+            nightRate.queued != null -> "Next take · 30 fps queued"
+            scope.target > 0 -> "${scope.target} fps target"
+            else -> "Auto frame rate"
+        }
+        return NightReading("$lens\nShutter ${NightVideoRate.shutter(frame?.exposure)}   ·   ISO ${frame?.iso ?: "—"}\n$rate", action)
+    }
+
+    internal fun toggleNightVideoRate() {
+        val reading = nightVideoReading()
+        if (reading.action == null || operatorLocked) return
+        if (nightRate.queued != null) nightRate.clear()
+        else nightRate.queue(nightScope(camera?.cameraInfo) ?: return)
+        if (recording == null) bindCamera()
+    }
+
     private var proMbps: Int? = null
     private var proCopyCodec = "H.264"
     private var proCopy: Transformer? = null
@@ -2914,7 +2962,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 } else if (isTikTokCam()) {
                     tikTokSessionFps?.takeIf { it in fpsRanges }
                 } else if (requestedFps > 0) {
-                    fpsRanges.firstOrNull { mainControlsEnabled() && proFps != null && it.lower == requestedFps && it.upper == requestedFps }
+                    fpsRanges.firstOrNull { mainControlsEnabled() && (proFps != null || nightRate.bound) && it.lower == requestedFps && it.upper == requestedFps }
                         ?: fpsRanges
                         .filter { it.upper >= requestedFps }
                         .minByOrNull { it.upper - requestedFps }
@@ -6280,7 +6328,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }
 
                             v255ArmTapTracking(event.x, event.y)
-                            if (mainControlsEnabled() && !operatorLocked) viewfinderControls?.showExposure(false, event.y)
+                            if (mainControlsEnabled() && !operatorLocked) viewfinderControls?.onFocusTap(event.y)
 
                             tapToFocus(
                                 event.x,
@@ -12904,7 +12952,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // Never tear down an active CameraX recording because a UI preference,
         // telemetry refresh, or lens event arrives while the user is shooting.
         if (recording != null) return
-        if (viewfinderControls?.measuringHighlights != true && viewfinderControls?.showingAperture != true)
+        if (viewfinderControls?.measuringHighlights != true && viewfinderControls?.showingAperture != true && viewfinderControls?.showingNight != true)
             viewfinderControls?.hideExposure()
         edgeEvRevision++
         proBindAt=SystemClock.elapsedRealtime()
@@ -13053,6 +13101,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val photoMode =
             captureModes[captureModeIndex] == "PHOTO"
 
+        if (nightRate.queued != null) {
+            nightRate.bind(nightScope(selectedCameraInfo), supportsNight30(selectedCameraInfo))
+        }
         videoCapture = null
         imageCapture = null
 
@@ -13096,7 +13147,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     VideoCapture.Builder(recorder)
 
                 if (mainControlsEnabled() && selectedCameraInfo != null) {
-                    proFps?.let { target -> selectedCameraInfo.supportedFrameRateRanges.firstOrNull {
+                    (if (nightRate.bound) 30 else proFps)?.let { target -> selectedCameraInfo.supportedFrameRateRanges.firstOrNull {
                         it.lower == target && it.upper == target
                     }?.let { videoBuilder.setTargetFrameRate(it) } }
                 }
@@ -13129,6 +13180,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     coreDeliveredBitrateBps
                 )
             } catch (_: Exception) {
+                if (nightRate.bound) { nightRate.clear(); toast("30 fps unavailable for this format") }
                 tikTokSessionFps = null
                 VideoCapture.withOutput(Recorder.Builder().build()).also {
                     coreDeliveredProfileLabel = "DEVICE AUTO"
@@ -13199,6 +13251,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     p.bindToLifecycle(this, selector, preview, videoCapture!!)
                 } catch (unsupported: IllegalArgumentException) {
                     // Retry this lens with device-managed bitrate, FPS, SDR and stabilization.
+                    if (nightRate.bound) { nightRate.clear(); toast("30 fps unavailable for this format") }
                     tikTokSessionFps = null
                     var bound: androidx.camera.core.Camera? = null
                     for (profile in (preferredQualities + sdrProfiles).distinct().filter { it in sdrProfiles } + Quality.HIGHEST) {
@@ -16650,6 +16703,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                     null
                                 }
 
+                            val refreshNightRate = nightRate.finish(!hadError && crashSafeRestartPending)
+                            if (refreshNightRate && !releaseCameraNow) bindCamera()
                             if (hadError) {
                                 crashSafeTake?.finish(interrupted = true)
                                 crashSafeTake = null
@@ -20027,7 +20082,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return v257ApplyBitrate(base)
     }
 
-    private fun requestedVideoFps(): Int {
+    private fun requestedVideoFps(): Int = if (nightRate.bound) 30 else profileVideoFps()
+
+    private fun profileVideoFps(): Int {
         if (mainControlsEnabled()) proFps?.let { return it }
         if (isTikTokCam()) return tikTokPrefs.getInt("target", 30)
         additiveModeProfile()?.let { profile ->
@@ -22077,6 +22134,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             saveReportCameraPreferences()
             refreshHud()
             bindCamera()
+            if (mainControlsEnabled() && qualityModes[picked] == "LOW LIGHT") viewfinderControls?.openNightVideo()
         }
     }
 
