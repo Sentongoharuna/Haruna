@@ -50,7 +50,7 @@ internal class MainAperturePicker(
     init {
         tag = "main_aperture_picker"; orientation = VERTICAL; isClickable = true
         setPadding(dp(5), 0, dp(5), 0)
-        background = DevelopUgandaBroadcastPresentation.workflowPanel()
+        background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(184))
         val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         reading.tag = "main_aperture_reading"; reading.setTextColor(theme.content); theme.applyTypeScale(reading, 13f); reading.typeface = android.graphics.Typeface.MONOSPACE
         reading.setPadding(dp(5), 0, 0, 0)

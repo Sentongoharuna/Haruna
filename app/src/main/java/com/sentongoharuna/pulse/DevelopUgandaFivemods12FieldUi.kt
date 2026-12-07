@@ -140,7 +140,7 @@ object DevelopUgandaFivemods12CameraShell {
         private val batteryView: DevelopUgandaLiveMetricTextView,
         private val audioView: DevelopUgandaLiveMetricTextView,
         private val deviceView: TextView,
-        private val exposureView: TextView?,
+        private val exposureView: ExposureFeedbackRow?,
     ) {
         private val main = Handler(Looper.getMainLooper())
         private var started = false
@@ -201,7 +201,7 @@ object DevelopUgandaFivemods12CameraShell {
             exposureView?.let { row ->
                 val reading = (activity as? DevelopUgandaCameraActivity)?.cameraExposureStatus()
                 row.visibility = if (reading == null) View.GONE else View.VISIBLE
-                if (reading != null && row.text.toString() != reading.toString()) row.text = reading
+                if (reading != null) row.bind(reading)
             }
             val animate = DevelopUgandaBroadcastPresentation.motionLevel(activity) != DevelopUgandaMotionLevel.OFF
             statusText(modeView, "MODE", identity.code, identity.accent)
@@ -344,7 +344,7 @@ object DevelopUgandaFivemods12CameraShell {
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(184), identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
+            background = rounded(Color.TRANSPARENT, identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
             elevation = 0f
             tag = "f12_status_strip"
         }
@@ -402,20 +402,19 @@ object DevelopUgandaFivemods12CameraShell {
         }
         val buttonWidth = dp(if (largeSystemText) 92 else 80)
         val settings = android.widget.Button(activity).apply {
-            text = "Settings"
+            text = "Settings ▾"
             isAllCaps = false
             isSingleLine = true
             tag = "camera_mode_settings"
             contentDescription = "Open ${identity.name} settings"
             setTextColor(DevelopUgandaFivemods8Theme.content)
             backgroundTintList = null
-            background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceRaised, identity.accent)
+            DevelopUgandaBroadcastPresentation.workflowAction(this, primary = true, accent = identity.accent)
             setPadding(dp(6), 0, dp(6), 0)
             setAutoSizeTextTypeUniformWithConfiguration(10, 17, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-            setOnClickListener { openCameraSettings() }
+            setOnClickListener { CameraButtonSetup.feedback(this); openCameraSettings() }
         }
-        header.minimumHeight = dp(48)
-        header.setPadding(0, 0, buttonWidth + dp(4), 0)
+        header.minimumHeight = dp(26)
         panel.addView(header)
         val content = activity.findViewById<FrameLayout>(android.R.id.content)
         content.findViewWithTag<android.view.View>("camera_mode_settings")?.let { old ->
@@ -430,19 +429,30 @@ object DevelopUgandaFivemods12CameraShell {
             return compat.getInsetsIgnoringVisibility(androidx.core.view.WindowInsetsCompat.Type.statusBars() or
                 androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top
         }
-        settings.setOnApplyWindowInsetsListener { v, insets ->
-            val params = v.layoutParams as FrameLayout.LayoutParams
-            val top = dp(6) + reservedTop(v, insets)
-            val end = dp(8) + if (v.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
-                insets.systemWindowInsetLeft else insets.systemWindowInsetRight
-            if (params.topMargin != top || params.marginEnd != end) {
-                params.topMargin = top
-                params.marginEnd = end
-                v.layoutParams = params
+        val slot = View(activity).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        val lane = CameraStatusLane(activity, panel, slot, buttonWidth)
+        val position = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            if (slot.isLaidOut) {
+                val anchor = IntArray(2).also(slot::getLocationInWindow)
+                val parent = IntArray(2).also(content::getLocationInWindow)
+                val lp = settings.layoutParams as FrameLayout.LayoutParams
+                val left = anchor[0] - parent[0]
+                val top = anchor[1] - parent[1]
+                if (lp.gravity != (Gravity.TOP or Gravity.LEFT) || lp.leftMargin != left || lp.topMargin != top) {
+                    lp.gravity = Gravity.TOP or Gravity.LEFT
+                    lp.marginEnd = 0
+                    lp.leftMargin = left
+                    lp.topMargin = top
+                    settings.layoutParams = lp
+                }
             }
-            insets
         }
-        settings.requestApplyInsets()
+        lane.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { v.viewTreeObserver.addOnGlobalLayoutListener(position) }
+            override fun onViewDetachedFromWindow(v: View) {
+                if (v.viewTreeObserver.isAlive) v.viewTreeObserver.removeOnGlobalLayoutListener(position)
+            }
+        })
 
         fun metric(): DevelopUgandaLiveMetricTextView = DevelopUgandaLiveMetricTextView(activity).apply {
             DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
@@ -500,7 +510,7 @@ object DevelopUgandaFivemods12CameraShell {
             }
         }
         panel.addView(device, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
-        val exposure = if (page == DevelopUgandaCameraPage.MAIN) TextView(activity).apply {
+        val exposure = if (page == DevelopUgandaCameraPage.MAIN) ExposureFeedbackRow(activity).apply {
             tag = "main_exposure_status"
             visibility = View.GONE
             typeface = Typeface.MONOSPACE
@@ -509,15 +519,16 @@ object DevelopUgandaFivemods12CameraShell {
             setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             panel.addView(this, LinearLayout.LayoutParams(-1, dp(20)))
         } else null
+        listOfNotNull(badge, state, mode, format, codec, timecode, storage, battery, audio, device, exposure).forEach(CameraPreviewStyle::readable)
         root.addView(
-            panel,
+            lane,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP).apply {
                 leftMargin = dp(6)
                 rightMargin = dp(6)
                 topMargin = DevelopUgandaFivemods8Theme.spacingUnitPx * 3
             },
         )
-        panel.setOnApplyWindowInsetsListener { view, insets ->
+        lane.setOnApplyWindowInsetsListener { view, insets ->
             (view.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
                 params.topMargin = maxOf(dp(6), reservedTop(view, insets) + dp(4))
                 view.layoutParams = params

@@ -249,6 +249,7 @@ object DevelopUgandaBroadcastPresentation {
         view.setTextColor(ColorStateList(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(ColorUtils.setAlphaComponent(theme.contentDim, 145), theme.content)))
+        if (CameraPreviewStyle.cameraContext(view.context)) CameraPreviewStyle.action(view, accent, primary)
         view.minHeight = theme.touchMinimumPx
         view.minimumHeight = theme.touchMinimumPx
         view.isFocusable = true

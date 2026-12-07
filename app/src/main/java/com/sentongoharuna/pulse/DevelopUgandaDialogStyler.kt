@@ -35,7 +35,12 @@ object DevelopUgandaDialogStyler {
             DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
             title.setTextColor(DevelopUgandaFivemods8Theme.content)
         }
-        if (page!=null && dialog.listView!=null) CameraOptionTimeout.dialog(dialog)
+        val cameraMenu = CameraPreviewStyle.cameraContext(dialog.context)
+        if (cameraMenu) {
+            CameraPreviewStyle.choices(dialog.listView, accent)
+            for (id in listOf(-1,-2,-3)) dialog.getButton(id)?.let { CameraPreviewStyle.action(it, accent, id == -1) }
+        }
+        if (cameraMenu || (page!=null && dialog.listView!=null)) CameraOptionTimeout.dialog(dialog)
         styleWindow(dialog.window)
         DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
@@ -69,7 +74,12 @@ object DevelopUgandaDialogStyler {
             DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
             title.setTextColor(DevelopUgandaFivemods8Theme.content)
         }
-        if (page!=null && dialog.listView!=null) CameraOptionTimeout.dialog(dialog)
+        val cameraMenu = CameraPreviewStyle.cameraContext(dialog.context)
+        if (cameraMenu) {
+            CameraPreviewStyle.choices(dialog.listView, accent)
+            for (id in listOf(-1,-2,-3)) dialog.getButton(id)?.let { CameraPreviewStyle.action(it, accent, id == -1) }
+        }
+        if (cameraMenu || (page!=null && dialog.listView!=null)) CameraOptionTimeout.dialog(dialog)
         styleWindow(dialog.window)
         DevelopUgandaResponsiveDeviceLayout.applyDialogGeometry(dialog)
         return dialog
@@ -81,7 +91,7 @@ object DevelopUgandaDialogStyler {
         window.decorView.translationZ = 0f
         window.setBackgroundDrawable(GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            setColor(DevelopUgandaFivemods8Theme.surfaceRaised)
+            setColor(if (CameraPreviewStyle.cameraContext(window.context)) DevelopUgandaFivemods8Theme.surfaceScrim(191) else DevelopUgandaFivemods8Theme.surfaceRaised)
             cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
             setStroke(maxOf(1, DevelopUgandaFivemods8Theme.spacingUnitPx / 8), DevelopUgandaFivemods8Theme.outline)
         })

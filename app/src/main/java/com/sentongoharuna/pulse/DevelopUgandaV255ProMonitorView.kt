@@ -150,8 +150,12 @@ class DevelopUgandaV255ProMonitorView(
     fun needsFrames(): Boolean =
         extraScope != "Off" || waveformEnabled || falseColorEnabled || rgbParadeEnabled || highlightShadowAssistEnabled
 
-    fun submitFrame(source: Bitmap) {
-        if (!needsFrames() || source.width <= 0 || source.height <= 0 || !busy.compareAndSet(false, true)) {
+    @Volatile internal var exposureSample: ExposureSample? = null
+        private set
+
+    fun submitFrame(source: Bitmap, exposureLens: String? = null) {
+        val sampledAt = android.os.SystemClock.elapsedRealtime()
+        if ((!needsFrames() && exposureLens == null) || source.width <= 0 || source.height <= 0 || !busy.compareAndSet(false, true)) {
             return
         }
 
@@ -164,17 +168,17 @@ class DevelopUgandaV255ProMonitorView(
                     (source.height.toFloat() * targetWidth.toFloat() / source.width.toFloat()).roundToInt()
                 )
                 scaled = Bitmap.createScaledBitmap(source, targetWidth, targetHeight, false)
-                analyse(scaled)
+                analyse(scaled, exposureLens, sampledAt)
                 postInvalidateOnAnimation()
             } catch (_: Exception) {
             } finally {
-                try { scaled?.recycle() } catch (_: Exception) { }
+                try { if (scaled !== source) scaled?.recycle() } catch (_: Exception) { }
                 busy.set(false)
             }
         }
     }
 
-    private fun analyse(bitmap: Bitmap) {
+    private fun analyse(bitmap: Bitmap, exposureLens: String?, sampledAt: Long) {
         val mode = extraScope
         val bins = IntArray(when(mode) { "Histogram" -> 64; "Vectorscope" -> 48*48; else -> 0 })
         val wave = IntArray(waveCols * waveRows)
@@ -236,7 +240,7 @@ class DevelopUgandaV255ProMonitorView(
                     add(b, pb)
                 }
 
-                if (highlightShadowAssistEnabled) {
+                if (highlightShadowAssistEnabled || exposureLens != null) {
                     samples += 1
                     when {
                         luma >= 238 -> highlight += 1
@@ -267,10 +271,11 @@ class DevelopUgandaV255ProMonitorView(
             paradeB = pb
             paradeMax = maxParade.coerceAtLeast(1)
         }
-        if (highlightShadowAssistEnabled && samples > 0) {
+        if (samples > 0) {
             highlightPct = highlight.toFloat() * 100f / samples.toFloat()
             shadowPct = shadow.toFloat() * 100f / samples.toFloat()
             midPct = mid.toFloat() * 100f / samples.toFloat()
+            if (exposureLens != null) exposureSample = ExposureSample.next(exposureLens, sampledAt, highlightPct, shadowPct, midPct, exposureSample)
         }
     }
 

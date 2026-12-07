@@ -46,7 +46,7 @@ internal class MainExposureScale(
         tag = if (expanded) "main_ev_scale" else "main_ev_value"
         isFocusable = true
         isClickable = true
-        background = DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised)
+        background = DevelopUgandaBroadcastPresentation.workflowPanel(android.graphics.Color.TRANSPARENT)
         describe()
     }
 

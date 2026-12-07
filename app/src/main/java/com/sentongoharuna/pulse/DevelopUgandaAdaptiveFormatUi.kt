@@ -130,7 +130,7 @@ object DevelopUgandaAdaptiveFormatUi {
                     state,
                 )
             }
-            view<ViewGroup>("f12_status_strip")?.let {
+            view<ViewGroup>("camera_status_lane")?.let {
                 DevelopUgandaResponsiveDeviceLayout.applyStatusGeometry(activity, root, it, state)
             }
 

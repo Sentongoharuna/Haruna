@@ -964,8 +964,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         if (v261MonitorVisible() && !cleanModeEnabled) View.VISIBLE else View.GONE
                 }
 
+                val stripExposure = mainControlsEnabled() && (v261HighlightShadowAssistOn || stripHighlightWarnings())
                 if (
-                    (viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (stripExposure || viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     (!cleanModeEnabled || proSensor.metersIso || viewfinderControls?.measuringHighlights == true) &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
@@ -992,9 +993,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                         if (
                             ::v255MonitorView.isInitialized &&
-                            v255MonitorNeedsFrames()
+                            (stripExposure || v255MonitorNeedsFrames())
                         ) {
-                            v255MonitorView.submitFrame(bitmap)
+                            v255MonitorView.submitFrame(bitmap, if (stripExposure) exposureLensKey() else null)
                         }
 
                         // V277: reuse the already-acquired PreviewView bitmap for a
@@ -1020,7 +1021,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     this,
                     when {
                         proSensor.metersIso || objectTrackingActive() || viewfinderControls?.measuringHighlights == true -> 340L
-                        headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
+                        stripExposure || headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
                         else -> 1100L
                     }
@@ -1338,8 +1339,109 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun currentCameraPage(): DevelopUgandaCameraPage =
         additiveModeProfile()?.page ?: DevelopUgandaCameraPage.MAIN
 
-    internal fun cameraExposureStatus(): CharSequence? =
-        if (::v255MonitorView.isInitialized) v255MonitorView.exposureStatus() else null
+    private fun stripHighlightWarnings() = DevelopUgandaV277LightingExposure.bool(this, "highlight_protection", true)
+    private fun exposureLensKey() = irisLensKey()?.let { "$proBindAt/$it" }
+    private var lockChange = 0L
+    private var lockPending = false
+
+    internal fun cameraExposureStatus(): ExposureReadout {
+        val frame = freshIrisFrame()?.takeIf { cameraPreviewStreaming && it.received >= proBindAt }
+        val lock = when {
+            frame == null -> "AE —"
+            lockPending -> "AE WAIT"
+            proSensor.metersIso && frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF ->
+                if (proSensor.aeLock == true && frame.iso == proSensor.iso) "ISO HELD" else "AUTO ISO"
+            frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF -> "MANUAL"
+            frame.aeLock == true || frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED -> "AE LOCKED"
+            frame.aeMode == null -> "AE —"
+            else -> "AE AUTO"
+        }
+        val sample = if (frame == null || cleanModeEnabled || !::v255MonitorView.isInitialized) null
+            else v255MonitorView.exposureSample?.takeIf { it.fresh(exposureLensKey(), SystemClock.elapsedRealtime()) }
+        return ExposureReadout(lock, sample, stripHighlightWarnings(), v261HighlightShadowAssistOn &&
+            (v261DirectorHudModeState != "MINIMAL" || sample?.warning == true || (sample?.shadow ?: 0f) >= 18f),
+            v261DirectorHudModeState == "FULL")
+    }
+
+    private fun changeMainExposureLock(want: Boolean? = null) {
+        val cam = camera
+        val chars = proCameraData()
+        val state = proSensor
+        val frame = freshIrisFrame()?.takeIf { cameraPreviewStreaming && it.received >= proBindAt }
+        if (cam == null || frame == null || chars == null) { toast("Waiting for a live exposure reading"); return }
+        if (operatorLocked || proPhotosPending || lockPending) return
+        val software = state.metersIso && frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF
+        if ((!software && frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF) || state.mode == "Manual") {
+            toast("Exposure is manual"); return
+        }
+        if ((!software && chars[CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE] != true) ||
+            frame.aeMode == null || (software && frame.iso == null)) {
+            toast("Exposure lock unavailable on this lens"); return
+        }
+        val held = if (software) state.aeLock == true else frame.aeLock == true ||
+            frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED
+        val hold = want ?: !held
+        if (software && !hold) {
+            state.aeLock = false
+            CameraButtonSetup.feedback(root)
+            return
+        }
+        val submitted = SystemClock.elapsedRealtime()
+        val binding = proBindAt
+        val lens = irisLensKey()
+        val token = ++lockChange
+        val prior = state.aeLock
+        val request = CaptureRequestOptions.Builder().apply {
+            if (software) setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, requireNotNull(frame.iso))
+            else setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, hold)
+        }.build()
+        val control = Camera2CameraControl.from(cam.cameraControl)
+        val future = runCatching { control.addCaptureRequestOptions(request) }.getOrElse {
+            toast("Camera declined exposure lock"); return
+        }
+        lockPending = true
+        if (software) state.aeLock = true
+        fun confirm() {
+            if (token != lockChange) return
+            if (camera !== cam || proSensor !== state || binding != proBindAt || lens != irisLensKey() || !cameraActivityResumed) {
+                if (software && proSensor === state) state.aeLock = prior
+                lockPending = false; return
+            }
+            val live = freshIrisFrame()
+            val applied = live != null && live.received > submitted && if (software) {
+                live.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF && live.iso == frame.iso
+            } else {
+                live.aeMode != null && live.aeMode != CaptureRequest.CONTROL_AE_MODE_OFF &&
+                    (live.aeLock == hold || (live.aeLock == null && live.aeState != null &&
+                        (live.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED) == hold))
+            }
+            when {
+                future.isDone && runCatching { future.get() }.isFailure -> {
+                    if (software) state.aeLock = prior
+                    lockPending = false
+                    toast("Camera declined exposure lock")
+                }
+                future.isDone && applied -> {
+                    lockPending = false
+                    state.aeLock = hold
+                    if (software) state.iso = requireNotNull(frame.iso)
+                    proSensorTouched = true
+                    CameraButtonSetup.feedback(root)
+                    toast(if (hold) "Exposure locked" else "Automatic exposure resumed")
+                }
+                SystemClock.elapsedRealtime() - submitted >= 2500 -> {
+                    lockPending = false
+                    if (software) state.aeLock = prior else runCatching {
+                        control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
+                            .setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, held).build())
+                    }
+                    toast("Exposure change unconfirmed")
+                }
+                else -> uiHandler.postDelayed({ confirm() }, 90L)
+            }
+        }
+        confirm()
+    }
 
     internal fun part10CameraPage(): DevelopUgandaCameraPage = currentCameraPage()
 
@@ -2574,6 +2676,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "Shutter" -> pressStudioRecord()
             "Tools 1–12" -> viewfinderControls?.openToolList()
             "Clear view" -> viewfinderControls?.toggleClean()
+            "Exposure lock" -> changeMainExposureLock()
         }
     }
     internal fun installCameraTools(rows: List<CameraToolRow>) { viewfinderControls?.installCameraTools(rows) }
@@ -2845,7 +2948,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val evs = indices.map { String.format(Locale.US,"%+.2f EV", it*(ev?.exposureCompensationStep?.toFloat() ?: 0f)) }
             dial("Exposure compensation", "Bias the automatic meter brighter or darker. Use with unlocked automatic exposure.", evs,
                 evs.getOrNull(indices.indexOf(s.ev ?: ev?.exposureCompensationIndex)) ?: "") { commitMainSensor { s.ev=indices[evs.indexOf(it)] } }
-            if ((c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true || s.metersIso) && s.mode != "Manual") toggle("Exposure lock","Hold the current automatic exposure.",s.aeLock==true) { commitMainSensor { if (isTikTokCam()) clearTikTokExposure(); s.aeLock=it } }
+            if ((c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true || s.metersIso) && s.mode != "Manual") toggle("Exposure lock","Hold the current automatic exposure.",s.aeLock==true) { if (mainControlsEnabled()) changeMainExposureLock(it) else commitMainSensor { if (isTikTokCam()) clearTikTokExposure(); s.aeLock=it } }
             else note("Exposure lock","Requires automatic exposure and an AE-lock capable lens.")
             val densities=c?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FILTER_DENSITIES)?.distinct()?.sorted().orEmpty()
             dial("Optical ND", "Physical neutral-density filter strength in stops. A fixed phone lens may require a clip-on filter.", if (densities.size > 1 && CaptureRequest.LENS_FILTER_DENSITY in keys) densities.map { "$it stops" } else emptyList(), "${s.nd ?: 0f} stops") { commitMainSensor { s.nd=it.substringBefore(' ').toFloat() } }
@@ -13024,6 +13127,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (viewfinderControls?.measuringHighlights != true && viewfinderControls?.showingAperture != true && viewfinderControls?.showingNight != true)
             viewfinderControls?.hideExposure()
         edgeEvRevision++
+        lockChange++
+        lockPending = false
         proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()

@@ -44,7 +44,7 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                 test.waitForIdleSync(); SystemClock.sleep(200)
                 val hud = "f12_status_strip"; val q = "v287_main_q_button"; val lut = "develop_uganda_v235_live_grade_panel"
                 ui {
-                    separated(hud, q); separated(hud, lut); separated(q, lut)
+                    separated(hud, "camera_mode_settings"); separated(hud, q); separated(hud, lut); separated(q, lut)
                     separated("numbered_tools_touch", lut); separated("numbered_tools_touch", hud)
                     check(find("numbered_tools_touch")!!.performClick())
                 }

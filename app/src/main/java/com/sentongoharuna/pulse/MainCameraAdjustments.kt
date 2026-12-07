@@ -41,7 +41,7 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = theme.accent)
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(184), edge = theme.accent)
         }
         val bar = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
         bar.addView(label(groups[group], 18f).apply { typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, -2, 1f))

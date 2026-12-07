@@ -45,9 +45,11 @@ internal class CameraOptionTimeout private constructor(
                 if(view.isAttachedToWindow) it.onViewAttachedToWindow(view)
             }
         }
+        private val timedDialogs = java.util.WeakHashMap<android.app.Dialog, java.lang.ref.WeakReference<CameraOptionTimeout>>()
         fun dialog(dialog:android.app.Dialog) {
+            timedDialogs[dialog]?.get()?.takeUnless { it.ended }?.let { return }
             val w=dialog.window ?: return
-            watch(w.decorView,w) { if(dialog.isShowing) dialog.dismiss() }
+            timedDialogs[dialog] = java.lang.ref.WeakReference(watch(w.decorView,w) { if(dialog.isShowing) dialog.dismiss() })
         }
         fun popup(p:PopupWindow) {
             val content=p.contentView

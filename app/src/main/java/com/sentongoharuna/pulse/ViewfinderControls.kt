@@ -40,6 +40,7 @@ internal class ViewfinderControls(
         .mapNotNull { name -> catalogue.firstOrNull { it.name == name } }.distinct().ifEmpty { catalogue.take(1) }
     private var cleanPanel: LinearLayout? = null
     private var cleanRecord: Button? = null
+    private var cleanExposure: ExposureFeedbackRow? = null
     private var oldZ = 0f
     private var oldGearVisibility: Int? = null
     private val cleanBack = object : OnBackPressedCallback(false) { override fun handleOnBackPressed() = leaveClean() }
@@ -102,7 +103,7 @@ internal class ViewfinderControls(
     init {
         tag = "viewfinder_controls"
         orientation = VERTICAL
-        background = DevelopUgandaBroadcastPresentation.workflowPanel()
+        background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(184))
         setPadding(dp(3), dp(2), dp(3), dp(2))
         addView(flyout, LayoutParams(-1, -2))
         visibility = GONE
@@ -139,6 +140,11 @@ internal class ViewfinderControls(
         }
         val recordLabel=if(camera.studioRecording()) "Stop recording" else "Record"
         cleanRecord?.let { if(it.text!=recordLabel) it.text=recordLabel }
+        cleanExposure?.let { row ->
+            val readout = camera.cameraExposureStatus()
+            row.visibility = if (camera.studioRecording() && (readout.warning || readout.lock in listOf("AE LOCKED", "ISO HELD","AE WAIT"))) VISIBLE else GONE
+            if (row.visibility == VISIBLE) row.bind(readout.copy(detail = false))
+        }
     }
 
     fun hideExposure() {
@@ -209,7 +215,26 @@ internal class ViewfinderControls(
     fun openToolList() { leaveClean(); numberedTools?.reveal(true) }
     fun closeCameraTools() { numberedTools?.close() }
 
+    private var settingsTimer: CameraOptionTimeout? = null
+    private var settingsTucked = false
+
+    private fun revealSettings() {
+        if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
+        val settings = camera.window.decorView.findViewWithTag<View>("camera_mode_settings") ?: return
+        if (settingsTucked && settings.visibility == INVISIBLE) settings.visibility = VISIBLE
+        if (!settings.isShown) return
+        settingsTucked = false
+        settingsTimer?.stop()
+        settingsTimer = CameraOptionTimeout.watch(settings, camera.window) {
+            if (settings.isShown && cleanPanel == null) {
+                settingsTucked = true
+                settings.visibility = INVISIBLE
+            }
+        }
+    }
+
     fun onFocusTap(y: Float) {
+        revealSettings()
         if (numberedTools?.expanded == true) return
         numberedTools?.reveal()
         if (showingNight || reopenNightOnTap) openNightVideo() else showExposure(false, y)
@@ -223,7 +248,7 @@ internal class ViewfinderControls(
         val content = LinearLayout(camera).apply {
             orientation = VERTICAL
             setPadding(dp(8), dp(4), dp(8), dp(4))
-            background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = accent)
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(184), edge = accent)
         }
         val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(label("Night Video", 17f), LayoutParams(0, -2, 1f))
@@ -538,9 +563,20 @@ internal class ViewfinderControls(
         preview.translationZ=front+dp(8)
         val panel=LinearLayout(camera).apply {
             tag="studio_clear_controls"
-            addView(button("Show controls") { leaveClean() }.apply { tag="studio_show_controls" })
+            orientation = VERTICAL
+            gravity = Gravity.CENTER
+            if (page == DevelopUgandaCameraPage.MAIN) {
+                cleanExposure = ExposureFeedbackRow(camera).apply {
+                    tag = "clear_exposure_status"; gravity = Gravity.CENTER; visibility = GONE
+                    CameraPreviewStyle.readable(this)
+                }
+                addView(cleanExposure, LayoutParams(-1,dp(22)))
+            }
+            val actions = LinearLayout(camera)
+            addView(actions)
+            actions.addView(button("Show controls") { leaveClean() }.apply { tag="studio_show_controls" })
             cleanRecord=button(if(camera.studioRecording()) "Stop recording" else "Record") { camera.pressStudioRecord(); refreshReadouts() }
-            addView(cleanRecord, LayoutParams(-2,-2).apply { marginStart=theme.spacingUnitPx/2 })
+            actions.addView(cleanRecord, LayoutParams(-2,-2).apply { marginStart=theme.spacingUnitPx/2 })
             translationZ=preview.z+dp(8)
         }
         root.addView(panel,FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -555,7 +591,7 @@ internal class ViewfinderControls(
         camera.studioPreview().translationZ=oldZ
         val gear=camera.findViewById<FrameLayout>(android.R.id.content).findViewWithTag<View>("camera_mode_settings")
         oldGearVisibility?.let { gear?.visibility=it }
-        cleanPanel=null; cleanRecord=null; cleanBack.isEnabled=false
+        cleanPanel=null; cleanRecord=null; cleanExposure=null; cleanBack.isEnabled=false
     }
 
     fun openAudio() = select(Setting(5,"Movie audio","Audio"))
@@ -696,7 +732,7 @@ internal class ViewfinderControls(
         val panel = LinearLayout(camera).apply {
             orientation = VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = accent)
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(184), edge = accent)
         }
         val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
         header.addView(label("All controls", 20f).apply { typeface = Typeface.DEFAULT_BOLD }, LayoutParams(0, -2, 1f))
@@ -881,8 +917,11 @@ internal class ViewfinderControls(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow(); removeCallbacks(liveUpdate); post(liveUpdate)
+        post { revealSettings() }
     }
     override fun onDetachedFromWindow() {
+        settingsTimer?.stop()
+        settingsTimer = null
         closeCameraTools()
         zoomDialog?.dismiss()
         formatDialog?.dismiss()

@@ -300,7 +300,7 @@ object DevelopUgandaV242QualityMatchPro {
                 tag = "v242_settings_drawer"
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(13), dp(12), dp(10))
-                background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(250), DevelopUgandaFivemods8Theme.accent, 18)
+                background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(184), DevelopUgandaFivemods8Theme.accent, 18)
                 visibility = View.GONE
                 elevation = 0f
             }
@@ -575,6 +575,7 @@ object DevelopUgandaV242QualityMatchPro {
                         "Record and stitch on your 360° camera first. Open its 2:1 video here, drag to frame, then record the view to save a silent 720p WebM."
                     ) { box, _ ->
                         box.addView(Button(activity).apply {
+                            DevelopUgandaBroadcastPresentation.workflowAction(this)
                             text = "Open 360° video"
                             setOnClickListener {
                                 SphericalReframeDialog().show(activity.supportFragmentManager, "du_spherical_reframe")
@@ -588,6 +589,7 @@ object DevelopUgandaV242QualityMatchPro {
                         "Slide a level camera sideways across a still scene. Select two overlapping views. In Capture settings choose travel direction, sampling and filtering. Enter measured travel and the lens field of view for approximate metric depth. Inspect the points, then save a PLY."
                     ) { box, _ ->
                         box.addView(Button(activity).apply {
+                            DevelopUgandaBroadcastPresentation.workflowAction(this)
                             text = "Build 3D scene from video"
                             setOnClickListener {
                                 SpatialSceneDialog().show(activity.supportFragmentManager, "du_spatial_scene")
@@ -2650,7 +2652,7 @@ object DevelopUgandaV242QualityMatchPro {
             return LinearLayout(activity).apply {
                 tag = "v260_settings_panel"
                 orientation = LinearLayout.VERTICAL
-                background = rounded(DevelopUgandaFivemods8Theme.raisedScrim(238), DevelopUgandaFivemods8Theme.outline, 15)
+                background = rounded(DevelopUgandaFivemods8Theme.transparent, DevelopUgandaFivemods8Theme.outline, 15)
                 setPadding(0, dp(2), 0, dp(2))
                 rows.forEachIndexed { index, row ->
                     addView(row)
@@ -2726,7 +2728,7 @@ object DevelopUgandaV242QualityMatchPro {
 
         private fun v275SyncToggleRow(row: LinearLayout, enabled: Boolean) {
             row.background = rounded(
-                if (enabled) DevelopUgandaFivemods8Theme.surfaceScrim(119) else DevelopUgandaFivemods8Theme.surfaceScrim(34),
+                DevelopUgandaFivemods8Theme.transparent,
                 if (enabled) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.outlineScrim(85),
                 12
             )
@@ -3213,7 +3215,10 @@ object DevelopUgandaV242QualityMatchPro {
             panel.postDelayed(tick, 400L)
         }
 
+        private var drawerTimer: CameraOptionTimeout? = null
         private fun setDrawer(open: Boolean) {
+            drawerTimer?.stop()
+            drawerTimer = null
             activity.closeCameraTools()
             val settings = activity.window.decorView.findViewWithTag<View>("camera_mode_settings")
             if (open) settings?.visibility = View.GONE
@@ -3254,6 +3259,7 @@ object DevelopUgandaV242QualityMatchPro {
                     .start()
 
                 drawer.bringToFront()
+                drawerTimer = CameraOptionTimeout.watch(drawer, activity.window) { setDrawer(false) }
             } else {
                 drawer.animate()
                     .alpha(0f)
@@ -3551,7 +3557,7 @@ object DevelopUgandaV242QualityMatchPro {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 background = rounded(
-                    DevelopUgandaFivemods8Theme.raisedScrim(238),
+                    DevelopUgandaFivemods8Theme.transparent,
                     DevelopUgandaFivemods8Theme.outline,
                     14
                 )
@@ -3698,7 +3704,7 @@ object DevelopUgandaV242QualityMatchPro {
                     shape =
                         GradientDrawable.RECTANGLE
                     setColor(
-                        DevelopUgandaFivemods8Theme.surfaceScrim(148)
+                        DevelopUgandaFivemods8Theme.transparent
                     )
                     cornerRadius =
                         dp(13).toFloat()

@@ -120,6 +120,7 @@ object DevelopUgandaLiveGradePanel {
                     DevelopUgandaFivemods8Theme.accent,
                     5
                 )
+                CameraPreviewStyle.action(this, DevelopUgandaFivemods8Theme.accent, true)
                 setOnClickListener {
                     timer?.stop()
                     expanded = !expanded
@@ -191,6 +192,7 @@ object DevelopUgandaLiveGradePanel {
                     DevelopUgandaFivemods8Theme.accent,
                     12
                 )
+                CameraPreviewStyle.action(this, DevelopUgandaFivemods8Theme.accent, true)
                 setOnClickListener {
                     timer?.stop(); timer=null
                     expanded = false

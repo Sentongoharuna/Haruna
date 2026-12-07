@@ -9,9 +9,9 @@ import androidx.appcompat.app.AlertDialog
 
 internal object CameraButtonSetup {
     enum class Option(val title: String, val choices: List<String>) {
-        UP("Volume up", listOf("System volume", "Shutter", "Tools 1–12", "Clear view")),
+        UP("Volume up", listOf("System volume", "Shutter", "Tools 1–12", "Clear view", "Exposure lock")),
         DOWN("Volume down", UP.choices),
-        DOUBLE("Double-tap preview", listOf("Lens / punch-in", "Focus only", "Tools 1–12", "Clear view")),
+        DOUBLE("Double-tap preview", listOf("Lens / punch-in", "Focus only", "Tools 1–12", "Clear view", "Exposure lock")),
         EDGE("Tool menu side", listOf("Left", "Right")),
         LOOK("Button contrast", listOf("Workflow", "Outdoor")),
         FEEDBACK("Button vibration", listOf("System feedback", "Off"))
@@ -39,7 +39,7 @@ internal object CameraButtonSetup {
             for (option in Option.entries) {
                 val setting = get(camera,option)
                 rows.addView(Button(camera).apply {
-                    text = android.text.SpannableString(option.title + "   ·   " + setting).apply {
+                    text = android.text.SpannableString(option.title + "   ·   " + setting + "  ▾").apply {
                         setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,option.title.length,
                             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     }

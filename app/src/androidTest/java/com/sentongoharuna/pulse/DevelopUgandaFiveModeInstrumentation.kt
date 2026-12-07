@@ -54,6 +54,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraToolsOneThroughTwelveOpenAndFade" to { checkNumberedTools(this, app) },
             "recognitionFramesAndNamesInSavedVideo" to { checkRecognitionExport(this, app) },
             "phoneAndUnfoldedControlsDoNotOverlap" to { checkCameraControlSpace(this, app) },
+            "highlightAlertHysteresisAndFreshness" to { checkHighlightFeedback(this, app) },
+            "exposureShortcutUsesLiveCamera" to { checkExposureShortcut(this, app) },
             "cameraButtonAssignmentsAndOutdoorStyle" to { checkButtonAssignments(this, app) },
             "participantNamePrivacyAndSavedVideo" to { checkParticipantExport(this, app) },
             "constructionRegionLabelsFollowExportCues" to { checkConstructionExport(this, app) },
@@ -733,7 +735,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         require((shortcut as TextView).currentTextColor == android.graphics.Color.WHITE)
         require(app.getColor(R.color.du_content_dim) == android.graphics.Color.WHITE)
         require(DevelopUgandaAppearance.corners(app) == DevelopUgandaAppearance.Corners.SOFT)
-        val shape = shortcut.background as android.graphics.drawable.GradientDrawable
+        val ripple = shortcut.background as android.graphics.drawable.RippleDrawable
+        val states = ripple.getDrawable(0) as android.graphics.drawable.StateListDrawable
+        val shape = states.current as android.graphics.drawable.GradientDrawable
+        require(android.graphics.Color.alpha(requireNotNull(shape.color).defaultColor) == 0)
         require(kotlin.math.abs(shape.cornerRadius - 18f * app.resources.displayMetrics.density) <= 1f)
         val bounds = android.graphics.Rect()
         require(shortcut.getGlobalVisibleRect(bounds))
