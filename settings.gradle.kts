@@ -4,6 +4,9 @@ pluginManagement {
         // GitHub Actions falls through to the standard repositories below.
         maven { url = uri("../tooling/local-maven") }
         google()
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         gradlePluginPortal()
         maven("https://jitpack.io")
@@ -14,6 +17,9 @@ dependencyResolutionManagement {
     repositories {
         maven { url = uri("../tooling/local-maven") }
         google()
+        if (System.getenv("GITHUB_ACTIONS") == "true") {
+            maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         maven("https://jitpack.io")
     }
