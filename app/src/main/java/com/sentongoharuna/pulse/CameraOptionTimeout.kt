@@ -87,6 +87,9 @@ internal class CameraOptionTimeout private constructor(
     private val timeout=Runnable {
         if (ended || held || pressedKey!=null || duration(host.context,10000)==0L) return@Runnable
         if (!host.hasWindowFocus() || host.rootView.findFocus() is EditText) { reset(); return@Runnable }
+        if (DevelopUgandaBroadcastPresentation.motionLevel(host.context) == DevelopUgandaMotionLevel.OFF) {
+            stop(); close(); return@Runnable
+        }
         host.animate().alpha(0f).setDuration(180).withEndAction {
             if (!ended) { stop(); close() }
         }.start()

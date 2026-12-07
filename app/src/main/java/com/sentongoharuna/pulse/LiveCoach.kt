@@ -55,8 +55,11 @@ internal object LiveCoach {
             tag=badgeTag;text="?";contentDescription="Live Coach ready · explain controls or start a guide"
             gravity=Gravity.CENTER;textSize=15f;setTextColor(theme.content);typeface=android.graphics.Typeface.DEFAULT_BOLD
             val pad=dp(a,8)
-            background=android.graphics.drawable.InsetDrawable(
-                DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised, theme.accent),pad,pad,pad,pad)
+            val cameraSurface = CameraPreviewStyle.cameraContext(a)
+            val badgeOutline = if (cameraSurface) CameraPreviewStyle.outline(theme.accent, theme.accent)
+                else DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised, theme.accent)
+            background=android.graphics.drawable.InsetDrawable(badgeOutline,pad,pad,pad,pad)
+            if (cameraSurface) CameraPreviewStyle.readable(this)
             if(Build.VERSION.SDK_INT>=26) tooltipText="Live Coach"
             setPadding(0,0,0,0);isFocusable=true
             setOnClickListener { open(a,root) }

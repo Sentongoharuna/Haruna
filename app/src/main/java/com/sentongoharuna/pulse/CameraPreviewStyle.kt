@@ -8,7 +8,6 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.*
 
 internal object CameraPreviewStyle {

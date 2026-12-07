@@ -839,12 +839,7 @@ object DevelopUgandaLiveGradePanel {
                 isAllCaps = false
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(DevelopUgandaFivemods8Theme.content)
-                background =
-                    rounded(
-                        DevelopUgandaFivemods8Theme.surfaceRaised,
-                        stroke,
-                        12
-                    )
+                CameraPreviewStyle.action(this, stroke, true)
                 setPadding(
                     dp(3),
                     0,

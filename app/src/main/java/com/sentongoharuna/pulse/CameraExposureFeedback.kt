@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.widget.TextView
 import java.util.Locale
 
 internal data class ExposureSample(val lens: String, val at: Long, val bright: Float, val shadow: Float,
