@@ -111,15 +111,14 @@ object DevelopUgandaLiveGradePanel {
                 tag = TAG
                 visibility = View.VISIBLE
                 text = "LUT • 0%\nRAW"
-                textSize = 7.4f
                 isAllCaps = false
-                typeface = Typeface.DEFAULT_BOLD
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 background = rounded(
                     DevelopUgandaFivemods8Theme.transparent,
                     DevelopUgandaFivemods8Theme.accent,
                     5
                 )
+                CameraControlInk.caption(this)
                 CameraPreviewStyle.action(this, DevelopUgandaFivemods8Theme.accent, true)
                 setOnClickListener {
                     timer?.stop()
@@ -136,8 +135,8 @@ object DevelopUgandaLiveGradePanel {
             root.addView(
                 chip,
                 FrameLayout.LayoutParams(
-                    dp(78),
-                    dp(42)
+                    dp(106),
+                    maxOf(dp(48), chip.lineHeight * 2 + dp(6))
                 ).apply {
                     gravity = Gravity.START or Gravity.TOP
                     topMargin = dp(116)
@@ -776,7 +775,7 @@ object DevelopUgandaLiveGradePanel {
                 "● V235 LIVE GRADE • $name\n${selection.strength}% • $custom • HOLD ORIGINAL TO COMPARE"
 
             chip.text =
-                "LUT • ${selection.strength}%\n${name.take(10)}"
+                "LUT • ${selection.strength}%\n$name"
 
             lookButton.text =
                 "LOOK ▾\n${name.take(16)}"

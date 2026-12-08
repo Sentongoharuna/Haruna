@@ -149,6 +149,7 @@ object DevelopUgandaV242QualityMatchPro {
         private fun buildSettingsTab() {
             settingsTab = proButton("Q • MAIN\nPRO").apply {
                 tag = "v287_main_q_button"
+                CameraControlInk.caption(this)
                 contentDescription = "Open Main Camera quick control"
                 setOnClickListener { setDrawer(true) }
             }
@@ -156,8 +157,8 @@ object DevelopUgandaV242QualityMatchPro {
             root.addView(
                 settingsTab,
                 FrameLayout.LayoutParams(
-                    dp(82),
-                    dp(48)
+                    maxOf(dp(82), settingsTab.paint.measureText("Q • MAIN").toInt() + dp(12)),
+                    maxOf(dp(48), settingsTab.lineHeight * 2 + dp(6))
                 ).apply {
                     gravity = Gravity.END or Gravity.TOP
                     topMargin = dp(8)

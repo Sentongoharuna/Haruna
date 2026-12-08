@@ -774,7 +774,8 @@ instrument_source = "\n".join(
     path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.kt")
 )
 need(instrument_source.count("setShadowLayer(") == 3 and
-     "view.setShadowLayer(density, 0f, 0f, Color.BLACK)" in read("CameraPreviewStyle.kt") and
+     "view.setShadowLayer(radius, 0f, 0f, color)" in read("CameraPreviewStyle.kt") and
+     "view.resources.displayMetrics.density * if (compact) .8f else 1f" in read("CameraPreviewStyle.kt") and
      instrument_source.count("setShadowLayer(0f") == 2,
      "only camera text over the live preview may use a contrast shadow")
 for forbidden in ("LinearGradient", "RadialGradient", "SweepGradient"):

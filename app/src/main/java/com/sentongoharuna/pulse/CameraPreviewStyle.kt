@@ -23,9 +23,13 @@ internal object CameraPreviewStyle {
     }
 
     fun readable(view: TextView) {
-        val density = view.resources.displayMetrics.density
-        view.setShadowLayer(density, 0f, 0f, Color.BLACK)
+        if (view.getTag(R.id.du_camera_plain_caption) != true) contrastShadow(view)
         CameraControlInk.text(view)
+    }
+
+    fun contrastShadow(view: TextView, color: Int = Color.BLACK, compact: Boolean = false) {
+        val radius = view.resources.displayMetrics.density * if (compact) .8f else 1f
+        view.setShadowLayer(radius, 0f, 0f, color)
     }
 
     fun outline(accent: Int, edge: Int): RippleDrawable {

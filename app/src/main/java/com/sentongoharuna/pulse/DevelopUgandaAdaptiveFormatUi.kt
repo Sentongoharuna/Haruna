@@ -254,10 +254,10 @@ object DevelopUgandaAdaptiveFormatUi {
                 GRADE_CHIP_TAG,
                 start = true,
                 landscape = landscape,
-                portraitWidth = 96,
+                portraitWidth = 106,
                 portraitHeight = 50,
-                landscapeWidth = 86,
-                landscapeHeight = 44
+                landscapeWidth = 100,
+                landscapeHeight = 48
             )
         }
 
@@ -274,6 +274,10 @@ object DevelopUgandaAdaptiveFormatUi {
             val lp = chip.layoutParams as? FrameLayout.LayoutParams ?: return
             lp.width = dp(if (landscape) landscapeWidth else portraitWidth)
             lp.height = dp(if (landscape) landscapeHeight else portraitHeight)
+            if (tag == GRADE_CHIP_TAG && chip is Button) {
+                lp.width = maxOf(lp.width, chip.paint.measureText("LUT • 100%").toInt() + dp(12))
+                lp.height = maxOf(lp.height, chip.lineHeight * 2 + dp(6))
+            }
             lp.gravity = Gravity.TOP or (if (start) Gravity.START else Gravity.END)
             lp.leftMargin = if (start) dp(if (landscape) 5 else 8) else 0
             lp.rightMargin = if (!start) dp(if (landscape) 5 else 8) else 0
@@ -287,7 +291,7 @@ object DevelopUgandaAdaptiveFormatUi {
                 }
             lp.bottomMargin = 0
             chip.layoutParams = lp
-            if (chip is Button) {
+            if (chip is Button && tag != GRADE_CHIP_TAG) {
                 chip.textSize = if (landscape) 7.1f else 8.1f
                 chip.setPadding(dp(4), 0, dp(4), 0)
             }

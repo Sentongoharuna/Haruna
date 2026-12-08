@@ -44,6 +44,16 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                 test.waitForIdleSync(); SystemClock.sleep(200)
                 val hud = "f12_status_strip"; val q = "v287_main_q_button"; val lut = "develop_uganda_v235_live_grade_panel"
                 ui {
+                    val labels = listOf(q, lut).map { find(it) as TextView }
+                    for (label in labels) {
+                        check(!label.typeface.isBold && label.textSize >= 12.9f * label.resources.displayMetrics.scaledDensity)
+                        check(label.lineHeight * 2 <= label.height && label.maxLines == 2)
+                    }
+                    for (tone in listOf(ControlOutline.LIGHT, ControlOutline.DARK)) {
+                        CameraControlInk.applyTo(host) { v, old -> if (v in labels) tone else old }
+                        val expected = if (tone == ControlOutline.LIGHT) Color.WHITE else Color.rgb(20, 22, 25)
+                        check(labels.all { it.currentTextColor == expected })
+                    }
                     separated(hud, "camera_mode_settings"); separated(hud, q); separated(hud, lut); separated(q, lut)
                     separated("numbered_tools_touch", lut); separated("numbered_tools_touch", hud)
                     check(find("numbered_tools_touch")!!.performClick())

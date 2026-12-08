@@ -53,7 +53,34 @@ internal object CameraControlInk {
     }
     fun edge(view: View) = targets[view] ?: ControlOutline.DARK
 
+    /** Small two-line viewfinder labels use a single native glyph pass. */
+    fun caption(view: TextView) {
+        register(view)
+        view.setTag(R.id.du_camera_plain_caption, true)
+        view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
+        view.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        view.paint.isFakeBoldText = false
+        view.letterSpacing = 0f
+        view.includeFontPadding = false
+        view.gravity = Gravity.CENTER
+        view.maxLines = 2
+        view.ellipsize = android.text.TextUtils.TruncateAt.END
+        val padding = (4 * view.resources.displayMetrics.density).toInt()
+        view.setPadding(padding, 0, padding, 0)
+        tintCaption(view, edge(view))
+    }
+
+    private fun tintCaption(view: TextView, edge: ControlOutline) {
+        val brightScene = edge == ControlOutline.DARK
+        view.setTextColor(if (brightScene) Color.rgb(20, 22, 25) else Color.WHITE)
+        CameraPreviewStyle.contrastShadow(view, if (brightScene) 0xC0FFFFFF.toInt() else 0xC0000000.toInt(), compact = true)
+    }
+
     fun text(view: TextView) {
+        if (view.getTag(R.id.du_camera_plain_caption) == true) {
+            tintCaption(view, edge(view))
+            return
+        }
         register(view)
         val background = view.background
         val layers = (if (background is InsetDrawable) background.drawable else background) as? LayerDrawable
@@ -73,6 +100,7 @@ internal object CameraControlInk {
             val edge = choose(view, entry.value)
             if (edge != entry.value) {
                 entry.setValue(edge)
+                if (view is TextView && view.getTag(R.id.du_camera_plain_caption) == true) tintCaption(view, edge)
                 view.invalidate()
             }
         }
@@ -83,6 +111,7 @@ internal object CameraControlInk {
         private val backup = android.text.TextPaint()
         private val filters = ControlOutline.entries.associateWith { PorterDuffColorFilter(it.ink, PorterDuff.Mode.SRC_IN) }
         override fun draw(canvas: Canvas) {
+            if (view.getTag(R.id.du_camera_plain_caption) == true) return
             val layout = view.layout ?: return
             if (!view.isEnabled || layout.lineCount == 0 || view.text.isNullOrEmpty()) return
             val left = view.compoundPaddingLeft
