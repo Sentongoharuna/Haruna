@@ -34,7 +34,7 @@ object DevelopUgandaDialogStyler {
             action.typeface = Typeface.DEFAULT_BOLD
         }
         val message = dialog.findViewById<TextView>(android.R.id.message)
-        val compact = message?.isShown == true && dialog.listView == null
+        val compact = !message?.text.isNullOrEmpty() && dialog.listView == null
         message?.let { WorkflowMenuStyle.description(it, compact) }
         val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
         dialog.findViewById<TextView>(titleId)?.let { title ->
@@ -71,7 +71,7 @@ object DevelopUgandaDialogStyler {
             action.typeface = Typeface.DEFAULT_BOLD
         }
         val message = dialog.findViewById<TextView>(android.R.id.message)
-        val compact = message?.isShown == true && dialog.listView == null
+        val compact = !message?.text.isNullOrEmpty() && dialog.listView == null
         message?.let { WorkflowMenuStyle.description(it, compact) }
         val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
         (dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle) ?: dialog.findViewById<TextView>(titleId))?.let { title ->
