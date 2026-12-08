@@ -222,7 +222,7 @@ object DevelopUgandaV269QuickTakeDialog {
         actions.addView(button(activity, "SAVE NOTE", cyan) { DevelopUgandaV269StoryDeskStore.saveLastNote(activity, note.text.toString()); Toast.makeText(activity,"NOTE SAVED",Toast.LENGTH_SHORT).show() }, LinearLayout.LayoutParams(0, dp(activity,40),1f).apply { rightMargin=dp(activity,3) })
         actions.addView(button(activity, "OPEN STORY DESK", gold) { DevelopUgandaV270Guidance.safeOpen(activity, DevelopUgandaV269SmartStoryDeskActivity::class.java) }, LinearLayout.LayoutParams(0, dp(activity,40),1f).apply { leftMargin=dp(activity,3) })
         box.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin=dp(activity,6) })
-        AlertDialog.Builder(activity).setView(box).setNegativeButton("DONE", null).show()
+        DevelopUgandaDialogStyler.PlatformPageBuilder(activity).setView(box).setNegativeButton("DONE", null).show()
     }
 
     private fun button(c: Context, text: String, accent: Int, action: () -> Unit) = Button(c).apply { this.text=text; textSize=8f; setTextColor(white); typeface=Typeface.DEFAULT_BOLD; isAllCaps=false; background=rounded(card,accent,12); setOnClickListener { view -> performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); DevelopUgandaV28012SafeActions.run(view.context, "SMART STORY BUTTON") { action() } } }
@@ -394,7 +394,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
     }
 
     private fun shareSummary(){ val text="${DevelopUgandaV269StoryDeskStore.storyTitle(this).ifBlank{"develop.uganda story"}}\n${DevelopUgandaV269StoryDeskStore.statusSummary(this)}\n${DevelopUgandaV269StoryDeskStore.storyLocation(this)}"; startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,text)},"Share story summary")) }
-    private fun confirmReset(){AlertDialog.Builder(this).setTitle("Reset story progress?").setMessage("Story title stays, but shot completion, clip counters, rating and notes reset.").setPositiveButton("RESET"){_,_->DevelopUgandaV269StoryDeskStore.resetStoryProgress(this);refresh()}.setNegativeButton("CANCEL",null).show()}
+    private fun confirmReset(){DevelopUgandaDialogStyler.PlatformPageBuilder(this).setTitle("Reset story progress?").setMessage("Story title stays, but shot completion, clip counters, rating and notes reset.").setPositiveButton("RESET"){_,_->DevelopUgandaV269StoryDeskStore.resetStoryProgress(this);refresh()}.setNegativeButton("CANCEL",null).show()}
     private fun section(title:String){host.addView(text(title,9f,gold,true).apply{tag="du_section_label";setPadding(dp(2),dp(14),0,dp(6))})}
     private fun panelBlock()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(11),dp(10),dp(11),dp(10));background=rounded(panel,line,18,1)}
     private fun text(value:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=value;textSize=size;setTextColor(color);if(bold)typeface=Typeface.DEFAULT_BOLD}

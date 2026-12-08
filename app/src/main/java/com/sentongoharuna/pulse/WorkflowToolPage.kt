@@ -14,6 +14,7 @@ internal object WorkflowToolPage {
               --ink: ${color(theme.content)}; --muted: ${color(theme.contentDim)};
               --line: ${color(theme.outline)}; --accent: ${color(DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).chromeAccentColor)};
               --gap: ${theme.spacingUnitPx / density}px; --radius: ${theme.radiusPx / density}px;
+              --target: ${theme.touchMinimumPx / density}px;
               --type: ${13 * DevelopUgandaAppearance.textSize(context).scale}px;
             }
         """.trimIndent()

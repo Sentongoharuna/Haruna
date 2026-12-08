@@ -218,6 +218,8 @@ object DevelopUgandaBroadcastPresentation {
                 intArrayOf(android.R.attr.state_selected),
                 rounded(ColorUtils.blendARGB(fill, accent, .24f), focusedBorder),
             )
+            addState(intArrayOf(android.R.attr.state_checked), rounded(fill, accent))
+            addState(intArrayOf(android.R.attr.state_activated), rounded(fill, accent))
             addState(intArrayOf(), rounded(fill, border))
         }
         view.background = RippleDrawable(
@@ -372,7 +374,8 @@ object DevelopUgandaBroadcastPresentation {
             view.typeface?.isBold == true && raw.length < 54 -> 13f
             else -> 11f
         }
-        DevelopUgandaFivemods8Theme.applyTypeScale(view, requested)
+        if (view.tag == "du_page_title") WorkflowMenuStyle.heading(view)
+        else DevelopUgandaFivemods8Theme.applyTypeScale(view, requested)
         view.includeFontPadding = false
         view.setLineSpacing(0f, 1f)
         if (view.tag == "du_section_label") {

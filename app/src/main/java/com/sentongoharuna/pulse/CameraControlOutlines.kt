@@ -1,5 +1,6 @@
 package com.sentongoharuna.pulse
 
+import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
@@ -12,9 +13,12 @@ import androidx.camera.view.PreviewView
 import java.util.WeakHashMap
 
 /** A contour changes drawing only. The original control still owns layout, input and accessibility. */
-internal enum class ControlOutline(val ink: Int, val widthDp: Float) {
+internal enum class ControlOutline(val ink: Int, private val baseWidthDp: Float) {
     DARK(0xFF101318.toInt(), 1.35f),
     LIGHT(0xB3F4F7FA.toInt(), .75f);
+
+    val widthDp: Float get() = widthAt(CameraControlInk.strength)
+    fun widthAt(strength: OutlineStrength) = baseWidthDp * strength.scale
 
     fun forLuma(luma: Int) = when {
         luma >= 150 -> DARK
@@ -25,7 +29,28 @@ internal enum class ControlOutline(val ink: Int, val widthDp: Float) {
 
 internal object CameraControlInk {
     private val targets = WeakHashMap<View, ControlOutline>()
-    fun register(view: View) { targets.putIfAbsent(view, ControlOutline.DARK) }
+    private var savedStrength: OutlineStrength? = null
+    val strength get() = savedStrength ?: OutlineStrength.STANDARD
+
+    fun register(view: View) {
+        if (savedStrength == null) reloadStrength(view.context)
+        targets.putIfAbsent(view, ControlOutline.DARK)
+    }
+
+    fun reloadStrength(context: Context) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            val app = context.applicationContext
+            Handler(Looper.getMainLooper()).post { reloadStrength(app) }
+            return
+        }
+        val next = OutlineStrength.fromLabel(CameraButtonSetup.get(context, CameraButtonSetup.Option.OUTLINE))
+        if (savedStrength == next) return
+        savedStrength = next
+        for (view in targets.keys.toList()) {
+            view.background?.invalidateSelf()
+            view.invalidate()
+        }
+    }
     fun edge(view: View) = targets[view] ?: ControlOutline.DARK
 
     fun text(view: TextView) {

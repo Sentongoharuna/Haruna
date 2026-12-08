@@ -279,7 +279,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private var narrationEngine: android.speech.tts.TextToSpeech?=null
     private fun narration() {
         val input=android.widget.EditText(this).apply { hint="Narration text";maxLines=6 }
-        AlertDialog.Builder(this).setTitle("Generate narration for the soundtrack").setView(input)
+        DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Generate narration for the soundtrack").setView(input)
             .setNegativeButton("Cancel",null).setPositiveButton("Generate"){_,_->
                 val words=input.text.toString().trim()
                 if(words.isEmpty() || words.length>android.speech.tts.TextToSpeech.getMaxSpeechInputLength()) return@setPositiveButton toast("Enter a shorter narration")
@@ -551,7 +551,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val stripScroll = android.widget.HorizontalScrollView(this)
         clipStrip = LinearLayout(this)
         musicLane = action("Music", DevelopUgandaFivemods8Theme.accent) {
-            AlertDialog.Builder(this).setTitle("Soundtrack").setItems(arrayOf("Replace soundtrack", "Remove soundtrack")) { _, item ->
+            DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Soundtrack").setItems(arrayOf("Replace soundtrack", "Remove soundtrack")) { _, item ->
                 if (item == 0) musicPicker.launch(arrayOf("audio/*"))
                 else { checkpoint(); music = null; refreshAssemblyView() }
             }.show()
@@ -934,7 +934,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             toolButtons.addView(row, LinearLayout.LayoutParams(dp(116) * items.size, dp(48)))
         }
         fun menu(title: String, labels: Array<String>, run: (String) -> Unit) {
-            AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
+            DevelopUgandaDialogStyler.PageBuilder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
         }
         toolRow("Find and Follow" to { editTimeline("Find and Follow") })
         toolRow("Clip tools" to { menu("Edit selected clip", arrayOf("Split at playhead", "Apply trim", "Remove marked middle", "Detect scene cuts", "Duplicate", "Mute / unmute"), ::editTimeline) },
@@ -1523,7 +1523,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     }
     private fun reviewSubtitles(i:Int, clip:AssemblySelection, initial:String) {
         val input = android.widget.EditText(this).apply { setText(initial);hint="1\n00:00:00,000 --> 00:00:02,000\nCaption text";minLines=4;maxLines=12 }
-        val dialog=AlertDialog.Builder(this).setTitle("Review subtitle words and timing").setView(input)
+        val dialog=DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Review subtitle words and timing").setView(input)
             .setNegativeButton("Cancel",null).setPositiveButton("Save",null).create()
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val raw=input.text.toString().trim()
@@ -1555,7 +1555,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             previewAssemblyClip(atMs)
         }
         when (operation) {
-            "Soften skin tones" -> AlertDialog.Builder(this).setTitle("Soften skin tones").setMessage("Smooth areas in the skin-tone colour range throughout the shot. Review similarly coloured objects after rendering.")
+            "Soften skin tones" -> DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Soften skin tones").setMessage("Smooth areas in the skin-tone colour range throughout the shot. Review similarly coloured objects after rendering.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Apply"){_,_->exportTimeline(i..i,operation)}.show()
             "Mark event on camera A","Switch to camera B at matching event" -> {
                 if(sourceUri!=clip.uri || clip.style.photo || !firstFrameRendered) return toast("Preview the camera clip first")
@@ -1570,7 +1570,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         return toast("Place camera B immediately after the marked camera A")
                     val length=minOf(first.trimEndMs-point,clip.trimEndMs-mark)
                     val second=first.copy(trimStartMs=point,trimEndMs=point+length,style=first.style.copy(cutaway=clip.uri.toString(),cutawayOrigin=point-mark))
-                    AlertDialog.Builder(this).setTitle("Switch angles at this event?").setMessage("Keep camera A’s sound. Use A before the marker and B for the overlapping footage after it. Export the timeline to review the matched cut.")
+                    DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Switch angles at this event?").setMessage("Keep camera A’s sound. Use A before the marker and B for the overlapping footage after it. Export the timeline to review the matched cut.")
                         .setNegativeButton("Cancel",null).setPositiveButton("Switch angles"){_,_->
                             checkpoint();assemblyClips[i-1]=first.copy(trimEndMs=point);assemblyClips[i]=second
                             cameraAMark=null;refreshAssemblyView();previewAssemblyClip()
@@ -1585,7 +1585,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 else exportTimeline(i..i,operation)
             "Caption style" -> {
                 val names=arrayOf("Standard","Editorial","Timecode","Fade in")
-                AlertDialog.Builder(this).setTitle("Caption style").setItems(names){_,n->change(clip.style.copy(captionPreset=names[n]))}.show()
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Caption style").setItems(names){_,n->change(clip.style.copy(captionPreset=names[n]))}.show()
             }
             "Find filler words and gaps" -> {
                 val cues=DevelopUgandaCaptionReview.parseSrt(clip.style.subtitles).filter { it.endMs>clip.trimStartMs && it.startMs<clip.trimEndMs }
@@ -1596,7 +1596,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 cues.zipWithNext().filter{it.second.startMs-it.first.endMs>=500}.forEach{matches+=it.first.endMs to "Caption gap · ${it.second.startMs-it.first.endMs} ms"}
                 if(matches.isEmpty()) return toast("No matching fillers or caption gaps of 0.5 seconds or longer")
                 val sorted=matches.sortedBy{it.first}
-                AlertDialog.Builder(this).setTitle("Tap a match to review the footage").setItems(sorted.map{it.second}.toTypedArray()){_,n->previewAssemblyClip(sorted[n].first)}.show()
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Tap a match to review the footage").setItems(sorted.map{it.second}.toTypedArray()){_,n->previewAssemblyClip(sorted[n].first)}.show()
             }
             "Import SRT" -> { captionTarget=i to clip;captionPicker.launch(arrayOf("*/*")) }
             "Edit timed captions" -> reviewSubtitles(i,clip,clip.style.subtitles)
@@ -1606,7 +1606,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     if(!isDestroyed && !isFinishing && assemblyClips.getOrNull(i)==clip) {
                         statusView.text=result.detail
                         if(!result.srtDraft.isNullOrBlank()) reviewSubtitles(i,clip,result.srtDraft)
-                        else AlertDialog.Builder(this).setTitle("Transcription").setMessage(result.transcript.ifBlank { result.detail }).setPositiveButton("Done",null).show()
+                        else DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Transcription").setMessage(result.transcript.ifBlank { result.detail }).setPositiveButton("Done",null).show()
                     }
                 } }
             }
@@ -1618,9 +1618,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     assemblyClips.addAll(i,parts.map { clip.copy(trimStartMs=maxOf(it.startMs,clip.trimStartMs),trimEndMs=minOf(it.endMs,clip.trimEndMs)) })
                     refreshAssemblyView();previewAssemblyClip()
                 }
-                if(operation=="Keep a spoken passage") AlertDialog.Builder(this).setTitle("Keep a spoken passage")
+                if(operation=="Keep a spoken passage") DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Keep a spoken passage")
                     .setItems(cues.map{it.text}.toTypedArray()){_,n->keep(listOf(cues[n]))}.show()
-                else AlertDialog.Builder(this).setTitle("Keep ${cues.size} captioned passages?").setMessage("Gaps between reviewed captions will be cut from the selected clip.")
+                else DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Keep ${cues.size} captioned passages?").setMessage("Gaps between reviewed captions will be cut from the selected clip.")
                     .setNegativeButton("Cancel",null).setPositiveButton("Assemble"){_,_->keep(cues)}.show()
             }
             "Add photo or video overlay" -> {
@@ -1634,7 +1634,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 if(clip.style.photo)return toast("Choose a video clip")
                 val existing=File(clip.style.followFile).isFile
                 val names=if(existing)arrayOf("Outline","Brighten subject","Soften background","Pick a new subject","Remove mask") else arrayOf("Tap or describe a subject")
-                AlertDialog.Builder(this).setTitle(operation).setItems(names){_,n->
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle(operation).setItems(names){_,n->
                     when {
                         !existing || n==3 -> selectTrackingPoint(clip,i,find=true)
                         n==4 -> change(clip.style.copy(followFile=""))
@@ -1650,7 +1650,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     "Relight"->arrayOf("Lift shadows","Soften highlights","Centre fill light")
                     else->arrayOf("Short · 3 frames","Balanced · 7 frames","Long · 15 frames")
                 }
-                AlertDialog.Builder(this).setTitle(operation).setItems(choices){_,n-> exportTimeline(i..i,operation,repairLevel=n) }.show()
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle(operation).setItems(choices){_,n-> exportTimeline(i..i,operation,repairLevel=n) }.show()
             }
             "Transition to next" -> {
                 val next=assemblyClips.getOrNull(i+1) ?: return toast("Select a clip with another shot after it")
@@ -1658,16 +1658,16 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 val timings=listOf(250L,500L,1000L,1500L).filter {it<available-34}
                 if(timings.isEmpty())return toast("Both shots need more than a quarter second")
                 val names=shotTransitions.keys.toList()
-                AlertDialog.Builder(this).setTitle("Transition into next shot").setItems(names.toTypedArray()){_,n->
-                    AlertDialog.Builder(this).setTitle(names[n]).setItems(timings.map{"${it/1000.0} seconds"}.toTypedArray()){_,j->
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Transition into next shot").setItems(names.toTypedArray()){_,n->
+                    DevelopUgandaDialogStyler.PageBuilder(this).setTitle(names[n]).setItems(timings.map{"${it/1000.0} seconds"}.toTypedArray()){_,j->
                         exportTimeline(i..i+1,names[n],transitionMs=timings[j])
                     }.show()
                 }.show()
             }
-            "Shot effect" -> AlertDialog.Builder(this).setTitle("Visual effect").setItems(shotEffects.toTypedArray()){_,n->
+            "Shot effect" -> DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Visual effect").setItems(shotEffects.toTypedArray()){_,n->
                 if(n==0)change(clip.style.copy(shotEffect=0)) else {
                     val amount=SeekBar(this).apply{max=100;progress=clip.style.effectAmount}
-                    AlertDialog.Builder(this).setTitle("${shotEffects[n]} strength").setView(amount).setNegativeButton("Cancel",null)
+                    DevelopUgandaDialogStyler.PageBuilder(this).setTitle("${shotEffects[n]} strength").setView(amount).setNegativeButton("Cancel",null)
                         .setPositiveButton("Apply"){_,_->change(clip.style.copy(shotEffect=n,effectAmount=amount.progress))}.show()
                 }
             }.show()
@@ -1676,7 +1676,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     if(description.isBlank())return toast("Enter a sticker description")
                     val bitmap=GraphicSticker.draw(description)
                     val preview=android.widget.ImageView(this).apply {setImageBitmap(bitmap);adjustViewBounds=true;maxHeight=dp(220)}
-                    AlertDialog.Builder(this).setTitle("Sticker preview").setView(preview).setNegativeButton("Cancel",null)
+                    DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Sticker preview").setView(preview).setNegativeButton("Cancel",null)
                         .setPositiveButton("Add to clip"){_,_->
                             val f=File.createTempFile("sticker-",".png",filesDir)
                             val saved=runCatching { f.outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)) } }
@@ -1688,11 +1688,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                             }
                         }.setOnDismissListener{bitmap.recycle()}.show()
                 }
-                AlertDialog.Builder(this).setTitle("Stickers").setItems(arrayOf("Choose a sticker","Create from description","Import sticker image")){_,n->
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Stickers").setItems(arrayOf("Choose a sticker","Create from description","Import sticker image")){_,n->
                     when(n){
-                        0->AlertDialog.Builder(this).setTitle("Choose a sticker").setItems(GraphicSticker.presets.toTypedArray()){_,j->addSticker(GraphicSticker.presets[j])}.show()
+                        0->DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Choose a sticker").setItems(GraphicSticker.presets.toTypedArray()){_,j->addSticker(GraphicSticker.presets[j])}.show()
                         1->{val input=android.widget.EditText(this).apply{hint="Gold crown badge with text \"Guest\"" }
-                            AlertDialog.Builder(this).setTitle("Describe a graphic sticker").setView(input).setNegativeButton("Cancel",null)
+                            DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Describe a graphic sticker").setView(input).setNegativeButton("Cancel",null)
                                 .setPositiveButton("Generate"){_,_->addSticker(input.text.toString().trim().take(160))}.show()}
                         else->{overlayTarget=i to clip;overlayPicker.launch(arrayOf("image/*"))}
                     }
@@ -1723,7 +1723,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }
             "Expand compound clip" -> {
                 val original = readTimelineDraft("compound:${clip.uri}") ?: return toast("Select a compound clip")
-                AlertDialog.Builder(this).setTitle("Restore compound sources?")
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Restore compound sources?")
                     .setMessage("Restores the source clips and their edits from the moment this compound was created.")
                     .setNegativeButton("Cancel", null).setPositiveButton("Restore") { _, _ ->
                         checkpoint()
@@ -1737,7 +1737,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 if (clip.style.photo) return toast("Choose a video clip")
                 if (timeRenderer != null) return toast("A time edit is already rendering")
                 if (operation == "Reverse clip") exportTimeline(i..i, "Reverse", 1f)
-                else AlertDialog.Builder(this).setTitle("Motion-interpolated slow motion").setItems(arrayOf("Half speed · 0.5×", "Quarter speed · 0.25×")) { _, n ->
+                else DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Motion-interpolated slow motion").setItems(arrayOf("Half speed · 0.5×", "Quarter speed · 0.25×")) { _, n ->
                     exportTimeline(i..i,"Optical flow",if (n == 0) .5f else .25f)
                 }.show()
             }
@@ -1748,7 +1748,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 val presets = listOf(listOf(.5f,.75f,1f,1.5f,2f),listOf(2f,1.5f,1f,.75f,.5f),listOf(1f,.5f,.25f,.5f,1f))
                 fun apply(values: List<Float>) = change(clip.style.copy(speed=1f,curve=values.mapIndexed { index, value ->
                     clip.trimStartMs + range*index/(values.size-1) to value }))
-                AlertDialog.Builder(this).setTitle("Speed ramp").setItems(names) { _, n ->
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Speed ramp").setItems(names) { _, n ->
                     if (n < presets.size) apply(presets[n])
                     else {
                         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),0,dp(16),0) }
@@ -1768,7 +1768,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 panel.addView(this)
                             }
                         }
-                        AlertDialog.Builder(this).setTitle("Custom speed curve").setView(android.widget.ScrollView(this).apply { addView(panel) })
+                        DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Custom speed curve").setView(android.widget.ScrollView(this).apply { addView(panel) })
                             .setNegativeButton("Cancel",null).setPositiveButton("Apply") { _, _ -> apply(bars.map { (it.progress+1)/4f }) }.show()
                     }
                 }.show()
@@ -1831,12 +1831,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             },{ editTimeline("Filters") }).open()
             "Filters" -> {
                 val names = arrayOf("Original", "Warm", "Cool", "Monochrome", "Vivid")
-                AlertDialog.Builder(this).setTitle("Clip filter").setSingleChoiceItems(names, names.indexOf(clip.style.filter)) { dialog, n ->
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Clip filter").setSingleChoiceItems(names, names.indexOf(clip.style.filter)) { dialog, n ->
                     dialog.dismiss()
                     if (n == 0) change(clip.style.copy(filter = names[n]))
                     else {
                         val strength = SeekBar(this).apply { max = 100; progress = clip.style.strength }
-                        AlertDialog.Builder(this).setTitle("${names[n]} intensity").setView(strength)
+                        DevelopUgandaDialogStyler.PageBuilder(this).setTitle("${names[n]} intensity").setView(strength)
                             .setNegativeButton("Cancel", null).setPositiveButton("Apply") { _, _ ->
                                 change(clip.style.copy(filter = names[n], strength = strength.progress))
                             }.show()
@@ -1850,7 +1850,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 val keys = clip.style.keys
                 val visible = keys.filter { it.ms in clip.trimStartMs..clip.trimEndMs }
                 val entries = listOf("Set keyframe at playhead") + visible.map { "Edit keyframe · ${it.ms / 1000.0} s" }
-                AlertDialog.Builder(this).setTitle("Keyframes and animation").setItems(entries.toTypedArray()) { _, n ->
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Keyframes and animation").setItems(entries.toTypedArray()) { _, n ->
                     val key = if (n > 0) visible[n - 1] else if (keys.isEmpty()) MotionKey(ms, 1f, 0f, 0f) else motionAt(keys, ms).copy(ms = ms)
                     val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),0,dp(16),0) }
                     fun slider(name: String, low: Int, high: Int, value: Float, unit: String = "%"): SeekBar {
@@ -1884,7 +1884,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     }
                     panel.addView(presets)
                     val others = keys.filter { it.ms != key.ms }
-                    val editor = AlertDialog.Builder(this).setTitle("Keyframe · ${key.ms / 1000.0} s")
+                    val editor = DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Keyframe · ${key.ms / 1000.0} s")
                         .setView(android.widget.ScrollView(this).apply { addView(panel) })
                         .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
                             val point = MotionKey(key.ms,(25+zoom.progress)/100f,(pan.progress-100)/100f,(tilt.progress-100)/100f,
@@ -1898,7 +1898,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }
             "Speed" -> {
                 val rates = listOf(.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
-                AlertDialog.Builder(this).setTitle("Clip speed").setItems(rates.map { "${it}×" }.toTypedArray()) { _, n ->
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Clip speed").setItems(rates.map { "${it}×" }.toTypedArray()) { _, n ->
                     change(clip.style.copy(speed = rates[n], curve = emptyList()))
                 }.show()
             }
@@ -1907,13 +1907,13 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             "Mute / unmute" -> change(clip.style.copy(muted = !clip.style.muted))
             "Brightness", "Contrast" -> {
                 val values = listOf(-0.25f, -0.1f, 0f, 0.1f, 0.25f)
-                AlertDialog.Builder(this).setTitle(operation).setItems(values.map { "${(it*100).roundToInt()}%" }.toTypedArray()) { _, n ->
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle(operation).setItems(values.map { "${(it*100).roundToInt()}%" }.toTypedArray()) { _, n ->
                     change(if (operation == "Brightness") clip.style.copy(brightness = values[n]) else clip.style.copy(contrast = values[n]))
                 }.show()
             }
             "Clip title" -> {
                 val field = android.widget.EditText(this).apply { setText(clip.style.title); hint = "Text shown during this clip" }
-                AlertDialog.Builder(this).setTitle("Clip title").setView(field).setNegativeButton("Cancel", null)
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Clip title").setView(field).setNegativeButton("Cancel", null)
                     .setPositiveButton("Apply") { _, _ -> change(clip.style.copy(title = field.text.toString().trim().take(100))) }.show()
             }
         }
@@ -1964,7 +1964,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             refreshAssemblyView()
             previewAssemblyClip()
         }
-        AlertDialog.Builder(this).setTitle("Framing and canvas").setItems(names) { _, choice ->
+        DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Framing and canvas").setItems(names) { _, choice ->
             val c = clip.style.canvas
             when(choice) {
                 0 -> chooseCanvasRatio()
@@ -1989,7 +1989,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     val bars = if (crop) listOf(control("Left",c.left,0,49),control("Right",c.right,0,49),
                         control("Top",c.top,0,49),control("Bottom",c.bottom,0,49))
                     else listOf(control("Scale",c.scale,25,300),control("Horizontal",c.x,-100,100),control("Vertical",c.y,-100,100))
-                    AlertDialog.Builder(this).setTitle(names[choice]).setView(android.widget.ScrollView(this).apply { addView(panel) })
+                    DevelopUgandaDialogStyler.PageBuilder(this).setTitle(names[choice]).setView(android.widget.ScrollView(this).apply { addView(panel) })
                         .setNegativeButton("Cancel",null).setPositiveButton("Apply") { _, _ ->
                             val v = bars.map { it.progress }
                             apply(clip.style.copy(canvas = if(crop) c.copy(left=v[0],right=v[1],top=v[2],bottom=v[3])
@@ -2140,7 +2140,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 }
             })
         }
-        val dialog=AlertDialog.Builder(this).setTitle(if(find)"Find and Follow" else "Tap a distinct detail on the subject").setView(holder).setNegativeButton("Cancel",null).setPositiveButton(if(find)"Follow" else "Track",null).create()
+        val dialog=DevelopUgandaDialogStyler.PageBuilder(this).setTitle(if(find)"Find and Follow" else "Tap a distinct detail on the subject").setView(holder).setNegativeButton("Cancel",null).setPositiveButton(if(find)"Follow" else "Track",null).create()
         var started = false
         dialog.setOnDismissListener{
             image.recycle();overlay?.recycle()
@@ -2315,9 +2315,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     private fun chooseCanvasRatio() {
         val names = OutputFrame.entries.map { it.label }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Timeline canvas").setSingleChoiceItems(names, customOutput().frame.ordinal) { dialog, n ->
+        DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Timeline canvas").setSingleChoiceItems(names, customOutput().frame.ordinal) { dialog, n ->
             dialog.dismiss()
-            AlertDialog.Builder(this).setTitle("Picture fit").setItems(arrayOf("Fit whole picture", "Fill and crop edges")) { _, fit ->
+            DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Picture fit").setItems(arrayOf("Fit whole picture", "Fill and crop edges")) { _, fit ->
                 outputPrefs().edit().putString("frame", OutputFrame.entries[n].name).putBoolean("fill_frame", fit == 1).apply()
                 customOutputSummary.text = customOutput().summary
                 if (assemblySelectedIndex in assemblyClips.indices) previewAssemblyClip()
@@ -2362,7 +2362,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 if (isDestroyed || isFinishing || assemblyClips.getOrNull(i) != clip) return@runOnUiThread
                 val cuts = result.getOrNull()
                 statusView.text = when { cuts == null -> "Could not read scene frames"; cuts.isEmpty() -> "No distinct scene cuts found"; else -> "${cuts.size} suggested cuts" }
-                if (!cuts.isNullOrEmpty()) AlertDialog.Builder(this).setTitle("Split at ${cuts.size} scene changes?")
+                if (!cuts.isNullOrEmpty()) DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Split at ${cuts.size} scene changes?")
                     .setMessage("Review the clips after splitting. Undo restores the original section.")
                     .setNegativeButton("Cancel", null).setPositiveButton("Split") { _, _ ->
                         checkpoint()
@@ -2798,7 +2798,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             return
         }
 
-        AlertDialog.Builder(this)
+        DevelopUgandaDialogStyler.PageBuilder(this)
             .setTitle(
                 "RECENT develop.uganda VIDEOS"
             )
@@ -3178,7 +3178,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         form.addView(label("Leave title and credit blank to omit them. Export saves a separate MP4 in Gallery.", 12f,
             DevelopUgandaFivemods8Theme.contentDim, false).apply { setPadding(0, dp(12), 0, 0) })
         val scroll = android.widget.ScrollView(this).apply { addView(form) }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = DevelopUgandaDialogStyler.PageBuilder(this)
             .setTitle("Custom video output")
             .setView(scroll)
             .setNegativeButton("Cancel", null)

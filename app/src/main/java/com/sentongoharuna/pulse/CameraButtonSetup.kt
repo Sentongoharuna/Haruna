@@ -8,19 +8,21 @@ import android.widget.*
 import androidx.appcompat.app.AlertDialog
 
 internal object CameraButtonSetup {
-    enum class Option(val title: String, val choices: List<String>) {
+    enum class Option(val title: String, val choices: List<String>, val defaultValue: String = choices.first()) {
         UP("Volume up", listOf("System volume", "Shutter", "Tools 1–12", "Clear view", "Exposure lock")),
         DOWN("Volume down", UP.choices),
         DOUBLE("Double-tap preview", listOf("Lens / punch-in", "Focus only", "Tools 1–12", "Clear view", "Exposure lock")),
         EDGE("Tool menu side", listOf("Left", "Right")),
         LOOK("Button contrast", listOf("Workflow", "Outdoor")),
+        OUTLINE("Outline strength", OutlineStrength.entries.map { it.label }, OutlineStrength.STANDARD.label),
         FEEDBACK("Button vibration", listOf("System feedback", "Off"))
     }
     private fun prefs(c: Context) = c.duSharedPreferences("camera_button_setup", Context.MODE_PRIVATE)
-    fun get(c: Context, option: Option) = prefs(c).getString(option.name, null)?.takeIf { it in option.choices } ?: option.choices.first()
+    fun get(c: Context, option: Option) = prefs(c).getString(option.name, null)?.takeIf { it in option.choices } ?: option.defaultValue
     fun set(c: Context, option: Option, value: String) {
         require(value in option.choices)
         prefs(c).edit().putString(option.name, value).apply()
+        if (option == Option.OUTLINE) CameraControlInk.reloadStrength(c)
     }
     fun feedback(v: View, kind: Int = HapticFeedbackConstants.CLOCK_TICK) {
         if (get(v.context,Option.FEEDBACK) != "Off") v.performHapticFeedback(kind)
@@ -39,21 +41,26 @@ internal object CameraButtonSetup {
             for (option in Option.entries) {
                 val setting = get(camera,option)
                 rows.addView(Button(camera).apply {
-                    text = android.text.SpannableString(option.title + "   ·   " + setting + "  ▾").apply {
-                        setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,option.title.length,
-                            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    }
                     tag="button_setup_" + option.name
                     gravity=android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
                     DevelopUgandaBroadcastPresentation.workflowAction(this)
-                    textSize = 14f
+                    WorkflowMenuStyle.label(this, option.title, setting + "  ▾")
                     setPadding(padding, padding/2, padding, padding/2)
                     setOnClickListener {
                         feedback(this)
-                        val picker=AlertDialog.Builder(camera).setTitle(option.title)
-                            .setSingleChoiceItems(option.choices.toTypedArray(),option.choices.indexOf(setting)) { dialog,index ->
-                                set(camera,option,option.choices[index]); dialog.dismiss(); render()
-                            }.setNegativeButton("Cancel",null).create()
+                        val builder = AlertDialog.Builder(camera).setTitle(option.title)
+                        val checked = option.choices.indexOf(setting)
+                        val choose = android.content.DialogInterface.OnClickListener { dialog, index ->
+                            set(camera, option, option.choices[index])
+                            dialog.dismiss()
+                            render()
+                        }
+                        if (option == Option.OUTLINE) {
+                            builder.setSingleChoiceItems(OutlineStrengthChoices(camera), checked, choose)
+                        } else {
+                            builder.setSingleChoiceItems(option.choices.toTypedArray(), checked, choose)
+                        }
+                        val picker = builder.setNegativeButton("Cancel", null).create()
                         DevelopUgandaDialogStyler.show(picker,DevelopUgandaCameraPage.MAIN)
                     }
                 }, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = padding/3 })
@@ -62,7 +69,9 @@ internal object CameraButtonSetup {
         render()
         val d=AlertDialog.Builder(camera).setTitle("Camera buttons").setView(ScrollView(camera).apply { addView(rows) })
             .setPositiveButton("Done",null).setNeutralButton("Restore defaults") { _,_ ->
-                prefs(camera).edit().clear().apply(); show(camera)
+                prefs(camera).edit().clear().apply()
+                CameraControlInk.reloadStrength(camera)
+                show(camera)
             }.create()
         DevelopUgandaDialogStyler.show(d,DevelopUgandaCameraPage.MAIN)
     }

@@ -126,7 +126,7 @@ class GalleryActivity : AppCompatActivity() {
         generation++
         frameJob?.cancel(true)
         releasePlayer()
-        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(DevelopUgandaFivemods8Theme.surface) }
         setContentView(page)
         ViewCompat.setOnApplyWindowInsetsListener(page) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -137,6 +137,8 @@ class GalleryActivity : AppCompatActivity() {
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(button("‹", "Back") { onBackPressedDispatcher.onBackPressed() }, dp(48), -2)
         heading = label(item?.let(::nameOf) ?: "Gallery").apply {
+            tag = "du_page_title"
+            WorkflowMenuStyle.heading(this)
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.MIDDLE
             gravity = Gravity.CENTER
@@ -490,9 +492,8 @@ class GalleryActivity : AppCompatActivity() {
         text = value; textSize = 16f; setTextColor(Color.WHITE)
     }
     private fun button(value: String, description: String = value, click: () -> Unit) = Button(this).apply {
-        text = value; contentDescription = description; isAllCaps = false; textSize = 15f
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT)
+        text = value; contentDescription = description
+        DevelopUgandaBroadcastPresentation.workflowAction(this)
         minHeight = dp(48); minWidth = dp(48); minimumWidth = dp(48)
         setPadding(dp(8), 0, dp(8), 0)
         setOnClickListener { if (!saveBusy) click() }

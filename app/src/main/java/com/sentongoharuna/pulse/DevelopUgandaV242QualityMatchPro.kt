@@ -313,9 +313,7 @@ object DevelopUgandaV242QualityMatchPro {
             header.addView(
                 TextView(activity).apply {
                     text = "MAIN CAMERA • Q CONTROL"
-                    DevelopUgandaFivemods8Theme.applyTypeScale(this, 16f)
-                    setTextColor(DevelopUgandaFivemods8Theme.content)
-                    typeface = Typeface.DEFAULT_BOLD
+                    WorkflowMenuStyle.heading(this)
                 },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             )
@@ -340,7 +338,7 @@ object DevelopUgandaV242QualityMatchPro {
                 setHintTextColor(DevelopUgandaFivemods8Theme.contentDim)
                 setSingleLine(true)
                 setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = rounded(DevelopUgandaFivemods8Theme.surface, DevelopUgandaFivemods8Theme.outline, 14)
+                background = DevelopUgandaBroadcastPresentation.workflowPanel()
             }
             drawer.addView(v260Search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
                 bottomMargin = dp(6)

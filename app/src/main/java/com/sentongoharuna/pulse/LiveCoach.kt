@@ -225,11 +225,10 @@ internal object LiveCoach {
             if(width>0 && lp.width!=width){lp.width=width;scroll.layoutParams=lp}
         }
         val heading=TextView(a).apply {
-            tag="coach_heading";theme.applyTypeScale(this,16f);setTextColor(theme.content)
-            typeface=android.graphics.Typeface.DEFAULT_BOLD
+            tag="coach_heading"; WorkflowMenuStyle.heading(this)
         }
         val detail=TextView(a).apply {
-            theme.applyTypeScale(this,13f);setTextColor(theme.contentDim);background=surface()
+            WorkflowMenuStyle.description(this); background=surface()
             val pad=theme.spacingUnitPx;setPadding(pad,pad,pad,pad)
         }
         card.addView(heading)

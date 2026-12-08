@@ -1,0 +1,76 @@
+package com.sentongoharuna.pulse
+
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
+import android.view.Gravity
+import android.widget.ListView
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import java.util.WeakHashMap
+
+internal object WorkflowMenuStyle {
+    private val theme get() = DevelopUgandaFivemods8Theme
+
+    fun heading(view: TextView) {
+        theme.applyTypeScale(view, 20f)
+        view.typeface = Typeface.DEFAULT_BOLD
+        view.setTextColor(theme.content)
+        ViewCompat.setAccessibilityHeading(view, true)
+    }
+
+    fun description(view: TextView) {
+        theme.applyTypeScale(view, 13f)
+        view.setTextColor(theme.contentDim)
+    }
+
+    fun label(view: TextView, title: String, value: String, numberAccent: Int? = null) {
+        theme.applyTypeScale(view, 14f)
+        view.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        val caption = if (value.isEmpty()) title else "$title\n$value"
+        view.text = SpannableString(caption).apply {
+            val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            setSpan(StyleSpan(Typeface.BOLD), 0, title.length, flags)
+            if (numberAccent != null && title.length >= 2) {
+                setSpan(TypefaceSpan("monospace"), 0, 2, flags)
+                setSpan(ForegroundColorSpan(numberAccent), 0, 2, flags)
+            }
+            if (value.isNotEmpty()) {
+                setSpan(ForegroundColorSpan(theme.contentDim), title.length + 1, length, flags)
+                setSpan(RelativeSizeSpan(.86f), title.length + 1, length, flags)
+            }
+        }
+    }
+
+    /** ListView remains the owner of check marks, scrolling, keyboard navigation and row selection. */
+    fun choices(list: ListView?, accent: Int) {
+        if (list == null) return
+        val styled = WeakHashMap<TextView, Boolean>()
+        val gap = theme.spacingUnitPx / 2
+        list.divider = ColorDrawable(android.graphics.Color.TRANSPARENT)
+        list.dividerHeight = gap
+        fun refresh() {
+            for (index in 0 until list.childCount) {
+                val item = list.getChildAt(index) as? TextView ?: continue
+                if (styled.put(item, true) != null) continue
+                val start = item.paddingStart
+                val end = item.paddingEnd
+                val top = item.paddingTop
+                val bottom = item.paddingBottom
+                val focusable = item.isFocusable
+                DevelopUgandaBroadcastPresentation.workflowAction(item, accent = accent)
+                item.isFocusable = focusable
+                theme.applyTypeScale(item, 14f)
+                item.setPaddingRelative(maxOf(start, theme.spacingUnitPx), maxOf(top, gap),
+                    maxOf(end, theme.spacingUnitPx), maxOf(bottom, gap))
+            }
+        }
+        list.viewTreeObserver.addOnGlobalLayoutListener { refresh() }
+        refresh()
+    }
+}

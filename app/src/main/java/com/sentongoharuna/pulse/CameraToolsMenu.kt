@@ -1,10 +1,6 @@
 package com.sentongoharuna.pulse
 
 import android.graphics.Rect
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.TypefaceSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver
@@ -61,10 +57,7 @@ internal class CameraToolsMenu(
         val numbered = id.startsWith("numbered_tool_") && title.firstOrNull()?.isDigit() == true
         DevelopUgandaBroadcastPresentation.workflowAction(this, primary = !numbered, accent = accent)
         if (numbered) {
-            text = SpannableString(title).apply {
-                setSpan(TypefaceSpan("monospace"), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(ForegroundColorSpan(accent), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
+            WorkflowMenuStyle.label(this, title.substringBefore('\n'), title.substringAfter('\n', ""), accent)
         } else typeface = android.graphics.Typeface.DEFAULT_BOLD
         setOnClickListener { CameraButtonSetup.feedback(this); click() }
     }

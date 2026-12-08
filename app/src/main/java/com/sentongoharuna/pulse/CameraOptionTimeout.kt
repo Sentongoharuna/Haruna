@@ -37,8 +37,8 @@ internal class CameraOptionTimeout private constructor(
             val names=durations.map { if(it==0) "Stay open" else "$it seconds" }.toTypedArray()
             val chooser=AlertDialog.Builder(context).setTitle("Hide camera options after").setSingleChoiceItems(names,durations.indexOf(seconds(context))) { d,i ->
                 setSeconds(context,durations[i]); d.dismiss()
-            }.setNegativeButton("Cancel",null).show()
-            dialog(chooser)
+            }.setNegativeButton("Cancel",null).create()
+            DevelopUgandaDialogStyler.show(chooser, DevelopUgandaCameraPage.MAIN)
         }
         fun watch(view:View,window:Window?,close:()->Unit):CameraOptionTimeout {
             return CameraOptionTimeout(view,window,close).also {

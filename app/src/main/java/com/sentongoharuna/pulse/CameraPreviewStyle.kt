@@ -50,25 +50,7 @@ internal object CameraPreviewStyle {
         readable(view)
     }
 
-    /** Style native choice rows as they enter the viewport. Keep their check marks and list click owner. */
-    fun choices(list: ListView?, accent: Int) {
-        if (list == null) return
-        val styled = java.util.WeakHashMap<TextView, Boolean>()
-        fun refresh() {
-            for (i in 0 until list.childCount) {
-                val item = list.getChildAt(i) as? TextView ?: continue
-                if (styled.put(item, true) == null) {
-                    val padding = intArrayOf(item.paddingLeft, item.paddingTop, item.paddingRight, item.paddingBottom)
-                    action(item, accent, false)
-                    item.setPadding(padding[0], padding[1], padding[2], padding[3])
-                    item.minHeight = maxOf(item.minHeight, DevelopUgandaFivemods8Theme.touchMinimumPx)
-                    item.setTextColor(DevelopUgandaFivemods8Theme.content)
-                }
-            }
-        }
-        list.viewTreeObserver.addOnGlobalLayoutListener { refresh() }
-        refresh()
-    }
+
 }
 
 /** The settings button lives in the top-level touch layer. This sibling reserves its actual rectangle. */

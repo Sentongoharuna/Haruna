@@ -244,7 +244,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@post
                 val detail = DevelopUgandaV276RecordingSafety.recoveryDetail(this)
                     ?: "INTERRUPTED TAKE • RECOVERY DETAIL UNKNOWN • OPEN RECOVERY CENTER"
-                val recoveryDialog = AlertDialog.Builder(this)
+                val recoveryDialog = DevelopUgandaDialogStyler.PlatformPageBuilder(this)
                     .setTitle("RECOVERY CHECK")
                     .setMessage("$detail\n\nRAW FRAGMENTS ARE PRESERVED. NOTHING WAS OVERWRITTEN OR DELETED.")
                     .setNegativeButton("KEEP NOTICE", null)
@@ -745,7 +745,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val message = value?.let {
             "AREA: ${it.area}\nEXCEPTION: ${it.exception}\nMESSAGE: ${it.message}\nTIMESTAMP: ${it.timestampMs}"
         } ?: "No recorded UI fault is available."
-        AlertDialog.Builder(this)
+        DevelopUgandaDialogStyler.PlatformPageBuilder(this)
             .setTitle("Panel data unavailable")
             .setMessage(message)
             .setPositiveButton("CLOSE", null)
@@ -767,7 +767,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             setBackgroundColor(ink)
             addView(report)
         }
-        AlertDialog.Builder(this)
+        DevelopUgandaDialogStyler.PlatformPageBuilder(this)
             .setTitle("Runtime report")
             .setView(scroll)
             .setPositiveButton("CLOSE", null)

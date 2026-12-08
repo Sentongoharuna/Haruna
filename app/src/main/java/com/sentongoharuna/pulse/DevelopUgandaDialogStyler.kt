@@ -7,6 +7,13 @@ import androidx.appcompat.app.AlertDialog
 
 /** One action-colour and type route for every operator dialog. */
 object DevelopUgandaDialogStyler {
+    internal class PageBuilder(context: android.content.Context) : AlertDialog.Builder(context) {
+        override fun show(): AlertDialog = DevelopUgandaDialogStyler.show(create())
+    }
+    internal class PlatformPageBuilder(context: android.content.Context) : android.app.AlertDialog.Builder(context) {
+        override fun show(): android.app.AlertDialog = DevelopUgandaDialogStyler.show(create())
+    }
+
     fun show(
         dialog: android.app.AlertDialog,
         page: DevelopUgandaCameraPage? = null,
@@ -27,17 +34,15 @@ object DevelopUgandaDialogStyler {
             action.typeface = Typeface.DEFAULT_BOLD
         }
         dialog.findViewById<TextView>(android.R.id.message)?.let { body ->
-            DevelopUgandaFivemods8Theme.applyTypeScale(body, 11f)
-            body.setTextColor(DevelopUgandaFivemods8Theme.content)
+            WorkflowMenuStyle.description(body)
         }
         val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
         dialog.findViewById<TextView>(titleId)?.let { title ->
-            DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
-            title.setTextColor(DevelopUgandaFivemods8Theme.content)
+            WorkflowMenuStyle.heading(title)
         }
         val cameraMenu = CameraPreviewStyle.cameraContext(dialog.context)
+        WorkflowMenuStyle.choices(dialog.listView, accent)
         if (cameraMenu) {
-            CameraPreviewStyle.choices(dialog.listView, accent)
             for (id in listOf(-1,-2,-3)) dialog.getButton(id)?.let { CameraPreviewStyle.action(it, accent, id == -1) }
         }
         if (cameraMenu || (page!=null && dialog.listView!=null)) CameraOptionTimeout.dialog(dialog)
@@ -66,17 +71,15 @@ object DevelopUgandaDialogStyler {
             action.typeface = Typeface.DEFAULT_BOLD
         }
         dialog.findViewById<TextView>(android.R.id.message)?.let { body ->
-            DevelopUgandaFivemods8Theme.applyTypeScale(body, 11f)
-            body.setTextColor(DevelopUgandaFivemods8Theme.content)
+            WorkflowMenuStyle.description(body)
         }
         val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
-        dialog.findViewById<TextView>(titleId)?.let { title ->
-            DevelopUgandaFivemods8Theme.applyTypeScale(title, 13f)
-            title.setTextColor(DevelopUgandaFivemods8Theme.content)
+        (dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle) ?: dialog.findViewById<TextView>(titleId))?.let { title ->
+            WorkflowMenuStyle.heading(title)
         }
         val cameraMenu = CameraPreviewStyle.cameraContext(dialog.context)
+        WorkflowMenuStyle.choices(dialog.listView, accent)
         if (cameraMenu) {
-            CameraPreviewStyle.choices(dialog.listView, accent)
             for (id in listOf(-1,-2,-3)) dialog.getButton(id)?.let { CameraPreviewStyle.action(it, accent, id == -1) }
         }
         if (cameraMenu || (page!=null && dialog.listView!=null)) CameraOptionTimeout.dialog(dialog)

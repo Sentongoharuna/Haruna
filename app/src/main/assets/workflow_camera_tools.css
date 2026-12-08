@@ -15,7 +15,8 @@ p:empty, output:empty { display: none; }
 label, summary { color: var(--muted); }
 button, select, input[type="number"], input::file-selector-button {
   box-sizing: border-box;
-  min-height: 44px;
+  min-height: var(--target);
+  max-width: 100%;
   background: var(--card);
   color: var(--ink);
   font: inherit;
@@ -27,3 +28,7 @@ button:disabled { opacity: .55; }
 button:active, :focus-visible { outline: 2px solid var(--accent); }
 input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
 #save:not(:disabled) { border-color: var(--accent); }
+
+summary { min-height: var(--target); align-content: center; cursor: pointer; }
+button, select, summary { overflow-wrap: anywhere; }
+button:focus-visible, select:focus-visible, summary:focus-visible { outline-offset: 2px; }
