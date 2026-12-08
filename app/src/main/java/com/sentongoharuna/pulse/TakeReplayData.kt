@@ -9,6 +9,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.FutureTask
 
 data class InterviewTakeMarker(val elapsedMs: Long)
 
@@ -29,6 +31,21 @@ data class ReplayLabelEdit(val atUs: Long, val category: String, val bounds: Rec
 }
 
 internal object TakeReplayArchive {
+    private val pending = ConcurrentHashMap<Uri, FutureTask<Unit>>()
+
+    fun capture(context: Context, uri: Uri, data: TakeReplayData) {
+        val app = context.applicationContext
+        val task = FutureTask<Unit> { write(app, uri, data) }
+        if (pending.putIfAbsent(uri, task) != null) return
+        Thread({
+            try {
+                task.run()
+                runCatching { task.get() }
+                    .onFailure { android.util.Log.w("DU_TAKE_REPLAY", "Could not save take details", it) }
+            } finally { pending.remove(uri, task) }
+        }, "write-take-details").start()
+    }
+
     private fun file(context: Context, uri: Uri): AtomicFile {
         val name = MessageDigest.getInstance("SHA-256").digest(uri.toString().toByteArray())
             .joinToString("") { String.format(java.util.Locale.US, "%02x", it) }
@@ -36,6 +53,7 @@ internal object TakeReplayArchive {
     }
 
     fun read(context: Context, uri: Uri): TakeReplayData? = runCatching {
+        pending[uri]?.get()
         val body = JSONObject(file(context, uri).readFully().decodeToString())
         TakeReplayData(body.getString("id"), body.getString("mode"),
             body.getJSONArray("recognition").mapValues { row ->
@@ -60,6 +78,11 @@ internal object TakeReplayArchive {
     }.getOrNull()
 
     fun save(context: Context, uri: Uri, data: TakeReplayData) {
+        pending[uri]?.get()
+        write(context, uri, data)
+    }
+
+    private fun write(context: Context, uri: Uri, data: TakeReplayData) {
         val recognition = JSONArray(data.recognition.map { cue ->
             JSONObject().put("at", cue.startUs).put("mode", cue.mode).put("score", cue.minimumScore.toDouble())
                 .put("people", JSONArray(cue.people))

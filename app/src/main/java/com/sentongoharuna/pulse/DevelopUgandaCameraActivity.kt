@@ -251,6 +251,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun showParticipants() = participantDesk.showRoster()
     private val recognitionDesk = RecognitionReferenceDesk(this, participantDesk)
     private val liveSubjectPanel = LiveSubjectPanel(this)
+    private var liveSubjectTap: Runnable? = null
     private var replayDesk: TakeReplayDesk? = null
     private var interviewMarkerButton: Button? = null
     private val interviewTakeMarkers = mutableListOf<InterviewTakeMarker>()
@@ -6318,7 +6319,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         var gestureAt = 0L
         var secondY = 0f
         previewView.setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) studioGesture=false
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                studioGesture = false
+                liveSubjectTap?.let(uiHandler::removeCallbacks)
+                liveSubjectTap = null
+            }
             if (viewfinderControlsEnabled() && !operatorLocked && event.actionMasked==MotionEvent.ACTION_POINTER_DOWN && event.pointerCount==2) {
                 studioGesture=true; gestureAt=event.eventTime; secondY=(event.getY(0)+event.getY(1))/2
                 gestureMoved=true; uiHandler.removeCallbacks(focusLockRunnable)
@@ -6577,21 +6582,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 event.x,
                                 event.y
                             )
-                            if (mainControlsEnabled() && !cleanModeEnabled && !operatorLocked && !focusPunchIn) {
-                                directorOverlayView.subjectAt(event.x / previewView.width.coerceAtLeast(1),
-                                    event.y / previewView.height.coerceAtLeast(1))?.let { target ->
-                                    val wasHeld = subjectHold()
-                                    liveSubjectPanel.show(previewView, target, wasHeld, hold = {
-                                        directorOverlayView.setRecognitionHold(!wasHeld)
-                                        if (!wasHeld) {
-                                            val x = target.bounds.centerX() * previewView.width
-                                            val y = target.bounds.centerY() * previewView.height
-                                            v255ArmTapTracking(x, y)
-                                            tapToFocus(x, y)
-                                        }
-                                    }) { saveView -> recognitionDesk.openLiveReference(target, saveView) }
-                                }
-                            }
+                            scheduleSubjectPanel(event.x, event.y, if (gesture == "Focus only") 0L else 350L)
                         }
 
                         lastPreviewTapMs =
@@ -15807,6 +15798,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         closeCameraTools()
         stopStudioMoves()
         studioReview?.close(); studioReview=null
+        liveSubjectTap?.let(uiHandler::removeCallbacks)
+        liveSubjectTap = null
         liveSubjectPanel.close()
         replayDesk?.close()
         replayDesk = null
@@ -19621,6 +19614,44 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "SMOOTH" -> 1250L
             else -> 700L
         }
+
+    private fun scheduleSubjectPanel(x: Float, y: Float, delayMs: Long) {
+        if (!mainControlsEnabled() || cleanModeEnabled || operatorLocked || focusPunchIn) return
+        val nx = x / previewView.width.coerceAtLeast(1)
+        val ny = y / previewView.height.coerceAtLeast(1)
+        val tapped = directorOverlayView.subjectAt(nx, ny) ?: return
+        val task = Runnable {
+            liveSubjectTap = null
+            if (!cameraActivityResumed || cleanModeEnabled || operatorLocked || focusPunchIn) return@Runnable
+            val target = directorOverlayView.subjectAt(nx, ny)
+                ?.takeIf { it.category == tapped.category && it.label == tapped.label } ?: return@Runnable
+            fun visibleTarget(): LiveRecognitionTarget? =
+                directorOverlayView.subjectAt(target.bounds.centerX(), target.bounds.centerY())
+                    ?.takeIf { it.category == target.category && it.label == target.label }
+
+            val wasHeld = subjectHold()
+            liveSubjectPanel.show(previewView, target, wasHeld, hold = {
+                if (wasHeld) directorOverlayView.setRecognitionHold(false)
+                else {
+                    val subject = visibleTarget()
+                    if (subject == null) toast("Tap the subject’s current box")
+                    else {
+                        directorOverlayView.setRecognitionHold(true)
+                        val focusX = subject.bounds.centerX() * previewView.width
+                        val focusY = subject.bounds.centerY() * previewView.height
+                        v255ArmTapTracking(focusX, focusY)
+                        tapToFocus(focusX, focusY)
+                    }
+                }
+            }) { saveView ->
+                val subject = visibleTarget()
+                if (subject == null) toast("Tap the subject’s current box")
+                else recognitionDesk.openLiveReference(subject, saveView)
+            }
+        }
+        liveSubjectTap = task
+        uiHandler.postDelayed(task, delayMs)
+    }
 
     private fun v255ArmTapTracking(x: Float, y: Float) {
         if ((v255SubjectTracking != "TAP FACE" && !objectTrackingActive()) ||

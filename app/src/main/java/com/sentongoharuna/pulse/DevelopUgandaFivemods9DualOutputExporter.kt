@@ -162,6 +162,12 @@ class DevelopUgandaFivemods9DualOutputExporter(
     private var transformer: Transformer? = null
 
     fun enqueue(cleanUri: Uri, take: TakeMetadata) {
+        val permitted = take.brandSelection?.enabled
+        val telemetry = take.brandTelemetry.map { cue ->
+            cue.copy(fields = cue.fields.filterKeys { tag -> permitted == null || tag in permitted })
+        }
+        TakeReplayArchive.capture(context, cleanUri, TakeReplayData(take.takeId, take.mode,
+            take.recognition, telemetry, take.interviewSpeaker, take.interviewMarkers))
         queue.addLast(Request(cleanUri, take))
         main.post { startNext() }
     }
@@ -251,17 +257,6 @@ class DevelopUgandaFivemods9DualOutputExporter(
         active = true
 
         Thread {
-            if (request.replayResult == null) {
-                val take = request.take
-                val permitted = take.brandSelection?.enabled
-                val telemetry = take.brandTelemetry.map { cue ->
-                    cue.copy(fields = cue.fields.filterKeys { tag -> permitted == null || tag in permitted })
-                }
-                runCatching {
-                    TakeReplayArchive.save(context, request.cleanUri, TakeReplayData(take.takeId, take.mode,
-                        take.recognition, telemetry, take.interviewSpeaker, take.interviewMarkers))
-                }.onFailure { android.util.Log.w("DU_TAKE_REPLAY", "Could not save take details", it) }
-            }
             val cleanProbe = runCatching { probeUri(request.cleanUri) }
             val prepared = if (request.take.brandSelection?.show(Tag.INTEGRITY) == true) {
                 request.copy(sourceHash = runCatching { cleanHash(request.cleanUri) }.getOrNull())
