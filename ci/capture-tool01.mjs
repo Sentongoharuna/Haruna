@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 const chrome = spawn('google-chrome', ['--headless','--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=9227','--user-data-dir=/tmp/du-corner-capture','about:blank'],{stdio:'ignore'});
 try {
@@ -15,11 +15,8 @@ try {
  const css=readFileSync('app/src/main/assets/workflow_camera_tools.css','utf8');
  const html=readFileSync('app/src/main/assets/spatial_scene.html','utf8').replace('<body>','<body data-corner>').replace('</style>','</style><style>'+palette+css+'</style>');
  await evalJS('document.open();document.write('+JSON.stringify(html)+');document.close()');
- execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-loop','1','-framerate','10',
-  '-i','app/src/androidTest/assets/pipe-paving.jpg','-t','1.5','-vf',
-  "scale=720:480:force_original_aspect_ratio=increase,crop=480:240:x='60+20*t':y='(in_h-out_h)*.5'",
-  '-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','/tmp/du-tool01-demo.mp4']);
- const fixture=readFileSync('/tmp/du-tool01-demo.mp4').toString('base64');
+ // Generated from the checked-in pipe-paving test photo using a horizontal crop.
+ const fixture=readFileSync('ci/tool01-paving-sample.mp4').toString('base64');
  await evalJS(`(async()=>{
   const until=async f=>{for(let i=0;i<160&&!f();i++)await new Promise(r=>setTimeout(r,40));if(!f())throw Error(msg.textContent)};
   const dt=new DataTransfer();
