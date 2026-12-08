@@ -234,17 +234,23 @@ object DevelopUgandaV269QuickTakeDialog {
 class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
     private val ink = DevelopUgandaFivemods8Theme.surface; private val panel=DevelopUgandaFivemods8Theme.surface; private val card=DevelopUgandaFivemods8Theme.surfaceRaised; private val line=DevelopUgandaFivemods8Theme.outline; private val gold=DevelopUgandaFivemods8Theme.accent; private val cyan=DevelopUgandaFivemods8Theme.content; private val green=DevelopUgandaFivemods8Theme.accent; private val violet=DevelopUgandaFivemods8Theme.contentDim; private val white=DevelopUgandaFivemods8Theme.content; private val muted=DevelopUgandaFivemods8Theme.contentDim; private val red=DevelopUgandaFivemods8Theme.record
     private lateinit var host: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var scaffold: LinearLayout
     private lateinit var titleInput: EditText; private lateinit var locationInput: EditText; private lateinit var reporterInput: EditText; private lateinit var deadlineInput: EditText; private lateinit var noteInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); buildUi() }
     override fun onResume() { super.onResume(); refresh() }
 
     private fun buildUi() {
-        val scroll=ScrollView(this).apply{setBackgroundColor(ink);isFillViewport=true}
+        scroll=ScrollView(this).apply{setBackgroundColor(ink);isFillViewport=true}
         host=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(14),dp(12),dp(28));setBackgroundColor(ink)}
         scroll.addView(host)
         // Keep the ordered workflow full-width when refresh redraws its sections.
-        setContentView(DevelopUgandaAdaptivePageLayout.wrap(this, scroll, maxWideDp = 760))
+        scaffold = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
+        setContentView(DevelopUgandaAdaptivePageLayout.wrap(this, scaffold, maxWideDp = 760))
     }
 
     private fun refresh() {
@@ -254,7 +260,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        top.addView(text("develop.uganda • V273 PRO CAM",13f,white,true), LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+        top.addView(text("Story Desk",22f,white,true), LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
         top.addView(action("ⓘ GUIDE",gold) {
             DevelopUgandaV270Guidance.showFeature(
                 this,
@@ -264,10 +270,26 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
             )
         }, LinearLayout.LayoutParams(dp(82),dp(40)))
         host.addView(top)
-        host.addView(text("SMART STORY + FIELD DESK • GUIDED ORDER",11f,gold,true).apply{setPadding(0,dp(2),0,dp(6))})
-        host.addView(text("Follow the numbered sections. Small instructions tell you what each step achieves. Nothing on this page burns into the recorded video.",8.5f,muted,false))
+        val next = DevelopUgandaV269StoryDeskStore.activeShot(this)
+        val progressPercent = DevelopUgandaV269StoryDeskStore.progress(this)
+        val summary = panelBlock().apply {
+            addView(text("Next shot · $next", 16f, white, true))
+            addView(text("$progressPercent% of shot list complete", 12f, muted, false))
+            addView(android.widget.ProgressBar(this@DevelopUgandaV269SmartStoryDeskActivity, null,
+                android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = progressPercent
+                progressTintList = android.content.res.ColorStateList.valueOf(gold)
+                contentDescription = "Shot list $progressPercent percent complete"
+            }, LinearLayout.LayoutParams(-1, dp(14)))
+            addView(action("Open camera for next shot", cyan) {
+                DevelopUgandaV270Guidance.safeOpen(this@DevelopUgandaV269SmartStoryDeskActivity,
+                    DevelopUgandaAllProCameraActivity::class.java)
+            }, fullButtonLp())
+        }
+        host.addView(summary)
 
-        section("1 • DEFINE THE STORY")
+        val storyStart = section("Story details")
         val story=panelBlock()
         story.addView(text("WHAT TO DO • Enter the story identity before the first clip, then SAVE STORY. This keeps later clips, notes and delivery decisions understandable.",7.8f,green,false).apply{setPadding(0,0,0,dp(6))})
         titleInput=input("Story title",DevelopUgandaV269StoryDeskStore.storyTitle(this))
@@ -285,7 +307,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
         }, fullButtonLp())
         host.addView(story)
 
-        section("2 • PLAN + SHOOT THE REQUIRED SHOTS")
+        val shotsStart = section("Shot plan")
         val progress=panelBlock()
         progress.addView(text("HOW TO USE • Tap SET to make a shot NEXT. Record it in Field Camera. ✓ manually marks a shot complete; automatic completion can also be enabled in Pro Settings.",7.8f,green,false))
         progress.addView(text(DevelopUgandaV269StoryDeskStore.statusSummary(this),10f,white,true).apply{setPadding(0,dp(7),0,0)})
@@ -301,7 +323,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
             DevelopUgandaV269StoryDeskStore.SHOTS.forEach { shot -> host.addView(shotRow(shot)) }
         }
 
-        section("3 • REVIEW + RATE THE LAST TAKE")
+        val takesStart = section("Review and rate the take")
         val last=panelBlock()
         val hasTake = DevelopUgandaV269StoryDeskStore.clipCount(this) > 0 && DevelopUgandaV269StoryDeskStore.lastClip(this) != "—"
         last.addView(text(
@@ -352,7 +374,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
         review.addView(rr,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{topMargin=dp(7)})
         host.addView(review)
 
-        section("5 • DELIVERY INTENT")
+        val deliveryStart = section("Delivery")
         val delivery=panelBlock()
         delivery.addView(text("SOCIAL ${DevelopUgandaV269StoryDeskStore.socialPreset(this)} • ${DevelopUgandaV269StoryDeskStore.brandMode(this)}",9f,white,true))
         delivery.addView(text("These choices describe the intended delivery. They do not crop, watermark or alter the clean camera master by themselves.",7.8f,muted,false).apply{setPadding(0,dp(4),0,0)})
@@ -368,7 +390,10 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
         recent.addView(text(if(items.isEmpty())"NO STORY ACTIONS YET" else items.joinToString("\n") { "• $it" },8.2f,if(items.isEmpty())muted else white,false))
         host.addView(recent)
 
-        section("FINAL ACTIONS")
+        section("Share or reset")
+        if (scaffold.childCount > 1) scaffold.removeViewAt(0)
+        val links = listOf("Story" to storyStart, "Shots" to shotsStart, "Takes" to takesStart, "Delivery" to deliveryStart)
+        scaffold.addView(WorkflowPageNavigation.bar(this, scroll, links), 0, LinearLayout.LayoutParams(-1, -2))
         val a2=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         a2.addView(action("SHARE STORY SUMMARY",gold){shareSummary()},LinearLayout.LayoutParams(0,dp(46),1f).apply{rightMargin=dp(3)})
         a2.addView(action("RESET PROGRESS",red){confirmReset()},LinearLayout.LayoutParams(0,dp(46),1f).apply{leftMargin=dp(3)})
@@ -394,11 +419,15 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
 
     private fun shareSummary(){ val text="${DevelopUgandaV269StoryDeskStore.storyTitle(this).ifBlank{"develop.uganda story"}}\n${DevelopUgandaV269StoryDeskStore.statusSummary(this)}\n${DevelopUgandaV269StoryDeskStore.storyLocation(this)}"; startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,text)},"Share story summary")) }
     private fun confirmReset(){DevelopUgandaDialogStyler.PlatformPageBuilder(this).setTitle("Reset story progress?").setMessage("Story title stays, but shot completion, clip counters, rating and notes reset.").setPositiveButton("RESET"){_,_->DevelopUgandaV269StoryDeskStore.resetStoryProgress(this);refresh()}.setNegativeButton("CANCEL",null).show()}
-    private fun section(title:String){host.addView(text(title,9f,gold,true).apply{tag="du_section_label";setPadding(dp(2),dp(14),0,dp(6))})}
+    private fun section(title: String): TextView = text(title, 13f, gold, true).apply {
+        tag = "du_section_label"
+        setPadding(dp(2), dp(14), 0, dp(6))
+        host.addView(this)
+    }
     private fun panelBlock()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(11),dp(10),dp(11),dp(10));background=rounded(panel,line,18,1)}
     private fun text(value:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=value;textSize=size;setTextColor(color);if(bold)typeface=Typeface.DEFAULT_BOLD}
-    private fun input(hintText:String,value:String)=EditText(this).apply{hint=hintText;setHintTextColor(muted);setTextColor(white);textSize=9.5f;setText(value);setSingleLine(true);background=rounded(card,line,12,1);setPadding(dp(10),0,dp(10),0)}
-    private fun action(label:String,accent:Int,fn:()->Unit)=Button(this).apply{text=label;textSize=8f;setTextColor(white);typeface=Typeface.DEFAULT_BOLD;isAllCaps=false;gravity=Gravity.CENTER;background=rounded(card,accent,12,1);setOnClickListener{view->WorkflowTouch.action(this);DevelopUgandaV28012SafeActions.run(view.context,"STORY DESK ACTION"){fn()}}}
+    private fun input(hintText:String,value:String)=EditText(this).apply{hint=hintText;setHintTextColor(muted);setTextColor(white);textSize=14f;setText(value);setSingleLine(true);background=rounded(card,line,12,1);setPadding(dp(10),0,dp(10),0)}
+    private fun action(label:String,accent:Int,fn:()->Unit)=Button(this).apply{text=label;textSize=11f;setTextColor(white);typeface=Typeface.DEFAULT_BOLD;isAllCaps=false;gravity=Gravity.CENTER;background=rounded(card,accent,12,1);setOnClickListener{view->WorkflowTouch.action(this);DevelopUgandaV28012SafeActions.run(view.context,"STORY DESK ACTION"){fn()}}}
     private fun rounded(fill:Int,stroke:Int,radius:Int,width:Int)=GradientDrawable().apply{setColor(fill);cornerRadius=dp(radius).toFloat();setStroke(dp(width).coerceAtLeast(1),stroke)}
     private fun fieldLp()=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(44)).apply{topMargin=dp(6)}
     private fun fullButtonLp()=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(44)).apply{topMargin=dp(7)}

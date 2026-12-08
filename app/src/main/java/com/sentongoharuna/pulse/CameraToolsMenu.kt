@@ -110,7 +110,7 @@ internal class CameraToolsMenu(
         root.addView(box, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT))
         root.viewTreeObserver.addOnGlobalLayoutListener(layout)
         place()
-        timer = CameraOptionTimeout.watch(box, camera.window, ::close)
+        timer = CameraOptionTimeout.watch(box, camera.window, waitForWindowFocus = false, close = ::close)
         back.isEnabled = list
     }
 

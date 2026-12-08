@@ -154,6 +154,8 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
     protected val red = DevelopUgandaFivemods8Theme.record
     protected val white = DevelopUgandaFivemods8Theme.content
     protected val muted = DevelopUgandaFivemods8Theme.contentDim
+    private lateinit var searchField: EditText
+    private val settingSections = mutableListOf<Pair<String, View>>()
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
@@ -176,13 +178,13 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(10), space(12), space(10))
-            background = rounded(panel, gold, 18, 1)
-            addView(label(title, 13f, white, true).apply { tag = "du_page_title" })
-            addView(label(subtitle, 8.4f, muted, false).apply { setPadding(0, space(4), 0, 0) })
+            background = rounded(panel, line, 18, 0)
+            addView(label(title, 21f, white, true).apply { tag = "du_page_title" })
+            addView(label(subtitle, 12f, muted, false).apply { setPadding(0, space(4), 0, 0) })
         }
         page.addView(hero)
         val search = EditText(this).apply {
-            hint = "SEARCH SETTINGS"
+            hint = "Find a setting"
             setHintTextColor(muted)
             setTextColor(white)
             isSingleLine = true
@@ -191,6 +193,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             setPadding(space(12), space(8), space(12), space(8))
             background = rounded(card, line, 14, 1)
         }
+        searchField = search
         DevelopUgandaFivemods8Theme.applyTypeScale(search, 13f)
         search.doAfterTextChanged { editable ->
             val query = editable?.toString()?.trim().orEmpty()
@@ -213,11 +216,22 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
     }
 
     protected fun section(page: LinearLayout, title: String) {
-        page.addView(label(title, 11f, muted, true).apply {
+        val heading = label(title, 14f, gold, true).apply {
             tag = "du_section_label"
-            letterSpacing = 0.08f
-            setPadding(space(3), space(8), 0, space(4))
-        })
+            setPadding(space(3), space(10), 0, space(5))
+        }
+        settingSections += title.lowercase().replaceFirstChar(Char::uppercaseChar) to heading
+        page.addView(heading)
+    }
+
+    protected fun showSettingsPage(scroll: ScrollView) {
+        val nav = WorkflowPageNavigation.bar(this, scroll, listOf("Search" to scroll) + settingSections) {
+            if (!searchField.text.isNullOrEmpty()) searchField.text.clear()
+            searchField.clearFocus()
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(searchField.windowToken, 0)
+        }
+        setContentView(WorkflowPageNavigation.frame(scroll, nav))
     }
 
     protected fun info(page: LinearLayout, title: String, detail: String, accent: Int = cyan) {
@@ -446,8 +460,8 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "CAMERA SETTINGS • V289.30",
-            "CAPTURE • OUTPUT • SOUND • CONTINUITY • MOTION"
+            "Camera settings",
+            "Capture, output, audio and display"
         )
 
         section(page, "DISPLAY LAYOUT")
@@ -582,7 +596,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
 
         section(page, "VERIFICATION")
         info(page, "V277 CAMERA SETTINGS STATUS", DevelopUgandaV275ControlSurface.verificationSummary(this), green)
-        setContentView(scroll)
+        showSettingsPage(scroll)
     }
 }
 
@@ -599,8 +613,8 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val (scroll, page) = basePage(
-            "WORKFLOW + SYSTEM SETTINGS",
-            "WORKFLOW • GUIDANCE • STORY • RECOVERY • ACCESSIBILITY"
+            "Workflow settings",
+            "Appearance, guidance, touch and accessibility"
         )
 
         section(page, "APPEARANCE")
@@ -808,6 +822,6 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
 
         section(page, "VERIFICATION")
         info(page, "V277 WORKFLOW STATUS", DevelopUgandaV275ControlSurface.verificationSummary(this), green)
-        setContentView(scroll)
+        showSettingsPage(scroll)
     }
 }

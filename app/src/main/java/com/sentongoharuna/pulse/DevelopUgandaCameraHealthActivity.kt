@@ -36,22 +36,36 @@ class DevelopUgandaCameraHealthActivity :
     AppCompatActivity() {
 
     private lateinit var host: LinearLayout
-    private lateinit var live: TextView
+    private lateinit var powerValue: TextView
+    private lateinit var spaceValue: TextView
+    private lateinit var heatValue: TextView
+    private lateinit var micValue: TextView
     private val updates = android.os.Handler(android.os.Looper.getMainLooper())
     private val monitor = object : Runnable {
         override fun run() {
             val current = CameraHealthReadout.read(this@DevelopUgandaCameraHealthActivity)
-            val next = current.display()
-            if (live.text != next) {
-                live.text = next
-                live.setTextColor(if (current.thermal in listOf("Severe", "Critical", "Emergency")) amber else white)
-                if (DevelopUgandaMotionPreferences.animationAllowed(this@DevelopUgandaCameraHealthActivity)) {
-                    live.animate().cancel()
-                    live.alpha = 0.65f
-                    live.animate().alpha(1f).setDuration(145L).start()
-                }
-            }
+            showReading(powerValue, when {
+                current.battery == null -> "Unavailable"
+                current.charging -> "${current.battery}% · charging"
+                else -> "${current.battery}%"
+            })
+            showReading(spaceValue, current.freeGb?.let { String.format(java.util.Locale.US, "%.1f GB", it) }
+                ?: "Unavailable")
+            showReading(heatValue, current.thermal,
+                if (current.thermal in listOf("Severe", "Critical", "Emergency")) amber else white)
+            showReading(micValue, current.input)
             updates.postDelayed(this, 1_500L)
+        }
+    }
+
+    private fun showReading(view: TextView, next: String, color: Int = white) {
+        if (view.text == next) return
+        view.text = next
+        view.setTextColor(color)
+        if (DevelopUgandaMotionPreferences.animationAllowed(this)) {
+            view.animate().cancel()
+            view.alpha = .65f
+            view.animate().alpha(1f).setDuration(145L).start()
         }
     }
 
@@ -119,19 +133,19 @@ class DevelopUgandaCameraHealthActivity :
 
         root.addView(
             label(
-                "develop.uganda • CAMERA HEALTH V227",
-                18f,
-                DevelopUgandaFivemods8Theme.accent,
+                "Camera health",
+                24f,
+                white,
                 true
             )
         )
 
         root.addView(
             label(
-                "REAL DEVICE CAPABILITIES • NO INVENTED LENSES • SESSION-DEPENDENT ITEMS ARE LABELLED",
-                8f,
+                "Live device readings",
+                12f,
                 muted,
-                true
+                false
             ).apply {
                 setPadding(
                     0,
@@ -142,18 +156,36 @@ class DevelopUgandaCameraHealthActivity :
             }
         )
 
-        live = label("", 13f, white, false).apply {
-            tag = "camera_health_live_readout"
-            setPadding(dp(10),dp(8),dp(10),dp(8))
-            background = rounded(DevelopUgandaFivemods8Theme.surfaceRaised, cyan)
+        fun row() = LinearLayout(this).apply {
+            root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         }
-        root.addView(live, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        fun metric(row: LinearLayout, name: String): TextView {
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = rounded(DevelopUgandaFivemods8Theme.surfaceRaised, DevelopUgandaFivemods8Theme.outline)
+                addView(label(name, 11f, muted, false))
+            }
+            val value = label("Checking…", 17f, white, true)
+            tile.addView(value)
+            row.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                if (row.childCount > 0) marginStart = dp(7)
+            })
+            return value
+        }
+        val resources = row()
+        resources.tag = "camera_health_live_readout"
+        powerValue = metric(resources, "Battery")
+        spaceValue = metric(resources, "Free storage")
+        val inputs = row()
+        heatValue = metric(inputs, "Thermal")
+        micValue = metric(inputs, "Microphone")
         val refresh =
             Button(
                 this
             ).apply {
                 text =
-                    "REFRESH CAMERA HEALTH"
+                    "Recheck camera capabilities"
 
                 isAllCaps =
                     false

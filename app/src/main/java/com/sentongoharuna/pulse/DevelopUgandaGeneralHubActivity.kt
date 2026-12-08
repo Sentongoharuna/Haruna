@@ -289,6 +289,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         v28012SafeUi("HUB LIVE STATUS") {
             if (liveCardDataEnabled()) handler.postDelayed(liveTick, 500L)
         }
+
         v28012SafeUi("HUB STAGES") { restartFlowMotion() }
 
         if (hasResumedOnce) {
@@ -392,7 +393,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             setBackgroundColor(ink)
         }
 
+        val stageLinks = mutableListOf<Pair<String, View>>("Home" to scroll)
         val hero = panelBlock().apply {
+            background = rounded(card, gold, 18, 1)
             val titleRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -418,9 +421,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             titleRow.addView(help, LinearLayout.LayoutParams(dp(42), dp(42)))
             addView(titleRow)
 
-            addView(text("Camera and production workflow", 12f, muted, false).apply {
-                setPadding(0, 0, 0, space(8))
+            val profile = DevelopUgandaModeProfiles.selected(this@DevelopUgandaGeneralHubActivity)
+            addView(text(profile.displayName, 19f, white, true).apply {
+                setPadding(0, space(3), 0, space(5))
             })
+            addView(v267ActionButton("Open camera", profile.chromeAccentColor) { v267OpenSelectedMode() },
+                LinearLayout.LayoutParams(-1, dp(48)))
             val settingsRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -453,21 +459,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     bottomMargin = space(3)
                 },
             )
-            addView(
-                text(
-                    "PREPARE → SHOOT → DIRECT / MONITOR → REVIEW / COLOR → EDIT / DELIVER",
-                    9.2f,
-                    muted,
-                    true
-                ).apply { setPadding(0, space(9), 0, 0) }
-            )
             DevelopUgandaV28012RuntimeGuard.lastCrashSummary(this@DevelopUgandaGeneralHubActivity)?.let { crash ->
                 addView(text(crash, 7.2f, red, true).apply {
                     setPadding(0, space(7), 0, space(2))
                     maxLines = 3
                 })
             }
-            addView(buildFlowTrack())
             lastRefreshView = text("READOUT UPDATE • —", 9f, muted, false).apply {
                 typeface = Typeface.MONOSPACE
                 setPadding(0, space(5), 0, 0)
@@ -477,7 +474,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         page.addView(hero)
         page.addView(buildV28012ProWorkflowConsole())
 
-        section(page, "1 • PREPARE • PROJECT / HEALTH / AUDIO / CAMERA")
+        stageLinks += "Prepare" to section(page, "Prepare the shoot")
         page.addView(
             routeCard(
                 "SMART STORY / FIELD DESK",
@@ -506,7 +503,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
         )
 
-        section(page, "2 • SHOOT • FRAME / LIGHT / FOCUS / RECORD")
+        stageLinks += "Shoot" to section(page, "Choose a camera")
         DevelopUgandaModeProfiles.all().forEach { profile ->
             page.addView(routeCard(profile) { modeRouteStatus(profile) })
         }
@@ -519,7 +516,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ) { DevelopUgandaV277LightingExposure.lightStatus(this) }
         )
 
-        section(page, "3 • DIRECT / MONITOR • LOCAL / REMOTE / MULTI-CAM / LIVE CUT")
+        stageLinks += "Direct" to section(page, "Direct and monitor")
         page.addView(
             routeCard(
                 "LOCAL DIRECTOR MONITOR",
@@ -553,7 +550,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ) { directorSetupStatus(true) }
         )
 
-        section(page, "4 • REVIEW / COLOR • RATE / PROXY / PROTECT / GRADE")
+        stageLinks += "Review" to section(page, "Review and color")
         page.addView(
             routeCard(
                 "PROXY SYNC / MULTI-CAM REVIEW",
@@ -598,7 +595,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
         )
 
-        section(page, "5 • EDIT / DELIVER • ASSEMBLE / QUEUE / SHARE")
+        stageLinks += "Deliver" to section(page, "Edit and deliver")
         page.addView(
             routeCard(
                 "V274 DELIVERY QUEUE • PRESERVED",
@@ -624,7 +621,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ) { "DELIVERY ${DevelopUgandaV269StoryDeskStore.socialPreset(this)} • ${DevelopUgandaV269StoryDeskStore.brandMode(this)}" }
         )
 
-        section(page, "DEEP PRO STATUS + INTELLIGENCE • PRESERVED / CONNECTED")
+        stageLinks += "Advanced" to section(page, "Advanced tools")
+        page.addView(buildFlowTrack())
         page.addView(buildV280SmartDirector())
         page.addView(buildV279ActiveShootingHome())
         page.addView(buildV275ControlSurface())
@@ -681,7 +679,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 2)
         DevelopUgandaFivemods8Theme.enforceTouchTargets(scroll)
         scroll.post { animateEntrance(hero) }
-        return scroll
+        return WorkflowPageNavigation.frame(scroll, WorkflowPageNavigation.bar(this, scroll, stageLinks))
     }
 
     private inline fun v28012SafeUi(area: String, block: () -> Unit) {
@@ -2686,8 +2684,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
         }
 
-    private fun section(host: LinearLayout, value: String) {
-        val label = text(value, 12f, gold, true).apply {
+    private fun section(host: LinearLayout, value: String): TextView {
+        val label = text(value, 17f, gold, true).apply {
             tag = "du_section_label"
             setPadding(space(4), space(16), 0, space(7))
         }
@@ -2700,6 +2698,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 label.animate().alpha(1f).translationX(0f).useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity).start()
             }
         }, (sections.size * 45L).coerceAtMost(450L))
+        return label
     }
 
     private fun routeCard(
@@ -2776,9 +2775,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val arrow = text("›", 17f, white, true).apply { gravity = Gravity.CENTER }
         titleRow.addView(arrow, LinearLayout.LayoutParams(dp(28), dp(28)))
         shell.addView(titleRow)
-        shell.addView(
-            text(detail, 8.8f, muted, false).apply { setPadding(0, space(4), 0, 0) }
-        )
+        shell.addView(text(detail, 11f, muted, false).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, space(3), 0, 0)
+        })
 
         val live = if (liveProvider != null) {
             var initialFault: DevelopUgandaV28012RuntimeGuard.UiFault? = null

@@ -14,7 +14,8 @@ import android.widget.PopupWindow
 
 /** Observes input before child views consume it. Camera telemetry never restarts the idle clock. */
 internal class CameraOptionTimeout private constructor(
-    private val host: View, private val window: Window?, private val close: () -> Unit
+    private val host: View, private val window: Window?, private val waitForWindowFocus: Boolean,
+    private val close: () -> Unit
 ) : View.OnAttachStateChangeListener {
     companion object {
         private val windows = java.util.WeakHashMap<Window, Input>()
@@ -40,8 +41,11 @@ internal class CameraOptionTimeout private constructor(
             }.setNegativeButton("Cancel",null).create()
             DevelopUgandaDialogStyler.show(chooser, DevelopUgandaCameraPage.MAIN)
         }
-        fun watch(view:View,window:Window?,close:()->Unit):CameraOptionTimeout {
-            return CameraOptionTimeout(view,window,close).also {
+        fun watch(view: View, window: Window?, close: () -> Unit): CameraOptionTimeout =
+            watch(view, window, waitForWindowFocus = true, close = close)
+
+        fun watch(view: View, window: Window?, waitForWindowFocus: Boolean, close: () -> Unit): CameraOptionTimeout {
+            return CameraOptionTimeout(view, window, waitForWindowFocus, close).also {
                 view.addOnAttachStateChangeListener(it)
                 if(view.isAttachedToWindow) it.onViewAttachedToWindow(view)
             }
@@ -61,7 +65,7 @@ internal class CameraOptionTimeout private constructor(
             }
             frame.addView(content)
             p.contentView=frame
-            timer=watch(frame,null,p::dismiss)
+            timer=watch(frame,null,close=p::dismiss)
         }
     }
 
@@ -90,7 +94,7 @@ internal class CameraOptionTimeout private constructor(
         // Only the field being edited in this panel can keep it open. An offscreen
         // search field may retain keyboard focus after a camera settings drawer closes.
         val editor = host.findFocus() as? EditText
-        if (!host.hasWindowFocus() || editor?.isShown == true) { reset(); return@Runnable }
+        if ((waitForWindowFocus && !host.hasWindowFocus()) || editor?.isShown == true) { reset(); return@Runnable }
         if (DevelopUgandaBroadcastPresentation.motionLevel(host.context) == DevelopUgandaMotionLevel.OFF) {
             stop(); close(); return@Runnable
         }

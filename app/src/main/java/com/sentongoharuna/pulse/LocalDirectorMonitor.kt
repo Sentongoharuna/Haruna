@@ -33,22 +33,23 @@ class LocalDirectorMonitor : AppCompatActivity() {
             setTextColor(palette.content)
         })
         page.addView(TextView(this).apply {
-            text = "Open Main Camera with a monitor tool already active. The scopes measure the camera preview."
+            text = "Choose what to monitor in Main Camera."
             textSize = 13f
             setTextColor(palette.contentDim)
         })
-        for ((tool, title) in listOf(
-            "waveform" to "Exposure · Luma waveform",
-            "parade" to "Color · RGB parade",
-            "guides" to "Composition · Frame guides",
-            "audio" to "Sound · Audio headroom",
-            "pairing" to "Main Camera · Director pairing"
+        for ((tool, title, details) in listOf(
+            Triple("waveform", "Exposure", "Luma waveform"),
+            Triple("parade", "Color", "Red, green and blue levels"),
+            Triple("guides", "Framing", "Composition guides"),
+            Triple("audio", "Sound", "Audio headroom"),
+            Triple("pairing", "Camera host", "Pair a director phone on Wi-Fi")
         )) {
             page.addView(Button(this).apply {
-                text = title
                 isAllCaps = false
+                gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
                 DevelopUgandaBroadcastPresentation.workflowAction(this)
-                CameraPreviewStyle.regularLabel(this)
+                WorkflowMenuStyle.label(this, title, details)
+                minimumHeight = (62 * resources.displayMetrics.density).toInt()
                 setOnClickListener {
                     WorkflowTouch.action(this)
                     startActivity(mainCamera(this@LocalDirectorMonitor, tool))
