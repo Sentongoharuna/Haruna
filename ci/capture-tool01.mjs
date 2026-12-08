@@ -1,0 +1,49 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+const chrome = spawn('google-chrome', ['--headless','--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=9227','--user-data-dir=/tmp/du-corner-capture','about:blank'],{stdio:'ignore'});
+try {
+ let tab;
+ for(let i=0;i<60&&!tab;i++){try{tab=(await (await fetch('http://localhost:9227/json/list')).json()).find(t=>t.type==='page')}catch{} if(!tab)await new Promise(r=>setTimeout(r,250))}
+ assert(tab,'Chrome did not start');
+ const ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
+ let seq=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id)pending.get(m.id)?.(m)};
+ async function cdp(method,params={}){const id=++seq;const result=new Promise(r=>pending.set(id,r));ws.send(JSON.stringify({id,method,params}));const response=await result;assert(!response.error,JSON.stringify(response));return response.result}
+ await cdp('Emulation.setDeviceMetricsOverride',{width:832,height:1230,deviceScaleFactor:1.5,mobile:false});
+ async function evalJS(expression){const id=++seq;const result=new Promise(r=>pending.set(id,r));ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true,timeout:35000}}));const m=await result;assert(!m.error&&!m.result.exceptionDetails,JSON.stringify(m));return m.result.result.value}
+ const palette=':root{--page:#0F1B3D;--card:#19294F;--ink:#FFFFFF;--muted:#FFFFFF;--line:#53698E;--accent:#D0B06F;--gap:8px;--radius:18px;--target:48px;--type:13px}';
+ const css=readFileSync('app/src/main/assets/workflow_camera_tools.css','utf8');
+ const html=readFileSync('app/src/main/assets/spatial_scene.html','utf8').replace('<body>','<body data-corner>').replace('</style>','</style><style>'+palette+css+'</style>');
+ await evalJS('document.open();document.write('+JSON.stringify(html)+');document.close()');
+ execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-loop','1','-framerate','10',
+  '-i','app/src/androidTest/assets/pipe-paving.jpg','-t','1.5','-vf',
+  "scale=720:480:force_original_aspect_ratio=increase,crop=480:240:x='60+20*t':y='(in_h-out_h)*.5'",
+  '-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart','/tmp/du-tool01-demo.mp4']);
+ const fixture=readFileSync('/tmp/du-tool01-demo.mp4').toString('base64');
+ await evalJS(`(async()=>{
+  const until=async f=>{for(let i=0;i<160&&!f();i++)await new Promise(r=>setTimeout(r,40));if(!f())throw Error(msg.textContent)};
+  const dt=new DataTransfer();
+  dt.items.add(new File([Uint8Array.from(atob('${fixture}'),ch=>ch.charCodeAt(0))],'paving-demo.mp4',{type:'video/mp4'}));
+  el('file').files=dt.files;
+  el('file').dispatchEvent(new Event('change'));
+  await until(()=>!left.disabled);
+  left.click();
+  seek.value=400;
+  seek.dispatchEvent(new Event('input'));
+  await until(()=>!right.disabled);
+  await until(()=>el('guide').textContent.includes('quick matches'));
+  right.click();
+  if(el('workspace').hidden||comparison.hidden||points.length<24)throw Error('Comparison did not open');
+  await new Promise(requestAnimationFrame);
+  return points.length;
+ })()`);
+ const size=(await cdp('Page.getLayoutMetrics')).cssContentSize;
+ const screen=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,
+  clip:{x:0,y:0,width:832,height:Math.ceil(size.height),scale:1}});
+ writeFileSync('Tool-01-Comparison.png',Buffer.from(screen.data,'base64'));
+ await cdp('Emulation.setDeviceMetricsOverride',{width:399,height:931,deviceScaleFactor:2,mobile:true});
+ await evalJS("setMode('coverage');document.getElementById('workspace').scrollIntoView({block:'start'})");
+ const compact=await cdp('Page.captureScreenshot',{format:'png'});
+ writeFileSync('Tool-01-Coverage.png',Buffer.from(compact.data,'base64'));
+ ws.close();
+}finally{chrome.kill()}

@@ -6,10 +6,19 @@
 [data-corner] header { display:flex; justify-content:space-between; gap:12px; align-items:center }
 [data-corner] h1 { font-size:21px; margin:0 }
 [data-corner] #liveSource, [data-corner] #compare, [data-corner] #scene {
-  max-height:48vh; display:block; object-fit:contain;
+  max-height:48vh; display:block; object-fit:contain; border-radius:10px;
 }
 [data-corner] canvas[hidden], [data-corner] video[hidden] { display:none!important }
-[data-corner] #compare { width:100%; background:#080d18 }
+[data-corner] #compare { width:100%; background:#080d18; border:1px solid var(--line,#53698e) }
+[data-corner] #workspace button[aria-pressed="true"] {
+ border-color:var(--accent,#d0b06f); box-shadow:inset 0 -2px var(--accent,#d0b06f);
+}
+[data-corner] #guide[data-quality] { border-inline-start-width:3px }
+[data-corner] #guide[data-quality="good"] { border-inline-start-color:#81dfce }
+[data-corner] #guide[data-quality="attention"] { border-inline-start-color:#d0b06f }
+[data-corner] #coverageKey { display:block; color:#fff; font-size:.9em; padding:4px 0 }
+[data-corner] #coverageKey[hidden] { display:none }
+[data-corner] #timing:not(:empty) { display:inline-block; margin:6px 0 }
 [data-corner] #split { width:min(220px, 100%); vertical-align:middle }
 [data-corner] #inspector, [data-corner] #guide { min-height:1.3em }
 [data-corner] #workspace, [data-corner] #bookmarks { padding:8px 0; }
@@ -37,6 +46,7 @@
 <button id="coverage" aria-pressed="false">Coverage</button>
 <button id="orbit" aria-pressed="false">3D Orbit</button>
 <canvas id="compare" aria-label="Source view and reconstruction, tap a reconstructed point to inspect"></canvas>
+<small id="coverageKey" hidden>Coverage counts areas with matched points. Brighter green means more matches.</small>
 <label id="splitLabel">Split view <input type="range" id="split" min="0" max="100" value="50"></label>
 <p id="inspector" role="status">Tap a matched area to locate it in both source frames.</p>
 </section>
@@ -83,6 +93,8 @@ const liveImage = el('liveSource'), liveInk = liveImage.getContext('2d');
 const views = [];
 let mode = 'comparison', selected = null, regions = [], live = false, cameraPair = false, previewPending = false;
 let previewRequest, previewExpiry, guideTask, liveTime = 0, second = null, upperImage = null, lowerImage = null;
+let firstDetail = null, latestPreview = null, splitDrag = null;
+let compareWidth = 0, compareHeight = 0;
 let firstSize = null, bookmarkKey = null, sourceKey = null, saveInProgress = false, exportingView = false;
 const currentTime = () => cameraPair ? liveTime : v.currentTime;
 let report=null,near=0,far=1;
@@ -107,6 +119,7 @@ function grab(){ctx.drawImage(v,0,0,frame.width,frame.height);return ctx.getImag
 left.onclick=()=>{
  if (!presented) return;
  first=presented;firstTime=currentTime();firstSize=[frame.width,frame.height];
+ firstDetail=studio ? detailFrame(live ? latestPreview : v) : null;
  reset();right.disabled=true;
  msg.textContent=live?'First view held. Move the camera sideways.':'Move the slider forward to a nearby view taken farther along the selected direction.';
  queueGuide();
@@ -130,6 +143,7 @@ right.onclick=()=>{
  const result=reconstruct(first,presented,frame.width,frame.height,opt);
  if(result.length<24){msg.textContent='Too few reliable matches. Try a closer frame with texture and less camera rotation.';return}
  const secondTime=currentTime(), livePair=cameraPair;
+ const detail=studio ? detailFrame(livePair ? latestPreview : v) : null;
  second=presented;
  if(live) { stopLive(true); right.disabled=false; }
  points=result;
@@ -139,7 +153,7 @@ right.onclick=()=>{
  const units=raw===''?'relative units':'m';
  report={first_s:firstTime,second_s:secondTime,live:livePair,units:raw===''?'relative':'meters',travel_cm:raw||'unspecified',horizontal_fov_deg:degrees,sample_step:step,match_threshold:threshold,direction:travel>0?'right':'left'};
  el('stats').textContent=result.length+' / '+tested+' samples matched · Middle 80% depth: '+near.toFixed(2)+'–'+far.toFixed(2)+' '+units;
- el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=sceneBitmap(first);lowerImage=sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');}msg.textContent=result.length+' colored 3D points. Drag to orbit. Depth and scale are approximate.'};
+ el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=firstDetail||sceneBitmap(first);lowerImage=detail||sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');}msg.textContent=result.length+' colored 3D points. Drag to orbit. Depth and scale are approximate.'};
 function draw(){g.fillStyle='#080d18';g.fillRect(0,0,c.width,c.height);const projected=points.map(p=>{const [x,y,z]=center.map((n,k)=>p[k]-n),u=x*Math.cos(yaw)+z*Math.sin(yaw),d=z*Math.cos(yaw)-x*Math.sin(yaw);return [u,y*Math.cos(pitch)-d*Math.sin(pitch),d*Math.cos(pitch)+y*Math.sin(pitch),p]});projected.sort((a,b)=>a[2]-b[2]);for(const [x,y,z,p] of projected){g.fillStyle=el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3,6).join(',')+')';g.fillRect(320+x*scale*el('zoom').value,150-y*scale*el('zoom').value,3,3)}}
 c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY];draw()};c.onpointerup=c.onpointercancel=()=>drag=null;el('zoom').oninput=draw;
 el('view').onchange=()=>{yaw=el('view').value==='Side'?Math.PI/2:0;pitch=el('view').value==='Top'?Math.PI/2:0;draw()};
@@ -160,6 +174,7 @@ function queueGuide() {
 function updateGuide() {
  const guide = el('guide');
  const opt = settings();
+ guide.removeAttribute('data-quality');
  if (!presented) return;
  if (!first) { guide.textContent = 'Hold the first view, then slide sideways with the phone level.'; return; }
  if (!opt || firstSize[0] !== frame.width || firstSize[1] !== frame.height) {
@@ -169,6 +184,7 @@ function updateGuide() {
  const normal = { ...opt, step: 11, threshold: Math.max(.81, opt.threshold) };
  const matches = reconstruct(first, presented, width, height, normal);
  if (matches.length < 8) {
+  guide.dataset.quality='attention';
   const reversed = reconstruct(first, presented, width, height, {...normal, travel: -normal.travel});
   guide.textContent = reversed.length >= 8
    ? 'The views match in the opposite direction. Check Camera travel.'
@@ -178,13 +194,18 @@ function updateGuide() {
  }
  const offsets = matches.map(p => Math.abs(p[7] - p[9])).sort((a,b) => a-b);
  const shifts = matches.map(p => Math.abs(p[6] - p[8])).sort((a,b) => a-b);
+ const sideways=shifts[shifts.length >> 1];
+ guide.dataset.quality='attention';
  if (offsets[offsets.length >> 1] >= 2) {
   guide.textContent = 'Keep the phone level and reduce rotation.';
- } else if (shifts[shifts.length >> 1] > width * .12) {
+ } else if (sideways > width * .12) {
   guide.textContent = 'Use a closer second position to keep more of the scene in both views.';
  } else {
   const filled = new Set(matches.map(p => Math.floor(p[6] / width * 4) + 4 * Math.floor(p[7] / height * 3)));
-  guide.textContent = 'Pair check: '+matches.length+' quick matches across '+filled.size+' of 12 sampled areas.';
+  if (filled.size >= 6) guide.dataset.quality='good';
+  const movement=Math.round(sideways * 100 / width);
+  guide.textContent = matches.length+' quick matches across '+filled.size+' of 12 areas · '+movement+'% sideways shift.';
+  if (filled.size < 6) guide.textContent += ' Include more shared texture.';
  }
 }
 
@@ -233,6 +254,7 @@ function receivePreview(uri, at) {
  const image = new Image();
  image.onload = () => {
   if (!live) return;
+  latestPreview=image;
   const ratio = 240 / Math.max(image.width, image.height);
   frame.width = liveImage.width = Math.max(1, Math.round(image.width * ratio));
   frame.height = liveImage.height = Math.max(1, Math.round(image.height * ratio));
@@ -248,6 +270,18 @@ function receivePreview(uri, at) {
  };
  image.onerror = () => { if (live) previewRequest = setTimeout(requestPreview, 750); };
  image.src = uri;
+}
+
+function detailFrame(source) {
+ if (!source) return null;
+ const width=source.videoWidth||source.width, height=source.videoHeight||source.height;
+ if (!width||!height) return null;
+ const ratio=Math.min(1,720/Math.max(width,height));
+ const bitmap=document.createElement('canvas');
+ bitmap.width=Math.max(1,Math.round(width*ratio));
+ bitmap.height=Math.max(1,Math.round(height*ratio));
+ bitmap.getContext('2d').drawImage(source,0,0,bitmap.width,bitmap.height);
+ return bitmap;
 }
 
 function sceneBitmap(rgba) {
@@ -267,6 +301,8 @@ function setMode(next) {
  c.hidden = el('zoomLabel').hidden = next !== 'orbit';
  comparison.hidden = next === 'orbit';
  el('splitLabel').hidden = next !== 'comparison' || window.innerWidth >= 620;
+ el('coverageKey').hidden = next !== 'coverage';
+ comparison.style.cursor = el('splitLabel').hidden ? 'crosshair' : 'ew-resize';
  if (next === 'orbit') draw(); else drawComparison();
 }
 
@@ -277,11 +313,15 @@ function drawComparison() {
  const wide = window.innerWidth >= 620;
  const width = frame.width, height = frame.height;
  const columns = wide || (mode === 'coverage' && selected) ? 2 : 1;
- comparison.width = width * columns;
- comparison.height = height;
- const ink = compareInk;
+ compareWidth=width*columns;
+ compareHeight=height;
+ const raster = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+ comparison.width=Math.round(compareWidth*raster);
+ comparison.height=Math.round(compareHeight*raster);
+ const ink=compareInk;
+ ink.setTransform(comparison.width/compareWidth,0,0,comparison.height/compareHeight,0,0);
  ink.fillStyle = '#080d18';
- ink.fillRect(0,0,comparison.width,height);
+ ink.fillRect(0,0,compareWidth,height);
  regions = [];
  const cloud = x => {
   ink.fillStyle = '#080d18';
@@ -292,15 +332,21 @@ function drawComparison() {
    ink.fillRect(x + p[6] - size / 2,p[7] - size / 2,size,size);
   }
  };
- const coverageMap = () => {
+ const coverageMap = (offset, secondView=false) => {
   const cols = 12, rows = 8;
   const counts = new Uint16Array(cols * rows);
-  for (const p of points) counts[Math.min(rows - 1,Math.floor(p[7] / height * rows)) * cols + Math.min(cols - 1,Math.floor(p[6] / width * cols))]++;
-  for (let i = 0; i < counts.length; i++) {
-   const x = i % cols * width / cols, y = Math.floor(i / cols) * height / rows;
-   ink.fillStyle = counts[i] ? 'rgba(22,200,166,.42)' : 'rgba(4,10,18,.78)';
-   ink.fillRect(x,y,width / cols,height / rows);
+  for (const p of points) {
+   const x=p[secondView?8:6], y=p[secondView?9:7];
+   counts[Math.min(rows-1,Math.floor(y/height*rows))*cols+Math.min(cols-1,Math.floor(x/width*cols))]++;
   }
+  for (let i = 0; i < counts.length; i++) {
+   const x=offset+i%cols*width/cols, y=Math.floor(i/cols)*height/rows;
+   ink.fillStyle=counts[i]?'rgba(29,206,176,'+Math.min(.62,.20+counts[i]*.045)+')':'rgba(4,10,18,.72)';
+   ink.fillRect(x,y,width/cols,height/rows);
+   ink.strokeStyle='rgba(224,240,251,.22)';ink.lineWidth=.35;
+   ink.strokeRect(x,y,width/cols,height/rows);
+  }
+  return counts.reduce((total,n)=>total+Number(n>0),0);
  };
  const caption = (text,x) => {
   ink.font = 'bold '+Math.max(9,width * .045)+'px sans-serif';
@@ -312,13 +358,13 @@ function drawComparison() {
   ink.strokeStyle = '#fff';
   ink.beginPath();ink.arc(x,y,4,0,Math.PI*2);ink.stroke();
  };
- ink.drawImage(upperImage,0,0);
+ ink.drawImage(upperImage,0,0,width,height);
  if (mode === 'coverage') {
-  coverageMap();caption('Coverage · green = matched',0);
+  const firstCells=coverageMap(0);caption('First view · '+firstCells+'/96 cells',0);
   regions.push({offset:0,start:0,end:width,second:false});
   if (columns === 2) {
-   ink.drawImage(lowerImage,width,0);
-   caption('Second view',width);
+   ink.drawImage(lowerImage,width,0,width,height);
+   caption('Second view · '+coverageMap(width,true)+'/96 cells',width);
    regions.push({offset:width,start:width,end:width*2,second:true});
   }
  } else if (wide) {
@@ -327,7 +373,11 @@ function drawComparison() {
  } else {
   const x = width * Number(el('split').value) / 100;
   ink.save();ink.beginPath();ink.rect(x,0,width-x,height);ink.clip();cloud(0);ink.restore();
-  ink.fillStyle='#fff';if(x>0&&x<width)ink.fillRect(x-0.5,0,1,height);
+  if(x>0&&x<width){
+   ink.fillStyle='#fff';ink.fillRect(x-.5,0,1,height);
+   ink.fillStyle='#0b1627';ink.beginPath();ink.arc(x,height/2,7,0,Math.PI*2);ink.fill();
+   ink.strokeStyle='#fff';ink.lineWidth=1;ink.stroke();
+  }
   caption('First view / Reconstruction',0);
   regions.push({offset:0,start:0,end:width,second:false});
  }
@@ -337,13 +387,35 @@ function drawComparison() {
  }
 }
 
+function comparePoint(event) {
+ const rect=comparison.getBoundingClientRect();
+ const scale=Math.min((rect.width-2*comparison.clientLeft)/compareWidth,
+     (rect.height-2*comparison.clientTop)/compareHeight);
+ return {
+  x:(event.clientX-rect.left-(rect.width-compareWidth*scale)/2)/scale,
+  y:(event.clientY-rect.top-(rect.height-compareHeight*scale)/2)/scale
+ };
+}
+
+function startSplit(event) {
+ if (el('splitLabel').hidden || !points.length) return;
+ const {x,y}=comparePoint(event);
+ if (y<0||y>compareHeight||Math.abs(x-compareWidth*Number(el('split').value)/100)>compareWidth*.08) return;
+ splitDrag=event.pointerId;
+ comparison.setPointerCapture(event.pointerId);
+}
+
+function moveSplit(event) {
+ if(splitDrag!==event.pointerId)return;
+ const {x}=comparePoint(event);
+ el('split').value=Math.round(Math.max(0,Math.min(100,100*x/compareWidth)));
+ drawComparison();
+}
+
 function inspectMatch(event) {
- const rect = comparison.getBoundingClientRect();
- const scale = Math.min(rect.width / comparison.width, rect.height / comparison.height);
- const x = (event.clientX-rect.left-(rect.width-comparison.width*scale)/2) / scale;
- const y = (event.clientY-rect.top-(rect.height-comparison.height*scale)/2) / scale;
+ const {x,y}=comparePoint(event);
  const slot = regions.find(r => x >= r.start && x < r.end);
- if (!slot || y<0 || y>=comparison.height) return;
+ if (!slot || y<0 || y>=compareHeight) return;
  let closest = null, distance = Math.max(8, report.sample_step * 1.6);
  for (const point of points) {
   const d = Math.hypot(point[slot.second? 8:6] - (x-slot.offset),point[slot.second? 9:7] - y);
@@ -481,7 +553,13 @@ if (studio) {
  };
  for (const tab of ['comparison','coverage','orbit']) el(tab).onclick = () => { if (!exportingView) setMode(tab); };
  el('split').oninput = drawComparison;
- comparison.onpointerup = inspectMatch;
+ comparison.onpointerdown=startSplit;
+ comparison.onpointermove=moveSplit;
+ comparison.onpointercancel=()=>{splitDrag=null;};
+ comparison.onpointerup=event=>{
+  if(splitDrag===event.pointerId){splitDrag=null;return;}
+  inspectMatch(event);
+ };
  el('bookmark').onclick = addBookmark;el('restoreView').onclick = restoreBookmark;
  el('still').onclick = saveStill;el('orbitClip').onclick = saveOrbit;
  addEventListener('resize', () => setMode(mode));
