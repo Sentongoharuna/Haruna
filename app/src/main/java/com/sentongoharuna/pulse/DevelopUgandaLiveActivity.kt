@@ -280,6 +280,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         )
     }
     private var f9LiveTake: DevelopUgandaFivemods9DualOutputExporter.TakeMetadata? = null
+    private val liveBrandTimeline = BrandTelemetryTimeline()
+    private var liveBrandSensors: LiveBrandTelemetry? = null
     @Volatile private var f9LiveActualIso: Int? = null
     @Volatile private var f9LiveActualShutterNs: Long? = null
     private val f9LiveCaptureCallback =
@@ -468,6 +470,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        liveBrandSensors?.close()
+        liveBrandSensors = null
         liveBindGeneration++
         closePreviewEffect()
         liveGraphicsThread?.quitSafely()
@@ -4739,6 +4743,24 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         }
     }
 
+    private fun captureLiveBrandTelemetry(elapsedMs: Long) {
+        val tags = f9LiveTake?.brandSelection?.enabled.orEmpty()
+        if (tags.isEmpty()) return
+        liveBrandTimeline.sample(elapsedMs) {
+            val live = liveBrandSensors?.snapshot().orEmpty()
+            val health = CameraHealthReadout.read(this)
+            val dynamic = live + mapOf(
+                DevelopUgandaBrandMetadataStore.Tag.THERMAL to "Thermal ${health.thermal}",
+                DevelopUgandaBrandMetadataStore.Tag.BATTERY_STORAGE to listOfNotNull(
+                    health.battery?.let { "Battery $it%" },
+                    health.freeGb?.let { String.format(Locale.US, "Free %.1f GB", it) }
+                ).joinToString(" · ").takeIf(String::isNotBlank),
+                DevelopUgandaBrandMetadataStore.Tag.NETWORK to if (liveNetworkReady()) "Network available" else "Network unavailable"
+            )
+            dynamic.filterKeys { it in tags }
+        }
+    }
+
     private fun f9CreateLiveTake(takeId: String): DevelopUgandaFivemods9DualOutputExporter.TakeMetadata {
         val location = f9LiveLocationSnapshot()
         val health = CameraHealthReadout.read(this)
@@ -4940,6 +4962,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         liveRecordStartUtc =
                             Instant.now().toString()
                         f9LiveTake = f9CreateLiveTake(f9LiveTakeId)
+                        liveBrandTimeline.start()
+                        val enabled = f9LiveTake?.brandSelection?.enabled.orEmpty()
+                        liveBrandSensors = (liveBrandSensors ?: LiveBrandTelemetry(this)).also {
+                            runCatching { it.start(enabled, f9LiveLocationSnapshot()) }
+                        }
+                        captureLiveBrandTelemetry(0L)
 
                         markLiveJournalStarted()
                         DevelopUgandaV272FieldSoundContinuity.armAudioLock(this@DevelopUgandaLiveActivity)
@@ -4972,6 +5000,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                     is VideoRecordEvent.Status -> {
+                        captureLiveBrandTelemetry(event.recordingStats.recordedDurationNanos / 1_000_000L)
                         tabletop?.levels(event.recordingStats.audioStats)
                         DevelopUgandaV276RecordingSafety.onRecordingStatus(
                             this@DevelopUgandaLiveActivity,
@@ -5097,9 +5126,14 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                             val f9Take = f9LiveTake?.let { initial ->
                                 initial.copy(
                                     shutterNs = f9LiveActualShutterNs ?: initial.shutterNs,
-                                    iso = f9LiveActualIso ?: initial.iso
+                                    iso = f9LiveActualIso ?: initial.iso,
+                                    brandTelemetry = liveBrandTimeline.finish()
                                 )
+                            } ?: run {
+                                liveBrandTimeline.finish()
+                                null
                             }
+                            liveBrandSensors?.stop()
                             f9LiveTake = null
                             if (f9Take == null) {
                                 liveSubTitle.text = "LIVE STUDIO • CLEAN SAVED • BRAND MISSING"
@@ -5180,6 +5214,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         if (
                             event.hasError()
                         ) {
+                            liveBrandSensors?.stop()
+                            liveBrandTimeline.finish()
                             f9LiveTake = null
                             liveSubTitle.text = "LIVE STUDIO • CLEAN MISSING"
                             toast(

@@ -80,7 +80,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val interviewReadings: DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary? = null,
         val recognition: List<RecognitionCue> = emptyList(),
         val brandSelection: DevelopUgandaBrandMetadataStore.Snapshot? = null,
-        val brandCapture: Map<Tag, String> = emptyMap()
+        val brandCapture: Map<Tag, String> = emptyMap(),
+        val brandTelemetry: List<BrandTelemetryCue> = emptyList()
     )
 
     data class Outcome(
@@ -288,10 +289,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
         if (temp.exists()) temp.delete()
 
         val overlays: MutableList<TextureOverlay> = mutableListOf()
+        if (previous == null) overlays.addAll(brandOverlays(request, cleanProbe, confirmedCues))
         if (request.take.recognition.isNotEmpty()) {
             overlays += RecognitionVideoOverlay(context.applicationContext, request.cleanUri, request.take.recognition)
         }
-        if (previous == null) overlays.addAll(brandOverlays(request, cleanProbe, confirmedCues))
 
         val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(request.cleanUri).build())
             // No Presentation, rate conversion, crop, grade or speed effect:
@@ -544,22 +545,13 @@ class DevelopUgandaFivemods9DualOutputExporter(
 
     private fun brandOverlays(request: Request, cleanProbe: Probe, confirmedCues: List<DevelopUgandaCaptionCue>?): List<TextureOverlay> {
         val overlays = mutableListOf<TextureOverlay>()
-        if (request.take.brandSelection != null) {
-            val rows = selectedBrandRows(request, cleanProbe)
-            if (rows.isNotEmpty()) {
-                val maxColumns = if (cleanProbe.width < cleanProbe.height) 34 else 52
-                val lines = rows.flatMap { it.lineSequence().flatMap { line ->
-                    line.chunked(maxColumns).asSequence()
-                }.toList() }
-                val scale = minOf(cleanProbe.width / (maxColumns * 25f),
-                    cleanProbe.height * 0.49f / (lines.size * 48f)).coerceAtMost(1f)
-                overlays += TextOverlay.createStaticTextOverlay(
-                    styled(lines.joinToString("\n")),
-                    StaticOverlaySettings.Builder()
-                        .setBackgroundFrameAnchor(-0.95f, 0.90f)
-                        .setOverlayFrameAnchor(-1f, 1f)
-                        .setScale(scale, scale)
-                        .build()
+        val selection = request.take.brandSelection
+        if (selection != null) {
+            if (selection.enabled.isNotEmpty() || selection.creditLine().isNotBlank()) {
+                overlays += TimedBrandPanel(
+                    selectedBrandFields(request, cleanProbe), selection.enabled,
+                    request.take.brandTelemetry, selection.creditLine(), cleanProbe.durationMs,
+                    request.take.capturedAtMs
                 )
             }
         } else {
@@ -578,26 +570,6 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 .setScale(0.54f, 0.54f)
                 .build()
         )
-        }
-        if (request.take.interviewDisclaimer) {
-            overlays += TextOverlay.createStaticTextOverlay(
-                styled("Observed physical signals only.\nNot an indicator of truthfulness."),
-                StaticOverlaySettings.Builder()
-                    .setBackgroundFrameAnchor(0.45f, 0.89f)
-                    .setOverlayFrameAnchor(0f, 1f)
-                    .setScale(0.46f, 0.46f)
-                    .build()
-            )
-        }
-        request.take.composureTrend.takeIf { it.size >= 2 }?.let { trend ->
-            overlays += TextOverlay.createStaticTextOverlay(
-                styled("COMP  ${sparkline(trend)}"),
-                StaticOverlaySettings.Builder()
-                    .setBackgroundFrameAnchor(0.96f, -0.92f)
-                    .setOverlayFrameAnchor(1f, -1f)
-                    .setScale(0.52f, 0.52f)
-                    .build()
-            )
         }
         confirmedCues?.takeIf { it.isNotEmpty() }?.let { cues ->
             // The existing one-pass BRAND overlay chain gains a timed text
@@ -640,13 +612,14 @@ class DevelopUgandaFivemods9DualOutputExporter(
         return digest.digest().joinToString("") { String.format(Locale.US, "%02x", it.toInt() and 0xff) }
     }
 
-    private fun selectedBrandRows(request: Request, probe: Probe): List<String> {
+    private fun selectedBrandFields(request: Request, probe: Probe): Map<Tag, String?> {
         val take = request.take
         val selection = requireNotNull(take.brandSelection)
-        val camera = listOfNotNull(take.mode, "${probe.width}×${probe.height}", probe.frameRate?.let { "$it fps" },
+        val identity = DevelopUgandaFivemods12Identity.forModeText(take.mode)
+        val camera = listOfNotNull(identity?.burnLabel ?: take.mode, "${probe.width}×${probe.height}", probe.frameRate?.let { "$it fps" },
             take.shutterNs?.takeIf { it > 0 }?.let { "1/${max(1L, 1_000_000_000L / it)} s" },
             take.iso?.let { "ISO $it" }).joinToString(" · ")
-        val values = take.brandCapture + mapOf(
+        return take.brandCapture + mapOf(
             Tag.BRAND to listOf(selection.displayName, selection.organization).filter { it.isNotBlank() }.joinToString("\n"),
             Tag.REPORTER to take.operator,
             Tag.VERSION to "Develop Uganda ${context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()}",
@@ -661,24 +634,6 @@ class DevelopUgandaFivemods9DualOutputExporter(
             Tag.CAMERA_MODE to camera,
             Tag.INTEGRITY to request.sourceHash?.let { "Clean SHA-256\n$it" }
         )
-        return Tag.entries.filter(selection::show)
-            .mapNotNull { values[it]?.takeIf(String::isNotBlank)?.take(180) } +
-            listOfNotNull(selection.creditLine().takeIf(String::isNotBlank))
-    }
-
-    private fun brandHeader(take: TakeMetadata, probe: Probe): String = buildString {
-        val identity = DevelopUgandaFivemods12Identity.forModeText(take.mode)
-        append("DEVELOP UGANDA  |  ")
-            .append(identity?.burnLabel ?: "MODE IDENTITY UNKNOWN")
-            .append('\n')
-        append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date(take.capturedAtMs)))
-        take.locationName?.takeIf { it.isNotBlank() }?.let { append('\n').append(it) }
-        if (take.latitude != null && take.longitude != null) {
-            append('\n').append(String.format(Locale.US, "GPS %.5f, %.5f", take.latitude, take.longitude))
-        }
-        take.altitudeM?.let { append('\n').append(String.format(Locale.US, "ALT %.0f m", it)) }
-        take.weather?.takeIf { it.isNotBlank() }?.let { append('\n').append("WX ").append(it) }
-        append('\n').append("TAKE ").append(take.takeId)
     }
 
     private fun brandTechnicalLine(take: TakeMetadata, probe: Probe): String = buildString {

@@ -14,17 +14,35 @@ data class WeatherSnapshot(
     val updatedAtMs: Long = 0
 )
 
+internal fun WeatherSnapshot.label(): String? {
+    if (updatedAtMs <= 0L || System.currentTimeMillis() - updatedAtMs > 20 * 60_000L) return null
+    return buildString {
+        append(condition)
+        temperatureC?.takeIf { it.isFinite() }?.let { append(String.format(java.util.Locale.US, " %.1f°C", it)) }
+        humidityPct?.let { append(" RH $it%") }
+        windKmh?.takeIf { it.isFinite() }?.let { append(String.format(java.util.Locale.US, " · %.1f km/h wind", it)) }
+    }
+}
+
 class WeatherRepository {
     @Volatile var latest = WeatherSnapshot()
         private set
     private val executor = Executors.newSingleThreadExecutor()
+    @Volatile private var lastPosition: Pair<Double, Double>? = null
+
+    fun close() = executor.shutdownNow()
 
     fun refresh(lat: Double, lon: Double, onDone: (() -> Unit)? = null) {
-        if (System.currentTimeMillis() - latest.updatedAtMs < 10 * 60_000L) {
+        val nearby = lastPosition?.let { (oldLat, oldLon) ->
+            val distance = FloatArray(1)
+            android.location.Location.distanceBetween(oldLat, oldLon, lat, lon, distance)
+            distance[0] <= 3_000f
+        } == true
+        if (nearby && System.currentTimeMillis() - latest.updatedAtMs < 10 * 60_000L) {
             onDone?.invoke()
             return
         }
-        executor.execute {
+        if (!executor.isShutdown) executor.execute {
             try {
                 val u = URL(
                     "https://api.open-meteo.com/v1/forecast" +
@@ -45,6 +63,7 @@ class WeatherRepository {
                     windDirectionDeg = cur.optDouble("wind_direction_10m"),
                     updatedAtMs = System.currentTimeMillis()
                 )
+                lastPosition = lat to lon
             } catch (_: Exception) {
                 // Keep cached values if the network drops.
             }

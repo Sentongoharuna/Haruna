@@ -1,5 +1,5 @@
-name: 00 - DU 291.47 WORKFLOW PAGES APK
-# Builds V291.47 from the committed Android project.
+name: 00 - DU 291.48 TIMED VIDEO OVERLAYS APK
+# Builds V291.48 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29147-workflow-pages'
+      - 'codex/du29148-timed-video-overlays'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29147' app/build.gradle.kts
-          grep -F 'versionName = "291.47-workflow-pages"' app/build.gradle.kts
+          grep -F 'versionCode = 29148' app/build.gradle.kts
+          grep -F 'versionName = "291.48-timed-video-overlays"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29147-WORKFLOW-PAGES-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29148-TIMED-VIDEO-OVERLAYS-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -125,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29147-WORKFLOW-PAGES-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29148-TIMED-VIDEO-OVERLAYS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
@@ -150,7 +150,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29147-WORKFLOW-PAGES-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29148-TIMED-VIDEO-OVERLAYS-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

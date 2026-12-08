@@ -1786,11 +1786,24 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             }
             val samples = (1..3).map { i -> DevelopUgandaInterviewObservationEngine.InterviewOverlaySample(
                 i * 1000L, "", 0, emptyMap(), emptyList(), "DEMO", 1, i * 23f, i * 11f, 0f) }
+            val place = DevelopUgandaBrandMetadataStore.Tag.LOCATION
+            val telemetry = BrandTelemetryTimeline()
+            telemetry.start()
+            telemetry.sample(0L) { mapOf(place to "First location") }
+            telemetry.sample(500L) { mapOf(place to "Unstable intermediate fix") }
+            telemetry.sample(1_000L) { mapOf(place to "Second location") }
+            telemetry.sample(2_000L) { mapOf(place to "Second location") }
+            telemetry.sample(3_000L) { mapOf(place to null) }
+            val timed = telemetry.finish()
+            check(timed.map { it.elapsedMs } == listOf(0L, 1_000L, 3_000L))
+            check(timed[1].fields[place] == "Second location" && timed[2].fields[place] == null)
+            val brand = DevelopUgandaBrandMetadataStore.snapshot(app).copy(appCredit = false, enabled = setOf(place))
             val metadata = DevelopUgandaFivemods9DualOutputExporter.TakeMetadata(
                 takeId = "INTERVIEW_GRAPH_FIXTURE", mode = "INTERVIEW", capturedAtMs = 0L, operator = "",
                 locationName = null, latitude = null, longitude = null, altitudeM = null, weather = null,
                 shutterNs = null, iso = null, interviewDisclaimer = true,
-                interviewReadings = DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(samples, true, true))
+                interviewReadings = DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(samples, true, true),
+                brandSelection = brand, brandTelemetry = timed)
             runOnMainSync {
                 DevelopUgandaFivemods9DualOutputExporter(app, { false }) { completed.complete(it) }
                     .enqueue(android.net.Uri.fromFile(input), metadata)

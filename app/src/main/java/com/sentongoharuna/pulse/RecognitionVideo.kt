@@ -69,7 +69,7 @@ internal class RecognitionFrames {
             }
             val place = label ?: continue
             occupied.add(place)
-            canvas.drawRect(place, tag)
+            canvas.drawRoundRect(place, 5f * pad, 5f * pad, tag)
             canvas.drawText(item.label, place.left + pad, place.top + pad - ink.ascent(), ink)
         }
     }

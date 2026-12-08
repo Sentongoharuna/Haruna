@@ -30,7 +30,12 @@ internal class InterviewReadingPanel(
         val last = samples.getOrNull(end)?.takeIf { now - it.elapsedMs <= 1500 }
         val image = Bitmap.createBitmap(1024, 348, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(image)
-        canvas.drawColor(Color.rgb(11, 24, 36))
+        val surface = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(229, 12, 19, 30) }
+        canvas.drawRoundRect(0f, 0f, 1024f, 348f, 24f, 24f, surface)
+        surface.color = Color.rgb(101, 223, 240)
+        canvas.drawRoundRect(22f, 10f, 76f, 14f, 2f, 2f, surface)
+        surface.color = Color.argb(135, 62, 79, 102)
+        canvas.drawLine(420f, 77f, 420f, 289f, surface)
         val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-medium", 0) }
         fun label(text: String, x: Int, y: Int, size: Float = 28f, color: Int = Color.WHITE) {
             pen.color = color
@@ -40,9 +45,9 @@ internal class InterviewReadingPanel(
         val cyan = Color.rgb(101, 223, 240)
         val gold = Color.rgb(255, 203, 115)
         val id = last?.subject ?: "—"
-        label(String.format(Locale.US,"INTERVIEW   %02d:%02d   •   Face ID %s", second / 60, second % 60, id), 20, 36, 31f)
-        label("DETECTOR READING", 20, 82, 22f, cyan)
-        label("VALUE", 325, 82, 22f, cyan)
+        label("Interview · Live readings", 22, 46, 35f)
+        label(String.format(Locale.US, "%02d:%02d   ·   Track %s", second / 60, second % 60, id), 705, 43, 25f, cyan)
+        label("Face and head measurements", 22, 82, 23f, cyan)
         fun number(v: Float?, unit: String) = v?.let { String.format(Locale.US,"%.1f%s",it,unit) } ?: "—"
         val values = listOf(
             "Faces in frame" to (last?.faceCount?.toString() ?: "—"),
@@ -51,14 +56,15 @@ internal class InterviewReadingPanel(
             "Head roll" to number(last?.roll,"°")
         )
         values.forEachIndexed { i, row ->
-            label(row.first,20,123+i*51)
-            label(row.second,325,123+i*51)
+            label(row.first,22,125+i*49, 26f, Color.rgb(185, 205, 223))
+            label(row.second,310,125+i*49, 28f)
         }
         fun graph(title: String, top: Int, min: Float, max: Float, colour: Int,
                   value: (DevelopUgandaInterviewObservationEngine.InterviewOverlaySample) -> Float?) {
             label(title,462,top,23f,colour)
             val y0 = top + 10f
             pen.color = Color.DKGRAY
+            pen.strokeWidth = 1.4f
             canvas.drawLine(465f,y0+46,990f,y0+46,pen)
             var begin = end
             while (begin > 0 && samples[begin-1].elapsedMs >= now-10000) begin--
@@ -79,11 +85,13 @@ internal class InterviewReadingPanel(
                 prevX=x; prevY=y; prevTime=s.elapsedMs; prevId=s.subject
             }
         }
-        graph("HEAD YAW    −90° to +90°",83,-90f,90f,cyan) { it.yaw }
-        graph("FACE BOX AREA    0 to 100%",198,0f,100f,gold) { it.areaPercent }
+        graph("Head yaw · −90° to +90°",83,-90f,90f,cyan) { it.yaw }
+        graph("Face area · 0 to 100%",198,0f,100f,gold) { it.areaPercent }
         label("10 s ago",462,292,21f)
         label("now",946,292,21f)
-        label(if (last != null) "Detector estimates • gaps indicate missing readings" else if (timeline.analysisWasEnabled) "No current face sample • missing values shown as —" else "Analysis off or unavailable at this time",20,330,25f)
+        label(if (last != null) "Visual measurements only · gaps show missing readings"
+            else if (timeline.analysisWasEnabled) "No recent face measurement"
+            else "Analysis off or unavailable", 22, 326, 24f, Color.rgb(185, 205, 223))
         cachedSecond = second
         cached = image
         return image

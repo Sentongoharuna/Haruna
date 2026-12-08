@@ -261,6 +261,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
     private var f9ActiveTake: DevelopUgandaFivemods9DualOutputExporter.TakeMetadata? = null
+    private val brandTimeline = BrandTelemetryTimeline()
     @Volatile private var f9ActualIso: Int? = null
     @Volatile private var f9ActualShutterNs: Long? = null
     @Volatile private var f9AeReadout = ""
@@ -1743,7 +1744,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 previousTrackLon = l.longitude
             }
 
-            if (now - lastPlaceAt > 15_000L) {
+            if (now - lastPlaceAt > if (f9ActiveTake != null) 7_000L else 15_000L) {
                 lastPlaceAt = now
                 Thread {
                     try {
@@ -1768,7 +1769,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }.start()
             }
 
-            if (now - lastWeatherAt > 10 * 60_000L) {
+            if (now - lastWeatherAt > 60_000L) {
                 lastWeatherAt = now
                 weather.refresh(l.latitude, l.longitude) { }
             }
@@ -12541,16 +12542,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return DevelopUgandaFivemods12Identity.prefixedStem(page, raw)
     }
 
-    private fun f9WeatherAtCapture(): String? {
-        val wx = weather.latest
-        if (wx.updatedAtMs <= 0L || wx.condition == "Weather unavailable") return null
-        return buildString {
-            append(wx.condition)
-            wx.temperatureC?.let { append(String.format(Locale.US, " %.1fC", it)) }
-            wx.humidityPct?.let { append(" RH ${it}%") }
-            wx.windKmh?.let { append(String.format(Locale.US, " WIND %.1fkm/h", it)) }
-        }
-    }
+    private fun f9WeatherAtCapture(): String? = weather.latest.label()
 
     private fun f9CreateTakeMetadata(takeId: String) =
         DevelopUgandaFivemods9DualOutputExporter.TakeMetadata(
@@ -12585,6 +12577,45 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             ).mapNotNull { (tag, value) -> value?.takeIf(String::isNotBlank)?.let { tag to it } }.toMap()
         )
 
+    private fun captureBrandTelemetry(elapsedMs: Long) {
+        val enabled = f9ActiveTake?.brandSelection?.enabled.orEmpty()
+        if (enabled.isEmpty()) return
+        brandTimeline.sample(elapsedMs) {
+            val now = System.currentTimeMillis()
+            val freshFix = lastGpsUpdateMs in 1L..now && now - lastGpsUpdateMs <= 30_000L
+            fun location(): String? = placeName.takeIf { freshFix && it.isNotBlank() && it != "Locating…" }
+            fun coordinates(): String? = lat?.takeIf { freshFix }?.let { latitude ->
+                lon?.let { longitude -> String.format(Locale.US, "GPS %.5f, %.5f", latitude, longitude) }
+            }
+            enabled.filter { it in timedBrandFields }.associateWith { tag ->
+                when (tag) {
+                    DevelopUgandaBrandMetadataStore.Tag.LOCATION -> location()
+                    DevelopUgandaBrandMetadataStore.Tag.GPS_COORDS -> coordinates()
+                    DevelopUgandaBrandMetadataStore.Tag.GPS_ACCURACY -> accuracy?.takeIf { freshFix }?.let { gnssOverlay() }
+                    DevelopUgandaBrandMetadataStore.Tag.ALTITUDE -> alt?.takeIf { freshFix }?.let {
+                        String.format(Locale.US, "Altitude %.0f m", it)
+                    }
+                    DevelopUgandaBrandMetadataStore.Tag.WEATHER -> f9WeatherAtCapture()
+                    DevelopUgandaBrandMetadataStore.Tag.COMPASS -> compassAzimuthDeg?.let { "Heading ${it.roundToInt()}°" }
+                    DevelopUgandaBrandMetadataStore.Tag.SPEED_MOTION -> speedKmh?.takeIf { freshFix }?.let { "Speed ${it.roundToInt()} km/h" }
+                    DevelopUgandaBrandMetadataStore.Tag.HORIZON -> listOfNotNull(
+                        phoneRollDeg?.let { "Roll ${it.roundToInt()}°" },
+                        phonePitchDeg?.let { "Pitch ${it.roundToInt()}°" }
+                    ).joinToString(" · ").takeIf(String::isNotBlank)
+                    DevelopUgandaBrandMetadataStore.Tag.NETWORK -> "Network ${networkType()}"
+                    DevelopUgandaBrandMetadataStore.Tag.SHOT_GUARD -> "${motionGuardLabel()} · ${audioGuardLabel()}"
+                    DevelopUgandaBrandMetadataStore.Tag.AUDIO -> audioStateLabel
+                    DevelopUgandaBrandMetadataStore.Tag.THERMAL -> thermalStateLabel()
+                    DevelopUgandaBrandMetadataStore.Tag.BATTERY_STORAGE -> listOfNotNull(
+                        batteryPct()?.let { "Battery $it%" },
+                        freeStorageGb()?.let { "Free ${it} GB" }
+                    ).joinToString(" · ").takeIf(String::isNotBlank)
+                    else -> null
+                }
+            }
+        }
+    }
+
     private fun f9FinishTakeMetadata(
         initial: DevelopUgandaFivemods9DualOutputExporter.TakeMetadata,
         interview: DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary?
@@ -12603,7 +12634,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             iso = f9ActualIso ?: initial.iso,
             interviewReadings = interview,
             composureTrend = trend,
-            recognition = if (mainControlsEnabled()) recognitionTimeline.finish() else emptyList()
+            recognition = if (mainControlsEnabled()) recognitionTimeline.finish() else emptyList(),
+            brandTelemetry = brandTimeline.finish()
         )
     }
 
@@ -16748,6 +16780,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             recordStartUtc = Instant.now().toString()
                             recStarted = System.currentTimeMillis()
                             f9ActiveTake = f9CreateTakeMetadata(f9TakeId)
+                            brandTimeline.start()
+                            captureBrandTelemetry(0L)
                             if (mainControlsEnabled()) {
                                 recognitionTimeline.start(recognitionSetting())
                                 recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
@@ -16815,6 +16849,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }
                             tabletop?.levels(event.recordingStats.audioStats)
                             f9UpdateAudioTelemetry(event.recordingStats.audioStats.audioAmplitude)
+                            captureBrandTelemetry(v255RecordedDurationNs / 1_000_000L)
 
                             runCatching {
                                 DevelopUgandaV276RecordingSafety.onRecordingStatus(
@@ -16982,6 +17017,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 crashSafeTakeRoot = ""
                                 cancelCrashSafeContinuation()
                                 f9ActiveTake = null
+                                brandTimeline.finish()
                                 cancelStatusSegmentation()
                                 statusView.text = "CLEAN MISSING • REC ERROR ${event.error}"
                                 statusView.setTextColor(DevelopUgandaFivemods8Theme.warning)
