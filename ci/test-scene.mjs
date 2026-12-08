@@ -15,15 +15,15 @@ try {
  const result=await evalJS(`(async()=>{
  const until=async f=>{for(let i=0;i<150&&!f();i++)await new Promise(r=>setTimeout(r,40));if(!f())throw Error(msg.textContent)};
  const dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob('${fixture}'),ch=>ch.charCodeAt(0))],'scene.mp4',{type:'video/mp4'}));
- el('file').files=dt.files;el('file').dispatchEvent(new Event('change'));await until(()=>!left.disabled);left.click();seek.value=400;seek.dispatchEvent(new Event('input'));await until(()=>!right.disabled);right.click();
+ el('file').files=dt.files;el('file').dispatchEvent(new Event('change'));await until(()=>!left.disabled);left.click();seek.value=400;seek.dispatchEvent(new Event('input'));await until(()=>!right.disabled);await buildScene();
  if(save.disabled)throw Error(JSON.stringify([msg.textContent,v.videoWidth,v.videoHeight,frame.width,frame.height,firstTime,v.currentTime,Array.from(first.slice(0,12)),Array.from(presented.slice(0,12))]));let data='';window.Output={begin:()=>true,append:s=>{data+=atob(s);return true},finish:()=>done('saved')};save.click();
  const referenceZ=points[0][2],initialCount=points.length;
- el('baseline').value='20';right.click();if(Math.abs(points[0][2]-referenceZ*.2)>1e-5)throw Error('Metric scaling failed');
- el('step').value='3';right.click();if(points.length<=initialCount)throw Error('Dense sampling failed');
+ el('baseline').value='20';await buildScene();if(Math.abs(points[0][2]-referenceZ*.2)>1e-5)throw Error('Metric scaling failed');
+ el('step').value='3';await buildScene();if(points.length<=initialCount)throw Error('Dense sampling failed');
  el('view').value='Side';el('view').onchange();if(yaw===0)throw Error('Side view failed');
  el('home').click();if(yaw!==0)throw Error('View reset failed');
  data='';save.click();if(!data.includes('comment units meters')||!data.includes('comment travel_cm 20'))throw Error('Export calibration missing');
- el('baseline').value='';el('step').value='5';right.click();data='';save.click();
+ el('baseline').value='';el('step').value='5';await buildScene();data='';save.click();
  const near=points.filter(p=>p[2]>-23).length,far=points.filter(p=>p[2]<-27).length;
  return [points.length,near,far,data.startsWith('ply'),data.includes('element vertex '+points.length),msg.textContent];
  })()`);
@@ -36,8 +36,20 @@ try {
   await until(()=>!left.disabled);left.click();seek.value=400;seek.dispatchEvent(new Event('input'));
   await until(()=>!right.disabled);
   await until(()=>el('guide').textContent.includes('quick matches'));
-  right.click();
+  const built=buildScene();
+  await until(()=>building&&process.counts&&el('processProgress').value>0);
+  if(el('processProgress').hidden||process.points.length)throw Error('Matching progress appeared out of order');
+  await built;
   if(el('workspace').hidden||comparison.hidden||points.length<24)throw Error('Comparison did not open');
+  if(process.counts.checked!==process.matches.length+process.counts.unmatched+process.counts.inconsistent)throw Error('Match totals do not reconcile');
+  if(process.stage!=='depth'||process.points.length!==points.length)throw Error('Depth stage did not retain the actual output');
+  showStage('sources');
+  if(!process.frames[1]||process.stage!=='sources')throw Error('Source pair was lost');
+  showStage('matches');
+  if(!el('processDescription').textContent.includes(process.matches.length+' matched'))throw Error('Missing verified match count');
+  showStage('final');
+  if(el('processOpenOrbit').hidden||process.stage!=='final')throw Error('Final stage did not expose the orbit');
+
   if(comparison.width<compareWidth*2||comparison.height<compareHeight*2)throw Error('Comparison raster is not high resolution');
   if(el('guide').dataset.quality!=='good')throw Error('Guide did not mark the verified overlap');
   const rect=comparison.getBoundingClientRect();
@@ -73,7 +85,11 @@ try {
   await saveOrbit();
   if(!files.webm?.startsWith(String.fromCharCode(26,69,223,163)))throw Error('Orbit does not contain WebM bytes');
   el('live').click();await until(()=>!left.disabled);left.click();await until(()=>!right.disabled);
-  right.click();
+  const cancelled=buildScene();
+  el('processCancel').click();
+  await cancelled;
+  if(building||report||points.length||!el('reconstructionProcess').hidden)throw Error('Cancelled build published stale results');
+  await buildScene();
   if(!report?.live||el('workspace').hidden||live)throw Error('Live capture bridge did not build the pair');
   return [points.length,files.png.length,files.webm.length];
  })()`);

@@ -23,6 +23,14 @@
 [data-corner] #inspector, [data-corner] #guide { min-height:1.3em }
 [data-corner] #workspace, [data-corner] #bookmarks { padding:8px 0; }
 [data-corner] #workspace button, [data-corner] #bookmarks button { margin-inline-end:6px }
+[data-corner] #reconstructionProcess {border:1px solid var(--line,#53698e);border-radius:14px;padding:10px;margin:12px 0}
+[data-corner] #reconstructionProcess h2 {font-size:15px;margin:2px 0 7px}
+[data-corner] #processSteps {display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+[data-corner] #processSteps button[aria-pressed="true"] {border-color:var(--accent,#d0b06f);box-shadow:inset 0 -2px var(--accent,#d0b06f)}
+[data-corner] #processCanvas {max-height:45vh;border-radius:9px;border:1px solid var(--line,#53698e)}
+[data-corner] #processProgress {width:100%;accent-color:var(--accent,#d0b06f)}
+[data-corner] #processStatus {display:block;margin:6px 0;min-height:1.4em;font-variant-numeric:tabular-nums}
+[data-corner] #processDescription {margin:6px 0}
 </style>
 <body>
 <header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
@@ -41,6 +49,21 @@
 <label>Horizontal lens field of view in degrees <input id="fov" type="number" min="20" max="150" value="61" step="any"></label>
 <p>Measure travel between the two camera positions for approximate metric depth. Enter the field of view of the recorded frame. Leave travel empty for relative units.</p></details>
 <output id="timing"></output><br><button id="left" disabled>Set first view</button><button id="right" disabled>Build from second view</button>
+<section id="reconstructionProcess" class="corner-only" hidden aria-labelledby="processHeading">
+<h2 id="processHeading">Reconstruction stages</h2>
+<div id="processSteps">
+<button data-stage="sources" aria-pressed="true">1 Sources</button>
+<button data-stage="matches" aria-pressed="false" disabled>2 Matches</button>
+<button data-stage="depth" aria-pressed="false" disabled>3 Depth</button>
+<button data-stage="final" aria-pressed="false" disabled>4 Final 3D</button>
+</div>
+<div id="processStatus" role="status"></div>
+<progress id="processProgress" aria-label="Rows processed" hidden></progress>
+<button id="processCancel" hidden>Cancel build</button>
+<canvas id="processCanvas" aria-label="Selected reconstruction stage"></canvas>
+<p id="processDescription"></p>
+<button id="processOpenOrbit" hidden>Open 3D Orbit</button>
+</section>
 <section id="workspace" class="corner-only" hidden>
 <button id="comparison" aria-pressed="true">Compare</button>
 <button id="coverage" aria-pressed="false">Coverage</button>
@@ -62,9 +85,10 @@
 <button id="save" disabled>Save 3D points (.ply)</button><p id="msg" role="status"></p>
 <script>
 // Compare normalized grayscale patches across nearly horizontal stereo pairs.
-function reconstruct(first,second,w,h,{step,travel,threshold,focal,unitScale}){
+function* matchViews(first,second,w,h,{step,travel,threshold}){
  const gray=rgba=>{const g=new Float32Array(w*h);for(let i=0;i<g.length;i++)g[i]=.299*rgba[4*i]+.587*rgba[4*i+1]+.114*rgba[4*i+2];return g};
- const a=gray(first),b=gray(second),points=[],radius=3,maxD=Math.min(60,w>>2);
+ const a=gray(first),b=gray(second),radius=3,maxD=Math.min(60,w>>2);
+ const state={matches:[],checked:0,unmatched:0,inconsistent:0};
  function match(src,dst,x,y,dir){
   let best=threshold,secondBest=-1,dx=0,dy=0;const scores=[];
   let mean=0,energy=0;const patch=[];
@@ -80,11 +104,33 @@ function reconstruct(first,second,w,h,{step,travel,threshold,focal,unitScale}){
    }scores[d]=score;if(score>best){best=score;dx=d;dy=offset}
   }if(!dx)return null;for(let i=2;i<scores.length;i++)if(Math.abs(i-dx)>2)secondBest=Math.max(secondBest,scores[i]);return best-secondBest>.055?[dx,dy]:null
  }
- for(let y=6;y<h-6;y+=step)for(let x=6;x<w-6;x+=step){
-  const m=match(a,b,x,y,-travel);if(!m)continue;const back=match(b,a,x-travel*m[0],y+m[1],travel);
-  if(!back||Math.abs(back[0]-m[0])>1||Math.abs(back[1]+m[1])>1)continue;
-  const n=4*(y*w+x);points.push([(x-w/2)*unitScale/m[0],(h/2-y)*unitScale/m[0],-focal*unitScale/m[0],first[n],first[n+1],first[n+2],x,y,x-travel*m[0],y+m[1]])
- }return points
+ for(let y=6;y<h-6;y+=step){
+  for(let x=6;x<w-6;x+=step){
+   state.checked++;
+   const m=match(a,b,x,y,-travel);
+   if(!m){state.unmatched++;continue}
+   const bx=x-travel*m[0],by=y+m[1],back=match(b,a,bx,by,travel);
+   if(!back||Math.abs(back[0]-m[0])>1||Math.abs(back[1]+m[1])>1){state.inconsistent++;continue}
+   state.matches.push([x,y,bx,by,m[0]]);
+  }
+  yield state;
+ }
+ return state;
+}
+
+function triangulate(first,w,h,matches,{focal,unitScale}){
+ return matches.map(([x,y,bx,by,shift])=>{
+  const n=4*(y*w+x);
+  return [(x-w/2)*unitScale/shift,(h/2-y)*unitScale/shift,-focal*unitScale/shift,
+   first[n],first[n+1],first[n+2],x,y,bx,by];
+ });
+}
+
+function reconstruct(first,second,w,h,options){
+ const iterator=matchViews(first,second,w,h,options);
+ let result=iterator.next();
+ while(!result.done)result=iterator.next();
+ return triangulate(first,w,h,result.value.matches,options);
 }
 const el=id=>document.getElementById(id),v=el('video'),c=el('scene'),g=c.getContext('2d'),msg=el('msg'),seek=el('seek'),left=el('left'),right=el('right'),save=el('save');
 const studio = document.body.hasAttribute('data-corner');
@@ -102,6 +148,7 @@ let src,first,firstTime,points=[],yaw=0,pitch=0,center=[0,0,0],scale=1,drag;
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
 function reset(){
  clearTimeout(guideTask);
+ if(studio)resetProcess();
  if (studio) {
   el('workspace').hidden = el('bookmarks').hidden = true;
   clearBookmarks();
@@ -113,7 +160,7 @@ let presented=null, generation=0;
 function acceptFrame(attempt=0){const id=++generation;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(id!==generation||cameraPair||v.seeking||v.readyState<2)return;presented=grab();if(presented[3]===0){if(attempt<45)setTimeout(()=>{if(id===generation)acceptFrame(attempt+1)},24);else msg.textContent='Choose a frame using the slider.';return}el('timing').textContent='Current '+v.currentTime.toFixed(2)+' s'+(first?' · First '+firstTime.toFixed(2)+' s':'');left.disabled=false;right.disabled=!first||v.currentTime<=firstTime;queueGuide()}));}
 v.onloadeddata=()=>{if(!(v.duration>0&&isFinite(v.duration))){msg.textContent='Choose a video with a known duration.';return}const ratio=240/Math.max(v.videoWidth,v.videoHeight);frame.width=Math.max(1,Math.round(v.videoWidth*ratio));frame.height=Math.max(1,Math.round(v.videoHeight*ratio));seek.value=0;seek.disabled=false;v.currentTime=Math.min(.01,v.duration/2);acceptFrame();msg.textContent='Choose the first view.'};
 v.onerror=()=>msg.textContent='This video could not be opened.';
-seek.oninput=()=>{generation++;presented=null;left.disabled=right.disabled=true;v.currentTime=Math.min(Math.max(0,v.duration-.03),v.duration*seek.value/1000)};
+seek.oninput=()=>{if(building){reset();msg.textContent="Build interrupted. Choose the second view again."}generation++;presented=null;left.disabled=right.disabled=true;v.currentTime=Math.min(Math.max(0,v.duration-.03),v.duration*seek.value/1000)};
 v.onseeked=()=>acceptFrame();
 function grab(){ctx.drawImage(v,0,0,frame.width,frame.height);return ctx.getImageData(0,0,frame.width,frame.height).data}
 left.onclick=()=>{
@@ -121,6 +168,7 @@ left.onclick=()=>{
  first=presented;firstTime=currentTime();firstSize=[frame.width,frame.height];
  firstDetail=studio ? detailFrame(live ? latestPreview : v) : null;
  reset();right.disabled=true;
+ if(studio)sourceViews(firstDetail||sceneBitmap(first),null,frame.width,frame.height,'Source A selected');
  msg.textContent=live?'First view held. Move the camera sideways.':'Move the slider forward to a nearby view taken farther along the selected direction.';
  queueGuide();
 };
@@ -131,29 +179,64 @@ function settings(){
   unitScale:raw===''?1:cm/100,focal:frame.width/(2*Math.tan(degrees*Math.PI/360))};
 }
 
-right.onclick=()=>{
- if(saveInProgress||exportingView)return;
+right.onclick=buildScene;
+async function buildScene(){
+ if(saveInProgress||exportingView||building)return;
  reset();
  const opt = settings();
  if(!opt){msg.textContent='Check field of view (20–150 degrees) and travel (0.1–1000 cm or blank).';return}
  if(!first||!presented||firstSize?.[0]!==frame.width||firstSize?.[1]!==frame.height){
   msg.textContent='Select two frames with the same orientation and size.';return;
  }
- const {degrees,raw,step,travel,threshold,unitScale}=opt;
- const result=reconstruct(first,presented,frame.width,frame.height,opt);
- if(result.length<24){msg.textContent='Too few reliable matches. Try a closer frame with texture and less camera rotation.';return}
- const secondTime=currentTime(), livePair=cameraPair;
+ const {degrees,raw,step,travel,threshold}=opt;
+ const w=frame.width,h=frame.height,firstFrame=first,secondFrame=presented;
+ const secondTime=currentTime(),livePair=cameraPair;
  const detail=studio ? detailFrame(livePair ? latestPreview : v) : null;
- second=presented;
- if(live) { stopLive(true); right.disabled=false; }
+ second=secondFrame;
+ let summary;
+ let result;
+ if(studio){
+  const token=buildEpoch;
+  building=true;
+  right.disabled=true;
+  if(live)stopLive(true);
+  sourceViews(firstDetail||sceneBitmap(firstFrame),detail||sceneBitmap(secondFrame),w,h,
+   'Source A '+(livePair?'held':firstTime.toFixed(2)+' s')+' · Source B '+(livePair?'held':secondTime.toFixed(2)+' s'));
+  el('processProgress').hidden=el('processCancel').hidden=false;
+  msg.textContent='Processing the selected pair…';
+  await new Promise(requestAnimationFrame);
+  if(token!==buildEpoch)return;
+  summary=await matchWithProgress(matchViews(firstFrame,secondFrame,w,h,opt),h,step,token);
+  if(!summary||token!==buildEpoch)return;
+  el('processStatus').textContent='Estimating depth from '+summary.matches.length+' verified pairs…';
+  await new Promise(requestAnimationFrame);
+  if(token!==buildEpoch)return;
+  result=triangulate(firstFrame,w,h,summary.matches,opt);
+  building=false;
+  right.disabled=false;
+  el('processProgress').hidden=el('processCancel').hidden=true;
+  if(result.length<24){
+   el('processStatus').textContent='Only '+result.length+' reliable pairs. Try a closer second view with more shared texture.';
+   showStage('matches');
+   msg.textContent='Too few reliable matches to build a scene.';
+   return;
+  }
+ }else{
+  result=reconstruct(firstFrame,secondFrame,w,h,opt);
+  if(result.length<24){msg.textContent='Too few reliable matches. Try a closer frame with texture and less camera rotation.';return}
+ }
  points=result;
  const depths=result.map(p=>-p[2]).sort((a,b)=>a-b);
  near=depths[Math.floor(depths.length*.1)];far=depths[Math.floor(depths.length*.9)];
- const tested=Math.ceil((frame.width-12)/step)*Math.ceil((frame.height-12)/step);
+ const tested=summary?.checked??Math.ceil((w-12)/step)*Math.ceil((h-12)/step);
  const units=raw===''?'relative units':'m';
  report={first_s:firstTime,second_s:secondTime,live:livePair,units:raw===''?'relative':'meters',travel_cm:raw||'unspecified',horizontal_fov_deg:degrees,sample_step:step,match_threshold:threshold,direction:travel>0?'right':'left'};
  el('stats').textContent=result.length+' / '+tested+' samples matched · Middle 80% depth: '+near.toFixed(2)+'–'+far.toFixed(2)+' '+units;
- el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=firstDetail||sceneBitmap(first);lowerImage=detail||sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');}msg.textContent=result.length+' colored 3D points. Drag to orbit. Depth and scale are approximate.'};
+ el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=firstDetail||sceneBitmap(first);lowerImage=detail||sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');
+ process.points=result;
+ process.unit=units;
+ el('processStatus').textContent=result.length+' points reconstructed from '+tested+' samples.';
+ showStage('depth');}msg.textContent=result.length+' colored 3D points. Drag to orbit. Depth and scale are approximate.'};
 function draw(){g.fillStyle='#080d18';g.fillRect(0,0,c.width,c.height);const projected=points.map(p=>{const [x,y,z]=center.map((n,k)=>p[k]-n),u=x*Math.cos(yaw)+z*Math.sin(yaw),d=z*Math.cos(yaw)-x*Math.sin(yaw);return [u,y*Math.cos(pitch)-d*Math.sin(pitch),d*Math.cos(pitch)+y*Math.sin(pitch),p]});projected.sort((a,b)=>a[2]-b[2]);for(const [x,y,z,p] of projected){g.fillStyle=el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3,6).join(',')+')';g.fillRect(320+x*scale*el('zoom').value,150-y*scale*el('zoom').value,3,3)}}
 c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY];draw()};c.onpointerup=c.onpointercancel=()=>drag=null;el('zoom').oninput=draw;
 el('view').onchange=()=>{yaw=el('view').value==='Side'?Math.PI/2:0;pitch=el('view').value==='Top'?Math.PI/2:0;draw()};
@@ -164,6 +247,130 @@ function done(s){
  el('still').disabled=el('orbitClip').disabled=!points.length;
 }
 save.onclick=()=>{if(saveInProgress||exportingView)return;if(!Output.begin())return done('Temporary storage unavailable');const header='ply\nformat ascii 1.0\n'+Object.entries(report).map(([k,v])=>'comment '+k+' '+v+'\n').join('')+'element vertex '+points.length+'\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n';const data=header+points.map(p=>p.slice(0,6).map((v,i)=>i<3?v.toFixed(5):v).join(' ')).join('\n')+'\n';for(let i=0;i<data.length;i+=16000)if(!Output.append(btoa(data.slice(i,i+16000))))return done('Write failed');save.disabled=true;saveInProgress=true;Output.finish()};
+
+const process = {
+ stage:'sources',
+ frames:[],
+ width:0,
+ height:0,
+ matches:[],
+ points:[],
+ counts:null,
+ unit:''
+};
+let buildEpoch=0, building=false;
+const processCanvas=el('processCanvas');
+
+function resetProcess() {
+ buildEpoch++;
+ if(building)right.disabled=!presented||currentTime()<=firstTime;
+ building=false;
+ el('reconstructionProcess').hidden=true;
+ el('processProgress').hidden=true;
+ el('processCancel').hidden=true;
+ process.frames=[];
+ process.matches=[];
+ process.points=[];
+ process.counts=null;
+}
+
+function sourceViews(firstImage, secondImage, width, height, label) {
+ process.frames=[firstImage,secondImage];
+ process.width=width;
+ process.height=height;
+ process.unit='';
+ el('reconstructionProcess').hidden=false;
+ el('processStatus').textContent=label;
+ showStage('sources');
+}
+
+function showStage(stage) {
+ const available={sources:process.frames.length>0,matches:!!process.counts,depth:process.points.length>0,final:!!report};
+ if(!available[stage])return;
+ process.stage=stage;
+ document.querySelectorAll('[data-stage]').forEach(button=>{
+  const id=button.dataset.stage;
+  button.disabled=!available[id];
+  button.setAttribute('aria-pressed',String(id===stage));
+ });
+ paintStage();
+}
+
+function paintStage() {
+ const {width:w,height:h,matches,points,stage,counts}=process;
+ if(!w||!h)return;
+ const pair=stage==='sources'||stage==='matches';
+ const ink=processCanvas.getContext('2d');
+ processCanvas.width=w*(pair?4:2);
+ processCanvas.height=h*2;
+ ink.scale(2,2);
+ ink.fillStyle='#080d18';
+ ink.fillRect(0,0,w*(pair?2:1),h);
+
+ if(pair) {
+  process.frames.forEach((image,i)=>{
+   if(image)ink.drawImage(image,w*i,0,w,h);
+   ink.fillStyle='rgba(7,16,30,.86)';ink.fillRect(w*i,0,w,14);
+   ink.fillStyle='#fff';ink.font='bold 9px sans-serif';
+   ink.fillText(i===0?'Source A':image?'Source B':'Choose Source B',w*i+5,10);
+  });
+  if(stage==='matches'){
+   ink.strokeStyle='rgba(136,239,217,.48)';ink.lineWidth=.55;
+   const stride=Math.max(1,Math.ceil(matches.length/38));
+   for(let i=0;i<matches.length;i+=stride){
+    const [x,y,bx,by]=matches[i];
+    ink.beginPath();ink.moveTo(x,y);ink.lineTo(w+bx,by);ink.stroke();
+    ink.fillStyle='#fff';ink.fillRect(x-1,y-1,2,2);ink.fillRect(w+bx-1,by-1,2,2);
+   }
+  }
+ } else if(stage==='depth') {
+  for(const p of points) {
+   const t=Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.0001,far-near)));
+   ink.fillStyle='hsl('+Math.round(39+177*t)+' 84% 64%)';
+   const side=Math.max(2,report?.sample_step||3);
+   ink.fillRect(p[6]-side/2,p[7]-side/2,side,side);
+  }
+ } else {
+  draw();
+  const fit=Math.min(w/c.width,h/c.height);
+  ink.drawImage(c,(w-c.width*fit)/2,(h-c.height*fit)/2,c.width*fit,c.height*fit);
+ }
+
+ const description=el('processDescription');
+ if(stage==='sources') description.textContent=process.frames[1]
+  ? 'These are the two original views used to reconstruct the scene.'
+  : 'The first view is held. Choose a second view with the same surfaces visible.';
+ if(stage==='matches') description.textContent=counts.checked+' samples checked · '+matches.length+
+  ' matched both ways · '+counts.unmatched+' without a clear match · '+counts.inconsistent+
+  ' failed the return match. Lines show a sample of the verified pairs.';
+ if(stage==='depth') description.textContent='Sideways shift between each matched pair estimates depth. Gold is nearer and blue is farther. Dark gaps have no depth estimate. Scale: '+process.unit+'.';
+ if(stage==='final') description.textContent=points.length+
+  ' colored 3D points. Open the orbit below to rotate and export the result.';
+ el('processOpenOrbit').hidden=stage!=='final';
+}
+
+async function matchWithProgress(iterator, height, step, token) {
+ const total=Math.max(0,Math.ceil((height-12)/step));
+ const progress=el('processProgress');
+ progress.max=Math.max(1,total);
+ progress.value=0;
+ let next=iterator.next(), rows=0;
+ while(!next.done) {
+  const state=next.value;
+  rows++;
+  if(rows===1||rows%3===0||rows===total) {
+   process.counts=state;
+   process.matches=state.matches;
+   progress.value=rows;
+   el('processStatus').textContent='Matching row '+rows+' of '+total+' · '+state.matches.length+' verified pairs';
+   showStage(process.stage==='sources'&&rows===1?'matches':process.stage);
+   await new Promise(requestAnimationFrame);
+   if(token!==buildEpoch)return null;
+  }
+  next=iterator.next();
+ }
+ return next.value;
+}
 
 function queueGuide() {
  if (!studio) return;
@@ -539,7 +746,14 @@ async function saveOrbit() {
 }
 
 if (studio) {
- el('closeStudio').onclick = () => { stopLive(); Output.close(); };
+ el('closeStudio').onclick = () => { resetProcess();stopLive();Output.close(); };
+ document.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>showStage(button.dataset.stage));
+ el('processOpenOrbit').onclick=()=>{setMode('orbit');c.scrollIntoView({block:'center'});};
+ el('processCancel').onclick=()=>{
+  reset();
+  right.disabled=!presented||currentTime()<=firstTime;
+  msg.textContent='Build cancelled. Choose or build the second view again.';
+ };
  el('live').onclick = () => {
   if (live) { stopLive(); return; }
   if (saveInProgress || exportingView) return;

@@ -29,7 +29,7 @@ try {
   seek.dispatchEvent(new Event('input'));
   await until(()=>!right.disabled);
   await until(()=>el('guide').textContent.includes('quick matches'));
-  right.click();
+  await buildScene();
   if(el('workspace').hidden||comparison.hidden||points.length<24)throw Error('Comparison did not open');
   await new Promise(requestAnimationFrame);
   return points.length;
@@ -42,5 +42,10 @@ try {
  await evalJS("setMode('coverage');document.getElementById('workspace').scrollIntoView({block:'start'})");
  const compact=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Coverage.png',Buffer.from(compact.data,'base64'));
+ for(const [stage,name] of [['sources','Sources'],['matches','Matches'],['depth','Depth'],['final','Final-3D']]){
+  await evalJS("showStage("+JSON.stringify(stage)+");document.getElementById('reconstructionProcess').scrollIntoView({block:'start'})");
+  const image=await cdp('Page.captureScreenshot',{format:'png'});
+  writeFileSync('Tool-01-'+name+'.png',Buffer.from(image.data,'base64'));
+ }
  ws.close();
 }finally{chrome.kill()}
