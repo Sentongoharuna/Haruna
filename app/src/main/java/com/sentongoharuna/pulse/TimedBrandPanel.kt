@@ -45,7 +45,6 @@ internal class TimedBrandPanel(
     private val capturedAtMs: Long
 ) : CanvasOverlay(true) {
     private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val background = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clock = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US)
     private var lastFrame: Triple<Int, Int, Long>? = null
     private val priorities = listOf(Tag.LOCATION, Tag.GPS_COORDS, Tag.WEATHER, Tag.COMPASS, Tag.HORIZON, Tag.SPEED_MOTION)
@@ -87,46 +86,37 @@ internal class TimedBrandPanel(
 
         val shortEdge = minOf(canvas.width, canvas.height).toFloat()
         val scale = shortEdge / 1080f
-        val left = shortEdge * .035f
-        val top = shortEdge * .04f
-        val width = minOf(canvas.width * .93f, shortEdge * 1.05f)
-        val padding = 23f * scale
-        val right = left + width
-        val titleHeight = if (header == null) 0f else 51f * scale
+        val left = shortEdge * .05f
+        val top = shortEdge * .05f
+        val width = minOf(canvas.width - 2 * left, shortEdge * 1.05f)
+        val titleHeight = 51f * scale
         val rowHeight = 34f * scale
-        val foot = if (credit.isBlank() && pages.size <= 1) 0f else 32f * scale
-        val bottom = top + 2 * padding + titleHeight + (primary.size + secondary.size) * rowHeight + foot
-        background.color = Color.argb(222, 12, 19, 30)
-        canvas.drawRoundRect(left, top, right, bottom, 23f * scale, 23f * scale, background)
-        background.color = Color.rgb(100, 230, 207)
-        canvas.drawRoundRect(left + padding, top + 10f * scale, left + padding + 54f * scale,
-            top + 14f * scale, 2f * scale, 2f * scale, background)
 
-        fun draw(text: String, baseline: Float, size: Float, color: Int, prominent: Boolean = false) {
+        fun draw(text: String, baseline: Float, size: Float, prominent: Boolean = false) {
             paint.textSize = size * scale
-            paint.color = color
+            paint.color = Color.WHITE
             paint.typeface = if (prominent) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
-            val usableWidth = width - padding * 2
-            if (paint.measureText(text) > usableWidth) {
-                paint.textSize = (paint.textSize * usableWidth / paint.measureText(text)).coerceAtLeast(19f * scale)
+            val measured = paint.measureText(text)
+            if (measured > width) {
+                paint.textSize = (paint.textSize * width / measured).coerceAtLeast(19f * scale)
             }
-            val fitted = TextUtils.ellipsize(text, paint, usableWidth, TextUtils.TruncateAt.END).toString()
-            canvas.drawText(fitted, left + padding, baseline, paint)
+            val fitted = TextUtils.ellipsize(text, paint, width, TextUtils.TruncateAt.END).toString()
+            canvas.drawText(fitted, left, baseline, paint)
         }
-        var y = top + padding
-        header?.let { draw(it, y + 36f * scale, 39f, Color.WHITE, true); y += titleHeight }
+        var y = top
+        header?.let { draw(it, y + 36f * scale, 39f, true); y += titleHeight }
         primary.forEachIndexed { i, text ->
-            draw(text, y + 26f * scale, 28f, Color.WHITE, i == 0 && location != null)
+            draw(text, y + 26f * scale, 28f, i == 0 && location != null)
             y += rowHeight
         }
         secondary.forEach { text ->
-            draw(text, y + 25f * scale, 25f, Color.WHITE)
+            draw(text, y + 25f * scale, 25f)
             y += rowHeight
         }
-        if (foot > 0) {
+        if (credit.isNotBlank() || pages.size > 1) {
             val footer = listOfNotNull(credit.takeIf { it.isNotBlank() },
                 if (pages.size > 1) "${page + 1} / ${pages.size}" else null).joinToString("   ·   ")
-            draw(footer, y + 24f * scale, 22f, Color.rgb(131, 227, 210))
+            draw(footer, y + 24f * scale, 22f)
         }
     }
 }

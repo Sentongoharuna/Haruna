@@ -16,7 +16,6 @@ internal class InterviewTitleOverlay(
     private val markers: List<InterviewTakeMarker>
 ) : CanvasOverlay(true) {
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG)
-    private val panel = Paint(Paint.ANTI_ALIAS_FLAG)
     private var previous = Int.MIN_VALUE
 
     override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
@@ -33,21 +32,16 @@ internal class InterviewTitleOverlay(
         val right = canvas.width - 42f * unit
         val left = right - minOf(canvas.width * .62f, 670f * unit)
         val top = canvas.height * .35f
-        val bottom = top + (if (title == null) 58f else 106f) * unit
-        panel.color = Color.argb(234, 13, 20, 30)
-        canvas.drawRoundRect(left, top, right, bottom, 10f * unit, 10f * unit, panel)
-        panel.color = Color.rgb(100, 230, 207)
-        canvas.drawRect(left, top + 12f * unit, left + 4f * unit, bottom - 12f * unit, panel)
         ink.textSize = 22f * unit
         ink.typeface = Typeface.DEFAULT
         ink.color = Color.WHITE
         canvas.drawText(if (marker == null) "INTERVIEW" else "ANSWER ${marker + 1}",
-            left + 22f * unit, top + 35f * unit, ink)
+            left, top + 35f * unit, ink)
         if (title != null) {
             ink.textSize = 36f * unit
             ink.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            val fit = TextUtils.ellipsize(title, ink, right - left - 44f * unit, TextUtils.TruncateAt.END).toString()
-            canvas.drawText(fit, left + 22f * unit, top + 80f * unit, ink)
+            val fit = TextUtils.ellipsize(title, ink, right - left, TextUtils.TruncateAt.END).toString()
+            canvas.drawText(fit, left, top + 80f * unit, ink)
         }
     }
 }

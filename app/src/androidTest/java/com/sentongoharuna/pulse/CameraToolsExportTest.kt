@@ -73,6 +73,7 @@ internal fun checkNumberedTools(test: Instrumentation, app: Context) {
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
+    checkClearMetadata()
     val dir = File(app.cacheDir, "recognition-export-test").apply { mkdirs() }
     var referenceId: String? = null
     try {
@@ -208,4 +209,34 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
         referenceId?.let { ObjectReferenceMemory.remove(app, it) }
         dir.deleteRecursively()
     }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun checkClearMetadata() {
+    val location = DevelopUgandaBrandMetadataStore.Tag.LOCATION
+    val weather = DevelopUgandaBrandMetadataStore.Tag.WEATHER
+    val overlay = TimedBrandPanel(mapOf(location to "Kampala"),
+        setOf(location, weather), listOf(BrandTelemetryCue(1000L,
+            mapOf(location to "Entebbe", weather to "Light rain"))), "", 3000L, 0L)
+    val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+    try {
+        val canvas = Canvas(bitmap)
+        fun textPixels(top: Int, height: Int): IntArray {
+            val pixels = IntArray(canvas.width * height)
+            bitmap.getPixels(pixels, 0, canvas.width, 0, top, canvas.width, height)
+            val glyphs = pixels.filter { Color.alpha(it) >= 240 }
+            check(glyphs.isNotEmpty())
+            check(glyphs.all { Color.red(it) > 245 && Color.green(it) > 245 && Color.blue(it) > 245 }) {
+                "Metadata contains an opaque backing instead of white glyphs"
+            }
+            check(pixels.count { Color.alpha(it) == 0 } > pixels.size * 0.95)
+            return pixels
+        }
+        overlay.onDraw(canvas, 0L)
+        val first = textPixels(40, 160)
+        overlay.onDraw(canvas, 1_100_000L)
+        check(!first.contentEquals(textPixels(40, 160))) { "Timed metadata stopped updating" }
+        InterviewTitleOverlay("Interview guest", listOf(InterviewTakeMarker(1500L))).onDraw(canvas, 1_600_000L)
+        textPixels(650, 145)
+    } finally { bitmap.recycle() }
 }
