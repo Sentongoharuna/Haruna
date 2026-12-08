@@ -778,7 +778,12 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     }
                     listIn(window)
                 }
-            require(menu?.count == 5 && menu.getItemAtPosition(0) == "Focus and framing")
+            requireNotNull(menu)
+            val entries = (0 until menu.count).map { menu.getItemAtPosition(it).toString() }
+            require(entries == listOf("Focus and framing", "Readings and graphs", "Preview layout",
+                "Open last graph video", "More settings", "Speaker and answer marks", "Replay last interview")) {
+                "Interview settings lost an existing route or a new replay control: $entries"
+            }
             dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))
             dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK))
         }
