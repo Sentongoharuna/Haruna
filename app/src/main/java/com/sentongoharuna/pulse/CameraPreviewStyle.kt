@@ -42,12 +42,16 @@ internal object CameraPreviewStyle {
     }
 
     fun readable(view: TextView) {
-        if (view is Button || view.isClickable) {
-            if (view.getTag(R.id.du_camera_plain_caption) != true) CameraControlInk.actionCaption(view)
-            return
+        if (view.getTag(R.id.du_camera_plain_caption) == true) {
+            CameraControlInk.text(view)
+        } else if (view is Button || view.isClickable) {
+            // Share the regular camera type without overriding the control's own text color.
+            regularLabel(view)
+            contrastShadow(view, compact = true)
+        } else {
+            contrastShadow(view)
+            CameraControlInk.text(view)
         }
-        if (view.getTag(R.id.du_camera_plain_caption) != true) contrastShadow(view)
-        CameraControlInk.text(view)
     }
 
     fun contrastShadow(view: TextView, color: Int = Color.BLACK, compact: Boolean = false) {

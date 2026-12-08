@@ -68,14 +68,6 @@ internal object CameraControlInk {
         tintCaption(view, edge(view))
     }
 
-    fun actionCaption(view: TextView) {
-        register(view)
-        targets[view] = ControlOutline.LIGHT
-        view.setTag(R.id.du_camera_plain_caption, true)
-        CameraPreviewStyle.regularLabel(view)
-        tintCaption(view, edge(view))
-    }
-
     private fun tintCaption(view: TextView, edge: ControlOutline) {
         val brightScene = edge == ControlOutline.DARK
         view.setTextColor(if (brightScene) Color.rgb(20, 22, 25) else Color.WHITE)
