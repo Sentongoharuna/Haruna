@@ -31,7 +31,7 @@ internal class RecognitionTimeline {
 
 internal class RecognitionFrames {
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.rgb(72, 255, 193) }
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD }
+    private val ink = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD }
     private val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(12, 50, 43) }
 
     fun draw(canvas: Canvas, objects: List<DevelopUgandaTypedDetector.Subject>, width: Int, height: Int) {
@@ -49,7 +49,9 @@ internal class RecognitionFrames {
         val occupied = mutableListOf<RectF>()
         for ((index, item) in objects.withIndex()) {
             val box = boxes[index]
-            val tw = (ink.measureText(item.label) + 2 * pad).coerceAtMost(w)
+            val labelText = android.text.TextUtils.ellipsize(item.label, ink, (w - 2 * pad).coerceAtLeast(1f),
+                android.text.TextUtils.TruncateAt.END).toString()
+            val tw = (ink.measureText(labelText) + 2 * pad).coerceAtMost(w)
             val th = (ink.descent() - ink.ascent() + 2 * pad).coerceAtMost(h)
             val xs = listOf(box.left, box.right - tw, box.right, box.left - tw)
             val ys = listOf(box.top - th, box.top, box.bottom - th, box.bottom)
@@ -70,7 +72,7 @@ internal class RecognitionFrames {
             val place = label ?: continue
             occupied.add(place)
             canvas.drawRoundRect(place, 5f * pad, 5f * pad, tag)
-            canvas.drawText(item.label, place.left + pad, place.top + pad - ink.ascent(), ink)
+            canvas.drawText(labelText, place.left + pad, place.top + pad - ink.ascent(), ink)
         }
     }
 }

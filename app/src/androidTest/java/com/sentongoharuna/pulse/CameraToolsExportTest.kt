@@ -74,6 +74,7 @@ internal fun checkNumberedTools(test: Instrumentation, app: Context) {
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
     val dir = File(app.cacheDir, "recognition-export-test").apply { mkdirs() }
+    var referenceId: String? = null
     try {
         val image = File(dir, "subjects.png")
         val full = test.context.assets.open("tracker-bus.jpg").use { requireNotNull(BitmapFactory.decodeStream(it)) }
@@ -94,8 +95,29 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
                 }).build().start(item, source.path)
         }
         made.get(30, TimeUnit.SECONDS)
+        fun frame(uri: Uri, us: Long): Bitmap {
+            val reader = MediaMetadataRetriever()
+            return try { reader.setDataSource(app, uri); requireNotNull(reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST)) }
+            finally { reader.release() }
+        }
+        val referenceFrame = frame(Uri.fromFile(source), 500_000L)
+        try {
+            val subjects = DevelopUgandaTypedDetector(app).use { it.scanCandidates(referenceFrame) }
+            val bus = requireNotNull(subjects.firstOrNull { it.label == "BUS" })
+            val signature = ObjectReferenceMemory.signature(referenceFrame, bus.bounds)
+            ObjectReferenceMemory.save(app, "BUS", "First bus name", signature)
+            val savedReference = requireNotNull(ObjectReferenceMemory.match("BUS", signature,
+                ObjectReferenceMemory.all(app)))
+            referenceId = savedReference.id
+            ObjectReferenceMemory.rename(app, savedReference.id, "Crew coach")
+            val renamed = DevelopUgandaTypedDetector(app).use {
+                it.detect(referenceFrame, ObjectReferenceMemory.MODE, emptyList())
+            }
+            check(renamed.any { it.label == "≈ Crew coach" } && renamed.any { it.label == "PERSON" })
+            check(ObjectReferenceMemory.match("CAR", signature, ObjectReferenceMemory.all(app)) == null)
+        } finally { referenceFrame.recycle() }
         val timeline = RecognitionTimeline().apply {
-            start(RecognitionSetting("AUTO TYPE", .30f))
+            start(RecognitionSetting(ObjectReferenceMemory.MODE, .30f))
             update(1_000_000, RecognitionSetting("OFF", .30f))
         }
         val take = DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("RECOGNITION_TOOL_FIXTURE", "MAIN", 0, "",
@@ -107,17 +129,12 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
         val outcome = saved.get(45, TimeUnit.SECONDS)
         check(outcome.brandUri != null && outcome.brandUri != outcome.recognitionUri)
         val uri = requireNotNull(outcome.recognitionUri) { outcome.detail }
-        fun frame(uri: Uri, us: Long): Bitmap {
-            val reader = MediaMetadataRetriever()
-            return try { reader.setDataSource(app, uri); requireNotNull(reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST)) }
-            finally { reader.release() }
-        }
         val clean = frame(Uri.fromFile(source), 500000)
         val on = frame(uri, 500000)
         val off = frame(uri, 1500000)
         try {
-            val subjects = DevelopUgandaTypedDetector(app).use { it.detect(clean) }
-            check(subjects.any { it.label == "BUS" } && subjects.any { it.label == "PERSON" })
+            val subjects = DevelopUgandaTypedDetector(app).use { it.detect(clean, ObjectReferenceMemory.MODE, emptyList()) }
+            check(subjects.any { it.label == "≈ Crew coach" } && subjects.any { it.label == "PERSON" })
             check(clean.width == on.width && clean.height == on.height)
             val mask = Bitmap.createBitmap(on.width, on.height, Bitmap.Config.ARGB_8888)
             RecognitionFrames().draw(Canvas(mask), subjects, clean.width, clean.height)
@@ -138,5 +155,8 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
             mask.recycle()
             check(edges > 120 && names > 12) { "Exported box and label pixels: $edges, $names" }
         } finally { clean.recycle(); on.recycle(); off.recycle() }
-    } finally { dir.deleteRecursively() }
+    } finally {
+        referenceId?.let { ObjectReferenceMemory.remove(app, it) }
+        dir.deleteRecursively()
+    }
 }

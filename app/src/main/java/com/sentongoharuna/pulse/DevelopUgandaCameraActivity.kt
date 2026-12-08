@@ -249,11 +249,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var graphTakeId: String? = null
     private val participantDesk = ParticipantDesk(this)
     internal fun showParticipants() = participantDesk.showRoster()
+    private val recognitionDesk = RecognitionReferenceDesk(this, participantDesk)
+    internal fun scanRecognitionReferences() = recognitionDesk.scan()
+    internal fun showRecognitionMemory() = recognitionDesk.memory()
     private val recognitionTimeline = RecognitionTimeline()
     private var recognitionStatusAtNs = 0L
     private fun recognitionSetting() = RecognitionSetting(v255SubjectTracking,
         if (TrackerControls.get(this, TrackerControls.Setting.RECOGNITION_SCORE) == "STRICT") .55f else .30f,
-        if (v255SubjectTracking == ParticipantRoster.MODE) ParticipantRoster.exportIds(this) else emptyList())
+        if (v255SubjectTracking in setOf(ParticipantRoster.MODE, ObjectReferenceMemory.MODE))
+            ParticipantRoster.exportIds(this) else emptyList())
     internal fun markRecognitionChange() {
         if (f9ActiveTake != null && mainControlsEnabled() && recognitionStatusAtNs > 0L) {
             recognitionTimeline.update((v255RecordedDurationNs + (SystemClock.elapsedRealtimeNanos() - recognitionStatusAtNs)) / 1000,
@@ -3008,7 +3012,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val labels=levels.map { String.format(Locale.US,"%.2f×",it) }
                 dial("Zoom","Optical and digital range reported by the active camera.",labels,labels[levels.indexOf(zoom.zoomRatio)]) { cam.cameraControl.setZoomRatio(levels[labels.indexOf(it)]) }
             } else note("Zoom","This lens reports a fixed field of view.")
-            dial("Focus and subject","Tap a subject on the viewfinder. Choose continuous AF, a subject type or a held focus.",listOf("CONTINUOUS","AF LOCK","TAP OBJECT","AUTO TYPE","PERSON","VEHICLE","ANIMAL","BIRD","AIRCRAFT","CONSTRUCTION",ParticipantRoster.MODE),v287FocusModeLabel()) {
+            dial("Focus and subject","Tap a subject on the viewfinder. Choose continuous AF, a subject type or a held focus.",listOf("CONTINUOUS","AF LOCK","TAP OBJECT","AUTO TYPE","PERSON","VEHICLE","ANIMAL","BIRD","AIRCRAFT","CONSTRUCTION",ParticipantRoster.MODE,ObjectReferenceMemory.MODE),v287FocusModeLabel()) {
                 beforeTake { commitMainSensor { s.focus=null }; v287SetFocusMode(it) }
             }
             val near=c?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
@@ -17956,7 +17960,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return when (mode) {
             "PRIMARY FACE", "FACE TRACK" -> v255SetSubjectTrackingMode("PRIMARY FACE")
             "TAP FACE", "TOUCH TRACK" -> v255SetSubjectTrackingMode("TAP FACE")
-            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE -> v255SetSubjectTrackingMode(mode)
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE, ObjectReferenceMemory.MODE -> v255SetSubjectTrackingMode(mode)
             "AF LOCK" -> {
                 v255SetSubjectTrackingMode("OFF")
                 if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) {
@@ -19472,7 +19476,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val mode = when (value.trim().uppercase(Locale.US)) {
             "PRIMARY FACE" -> "PRIMARY FACE"
             "TAP FACE" -> "TAP FACE"
-            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
+            "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE, ObjectReferenceMemory.MODE -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
             else -> "OFF"
         }
         if (mode != "OFF" && v255FocusPullOn) {

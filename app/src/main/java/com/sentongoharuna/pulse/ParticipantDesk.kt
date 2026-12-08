@@ -81,9 +81,9 @@ internal class ParticipantDesk(private val camera: DevelopUgandaCameraActivity) 
             }
         }, "participant-card").start()
     }
-    private fun add(p: Participant) {
+    private fun add(p: Participant, mode: String = ParticipantRoster.MODE) {
         work({ ParticipantRoster.add(camera,p) }) {
-            camera.v287SetFocusMode(ParticipantRoster.MODE)
+            camera.v287SetFocusMode(mode)
             camera.markRecognitionChange()
             message(p.name + " added to this camera")
         }
@@ -107,14 +107,62 @@ internal class ParticipantDesk(private val camera: DevelopUgandaCameraActivity) 
                 .setView(ScrollView(camera).apply { addView(rows) }).setNegativeButton("Done",null))
         }
     }
+    fun nameInFrame(photo: Bitmap, region: Rect) {
+        Thread({
+            val result = runCatching {
+                ParticipantFaces(camera.applicationContext).use { faces ->
+                    val found = faces.samples(photo, region)
+                    require(found.size == 1)
+                    val sample = found.single()
+                    sample to ParticipantRoster.match(sample.vector, ParticipantRoster.all(camera))?.first
+                }
+            }
+            photo.recycle()
+            camera.runOnUiThread {
+                if (alive()) {
+                    val selected = result.getOrNull()
+                    if (selected == null) message("Frame one face clearly, then scan again.")
+                    else askName(selected.first, selected.second, referenceMode = true)
+                }
+            }
+        }, "participant-reference-tap").start()
+    }
+
+    private fun rename(p: Participant) {
+        val field = EditText(camera).apply { setText(p.name); isSingleLine = true; hint = "Participant’s chosen name" }
+        val body = LinearLayout(camera).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), 0, dp(16), 0)
+            addView(field)
+        }
+        val agree = CheckBox(camera).apply { text = "The participant agrees to this name." }
+        body.addView(agree)
+        val d = show(AlertDialog.Builder(camera).setTitle("Correct participant name").setView(body)
+            .setPositiveButton("Save", null).setNegativeButton("Cancel", null))
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val name = runCatching { ParticipantRoster.displayName(field.text.toString()) }.getOrNull()
+            if (name == null) field.error = "Enter a display name"
+            else if (!agree.isChecked) agree.error = "Confirm with the participant"
+            else {
+                d.dismiss()
+                work({ ParticipantRoster.rename(camera, p.id, name, false) }) {
+                    camera.markRecognitionChange()
+                    showRoster()
+                }
+            }
+        }
+    }
+
     private fun manage(p: Participant) {
         val options = buildList {
+            add("Correct name")
             add(if (p.export) "Stop saving name in video" else "Allow name in saved video")
             if (p.expires == 0L) add("Create a seven-day card")
             add("Remove from this camera")
         }
         show(AlertDialog.Builder(camera).setTitle(p.name).setItems(options.toTypedArray()) { _, i ->
             when (options[i]) {
+                "Correct name" -> rename(p)
                 "Create a seven-day card" -> show(AlertDialog.Builder(camera).setTitle("Share this face profile?")
                     .setMessage("With the participant’s permission, give another camera their name and encrypted face template. An imported card expires after seven days. Removing your local copy does not revoke a card already shared.")
                     .setPositiveButton("Participant agrees") { _,_ -> sharing = p.id; create.launch("Participant.ducard") }.setNegativeButton("Cancel",null))
@@ -185,9 +233,9 @@ internal class ParticipantDesk(private val camera: DevelopUgandaCameraActivity) 
             .setNegativeButton("Cancel",null))
         dialog.setOnDismissListener { rows.removeAllViews(); photo.recycle() }
     }
-    private fun askName(sample: ParticipantFaces.Sample) {
+    private fun askName(sample: ParticipantFaces.Sample, previous: Participant? = null, referenceMode: Boolean = false) {
         val rows = LinearLayout(camera).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16),0,dp(16),0) }
-        val field = EditText(camera).apply { hint="Participant’s chosen name"; isSingleLine=true; filters=arrayOf(android.text.InputFilter.LengthFilter(40)) }
+        val field = EditText(camera).apply { hint="Participant’s chosen name"; setText(previous?.name.orEmpty()); isSingleLine=true; filters=arrayOf(android.text.InputFilter.LengthFilter(40)) }
         val agree = CheckBox(camera).apply { text="They agree to store their face profile on this camera." }
         val export = CheckBox(camera).apply { text="They also agree to show this name in saved videos." }
         rows.addView(field);rows.addView(agree);rows.addView(export)
@@ -196,7 +244,19 @@ internal class ParticipantDesk(private val camera: DevelopUgandaCameraActivity) 
             val name=runCatching { ParticipantRoster.displayName(field.text.toString()) }.getOrNull()
             if (name == null) field.error="Enter a display name"
             else if (!agree.isChecked) agree.error="Confirm with the participant first"
-            else { d.dismiss();add(Participant(UUID.randomUUID().toString(),name,sample.vector,export.isChecked)) }
+            else {
+                d.dismiss()
+                if (previous != null) {
+                    work({ ParticipantRoster.rename(camera, previous.id, name, export.isChecked) }) {
+                        camera.v287SetFocusMode(ObjectReferenceMemory.MODE)
+                        camera.markRecognitionChange()
+                        message(name + " saved")
+                    }
+                } else {
+                    add(Participant(UUID.randomUUID().toString(), name, sample.vector, export.isChecked),
+                        if (referenceMode) ObjectReferenceMemory.MODE else ParticipantRoster.MODE)
+                }
+            }
         }
     }
 }

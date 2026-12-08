@@ -26,9 +26,10 @@ internal class ParticipantFaces(private val context: Context) : AutoCloseable {
     }
 
     /** Called by a worker on display-oriented pixels. Never reuses an identity after a cut. */
-    fun samples(bitmap: Bitmap): List<Sample> {
+    fun samples(bitmap: Bitmap, region: Rect? = null): List<Sample> {
         val faces = Tasks.await(locator.process(InputImage.fromBitmap(bitmap, 0)), 8, TimeUnit.SECONDS)
         return faces.mapNotNull { face ->
+            if (region != null && !region.contains(face.boundingBox.centerX(), face.boundingBox.centerY())) return@mapNotNull null
             if (face.boundingBox.width() < 42 || abs(face.headEulerAngleY) > 32 || abs(face.headEulerAngleX) > 25) return@mapNotNull null
             val points = intArrayOf(FaceLandmark.LEFT_EYE, FaceLandmark.RIGHT_EYE, FaceLandmark.NOSE_BASE,
                 FaceLandmark.MOUTH_LEFT, FaceLandmark.MOUTH_RIGHT).map { face.getLandmark(it)?.position ?: return@mapNotNull null }

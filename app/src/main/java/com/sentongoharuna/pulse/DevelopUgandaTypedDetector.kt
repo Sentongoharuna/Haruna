@@ -10,7 +10,7 @@ import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import java.util.Locale
 import kotlin.math.roundToInt
 
-internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
+internal class DevelopUgandaTypedDetector(private val context: Context) : AutoCloseable {
     data class Subject(val label: String, val bounds: Rect, val score: Float = 1f)
 
     private val general = lazy { ObjectDetector.createFromOptions(
@@ -25,9 +25,21 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
     private val materials by lazy { ConstructionMaterials(context.assets.open("construction-materials.bin")) }
 
     private val participants = lazy { ParticipantFaces(context.applicationContext) }
+    private val generic = lazy {
+        com.google.mlkit.vision.objects.ObjectDetection.getClient(
+            com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions.Builder()
+                .setDetectorMode(com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions.SINGLE_IMAGE_MODE)
+                .enableMultipleObjects().build()
+        )
+    }
     fun detect(bitmap: Bitmap, mode: String = "AUTO TYPE", exportIds: List<String>? = null): List<Subject> {
         if (mode == ParticipantRoster.MODE) return participants.value.detect(bitmap, exportIds)
         if (mode == "CONSTRUCTION") return detectMaterials(bitmap)
+        if (mode == ObjectReferenceMemory.MODE) return detectReferences(bitmap, exportIds)
+        return detectObjects(bitmap)
+    }
+
+    private fun detectObjects(bitmap: Bitmap): List<Subject> {
         val image = BitmapImageBuilder(bitmap).build()
         try {
             return general.value.detect(image).detections().mapNotNull { detection ->
@@ -41,6 +53,45 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
             }
         } finally {
             image.close()
+        }
+    }
+
+    fun scanCandidates(bitmap: Bitmap): List<Subject> {
+        val inference = bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        val objects = try { detectObjects(inference) } finally { if (!inference.isRecycled) inference.recycle() }
+        if (objects.isNotEmpty()) return objects
+        return runCatching {
+            val image = com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap, 0)
+            com.google.android.gms.tasks.Tasks.await(generic.value.process(image), 3, java.util.concurrent.TimeUnit.SECONDS)
+                .mapNotNull { detection ->
+                    val bounds = Rect(detection.boundingBox)
+                    if (bounds.intersect(0, 0, bitmap.width, bitmap.height)) Subject("OBJECT", bounds) else null
+                }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun detectReferences(bitmap: Bitmap, exportIds: List<String>?): List<Subject> {
+        val objects = scanCandidates(bitmap)
+        val items = runCatching { ObjectReferenceMemory.all(context) }.getOrDefault(emptyList())
+        val namedPeople = runCatching {
+            if (ParticipantRoster.all(context).none { exportIds == null || (it.export && it.id in exportIds) })
+                emptyList()
+            else participants.value.detect(bitmap, exportIds)
+        }.getOrDefault(emptyList())
+        val renamed = objects.map { subject ->
+            if (subject.label == "PERSON") {
+                val faces = namedPeople.filter { subject.bounds.contains(it.bounds.centerX(), it.bounds.centerY()) }
+                faces.singleOrNull()?.let { subject.copy(label = it.label, score = minOf(subject.score, it.score)) } ?: subject
+            } else if (items.none { it.category == subject.label }) {
+                subject
+            } else {
+                runCatching {
+                    ObjectReferenceMemory.match(subject.label, ObjectReferenceMemory.signature(bitmap, subject.bounds), items)
+                }.getOrNull()?.let { subject.copy(label = "≈ " + it.name) } ?: subject
+            }
+        }
+        return renamed + namedPeople.filter { face ->
+            objects.none { it.label == "PERSON" && it.bounds.contains(face.bounds.centerX(), face.bounds.centerY()) }
         }
     }
 
@@ -68,6 +119,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
     override fun close() {
         if (participants.isInitialized()) participants.value.close()
         if (general.isInitialized()) general.value.close()
+        if (generic.isInitialized()) generic.value.close()
     }
 
     companion object {
@@ -78,7 +130,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
         private val aircraft = setOf("AIRPLANE")
 
         fun isTypedMode(mode: String): Boolean = mode in setOf(
-            "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE,
+            "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE, ObjectReferenceMemory.MODE,
         )
 
         // Recognition owns native resources. A cold camera launch always opens
@@ -97,7 +149,7 @@ internal class DevelopUgandaTypedDetector(context: Context) : AutoCloseable {
                 "AIRCRAFT" -> aircraft
                 "CONSTRUCTION" -> setOf("TIMBER FORMWORK", "REBAR CAGE")
                 ParticipantRoster.MODE -> return detections.filter { it.label.startsWith("≈ ") && it.score >= minimumScore }
-                "AUTO TYPE" -> return detections.filter { it.score >= minimumScore }
+                "AUTO TYPE", ObjectReferenceMemory.MODE -> return detections.filter { it.score >= minimumScore }
                 else -> emptySet()
             }
             return detections.filter { it.label in labels && it.score >= minimumScore }

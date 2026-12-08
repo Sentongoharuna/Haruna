@@ -489,13 +489,13 @@ object DevelopUgandaV242QualityMatchPro {
                         val mode = activity.v255SubjectTrackingMode()
                         if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
                     },
-                    "Tool B object recognition draws a frame and name around each recognized item. Open the Recognition copy after recording to see them in the exported video.",
-                    "Choose Construction for timber formwork and upright rebar cages. Auto Type detects everyday objects. Tap an item to focus on it. Choose Off to stop adding frames and labels."
+                    "Recognize supported objects and add names you can reuse. Saved labels also appear in the recognition export when enabled.",
+                    "Scan a frame, tap a box, and save a name. Saved References combines AI categories with your local item and participant references."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,
                         listOf(
-                            "OFF" to "OFF", "AUTO TYPE" to "AUTO TYPE", "PERSON" to "PERSON",
+                            "OFF" to "OFF", "SAVED REFERENCES" to ObjectReferenceMemory.MODE, "AUTO TYPE" to "AUTO TYPE", "PERSON" to "PERSON",
                             "VEHICLE" to "VEHICLE", "ANIMAL" to "ANIMAL", "BIRD" to "BIRD",
                             "AIRCRAFT" to "AIRCRAFT", "CONSTRUCTION" to "CONSTRUCTION",
                             "PARTICIPANTS" to ParticipantRoster.MODE,
@@ -511,10 +511,19 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                         refresh()
                     }
+                    box.addView(v253SubLabel("RECOGNITION MEMORY"))
+                    box.addView(v253MiniAction("SCAN FRAME AND NAME") {
+                        setDrawer(false)
+                        activity.scanRecognitionReferences()
+                    }.apply { tag = "du_recognition_scan_reference" })
+                    box.addView(v253MiniAction("MANAGE SAVED NAMES") {
+                        setDrawer(false)
+                        activity.showRecognitionMemory()
+                    }.apply { tag = "du_recognition_saved_names" })
                     box.addView(v253MiniAction("PARTICIPANT NAMES") { activity.showParticipants() })
                     box.addView(v253MiniAction("USE SUBJECT CONTROLS ON CAMERA") {
                         val current = activity.v255SubjectTrackingMode()
-                        if (!DevelopUgandaTypedDetector.isTypedMode(current) || current == "ACTION") activity.v287SetFocusMode("AUTO TYPE")
+                        if (!DevelopUgandaTypedDetector.isTypedMode(current) || current == "ACTION") activity.v287SetFocusMode(ObjectReferenceMemory.MODE)
                         if (!DevelopUgandaTypedDetector.isTypedMode(activity.v255SubjectTrackingMode())) return@v253MiniAction
                         setDrawer(false)
                         showSubjectBar()
@@ -3128,6 +3137,10 @@ object DevelopUgandaV242QualityMatchPro {
             panel.addView(row)
             val hold = v253MiniAction("HOLD") { activity.toggleSubjectHold() }
             row.addView(hold, LinearLayout.LayoutParams(0, dp(44), 2f))
+            row.addView(v253MiniAction("Name in frame") {
+                root.removeView(panel)
+                activity.scanRecognitionReferences()
+            }, LinearLayout.LayoutParams(0, dp(44), 2f))
             row.addView(v253MiniAction("×") { root.removeView(panel) }.apply { contentDescription = "Hide subject controls" }, LinearLayout.LayoutParams(0, dp(44), 1f))
             root.addView(panel, FrameLayout.LayoutParams(minOf(dp(290), root.width.coerceAtLeast(dp(160))), -2, Gravity.START or Gravity.CENTER_VERTICAL))
             CameraOptionTimeout.watch(panel, activity.window) { root.removeView(panel) }

@@ -96,6 +96,12 @@ internal object ParticipantRoster {
         require(entries.size < 250) { "Remove an unused profile before adding another" }
         save(c, entries + p)
     }
+    @Synchronized fun rename(c: Context, id: String, name: String, allowExport: Boolean? = null) {
+        val valid = displayName(name)
+        val people = all(c)
+        require(people.any { it.id == id }) { "This participant profile is no longer available" }
+        save(c, people.map { if (it.id == id) it.copy(name = valid, export = allowExport ?: it.export) else it })
+    }
     @Synchronized fun remove(c: Context, id: String) = save(c, all(c).filterNot { it.id == id })
     @Synchronized fun setExport(c: Context, id: String, enabled: Boolean) =
         save(c, all(c).map { if (it.id == id) it.copy(export = enabled) else it })
