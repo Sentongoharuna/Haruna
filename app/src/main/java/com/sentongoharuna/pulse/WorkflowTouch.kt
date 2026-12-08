@@ -1,0 +1,165 @@
+package com.sentongoharuna.pulse
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
+import android.os.Build
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+
+internal object WorkflowTouch {
+    enum class Group(val label: String) {
+        ALL("All"), CARDS("Cards"), TOOLS("Tools"), COACH("Coach"), SETTINGS("Settings"), ACTIONS("Actions")
+    }
+    enum class Setting(val title: String, val options: List<String>) {
+        MOTION("Press motion", listOf("Soft bounce", "Firm bounce", "Simple press", "Still")),
+        SPEED("Return speed", listOf("Balanced", "Quick", "Relaxed")),
+        HAPTIC("Touch haptic", listOf("Selection tick", "Button click", "Off"))
+    }
+
+    private fun prefs(c: Context) = c.duSharedPreferences("workflow_touch", Context.MODE_PRIVATE)
+    fun stored(c: Context, group: Group, setting: Setting): String? =
+        prefs(c).getString("${group.name}.${setting.name}", null)?.takeIf { it in setting.options }
+
+    fun value(c: Context, group: Group, setting: Setting): String =
+        stored(c, group, setting) ?: stored(c, Group.ALL, setting) ?: setting.options.first()
+
+    fun set(c: Context, group: Group, setting: Setting, value: String?) {
+        require(value == null || value in setting.options)
+        prefs(c).edit().putString("${group.name}.${setting.name}", value).apply()
+    }
+
+    fun reset(c: Context) { prefs(c).edit().clear().apply() }
+
+    fun bind(view: View, group: Group? = null) {
+        val existing = view.getTag(R.id.du_workflow_touch) as? Press
+        if (existing != null) {
+            if (group != null) existing.group = group
+            return
+        }
+        val observer = Press(view, group ?: Group.ACTIONS)
+        view.setTag(R.id.du_workflow_touch, observer)
+        val previous = view.foreground
+        view.foreground = if (previous == null) observer else LayerDrawable(arrayOf(previous, observer))
+        view.addOnAttachStateChangeListener(observer)
+    }
+
+    fun group(view: View): Group {
+        var parent = view.parent as? View
+        while (parent != null) {
+            (parent.getTag(R.id.du_feedback_scope) as? Group)?.let { return it }
+            parent = parent.parent as? View
+        }
+        return (view.getTag(R.id.du_workflow_touch) as? Press)?.group ?: Group.ACTIONS
+    }
+    fun recentPress(view: View) = (view.getTag(R.id.du_workflow_touch) as? Press)?.feltPress == true
+
+    /** Explicit clicks also work for accessibility actions which never enter a pressed state. */
+    fun action(view: View, kind: Int = HapticFeedbackConstants.CLOCK_TICK) {
+        val observer = view.getTag(R.id.du_workflow_touch) as? Press
+        if (observer?.feltPress == true) return
+        vibrate(view, group(view), kind)
+    }
+
+    private fun vibrate(view: View, group: Group, kind: Int) {
+        if (!view.isEnabled || CameraButtonSetup.get(view.context, CameraButtonSetup.Option.FEEDBACK) == "Off") return
+        val pattern = when (value(view.context, group, Setting.HAPTIC)) {
+            "Off" -> return
+            "Button click" -> HapticFeedbackConstants.VIRTUAL_KEY
+            else -> if (kind == HapticFeedbackConstants.CLOCK_TICK && Build.VERSION.SDK_INT >= 34)
+                HapticFeedbackConstants.SEGMENT_TICK else kind
+        }
+        view.performHapticFeedback(pattern)
+    }
+
+    /** The native pressed state handles scrolling, cancellation, keyboard and list rows.
+     * Observe it without taking over the control's click, touch or gesture listeners. */
+    private class Press(val view: View, var group: Group) :
+        ColorDrawable(Color.TRANSPARENT), View.OnAttachStateChangeListener {
+        var feltPress = false
+        private var down = false
+        private var engaged = false
+        private var animator: ValueAnimator? = null
+        private var motion = ""
+        private var speed = 185L
+        private var baseX = 1f
+        private var baseY = 1f
+        private var factor = 1f
+        override fun isStateful() = true
+
+        override fun onStateChange(states: IntArray): Boolean {
+            val next = android.R.attr.state_pressed in states && android.R.attr.state_enabled in states
+            if (next == down) return false
+            down = next
+            if (next) {
+                if (!view.isAttachedToWindow) return false
+                feltPress = true
+                val target = WorkflowTouch.group(view)
+                vibrate(view, target, HapticFeedbackConstants.CLOCK_TICK)
+                val c = view.context
+                motion = value(c, target, Setting.MOTION)
+                if (motion == "Still" || !DevelopUgandaMotionPreferences.animationAllowed(c) ||
+                    Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) {
+                    settle()
+                    return false
+                }
+                speed = when (value(c, target, Setting.SPEED)) {
+                    "Quick" -> 125L
+                    "Relaxed" -> 255L
+                    else -> 185L
+                }
+                if (!engaged) {
+                    baseX = view.scaleX
+                    baseY = view.scaleY
+                    engaged = true
+                }
+                animator?.cancel()
+                scale(if (motion == "Firm bounce") .957f else .977f)
+            } else {
+                view.post { if (!down) feltPress = false }
+                if (engaged) {
+                    animator?.cancel()
+                    animator = ValueAnimator.ofFloat(factor, 1f).apply {
+                        duration = speed
+                        interpolator = when (motion) {
+                            "Firm bounce" -> OvershootInterpolator(2.4f)
+                            "Soft bounce" -> OvershootInterpolator(1.45f)
+                            else -> DecelerateInterpolator()
+                        }
+                        addUpdateListener {
+                            scale(it.animatedValue as Float)
+                            if (it.animatedFraction == 1f) engaged = false
+                        }
+                        start()
+                    }
+                }
+            }
+            return false
+        }
+
+        private fun scale(next: Float) {
+            factor = next
+            view.scaleX = baseX * next
+            view.scaleY = baseY * next
+        }
+
+        private fun settle() {
+            animator?.cancel()
+            animator = null
+            if (engaged) scale(1f)
+            engaged = false
+        }
+
+        override fun onViewAttachedToWindow(v: View) = Unit
+        override fun onViewDetachedFromWindow(v: View) {
+            down = false
+            feltPress = false
+            settle()
+        }
+    }
+}

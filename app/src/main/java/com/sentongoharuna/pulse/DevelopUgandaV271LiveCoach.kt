@@ -90,6 +90,7 @@ object DevelopUgandaV271LiveCoach {
         val chip = TextView(activity).apply {
             tag = "v271_live_coach_chip"
             DevelopUgandaBroadcastPresentation.workflowAction(this, primary = true)
+            WorkflowTouch.bind(this, WorkflowTouch.Group.COACH)
             setTextColor(DevelopUgandaFivemods8Theme.content)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -139,7 +140,7 @@ object DevelopUgandaV271LiveCoach {
                         if (snapshot.fixLabel.isBlank() || !bool(activity, "tap_fix", true)) {
                             DevelopUgandaV270Guidance.showFeature(activity, "LIVE COACH", snapshot.message)
                         } else {
-                            chip.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            WorkflowTouch.action(chip)
                             activity.v271ApplyCoachFix(snapshot.code)
                         }
                     }

@@ -123,6 +123,7 @@ object DevelopUgandaCameraModeNavigator {
                     isClickable = !active
                     isFocusable = !active
                     if (!active) {
+                        WorkflowTouch.bind(this, WorkflowTouch.Group.ACTIONS)
                         setOnClickListener {
                             if (handoffInFlight) return@setOnClickListener
                             if (!canNavigate()) {
@@ -138,9 +139,9 @@ object DevelopUgandaCameraModeNavigator {
                             // the physical camera/device surface closes a beat
                             // later. Starting the next mode in the same tap can
                             // leave its PreviewView holding the last frame.
+                            WorkflowTouch.action(this, HapticFeedbackConstants.CONFIRM)
                             handoffInFlight = true
                             isEnabled = false
-                            performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                             DevelopUgandaFiveModesDiagnostics.markSwitchRequested(
                                 activity,
                                 current,

@@ -233,6 +233,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun action(page: LinearLayout, title: String, detail: String, accent: Int = cyan, onClick: () -> Unit) {
         val row = LinearLayout(this).apply {
+            WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
             setTag(R.id.du_coach_help, detail)
             contentDescription = title
             orientation = LinearLayout.HORIZONTAL
@@ -258,7 +259,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             DevelopUgandaFivemods8Theme.expandTouchTarget(this)
         }, LinearLayout.LayoutParams(dp(34), dp(42)))
         row.setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            WorkflowTouch.action(it)
             DevelopUgandaV28012SafeActions.run(it.context, "V275 SETTINGS ACTION • $title") { onClick() }
         }
         page.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = space(5) })
@@ -266,6 +267,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
 
     protected fun toggle(page: LinearLayout, title: String, detail: String, state: () -> Boolean, onToggle: () -> Unit) {
         val row = LinearLayout(this).apply {
+            WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
             setTag(R.id.du_coach_help, detail)
             contentDescription = title
             orientation = LinearLayout.HORIZONTAL
@@ -291,7 +293,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         row.addView(pill, LinearLayout.LayoutParams(dp(76), dp(44)))
         DevelopUgandaFivemods8Theme.expandTouchTarget(pill)
 
-        fun sync(animate: Boolean) {
+        fun sync() {
             val on = state()
             pill.text = if (on) "● ON" else "○ OFF"
             DevelopUgandaBroadcastPresentation.styleActionSurface(
@@ -306,22 +308,16 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
                 gold,
                 latched = on,
             )
-            if (animate && on) {
-                pill.animate().cancel()
-                pill.scaleX = 0.94f
-                pill.scaleY = 0.94f
-                pill.animate().scaleX(1f).scaleY(1f)
-                    .useDevelopUgandaMotion(this@DevelopUgandaV275SettingsBaseActivity).start()
-            }
+            WorkflowTouch.bind(pill, WorkflowTouch.Group.SETTINGS)
         }
-        fun doToggle() {
-            row.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        fun doToggle(source: View) {
+            WorkflowTouch.action(source)
             onToggle()
-            sync(true)
+            sync()
         }
-        row.setOnClickListener { doToggle() }
-        pill.setOnClickListener { doToggle() }
-        sync(false)
+        row.setOnClickListener { doToggle(it) }
+        pill.setOnClickListener { doToggle(it) }
+        sync()
         page.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = space(5) })
     }
 
@@ -350,6 +346,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         }
         options.forEach { value ->
             val b = Button(this).apply {
+                WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                 text = value
                 tag = value
                 DevelopUgandaFivemods8Theme.applyTypeScale(this, 7.1f)
@@ -358,7 +355,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
                 minHeight = 0
                 setPadding(space(4), 0, space(4), 0)
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(this)
                     onSelect(value)
                     refresh()
                 }
@@ -571,6 +568,9 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
         )
 
         section(page, "APPEARANCE")
+        action(page, "Touch feedback", "Customize press motion, return speed and haptics by tag.") {
+            WorkflowTouchSettings.show(this)
+        }
         val preview = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(10), space(10), space(10), space(10))

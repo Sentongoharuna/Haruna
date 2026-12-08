@@ -126,6 +126,6 @@ internal class MainCameraAdjustments(private val activity: DevelopUgandaCameraAc
         text = value
         DevelopUgandaBroadcastPresentation.workflowAction(this)
         minWidth = dp(48); minimumWidth = dp(48)
-        setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); tap() }
+        setOnClickListener { WorkflowTouch.action(this); tap() }
     }
 }

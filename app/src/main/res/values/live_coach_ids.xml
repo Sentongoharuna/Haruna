@@ -1,4 +1,6 @@
 <resources>
     <item type="id" name="du_coach_help" />
     <item type="id" name="du_text_contour" />
+    <item type="id" name="du_workflow_touch" />
+    <item type="id" name="du_feedback_scope" />
 </resources>

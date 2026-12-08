@@ -1,5 +1,5 @@
-name: 00 - DU 291.43 UNIFIED WORKFLOW UI APK
-# Builds V291.43 from the committed Android project.
+name: 00 - DU 291.44 CUSTOM TOUCH FEEDBACK APK
+# Builds V291.44 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29143-workflow-ui'
+      - 'codex/du29144-touch-feedback'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29143' app/build.gradle.kts
-          grep -F 'versionName = "291.43-workflow-ui"' app/build.gradle.kts
+          grep -F 'versionCode = 29144' app/build.gradle.kts
+          grep -F 'versionName = "291.44-touch-feedback"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29143-WORKFLOW-UI-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29144-TOUCH-FEEDBACK-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 80 bounded API 35 device tests
+      - name: Run all 81 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -106,7 +106,7 @@ jobs:
             adb pull /sdcard/Download/develop.uganda/Zoom-Burst-Check.txt
             adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
-            for page in Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
+            for page in Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
             adb pull /sdcard/Pictures/develop.uganda/Editor-Tracks.png
             adb pull /sdcard/Pictures/develop.uganda/Tabletop-Interview.png
             adb pull /sdcard/Pictures/develop.uganda/Gallery-Actions.png
@@ -125,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29143-WORKFLOW-UI-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29144-TOUCH-FEEDBACK-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
@@ -150,7 +150,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29143-WORKFLOW-UI-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29144-TOUCH-FEEDBACK-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

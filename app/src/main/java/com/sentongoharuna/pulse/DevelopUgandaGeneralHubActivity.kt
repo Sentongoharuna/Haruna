@@ -411,7 +411,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 isFocusable = true
                 contentDescription = "How to use develop.uganda"
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(this)
                     DevelopUgandaV270Guidance.showWorkflow(this@DevelopUgandaGeneralHubActivity)
                 }
             }
@@ -926,7 +926,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 isFocusable = true
                 contentDescription = "${stage.label}. $availability. ${stage.nextAction}"
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(this)
                     if (stage.availability == DevelopUgandaStageAvailability.ABSENT) {
                         Toast.makeText(this@DevelopUgandaGeneralHubActivity, "${stage.label} • PROFILE DATA ABSENT", Toast.LENGTH_SHORT).show()
                     } else {
@@ -1165,7 +1165,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(this)
                     Toast.makeText(this@DevelopUgandaGeneralHubActivity, DevelopUgandaV280SmartDirector.setTarget(this@DevelopUgandaGeneralHubActivity, index), Toast.LENGTH_SHORT).show()
                     refreshV280SmartDirector(animated = true)
                 }
@@ -1280,7 +1280,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 isFocusable = true
                 contentDescription = "${stage.label}. $availability. ${stage.nextAction}"
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(this)
                     if (stage.availability == DevelopUgandaStageAvailability.ABSENT) {
                         Toast.makeText(this@DevelopUgandaGeneralHubActivity, "${stage.label} • PROFILE DATA ABSENT", Toast.LENGTH_SHORT).show()
                     } else {
@@ -1445,7 +1445,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 isFocusable = true
                 contentDescription = "${stage.label}. $availability. ${stage.nextAction}"
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(this)
                     if (stage.availability == DevelopUgandaStageAvailability.ABSENT) {
                         Toast.makeText(this@DevelopUgandaGeneralHubActivity, "${stage.label} • PROFILE DATA ABSENT", Toast.LENGTH_SHORT).show()
                     } else {
@@ -1590,7 +1590,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 isFocusable = true
                 contentDescription = "${stage.label}. $availability. ${stage.nextAction}"
                 setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(this)
                     if (stage.availability == DevelopUgandaStageAvailability.ABSENT) {
                         Toast.makeText(this@DevelopUgandaGeneralHubActivity, "${stage.label} • PROFILE DATA ABSENT", Toast.LENGTH_SHORT).show()
                     } else {
@@ -1615,7 +1615,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                WorkflowTouch.action(this)
                 v275OpenStage(v275CurrentStage())
             }
         }
@@ -1771,7 +1771,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                WorkflowTouch.action(this)
                 v267Open(DevelopUgandaV277LightingExposureActivity::class.java)
             }
         }
@@ -1797,7 +1797,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                WorkflowTouch.action(this)
                 v267Open(DevelopUgandaV276RecoveryCenterActivity::class.java)
             }
         }
@@ -1926,7 +1926,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                WorkflowTouch.action(this)
                 v267Open(DevelopUgandaCameraHealthActivity::class.java)
             }
             setOnLongClickListener {
@@ -2807,46 +2807,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
         shell.addView(accentLine, LinearLayout.LayoutParams(space(42), space(2)).apply { topMargin = space(8) })
 
-        fun animatePress(down: Boolean) {
-            if (!workflowMotionEnabled()) return
-            val scale = when (workflowMotionStyle()) {
-                "NORMAL" -> 0.972f
-                "REDUCED" -> 0.993f
-                else -> 0.983f
-            }
-            shell.animate().cancel()
-            shell.animate()
-                .scaleX(if (down) scale else 1f)
-                .scaleY(if (down) scale else 1f)
-                .alpha(if (down) 0.91f else 1f)
-                .useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity)
-                .start()
-            arrow.animate().cancel()
-            arrow.animate().translationX(if (down) dp(5).toFloat() else 0f).useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity).start()
-            accentLine.animate().cancel()
-            accentLine.animate().scaleX(if (down) 1.42f else 1f).alpha(if (down) 1f else 0.9f).useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity).start()
-        }
-
-        shell.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> animatePress(true)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> animatePress(false)
-            }
-            false
-        }
+        WorkflowTouch.bind(shell, WorkflowTouch.Group.CARDS)
         shell.setOnClickListener {
-            shell.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            WorkflowTouch.action(shell)
             lastOpenedCard = shell
             beforeOpen?.invoke()
-            if (workflowMotionEnabled()) {
-                shell.animate().cancel()
-                shell.animate().scaleX(1.008f).scaleY(1.008f).useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity).withEndAction {
-                    shell.animate().scaleX(1f).scaleY(1f).useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity).start()
-                }.start()
-            }
-            handler.postDelayed({
-                DevelopUgandaV270Guidance.safeOpen(this@DevelopUgandaGeneralHubActivity, destination)
-            }, if (workflowMotionEnabled()) 95L else 0L)
+            DevelopUgandaV270Guidance.safeOpen(this@DevelopUgandaGeneralHubActivity, destination)
         }
 
         shell.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {

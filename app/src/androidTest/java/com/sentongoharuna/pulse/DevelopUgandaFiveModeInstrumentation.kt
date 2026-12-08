@@ -57,6 +57,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "highlightAlertHysteresisAndFreshness" to { checkHighlightFeedback(this, app) },
             "exposureShortcutUsesLiveCamera" to { checkExposureShortcut(this, app) },
             "workflowMenusAndOutlineStrength" to { checkWorkflowMenus(this, app) },
+            "workflowTouchTagsBounceHapticsAndCancel" to { checkWorkflowTouch(this, app) },
             "adaptiveCameraOutlinesFollowLocalLightAndPreserveTouch" to { checkCameraOutlines(this, app) },
             "cameraButtonAssignmentsAndOutdoorStyle" to { checkButtonAssignments(this, app) },
             "participantNamePrivacyAndSavedVideo" to { checkParticipantExport(this, app) },

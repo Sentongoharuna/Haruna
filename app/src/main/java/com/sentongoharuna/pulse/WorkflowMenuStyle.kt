@@ -64,6 +64,7 @@ internal object WorkflowMenuStyle {
                 val bottom = item.paddingBottom
                 val focusable = item.isFocusable
                 DevelopUgandaBroadcastPresentation.workflowAction(item, accent = accent)
+                WorkflowTouch.bind(item, WorkflowTouch.Group.SETTINGS)
                 item.isFocusable = focusable
                 theme.applyTypeScale(item, 14f)
                 item.setPaddingRelative(maxOf(start, theme.spacingUnitPx), maxOf(top, gap),

@@ -43,6 +43,7 @@ internal object CameraPreviewStyle {
     }
 
     fun action(view: TextView, accent: Int, primary: Boolean) {
+        WorkflowTouch.bind(view)
         val outdoor = CameraButtonSetup.get(view.context, CameraButtonSetup.Option.LOOK) == "Outdoor"
         val edge = if (outdoor) Color.WHITE else if (primary) accent else DevelopUgandaFivemods8Theme.outline
         view.backgroundTintList = null

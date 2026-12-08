@@ -225,7 +225,7 @@ object DevelopUgandaV269QuickTakeDialog {
         DevelopUgandaDialogStyler.PlatformPageBuilder(activity).setView(box).setNegativeButton("DONE", null).show()
     }
 
-    private fun button(c: Context, text: String, accent: Int, action: () -> Unit) = Button(c).apply { this.text=text; textSize=8f; setTextColor(white); typeface=Typeface.DEFAULT_BOLD; isAllCaps=false; background=rounded(card,accent,12); setOnClickListener { view -> performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); DevelopUgandaV28012SafeActions.run(view.context, "SMART STORY BUTTON") { action() } } }
+    private fun button(c: Context, text: String, accent: Int, action: () -> Unit) = Button(c).apply { this.text=text; textSize=8f; setTextColor(white); typeface=Typeface.DEFAULT_BOLD; isAllCaps=false; background=rounded(card,accent,12); setOnClickListener { view -> WorkflowTouch.action(this); DevelopUgandaV28012SafeActions.run(view.context, "SMART STORY BUTTON") { action() } } }
     private fun label(c: Context, text: String, size: Float, color: Int, bold: Boolean)=TextView(c).apply{this.text=text;textSize=size;setTextColor(color);if(bold)typeface=Typeface.DEFAULT_BOLD}
     private fun rounded(fill:Int, stroke:Int, radius:Int)=GradientDrawable().apply{setColor(fill);cornerRadius=radius.toFloat();setStroke(1,stroke)}
     private fun dp(c: Context, v:Int)=(v*c.resources.displayMetrics.density).toInt()
@@ -399,7 +399,7 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
     private fun panelBlock()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(11),dp(10),dp(11),dp(10));background=rounded(panel,line,18,1)}
     private fun text(value:String,size:Float,color:Int,bold:Boolean)=TextView(this).apply{text=value;textSize=size;setTextColor(color);if(bold)typeface=Typeface.DEFAULT_BOLD}
     private fun input(hintText:String,value:String)=EditText(this).apply{hint=hintText;setHintTextColor(muted);setTextColor(white);textSize=9.5f;setText(value);setSingleLine(true);background=rounded(card,line,12,1);setPadding(dp(10),0,dp(10),0)}
-    private fun action(label:String,accent:Int,fn:()->Unit)=Button(this).apply{text=label;textSize=8f;setTextColor(white);typeface=Typeface.DEFAULT_BOLD;isAllCaps=false;gravity=Gravity.CENTER;background=rounded(card,accent,12,1);setOnClickListener{view->performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);DevelopUgandaV28012SafeActions.run(view.context,"STORY DESK ACTION"){fn()}}}
+    private fun action(label:String,accent:Int,fn:()->Unit)=Button(this).apply{text=label;textSize=8f;setTextColor(white);typeface=Typeface.DEFAULT_BOLD;isAllCaps=false;gravity=Gravity.CENTER;background=rounded(card,accent,12,1);setOnClickListener{view->WorkflowTouch.action(this);DevelopUgandaV28012SafeActions.run(view.context,"STORY DESK ACTION"){fn()}}}
     private fun rounded(fill:Int,stroke:Int,radius:Int,width:Int)=GradientDrawable().apply{setColor(fill);cornerRadius=dp(radius).toFloat();setStroke(dp(width).coerceAtLeast(1),stroke)}
     private fun fieldLp()=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(44)).apply{topMargin=dp(6)}
     private fun fullButtonLp()=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(44)).apply{topMargin=dp(7)}

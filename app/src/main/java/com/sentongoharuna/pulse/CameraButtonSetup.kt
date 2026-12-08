@@ -25,7 +25,7 @@ internal object CameraButtonSetup {
         if (option == Option.OUTLINE) CameraControlInk.reloadStrength(c)
     }
     fun feedback(v: View, kind: Int = HapticFeedbackConstants.CLOCK_TICK) {
-        if (get(v.context,Option.FEEDBACK) != "Off") v.performHapticFeedback(kind)
+        WorkflowTouch.action(v, kind)
     }
     fun volume(c: Context, key: Int) = when (key) {
         KeyEvent.KEYCODE_VOLUME_UP -> get(c,Option.UP)
@@ -38,12 +38,20 @@ internal object CameraButtonSetup {
         rows.setPadding(padding,0,padding,padding)
         fun render() {
             rows.removeAllViews()
+            rows.addView(Button(camera).apply {
+                tag = "button_setup_TOUCH"
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
+                WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
+                WorkflowMenuStyle.label(this, "Touch feedback", "Motion, haptics and tags  ▾")
+                setOnClickListener { WorkflowTouchSettings.show(camera) }
+            })
             for (option in Option.entries) {
                 val setting = get(camera,option)
                 rows.addView(Button(camera).apply {
                     tag="button_setup_" + option.name
                     gravity=android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
                     DevelopUgandaBroadcastPresentation.workflowAction(this)
+                    WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                     WorkflowMenuStyle.label(this, option.title, setting + "  ▾")
                     setPadding(padding, padding/2, padding, padding/2)
                     setOnClickListener {
@@ -70,6 +78,7 @@ internal object CameraButtonSetup {
         val d=AlertDialog.Builder(camera).setTitle("Camera buttons").setView(ScrollView(camera).apply { addView(rows) })
             .setPositiveButton("Done",null).setNeutralButton("Restore defaults") { _,_ ->
                 prefs(camera).edit().clear().apply()
+                WorkflowTouch.reset(camera)
                 CameraControlInk.reloadStrength(camera)
                 show(camera)
             }.create()

@@ -297,6 +297,7 @@ object DevelopUgandaV242QualityMatchPro {
 
         private fun buildDrawer() {
             drawer = LinearLayout(activity).apply {
+                setTag(R.id.du_feedback_scope, WorkflowTouch.Group.SETTINGS)
                 tag = "v242_settings_drawer"
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(13), dp(12), dp(10))
@@ -574,6 +575,7 @@ object DevelopUgandaV242QualityMatchPro {
                     ) { box, _ ->
                         box.addView(Button(activity).apply {
                             DevelopUgandaBroadcastPresentation.workflowAction(this)
+                            WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                             text = "Open 360° video"
                             setOnClickListener {
                                 SphericalReframeDialog().show(activity.supportFragmentManager, "du_spherical_reframe")
@@ -588,6 +590,7 @@ object DevelopUgandaV242QualityMatchPro {
                     ) { box, _ ->
                         box.addView(Button(activity).apply {
                             DevelopUgandaBroadcastPresentation.workflowAction(this)
+                            WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                             text = "Build 3D scene from video"
                             setOnClickListener {
                                 SpatialSceneDialog().show(activity.supportFragmentManager, "du_spatial_scene")
@@ -653,6 +656,7 @@ object DevelopUgandaV242QualityMatchPro {
                                     (listOf<Float?>(null) + stops).forEach { stop ->
                                         val button = Button(activity).apply {
                                             DevelopUgandaBroadcastPresentation.workflowAction(this)
+                                            WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                                             text = stop?.let { "f/" + it } ?: "Auto"
                                             setOnClickListener {
                                                 Toast.makeText(activity, activity.selectIris(stop), Toast.LENGTH_SHORT).show()
@@ -665,6 +669,7 @@ object DevelopUgandaV242QualityMatchPro {
                                     listOf("Capture A", "Capture B").forEachIndexed { index, title ->
                                         compare.addView(Button(activity).apply {
                                             DevelopUgandaBroadcastPresentation.workflowAction(this)
+                                            WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                                             text = title
                                             setOnClickListener {
                                                 val sample = activity.irisSample()
@@ -2684,7 +2689,7 @@ object DevelopUgandaV242QualityMatchPro {
             row.post { v275SyncToggleRow(row, state()) }
             fun toggle() {
                 if (activity.v256SwitchHapticsEnabled()) {
-                    row.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(row)
                 }
                 action()
                 v253SyncSwitch(switch, state(), activity.v256SwitchMotionEnabled())
@@ -2713,7 +2718,7 @@ object DevelopUgandaV242QualityMatchPro {
             row.post { v275SyncToggleRow(row, state()) }
             fun toggle() {
                 if (activity.v256SwitchHapticsEnabled()) {
-                    row.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(row)
                 }
                 action()
                 v253SyncSwitch(switch, state(), activity.v256SwitchMotionEnabled())
@@ -2832,7 +2837,7 @@ object DevelopUgandaV242QualityMatchPro {
             box.addView(v253SubLabel("HOW TO USE IT"))
             box.addView(v253LiveValue(instructions).apply { textSize = 12f })
             controls(box, refresh)
-        }
+        }.apply { setTag(R.id.du_feedback_scope, WorkflowTouch.Group.TOOLS) }
 
         private fun v253ExpandableRow(
             title: String,
@@ -2851,6 +2856,7 @@ object DevelopUgandaV242QualityMatchPro {
                 isClickable = true
                 isFocusable = true
             }
+            WorkflowTouch.bind(header, WorkflowTouch.Group.SETTINGS)
             header.addView(v253Copy(title, detail), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val statusView = TextView(activity).apply {
                 text = status()
@@ -2881,7 +2887,7 @@ object DevelopUgandaV242QualityMatchPro {
             shell.addView(box)
 
             header.setOnClickListener {
-                header.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                WorkflowTouch.action(header)
                 val opening = box.visibility != View.VISIBLE
                 if (opening) {
                     v253OpenBox?.takeIf { it !== box }?.let { old ->
@@ -2933,7 +2939,7 @@ object DevelopUgandaV242QualityMatchPro {
                     isFocusable = true
                     contentDescription = "Help for $title"
                     setOnClickListener {
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        WorkflowTouch.action(this)
                         DevelopUgandaV270Guidance.showFeature(
                             activity,
                             title,
@@ -2986,9 +2992,10 @@ object DevelopUgandaV242QualityMatchPro {
         private fun v253MiniAction(label: String, action: () -> Unit): TextView = TextView(activity).apply {
             text = label
             DevelopUgandaBroadcastPresentation.workflowAction(this)
+            WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
             gravity = Gravity.CENTER
             setOnClickListener { view ->
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                WorkflowTouch.action(this)
                 DevelopUgandaV28012SafeActions.run(view.context, "PRO SETTINGS ACTION • $label") { action() }
             }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
@@ -3031,6 +3038,7 @@ object DevelopUgandaV242QualityMatchPro {
                 pair.forEachIndexed { index, option ->
                     val chip = TextView(activity).apply {
                         DevelopUgandaBroadcastPresentation.workflowAction(this)
+                        WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                         gravity = Gravity.CENTER
                         typeface = Typeface.DEFAULT_BOLD
                         setPadding(dp(5), dp(7), dp(5), dp(7))
@@ -3597,7 +3605,6 @@ object DevelopUgandaV242QualityMatchPro {
 
         private fun triggerTag(tag: String): Boolean {
             val view = root.findViewWithTag<View>(tag) ?: return false
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             return view.performClick()
         }
 
@@ -3626,7 +3633,6 @@ object DevelopUgandaV242QualityMatchPro {
 
             walk(root)
             val button = found ?: return false
-            button.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             return button.performClick()
         }
 
@@ -3634,6 +3640,7 @@ object DevelopUgandaV242QualityMatchPro {
             Button(activity).apply {
                 text = value
                 DevelopUgandaBroadcastPresentation.workflowAction(this, primary = true)
+                WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                 typeface = Typeface.DEFAULT_BOLD
                 setPadding(dp(5), 0, dp(5), 0)
             }
@@ -4032,7 +4039,7 @@ object DevelopUgandaV242QualityMatchPro {
                     lastSnapRatio.isNaN() ||
                     kotlin.math.abs(lastSnapRatio - selected) > 0.01f
                 ) {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkflowTouch.action(this)
                     lastSnapRatio = selected
                 }
             } else {

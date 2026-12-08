@@ -237,6 +237,7 @@ object DevelopUgandaBroadcastPresentation {
         view.stateListAnimator = null
         view.elevation = 0f
         view.translationZ = 0f
+        WorkflowTouch.bind(view)
         if (expandTarget) DevelopUgandaFivemods8Theme.expandTouchTarget(view)
     }
 
@@ -319,31 +320,8 @@ object DevelopUgandaBroadcastPresentation {
         DevelopUgandaFivemods8Theme.expandTouchTarget(view)
         view.stateListAnimator = null
         view.elevation = 0f
-        view.setOnTouchListener { pressedView, event ->
-            val motion = motionLevel(pressedView.context)
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    pressedView.alpha = 0.78f
-                    if (motion == DevelopUgandaMotionLevel.FULL) {
-                        pressedView.scaleX = 0.98f
-                        pressedView.scaleY = 0.98f
-                    }
-                }
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    if (motion == DevelopUgandaMotionLevel.OFF) {
-                        pressedView.animate().cancel()
-                        pressedView.alpha = 1f
-                        pressedView.scaleX = 1f
-                        pressedView.scaleY = 1f
-                    } else {
-                        pressedView.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                            .useDevelopUgandaMotion(pressedView.context).start()
-                    }
-                }
-            }
-            false
-        }
+        WorkflowTouch.bind(view)
+
     }
 
     fun thresholdColor(value: Double?, cautionBelow: Double, alarmBelow: Double): Int = when {

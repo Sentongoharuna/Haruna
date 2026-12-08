@@ -116,7 +116,10 @@ need("enum class DevelopUgandaButtonWeight" in presentation,
      "shared button system missing")
 for state in ("PRIMARY", "SECONDARY", "TERTIARY", "DESTRUCTIVE"):
     need(state in presentation, f"button weight missing: {state}")
-need("useDevelopUgandaMotion" in presentation and "systemReduceMotion" in presentation,
+touch_feedback = read("WorkflowTouch.kt")
+need("WorkflowTouch.bind(view)" in presentation and "systemReduceMotion" in presentation and
+     "DevelopUgandaMotionPreferences.animationAllowed(c)" in touch_feedback and
+     "Settings.Global.ANIMATOR_DURATION_SCALE" in touch_feedback,
      "shared motion/reduce-motion routing missing")
 
 readout = read("DevelopUgandaLiveReadout.kt")
@@ -223,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29143' in gradle and 'versionName = "291.43-workflow-ui"' in gradle,
+need('versionCode = 29144' in gradle and 'versionName = "291.44-touch-feedback"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -815,12 +818,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29143',
-    'versionName = "291.43-workflow-ui"',
-    "Run all 80 bounded API 35 device tests",
+    'versionCode = 29144',
+    'versionName = "291.44-touch-feedback"',
+    "Run all 81 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29143-WORKFLOW-UI-APK-",
+    "00-DOWNLOAD-DU29144-TOUCH-FEEDBACK-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1187,7 +1190,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "291.43-workflow-ui",
+    "release": "291.44-touch-feedback",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

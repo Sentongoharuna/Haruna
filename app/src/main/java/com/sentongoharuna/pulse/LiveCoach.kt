@@ -52,6 +52,7 @@ internal object LiveCoach {
     fun attachWindow(a:Activity,root:FrameLayout){
         if(a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(badgeTag)!=null ||root.findViewWithTag<View>(guideTag)!=null)return
         val badge=TextView(a).apply {
+            WorkflowTouch.bind(this, WorkflowTouch.Group.COACH)
             tag=badgeTag;text="?";contentDescription="Live Coach ready · explain controls or start a guide"
             gravity=Gravity.CENTER;textSize=15f;setTextColor(theme.content);typeface=android.graphics.Typeface.DEFAULT_BOLD
             val pad=dp(a,8)
@@ -90,15 +91,17 @@ internal object LiveCoach {
         var startX=0f;var startY=0f;var tx=0f;var ty=0f;var dragged=false
         if (titleRow == null) badge.setOnTouchListener {_,e->
             when(e.actionMasked){
-                MotionEvent.ACTION_DOWN->{startX=e.rawX;startY=e.rawY;tx=badge.translationX;ty=badge.translationY;dragged=false;true}
+                MotionEvent.ACTION_DOWN->{badge.isPressed=true;startX=e.rawX;startY=e.rawY;tx=badge.translationX;ty=badge.translationY;dragged=false;true}
                 MotionEvent.ACTION_MOVE->{
                     val dx=e.rawX-startX;val dy=e.rawY-startY
                     if(abs(dx)+abs(dy)>ViewConfiguration.get(a).scaledTouchSlop)dragged=true
-                    if(dragged){badge.translationX=(tx+dx).coerceIn(-badge.left.toFloat(),maxOf(-badge.left.toFloat(),(root.width-badge.right).toFloat()))
+                    if(dragged){badge.isPressed=false;badge.translationX=(tx+dx).coerceIn(-badge.left.toFloat(),maxOf(-badge.left.toFloat(),(root.width-badge.right).toFloat()))
                         badge.translationY=(ty+dy).coerceIn(-badge.top.toFloat(),maxOf(-badge.top.toFloat(),(root.height-badge.bottom).toFloat()))}
                     true
                 }
-                MotionEvent.ACTION_UP->{if(!dragged)badge.performClick();true};else->false
+                MotionEvent.ACTION_UP->{if(!dragged)badge.performClick();badge.isPressed=false;true}
+                MotionEvent.ACTION_CANCEL->{badge.isPressed=false;true}
+                else->false
             }
         }
         val focus=ViewTreeObserver.OnWindowFocusChangeListener { focused->
@@ -236,6 +239,7 @@ internal object LiveCoach {
         val row=LinearLayout(a);card.addView(row)
         fun button(label:String,run:()->Unit)=Button(a, null, android.R.attr.borderlessButtonStyle).apply{text=label
             DevelopUgandaBroadcastPresentation.workflowAction(this, primary=label=="Guide")
+            WorkflowTouch.bind(this, WorkflowTouch.Group.COACH)
             minWidth=0;minimumWidth=0;setOnClickListener{run()}
             row.addView(this,LinearLayout.LayoutParams(0,dp(a,48),1f).apply{marginEnd=dp(a,3)})}
         fun update(item:Item?){
@@ -288,6 +292,7 @@ internal object LiveCoach {
             val item = Button(a).apply {
                 text = title
                 DevelopUgandaBroadcastPresentation.workflowAction(this)
+                WorkflowTouch.bind(this, WorkflowTouch.Group.COACH)
                 setOnClickListener { moreOptions.visibility = View.GONE; action() }
             }
             moreOptions.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })

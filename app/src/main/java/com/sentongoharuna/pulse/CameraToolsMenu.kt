@@ -79,6 +79,7 @@ internal class CameraToolsMenu(
         val box = LinearLayout(camera).apply {
             orientation = LinearLayout.VERTICAL
             tag = "numbered_tools_panel"
+            setTag(R.id.du_feedback_scope, WorkflowTouch.Group.TOOLS)
             if (list) background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(184), edge = accent)
             val pad = if (list) theme.spacingUnitPx else dp(2)
             setPadding(pad, pad, pad, pad)
