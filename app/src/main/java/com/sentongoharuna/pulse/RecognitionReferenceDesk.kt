@@ -15,6 +15,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
+import java.util.Locale
 import kotlin.math.roundToInt
 
 internal class RecognitionReferenceDesk(
@@ -150,16 +152,70 @@ internal class RecognitionReferenceDesk(
 
     private fun edit(item: Candidate) {
         val signature = item.signature ?: return message("Move closer to get a larger reference.")
-        val selected = item.reference
-        askName(if (selected == null) "Save item reference" else "Correct item name",
-            selected?.name ?: "", item.subject.label) { name ->
-            work({
-                ObjectReferenceMemory.save(camera, item.subject.label, name, signature, selected?.id)
-            }) {
+        work({ ObjectReferenceMemory.all(camera).filter { it.category == item.subject.label } }) { sameCategory ->
+            val suggested = sameCategory.find { it.id == item.reference?.id }
+            if (sameCategory.isEmpty()) {
+                saveNew(item.subject.label, signature)
+                return@work
+            }
+            val body = stack()
+            lateinit var dialog: AlertDialog
+            if (suggested != null) {
+                body.addView(TextView(camera).apply {
+                    text = "Possible match: ${suggested.name}"
+                    setPadding(0, dp(6), 0, dp(8))
+                })
+                body.addView(row("Add a view of ${suggested.name}", "Keep the existing name") {
+                    dialog.dismiss()
+                    addViewToItem(suggested, signature)
+                })
+                body.addView(row("Correct ${suggested.name}", "Rename the saved item and keep its views") {
+                    dialog.dismiss()
+                    askName("Correct saved name", suggested.name, suggested.category) { name ->
+                        work({ ObjectReferenceMemory.rename(camera, suggested.id, name) }) {
+                            camera.v287SetFocusMode(ObjectReferenceMemory.MODE)
+                            message("Name corrected · $name")
+                        }
+                    }
+                })
+            }
+            val others = sameCategory.filterNot { it.id == suggested?.id }.sortedBy { it.name.lowercase(Locale.ROOT) }
+            if (others.isNotEmpty()) {
+                body.addView(row("Choose another saved item", "Add this view to the right item") {
+                    dialog.dismiss()
+                    chooseExisting(others, signature)
+                })
+            }
+            body.addView(row("Save as a different item", "Create a separate name and reference") {
+                dialog.dismiss()
+                saveNew(item.subject.label, signature)
+            })
+            dialog = show(AlertDialog.Builder(camera).setTitle("Save this view")
+                .setView(ScrollView(camera).apply { addView(body) }).setNegativeButton("Cancel", null))
+        }
+    }
+
+    private fun saveNew(category: String, signature: FloatArray) {
+        askName("Save new item", "", category) { name ->
+            work({ ObjectReferenceMemory.save(camera, category, name, signature) }) {
                 camera.v287SetFocusMode(ObjectReferenceMemory.MODE)
                 message("Reference saved · $name")
             }
         }
+    }
+
+    private fun addViewToItem(item: NamedObjectReference, signature: FloatArray) {
+        work({ ObjectReferenceMemory.addView(camera, item.id, item.category, signature) }) { added ->
+            camera.v287SetFocusMode(ObjectReferenceMemory.MODE)
+            message(if (added) "View added · ${item.name}" else "${item.name} already has a similar view")
+        }
+    }
+
+    private fun chooseExisting(items: List<NamedObjectReference>, signature: FloatArray) {
+        val names = items.map { "${it.name} · ${it.views.size} saved" }.toTypedArray()
+        show(AlertDialog.Builder(camera).setTitle("Add view to saved item").setItems(names) { _, index ->
+            addViewToItem(items[index], signature)
+        }.setNegativeButton("Cancel", null))
     }
 
     fun memory() {
@@ -168,14 +224,33 @@ internal class RecognitionReferenceDesk(
             lateinit var dialog: AlertDialog
             body.addView(row("Scan a frame", "Tap a box to save a name") { dialog.dismiss(); scan() })
             body.addView(row("People", "Manage participant names and permissions") { dialog.dismiss(); participants.showRoster() })
-            body.addView(TextView(camera).apply {
-                text = "Saved items · ${items.size}"
-                setPadding(0, dp(12), 0, dp(5))
-            })
-            items.forEach { item -> body.addView(row(item.name, item.category.lowercase()) {
-                dialog.dismiss()
-                manage(item)
-            }) }
+            val filter = EditText(camera).apply {
+                hint = "Find by name or AI category"
+                isSingleLine = true
+                contentDescription = hint
+            }
+            val summary = TextView(camera).apply { setPadding(0, dp(12), 0, dp(5)) }
+            val results = LinearLayout(camera).apply { orientation = LinearLayout.VERTICAL }
+            body.addView(filter)
+            body.addView(summary)
+            body.addView(results)
+            val sorted = items.sortedWith(compareBy({ it.name.lowercase(Locale.ROOT) }, { it.category }))
+            fun display(query: String) {
+                val visible = sorted.filter { it.name.contains(query, ignoreCase = true) ||
+                    it.category.contains(query, ignoreCase = true) }
+                summary.text = if (visible.isEmpty() && query.isNotBlank()) "No matching saved items"
+                    else "Saved items · ${visible.size}"
+                results.removeAllViews()
+                visible.forEach { item ->
+                    val count = item.views.size
+                    results.addView(row(item.name, "${item.category.lowercase(Locale.ROOT)} · $count ${if (count == 1) "view" else "views"}") {
+                        dialog.dismiss()
+                        manage(item)
+                    })
+                }
+            }
+            display("")
+            filter.doAfterTextChanged { display(it?.toString().orEmpty().trim()) }
             dialog = show(AlertDialog.Builder(camera).setTitle("Recognition memory")
                 .setView(ScrollView(camera).apply { addView(body) }).setNegativeButton("Done", null))
         }

@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import kotlin.math.min
@@ -99,9 +100,31 @@ internal class ParticipantDesk(private val camera: DevelopUgandaCameraActivity) 
             lateinit var d: AlertDialog
             rows.addView(action("Name someone in view") { d.dismiss(); enroll() }.apply { tag = "participant_capture" })
             rows.addView(action("Open a shared card") { d.dismiss(); open.launch(arrayOf("application/octet-stream","*/*")) })
-            people.forEach { p -> rows.addView(action(p.name + if (p.export) "   ·   Preview + export" else "   ·   Preview only") {
-                d.dismiss(); manage(p)
-            }) }
+            val search = EditText(camera).apply {
+                hint = "Find a participant"
+                contentDescription = hint
+                isSingleLine = true
+            }
+            val results = LinearLayout(camera).apply { orientation = LinearLayout.VERTICAL }
+            rows.addView(search)
+            rows.addView(results)
+            val ordered = people.sortedBy { it.name.lowercase(java.util.Locale.ROOT) }
+            fun display(query: String) {
+                results.removeAllViews()
+                val matching = ordered.filter { it.name.contains(query, ignoreCase = true) }
+                if (matching.isEmpty()) results.addView(TextView(camera).apply {
+                    text = if (people.isEmpty()) "No participant names saved" else "No matching participant"
+                    setPadding(0, dp(8), 0, dp(8))
+                })
+                matching.forEach { p ->
+                    results.addView(action(p.name + if (p.export) "   ·   Preview + export" else "   ·   Preview only") {
+                        d.dismiss()
+                        manage(p)
+                    })
+                }
+            }
+            display("")
+            search.doAfterTextChanged { display(it?.toString().orEmpty().trim()) }
             d = show(AlertDialog.Builder(camera).setTitle("Participant names")
                 .setMessage("Add a person who agrees to be recognized. A ≈ mark indicates a likely match with this camera’s roster.")
                 .setView(ScrollView(camera).apply { addView(rows) }).setNegativeButton("Done",null))
@@ -122,7 +145,15 @@ internal class ParticipantDesk(private val camera: DevelopUgandaCameraActivity) 
                 if (alive()) {
                     val selected = result.getOrNull()
                     if (selected == null) message("Frame one face clearly, then scan again.")
-                    else askName(selected.first, selected.second, referenceMode = true)
+                    else {
+                        val (sample, saved) = selected
+                        if (saved == null) askName(sample, referenceMode = true)
+                        else show(AlertDialog.Builder(camera).setTitle("Possible match")
+                            .setMessage("Is this ${saved.name}?")
+                            .setPositiveButton("Yes, correct name") { _, _ -> askName(sample, saved, referenceMode = true) }
+                            .setNeutralButton("Different person") { _, _ -> askName(sample, referenceMode = true) }
+                            .setNegativeButton("Cancel", null))
+                    }
                 }
             }
         }, "participant-reference-tap").start()

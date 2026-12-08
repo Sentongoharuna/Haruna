@@ -109,6 +109,15 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
             val savedReference = requireNotNull(ObjectReferenceMemory.match("BUS", signature,
                 ObjectReferenceMemory.all(app)))
             referenceId = savedReference.id
+            val alternate = FloatArray(signature.size) { signature[it] * .65f }
+            check(ObjectReferenceMemory.addView(app, savedReference.id, "BUS", alternate))
+            check(!ObjectReferenceMemory.addView(app, savedReference.id, "BUS", alternate))
+            val entries = ObjectReferenceMemory.all(app)
+            check(entries.single { it.id == savedReference.id }.views.size == 2)
+            check(ObjectReferenceMemory.match("BUS", signature, entries)?.id == savedReference.id)
+            check(ObjectReferenceMemory.match("BUS", alternate, entries)?.id == savedReference.id)
+            val competitor = NamedObjectReference("other", "BUS", "Different bus", listOf(alternate))
+            check(ObjectReferenceMemory.match("BUS", alternate, entries + competitor) == null)
             ObjectReferenceMemory.rename(app, savedReference.id, "Crew coach")
             val renamed = DevelopUgandaTypedDetector(app).use {
                 it.detect(referenceFrame, ObjectReferenceMemory.MODE, emptyList())
