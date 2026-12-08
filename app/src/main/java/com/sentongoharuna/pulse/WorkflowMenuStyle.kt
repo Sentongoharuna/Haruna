@@ -33,11 +33,14 @@ internal object WorkflowMenuStyle {
         theme.applyTypeScale(view, 14f)
         view.gravity = Gravity.START or Gravity.CENTER_VERTICAL
         val caption = if (value.isEmpty()) title else "$title\n$value"
+        if (CameraPreviewStyle.cameraContext(view.context)) {
+            view.text = caption
+            CameraPreviewStyle.readable(view)
+            return
+        }
         view.text = SpannableString(caption).apply {
             val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-            if (!CameraPreviewStyle.cameraContext(view.context)) {
-                setSpan(StyleSpan(Typeface.BOLD), 0, title.length, flags)
-            } else CameraPreviewStyle.regularLabel(view)
+            setSpan(StyleSpan(Typeface.BOLD), 0, title.length, flags)
             if (numberAccent != null && title.length >= 2) {
                 setSpan(TypefaceSpan("monospace"), 0, 2, flags)
                 setSpan(ForegroundColorSpan(numberAccent), 0, 2, flags)

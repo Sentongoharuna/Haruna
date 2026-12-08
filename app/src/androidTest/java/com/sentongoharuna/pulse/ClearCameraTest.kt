@@ -49,11 +49,7 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                         check(!label.typeface.isBold && label.textSize >= 12.9f * label.resources.displayMetrics.scaledDensity)
                         check(label.lineHeight * 2 <= label.height && label.maxLines == 2)
                     }
-                    for (tone in listOf(ControlOutline.LIGHT, ControlOutline.DARK)) {
-                        CameraControlInk.applyTo(host) { v, old -> if (v in labels) tone else old }
-                        val expected = if (tone == ControlOutline.LIGHT) Color.WHITE else Color.rgb(20, 22, 25)
-                        check(labels.all { it.currentTextColor == expected })
-                    }
+                    check(labels.all { it.currentTextColor == Color.WHITE && it.shadowRadius == 0f })
                     separated(hud, "camera_mode_settings"); separated(hud, q); separated(hud, lut); separated(q, lut)
                     separated("numbered_tools_touch", lut); separated("numbered_tools_touch", hud)
                     check(find("numbered_tools_touch")!!.performClick())

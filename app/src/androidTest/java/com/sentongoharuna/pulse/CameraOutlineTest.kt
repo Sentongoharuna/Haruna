@@ -76,17 +76,19 @@ internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
                 return dark
             }
             feed(235, 18)
-            check(CameraControlInk.edge(left) == ControlOutline.DARK && CameraControlInk.edge(right) == ControlOutline.LIGHT)
             check(CameraControlInk.edge(first) == ControlOutline.DARK && CameraControlInk.edge(last) == ControlOutline.LIGHT)
             val darkText = renderedEdge(left)
             val darkIcon = renderedEdge(first)
             feed(123, 123)
-            check(CameraControlInk.edge(left) == ControlOutline.DARK && CameraControlInk.edge(right) == ControlOutline.LIGHT)
             feed(18, 235)
-            check(CameraControlInk.edge(left) == ControlOutline.LIGHT && CameraControlInk.edge(right) == ControlOutline.DARK)
             val lightText = renderedEdge(left)
             val lightIcon = renderedEdge(first)
-            check(darkText > lightText + 4 && darkIcon > lightIcon + 4) { "Rendered dark pixels: text $darkText/$lightText, glyph $darkIcon/$lightIcon" }
+            check(darkText == lightText && darkIcon > lightIcon + 4) {
+                "Rendered dark pixels: text $darkText/$lightText, glyph $darkIcon/$lightIcon"
+            }
+            check(listOf(left, right).all {
+                it.currentTextColor == Color.WHITE && !it.typeface.isBold && it.shadowRadius == 0f
+            })
             check(size == listOf(left.left, left.top, left.width, left.height, first.width, last.left))
             check(left.performClick() && clicks == 1)
             frame.recycle()

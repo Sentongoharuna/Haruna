@@ -33,23 +33,28 @@ internal object CameraPreviewStyle {
     }
 
     fun labelTree(view: View) {
-        if (view is Button || view is TextView && view.isClickable && view !is EditText) {
-            regularLabel(view as TextView)
-        }
+        if (view is TextView && view !is EditText) readable(view)
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) labelTree(view.getChildAt(index))
         }
     }
 
     fun readable(view: TextView) {
-        if (view is Button || view.isClickable) regularLabel(view)
-        if (view.getTag(R.id.du_camera_plain_caption) != true) contrastShadow(view)
-        CameraControlInk.text(view)
-    }
-
-    fun contrastShadow(view: TextView, color: Int = Color.BLACK, compact: Boolean = false) {
-        val radius = view.resources.displayMetrics.density * if (compact) .8f else 1f
-        view.setShadowLayer(radius, 0f, 0f, color)
+        regularLabel(view)
+        if (view.currentTextColor != Color.WHITE || view.textColors.isStateful) {
+            view.setTextColor(Color.WHITE)
+        }
+        if (view.shadowRadius != 0f) view.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+        val styled = view.text as? android.text.Spanned ?: return
+        val spans = styled.getSpans(0, styled.length, android.text.style.CharacterStyle::class.java)
+            .filter {
+                it is android.text.style.ForegroundColorSpan ||
+                    it is android.text.style.StyleSpan ||
+                    it is android.text.style.TypefaceSpan
+            }
+        if (spans.isNotEmpty()) {
+            view.text = android.text.SpannableString(styled).apply { spans.forEach(::removeSpan) }
+        }
     }
 
     fun outline(accent: Int, edge: Int): RippleDrawable {

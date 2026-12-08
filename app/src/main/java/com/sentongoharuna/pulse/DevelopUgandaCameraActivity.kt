@@ -23271,7 +23271,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             textSize = 8.5f * scaledDensity
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = Typeface.DEFAULT
         }
 
         init {
@@ -23335,13 +23335,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     isPhoto -> "PHOTO"
                     else -> "REC"
                 }
-            label.color = edge.ink
-            label.style = Paint.Style.STROKE
-            label.strokeWidth = 2 * edge.widthDp * density
-            canvas.drawText(word, cx, height - 1.5f * density, label)
-            label.style = Paint.Style.FILL
-            label.color = ring.color
-            label.alpha = ring.alpha
+            label.color = Color.WHITE
             canvas.drawText(word, cx, height - 1.5f * density, label)
             contentDescription =
                 when {
@@ -23507,10 +23501,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         private val capacity = Paint(track)
 
         private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = DevelopUgandaFivemods8Theme.contentDim
+            color = Color.WHITE
             textAlign = Paint.Align.CENTER
             textSize = resources.displayMetrics.scaledDensity * 11f
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = Typeface.DEFAULT
         }
 
         private var recording =
@@ -23577,11 +23571,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     centreY + radius
                 )
                 canvas.drawArc(arc, -90f, 360f * fraction, false, capacity)
-                label.color = band.color()
                 canvas.drawText("$minutes MIN", width / 2f, height - 2f * density, label)
                 contentDescription = "$minutes minutes recording capacity measured"
             } else {
-                label.color = DevelopUgandaFivemods8Theme.contentDim
                 canvas.drawText("CAP ?", width / 2f, height - 2f * density, label)
                 contentDescription = "Recording capacity unknown because bitrate or free space is not measured"
             }

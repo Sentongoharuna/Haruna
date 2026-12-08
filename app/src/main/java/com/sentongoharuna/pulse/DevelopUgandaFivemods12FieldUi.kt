@@ -158,10 +158,9 @@ object DevelopUgandaFivemods12CameraShell {
             page,
             isRecording,
             restartSession,
-        ) { text, warning ->
+        ) { text, _ ->
             stateView.text = text
-            stateView.setTextColor(if (warning) DevelopUgandaFivemods8Theme.warning else DevelopUgandaFivemods8Theme.contentDim)
-            DevelopUgandaStatusMotion.setBreathing(activity, stateView, warning)
+            CameraPreviewStyle.readable(stateView)
         }
         private val outlines = CameraOutlineSampler(preview)
         private val refresh = object : Runnable {
@@ -207,7 +206,7 @@ object DevelopUgandaFivemods12CameraShell {
                 if (reading != null) row.bind(reading)
             }
             val animate = DevelopUgandaBroadcastPresentation.motionLevel(activity) != DevelopUgandaMotionLevel.OFF
-            statusText(modeView, "MODE", identity.code, identity.accent)
+            statusText(modeView, "MODE", identity.code)
             statusText(
                 formatView,
                 "FORMAT",
@@ -274,9 +273,7 @@ object DevelopUgandaFivemods12CameraShell {
                 append(" • NET ").append(networkHud)
                 if (warnings.isNotEmpty()) append(" • WARN ").append(warnings.size)
             }
-            val warning = warnings.isNotEmpty()
-            deviceView.setTextColor(if (warning) DevelopUgandaFivemods8Theme.warning else DevelopUgandaFivemods8Theme.contentDim)
-            DevelopUgandaStatusMotion.setBreathing(activity, deviceView, warning)
+            CameraPreviewStyle.readable(deviceView)
         }
 
         private fun compactStateHud(value: String): String =
@@ -319,13 +316,12 @@ object DevelopUgandaFivemods12CameraShell {
             view: TextView,
             label: String,
             value: String?,
-            color: Int = DevelopUgandaFivemods8Theme.content,
         ) {
             view.animate().cancel()
             view.visibility = View.VISIBLE
             val present = value?.takeIf { it.isNotBlank() }
             view.text = "$label ${present ?: "—"}"
-            view.setTextColor(if (present == null) DevelopUgandaFivemods8Theme.contentDim else color)
+            CameraPreviewStyle.readable(view)
             view.contentDescription = if (present == null) "$label unavailable" else view.text
         }
     }

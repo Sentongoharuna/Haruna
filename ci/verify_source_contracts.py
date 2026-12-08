@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29145' in gradle and 'versionName = "291.45-camera-director"' in gradle,
+need('versionCode = 29146' in gradle and 'versionName = "291.46-plain-camera-text"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -774,10 +774,8 @@ instrument_source = "\n".join(
     path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.kt")
 )
 need(instrument_source.count("setShadowLayer(") == 3 and
-     "view.setShadowLayer(radius, 0f, 0f, color)" in read("CameraPreviewStyle.kt") and
-     "view.resources.displayMetrics.density * if (compact) .8f else 1f" in read("CameraPreviewStyle.kt") and
-     instrument_source.count("setShadowLayer(0f") == 2,
-     "only camera text over the live preview may use a contrast shadow")
+     instrument_source.count("setShadowLayer(0f") == 3,
+     "camera labels should draw without text shadows")
 for forbidden in ("LinearGradient", "RadialGradient", "SweepGradient"):
     need(forbidden not in instrument_source, f"shader gradient returned: {forbidden}")
 need("glow" not in instrument_source.lower(), "animated glow chrome returned")
@@ -819,12 +817,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29145',
-    'versionName = "291.45-camera-director"',
+    'versionCode = 29146',
+    'versionName = "291.46-plain-camera-text"',
     "Run all 81 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29145-CAMERA-DIRECTOR-APK-",
+    "00-DOWNLOAD-DU29146-PLAIN-CAMERA-TEXT-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1191,7 +1189,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "291.45-camera-director",
+    "release": "291.46-plain-camera-text",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

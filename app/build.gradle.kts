@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29145
-        versionName = "291.45-camera-director"
+        versionCode = 29146
+        versionName = "291.46-plain-camera-text"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -104,7 +104,7 @@ val prepareParticipantModel by tasks.registering {
     doLast {
         prepareTrackerAsset(destination.get().asFile, temporaryDir.resolve("sface.onnx"),
             "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec_int8.onnx",
-            "2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a")
+            "2b0e941e6f16cc048c20aee0c8e31f569118f65d702914640f7bfdc14048d78a")
     }
 }
 android.sourceSets.getByName("main").assets.srcDir(participantAssets)
