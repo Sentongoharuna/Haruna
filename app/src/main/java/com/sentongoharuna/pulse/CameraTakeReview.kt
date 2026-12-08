@@ -40,7 +40,7 @@ internal class CameraTakeReview(
     private var geometry: List<Int> = emptyList()
     private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
 
-    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false, recognition: Uri? = null, branded: Uri? = null) {
+    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false, recognition: Uri? = null, branded: Uri? = null, onReplay: (() -> Unit)? = null) {
         this.inspectFormat = inspectFormat
         originalParams = FrameLayout.LayoutParams(preview.layoutParams as FrameLayout.LayoutParams)
         isVideo = video
@@ -54,6 +54,7 @@ internal class CameraTakeReview(
         panel.addView(header)
         if (inspectFormat) panel.addView(format)
         panel.addView(picture,LinearLayout.LayoutParams(-1,0,1f))
+        if (video && onReplay != null) choices.addView(button("Take Replay", onReplay))
         choices.addView(button("Original") { load(original,"Original",video) })
         if (recognition != null) choices.addView(button("Boxes and names") { load(recognition, "Boxes and names", true) })
         if (branded != null) choices.addView(button("Branded") { load(branded, "Branded", true) })

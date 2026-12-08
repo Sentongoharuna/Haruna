@@ -126,6 +126,12 @@ class DevelopUgandaInterviewHudView(context: Context) : View(context) {
     fun setBurnInEnabled(@Suppress("UNUSED_PARAMETER") value: Boolean) = Unit
     fun setTwoShotEnabled(@Suppress("UNUSED_PARAMETER") value: Boolean) = Unit
 
+    var speaker = ""
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     var detailedPreview = false
         set(value) {
             field = value
@@ -158,6 +164,21 @@ class DevelopUgandaInterviewHudView(context: Context) : View(context) {
             drawPanel(canvas, left, safeBottom - dp(35f), chipWidth, dp(31f))
             valuePaint.color = content
             canvas.drawText(status, left + dp(12f), safeBottom - dp(15f), valuePaint)
+            telemetry.audioDbfs?.let { dbfs ->
+                val meterLeft = left + chipWidth + gap
+                val meterWidth = width - meterLeft - left
+                if (meterWidth >= dp(72f)) {
+                    val y = safeBottom - dp(35f)
+                    drawPanel(canvas, meterLeft, y, meterWidth, dp(31f))
+                    canvas.drawText("MIC", meterLeft + dp(8f), y + dp(18f), footerPaint)
+                    val trackStart = meterLeft + dp(33f)
+                    val trackEnd = meterLeft + meterWidth - dp(8f)
+                    val level = ((dbfs + 60) / 60).toFloat().coerceIn(0f, 1f)
+                    canvas.drawRect(trackStart, y + dp(12f), trackEnd, y + dp(19f), trackPaint)
+                    fillPaint.color = if (dbfs > -3) warning else accent
+                    canvas.drawRect(trackStart, y + dp(12f), trackStart + level * (trackEnd - trackStart), y + dp(19f), fillPaint)
+                }
+            }
         } else if (analysisEnabled) {
             drawExposureBlock(canvas, left, leftY, panelWidth)?.let { leftY += it + gap }
             drawAudioBlock(canvas, left, leftY, panelWidth)?.let { leftY += it + gap }
@@ -174,6 +195,17 @@ class DevelopUgandaInterviewHudView(context: Context) : View(context) {
             canvas.drawText("FRAMING REMAINS ACTIVE", left + dp(8f), leftY + dp(31f), labelPaint)
         }
 
+        if (speaker.isNotBlank()) {
+            val maximum = (width - 3 * left).coerceAtMost(dp(270f))
+            if (maximum > dp(24f)) {
+                val name = android.text.TextUtils.ellipsize(speaker, android.text.TextPaint(valuePaint),
+                    maximum - dp(24f), android.text.TextUtils.TruncateAt.END).toString()
+                val y = safeBottom - dp(if (detailedPreview) 35f else 73f)
+                drawPanel(canvas, left, y, valuePaint.measureText(name) + dp(24f), dp(31f))
+                valuePaint.color = content
+                canvas.drawText(name, left + dp(12f), y + dp(20f), valuePaint)
+            }
+        }
         canvas.restore()
         // This disclaimer remains verbatim and stays above the mode strip and
         // record row; no observation state is drawn below it.

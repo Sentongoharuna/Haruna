@@ -81,7 +81,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val recognition: List<RecognitionCue> = emptyList(),
         val brandSelection: DevelopUgandaBrandMetadataStore.Snapshot? = null,
         val brandCapture: Map<Tag, String> = emptyMap(),
-        val brandTelemetry: List<BrandTelemetryCue> = emptyList()
+        val brandTelemetry: List<BrandTelemetryCue> = emptyList(),
+        val interviewSpeaker: String = "",
+        val interviewTitleBurnIn: Boolean = false,
+        val interviewMarkers: List<InterviewTakeMarker> = emptyList()
     )
 
     data class Outcome(
@@ -115,7 +118,9 @@ class DevelopUgandaFivemods9DualOutputExporter(
     private data class Request(
         val cleanUri: Uri,
         val take: TakeMetadata,
-        val sourceHash: String? = null
+        val sourceHash: String? = null,
+        val replayEdits: List<ReplayLabelEdit> = emptyList(),
+        val replayResult: ((Uri?, String) -> Unit)? = null
     )
 
     private data class Probe(
@@ -158,6 +163,14 @@ class DevelopUgandaFivemods9DualOutputExporter(
 
     fun enqueue(cleanUri: Uri, take: TakeMetadata) {
         queue.addLast(Request(cleanUri, take))
+        main.post { startNext() }
+    }
+
+    internal fun enqueueReplay(cleanUri: Uri, data: TakeReplayData, result: (Uri?, String) -> Unit) {
+        if (recordingActive()) { result(null, "Finish recording before exporting"); return }
+        val take = TakeMetadata(data.takeId, data.mode, 0L, "", null, null, null, null,
+            null, null, null, false, recognition = data.recognition)
+        queue.addLast(Request(cleanUri, take, replayEdits = data.edits, replayResult = result))
         main.post { startNext() }
     }
 
@@ -238,6 +251,17 @@ class DevelopUgandaFivemods9DualOutputExporter(
         active = true
 
         Thread {
+            if (request.replayResult == null) {
+                val take = request.take
+                val permitted = take.brandSelection?.enabled
+                val telemetry = take.brandTelemetry.map { cue ->
+                    cue.copy(fields = cue.fields.filterKeys { tag -> permitted == null || tag in permitted })
+                }
+                runCatching {
+                    TakeReplayArchive.save(context, request.cleanUri, TakeReplayData(take.takeId, take.mode,
+                        take.recognition, telemetry, take.interviewSpeaker, take.interviewMarkers))
+                }.onFailure { android.util.Log.w("DU_TAKE_REPLAY", "Could not save take details", it) }
+            }
             val cleanProbe = runCatching { probeUri(request.cleanUri) }
             val prepared = if (request.take.brandSelection?.show(Tag.INTEGRITY) == true) {
                 request.copy(sourceHash = runCatching { cleanHash(request.cleanUri) }.getOrNull())
@@ -247,7 +271,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 cleanProbe.fold(
                     onSuccess = { probe ->
                         currentRequest = prepared
-                        prepareReviewedCaptions(prepared, probe)
+                        if (prepared.replayResult == null) prepareReviewedCaptions(prepared, probe)
+                        else startTransform(prepared, probe, null, Outcome(prepared.take, prepared.cleanUri, null, ""))
                     },
                     onFailure = {
                         complete(
@@ -291,7 +316,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val overlays: MutableList<TextureOverlay> = mutableListOf()
         if (previous == null) overlays.addAll(brandOverlays(request, cleanProbe, confirmedCues))
         if (request.take.recognition.isNotEmpty()) {
-            overlays += RecognitionVideoOverlay(context.applicationContext, request.cleanUri, request.take.recognition)
+            overlays += RecognitionVideoOverlay(context.applicationContext, request.cleanUri, request.take.recognition, request.replayEdits)
         }
 
         val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(request.cleanUri).build())
@@ -333,7 +358,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
                             val brandProbe = probeFile(temp)
                             verifyFrameAlignment(cleanProbe, brandProbe)
                             if (previous != null) {
-                                val uri = publish(temp, request.take.takeId, "RECOGNITION")
+                                val variant = if (request.replayResult == null) "RECOGNITION" else "REPLAY_CORRECTED"
+                                val uri = publish(temp, request.take.takeId, variant)
                                 previous.copy(recognitionUri = uri, detail = previous.detail + " • BOXES AND NAMES SAVED")
                             } else {
                                 val brandUri = publish(temp, request.take.takeId)
@@ -579,6 +605,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
         }
 
         if (request.take.interviewDisclaimer) {
+            val take = request.take
+            if (take.interviewTitleBurnIn && (take.interviewSpeaker.isNotBlank() || take.interviewMarkers.isNotEmpty())) {
+                overlays += InterviewTitleOverlay(take.interviewSpeaker, take.interviewMarkers)
+            }
             val readings = request.take.interviewReadings ?:
                 DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary(emptyList(), false, false)
             val shortEdge = minOf(cleanProbe.width, cleanProbe.height).takeIf { it > 0 } ?: 1080
@@ -593,9 +623,12 @@ class DevelopUgandaFivemods9DualOutputExporter(
     }
 
     private fun complete(outcome: Outcome) {
+        val result = currentRequest?.replayResult
         currentRequest = null
         active = false
-        onFinished(outcome)
+        if (result == null) onFinished(outcome)
+        else result(outcome.recognitionUri, if (outcome.recognitionUri == null)
+            "Corrected copy could not be saved." else "Corrected copy saved to Gallery")
         startNext()
     }
 

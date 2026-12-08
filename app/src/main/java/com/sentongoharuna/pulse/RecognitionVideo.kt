@@ -34,9 +34,8 @@ internal class RecognitionFrames {
     private val ink = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD }
     private val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(12, 50, 43) }
 
-    fun draw(canvas: Canvas, objects: List<DevelopUgandaTypedDetector.Subject>, width: Int, height: Int) {
-        val w = canvas.width.toFloat()
-        val h = canvas.height.toFloat()
+    fun draw(canvas: Canvas, objects: List<DevelopUgandaTypedDetector.Subject>, width: Int, height: Int,
+             w: Float = canvas.width.toFloat(), h: Float = canvas.height.toFloat()) {
         val scale = minOf(w, h)
         outline.strokeWidth = maxOf(2f, scale / 240f)
         ink.textSize = (scale / 34f).coerceIn(12f, 80f)
@@ -82,6 +81,7 @@ internal class RecognitionFrames {
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class RecognitionVideoOverlay(
     private val context: Context, private val source: Uri, private val cues: List<RecognitionCue>,
+    private val edits: List<ReplayLabelEdit> = emptyList(),
 ) : CanvasOverlay(true) {
     private var reader: MediaMetadataRetriever? = null
     private var detector: DevelopUgandaTypedDetector? = null
@@ -92,26 +92,17 @@ internal class RecognitionVideoOverlay(
         if (lastUs == presentationTimeUs) return
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         lastUs = presentationTimeUs
-        val index = cues.binarySearchBy(presentationTimeUs) { it.startUs }
-        val cue = cues.getOrNull(if (index >= 0) index else -index - 2) ?: return
-        if (cue.mode == "OFF") return
+        val cue = cues.cueAt(presentationTimeUs) ?: return
         val retriever = reader ?: MediaMetadataRetriever().also {
             reader = it
             it.setDataSource(context, source)
         }
-        val bitmap = if (Build.VERSION.SDK_INT >= 27) {
-            retriever.getScaledFrameAtTime(presentationTimeUs, MediaMetadataRetriever.OPTION_CLOSEST, 512, 512)
-        } else {
-            retriever.getFrameAtTime(presentationTimeUs, MediaMetadataRetriever.OPTION_CLOSEST)?.let { full ->
-                val ratio = minOf(1f, 512f / maxOf(full.width, full.height))
-                Bitmap.createScaledBitmap(full, maxOf(1, (full.width * ratio).roundToInt()),
-                    maxOf(1, (full.height * ratio).roundToInt()), true).also { if (it !== full) full.recycle() }
-            }
-        } ?: error("Unable to read the recognition video frame")
+        val bitmap = retriever.readRecognitionFrame(presentationTimeUs, 512)
+            ?: error("Unable to read the recognition video frame")
         try {
             val model = detector ?: DevelopUgandaTypedDetector(context).also { detector = it }
             val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode, cue.people), cue.minimumScore)
-            frames.draw(canvas, matches, bitmap.width, bitmap.height)
+            frames.draw(canvas, matches.withReplayEdits(edits, presentationTimeUs, bitmap.width, bitmap.height), bitmap.width, bitmap.height)
         } finally { bitmap.recycle() }
     }
 
@@ -122,3 +113,14 @@ internal class RecognitionVideoOverlay(
         }
     }
 }
+
+internal fun MediaMetadataRetriever.readRecognitionFrame(timeUs: Long, edge: Int): Bitmap? =
+    if (Build.VERSION.SDK_INT >= 27) {
+        getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, edge, edge)
+    } else {
+        getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)?.let { full ->
+            val ratio = minOf(1f, edge.toFloat() / maxOf(full.width, full.height))
+            Bitmap.createScaledBitmap(full, maxOf(1, (full.width * ratio).roundToInt()),
+                maxOf(1, (full.height * ratio).roundToInt()), true).also { if (it !== full) full.recycle() }
+        }
+    }

@@ -302,6 +302,19 @@ class DevelopUgandaDirectorOverlayView(
     private var itemsWidth = 1
     private var itemsHeight = 1
 
+    internal fun subjectAt(x: Float, y: Float): LiveRecognitionTarget? {
+        if (!enabled || visibility != VISIBLE || !compactSubjectGuide || !isTypedTracking() ||
+            trackingMode == "ACTION" || width <= 0 || height <= 0 ||
+            SystemClock.uptimeMillis() - visibleItemsAt >= 1200L) return null
+        val item = visibleItems.filter {
+            it.bounds.contains((x * itemsWidth).toInt(), (y * itemsHeight).toInt())
+        }.minByOrNull { it.bounds.width() * it.bounds.height() } ?: return null
+        return LiveRecognitionTarget(item.label, item.category, item.score, RectF(
+            item.bounds.left.toFloat() / itemsWidth, item.bounds.top.toFloat() / itemsHeight,
+            item.bounds.right.toFloat() / itemsWidth, item.bounds.bottom.toFloat() / itemsHeight
+        ))
+    }
+
     private fun previouslySeenWithoutBox() = typedTarget != null && detectionBoxes.isEmpty()
 
     fun subjectRecognitionReading(): String {

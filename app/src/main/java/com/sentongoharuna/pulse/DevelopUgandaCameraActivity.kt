@@ -250,6 +250,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private val participantDesk = ParticipantDesk(this)
     internal fun showParticipants() = participantDesk.showRoster()
     private val recognitionDesk = RecognitionReferenceDesk(this, participantDesk)
+    private val liveSubjectPanel = LiveSubjectPanel(this)
+    private var replayDesk: TakeReplayDesk? = null
+    private var interviewMarkerButton: Button? = null
+    private val interviewTakeMarkers = mutableListOf<InterviewTakeMarker>()
+    private var interviewStatusAtNs = 0L
     internal fun scanRecognitionReferences() = recognitionDesk.scan()
     internal fun showRecognitionMemory() = recognitionDesk.memory()
     private val recognitionTimeline = RecognitionTimeline()
@@ -2603,6 +2608,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private fun openTakeReplay(uri: Uri) {
+        if (recording != null) { toast("Finish recording to open Take Replay"); return }
+        replayDesk?.close()
+        replayDesk = TakeReplayDesk(this, uri) { take, result ->
+            f9DualOutputExporter.enqueueReplay(uri, take, result)
+        }.also { it.show() }
+    }
+
     private fun showTakeReview() {
         val original = studioPrefs.getString("original",null)
         if (original == null) { toast("Capture a photo or video first"); return }
@@ -2610,7 +2623,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         studioReview = CameraTakeReview(this, root, previewView, bottomDeck).also { review ->
             review.show(Uri.parse(original), studioPrefs.getBoolean("video",true),
                 studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural", inspectFormat = mainControlsEnabled(), recognition = studioPrefs.getString("boxes_copy", null)?.let(Uri::parse),
-                branded = (studioPrefs.getString("branded_copy", null) ?: studioPrefs.getString("recognition_copy", null))?.let(Uri::parse))
+                branded = (studioPrefs.getString("branded_copy", null) ?: studioPrefs.getString("recognition_copy", null))?.let(Uri::parse),
+                onReplay = { review.close(); studioReview = null; openTakeReplay(Uri.parse(original)) })
         }
     }
 
@@ -4842,6 +4856,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             interviewHudView =
                 DevelopUgandaInterviewHudView(this).apply {
                     detailedPreview = interviewCameraPrefs().getBoolean("detailed_preview", false)
+                    speaker = interviewCameraPrefs().getString("speaker_name", "").orEmpty()
                     isClickable = false
                     isFocusable = false
                     setAnalysisEnabled(interviewAnalysisEnabled)
@@ -6060,6 +6075,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
         }
         bottomDeck.addView(actionRow)
+        if (isInterviewCamera()) {
+            interviewMarkerButton = deckButton("Mark answer", Color.WHITE).apply {
+                tag = "interview_mark_answer"
+                visibility = View.GONE
+                isAllCaps = false
+                setOnClickListener { WorkflowTouch.action(this); markInterviewAnswer() }
+                bottomDeck.addView(this, LinearLayout.LayoutParams(dp(136), dp(48)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                })
+            }
+        }
 
         brandResultView = DevelopUgandaResultStateView(this).apply {
             visibility = View.GONE
@@ -6551,6 +6577,21 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 event.x,
                                 event.y
                             )
+                            if (mainControlsEnabled() && !cleanModeEnabled && !operatorLocked && !focusPunchIn) {
+                                directorOverlayView.subjectAt(event.x / previewView.width.coerceAtLeast(1),
+                                    event.y / previewView.height.coerceAtLeast(1))?.let { target ->
+                                    val wasHeld = subjectHold()
+                                    liveSubjectPanel.show(previewView, target, wasHeld, hold = {
+                                        directorOverlayView.setRecognitionHold(!wasHeld)
+                                        if (!wasHeld) {
+                                            val x = target.bounds.centerX() * previewView.width
+                                            val y = target.bounds.centerY() * previewView.height
+                                            v255ArmTapTracking(x, y)
+                                            tapToFocus(x, y)
+                                        }
+                                    }) { saveView -> recognitionDesk.openLiveReference(target, saveView) }
+                                }
+                            }
                         }
 
                         lastPreviewTapMs =
@@ -12500,7 +12541,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun f9InterviewTelemetry(): DevelopUgandaInterviewHudView.Telemetry {
         val level = audioAmplitude.coerceIn(0.000001, 1.0)
-        val dbfs = if (recording != null) 20.0 * log10(level) else null
+        val dbfs = if (recording != null && f9AudioPeakDbfs != null && f9ActiveMic != null)
+            20.0 * log10(level) else null
         val pause = f9SilenceStartedAtMs.takeIf { it > 0L }?.let {
             (SystemClock.elapsedRealtime() - it).coerceAtLeast(0L)
         }
@@ -12562,6 +12604,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             shutterNs = f9ActualShutterNs,
             iso = f9ActualIso,
             interviewDisclaimer = isInterviewCamera(),
+            interviewSpeaker = if (isInterviewCamera()) interviewCameraPrefs().getString("speaker_name", "").orEmpty() else "",
+            interviewTitleBurnIn = isInterviewCamera() && interviewCameraPrefs().getBoolean("speaker_export", false),
             statusSegment = isStatusCamera(),
             brandSelection = DevelopUgandaBrandMetadataStore.snapshot(this),
             brandCapture = mapOf(
@@ -12639,7 +12683,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             interviewReadings = interview,
             composureTrend = trend,
             recognition = if (mainControlsEnabled()) recognitionTimeline.finish() else emptyList(),
-            brandTelemetry = brandTimeline.finish()
+            brandTelemetry = brandTimeline.finish(),
+            interviewMarkers = if (initial.interviewDisclaimer) interviewTakeMarkers.toList() else emptyList()
         )
     }
 
@@ -12706,8 +12751,46 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .onFailure { toast("Saved video could not be opened") }
     }
 
+    private fun markInterviewAnswer() {
+        if (recording == null || f9ActiveTake == null) return
+        val extra = (SystemClock.elapsedRealtimeNanos() - interviewStatusAtNs).coerceIn(0, 1_000_000_000L)
+        val mark = (v255RecordedDurationNs + extra) / 1_000_000L
+        if (interviewTakeMarkers.lastOrNull()?.let { mark - it.elapsedMs < 400 } == true) return
+        interviewTakeMarkers.add(InterviewTakeMarker(mark))
+        interviewMarkerButton?.text = "Mark answer · ${interviewTakeMarkers.size}"
+        toast("Answer ${interviewTakeMarkers.size} marked")
+    }
+
+    private fun interviewSpeakerSettings() {
+        if (recording != null) { toast("Finish this take to change the speaker title"); return }
+        val prefs = interviewCameraPrefs()
+        val field = android.widget.EditText(this).apply {
+            hint = "Speaker’s display name"
+            setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(64))
+            setText(prefs.getString("speaker_name", ""))
+        }
+        val burn = android.widget.CheckBox(this).apply {
+            text = "Show the title and answer markers in BRAND"
+            isChecked = prefs.getBoolean("speaker_export", false)
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), 0, dp(20), dp(12))
+            addView(field)
+            addView(burn)
+        }
+        AlertDialog.Builder(this).setTitle("Interview speaker").setView(body)
+            .setPositiveButton("Save") { _, _ ->
+                val name = field.text.toString().filterNot(Char::isISOControl).trim()
+                prefs.edit().putString("speaker_name", name).putBoolean("speaker_export", burn.isChecked).apply()
+                interviewHudView?.speaker = name
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     private fun f9ShowInterviewSettingsSheet() {
-        val items = arrayOf("Focus and framing", "Readings and graphs", "Preview layout", "Open last graph video", "More settings")
+        val items = arrayOf("Focus and framing", "Readings and graphs", "Preview layout",
+            "Open last graph video", "More settings", "Speaker and answer marks", "Replay last interview")
         AlertDialog.Builder(this)
             .setTitle("Interview settings")
             .setItems(items) { _, which ->
@@ -12735,6 +12818,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                     .setPositiveButton("Reset") { _, _ -> resetReportCameraSettings() }.show()
                             }
                         }.setNegativeButton("Back") { _, _ -> f9ShowInterviewSettingsSheet() }.show()
+                    5 -> interviewSpeakerSettings()
+                    6 -> {
+                        val uri = interviewCameraPrefs().getString("last_interview_clean", null)
+                        if (uri == null) toast("Record an interview to open Take Replay")
+                        else openTakeReplay(Uri.parse(uri))
+                    }
                     3 -> {
                         val uri = interviewCameraPrefs().getString("last_graph_video", null)
                         if (uri == null) toast("Record an interview and wait for graph export to finish")
@@ -15718,6 +15807,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         closeCameraTools()
         stopStudioMoves()
         studioReview?.close(); studioReview=null
+        liveSubjectPanel.close()
+        replayDesk?.close()
+        replayDesk = null
         viewfinderControls?.hideExposure()
         viewfinderControls?.leaveClean()
         captureLensTracker.reset()
@@ -16793,6 +16885,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             crashSafeTake?.onSegmentStarting(diagnosticName)
                             f9ApplyInterviewExposure()
                             if (isInterviewCamera()) {
+                                interviewTakeMarkers.clear()
+                                interviewStatusAtNs = SystemClock.elapsedRealtimeNanos()
+                                interviewMarkerButton?.apply { text = "Mark answer"; visibility = View.VISIBLE }
                                 interviewObservationEngine?.beginRecording(diagnosticName)
                             }
 
@@ -16851,6 +16946,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
                                 recognitionTimeline.update(v255RecordedDurationNs / 1000, recognitionSetting())
                             }
+                            if (isInterviewCamera()) interviewStatusAtNs = SystemClock.elapsedRealtimeNanos()
                             tabletop?.levels(event.recordingStats.audioStats)
                             f9UpdateAudioTelemetry(event.recordingStats.audioStats.audioAmplitude)
                             captureBrandTelemetry(v255RecordedDurationNs / 1_000_000L)
@@ -16946,6 +17042,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             v255RecordedBytes = bytes
                             val cleanUri = event.outputResults.outputUri
                             if (!hadError) rememberOriginal(cleanUri,true)
+                            interviewMarkerButton?.visibility = View.GONE
                             crashSafeTake?.onSegmentFinalized(
                                 cleanUri.takeIf { it != Uri.EMPTY },
                                 durationMs,
@@ -17078,6 +17175,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                             if (f9Take.interviewDisclaimer) "Saving graph video" else "BRAND EXPORT",
                                             "Original recording saved",
                                         )
+                                    }
+                                    if (f9Take.interviewDisclaimer) {
+                                        interviewCameraPrefs().edit().putString("last_interview_clean", cleanUri.toString()).apply()
                                     }
                                     f9DualOutputExporter.enqueue(event.outputResults.outputUri, f9Take)
                                     // Keep TikTok's pre-existing delivery job independent of

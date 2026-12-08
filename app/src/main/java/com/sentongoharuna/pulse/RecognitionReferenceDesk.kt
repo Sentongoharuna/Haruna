@@ -83,6 +83,57 @@ internal class RecognitionReferenceDesk(
         }, "reference-scan").start()
     }
 
+    fun openLiveReference(target: LiveRecognitionTarget, saveView: Boolean) {
+        val frame = camera.studioPreview().bitmap ?: return message("Wait for the camera preview.")
+        val scale = minOf(1f, 800f / maxOf(frame.width, frame.height))
+        val image = Bitmap.createScaledBitmap(frame, (frame.width * scale).roundToInt().coerceAtLeast(1),
+            (frame.height * scale).roundToInt().coerceAtLeast(1), true)
+        if (image !== frame) frame.recycle()
+        val bounds = target.bounds.toPixelRect(image.width, image.height)
+        if (target.category == "PERSON") {
+            participants.nameInFrame(image, bounds)
+            return
+        }
+        val wait = show(AlertDialog.Builder(camera).setTitle("Checking this subject")
+            .setMessage("Keep the item visible while the reference is checked.").setNegativeButton("Cancel", null))
+        Thread({
+            val item = try {
+                runCatching {
+                    val options = DevelopUgandaTypedDetector(camera.applicationContext).use { detector ->
+                        if (target.category in setOf("TIMBER FORMWORK", "REBAR CAGE")) detector.detect(image, "CONSTRUCTION")
+                        else detector.scanCandidates(image)
+                    }.filter { it.category == target.category }
+                    val live = DevelopUgandaTypedDetector.followHeld(
+                        DevelopUgandaTypedDetector.Subject(target.category, bounds), options
+                    ) ?: return@runCatching null
+                    val signature = ObjectReferenceMemory.signature(image, live.bounds)
+                    val reference = ObjectReferenceMemory.match(live.category, signature, ObjectReferenceMemory.all(camera))
+                    Candidate(live, signature, reference)
+                }.getOrNull()
+            } finally { image.recycle() }
+            camera.runOnUiThread {
+                if (!alive() || !wait.isShowing) return@runOnUiThread
+                wait.dismiss()
+                if (item == null) {
+                    message("The selected item moved or is unclear. Tap its current box and try again.")
+                } else if (item.reference != null && "≈ ${item.reference.name}" == target.label) {
+                    val reference = item.reference
+                    if (saveView) {
+                        show(AlertDialog.Builder(camera).setTitle("Save another view of ${reference.name}?")
+                            .setMessage("Confirm this is the same item.")
+                            .setPositiveButton("Save view") { _, _ -> addViewToItem(reference, requireNotNull(item.signature)) }
+                            .setNeutralButton("Different item") { _, _ -> edit(item.copy(reference = null)) }
+                            .setNegativeButton("Cancel", null))
+                    } else {
+                        askName("Correct saved name", reference.name, reference.category) { name ->
+                            work({ ObjectReferenceMemory.rename(camera, reference.id, name) }) { message("Name corrected · $name") }
+                        }
+                    }
+                } else edit(item)
+            }
+        }, "live-subject-reference").start()
+    }
+
     private fun pick(image: Bitmap, matches: List<Candidate>) {
         val body = stack()
         lateinit var dialog: AlertDialog

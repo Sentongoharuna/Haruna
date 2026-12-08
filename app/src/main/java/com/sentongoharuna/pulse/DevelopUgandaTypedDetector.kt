@@ -11,7 +11,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 internal class DevelopUgandaTypedDetector(private val context: Context) : AutoCloseable {
-    data class Subject(val label: String, val bounds: Rect, val score: Float = 1f)
+    data class Subject(val label: String, val bounds: Rect, val score: Float = 1f, val category: String = label)
 
     private val general = lazy { ObjectDetector.createFromOptions(
         context.applicationContext,

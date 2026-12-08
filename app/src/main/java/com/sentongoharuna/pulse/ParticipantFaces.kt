@@ -82,7 +82,7 @@ internal class ParticipantFaces(private val context: Context) : AutoCloseable {
             // Compare the full roster before applying export permission so a withheld person cannot become a runner-up.
             val (match, score) = ParticipantRoster.match(sample.vector, all) ?: return@mapNotNull null
             if (allowed != null && (!match.export || match.id !in allowed)) return@mapNotNull null
-            DevelopUgandaTypedDetector.Subject("≈ " + match.name, sample.rect, score)
+            DevelopUgandaTypedDetector.Subject("≈ " + match.name, sample.rect, score, "PERSON")
         }
     }
     override fun close() { try { locator.close() } finally { if (model.isInitialized()) model.value.close() } }

@@ -144,6 +144,46 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
         try {
             val subjects = DevelopUgandaTypedDetector(app).use { it.detect(clean, ObjectReferenceMemory.MODE, emptyList()) }
             check(subjects.any { it.label == "≈ Crew coach" } && subjects.any { it.label == "PERSON" })
+            val sourceUri = Uri.fromFile(source)
+            val replay = requireNotNull(TakeReplayArchive.read(app, sourceUri))
+            check(replay.recognition.cueAt(500_000L)?.mode == ObjectReferenceMemory.MODE)
+            check(replay.recognition.cueAt(1_500_000L) == null)
+            val bus = subjects.single { it.label == "≈ Crew coach" }
+            val box = RectF(bus.bounds).apply {
+                set(left / clean.width, top / clean.height, right / clean.width, bottom / clean.height)
+            }
+            val edit = ReplayLabelEdit(500_000L, "BUS", box, "Coach Beta")
+            check(subjects.withReplayEdits(listOf(edit), 500_000L, clean.width, clean.height)
+                .single { it.category == "BUS" }.label == "Coach Beta")
+            check(subjects.withReplayEdits(listOf(edit), 1_001_000L, clean.width, clean.height) == subjects)
+            val ambiguous = subjects + bus.copy(label = "Other bus", bounds = Rect(bus.bounds).apply { offset(1, 0) })
+            check(ambiguous.withReplayEdits(listOf(edit), 500_000L, clean.width, clean.height) == ambiguous)
+            val amended = replay.copy(edits = listOf(edit))
+            TakeReplayArchive.save(app, sourceUri, amended)
+            check(TakeReplayArchive.read(app, sourceUri) == amended)
+            val corrected = CompletableFuture<Uri>()
+            test.runOnMainSync {
+                DevelopUgandaFivemods9DualOutputExporter(app, { false }) { error("Unexpected original export") }
+                    .enqueueReplay(sourceUri, amended) { uri, detail ->
+                        if (uri == null) corrected.completeExceptionally(IllegalStateException(detail))
+                        else corrected.complete(uri)
+                    }
+            }
+            val correctionUri = corrected.get(45, TimeUnit.SECONDS)
+            try {
+                check(correctionUri != uri && correctionUri != outcome.brandUri)
+                val revisedFrame = frame(correctionUri, 500_000L)
+                try {
+                    val region = Rect(bus.bounds).apply { inset(-100, -40); intersect(0, 0, clean.width, clean.height) }
+                    var changed = 0
+                    for (y in region.top until region.bottom) for (x in region.left until region.right) {
+                        val original = on.getPixel(x, y)
+                        val revised = revisedFrame.getPixel(x, y)
+                        if (kotlin.math.abs(Color.red(original) - Color.red(revised)) > 90) changed++
+                    }
+                    check(changed > 25) { "Corrected box label did not change the rendered pixels" }
+                } finally { revisedFrame.recycle() }
+            } finally { app.contentResolver.delete(correctionUri, null, null) }
             check(clean.width == on.width && clean.height == on.height)
             val mask = Bitmap.createBitmap(on.width, on.height, Bitmap.Config.ARGB_8888)
             RecognitionFrames().draw(Canvas(mask), subjects, clean.width, clean.height)
