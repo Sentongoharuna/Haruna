@@ -106,12 +106,12 @@ internal object DevelopUgandaCornerReplay {
         }
         (activity as? AppCompatActivity)?.let { host ->
             panel.addView(android.widget.Button(activity).apply {
-                text = "Reconstruct from my clip"
+                text = "Open Around Corners Studio"
                 isAllCaps = false
                 DevelopUgandaBroadcastPresentation.workflowAction(this)
                 setOnClickListener {
                     dialog.dismiss()
-                    SpatialSceneDialog().show(host.supportFragmentManager, "du_spatial_scene")
+                    SpatialSceneDialog.aroundCorners().show(host.supportFragmentManager, "du_corner_scene")
                 }
             }, LinearLayout.LayoutParams(-1, dp(48)))
         }

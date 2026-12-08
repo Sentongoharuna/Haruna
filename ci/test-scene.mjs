@@ -9,7 +9,7 @@ try {
  const ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
  let seq=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id)pending.get(m.id)?.(m)};
  async function evalJS(expression){const id=++seq;const result=new Promise(r=>pending.set(id,r));ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true,timeout:35000}}));const m=await result;assert(!m.error&&!m.result.exceptionDetails,JSON.stringify(m));return m.result.result.value}
- const html=readFileSync('app/src/main/assets/spatial_scene.html','utf8');
+ const html=readFileSync('app/src/main/assets/spatial_scene.html','utf8').replace('<body>','<body data-corner>');
  await evalJS('document.open();document.write('+JSON.stringify(html)+');document.close()');
  const fixture=readFileSync('ci/spatial-test.mp4').toString('base64');
  const result=await evalJS(`(async()=>{
@@ -27,5 +27,42 @@ try {
  const near=points.filter(p=>p[2]>-23).length,far=points.filter(p=>p[2]<-27).length;
  return [points.length,near,far,data.startsWith('ply'),data.includes('element vertex '+points.length),msg.textContent];
  })()`);
- assert(result[0]>50&&result[1]>15&&result[2]>15&&result[3]&&result[4]&&result[5]==='saved',JSON.stringify(result));console.log('Two-depth filmed location and PLY export passed:',result);ws.close();
+ assert(result[0]>50&&result[1]>15&&result[2]>15&&result[3]&&result[4]&&result[5]==='saved',JSON.stringify(result));console.log('Two-depth filmed location and PLY export passed:',result);
+ const upgraded=await evalJS(`(async()=>{
+  const until=async f=>{for(let i=0;i<200&&!f();i++)await new Promise(r=>setTimeout(r,35));if(!f())throw Error(msg.textContent+' · '+el('guide').textContent)};
+  const dt=new DataTransfer();
+  dt.items.add(new File([Uint8Array.from(atob('${fixture}'),ch=>ch.charCodeAt(0))],'corner.mp4',{type:'video/mp4',lastModified:1234}));
+  el('file').files=dt.files;el('file').dispatchEvent(new Event('change'));
+  await until(()=>!left.disabled);left.click();seek.value=400;seek.dispatchEvent(new Event('input'));
+  await until(()=>!right.disabled);
+  await until(()=>el('guide').textContent.includes('quick matches'));
+  right.click();
+  if(el('workspace').hidden||comparison.hidden||points.length<24)throw Error('Comparison did not open');
+  const rect=comparison.getBoundingClientRect(),zoom=Math.min(rect.width/comparison.width,rect.height/comparison.height);
+  const p=points.find(row=>row[6]>frame.width*.2&&row[7]>frame.height*.2);
+  if(!p)throw Error('No match for inspector test');
+  inspectMatch({clientX:rect.left+(rect.width-comparison.width*zoom)/2+p[6]*zoom,clientY:rect.top+(rect.height-comparison.height*zoom)/2+p[7]*zoom});
+  if(mode!=='coverage'||!el('inspector').textContent.includes('Matched in both views'))throw Error('Coverage or point inspector failed');
+  el('orbit').click();yaw=.65;draw();el('bookmark').click();yaw=0;el('restoreView').click();
+  if(yaw!==.65||mode!=='orbit')throw Error('Bookmark did not restore the angle');
+  const images=[upperImage.toDataURL('image/png'),lowerImage.toDataURL('image/png')];
+  const files={};let type,count=0;
+  window.Output={
+   beginView:kind=>{type=kind;files[kind]='';return true},
+   append:chunk=>{files[type]+=atob(chunk);return true},
+   finish:()=>done('saved'),
+   preview:()=>{const at=++count;setTimeout(()=>receivePreview(images[Math.min(1,at-1)],at),10)}
+  };
+  await saveStill();
+  if(!files.png?.startsWith(String.fromCharCode(137)+'PNG'))throw Error('Still does not contain PNG bytes');
+  await saveOrbit();
+  if(!files.webm?.startsWith(String.fromCharCode(26,69,223,163)))throw Error('Orbit does not contain WebM bytes');
+  el('live').click();await until(()=>!left.disabled);left.click();await until(()=>!right.disabled);
+  right.click();
+  if(!report?.live||el('workspace').hidden||live)throw Error('Live capture bridge did not build the pair');
+  return [points.length,files.png.length,files.webm.length];
+ })()`);
+ assert(upgraded[0]>24&&upgraded[1]>100&&upgraded[2]>100,JSON.stringify(upgraded));
+ console.log('Around Corners Studio comparison, coverage, live capture, bookmark and exports passed:',upgraded);
+ ws.close();
 }finally{chrome.kill()}

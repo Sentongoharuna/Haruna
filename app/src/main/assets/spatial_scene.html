@@ -1,7 +1,28 @@
 <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{font:14px sans-serif;color:#fff;background:#101b32;margin:10px}canvas,video{width:100%;max-height:30vh;object-fit:contain}canvas{touch-action:none;background:#080d18}button,input{padding:6px;margin:3px 0}[hidden]{display:none}</style>
+<style>body{font:14px sans-serif;color:#fff;background:#101b32;margin:10px}canvas,video{width:100%;max-height:30vh;object-fit:contain}canvas{touch-action:none;background:#080d18}button,input{padding:6px;margin:3px 0}[hidden]{display:none}
+.corner-only { display:none }
+[data-corner] .corner-only:not([hidden]) { display:block }
+[data-corner] { max-width:1050px; margin:0 auto; padding:12px; }
+[data-corner] header { display:flex; justify-content:space-between; gap:12px; align-items:center }
+[data-corner] h1 { font-size:21px; margin:0 }
+[data-corner] #liveSource, [data-corner] #compare, [data-corner] #scene {
+  max-height:48vh; display:block; object-fit:contain;
+}
+[data-corner] canvas[hidden], [data-corner] video[hidden] { display:none!important }
+[data-corner] #compare { width:100%; background:#080d18 }
+[data-corner] #split { width:min(220px, 100%); vertical-align:middle }
+[data-corner] #inspector, [data-corner] #guide { min-height:1.3em }
+[data-corner] #workspace, [data-corner] #bookmarks { padding:8px 0; }
+[data-corner] #workspace button, [data-corner] #bookmarks button { margin-inline-end:6px }
+</style>
+<body>
+<header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
+
 <p>Film a still room. Keep the phone level, face straight ahead and slide slowly sideways. Include textured surfaces. Choose two nearby frames with the same objects in view.</p>
-<input id="file" type="file" accept="video/*"><video id="video" playsinline muted></video>
+<input id="file" type="file" accept="video/*">
+<div id="liveControls" class="corner-only"><button id="live">Start live capture guide</button>
+<p id="guide" role="status">Open a video or use the camera to select two views.</p></div>
+<video id="video" playsinline muted></video><canvas id="liveSource" class="corner-only" hidden></canvas>
 <label>Frame <input id="seek" type="range" min="0" max="1000" value="0" disabled></label>
 <details><summary>Capture settings</summary>
 <label>Camera travel <select id="direction"><option value="1">Right</option><option value="-1">Left</option></select></label>
@@ -11,10 +32,23 @@
 <label>Horizontal lens field of view in degrees <input id="fov" type="number" min="20" max="150" value="61" step="any"></label>
 <p>Measure travel between the two camera positions for approximate metric depth. Enter the field of view of the recorded frame. Leave travel empty for relative units.</p></details>
 <output id="timing"></output><br><button id="left" disabled>Set first view</button><button id="right" disabled>Build from second view</button>
+<section id="workspace" class="corner-only" hidden>
+<button id="comparison" aria-pressed="true">Compare</button>
+<button id="coverage" aria-pressed="false">Coverage</button>
+<button id="orbit" aria-pressed="false">3D Orbit</button>
+<canvas id="compare" aria-label="Source view and reconstruction, tap a reconstructed point to inspect"></canvas>
+<label id="splitLabel">Split view <input type="range" id="split" min="0" max="100" value="50"></label>
+<p id="inspector" role="status">Tap a matched area to locate it in both source frames.</p>
+</section>
 <canvas id="scene" width="640" height="300" hidden></canvas><label id="zoomLabel" hidden>Zoom <input id="zoom" type="range" min="0.4" max="3" step=".05" value="1"></label>
 <div id="inspect" hidden><label>View <select id="view"><option>Front</option><option>Top</option><option>Side</option></select></label>
 <label>Color <select id="color"><option>Original</option><option>Depth</option></select></label>
 <button id="home">Reset view</button><p id="stats"></p></div>
+<section id="bookmarks" class="corner-only" hidden>
+<button id="bookmark">Bookmark this angle</button><select id="savedViews" aria-label="Bookmarked views" disabled></select>
+<button id="restoreView" disabled>Go to bookmark</button>
+<button id="still">Save still</button><button id="orbitClip">Save orbit clip</button>
+</section>
 <button id="save" disabled>Save 3D points (.ply)</button><p id="msg" role="status"></p>
 <script>
 // Compare normalized grayscale patches across nearly horizontal stereo pairs.
@@ -39,42 +73,417 @@ function reconstruct(first,second,w,h,{step,travel,threshold,focal,unitScale}){
  for(let y=6;y<h-6;y+=step)for(let x=6;x<w-6;x+=step){
   const m=match(a,b,x,y,-travel);if(!m)continue;const back=match(b,a,x-travel*m[0],y+m[1],travel);
   if(!back||Math.abs(back[0]-m[0])>1||Math.abs(back[1]+m[1])>1)continue;
-  const n=4*(y*w+x);points.push([(x-w/2)*unitScale/m[0],(h/2-y)*unitScale/m[0],-focal*unitScale/m[0],first[n],first[n+1],first[n+2]])
+  const n=4*(y*w+x);points.push([(x-w/2)*unitScale/m[0],(h/2-y)*unitScale/m[0],-focal*unitScale/m[0],first[n],first[n+1],first[n+2],x,y,x-travel*m[0],y+m[1]])
  }return points
 }
 const el=id=>document.getElementById(id),v=el('video'),c=el('scene'),g=c.getContext('2d'),msg=el('msg'),seek=el('seek'),left=el('left'),right=el('right'),save=el('save');
+const studio = document.body.hasAttribute('data-corner');
+const comparison = el('compare'), compareInk = comparison.getContext('2d');
+const liveImage = el('liveSource'), liveInk = liveImage.getContext('2d');
+const views = [];
+let mode = 'comparison', selected = null, regions = [], live = false, cameraPair = false, previewPending = false;
+let previewRequest, previewExpiry, guideTask, liveTime = 0, second = null, upperImage = null, lowerImage = null;
+let firstSize = null, bookmarkKey = null, sourceKey = null, saveInProgress = false, exportingView = false;
+const currentTime = () => cameraPair ? liveTime : v.currentTime;
 let report=null,near=0,far=1;
 let src,first,firstTime,points=[],yaw=0,pitch=0,center=[0,0,0],scale=1,drag;
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
-function reset(){report=null;el('inspect').hidden=true;points=[];save.disabled=true;c.hidden=el('zoomLabel').hidden=true}
-el('file').onchange=e=>{if(!e.target.files.length)return;reset();first=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);src=URL.createObjectURL(e.target.files[0]);v.src=src;msg.textContent='Loading video…'};
+function reset(){
+ clearTimeout(guideTask);
+ if (studio) {
+  el('workspace').hidden = el('bookmarks').hidden = true;
+  clearBookmarks();
+  selected = null;
+ }
+ report=null;el('inspect').hidden=true;points=[];save.disabled=true;c.hidden=el('zoomLabel').hidden=true}
+el('file').onchange=e=>{if(!e.target.files.length||saveInProgress||exportingView)return;stopLive();cameraPair=false;liveImage.hidden=true;v.hidden=false;reset();first=null;firstSize=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);const file=e.target.files[0];sourceKey=JSON.stringify([file.name,file.size,file.lastModified]);src=URL.createObjectURL(file);v.src=src;msg.textContent='Loading video…'};
 let presented=null, generation=0;
-function acceptFrame(attempt=0){const id=++generation;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(id!==generation||v.seeking||v.readyState<2)return;presented=grab();if(presented[3]===0){if(attempt<45)setTimeout(()=>{if(id===generation)acceptFrame(attempt+1)},24);else msg.textContent='Choose a frame using the slider.';return}el('timing').textContent='Current '+v.currentTime.toFixed(2)+' s'+(first?' · First '+firstTime.toFixed(2)+' s':'');left.disabled=false;right.disabled=!first||v.currentTime<=firstTime}));}
+function acceptFrame(attempt=0){const id=++generation;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(id!==generation||cameraPair||v.seeking||v.readyState<2)return;presented=grab();if(presented[3]===0){if(attempt<45)setTimeout(()=>{if(id===generation)acceptFrame(attempt+1)},24);else msg.textContent='Choose a frame using the slider.';return}el('timing').textContent='Current '+v.currentTime.toFixed(2)+' s'+(first?' · First '+firstTime.toFixed(2)+' s':'');left.disabled=false;right.disabled=!first||v.currentTime<=firstTime;queueGuide()}));}
 v.onloadeddata=()=>{if(!(v.duration>0&&isFinite(v.duration))){msg.textContent='Choose a video with a known duration.';return}const ratio=240/Math.max(v.videoWidth,v.videoHeight);frame.width=Math.max(1,Math.round(v.videoWidth*ratio));frame.height=Math.max(1,Math.round(v.videoHeight*ratio));seek.value=0;seek.disabled=false;v.currentTime=Math.min(.01,v.duration/2);acceptFrame();msg.textContent='Choose the first view.'};
 v.onerror=()=>msg.textContent='This video could not be opened.';
 seek.oninput=()=>{generation++;presented=null;left.disabled=right.disabled=true;v.currentTime=Math.min(Math.max(0,v.duration-.03),v.duration*seek.value/1000)};
 v.onseeked=()=>acceptFrame();
 function grab(){ctx.drawImage(v,0,0,frame.width,frame.height);return ctx.getImageData(0,0,frame.width,frame.height).data}
-left.onclick=()=>{first=presented;firstTime=v.currentTime;reset();right.disabled=true;msg.textContent='Move the slider forward to a nearby view taken farther along the selected direction.'};
-right.onclick=()=>{
- reset();
+left.onclick=()=>{
+ if (!presented) return;
+ first=presented;firstTime=currentTime();firstSize=[frame.width,frame.height];
+ reset();right.disabled=true;
+ msg.textContent=live?'First view held. Move the camera sideways.':'Move the slider forward to a nearby view taken farther along the selected direction.';
+ queueGuide();
+};
+function settings(){
  const degrees=el('fov').valueAsNumber, raw=el('baseline').value, cm=Number(raw);
- if(!Number.isFinite(degrees)||degrees<20||degrees>150||(raw!==''&&(!Number.isFinite(cm)||cm<.1||cm>1000))){msg.textContent='Check field of view (20–150 degrees) and travel (0.1–1000 cm or blank).';return}
- const step=Number(el('step').value),travel=Number(el('direction').value),threshold=Number(el('quality').value),unitScale=raw===''?1:cm/100;
- const focal=frame.width/(2*Math.tan(degrees*Math.PI/360));
- const result=reconstruct(first,presented,frame.width,frame.height,{step,travel,threshold,unitScale,focal});if(result.length<24){msg.textContent='Too few reliable matches. Try a closer frame with texture and less camera rotation.';return}points=result;
+ if(!Number.isFinite(degrees)||degrees<20||degrees>150||(raw!==''&&(!Number.isFinite(cm)||cm<.1||cm>1000)))return null;
+ return {degrees,raw,step:Number(el('step').value),travel:Number(el('direction').value),threshold:Number(el('quality').value),
+  unitScale:raw===''?1:cm/100,focal:frame.width/(2*Math.tan(degrees*Math.PI/360))};
+}
+
+right.onclick=()=>{
+ if(saveInProgress||exportingView)return;
+ reset();
+ const opt = settings();
+ if(!opt){msg.textContent='Check field of view (20–150 degrees) and travel (0.1–1000 cm or blank).';return}
+ if(!first||!presented||firstSize?.[0]!==frame.width||firstSize?.[1]!==frame.height){
+  msg.textContent='Select two frames with the same orientation and size.';return;
+ }
+ const {degrees,raw,step,travel,threshold,unitScale}=opt;
+ const result=reconstruct(first,presented,frame.width,frame.height,opt);
+ if(result.length<24){msg.textContent='Too few reliable matches. Try a closer frame with texture and less camera rotation.';return}
+ const secondTime=currentTime(), livePair=cameraPair;
+ second=presented;
+ if(live) { stopLive(true); right.disabled=false; }
+ points=result;
  const depths=result.map(p=>-p[2]).sort((a,b)=>a-b);
  near=depths[Math.floor(depths.length*.1)];far=depths[Math.floor(depths.length*.9)];
  const tested=Math.ceil((frame.width-12)/step)*Math.ceil((frame.height-12)/step);
  const units=raw===''?'relative units':'m';
- report={first_s:firstTime,second_s:v.currentTime,units:raw===''?'relative':'meters',travel_cm:raw||'unspecified',horizontal_fov_deg:degrees,sample_step:step,match_threshold:threshold,direction:travel>0?'right':'left'};
+ report={first_s:firstTime,second_s:secondTime,live:livePair,units:raw===''?'relative':'meters',travel_cm:raw||'unspecified',horizontal_fov_deg:degrees,sample_step:step,match_threshold:threshold,direction:travel>0?'right':'left'};
  el('stats').textContent=result.length+' / '+tested+' samples matched · Middle 80% depth: '+near.toFixed(2)+'–'+far.toFixed(2)+' '+units;
- el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();msg.textContent=result.length+' colored 3D points. Drag to orbit. Depth and scale are approximate.'};
-function draw(){g.fillStyle='#080d18';g.fillRect(0,0,c.width,c.height);const projected=points.map(p=>{const [x,y,z]=center.map((n,k)=>p[k]-n),u=x*Math.cos(yaw)+z*Math.sin(yaw),d=z*Math.cos(yaw)-x*Math.sin(yaw);return [u,y*Math.cos(pitch)-d*Math.sin(pitch),d*Math.cos(pitch)+y*Math.sin(pitch),p]});projected.sort((a,b)=>a[2]-b[2]);for(const [x,y,z,p] of projected){g.fillStyle=el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3).join(',')+')';g.fillRect(320+x*scale*el('zoom').value,150-y*scale*el('zoom').value,3,3)}}
+ el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=sceneBitmap(first);lowerImage=sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');}msg.textContent=result.length+' colored 3D points. Drag to orbit. Depth and scale are approximate.'};
+function draw(){g.fillStyle='#080d18';g.fillRect(0,0,c.width,c.height);const projected=points.map(p=>{const [x,y,z]=center.map((n,k)=>p[k]-n),u=x*Math.cos(yaw)+z*Math.sin(yaw),d=z*Math.cos(yaw)-x*Math.sin(yaw);return [u,y*Math.cos(pitch)-d*Math.sin(pitch),d*Math.cos(pitch)+y*Math.sin(pitch),p]});projected.sort((a,b)=>a[2]-b[2]);for(const [x,y,z,p] of projected){g.fillStyle=el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3,6).join(',')+')';g.fillRect(320+x*scale*el('zoom').value,150-y*scale*el('zoom').value,3,3)}}
 c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY];draw()};c.onpointerup=c.onpointercancel=()=>drag=null;el('zoom').oninput=draw;
 el('view').onchange=()=>{yaw=el('view').value==='Side'?Math.PI/2:0;pitch=el('view').value==='Top'?Math.PI/2:0;draw()};
 el('color').onchange=draw;el('home').onclick=()=>{el('view').value='Front';el('zoom').value=1;el('view').onchange()};
 for(const id of ['baseline','fov','direction','quality','step'])el(id).onchange=()=>{reset();msg.textContent='Settings changed. Build again using your selected views.'};
-function done(s){msg.textContent=s;save.disabled=!points.length}
-save.onclick=()=>{if(!Output.begin())return done('Temporary storage unavailable');const header='ply\nformat ascii 1.0\n'+Object.entries(report).map(([k,v])=>'comment '+k+' '+v+'\n').join('')+'element vertex '+points.length+'\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n';const data=header+points.map(p=>p.map((v,i)=>i<3?v.toFixed(5):v).join(' ')).join('\n')+'\n';for(let i=0;i<data.length;i+=16000)if(!Output.append(btoa(data.slice(i,i+16000))))return done('Write failed');save.disabled=true;Output.finish()};
+function done(s){
+ msg.textContent=s;saveInProgress=false;save.disabled=!points.length;
+ el('still').disabled=el('orbitClip').disabled=!points.length;
+}
+save.onclick=()=>{if(saveInProgress||exportingView)return;if(!Output.begin())return done('Temporary storage unavailable');const header='ply\nformat ascii 1.0\n'+Object.entries(report).map(([k,v])=>'comment '+k+' '+v+'\n').join('')+'element vertex '+points.length+'\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n';const data=header+points.map(p=>p.slice(0,6).map((v,i)=>i<3?v.toFixed(5):v).join(' ')).join('\n')+'\n';for(let i=0;i<data.length;i+=16000)if(!Output.append(btoa(data.slice(i,i+16000))))return done('Write failed');save.disabled=true;saveInProgress=true;Output.finish()};
+
+function queueGuide() {
+ if (!studio) return;
+ clearTimeout(guideTask);
+ guideTask = setTimeout(updateGuide, 110);
+}
+
+function updateGuide() {
+ const guide = el('guide');
+ const opt = settings();
+ if (!presented) return;
+ if (!first) { guide.textContent = 'Hold the first view, then slide sideways with the phone level.'; return; }
+ if (!opt || firstSize[0] !== frame.width || firstSize[1] !== frame.height) {
+  guide.textContent = 'Keep the same orientation and check capture settings.'; return;
+ }
+ const {width, height} = frame;
+ const normal = { ...opt, step: 11, threshold: Math.max(.81, opt.threshold) };
+ const matches = reconstruct(first, presented, width, height, normal);
+ if (matches.length < 8) {
+  const reversed = reconstruct(first, presented, width, height, {...normal, travel: -normal.travel});
+  guide.textContent = reversed.length >= 8
+   ? 'The views match in the opposite direction. Check Camera travel.'
+   : live ? 'Slide slowly sideways. Keep the same textured area in view.'
+          : 'More overlap needed. Try a nearby frame with the same textured area.';
+  return;
+ }
+ const offsets = matches.map(p => Math.abs(p[7] - p[9])).sort((a,b) => a-b);
+ const shifts = matches.map(p => Math.abs(p[6] - p[8])).sort((a,b) => a-b);
+ if (offsets[offsets.length >> 1] >= 2) {
+  guide.textContent = 'Keep the phone level and reduce rotation.';
+ } else if (shifts[shifts.length >> 1] > width * .12) {
+  guide.textContent = 'Use a closer second position to keep more of the scene in both views.';
+ } else {
+  const filled = new Set(matches.map(p => Math.floor(p[6] / width * 4) + 4 * Math.floor(p[7] / height * 3)));
+  guide.textContent = 'Pair check: '+matches.length+' quick matches across '+filled.size+' of 12 sampled areas.';
+ }
+}
+
+function stopLive(keepPair = false) {
+ if (!live) return;
+ live = false;
+ clearTimeout(previewRequest);
+ clearTimeout(previewExpiry);
+ previewPending = false;
+ el('live').textContent = 'Start live capture guide';
+ if (keepPair) return;
+ cameraPair=false;
+ presented = first = null;
+ left.disabled = right.disabled = true;
+ liveImage.hidden = true;
+ if (src) {
+  v.hidden = false;
+  const ratio=240/Math.max(v.videoWidth,v.videoHeight);
+  frame.width=Math.max(1,Math.round(v.videoWidth*ratio));
+  frame.height=Math.max(1,Math.round(v.videoHeight*ratio));
+  seek.disabled=false;acceptFrame();
+ }
+ el('guide').textContent = 'Open a video or start the live capture guide.';
+}
+
+function requestPreview() {
+ if (!live || previewPending) return;
+ previewPending = true;
+ Output.preview();
+ previewExpiry = setTimeout(() => {
+  if (!live || !previewPending) return;
+  stopLive();
+  el('guide').textContent = 'Camera preview unavailable. Return to the camera or open a recorded clip.';
+ }, 2200);
+}
+
+function receivePreview(uri, at) {
+ if (!live || !previewPending) return;
+ clearTimeout(previewExpiry);
+ previewPending = false;
+ if (!uri) {
+  el('guide').textContent = 'Waiting for a camera preview…';
+  previewRequest = setTimeout(requestPreview, 800);
+  return;
+ }
+ const image = new Image();
+ image.onload = () => {
+  if (!live) return;
+  const ratio = 240 / Math.max(image.width, image.height);
+  frame.width = liveImage.width = Math.max(1, Math.round(image.width * ratio));
+  frame.height = liveImage.height = Math.max(1, Math.round(image.height * ratio));
+  ctx.drawImage(image, 0, 0, frame.width, frame.height);
+  liveInk.drawImage(frame, 0, 0);
+  presented = ctx.getImageData(0, 0, frame.width, frame.height).data;
+  liveTime = at;
+  left.disabled = false;
+  right.disabled = !first || at <= firstTime;
+  el('timing').textContent = first ? (at - firstTime).toFixed(1)+' s since first view' : 'Live camera';
+  queueGuide();
+  previewRequest = setTimeout(requestPreview, 550);
+ };
+ image.onerror = () => { if (live) previewRequest = setTimeout(requestPreview, 750); };
+ image.src = uri;
+}
+
+function sceneBitmap(rgba) {
+ const image = document.createElement('canvas');
+ image.width = frame.width;
+ image.height = frame.height;
+ const ink = image.getContext('2d'), pixels = ink.createImageData(image.width,image.height);
+ pixels.data.set(rgba);
+ ink.putImageData(pixels,0,0);
+ return image;
+}
+
+function setMode(next) {
+ mode = next;
+ for (const tab of ['comparison','coverage','orbit']) el(tab).setAttribute('aria-pressed', String(next === tab));
+ if (!points.length) return;
+ c.hidden = el('zoomLabel').hidden = next !== 'orbit';
+ comparison.hidden = next === 'orbit';
+ el('splitLabel').hidden = next !== 'comparison' || window.innerWidth >= 620;
+ if (next === 'orbit') draw(); else drawComparison();
+}
+
+function selectDefault() { selected=null; el('inspector').textContent='Tap a matched area to locate it in both source views.'; }
+
+function drawComparison() {
+ if (!points.length) return;
+ const wide = window.innerWidth >= 620;
+ const width = frame.width, height = frame.height;
+ const columns = wide || (mode === 'coverage' && selected) ? 2 : 1;
+ comparison.width = width * columns;
+ comparison.height = height;
+ const ink = compareInk;
+ ink.fillStyle = '#080d18';
+ ink.fillRect(0,0,comparison.width,height);
+ regions = [];
+ const cloud = x => {
+  ink.fillStyle = '#080d18';
+  ink.fillRect(x,0,width,height);
+  for (const p of points) {
+   ink.fillStyle = 'rgb('+p.slice(3,6).join(',')+')';
+   const size = Math.max(2,report.sample_step - 1);
+   ink.fillRect(x + p[6] - size / 2,p[7] - size / 2,size,size);
+  }
+ };
+ const coverageMap = () => {
+  const cols = 12, rows = 8;
+  const counts = new Uint16Array(cols * rows);
+  for (const p of points) counts[Math.min(rows - 1,Math.floor(p[7] / height * rows)) * cols + Math.min(cols - 1,Math.floor(p[6] / width * cols))]++;
+  for (let i = 0; i < counts.length; i++) {
+   const x = i % cols * width / cols, y = Math.floor(i / cols) * height / rows;
+   ink.fillStyle = counts[i] ? 'rgba(22,200,166,.42)' : 'rgba(4,10,18,.78)';
+   ink.fillRect(x,y,width / cols,height / rows);
+  }
+ };
+ const caption = (text,x) => {
+  ink.font = 'bold '+Math.max(9,width * .045)+'px sans-serif';
+  ink.fillStyle = 'rgba(4,10,18,.8)';
+  ink.fillRect(x,0,ink.measureText(text).width+12,16);
+  ink.fillStyle = '#fff'; ink.fillText(text,x+6,12);
+ };
+ const pin = (x,y) => {
+  ink.strokeStyle = '#fff';
+  ink.beginPath();ink.arc(x,y,4,0,Math.PI*2);ink.stroke();
+ };
+ ink.drawImage(upperImage,0,0);
+ if (mode === 'coverage') {
+  coverageMap();caption('Coverage · green = matched',0);
+  regions.push({offset:0,start:0,end:width,second:false});
+  if (columns === 2) {
+   ink.drawImage(lowerImage,width,0);
+   caption('Second view',width);
+   regions.push({offset:width,start:width,end:width*2,second:true});
+  }
+ } else if (wide) {
+  cloud(width);caption('First view',0);caption('Reconstruction',width);
+  regions.push({offset:0,start:0,end:width,second:false},{offset:width,start:width,end:width*2,second:false});
+ } else {
+  const x = width * Number(el('split').value) / 100;
+  ink.save();ink.beginPath();ink.rect(x,0,width-x,height);ink.clip();cloud(0);ink.restore();
+  ink.fillStyle='#fff';if(x>0&&x<width)ink.fillRect(x-0.5,0,1,height);
+  caption('First view / Reconstruction',0);
+  regions.push({offset:0,start:0,end:width,second:false});
+ }
+ if (selected) {
+  pin(selected[6],selected[7]);
+  if (columns === 2) pin(width + (mode === 'coverage'? selected[8]:selected[6]),mode === 'coverage'? selected[9]:selected[7]);
+ }
+}
+
+function inspectMatch(event) {
+ const rect = comparison.getBoundingClientRect();
+ const scale = Math.min(rect.width / comparison.width, rect.height / comparison.height);
+ const x = (event.clientX-rect.left-(rect.width-comparison.width*scale)/2) / scale;
+ const y = (event.clientY-rect.top-(rect.height-comparison.height*scale)/2) / scale;
+ const slot = regions.find(r => x >= r.start && x < r.end);
+ if (!slot || y<0 || y>=comparison.height) return;
+ let closest = null, distance = Math.max(8, report.sample_step * 1.6);
+ for (const point of points) {
+  const d = Math.hypot(point[slot.second? 8:6] - (x-slot.offset),point[slot.second? 9:7] - y);
+  if (d < distance) { closest=point;distance=d; }
+ }
+ selected = closest;
+ const label = el('inspector');
+ if (!closest) { label.textContent='No reliable match in this area.';drawComparison();return; }
+ if (mode !== 'coverage') setMode('coverage');
+ label.textContent = 'Matched in both views · '+(report.units==='meters'
+  ? 'Approx. depth '+(-closest[2]).toFixed(2)+' m' : 'Relative depth '+(-closest[2]).toFixed(2)+' · calibrate travel for meters');
+ drawComparison();
+}
+
+function refreshBookmarks() {
+ const menu=el('savedViews');
+ menu.replaceChildren();
+ if (report) {
+  const range=report.first_s.toFixed(2)+' → '+report.second_s.toFixed(2)+' s';
+  views.forEach((_,i)=>menu.add(new Option('View '+(i+1)+(report.live?' · Live pair':' · '+range),String(i))));
+ }
+ menu.disabled = el('restoreView').disabled = !views.length;
+}
+
+function clearBookmarks() {
+ views.length=0;bookmarkKey=null;refreshBookmarks();
+}
+
+function loadBookmarks() {
+ if (report.live || !sourceKey) return;
+ bookmarkKey='around-corners:'+sourceKey+':'+JSON.stringify(report);
+ try {
+  const saved=JSON.parse(localStorage.getItem(bookmarkKey)||'[]');
+  if (Array.isArray(saved)) for (const view of saved.slice(0,20)) {
+   if (view && Number.isFinite(view.yaw) && Number.isFinite(view.pitch) &&
+       Number(view.zoom)>=.4 && Number(view.zoom)<=3 &&
+       ['Front','Side','Top'].includes(view.view) && ['Original','Depth'].includes(view.color)) views.push(view);
+  }
+ } catch (_) { /* A disabled store still supports in-session bookmarks. */ }
+ refreshBookmarks();
+}
+
+function addBookmark() {
+ if (!points.length || exportingView) return;
+ if (views.length>=20) { msg.textContent='This scene has 20 bookmarked views.';return; }
+ views.push({yaw,pitch,zoom:el('zoom').value,view:el('view').value,color:el('color').value});
+ let durable=false;
+ if (bookmarkKey) try { localStorage.setItem(bookmarkKey,JSON.stringify(views));durable=true; } catch (_) {}
+ refreshBookmarks();
+ el('savedViews').value=String(views.length-1);
+ msg.textContent='View '+views.length+(durable?' saved with this source pair.':' bookmarked for this session.');
+}
+
+function restoreBookmark() {
+ const view = views[Number(el('savedViews').value)];
+ if (!view || exportingView) return;
+ ({yaw,pitch}=view);
+ el('zoom').value=view.zoom;
+ el('view').value=view.view;
+ el('color').value=view.color;
+ setMode('orbit');
+}
+
+async function writeView(blob, kind) {
+ if (!blob?.size || blob.size > 24*1024*1024) return done('View export failed.');
+ if (!Output.beginView(kind)) return done('Temporary storage unavailable.');
+ const raw = new Uint8Array(await blob.arrayBuffer());
+ for (let i=0;i<raw.length;i+=12000) {
+  if (!Output.append(btoa(String.fromCharCode(...raw.subarray(i,i+12000))))) return done('Write failed.');
+ }
+ saveInProgress=true;
+ Output.finish();
+}
+
+async function saveStill() {
+ if (!points.length || saveInProgress || exportingView) return;
+ exportingView=true;
+ try {
+  const output=mode==='orbit'?c:comparison;
+  await writeView(await new Promise(resolve=>output.toBlob(resolve,'image/png')),'png');
+ } catch (_) { done('Still export failed.'); }
+ finally { exportingView=false; }
+}
+
+async function saveOrbit() {
+ if (!points.length || saveInProgress || exportingView) return;
+ if (typeof MediaRecorder === 'undefined' || !c.captureStream || !MediaRecorder.isTypeSupported('video/webm')) {
+  done('Orbit video encoding is unavailable on this device. Save a still instead.'); return;
+ }
+ exportingView=true;
+ const initial=yaw, previousMode=mode;
+ let stream, recorder;
+ try {
+  setMode('orbit');
+  stream=c.captureStream(24);
+  recorder=new MediaRecorder(stream,{mimeType:'video/webm'});
+  const chunks=[];
+  const recorded=new Promise(resolve=>{
+   recorder.ondataavailable = event => chunks.push(event.data);
+   recorder.onstop = () => resolve(new Blob(chunks,{type:'video/webm'}));
+   recorder.onerror = () => resolve(null);
+  });
+  recorder.start();
+  const start=performance.now();
+  await new Promise(resolve=>{
+   function tick(now) {
+    const portion=Math.min(1,(now-start)/2600);
+    yaw=initial+(portion-.5)*1.15;draw();
+    if(portion<1 && points.length)requestAnimationFrame(tick);else resolve();
+   }
+   requestAnimationFrame(tick);
+  });
+  if (recorder.state!=='inactive')recorder.stop();
+  await writeView(await recorded,'webm');
+ } catch (_) { done('Orbit clip export failed.'); }
+ finally {
+  if (recorder?.state==='recording') recorder.stop();
+  stream?.getTracks().forEach(track=>track.stop());
+  yaw=initial;setMode(previousMode);exportingView=false;
+ }
+}
+
+if (studio) {
+ el('closeStudio').onclick = () => { stopLive(); Output.close(); };
+ el('live').onclick = () => {
+  if (live) { stopLive(); return; }
+  if (saveInProgress || exportingView) return;
+  reset();
+  generation++;
+  first=presented=null;firstSize=null;
+  v.pause();v.hidden=true;liveImage.hidden=false;seek.disabled=true;
+  left.disabled=right.disabled=true;
+  el('guide').textContent='Opening live guide…';el('live').textContent='Stop live guide';
+  cameraPair=live=true;requestPreview();
+ };
+ for (const tab of ['comparison','coverage','orbit']) el(tab).onclick = () => { if (!exportingView) setMode(tab); };
+ el('split').oninput = drawComparison;
+ comparison.onpointerup = inspectMatch;
+ el('bookmark').onclick = addBookmark;el('restoreView').onclick = restoreBookmark;
+ el('still').onclick = saveStill;el('orbitClip').onclick = saveOrbit;
+ addEventListener('resize', () => setMode(mode));
+}
 </script>

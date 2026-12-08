@@ -390,12 +390,16 @@ object DevelopUgandaV242QualityMatchPro {
                     "Tool 01 • See Around Corners • Replay",
                     { "REPLAY" },
                     "Shows a recorded LiDAR reconstruction of a hidden subject. Live sensing requires compatible external LiDAR hardware.",
-                    "Scrub the recorded example or open the spatial studio to reconstruct from an overlapping video pair."
+                    "Watch the LiDAR example or open the studio to guide a capture, compare the source views and save a reconstructed view."
                 ) { box, _ ->
                     if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
                         box.addView(v253MiniAction("OPEN REPLAY") {
                             DevelopUgandaCornerReplay.show(activity)
                         }.apply { tag = "du_corner_replay_action" })
+                        box.addView(v253MiniAction("OPEN AROUND CORNERS STUDIO") {
+                            setDrawer(false)
+                            SpatialSceneDialog.aroundCorners().show(activity.supportFragmentManager, "du_corner_scene")
+                        }.apply { tag = "du_corner_studio_action" })
                     } else {
                         box.addView(v253LiveValue("Open Main Camera to use the replay."))
                     }
