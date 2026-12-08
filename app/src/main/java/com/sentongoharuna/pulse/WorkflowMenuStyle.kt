@@ -17,15 +17,15 @@ import java.util.WeakHashMap
 internal object WorkflowMenuStyle {
     private val theme get() = DevelopUgandaFivemods8Theme
 
-    fun heading(view: TextView) {
-        theme.applyTypeScale(view, 20f)
+    fun heading(view: TextView, compact: Boolean = false) {
+        theme.applyTypeScale(view, if (compact) 13f else 20f)
         view.typeface = Typeface.DEFAULT_BOLD
         view.setTextColor(theme.content)
         ViewCompat.setAccessibilityHeading(view, true)
     }
 
-    fun description(view: TextView) {
-        theme.applyTypeScale(view, 13f)
+    fun description(view: TextView, compact: Boolean = false) {
+        theme.applyTypeScale(view, if (compact) 11f else 13f)
         view.setTextColor(theme.contentDim)
     }
 

@@ -33,12 +33,12 @@ object DevelopUgandaDialogStyler {
             )
             action.typeface = Typeface.DEFAULT_BOLD
         }
-        dialog.findViewById<TextView>(android.R.id.message)?.let { body ->
-            WorkflowMenuStyle.description(body)
-        }
+        val message = dialog.findViewById<TextView>(android.R.id.message)
+        val compact = message?.isShown == true && dialog.listView == null
+        message?.let { WorkflowMenuStyle.description(it, compact) }
         val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
         dialog.findViewById<TextView>(titleId)?.let { title ->
-            WorkflowMenuStyle.heading(title)
+            WorkflowMenuStyle.heading(title, compact)
         }
         val cameraMenu = CameraPreviewStyle.cameraContext(dialog.context)
         WorkflowMenuStyle.choices(dialog.listView, accent)
@@ -70,12 +70,12 @@ object DevelopUgandaDialogStyler {
             )
             action.typeface = Typeface.DEFAULT_BOLD
         }
-        dialog.findViewById<TextView>(android.R.id.message)?.let { body ->
-            WorkflowMenuStyle.description(body)
-        }
+        val message = dialog.findViewById<TextView>(android.R.id.message)
+        val compact = message?.isShown == true && dialog.listView == null
+        message?.let { WorkflowMenuStyle.description(it, compact) }
         val titleId = dialog.context.resources.getIdentifier("alertTitle", "id", "android")
         (dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle) ?: dialog.findViewById<TextView>(titleId))?.let { title ->
-            WorkflowMenuStyle.heading(title)
+            WorkflowMenuStyle.heading(title, compact)
         }
         val cameraMenu = CameraPreviewStyle.cameraContext(dialog.context)
         WorkflowMenuStyle.choices(dialog.listView, accent)
