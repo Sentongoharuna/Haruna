@@ -4741,6 +4741,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     private fun f9CreateLiveTake(takeId: String): DevelopUgandaFivemods9DualOutputExporter.TakeMetadata {
         val location = f9LiveLocationSnapshot()
+        val health = CameraHealthReadout.read(this)
         return DevelopUgandaFivemods9DualOutputExporter.TakeMetadata(
             takeId = takeId,
             mode = "LIVE",
@@ -4759,8 +4760,23 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 location?.takeIf { it.hasAccuracy() }?.let {
                     put(DevelopUgandaBrandMetadataStore.Tag.GPS_ACCURACY, "GPS accuracy ±${it.accuracy.toInt()} m")
                 }
-                DevelopUgandaV269StoryDeskStore.storyTitle(this@DevelopUgandaLiveActivity)
-                    .takeIf(String::isNotBlank)?.let { put(DevelopUgandaBrandMetadataStore.Tag.STORY, it) }
+                storyId.takeIf { it.isNotBlank() && it != "--" }?.let {
+                    put(DevelopUgandaBrandMetadataStore.Tag.STORY, "Story $it")
+                }
+                put(DevelopUgandaBrandMetadataStore.Tag.THERMAL, "Thermal ${health.thermal}")
+                listOfNotNull(
+                    health.battery?.let { "Battery $it%" },
+                    health.freeGb?.let { String.format(Locale.US, "Free %.1f GB", it) }
+                ).joinToString(" · ").takeIf(String::isNotBlank)?.let {
+                    put(DevelopUgandaBrandMetadataStore.Tag.BATTERY_STORAGE, it)
+                }
+                put(DevelopUgandaBrandMetadataStore.Tag.NETWORK,
+                    if (liveNetworkReady()) "Network available" else "No internet-capable network")
+                val micAllowed = ContextCompat.checkSelfPermission(
+                    this@DevelopUgandaLiveActivity, Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                put(DevelopUgandaBrandMetadataStore.Tag.AUDIO,
+                    if (audioEnabled && micAllowed) "Microphone enabled" else "Microphone off")
             }
         )
     }

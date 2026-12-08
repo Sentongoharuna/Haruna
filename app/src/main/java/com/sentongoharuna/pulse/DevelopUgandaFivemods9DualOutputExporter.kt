@@ -661,8 +661,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
             Tag.CAMERA_MODE to camera,
             Tag.INTEGRITY to request.sourceHash?.let { "Clean SHA-256\n$it" }
         )
-        val privateTags = setOf(Tag.GPS_COORDS, Tag.GPS_ACCURACY, Tag.ALTITUDE)
-        return Tag.entries.filter { selection.show(it) && !(selection.publicPrivacyMode() && it in privateTags) }
+        return Tag.entries.filter(selection::show)
             .mapNotNull { values[it]?.takeIf(String::isNotBlank)?.take(180) } +
             listOfNotNull(selection.creditLine().takeIf(String::isNotBlank))
     }
