@@ -1,0 +1,20 @@
+name: Capture V291.53 Studio screenshot
+on:
+  push:
+    branches: ['codex/du29153-studio-screenshot']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - name: Render Tool 01 with its test clip
+        run: timeout 75s node ci/studio-screenshot.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V29153-Tool01-screenshot
+          path: screenshot-studio.png
+          if-no-files-found: error
+          retention-days: 14
