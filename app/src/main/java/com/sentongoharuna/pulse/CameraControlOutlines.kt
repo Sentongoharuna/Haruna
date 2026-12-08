@@ -58,15 +58,21 @@ internal object CameraControlInk {
         register(view)
         view.setTag(R.id.du_camera_plain_caption, true)
         view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f)
-        view.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-        view.paint.isFakeBoldText = false
-        view.letterSpacing = 0f
+        CameraPreviewStyle.regularLabel(view)
         view.includeFontPadding = false
         view.gravity = Gravity.CENTER
         view.maxLines = 2
         view.ellipsize = android.text.TextUtils.TruncateAt.END
         val padding = (4 * view.resources.displayMetrics.density).toInt()
         view.setPadding(padding, 0, padding, 0)
+        tintCaption(view, edge(view))
+    }
+
+    fun actionCaption(view: TextView) {
+        register(view)
+        targets[view] = ControlOutline.LIGHT
+        view.setTag(R.id.du_camera_plain_caption, true)
+        CameraPreviewStyle.regularLabel(view)
         tintCaption(view, edge(view))
     }
 

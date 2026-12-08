@@ -39,10 +39,15 @@ object DevelopUgandaStatusPolicy {
             return
         }
 
+        editLimit(activity, onConfirmed)
+    }
+
+    fun editLimit(activity: Activity, onConfirmed: () -> Unit) {
         val input =
             EditText(activity).apply {
                 inputType = InputType.TYPE_CLASS_NUMBER
                 hint = "Seconds shown by WhatsApp"
+                segmentDurationMs(activity)?.let { setText((it / 1_000L).toString()) }
                 setSelectAllOnFocus(true)
             }
 
@@ -58,7 +63,7 @@ object DevelopUgandaStatusPolicy {
             .setPositiveButton("SAVE LIMIT") { _, _ ->
                 val seconds = input.text.toString().trim().toIntOrNull()
                 if (seconds == null || seconds <= 0) {
-                    DevelopUgandaStatusPolicy.requireConfirmedLimit(activity, onConfirmed)
+                    editLimit(activity, onConfirmed)
                 } else {
                     activity.duSharedPreferences(PREFS, Context.MODE_PRIVATE)
                         .edit()

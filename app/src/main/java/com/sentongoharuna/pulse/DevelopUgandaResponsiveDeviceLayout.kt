@@ -348,9 +348,9 @@ object DevelopUgandaResponsiveDeviceLayout {
 
     fun diagnosticSummary(activity: Activity): String {
         val current = state(activity)
-        val hinge = current.foldBounds?.let { "${it.width()}×${it.height()}PX" } ?: "NONE"
-        return "WINDOW ${current.widthDp}×${current.heightDp}DP • " +
-            "${current.widthClass.name}/${current.heightClass.name} • " +
+        val hinge = current.foldBounds?.let { "${it.width()}×${it.height()} px" } ?: "No hinge"
+        return "${current.widthDp} × ${current.heightDp} dp • " +
+            "Width: ${current.widthClass.name.lowercase()} · height: ${current.heightClass.name.lowercase()}\n" +
             "${current.posture.name} • HINGE $hinge • HUD ${controlPaneSummary(activity)}"
     }
 

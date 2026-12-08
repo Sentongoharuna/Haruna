@@ -35,7 +35,9 @@ internal object WorkflowMenuStyle {
         val caption = if (value.isEmpty()) title else "$title\n$value"
         view.text = SpannableString(caption).apply {
             val flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-            setSpan(StyleSpan(Typeface.BOLD), 0, title.length, flags)
+            if (!CameraPreviewStyle.cameraContext(view.context)) {
+                setSpan(StyleSpan(Typeface.BOLD), 0, title.length, flags)
+            } else CameraPreviewStyle.regularLabel(view)
             if (numberAccent != null && title.length >= 2) {
                 setSpan(TypefaceSpan("monospace"), 0, 2, flags)
                 setSpan(ForegroundColorSpan(numberAccent), 0, 2, flags)

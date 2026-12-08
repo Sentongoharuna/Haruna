@@ -36,6 +36,34 @@ class DevelopUgandaCameraHealthActivity :
     AppCompatActivity() {
 
     private lateinit var host: LinearLayout
+    private lateinit var live: TextView
+    private val updates = android.os.Handler(android.os.Looper.getMainLooper())
+    private val monitor = object : Runnable {
+        override fun run() {
+            val current = CameraHealthReadout.read(this@DevelopUgandaCameraHealthActivity)
+            val next = current.display()
+            if (live.text != next) {
+                live.text = next
+                live.setTextColor(if (current.thermal in listOf("Severe", "Critical", "Emergency")) amber else white)
+                if (DevelopUgandaMotionPreferences.animationAllowed(this@DevelopUgandaCameraHealthActivity)) {
+                    live.animate().cancel()
+                    live.alpha = 0.65f
+                    live.animate().alpha(1f).setDuration(145L).start()
+                }
+            }
+            updates.postDelayed(this, 1_500L)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        updates.post(monitor)
+    }
+
+    override fun onStop() {
+        updates.removeCallbacks(monitor)
+        super.onStop()
+    }
 
     private val ink =
         DevelopUgandaFivemods8Theme.surface
@@ -114,6 +142,12 @@ class DevelopUgandaCameraHealthActivity :
             }
         )
 
+        live = label("", 13f, white, false).apply {
+            tag = "camera_health_live_readout"
+            setPadding(dp(10),dp(8),dp(10),dp(8))
+            background = rounded(DevelopUgandaFivemods8Theme.surfaceRaised, cyan)
+        }
+        root.addView(live, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         val refresh =
             Button(
                 this

@@ -6098,8 +6098,22 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         )
         f9ConstrainInterviewControls()
 
+        root.viewTreeObserver.addOnGlobalLayoutListener { CameraPreviewStyle.labelTree(root) }
         setContentView(root)
         attachCameraPreviewRecovery()
+        intent.getStringExtra(LocalDirectorMonitor.EXTRA_TOOL)?.let { tool ->
+            intent.removeExtra(LocalDirectorMonitor.EXTRA_TOOL)
+            root.post {
+                if (isFinishing || isDestroyed) return@post
+                when (tool) {
+                    "waveform" -> if (!v255WaveformEnabled()) v255ToggleWaveform()
+                    "parade" -> if (!v261RgbParadeEnabled()) v261ToggleRgbParade()
+                    "guides" -> if (!v261FrameGuidesEnabled()) v261ToggleFrameGuides()
+                    "audio" -> if (!v255AudioHeadroomEnabled()) v255ToggleAudioHeadroom()
+                    "pairing" -> showDirectorPairing()
+                }
+            }
+        }
 
         DevelopUgandaV28012SafeActions.run(this, "CAMERA LUT CONTROL") {
             DevelopUgandaLiveGradePanel.attach(
@@ -6794,8 +6808,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "DIRECTOR & METADATA",
             "SCREEN AIDS • MODE-SCOPED",
         )
-        if (isInterviewCamera()) choices += "INTERVIEW CONTROLS"
-        if (isTikTokCam()) choices += "TIKTOK PICTURE · detail, exposure and saved fps"
+        val role: Pair<String, () -> Unit> = when (currentCameraPage()) {
+            DevelopUgandaCameraPage.MAIN -> "Main · Director scopes and LAN host" to {
+                showReportControlMenu("MAIN DIRECTOR TOOLS", listOf(
+                    "Waveform" to { v255ToggleWaveform() },
+                    "RGB parade" to { v261ToggleRgbParade() },
+                    "Frame guides" to { v261ToggleFrameGuides() },
+                    "LAN host and pairing" to ::showDirectorPairing
+                ))
+            }
+            DevelopUgandaCameraPage.TIKTOK -> "TikTok · Picture and frame rate" to ::showTikTokPicture
+            DevelopUgandaCameraPage.STATUS -> "Status · Segment length and delivery" to {
+                showReportControlMenu("STATUS DELIVERY", listOf(
+                    "WhatsApp segment length" to { DevelopUgandaStatusPolicy.editLimit(this) {} },
+                    "Saved video tags" to ::openV228BrandMetadataStudio
+                ))
+            }
+            DevelopUgandaCameraPage.INTERVIEW -> "Interview · Framing, sound and notes" to ::f9ShowInterviewSettingsSheet
+            DevelopUgandaCameraPage.LIVE -> "Live · Display and signals" to ::showParts9And10OverlaySettings
+        }
+        choices += role.first
 
         val dialog = AlertDialog.Builder(this)
             .setTitle("${currentCameraPage().name} CAMERA SETTINGS")
@@ -6852,7 +6884,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         ),
                     )
                     5 -> showParts9And10OverlaySettings()
-                    6 -> if (isTikTokCam()) showTikTokPicture() else f9ShowInterviewSettingsSheet()
+                    6 -> role.second()
                 }
             }
             .setNeutralButton("Option timing") { _, _ -> CameraOptionTimeout.settings(this) }
@@ -12534,7 +12566,23 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             shutterNs = f9ActualShutterNs,
             iso = f9ActualIso,
             interviewDisclaimer = isInterviewCamera(),
-            statusSegment = isStatusCamera()
+            statusSegment = isStatusCamera(),
+            brandSelection = DevelopUgandaBrandMetadataStore.snapshot(this),
+            brandCapture = mapOf(
+                DevelopUgandaBrandMetadataStore.Tag.GPS_ACCURACY to gnssOverlay().takeIf { accuracy != null },
+                DevelopUgandaBrandMetadataStore.Tag.STORY to DevelopUgandaV269StoryDeskStore.storyTitle(this),
+                DevelopUgandaBrandMetadataStore.Tag.NETWORK to "Network ${networkType()}",
+                DevelopUgandaBrandMetadataStore.Tag.SHOT_GUARD to listOf(motionGuardLabel(), audioGuardLabel()).joinToString(" · "),
+                DevelopUgandaBrandMetadataStore.Tag.COMPASS to heading?.let { "Heading ${it.roundToInt()}°" },
+                DevelopUgandaBrandMetadataStore.Tag.SPEED_MOTION to speedKmh?.let { "Speed ${it.roundToInt()} km/h" },
+                DevelopUgandaBrandMetadataStore.Tag.HORIZON to phoneRollDeg?.let { "Roll ${it.roundToInt()}°" },
+                DevelopUgandaBrandMetadataStore.Tag.AUDIO to audioStateLabel,
+                DevelopUgandaBrandMetadataStore.Tag.THERMAL to thermalStateLabel(),
+                DevelopUgandaBrandMetadataStore.Tag.BATTERY_STORAGE to listOfNotNull(
+                    batteryPct()?.let { "Battery $it%" },
+                    freeStorageGb()?.let { "Free ${it} GB" }
+                ).joinToString(" · ")
+            ).mapNotNull { (tag, value) -> value?.takeIf(String::isNotBlank)?.let { tag to it } }.toMap()
         )
 
     private fun f9FinishTakeMetadata(
@@ -18375,6 +18423,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return pin
     }
 
+    internal fun showDirectorPairing() {
+        val ip = DevelopUgandaV262Network.localIpv4()
+        val pairing = AlertDialog.Builder(this)
+            .setTitle("Main Camera · LAN host")
+            .setMessage("Host: ${if (v262RemoteHostEnabled()) "On" else "Off"}\nAddress: $ip\nPIN: ${v262RemotePin()}\nKeep Main Camera open. Connect a separate phone on the same Wi-Fi or hotspot.")
+            .setNegativeButton("Close", null)
+            .setPositiveButton(if (v262RemoteHostEnabled()) "Stop host" else "Start host") { _, _ ->
+                v262ToggleRemoteHost()
+                showDirectorPairing()
+            }.create()
+        DevelopUgandaDialogStyler.show(pairing, DevelopUgandaCameraPage.MAIN)
+    }
+
     internal fun v262OpenRemoteDirector(): String {
         return try {
             startActivity(Intent(this, DevelopUgandaV262RemoteDirectorActivity::class.java))
@@ -18394,7 +18455,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     internal fun v262RemoteStatusSnapshot(): String = buildString {
-        append("V263 REMOTE CAMERA")
+        append("CAMERA ").append(currentCameraPage().name)
         append("\nRECORDING • ").append(if (recording != null) "ON" else "STBY")
         append(" • TC ").append(tc())
         append("\n").append(v260ProjectStatus())

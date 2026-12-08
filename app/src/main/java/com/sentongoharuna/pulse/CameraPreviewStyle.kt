@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.view.ViewGroup
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
@@ -22,7 +24,28 @@ internal object CameraPreviewStyle {
         return false
     }
 
+    fun regularLabel(view: TextView) {
+        if (view.typeface != Typeface.DEFAULT || view.paint.isFakeBoldText) {
+            view.typeface = Typeface.DEFAULT
+            view.paint.isFakeBoldText = false
+        }
+        if (view.letterSpacing != 0f) view.letterSpacing = 0f
+    }
+
+    fun labelTree(view: View) {
+        if (view is Button || view is TextView && view.isClickable && view !is EditText) {
+            regularLabel(view as TextView)
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) labelTree(view.getChildAt(index))
+        }
+    }
+
     fun readable(view: TextView) {
+        if (view is Button || view.isClickable) {
+            if (view.getTag(R.id.du_camera_plain_caption) != true) CameraControlInk.actionCaption(view)
+            return
+        }
         if (view.getTag(R.id.du_camera_plain_caption) != true) contrastShadow(view)
         CameraControlInk.text(view)
     }

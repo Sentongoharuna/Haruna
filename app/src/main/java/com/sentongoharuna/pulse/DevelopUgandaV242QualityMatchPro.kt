@@ -390,7 +390,7 @@ object DevelopUgandaV242QualityMatchPro {
                     "Tool 01 • See Around Corners • Replay",
                     { "REPLAY" },
                     "Shows a recorded LiDAR reconstruction of a hidden subject. Live sensing requires compatible external LiDAR hardware.",
-                    "Tap Open Replay, then use the playback controls to play, pause or restart the demonstration."
+                    "Scrub the recorded example or open the spatial studio to reconstruct from an overlapping video pair."
                 ) { box, _ ->
                     if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
                         box.addView(v253MiniAction("OPEN REPLAY") {

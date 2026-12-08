@@ -231,6 +231,47 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = space(5) })
     }
 
+    protected fun liveWindow(page: LinearLayout) {
+        val context = this
+        var observation: DevelopUgandaResponsiveDeviceLayout.Observation? = null
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(space(12), space(10), space(12), space(10))
+            background = rounded(card, line, 14, 1)
+        }
+        body.addView(label("Live window", 13f, cyan, true))
+        val size = label("", 13f, white, false).apply { tag = "live_window_size" }
+        val configuration = label("", 11f, muted, false)
+        body.addView(size)
+        body.addView(configuration)
+        fun update(state: DevelopUgandaResponsiveDeviceLayout.WindowState) {
+            val next = "${state.widthDp} × ${state.heightDp} dp"
+            if (size.text != next && size.text.isNotEmpty() && DevelopUgandaMotionPreferences.animationAllowed(context)) {
+                size.animate().cancel()
+                size.alpha = .5f
+                size.animate().alpha(1f).setDuration(160L).start()
+            }
+            size.text = next
+            val hinge = if (state.hasPhysicalFold) state.posture.name.lowercase() else "no hinge"
+            configuration.text = "${state.widthClass.name.lowercase()} width · ${state.heightClass.name.lowercase()} height\n" +
+                "${state.resolved.name.replace('_', ' ').lowercase()} · $hinge · HUD ${DevelopUgandaResponsiveDeviceLayout.controlPaneSummary(context)}"
+        }
+        update(DevelopUgandaResponsiveDeviceLayout.state(this))
+        body.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                observation = DevelopUgandaResponsiveDeviceLayout.observe(context, ::update)
+            }
+            override fun onViewDetachedFromWindow(v: android.view.View) {
+                observation?.close()
+                observation = null
+            }
+        })
+        page.addView(body, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = space(5) })
+        action(page, "Window layout", "Choose how controls fit this window.", cyan) {
+            DevelopUgandaResponsiveDeviceLayout.showChooser(context, onChanged = { update(DevelopUgandaResponsiveDeviceLayout.state(context)) })
+        }
+    }
+
     protected fun action(page: LinearLayout, title: String, detail: String, accent: Int = cyan, onClick: () -> Unit) {
         val row = LinearLayout(this).apply {
             WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
@@ -426,12 +467,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
         ) {
             DevelopUgandaResponsiveDeviceLayout.showControlPaneChooser(this, onChanged = ::recreate)
         }
-        info(
-            page,
-            "LIVE WINDOW",
-            DevelopUgandaResponsiveDeviceLayout.diagnosticSummary(this),
-            muted,
-        )
+        liveWindow(page)
 
         action(page, "OPEN MAIN CAMERA Q CONTROL", "Focus, exposure, monitor assist, stabilization and M1/M2/M3 recall.", cyan) {
             startActivity(Intent(this, DevelopUgandaAllProCameraActivity::class.java).putExtra("v275_open_pro_settings", true))
@@ -689,12 +725,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
         ) {
             DevelopUgandaResponsiveDeviceLayout.showControlPaneChooser(this, onChanged = ::recreate)
         }
-        info(
-            page,
-            "LIVE WINDOW",
-            DevelopUgandaResponsiveDeviceLayout.diagnosticSummary(this),
-            muted,
-        )
+        liveWindow(page)
 
         section(page, "FIRST PAGE CONTROL SURFACE")
         choices(page, "Motion Level", "OFF is instant. STANDARD rolls values, eases bars and crossfades status. FULL adds warning/record emphasis and press flourishes.", listOf("OFF", "STANDARD", "FULL"), {

@@ -243,9 +243,8 @@ class DevelopUgandaV269SmartStoryDeskActivity : AppCompatActivity() {
         val scroll=ScrollView(this).apply{setBackgroundColor(ink);isFillViewport=true}
         host=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),dp(14),dp(12),dp(28));setBackgroundColor(ink)}
         scroll.addView(host)
-        DevelopUgandaAdaptivePageLayout.attach(this, scroll, host, fullSpanCount = 3)
-        setContentView(scroll)
-        refresh()
+        // Keep the ordered workflow full-width when refresh redraws its sections.
+        setContentView(DevelopUgandaAdaptivePageLayout.wrap(this, scroll, maxWideDp = 760))
     }
 
     private fun refresh() {

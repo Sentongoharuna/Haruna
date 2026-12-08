@@ -241,6 +241,14 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
     private val io = Executors.newFixedThreadPool(2)
     @Volatile private var alive = false
     @Volatile private var lastLatencyMs = 0L
+    private var lastFrameAt = 0L
+    private var statusBusy = false
+    private var frameBusy = false
+    private var linked = false
+    private var pairingActive = true
+    private lateinit var frameStatus: TextView
+    private lateinit var tally: TextView
+    private lateinit var commandStatus: TextView
 
     private val prefs by lazy {
         duSharedPreferences("develop_uganda_v262_remote", Context.MODE_PRIVATE)
@@ -285,7 +293,10 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
             setPadding(dp(14), dp(12), dp(14), dp(18))
         }
 
-        root.addView(label("V262 • REMOTE DIRECTOR", 22f, white, true))
+        root.addView(label("Remote Director", 22f, white, true))
+        root.addView(action("Set up Main Camera host", cyan) {
+            startActivity(LocalDirectorMonitor.mainCamera(this, "pairing"))
+        }, LinearLayout.LayoutParams(-1, dp(48)))
         root.addView(label("LOCAL Wi-Fi / HOTSPOT • MASTER RECORDING STAYS ON CAMERA PHONE", 9.4f, gold, true).apply {
             setPadding(0, dp(3), 0, dp(10))
         })
@@ -304,14 +315,21 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
             val row = LinearLayout(this@DevelopUgandaV262RemoteDirectorActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(action("CONNECT / REFRESH", cyan) {
+                    pairingActive = true
                     savePairing()
                     requestStatus()
+                    requestFrame()
                 }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(6) })
                 addView(action("CLOCK / TC CHECK", gold) {
                     sendCommand("SYNC") { result -> toastLine(result) }
                 }, LinearLayout.LayoutParams(0, dp(46), 1f))
             }
             addView(row)
+            addView(action("Disconnect", line) {
+                pairingActive = false
+                updateConnection(false)
+                connection.text = "Disconnected"
+            }, LinearLayout.LayoutParams(-1, dp(44)))
             connection = label("DISCONNECTED", 9.5f, muted, true).apply { setPadding(0, dp(8), 0, 0) }
             addView(connection)
         }
@@ -325,13 +343,16 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
                 contentDescription = "Remote camera preview. Tap to meter focus and exposure."
                 setOnTouchListener { v, event ->
                     if (event.action == MotionEvent.ACTION_UP && v.width > 0 && v.height > 0) {
-                        val nx = (event.x / v.width.toFloat()).coerceIn(0f, 1f)
-                        val ny = (event.y / v.height.toFloat()).coerceIn(0f, 1f)
-                        sendCommand(String.format(Locale.US, "FOCUS %.4f %.4f", nx, ny)) { result -> toastLine(result) }
+                        val point = directorPreviewPoint(preview, event.x, event.y) ?: return@setOnTouchListener true
+                        sendCommand(String.format(Locale.US, "FOCUS %.4f %.4f", point.first, point.second)) { result -> toastLine(result) }
                     }
                     true
                 }
             }
+            tally = label("No remote tally", 12f, muted, true)
+            frameStatus = label("Waiting for preview", 11f, muted, false)
+            addView(tally)
+            addView(frameStatus)
             addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300)))
             addView(label("TAP PREVIEW • REMOTE AF + AE + AWB", 8.5f, muted, true).apply {
                 gravity = Gravity.CENTER
@@ -350,6 +371,8 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
                 addView(stopButton, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
             addView(recordRow)
+            commandStatus = label("Connect a camera to enable remote recording.", 11f, muted, false)
+            addView(commandStatus)
 
             addView(label("REMOTE ZOOM POSITION", 8.5f, muted, true).apply { setPadding(0, dp(9), 0, dp(4)) })
             val zoomRow = LinearLayout(this@DevelopUgandaV262RemoteDirectorActivity).apply {
@@ -395,7 +418,8 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
 
         val scroll = ScrollView(this).apply { isFillViewport = false }
         scroll.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return scroll
+        updateConnection(false)
+        return DevelopUgandaAdaptivePageLayout.wrap(this, scroll, maxWideDp = 780)
     }
 
     private fun scheduleStatus(delay: Long) {
@@ -414,23 +438,40 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
         }, delay)
     }
 
+    private fun updateConnection(connected: Boolean, recording: Boolean = false) {
+        linked = connected
+        startButton.isEnabled = connected && !recording
+        stopButton.isEnabled = connected && recording
+        tally.text = if (!connected) "No remote tally" else if (recording) "Recording" else "Standby"
+        tally.setTextColor(if (connected && recording) red else white)
+        if (!connected) {
+            lastFrameAt = 0L
+            preview.setImageDrawable(null)
+            frameStatus.text = "Waiting for preview"
+        }
+    }
+
     private fun requestStatus() {
+        if (!pairingActive || statusBusy) return
         val host = currentHost() ?: return
         val pin = currentPin() ?: return
-        val started = System.currentTimeMillis()
+        val started = android.os.SystemClock.elapsedRealtime()
+        statusBusy = true
         io.execute {
             val result = requestText(host, pin, "STATUS", null)
-            lastLatencyMs = (System.currentTimeMillis() - started).coerceAtLeast(0L)
+            lastLatencyMs = android.os.SystemClock.elapsedRealtime() - started
             runOnUiThread {
-                if (!alive) return@runOnUiThread
-                if (result != null) {
+                statusBusy = false
+                if (!alive || !pairingActive || currentHost() != host || currentPin() != pin) return@runOnUiThread
+                if (result?.contains("RECORDING • ") == true) {
                     status.text = result
                     connection.text = "${qualityLabel(lastLatencyMs)} • ${lastLatencyMs}ms • $host:${DevelopUgandaV262Network.PORT}"
                     connection.setTextColor(if (lastLatencyMs < 550L) green else gold)
                     val recOn = result.contains("RECORDING • ON")
-                    startButton.alpha = if (recOn) 0.55f else 1f
-                    stopButton.alpha = if (recOn) 1f else 0.7f
+                    updateConnection(true, recOn)
                 } else {
+                    updateConnection(false)
+                    status.text = result ?: "Waiting for camera response"
                     connection.text = "RECONNECTING • $host:${DevelopUgandaV262Network.PORT}"
                     connection.setTextColor(red)
                 }
@@ -439,14 +480,22 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
     }
 
     private fun requestFrame() {
+        if (!pairingActive || !linked || frameBusy) return
+        val age = android.os.SystemClock.elapsedRealtime() - lastFrameAt
+        if (lastFrameAt != 0L && age > 1_500L) frameStatus.text = "Last frame ${age / 1_000}s ago"
         val host = currentHost() ?: return
         val pin = currentPin() ?: return
+        frameBusy = true
         io.execute {
             val bytes = requestJpeg(host, pin)
-            if (bytes != null && bytes.isNotEmpty()) {
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                runOnUiThread {
-                    if (alive && bitmap != null) preview.setImageBitmap(bitmap)
+            val bitmap = bytes?.takeIf { it.isNotEmpty() }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            runOnUiThread {
+                frameBusy = false
+                if (!alive || !linked || !pairingActive || currentHost() != host || currentPin() != pin) return@runOnUiThread
+                if (bitmap != null) {
+                    preview.setImageBitmap(bitmap)
+                    lastFrameAt = android.os.SystemClock.elapsedRealtime()
+                    frameStatus.text = "Live preview · ${bitmap.width} × ${bitmap.height}"
                 }
             }
         }
@@ -455,10 +504,16 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
     private fun sendCommand(command: String, done: (String) -> Unit = {}) {
         val host = currentHost() ?: run { toastLine("ENTER CAMERA IP"); return }
         val pin = currentPin() ?: run { toastLine("ENTER PIN"); return }
-        savePairing()
+        if (!linked || !pairingActive) { commandStatus.text = "Connect a camera first."; return }
+        commandStatus.text = "${command.substringBefore(' ')} · awaiting camera"
         io.execute {
-            val result = requestText(host, pin, "COMMAND", command) ?: "NO RESPONSE"
-            runOnUiThread { if (alive) done(result) }
+            val result = requestText(host, pin, "COMMAND", command) ?: "No response"
+            runOnUiThread {
+                if (alive && pairingActive && currentHost() == host && currentPin() == pin) {
+                    commandStatus.text = "${command.substringBefore(' ')} · $result"
+                    done(result)
+                }
+            }
         }
     }
 

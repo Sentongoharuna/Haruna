@@ -1618,6 +1618,9 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             )
         )
 
+        window.decorView.viewTreeObserver.addOnGlobalLayoutListener {
+            CameraPreviewStyle.labelTree(window.decorView)
+        }
         setContentView(
             root
         )
@@ -2057,6 +2060,10 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     private fun showLiveCraftSettings() {
         val actions = listOf<Pair<String, () -> Unit>>(
+            "SAVED VIDEO TAGS" to {
+                startActivity(android.content.Intent(this, DevelopUgandaBrandMetadataActivity::class.java))
+            },
+            "TOUCH FEEDBACK" to { WorkflowTouchSettings.show(this) },
             "HIDE OPTIONS · ${CameraOptionTimeout.caption(this)}" to { CameraOptionTimeout.settings(this) },
             "LIVE PROFILE" to { showLiveProfileDropdown(recordButton) },
             "QUALITY" to { showLiveQualityDropdown(recordButton) },
@@ -4746,7 +4753,15 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             weather = null,
             shutterNs = f9LiveActualShutterNs,
             iso = f9LiveActualIso,
-            interviewDisclaimer = false
+            interviewDisclaimer = false,
+            brandSelection = DevelopUgandaBrandMetadataStore.snapshot(this),
+            brandCapture = buildMap {
+                location?.takeIf { it.hasAccuracy() }?.let {
+                    put(DevelopUgandaBrandMetadataStore.Tag.GPS_ACCURACY, "GPS accuracy ±${it.accuracy.toInt()} m")
+                }
+                DevelopUgandaV269StoryDeskStore.storyTitle(this@DevelopUgandaLiveActivity)
+                    .takeIf(String::isNotBlank)?.let { put(DevelopUgandaBrandMetadataStore.Tag.STORY, it) }
+            }
         )
     }
 

@@ -500,7 +500,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 "Set project-facing identity and metadata before shooting so new clips are organized consistently",
                 gold,
                 DevelopUgandaBrandMetadataActivity::class.java
-            ) { "METADATA • TIMECODE ${timecodeMode()}" }
+            ) {
+                val selection = DevelopUgandaBrandMetadataStore.snapshot(this)
+                "${selection.enabled.size} tags selected · ${selection.outputProfile} · next BRAND export"
+            }
         )
 
         section(page, "2 • SHOOT • FRAME / LIGHT / FOCUS / RECORD")
@@ -520,10 +523,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         page.addView(
             routeCard(
                 "LOCAL DIRECTOR MONITOR",
-                "Open the professional camera with the existing V255 waveform, V261 RGB Parade, highlight/shadow assist, frame guides, shutter angle and anamorphic desqueeze. Part 10 deliberately adds no vectorscope. Monitor overlays stay screen-only.",
+                "Open a dedicated monitoring hub for waveform, RGB parade, framing guides and audio headroom.",
                 cyan,
-                DevelopUgandaModeProfiles.selected(this).destination
-            ) { "V261 MONITOR • WAVEFORM / RGB / GUIDES • NO VECTOR • CLEAN MASTER SAFE" }
+                LocalDirectorMonitor::class.java
+            ) { "Main Camera · ${cameraHealthStatus()}" }
         )
         page.addView(
             routeCard(
@@ -531,7 +534,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 "Use a second Android phone on the same Wi-Fi/hotspot for low-bandwidth preview, remote START REC / SAFE STOP, zoom and AF/AE/AWB controls. The camera phone keeps the full-quality master.",
                 gold,
                 DevelopUgandaV262RemoteDirectorActivity::class.java
-            ) { "REMOTE • LAN / HOTSPOT • MASTER STAYS ON CAMERA" }
+            ) { directorSetupStatus(false) }
         )
         page.addView(
             routeCard(
@@ -547,7 +550,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 "Preview→Program decisions, camera matching, shared clock mapping and exportable cut metadata for the preserved multi-camera workflow.",
                 violet,
                 DevelopUgandaV264LiveCutDirectorActivity::class.java
-            ) { "PVW→PGM • LIVE CUT • CUT LIST • LAN WORKFLOW" }
+            ) { directorSetupStatus(true) }
         )
 
         section(page, "4 • REVIEW / COLOR • RATE / PROXY / PROTECT / GRADE")
@@ -3002,11 +3005,20 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
     }
 
+    private fun directorSetupStatus(group: Boolean): String {
+        val host = duSharedPreferences("develop_uganda_v262_remote", MODE_PRIVATE)
+        if (!group) return if (host.getString("last_host", "").isNullOrBlank()) "Enter the camera address and PIN"
+            else "Saved address · open for live connection and tally"
+        val slots = duSharedPreferences("develop_uganda_v263_multicam", MODE_PRIVATE)
+        val configured = (0..3).count {
+            !slots.getString("slot_${it}_host", "").isNullOrBlank() &&
+                slots.getString("slot_${it}_pin", "").orEmpty().length == 4
+        }
+        return "$configured of 4 inputs configured · open for preview and program"
+    }
+
     private fun cameraHealthStatus(): String {
-        val bat = batteryPercent().let { if (it >= 0) "$it%" else "UNKNOWN" }
-        val thermal = thermalStatusLabel().removePrefix("THERMAL • ")
-        val free = freeStorageGb().let { if (it >= 0L) "${it}GB" else "UNKNOWN" }
-        return "BAT $bat • FREE $free • THERM $thermal"
+        return CameraHealthReadout.read(this).display()
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean): TextView =

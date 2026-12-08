@@ -76,6 +76,7 @@ internal object WorkflowTouchSettings {
         }
         preview.gravity = Gravity.CENTER
         preview.setOnClickListener {
+            WorkflowTouch.action(preview)
             // TalkBack can activate the preview without sending a physical press.
             if (!preview.isPressed && !WorkflowTouch.recentPress(preview)) {
                 preview.isPressed = true

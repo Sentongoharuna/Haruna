@@ -95,6 +95,8 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
     private val cutEvents = mutableListOf<CutEvent>()
     private lateinit var programStatus: TextView
     private lateinit var cutListStatus: TextView
+    private lateinit var previewBus: ImageView
+    private lateinit var programBus: ImageView
     private var handoffSuggestion = ""
     private val exportRequestCode = 2641
 
@@ -169,7 +171,10 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
             setBackgroundColor(navy)
             setPadding(dp(14), dp(12), dp(14), dp(22))
         }
-        root.addView(label("V264 • LIVE CUT + AUTO-SYNC", 22f, white, true))
+        root.addView(label("Live Cut Director", 22f, white, true))
+        val tabs = LinearLayout(this)
+        root.addView(tabs)
+        val sections = LinkedHashMap<String, List<View>>()
         root.addView(label("2–4 LOCAL CAMERAS • LOCAL MASTERS STAY ON EACH CAMERA PHONE", 9.2f, gold, true).apply {
             setPadding(0, dp(3), 0, dp(10))
         })
@@ -197,6 +202,26 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
                 setPadding(0, dp(4), 0, dp(7))
             }
             addView(programStatus)
+            val buses = LinearLayout(this@DevelopUgandaV264LiveCutDirectorActivity)
+            fun bus(title: String, color: Int): ImageView {
+                val pane = LinearLayout(this@DevelopUgandaV264LiveCutDirectorActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = rounded(panel, color, 8, 1)
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
+                    addView(label(title, 10f, color, true))
+                }
+                val image = ImageView(this@DevelopUgandaV264LiveCutDirectorActivity).apply {
+                    contentDescription = title
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setBackgroundColor(navy)
+                }
+                pane.addView(image, LinearLayout.LayoutParams(-1, dp(130)))
+                buses.addView(pane, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
+                return image
+            }
+            previewBus = bus("Preview", gold)
+            programBus = bus("Program", red)
+            addView(buses)
             val row = LinearLayout(this@DevelopUgandaV264LiveCutDirectorActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(action("TAKE / CUT", red) { takePreviewToProgram("CUT") }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
@@ -223,6 +248,10 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
             grid.addView(row)
         }
         root.addView(grid)
+        val pairing = action("Set up Main Camera host", cyan) {
+            startActivity(LocalDirectorMonitor.mainCamera(this, "pairing"))
+        }.apply { tag = "director_main_host" }
+        root.addView(pairing, LinearLayout.LayoutParams(-1, dp(48)))
         updateSlotVisibility()
         updateSelectedSlot(false)
         updateProgramStatus()
@@ -330,10 +359,29 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
             })
         }
         root.addView(note)
-
+        sections["Switch"] = listOf(liveCut, gridTitle, grid)
+        sections["Inputs"] = listOf(pairing, selectedControls, match)
+        sections["Sync"] = listOf(overview, sync)
+        sections["Cuts"] = listOf(cutList, note)
         val scroll = ScrollView(this).apply { isFillViewport = false }
         scroll.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return scroll
+        fun showTab(tab: String) {
+            sections.forEach { (name, views) -> views.forEach {
+                it.visibility = if (name == tab || it === grid && tab == "Inputs") View.VISIBLE else View.GONE
+            } }
+            for (index in 0 until tabs.childCount) (tabs.getChildAt(index) as Button).apply {
+                isSelected = sections.keys.elementAt(index) == tab
+                setTextColor(if (isSelected) gold else white)
+            }
+            if (tab == "Inputs") grid.visibility = View.VISIBLE
+            scroll.smoothScrollTo(0, 0)
+        }
+        sections.keys.forEach { tab ->
+            tabs.addView(action(tab, cyan) { showTab(tab) }.apply { tag = "director_tab_${tab.lowercase()}" },
+                LinearLayout.LayoutParams(0, dp(48), 1f))
+        }
+        showTab("Switch")
+        return DevelopUgandaAdaptivePageLayout.wrap(this, scroll, maxWideDp = 980)
     }
 
     private fun createSlot(index: Int): SlotUi {
@@ -375,9 +423,8 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
         preview.setOnTouchListener { v, event ->
             if (event.action == MotionEvent.ACTION_UP && v.width > 0 && v.height > 0) {
                 selectSlot(index)
-                val nx = (event.x / v.width.toFloat()).coerceIn(0f, 1f)
-                val ny = (event.y / v.height.toFloat()).coerceIn(0f, 1f)
-                sendTo(slot, String.format(Locale.US, "FOCUS %.4f %.4f", nx, ny)) { result ->
+                val point = directorPreviewPoint(preview, event.x, event.y) ?: return@setOnTouchListener true
+                sendTo(slot, String.format(Locale.US, "FOCUS %.4f %.4f", point.first, point.second)) { result ->
                     runOnUiThread { slot.connection.text = result }
                 }
             }
@@ -396,6 +443,7 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
         selectedSlot = index
         prefs.edit().putInt("selected_slot", index).apply()
         updateSelectedSlot(gridMotionEnabled)
+        updateProgramStatus()
     }
 
     private fun updateSelectedSlot(animate: Boolean) {
@@ -541,7 +589,11 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
                 if (bytes != null && bytes.isNotEmpty()) {
                     val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                     runOnUiThread {
-                        if (alive && bitmap != null) slot.preview.setImageBitmap(bitmap)
+                        if (alive && slot.connected && bitmap != null && slot.host.text.toString().trim() == host &&
+                            slot.pin.text.toString().trim() == pin) {
+                            slot.preview.setImageBitmap(bitmap)
+                            updateBuses()
+                        }
                     }
                 }
             }
@@ -550,6 +602,10 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
 
     private fun takePreviewToProgram(note: String) {
         val next = slots.getOrNull(selectedSlot) ?: return
+        if (!next.connected) {
+            android.widget.Toast.makeText(this, "Connect ${next.name} before taking it to Program.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         val previous = slots.getOrNull(programSlot)?.name ?: "CAM ?"
         programSlot = selectedSlot
         v264Prefs.edit().putInt("program_slot", programSlot).apply()
@@ -584,7 +640,17 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
         sendGroup("MARK ${note.replace(' ', '_')}", false)
     }
 
+    private fun updateBuses() {
+        fun update(bus: ImageView, slot: SlotUi?) {
+            val frame = (slot?.preview?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+            bus.setImageBitmap(frame?.takeIf { slot?.connected == true })
+        }
+        update(previewBus, slots.getOrNull(selectedSlot))
+        update(programBus, slots.getOrNull(programSlot))
+    }
+
     private fun updateProgramStatus() {
+        updateBuses()
         if (!::programStatus.isInitialized) return
         val preview = slots.getOrNull(selectedSlot)?.name ?: "CAM A"
         val program = slots.getOrNull(programSlot)?.name ?: "CAM A"
@@ -971,9 +1037,10 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
         text = textValue
         textSize = 8.3f
         setTextColor(white)
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = Typeface.DEFAULT
         isAllCaps = false
         background = rounded(DevelopUgandaFivemods8Theme.surface, accent, 12, 1)
+        WorkflowTouch.bind(this, WorkflowTouch.Group.ACTIONS)
         setOnClickListener {
             if (gridMotionEnabled && directorMotionEnabled) {
                 animate().scaleX(0.96f).scaleY(0.96f).setDuration(70L).withEndAction {

@@ -58,7 +58,8 @@ internal class CameraToolsMenu(
         DevelopUgandaBroadcastPresentation.workflowAction(this, primary = !numbered, accent = accent)
         if (numbered) {
             WorkflowMenuStyle.label(this, title.substringBefore('\n'), title.substringAfter('\n', ""), accent)
-        } else typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        CameraPreviewStyle.regularLabel(this)
         setOnClickListener { CameraButtonSetup.feedback(this); click() }
     }
 

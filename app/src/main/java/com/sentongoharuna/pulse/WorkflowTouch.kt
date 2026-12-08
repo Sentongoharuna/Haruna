@@ -63,7 +63,9 @@ internal object WorkflowTouch {
     fun action(view: View, kind: Int = HapticFeedbackConstants.CLOCK_TICK) {
         val observer = view.getTag(R.id.du_workflow_touch) as? Press
         if (observer?.feltPress == true) return
+        if (observer != null) observer.feltPress = true
         vibrate(view, group(view), kind)
+        view.post { if (observer != null) observer.feltPress = false }
     }
 
     private fun vibrate(view: View, group: Group, kind: Int) {
@@ -98,9 +100,8 @@ internal object WorkflowTouch {
             down = next
             if (next) {
                 if (!view.isAttachedToWindow) return false
-                feltPress = true
+                feltPress = false
                 val target = WorkflowTouch.group(view)
-                vibrate(view, target, HapticFeedbackConstants.CLOCK_TICK)
                 val c = view.context
                 motion = value(c, target, Setting.MOTION)
                 if (motion == "Still" || !DevelopUgandaMotionPreferences.animationAllowed(c) ||
@@ -119,7 +120,7 @@ internal object WorkflowTouch {
                     engaged = true
                 }
                 animator?.cancel()
-                scale(if (motion == "Firm bounce") .957f else .977f)
+                animateScale(if (motion == "Firm bounce") .956f else .976f, 70L, DecelerateInterpolator(1.6f))
             } else {
                 view.post { if (!down) feltPress = false }
                 if (engaged) {
@@ -140,6 +141,15 @@ internal object WorkflowTouch {
                 }
             }
             return false
+        }
+
+        private fun animateScale(to: Float, timeMs: Long, easing: android.animation.TimeInterpolator) {
+            animator = ValueAnimator.ofFloat(factor, to).apply {
+                duration = timeMs
+                interpolator = easing
+                addUpdateListener { scale(it.animatedValue as Float) }
+                start()
+            }
         }
 
         private fun scale(next: Float) {

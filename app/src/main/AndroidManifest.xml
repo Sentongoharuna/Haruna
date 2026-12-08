@@ -240,6 +240,8 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"/>
 
+        <activity android:name=".LocalDirectorMonitor" android:exported="false" />
+
         <activity
             android:name=".DevelopUgandaV262RemoteDirectorActivity"
             android:screenOrientation="unspecified"

@@ -760,7 +760,7 @@ class DevelopUgandaBrandMetadataActivity :
         previewRowsView.text =
             buildString {
                 append(
-                    "V228 SAVED BURN-IN\n"
+                    "NEXT BRAND EXPORT · ENABLED TAGS\n"
                 )
 
                 if (
@@ -771,9 +771,7 @@ class DevelopUgandaBrandMetadataActivity :
                     )
                 } else {
                     append(
-                        rows.joinToString(
-                            " • "
-                        )
+                        rows.joinToString("\n")
                     )
                 }
 
