@@ -64,6 +64,7 @@ try {
   showStage('sources');
   if(stageTiles.some((t,i)=>t.canvas.toDataURL()!==beforeSelection[i]))
    throw Error('Changing the detail view cleared or replaced another stage preview');
+  showStage('depth');
   if(el('workspace').hidden||comparison.hidden||points.length<24)throw Error('Comparison did not open');
   if(process.counts.checked!==process.matches.length+process.counts.unmatched+process.counts.inconsistent)throw Error('Match totals do not reconcile');
   if(process.stage!=='depth'||process.points.length!==points.length)throw Error('Depth stage did not retain the actual output');

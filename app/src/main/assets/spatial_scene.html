@@ -642,9 +642,26 @@ function draw(byQuality=false,ink=g,cutoff=Infinity){
   ink.fillRect(x,y,3,3);
  }
 }
-c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY];draw()};c.onpointerup=c.onpointercancel=()=>drag=null;el('zoom').oninput=draw;
-el('view').onchange=()=>{yaw=el('view').value==='Side'?Math.PI/2:0;pitch=el('view').value==='Top'?Math.PI/2:0;draw()};
-el('color').onchange=draw;el('home').onclick=()=>{el('view').value='Front';el('zoom').value=1;el('view').onchange()};
+function refreshOrbit(){
+ draw();
+ if(studio)updateStageMonitor();
+}
+c.onpointerdown=event=>{drag=[event.clientX,event.clientY];c.setPointerCapture(event.pointerId)};
+c.onpointermove=event=>{
+ if(!drag)return;
+ yaw+=(event.clientX-drag[0])*.012;
+ pitch+=(event.clientY-drag[1])*.012;
+ drag=[event.clientX,event.clientY];
+ refreshOrbit();
+};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+el('zoom').oninput=refreshOrbit;
+el('view').onchange=()=>{
+ yaw=el('view').value==='Side'?Math.PI/2:0;
+ pitch=el('view').value==='Top'?Math.PI/2:0;
+ refreshOrbit();
+};
+el('color').onchange=refreshOrbit;el('home').onclick=()=>{el('view').value='Front';el('zoom').value=1;el('view').onchange()};
 for(const id of ['baseline','fov','direction','quality','step'])el(id).onchange=()=>{reset();msg.textContent='Settings changed. Build again using your selected views.'};
 function done(s){
  msg.textContent=s;saveInProgress=false;save.disabled=!points.length;
@@ -1865,7 +1882,7 @@ function setMode(next) {
  el('splitLabel').hidden = next !== 'comparison' || window.innerWidth >= 620;
  el('coverageKey').hidden = next !== 'coverage';
  comparison.style.cursor = el('splitLabel').hidden ? 'crosshair' : 'ew-resize';
- if (next === 'orbit') draw(); else drawComparison();
+ if (next === 'orbit') refreshOrbit(); else drawComparison();
 }
 
 function selectDefault() { selected=null; el('inspector').textContent='Tap a matched area to locate it in both source views.'; }
