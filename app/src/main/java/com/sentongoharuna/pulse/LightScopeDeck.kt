@@ -468,6 +468,30 @@ private class LightScopeChart(
         paint.style = Paint.Style.FILL
     }
 
+    // Monotone cubic interpolation passes through every measured bin, including exact zeros.
+    // A local maximum has a horizontal tangent, so a drawn crest cannot exceed its measurement.
+    private fun ridge(slice: LightScopeHistory.Slice, peak: Float, subdivisions: Int): FloatArray {
+        val measured = FloatArray(slice.bins.size) { sqrt(slice.bins[it] / peak) }
+        val slopes = FloatArray(measured.size)
+        slopes[0] = measured[1] - measured[0]
+        slopes[slopes.lastIndex] = measured.last() - measured[measured.lastIndex - 1]
+        for (i in 1 until measured.lastIndex) {
+            val left = measured[i] - measured[i - 1]
+            val right = measured[i + 1] - measured[i]
+            if (left * right > 0f) slopes[i] = 2f * left * right / (left + right)
+        }
+        return FloatArray(measured.lastIndex * subdivisions + 1) { index ->
+            val bin = index / subdivisions
+            val step = index % subdivisions
+            if (step == 0) measured[bin] else {
+                val t = step.toFloat() / subdivisions
+                val u = 1f - t
+                u * u * ((1f + 2f * t) * measured[bin] + t * slopes[bin]) +
+                    t * t * ((3f - 2f * t) * measured[bin + 1] - u * slopes[bin + 1])
+            }
+        }
+    }
+
     private fun drawHistory(canvas: Canvas, slices: List<LightScopeHistory.Slice>,
                             left: Float, top: Float, right: Float, bottom: Float) {
         val latest = slices.lastOrNull() ?: return
@@ -483,6 +507,11 @@ private class LightScopeChart(
         fun level(s: LightScopeHistory.Slice, b: Int) = sqrt(s.bins[b] / peak)
         fun y(s: LightScopeHistory.Slice, b: Int, a: Float) = base(b, a) - lift * level(s, b)
         val lastBin = latest.bins.lastIndex
+        val subdivisions = 3
+        val profiles = slices.map { ridge(it, peak, subdivisions) }
+        fun sampleX(point: Int, a: Float) = left + w * (.025f + .77f * point / (lastBin * subdivisions) + .18f * a)
+        fun sampleBase(point: Int, a: Float) = bottom - h * (.045f + .12f * point / (lastBin * subdivisions) + .26f * a)
+        fun sampleY(profile: FloatArray, point: Int, a: Float) = sampleBase(point, a) - lift * profile[point]
         paint.color = 0x334D7481
         paint.strokeWidth = density * .55f
         for (bin in 0..lastBin step 8) canvas.drawLine(x(bin, 0f), base(bin, 0f), x(bin, 1f), base(bin, 1f), paint)
@@ -491,18 +520,21 @@ private class LightScopeChart(
             val front = slices[i]
             val a = age(back)
             val b = age(front)
-            for (j in 0 until lastBin) {
-                val l = level(front, j)
-                val r = level(front, j + 1)
-                val elevation = (l + r + level(back, j) + level(back, j + 1)) / 4f
+            val backProfile = profiles[i - 1]
+            val frontProfile = profiles[i]
+            for (j in 0 until frontProfile.lastIndex) {
+                val l = frontProfile[j]
+                val r = frontProfile[j + 1]
+                val elevation = (l + r + backProfile[j] + backProfile[j + 1]) / 4f
                 val illumination = (.91f + (r - l) * .48f + a * .09f).coerceIn(.56f, 1.17f)
-                face(canvas, x(j, a), y(back,j,a), x(j+1,a), y(back,j+1,a),
-                    x(j+1,b), y(front,j+1,b), x(j,b), y(front,j,b), mineral(elevation, illumination))
+                face(canvas, sampleX(j, a), sampleY(backProfile, j, a), sampleX(j+1, a), sampleY(backProfile, j+1, a),
+                    sampleX(j+1, b), sampleY(frontProfile, j+1, b), sampleX(j, b), sampleY(frontProfile, j, b),
+                    mineral(elevation, illumination))
             }
             // Trace each measured time slice over its lit faces, before the next slice occludes it.
             line.reset()
-            line.moveTo(x(0, b), y(front, 0, b))
-            for (j in 1..lastBin) line.lineTo(x(j, b), y(front, j, b))
+            line.moveTo(sampleX(0, b), sampleY(frontProfile, 0, b))
+            for (j in 1..frontProfile.lastIndex) line.lineTo(sampleX(j, b), sampleY(frontProfile, j, b))
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = density * .85f
             paint.color = 0x78D1E6D8
@@ -511,24 +543,24 @@ private class LightScopeChart(
         }
         // Shade bands as fractions of the latest ridge, keeping every outer bin height exact.
         val strata = 12
-        for (j in 0 until lastBin) {
-            val l = level(latest, j)
-            val r = level(latest, j + 1)
+        val frontProfile = profiles.last()
+        for (j in 0 until frontProfile.lastIndex) {
+            val l = frontProfile[j]
+            val r = frontProfile[j + 1]
             if (l == 0f && r == 0f) continue
             for (band in 0 until strata) {
                 val low = band.toFloat() / strata
                 val high = (band + 1f) / strata
                 val light = (.96f + (r - l) * .36f - if (band % 3 == 0) .13f else 0f).coerceIn(.62f, 1.14f)
-                face(canvas, x(j, 0f), base(j, 0f) - lift * l * low,
-                    x(j + 1, 0f), base(j + 1, 0f) - lift * r * low,
-                    x(j + 1, 0f), base(j + 1, 0f) - lift * r * high,
-                    x(j, 0f), base(j, 0f) - lift * l * high, mineral((low + high) * .5f, light))
+                face(canvas, sampleX(j, 0f), sampleBase(j, 0f) - lift * l * low,
+                    sampleX(j + 1, 0f), sampleBase(j + 1, 0f) - lift * r * low,
+                    sampleX(j + 1, 0f), sampleBase(j + 1, 0f) - lift * r * high,
+                    sampleX(j, 0f), sampleBase(j, 0f) - lift * l * high, mineral((low + high) * .5f, light))
             }
         }
         line.reset()
-        for (j in 0..lastBin) {
-            if (j == 0) line.moveTo(x(j,0f),y(latest,j,0f)) else line.lineTo(x(j,0f),y(latest,j,0f))
-        }
+        line.moveTo(sampleX(0, 0f), sampleY(frontProfile, 0, 0f))
+        for (j in 1..frontProfile.lastIndex) line.lineTo(sampleX(j, 0f), sampleY(frontProfile, j, 0f))
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = density * 1.3f
         paint.color = 0xFFFFE5B3.toInt()

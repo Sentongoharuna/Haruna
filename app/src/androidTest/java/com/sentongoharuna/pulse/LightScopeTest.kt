@@ -95,6 +95,11 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         view("tool03_layout_" + layout.lowercase(java.util.Locale.US))?.isShown == true &&
                             view("tool03_scope_hold")?.isEnabled == true && frames >= 8
                     }
+                    ui {
+                        check(view("camera_mode_settings")?.isShown != true)
+                        check(view("du.live.coach")?.isShown != true)
+                    }
+                    if (layout == "Wide") saveWorkflowScreenshot(runner, app, "LightScopeWideSurface")
                     if (layout == "Compact") {
                         ui {
                             val chart = view("tool03_scope_histogram")!!
@@ -176,9 +181,11 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         check(view("tool03_scope_histogram")?.contentDescription == "Live brightness histogram")
                         check(view("tool03_scope_history")!!.performClick())
                         check(view("tool03_scope_histogram")?.contentDescription?.startsWith("Live luminance history") == true)
-                        check(view("tool03_scope_done")!!.performClick())
-                        check(view("tool03_scope_viewport") == null)
+                        (view("tool03_scope_viewport") as ScrollView).scrollTo(0, 0)
                     }
+                    val done = ui { Rect().also { check(view("tool03_scope_done")!!.getGlobalVisibleRect(it)) } }
+                    shell("input tap ${done.centerX()} ${done.centerY()}")
+                    await("$layout close by touch") { view("tool03_scope_viewport") == null }
                 } finally {
                     ui { camera.finish() }
                     runner.waitForIdleSync()

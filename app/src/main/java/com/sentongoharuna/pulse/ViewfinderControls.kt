@@ -311,8 +311,19 @@ internal class ViewfinderControls(
         }
         val layout=android.view.ViewTreeObserver.OnGlobalLayoutListener { place() }
         var observation: DevelopUgandaResponsiveDeviceLayout.Observation? = null
+        // These shortcuts live above the studio root and can receive touches through the deck.
+        val coveredShortcuts = mutableListOf<View>()
         panel.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
+                if (content is LightScopeDeck) {
+                    for (tag in listOf("camera_mode_settings", "du.live.coach")) {
+                        val shortcut = camera.window.decorView.findViewWithTag<View>(tag) ?: continue
+                        if (shortcut.visibility == VISIBLE) {
+                            coveredShortcuts.add(shortcut)
+                            shortcut.visibility = INVISIBLE
+                        }
+                    }
+                }
                 root.viewTreeObserver.addOnGlobalLayoutListener(layout)
                 observation=DevelopUgandaResponsiveDeviceLayout.observe(camera) { next -> state=next; place() }
             }
@@ -320,6 +331,11 @@ internal class ViewfinderControls(
                 if(root.viewTreeObserver.isAlive)root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
                 observation?.close()
                 observation=null
+                for (shortcut in coveredShortcuts) {
+                    if (shortcut.visibility == INVISIBLE) shortcut.visibility = VISIBLE
+                }
+                if (!camera.isFinishing && coveredShortcuts.any { it.tag == "camera_mode_settings" }) revealSettings()
+                coveredShortcuts.clear()
             }
         })
         exposureDeck=panel

@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29173
-        versionName = "291.73-sculpted-light-scope"
+        versionCode = 29174
+        versionName = "291.74-sculpted-light-scope"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
