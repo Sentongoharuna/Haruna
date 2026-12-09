@@ -1384,8 +1384,10 @@ const stageTiles=[...document.querySelectorAll('#processSteps button')].map(butt
 
 function updateStageMonitor(){
  if(!studio)return;
- el('capturePresentation').refreshPresentation?.();
- if(el('capturePresentation').exampleShowing?.())return;
+ const presentation=el('capturePresentation');
+ presentation.refreshPresentation?.();
+ if(presentation.exampleShowing?.())return;
+ presentation.releaseExample?.();
  const available=availableStages();
  const a=process.frames[0]??(presented?(live?latestPreview:(v.readyState>=2&&!v.seeking?v:null)):null);
  const b=process.frames[1]??(a&&process.frames[0]&&live&&liveTime>firstTime?latestPreview:null);
@@ -2380,8 +2382,7 @@ function startCapturePresentation() {
   const useActual=Boolean(actual);const changed=following!==useActual;following=useActual;
   if(changed)phaseTime=0;
   if(useActual && teachingTiles){
-   teachingTiles=false;
-   stageTiles.forEach(({button},i)=>{button.onclick=originalClicks[i]});
+   card.releaseExample();
    updateStageMonitor();
   }
   if(!useActual && ready){
@@ -2428,6 +2429,11 @@ function startCapturePresentation() {
  const obs=new IntersectionObserver(entries=>{shown=entries[0].isIntersecting;if(shown)wake()});obs.observe(card);
  document.addEventListener('visibilitychange',()=>{previous=0;if(!document.hidden)wake()});
  // Existing camera and build events wake the panel even after the lesson has been paused.
+ card.releaseExample=()=>{
+  if(!teachingTiles)return;
+  teachingTiles=false;
+  stageTiles.forEach(({button},i)=>{button.onclick=originalClicks[i]});
+ };
  card.refreshPresentation=wake;
  card.exampleShowing=()=>teachingTiles && !pairState();
  async function prepare(){

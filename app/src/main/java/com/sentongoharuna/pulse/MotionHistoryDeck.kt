@@ -49,7 +49,10 @@ internal class MotionHistory {
         if (now-latest > 1500L) return "Waiting for frames"
         val up=if(polarity=="DARKER") 0 else sample.up
         val down=if(polarity=="BRIGHTER") 0 else sample.down
-        if (maxOf(up,down) > CELLS*.45f) return "Frame-wide change"
+        // Keep a broad transition readable between sensor samples without prolonging its event count.
+        val broad = timeline.any { now-it.at in 0L..650L &&
+            ((polarity!="DARKER" && it.up>CELLS*.45f) || (polarity!="BRIGHTER" && it.down>CELLS*.45f)) }
+        if (broad) return "Frame-wide change"
         if (up+down>0) return "Activity now"
         if (lastEvent>=0 && now-lastEvent<TRAIL && timeline.any { now-it.at < TRAIL &&
                 ((it.up>0 && polarity!="DARKER") || (it.down>0 && polarity!="BRIGHTER")) }) return "Trail fading"
