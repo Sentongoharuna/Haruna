@@ -95,7 +95,10 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 val root = hub.window.decorView
                 test.waitForIdleSync()
                 ui {
-                    val grid = requireNotNull(root.findViewWithTag<ViewGroup>("studio_mode_grid"))
+                    val grid = requireNotNull(root.findViewWithTag<ViewGroup>("studio_mode_grid")) {
+                        "Studio home missing on $layout. " + descendants(root).filterIsInstance<android.widget.TextView>()
+                            .take(8).joinToString(" | ") { it.text.toString() }
+                    }
                     val panes = requireNotNull(root.findViewWithTag<android.widget.LinearLayout>("studio_home_panes"))
                     check((panes.orientation == android.widget.LinearLayout.HORIZONTAL) == (layout == "Fold"))
                     check(grid.childCount == 5 && grid.width > 0)
