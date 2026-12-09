@@ -39,5 +39,9 @@ try {
  await shot('Held','Held measurement');
  await evalJS("document.getElementById('hold').click();cornerBench.feed('weak');cornerBench.label()");
  await shot('Weak','Insufficient signal');
- console.log('Six sensor states captured');ws.close();
+ const archive=JSON.parse(readFileSync('app/src/androidTest/assets/corner/183.json','utf8'));
+ await evalJS("CornerUI.disconnected();document.getElementById('status').textContent='Recorded measurement';document.getElementById('source').textContent='ARCHIVED FRAME';document.getElementById('detail').textContent='Published VL53L8CH capture, frame 183. Both plots were calculated from the stored measurements.'");
+ await evalJS('(()=>{const d='+JSON.stringify(archive)+';const result=new CornerModel.Grid(d.wall).locate(d.hist,d.hist.map(r=>r.map(v=>v/12)));CornerUI.draw(d.wall,{...result,id:d.id})})()');
+ await shot('Recorded','Recorded measurement');
+ console.log('Six operating states and one published frame captured');ws.close();
 } finally { chrome.kill(); }

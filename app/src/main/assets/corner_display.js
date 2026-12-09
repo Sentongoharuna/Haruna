@@ -22,7 +22,7 @@ const CornerUI=(()=>{
    lastAt=performance.now();
    if(mode==='wall'||mode==='background'){
      buffer.push({d,h});const target=mode==='wall'?32:48;
-     el('position').textContent=buffer.length+' / '+target+' complete frames';
+     render();
      if(buffer.length<target)return;
      try{
        if(mode==='wall'){
@@ -62,16 +62,30 @@ const CornerUI=(()=>{
    return {g,X,Y,left,top,right,bottom};
  }
  function render(){
+   const calibrating=(mode==='wall'||mode==='background')&&buffer.length>0;
+   if(calibrating){
+     const {h}=buffer[buffer.length-1],signal=Array(128).fill(0),offset=mode==='wall'?1:30;
+     for(const row of h)row.forEach((v,b)=>signal[b+offset]+=Math.max(0,v));
+     draw(cal?.wall,{signal,points:[],estimate:null,used:16,id:buffer.length});
+     el('traceTitle').textContent='Raw calibration return';
+     el('zone').textContent='Receiving 16 / 16 zones';
+     el('position').textContent=buffer.length+' / '+(mode==='wall'?32:48)+' complete frames';
+   }else{
+     draw(cal?.wall,last);
+     el('traceTitle').textContent='Reflected-light signal';
+   }
+ }
+ function draw(wall,sample){
    const m=plot('map',[-2,-1,0,1,2],[0,1,2],2.25,2.7,-2.25), a=m.g;
-   if(cal)for(const p of cal.wall){a.fillStyle='#c0c6d1';a.fillRect(m.X(p[0])-1.6,m.Y(0)-2,3.2,3.2)}
-   if(last){for(const [x,z,weight] of last.points){a.fillStyle='rgba(88,212,230,'+(.25+.45*weight)+')';a.beginPath();a.arc(m.X(x),m.Y(z),2,0,7);a.fill()}
-     if(last.estimate){const [x,z]=last.estimate; a.strokeStyle='#f6cb80';a.fillStyle='#ffd17f';a.beginPath();a.arc(m.X(x),m.Y(z),8,0,7);a.stroke();a.beginPath();a.arc(m.X(x),m.Y(z),3.5,0,7);a.fill()}}
-   const peak=Math.max(1,...(last?.signal||[])),scale=10**Math.floor(Math.log10(peak)),ceil=Math.ceil(peak/scale)*scale;
+   if(wall)for(const p of wall){a.fillStyle='#c0c6d1';a.fillRect(m.X(p[0])-1.6,m.Y(0)-2,3.2,3.2)}
+   if(sample){for(const [x,z,weight] of sample.points){a.fillStyle='rgba(88,212,230,'+(.25+.45*weight)+')';a.beginPath();a.arc(m.X(x),m.Y(z),2,0,7);a.fill()}
+     if(sample.estimate){const [x,z]=sample.estimate; a.strokeStyle='#f6cb80';a.fillStyle='#ffd17f';a.beginPath();a.arc(m.X(x),m.Y(z),8,0,7);a.stroke();a.beginPath();a.arc(m.X(x),m.Y(z),3.5,0,7);a.fill()}}
+   const peak=Math.max(1,...(sample?.signal||[])),scale=10**Math.floor(Math.log10(peak)),ceil=Math.ceil(peak/scale)*scale;
    const t=plot('trace',[0,32,64,96,127],[0,ceil/2,ceil],127,ceil),b=t.g;
-   if(last){b.beginPath();last.signal.forEach((v,i)=>i?b.lineTo(t.X(i),t.Y(v)):b.moveTo(t.X(i),t.Y(v)));
+   if(sample){b.beginPath();sample.signal.forEach((v,i)=>i?b.lineTo(t.X(i),t.Y(v)):b.moveTo(t.X(i),t.Y(v)));
      b.strokeStyle='#70e0dd';b.lineWidth=1.6;b.stroke();b.lineTo(t.right,t.bottom);b.lineTo(t.left,t.bottom);b.closePath();b.fillStyle='rgba(77,194,197,.13)';b.fill()}
-   el('frame').textContent='Frame '+(last?last.id:'—');el('zone').textContent='Contributing zones '+(last?last.used+' / 16':'—');
-   el('position').textContent=last?.estimate?'Lateral '+last.estimate[0].toFixed(2)+' m   ·   From wall '+last.estimate[1].toFixed(2)+' m':last?'Position unresolved':'Waiting for measurements';
+   el('frame').textContent='Frame '+(sample?sample.id:'—');el('zone').textContent='Contributing zones '+(sample?sample.used+' / 16':'—');
+   el('position').textContent=sample?.estimate?'Lateral '+sample.estimate[0].toFixed(2)+' m   ·   From wall '+sample.estimate[1].toFixed(2)+' m':sample?'Position unresolved':'Waiting for measurements';
  }
  el('connect').onclick=()=>{if(mode==='off'){waiting();Sensor.connect()}else{Sensor.stop();disconnected()}};
  el('reset').onclick=()=>{waiting();Sensor.connect()};
@@ -79,6 +93,6 @@ const CornerUI=(()=>{
  el('hold').onclick=()=>{if(!last)return;held=!held;el('hold').textContent=held?'Resume':'Hold frame';if(held)displayResult();else{last=null;render();state('Waiting for next frame','The next measurement will update both plots.')}};
  window.addEventListener('resize',render);
  setInterval(()=>{if(mode==='live'&&lastAt&&performance.now()-lastAt>2200){last=null;held=false;el('hold').textContent='Hold frame';render();state('Signal interrupted','Waiting for another complete sensor frame.');lastAt=0}},350);
- disconnected();return {waiting,mappedStart,disconnected,frame};
+ disconnected();return {waiting,mappedStart,disconnected,frame,draw};
 })();
 window.CornerUIReady=true;

@@ -88,6 +88,10 @@ internal object CornerUsb {
             check(connection.controlTransfer(0x21, 0x20, 0, control.id, coding, 7, 1000) == 7) { "Board declined the 2250000 baud serial setting." }
             check(connection.controlTransfer(0x21, 0x22, 3, control.id, null, 0, 1000) >= 0) { "Unable to open ST-LINK serial." }
             val bytes = ByteArray(8192)
+            // Clear previously buffered serial output before requesting a new timing window.
+            val drainUntil=SystemClock.elapsedRealtime()+200
+            while(active.get() && SystemClock.elapsedRealtime()<drainUntil &&
+                connection.bulkTransfer(input,bytes,bytes.size,20)>0) { /* discard */ }
             val reader = CornerRows()
             var start = 1
             var configure = true
