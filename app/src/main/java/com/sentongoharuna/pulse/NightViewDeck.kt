@@ -78,6 +78,26 @@ internal class NightViewDeck(
     private val legend = label(12f).apply { setTextColor(muted) }
     private val horizon = NightViewTrend(camera, mint, amber).apply { tag = "tool02_trend" }
     private val scene = label(13f).apply { tag = "tool02_measured_light" }
+    private val assessment = NightViewAssessment()
+    private var held: HeldReview? = null
+    private val assessmentState = label(13f).apply {
+        tag = "tool02_assessment_state"
+        setTextColor(mint)
+    }
+    private val reviewButton = action("Review lighting", "tool02_review") {
+        val now = SystemClock.elapsedRealtime()
+        if (held != null) {
+            held = null
+            assessment.reset(now)
+        } else {
+            val signals = camera.nightVideoReading().signals
+            collect(signals, now)
+            assessment.review(now)?.let {
+                held = HeldReview(it, now, NightViewPolicy.exposureShare(signals.exposureNs, signals.frameNs))
+            }
+        }
+        update()
+    }
     private val rateState = label(12f).apply { setTextColor(muted) }
     private val modeButtons = linkedMapOf<String, Button>()
     private val compare = action("Compare original","tool02_compare") {
@@ -89,9 +109,14 @@ internal class NightViewDeck(
         update()
     }
     private val snapshot = action("Copy readings","tool02_copy") {
-        val report = "Night View\n${state.text}\n${readout.text}\n${scene.text}\n" +
-            "Shadow display applies to the viewfinder. ${rateState.text}"
-        camera.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Night View readings",report))
+        val review = held
+        val report = if (review != null) {
+            "Night View lighting review\n${review.summary()}"
+        } else {
+            "Night View live readings\n${state.text}\n${readout.text}\n${scene.text}"
+        }
+        camera.getSystemService(ClipboardManager::class.java)
+            ?.setPrimaryClip(ClipData.newPlainText("Night View readings", report))
     }
     private val refresh = object : Runnable {
         override fun run() {
@@ -140,6 +165,8 @@ internal class NightViewDeck(
         place(scope,horizon,dp(69),bottom=3)
         place(scope,label(11f).apply { text = "Green  Near black    Amber  Near white"; setTextColor(muted) },bottom=4)
         place(scope,scene,bottom=5)
+        place(scope,assessmentState,bottom=5)
+        place(scope,reviewButton,bottom=5)
         place(scope,snapshot)
         addView(rows)
         setWide(false)
@@ -215,8 +242,37 @@ internal class NightViewDeck(
             if (sample == null) append("\nWaiting for fresh preview light samples")
             else append(String.format(Locale.US,"\nNear black  %.0f%%   ·   Near white  %.0f%%",sample.shadow,sample.bright))
         })
-        snapshot.isEnabled = signals.metering || signals.lux != null
-        horizon.bind(signals.lensKey, sample, SystemClock.elapsedRealtime())
+        val now = SystemClock.elapsedRealtime()
+        collect(signals, now)
+        val review = held
+        val ready = assessment.review(now) != null
+        assessmentState.show(review?.summary() ?: if (ready) {
+            "Live samples ready for review"
+        } else {
+            "Collecting light samples. Keep the camera on the scene."
+        })
+        reviewButton.isEnabled = review != null || ready
+        reviewButton.show(if (review == null) "Review lighting" else "Start new reading")
+        snapshot.isEnabled = review != null || signals.metering || signals.lux != null
+        snapshot.show(if (review == null) "Copy readings" else "Copy lighting review")
+        horizon.bind(review?.result?.readings ?: assessment.liveReadings(), review?.at ?: now, review != null)
+    }
+
+    private fun collect(signals: NightViewSignals, now: Long) {
+        assessment.update(signals.lensKey, signals.sample?.let {
+            NightViewAssessment.Reading(it.at, it.shadow, it.bright)
+        }, now)
+    }
+
+    private data class HeldReview(val result: NightViewAssessment.Review, val at: Long, val exposureShare: Int?) {
+        fun summary(): String = buildString {
+            append(String.format(
+                Locale.US, "Held review · %d samples over %.1f s\nNear black %.0f%% · Near white %.0f%%",
+                result.readings.size, result.durationMs / 1000.0, result.nearBlack, result.nearWhite,
+            ))
+            exposureShare?.let { append("\nExposure uses $it% of the sensor frame") }
+            append("\n" + result.guidance(exposureShare))
+        }
     }
 
     private fun pretty(mode: String) = if (mode == "OFF") "Original" else mode.lowercase(Locale.US).replaceFirstChar(Char::uppercase)
@@ -256,19 +312,19 @@ internal class NightViewDeck(
 }
 
 private class NightViewTrend(context: Context, private val dark: Int, private val bright: Int) : View(context) {
-    private val samples = ArrayDeque<ExposureSample>()
+    private var samples: List<NightViewAssessment.Reading> = emptyList()
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
-    private var lens: String? = null
     private var latestAt = 0L
 
-    fun bind(key: String?, sample: ExposureSample?, now: Long) {
-        if (lens != key) { samples.clear(); lens = key }
-        if (sample != null && samples.lastOrNull()?.at != sample.at) samples.addLast(sample)
-        while (samples.firstOrNull()?.let { now-it.at>12000L } == true) samples.removeFirst()
+    fun bind(readings: List<NightViewAssessment.Reading>, now: Long, held: Boolean) {
+        samples = readings
         latestAt = now
-        val next = if (samples.isEmpty()) "Waiting for live exposure samples"
-            else "${samples.size} exposure samples in the last 12 seconds"
+        val next = when {
+            samples.isEmpty() -> "Waiting for live exposure samples"
+            held -> "Held lighting review with ${samples.size} samples"
+            else -> "${samples.size} exposure samples in the last 12 seconds"
+        }
         if (contentDescription != next) contentDescription = next
         invalidate()
     }
@@ -290,18 +346,18 @@ private class NightViewTrend(context: Context, private val dark: Int, private va
             canvas.drawLine(pad,y,pad+plotWidth,y,ink)
         }
         drawTrace(canvas,dark,pad,plotWidth,plotHeight) { it.shadow }
-        drawTrace(canvas,bright,pad,plotWidth,plotHeight) { it.bright }
+        drawTrace(canvas,bright,pad,plotWidth,plotHeight) { it.highlight }
     }
 
-    private fun drawTrace(canvas: Canvas, color: Int, pad: Float, w: Float, h: Float, value: (ExposureSample) -> Float) {
+    private fun drawTrace(canvas: Canvas, color: Int, pad: Float, w: Float, h: Float, value: (NightViewAssessment.Reading) -> Float) {
         path.reset()
         var lastAt = Long.MIN_VALUE
         ink.color = color
         ink.strokeWidth = 2*resources.displayMetrics.density
         for (sample in samples) {
-            val x = pad + w*(1f-((latestAt-sample.at)/12000f).coerceIn(0f,1f))
+            val x = pad + w*(1f-((latestAt-sample.at)/NightViewAssessment.WINDOW_MS).coerceIn(0f,1f))
             val y = pad + h*(1f-value(sample).coerceIn(0f,100f)/100f)
-            if (lastAt == Long.MIN_VALUE || sample.at-lastAt > 1800L) {
+            if (lastAt == Long.MIN_VALUE || sample.at-lastAt > NightViewAssessment.MAX_SAMPLE_GAP_MS) {
                 path.moveTo(x,y)
                 ink.style=Paint.Style.FILL
                 canvas.drawCircle(x,y,ink.strokeWidth,ink)

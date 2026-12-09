@@ -12,6 +12,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 internal fun checkNightVideo(runner: Instrumentation, app: Context) {
+    checkNightViewAssessment()
     check(NightViewPolicy.adaptive("OFF", 4f, 100) == "STRONG")
     check(NightViewPolicy.adaptive("STRONG", 11f, 100) == "STRONG")
     check(NightViewPolicy.adaptive("STRONG", 20f, 100) == "SOFT")
@@ -100,6 +101,38 @@ internal fun checkNightVideo(runner: Instrumentation, app: Context) {
     captureNightViewLayouts(runner, app)
 }
 
+private fun checkNightViewAssessment() {
+    val assessment = NightViewAssessment()
+    fun reading(at: Long, shadow: Float = 50f, highlight: Float = 12f) =
+        NightViewAssessment.Reading(at, shadow, highlight)
+    assessment.update("rear", reading(100), 100)
+    assessment.update("rear", reading(100), 150)
+    assessment.update("rear", reading(50), 150)
+    check(assessment.liveReadings().size == 1)
+    assessment.update("rear", reading(500), 500)
+    check(assessment.review(500) == null)
+    assessment.update("rear", reading(900), 900)
+    val held = requireNotNull(assessment.review(900))
+    check(held.readings.size == 3 && held.durationMs == 800L)
+    check(held.nearBlack == 50.0 && held.nearWhite == 12.0)
+    check(held.guidance(null).contains("Add fill light"))
+    assessment.update("front", reading(1000), 1000)
+    check(assessment.review(1000) == null && held.readings.size == 3)
+    assessment.reset(1100)
+    assessment.update("front", reading(1000), 1200)
+    assessment.update("front", reading(1200, Float.NaN), 1200)
+    assessment.update("front", reading(1300), 1200)
+    check(assessment.liveReadings().isEmpty())
+    assessment.update("front", reading(1200), 1200)
+    assessment.update("front", reading(5000), 5000)
+    check(assessment.liveReadings().single().at == 5000L)
+    assessment.update("front", reading(5400, 20f, 0f), 5400)
+    assessment.update("front", reading(5800, 20f, 0f), 5800)
+    check(assessment.review(8000) == null)
+    assessment.update("front", null, 20000)
+    check(assessment.liveReadings().isEmpty())
+}
+
 private fun captureNightViewLayouts(runner: Instrumentation, app: Context) {
     fun shell(command: String) =
         ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand(command))
@@ -162,6 +195,27 @@ private fun captureNightViewLayouts(runner: Instrumentation, app: Context) {
                     ui { (tagged("tool02_night_viewport") as ScrollView).fullScroll(View.FOCUS_DOWN) }
                     SystemClock.sleep(350)
                     saveWorkflowScreenshot(runner,app,"NightViewScope")
+                }
+                awaitReady("$layout lighting review available") {
+                    tagged("tool02_review")?.isEnabled == true
+                }
+                ui {
+                    check(tagged("tool02_review")!!.performClick())
+                    check((tagged("tool02_assessment_state") as TextView).text.startsWith("Held review"))
+                    check(tagged("tool02_trend")?.contentDescription?.startsWith("Held") == true)
+                    check((tagged("tool02_copy") as TextView).text == "Copy lighting review")
+                    if (layout == "Compact") {
+                        (tagged("tool02_night_viewport") as ScrollView).fullScroll(View.FOCUS_DOWN)
+                    }
+                }
+                if (layout == "Compact") {
+                    SystemClock.sleep(350)
+                    saveWorkflowScreenshot(runner, app, "NightViewReview")
+                }
+                ui {
+                    check(tagged("tool02_review")!!.performClick())
+                    check(!(tagged("tool02_assessment_state") as TextView).text.startsWith("Held review"))
+                    check(tagged("tool02_review")?.isEnabled == false)
                 }
                 ui {
                     check(tagged("tool02_compare")!!.performClick())
