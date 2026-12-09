@@ -36,7 +36,8 @@ object DevelopUgandaV277LightingExposure {
         val backlightRisk: Boolean = false,
         val code: String = "",
         val message: String = "",
-        val fixLabel: String = ""
+        val fixLabel: String = "",
+        val histogram: List<Int> = emptyList()
     ) {
         fun isFresh(now: Long = System.currentTimeMillis()): Boolean = timestampMs > 0L && now - timestampMs < 30_000L
         fun shortStrip(): String {
@@ -85,9 +86,11 @@ object DevelopUgandaV277LightingExposure {
         bitmap: Bitmap,
         faceX: Float?,
         faceY: Float?,
-        faceArea: Float?
+        faceArea: Float?,
+        scopeActive: Boolean = false,
     ): Snapshot {
-        if (!bool(context, "lighting_coach", true)) return lastSnapshot(context)
+        val coachEnabled = bool(context, "lighting_coach", true)
+        if (!coachEnabled && !scopeActive) return lastSnapshot(context)
         if (bitmap.width <= 1 || bitmap.height <= 1) return lastSnapshot(context)
 
         val sampleW = 40
@@ -98,6 +101,7 @@ object DevelopUgandaV277LightingExposure {
             return lastSnapshot(context)
         }
 
+        val histogram = if (scopeActive) IntArray(LightScopeHistogram.BIN_COUNT) else null
         var sum = 0L
         var sumR = 0L
         var sumB = 0L
@@ -127,6 +131,7 @@ object DevelopUgandaV277LightingExposure {
                 val g = Color.green(c)
                 val b = Color.blue(c)
                 val y8 = ((54 * r + 183 * g + 19 * b) shr 8).coerceIn(0, 255)
+                if (histogram != null) histogram[LightScopeHistogram.bin(y8)]++
                 sum += y8
                 sumR += r
                 sumB += b
@@ -172,12 +177,12 @@ object DevelopUgandaV277LightingExposure {
         }
 
         val now = System.currentTimeMillis()
-        synchronized(lumaHistory) {
+        if (coachEnabled) synchronized(lumaHistory) {
             lumaHistory.addLast(now to mean)
             while (lumaHistory.size > 10) lumaHistory.removeFirst()
             while (lumaHistory.isNotEmpty() && now - lumaHistory.first().first > 7000L) lumaHistory.removeFirst()
         }
-        val flickerRisk = if (bool(context, "flicker_assist", true)) detectFlickerRisk() else false
+        val flickerRisk = if (coachEnabled && bool(context, "flicker_assist", true)) detectFlickerRisk() else false
         val backlightRisk = face >= 0 && face + 32 < center && hiPct >= 4
 
         val highlightProtection = bool(context, "highlight_protection", true)
@@ -208,9 +213,10 @@ object DevelopUgandaV277LightingExposure {
             backlightRisk = backlightRisk,
             code = guidance.first,
             message = guidance.second,
-            fixLabel = guidance.third
+            fixLabel = guidance.third,
+            histogram = histogram?.toList().orEmpty()
         )
-        saveSnapshot(context, snapshot)
+        if (coachEnabled) saveSnapshot(context, snapshot)
         return snapshot
     }
 

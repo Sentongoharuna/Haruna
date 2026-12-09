@@ -422,27 +422,19 @@ object DevelopUgandaV242QualityMatchPro {
                 },
                 v253CameraTool(
                     "Tool 03 • Light Scope",
-                    { "PREVIEW METER" },
-                    "Check scene brightness, shadows and highlights. Readings come from the phone preview. Photon counts and arrival times require a dedicated sensor.",
-                    "Aim at the scene and watch the meter as you change exposure or lighting. Tap Hold Reading to freeze the values, then Resume Live to continue."
+                    { "HISTOGRAM & A/B" },
+                    "Measure the distribution of brightness in the camera preview. Compare a held reference with a live reading.",
+                    "Hold a reference, then change the lighting, framing or camera exposure to see the difference."
                 ) { box, _ ->
-                    val readout = v253LiveValue(activity.lightScopeReading()).apply { textSize = 12f }
-                    box.addView(readout)
-                    var held = false
-                    box.addView(v253MiniAction("HOLD READING") {}.apply {
-                        setOnClickListener {
-                            held = !held
-                            text = if (held) "RESUME LIVE" else "HOLD READING"
-                            if (!held) readout.text = activity.lightScopeReading()
-                        }
-                    })
-                    handler.post(object : Runnable {
-                        override fun run() {
-                            if (activity.isFinishing || activity.isDestroyed) return
-                            if (!held && readout.isShown) readout.text = activity.lightScopeReading()
-                            handler.postDelayed(this, 650L)
-                        }
-                    })
+                    if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                        box.addView(v253MiniAction("OPEN LIGHT SCOPE") {
+                            setDrawer(false)
+                            activity.closeCameraTools()
+                            activity.openLightScopeDeck()
+                        }.apply { tag = "tool03_open_scope" })
+                    } else {
+                        box.addView(v253LiveValue("Open Main Camera to use Light Scope."))
+                    }
                 },
                 v253CameraTool(
                     "Tool 04 • Motion Events",

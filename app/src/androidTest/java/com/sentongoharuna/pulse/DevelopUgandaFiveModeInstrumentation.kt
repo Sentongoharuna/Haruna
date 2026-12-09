@@ -64,6 +64,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "constructionRegionLabelsFollowExportCues" to { checkConstructionExport(this, app) },
             "movingRecognitionAndThreeSavedCopies" to { checkMovingRecognition(this, app) },
             "nightVideoReadingsAndOneTakeRate" to { checkNightVideo(this, app) },
+            "lightScopeHistogramAndReferenceComparison" to { checkLightScope(this, app) },
             "telephotoLensAndIdleCameraOptions" to { checkTelephotoOptions(this, app) },
             "zoomBurstRetainsOriginalAndComparesAlignedDetail" to { checkZoomBurst(this, app) },
             "aperturePickerFollowsActiveLens" to { checkMainAperture(this, app) },

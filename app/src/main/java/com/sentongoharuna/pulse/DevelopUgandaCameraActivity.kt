@@ -976,10 +976,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         if (v261MonitorVisible() && !cleanModeEnabled) View.VISIBLE else View.GONE
                 }
 
+                val lightScopeActive = viewfinderControls?.showingLightScope == true
                 val stripExposure = mainControlsEnabled() &&
                     (v261HighlightShadowAssistOn || stripHighlightWarnings() || viewfinderControls?.showingNight == true)
                 if (
-                    (stripExposure || viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
+                    (lightScopeActive || stripExposure || viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     (!cleanModeEnabled || proSensor.metersIso || viewfinderControls?.measuringHighlights == true) &&
                     cameraPreviewStreaming &&
                     ::previewView.isInitialized &&
@@ -1018,13 +1019,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             viewfinderControls?.highlightFrame(bitmap, proZebra)
                             if (proSensor.metersIso && viewfinderControlsEnabled()) meterMainShutter(bitmap)
                             motionEventsView?.submitFrame(bitmap)
+                            val scopeLens = exposureLensKey()
                             lightScopeSample = DevelopUgandaV277LightingExposure.analysePreview(
                                 this@DevelopUgandaCameraActivity,
                                 bitmap,
                                 v277PrimaryFaceX.takeIf { SystemClock.elapsedRealtime() - v277LastFaceSeenMs < 1800L },
                                 v277PrimaryFaceY.takeIf { SystemClock.elapsedRealtime() - v277LastFaceSeenMs < 1800L },
-                                v277PrimaryFaceArea.takeIf { SystemClock.elapsedRealtime() - v277LastFaceSeenMs < 1800L }
+                                v277PrimaryFaceArea.takeIf { SystemClock.elapsedRealtime() - v277LastFaceSeenMs < 1800L },
+                                scopeActive = lightScopeActive,
                             )
+                            lightScopeLens = scopeLens
+                            lightScopeCapturedAt = SystemClock.elapsedRealtime()
                         } catch (_: Exception) {
                         }
                     }
@@ -1034,7 +1039,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     this,
                     when {
                         proSensor.metersIso || objectTrackingActive() || viewfinderControls?.measuringHighlights == true -> 340L
-                        stripExposure || headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
+                        lightScopeActive || stripExposure || headFocusActive() || motionEventsEnabled() || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() ||
                             DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true) -> 620L
                         else -> 1100L
                     }
@@ -2749,6 +2754,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun installCameraTools(rows: List<CameraToolRow>) { viewfinderControls?.installCameraTools(rows) }
     internal fun closeCameraTools() { viewfinderControls?.closeCameraTools() }
     internal fun openNightViewDeck() { viewfinderControls?.openNightVideo() }
+    internal fun openLightScopeDeck() { viewfinderControls?.openLightScope() }
     internal fun studioRoot() = root
 
     internal fun viewfinderDials(group: Int): List<CameraDial> {
@@ -4582,6 +4588,20 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private var lightScopeSample: DevelopUgandaV277LightingExposure.Snapshot? = null
+    private var lightScopeLens: String? = null
+    private var lightScopeCapturedAt = 0L
+
+    internal fun lightScopeState(): LightScopeState {
+        if (!cameraPreviewStreaming) return LightScopeState("Waiting for live preview")
+        if (cleanModeEnabled) return LightScopeState("Sampling paused in Clean View")
+        val lens = exposureLensKey()
+        val sample = lightScopeSample
+        val age = SystemClock.elapsedRealtime() - lightScopeCapturedAt
+        if (lens == null || lens != lightScopeLens || sample == null ||
+            sample.histogram.size != LightScopeHistogram.BIN_COUNT || age !in 0L..2200L
+        ) return LightScopeState("Waiting for a fresh preview sample", lens = lens)
+        return LightScopeState("Live preview", lens, sample)
+    }
 
     internal fun lightScopeReading(): String {
         if (!cameraPreviewStreaming) return "WAITING FOR LIVE PREVIEW"

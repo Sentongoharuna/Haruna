@@ -1,0 +1,124 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Rect
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.View
+import android.widget.ScrollView
+import android.widget.TextView
+
+internal fun checkLightScope(runner: Instrumentation, app: Context) {
+    val prefs = app.duSharedPreferences(DevelopUgandaV277LightingExposure.PREFS, Context.MODE_PRIVATE)
+    val previousCoach = if (prefs.contains("lighting_coach")) prefs.getBoolean("lighting_coach", true) else null
+    prefs.edit().putBoolean("lighting_coach", false).commit()
+    try {
+        check(LightScopeHistogram.bin(0) == 0 && LightScopeHistogram.bin(15) == 0)
+        check(LightScopeHistogram.bin(16) == 1 && LightScopeHistogram.bin(255) == 15)
+        check(LightScopeHistogram.fractions(List(16) { 0 }).isEmpty())
+        check(LightScopeHistogram.fractions(List(16) { -1 }).isEmpty())
+        val testFrame = Bitmap.createBitmap(40, 24, Bitmap.Config.ARGB_8888)
+        try {
+            val pixels = IntArray(40 * 24) { if (it % 40 < 20) Color.BLACK else Color.WHITE }
+            testFrame.setPixels(pixels, 0, 40, 0, 0, 40, 24)
+            val sample = DevelopUgandaV277LightingExposure.analysePreview(
+                app, testFrame, null, null, null, scopeActive = true,
+            )
+            check(sample.histogram.first() == 480 && sample.histogram.last() == 480)
+            check(sample.histogram.sum() == 960)
+            val fractions = LightScopeHistogram.fractions(sample.histogram)
+            check(fractions.first() == .5f && fractions.last() == .5f)
+            check(sample.shadowPct == 50 && sample.highlightPct == 50)
+        } finally {
+            testFrame.recycle()
+        }
+
+        fun shell(command: String) =
+            ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand(command))
+                .bufferedReader().use { it.readText() }
+        fun <T> ui(action: () -> T): T {
+            var result: Result<T>? = null
+            runner.runOnMainSync { result = runCatching(action) }
+            return requireNotNull(result).getOrThrow()
+        }
+        fun await(label: String, condition: () -> Boolean) {
+            val deadline = SystemClock.uptimeMillis() + 15000
+            do {
+                if (ui(condition)) return
+                SystemClock.sleep(100)
+            } while (SystemClock.uptimeMillis() < deadline)
+            error("Light Scope timed out waiting for $label")
+        }
+
+        val oldSize = Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
+        val oldDensity = Regex("""Override density: (\d+)""").find(shell("wm density"))?.groupValues?.get(1)
+        val priorTimeout = CameraOptionTimeout.seconds(app)
+        try {
+            shell("wm density 160")
+            CameraOptionTimeout.setSeconds(app, 30)
+            for ((layout, size) in listOf("Compact" to "390x870", "Wide" to "820x960")) {
+                shell("wm size $size")
+                SystemClock.sleep(450)
+                val camera = runner.startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
+                fun view(tag: String) = camera.window.decorView.findViewWithTag<View>(tag)
+                try {
+                    await("$layout viewfinder") { view("viewfinder_controls")?.isAttachedToWindow == true }
+                    ui {
+                        val controls = view("viewfinder_controls") as ViewfinderControls
+                        controls.onFocusTap(camera.studioRoot().height * .5f)
+                        controls.openToolList()
+                    }
+                    await("$layout Tool 03") { view("numbered_tool_3")?.isShown == true }
+                    ui { check(view("numbered_tool_3")!!.performClick()) }
+                    await("$layout launch") { view("tool03_open_scope")?.isShown == true }
+                    ui { check(view("tool03_open_scope")!!.performClick()) }
+                    await("$layout live histogram") {
+                        view("tool03_layout_" + layout.lowercase(java.util.Locale.US))?.isShown == true &&
+                            view("tool03_scope_hold")?.isEnabled == true &&
+                            view("tool03_scope_histogram")?.contentDescription == "Live brightness histogram"
+                    }
+                    ui {
+                        val deck = Rect()
+                        val record = Rect()
+                        check(view("tool03_scope_viewport")!!.getGlobalVisibleRect(deck))
+                        check(view("gi4_professional_record_tally")!!.getGlobalVisibleRect(record))
+                        check(!Rect.intersects(deck, record))
+                        check(view("tool03_scope_hold")!!.performClick())
+                        check((view("tool03_scope_delta") as TextView).text.startsWith("B − A"))
+                        check(view("tool03_scope_histogram")?.contentDescription == "Live and reference brightness histograms")
+                        check(view("tool03_scope_copy")?.isEnabled == true)
+                    }
+                    saveWorkflowScreenshot(runner, app, "LightScope$layout")
+                    if (layout == "Compact") {
+                        ui { (view("tool03_scope_viewport") as ScrollView).fullScroll(View.FOCUS_DOWN) }
+                        SystemClock.sleep(350)
+                        saveWorkflowScreenshot(runner, app, "LightScopeComparison")
+                    }
+                    ui {
+                        check(view("tool03_scope_clear")!!.performClick())
+                        check(view("tool03_scope_histogram")?.contentDescription == "Live brightness histogram")
+                        check(view("tool03_scope_done")!!.performClick())
+                        check(view("tool03_scope_viewport") == null)
+                    }
+                } finally {
+                    ui { camera.finish() }
+                    runner.waitForIdleSync()
+                }
+            }
+        } finally {
+            shell("wm size " + (oldSize ?: "reset"))
+            shell("wm density " + (oldDensity ?: "reset"))
+            CameraOptionTimeout.setSeconds(app, priorTimeout)
+            SystemClock.sleep(450)
+        }
+    } finally {
+        val edit = prefs.edit()
+        if (previousCoach == null) edit.remove("lighting_coach") else edit.putBoolean("lighting_coach", previousCoach)
+        edit.commit()
+    }
+}

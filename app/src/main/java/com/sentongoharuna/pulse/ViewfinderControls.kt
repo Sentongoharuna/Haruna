@@ -73,9 +73,10 @@ internal class ViewfinderControls(
             postDelayed(this, 200)
         }
     }
-    private var nightPanel: ScrollView? = null
+    private var exposureDeck: ScrollView? = null
     private var reopenNightOnTap = false
-    val showingNight get() = nightPanel != null
+    val showingNight get() = exposureDeck?.tag == "tool02_night_viewport"
+    val showingLightScope get() = exposureDeck?.tag == "tool03_scope_viewport"
     private var formatDialog: AlertDialog? = null
     private var protectionViewport: ScrollView? = null
     private var protection: HighlightProtect? = null
@@ -149,8 +150,8 @@ internal class ViewfinderControls(
 
     fun hideExposure() {
         reopenNightOnTap = false
-        nightPanel?.let { (it.parent as? FrameLayout)?.removeView(it) }
-        nightPanel = null
+        exposureDeck?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        exposureDeck = null
         exposureTimer?.stop(); exposureTimer=null
         zoomBadge?.let { (it.parent as? FrameLayout)?.removeView(it) }; zoomBadge=null
         removeCallbacks(apertureUpdate)
@@ -234,21 +235,35 @@ internal class ViewfinderControls(
     }
 
     fun onFocusTap(y: Float) {
+        if (showingLightScope) return
         revealSettings()
         if (numberedTools?.expanded == true) return
         numberedTools?.reveal()
         if (showingNight || reopenNightOnTap) openNightVideo() else showExposure(false, y)
     }
 
-    fun openNightVideo() {
+    fun openNightVideo() = openExposureDeck(
+        "tool02_night_viewport", true, ::NightViewDeck, NightViewDeck::setWide,
+    )
+
+    fun openLightScope() = openExposureDeck(
+        "tool03_scope_viewport", false, ::LightScopeDeck, LightScopeDeck::setWide,
+    )
+
+    private fun <T : LinearLayout> openExposureDeck(
+        viewportTag: String,
+        reopenNight: Boolean,
+        makeContent: (DevelopUgandaCameraActivity, () -> Unit) -> T,
+        setWide: (T, Boolean) -> Unit,
+    ) {
         if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
         hideExposure()
         closeCameraTools()
         if (selection != null) closeEditor()
         val root = camera.studioRoot()
-        val content = NightViewDeck(camera, ::hideExposure)
+        val content = makeContent(camera, ::hideExposure)
         val panel = ScrollView(camera).apply {
-            tag = "tool02_night_viewport"
+            tag = viewportTag
             addView(content)
         }
         val preferredLeft = preferences.getBoolean("main_ev_left", false)
@@ -282,7 +297,7 @@ internal class ViewfinderControls(
             panel.visibility=VISIBLE
             val wide=area.width()>=dp(590)&&area.height()>=dp(360)
             val width=minOf(dp(if(wide) 592 else 350),area.width())
-            content.setWide(wide)
+            setWide(content, wide)
             content.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.UNSPECIFIED)
             val cap=(area.height()*.75f).roundToInt().coerceAtLeast(dp(140))
             val height=minOf(area.height(),cap,content.measuredHeight)
@@ -307,13 +322,13 @@ internal class ViewfinderControls(
                 observation=null
             }
         })
-        nightPanel=panel
+        exposureDeck=panel
         apertureBack.isEnabled=true
         panel.translationZ=maxOf(camera.studioPreview().z,root.findViewWithTag<View>("gi4_professional_record_tally")?.z?:0f)+dp(12)
         root.addView(panel,FrameLayout.LayoutParams(dp(350),-2,Gravity.TOP or Gravity.LEFT))
         exposureTimer=CameraOptionTimeout.watch(panel,camera.window) {
             hideExposure()
-            reopenNightOnTap=true
+            reopenNightOnTap=reopenNight
         }
     }
 
