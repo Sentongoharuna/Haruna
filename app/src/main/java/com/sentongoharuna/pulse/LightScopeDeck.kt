@@ -8,6 +8,9 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathMeasure
+import android.graphics.Picture
+import android.os.SystemClock
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -16,6 +19,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -66,6 +71,34 @@ internal class LightScopeHistory {
         val midtone get() = levels.midtones
     }
 
+    enum class Trend(val label: String) {
+        WAITING("Gathering frames"), STEADY("Steady light"), RISING("Brightening"), FALLING("Darkening"),
+        WIDENING("Contrast widening"), NARROWING("Contrast narrowing"), SHIFTING("Tones shifting")
+    }
+
+    fun trend(): Trend {
+        val latest = slices.lastOrNull() ?: return Trend.WAITING
+        val prior = slices.dropLast(1).minByOrNull { abs(latest.at - it.at - 1000L) } ?: return Trend.WAITING
+        if (latest.at - prior.at > 2200L) return Trend.WAITING
+        var brightness = 0f
+        var changed = 0f
+        for (bin in latest.bins.indices) {
+            val difference = latest.bins[bin] - prior.bins[bin]
+            brightness += difference * (4 * bin + 1)
+            changed += abs(difference)
+        }
+        val contrast = (latest.levels.highlights - latest.levels.shadows) -
+            (prior.levels.highlights - prior.levels.shadows)
+        return when {
+            brightness >= 5f -> Trend.RISING
+            brightness <= -5f -> Trend.FALLING
+            contrast >= 12 -> Trend.WIDENING
+            contrast <= -12 -> Trend.NARROWING
+            changed >= .30f -> Trend.SHIFTING
+            else -> Trend.STEADY
+        }
+    }
+
     private val slices = ArrayDeque<Slice>()
 
     fun clear() = slices.clear()
@@ -86,6 +119,37 @@ internal class LightScopeHistory {
         const val WINDOW_MS = 8000L
         private const val MIN_INTERVAL_MS = 550L
     }
+}
+
+/** A timed exposure preview calculated from a single measured histogram. */
+internal class LightScopeSweep(val bins: List<Int>, val started: Long) {
+    val history = LightScopeHistory()
+    fun stops(elapsed: Long): Float {
+        val fraction = elapsed.coerceIn(0, DURATION).toFloat() / DURATION
+        return when {
+            fraction < .25f -> -8f * fraction
+            fraction < .75f -> -2f + 8f * (fraction - .25f)
+            else -> 2f - 8f * (fraction - .75f)
+        }
+    }
+
+    fun estimate(stops: Float): List<Int> {
+        if (stops == 0f) return bins
+        val gain = 2.0.pow(stops.toDouble())
+        val counts = IntArray(LightScopeHistogram.BIN_COUNT)
+        bins.forEachIndexed { index, count ->
+            if (count > 0) {
+                val encoded = (index * 4 + 1) / 255.0
+                val linear = if (encoded <= .04045) encoded / 12.92 else ((encoded + .055) / 1.055).pow(2.4)
+                val shifted = (linear * gain).coerceIn(0.0, 1.0)
+                val result = if (shifted <= .0031308) shifted * 12.92 else 1.055 * shifted.pow(1.0 / 2.4) - .055
+                counts[LightScopeHistogram.bin((result * 255).roundToInt())] += count
+            }
+        }
+        return counts.toList()
+    }
+
+    companion object { const val DURATION = 10000L }
 }
 
 internal class LightScopeDeck(
@@ -117,6 +181,17 @@ internal class LightScopeDeck(
     private var scopeMode = ScopeMode.SURFACE
     private val graph = LightScopeChart(context, cyan, amber).apply { tag = "tool03_scope_histogram" }
     private var reference: LightScopeState? = null
+    private var sweep: LightScopeSweep? = null
+    private val sweepButton = button("Light sweep", "tool03_scope_sweep") {
+        if (sweep == null) {
+            val bins = camera.lightScopeState().sample?.histogram.orEmpty()
+            if (LightScopeHistogram.levels(bins) != null) {
+                sweep = LightScopeSweep(bins.toList(), SystemClock.uptimeMillis())
+                if (scopeMode == ScopeMode.COMPARE) selectScope(ScopeMode.TRAILS)
+            }
+        } else sweep = null
+        bind(camera.lightScopeState())
+    }
     private val chartCaption = label(11f, muted)
     private val historyTab = button("Surface", "tool03_scope_history") { selectScope(ScopeMode.SURFACE) }
     private val trailsTab = button("Trails", "tool03_scope_trails") { selectScope(ScopeMode.TRAILS) }
@@ -140,7 +215,7 @@ internal class LightScopeDeck(
         override fun run() {
             if (!isAttachedToWindow) return
             if (isShown) bind(camera.lightScopeState())
-            postDelayed(this, 400)
+            postDelayed(this, if (sweep == null) 400L else 180L)
         }
     }
 
@@ -154,6 +229,7 @@ internal class LightScopeDeck(
                 text = "Light Scope"
                 setTypeface(typeface, Typeface.BOLD)
             }, LayoutParams(0, -2, 1f))
+            addView(sweepButton, LayoutParams(-2, -2).apply { marginEnd = dp(6) })
             addView(button("Done", "tool03_scope_done", close))
         }
         addView(header)
@@ -181,6 +257,7 @@ internal class LightScopeDeck(
 
     private fun selectScope(mode: ScopeMode) {
         scopeMode = mode
+        if (mode == ScopeMode.COMPARE) sweep = null
         for ((tab, choice) in listOf(historyTab to ScopeMode.SURFACE, trailsTab to ScopeMode.TRAILS,
                 histogramTab to ScopeMode.COMPARE)) {
             tab.isSelected = choice == mode
@@ -222,6 +299,7 @@ internal class LightScopeDeck(
             sampleAt = null
             intervalMs = null
             history.clear()
+            sweep = null
         }
         val previousAt = sampleAt
         if (sample != null && sample.timestampMs != previousAt) {
@@ -232,7 +310,22 @@ internal class LightScopeDeck(
         }
         val held = reference
         val baseline = held?.sample
-        status.show(reading.status)
+        val now = SystemClock.uptimeMillis()
+        val preview = sweep?.takeIf { now - it.started < LightScopeSweep.DURATION }
+        if (preview == null) sweep = null
+        sweepButton.show(if (preview == null) "Light sweep" else "Back to live")
+        sweepButton.isEnabled = preview != null || (sample != null && measured > 0 && sample.histogram.isNotEmpty())
+        val displayed = preview?.history ?: history
+        if (preview != null) {
+            val elapsed = now - preview.started
+            val stops = preview.stops(elapsed)
+            preview.history.add(elapsed, preview.estimate(stops))
+            status.show(String.format(Locale.US, "Sweep preview  ·  %+.1f EV  ·  %s", stops, displayed.trend().label))
+        } else {
+            val stale = sample != null && System.currentTimeMillis() - sample.timestampMs > 2200L
+            val activity = if (stale) "Waiting for new frame" else history.trend().label
+            status.show(if (sample == null) reading.status else "${reading.status}  ·  $activity")
+        }
         val phase = when {
             sample == null -> "Awaiting frame"
             measured == 1 -> "Reading luminance"
@@ -273,18 +366,26 @@ internal class LightScopeDeck(
             }
         })
         if (scopeMode != ScopeMode.COMPARE) {
-            val slices = history.readings()
+            val slices = displayed.readings()
             chartCaption.show(if (scopeMode == ScopeMode.TRAILS) "P10 shadows   ·   P50 midtones   ·   P90 highlights"
                 else "Brightness 0–255   ·   Depth = time   ·   Height = √ frequency")
-            graph.bindHistory(slices, scopeMode)
+            graph.bindHistory(slices, scopeMode, displayed.trend(), preview != null)
         } else {
             chartCaption.show("━ Live B     ┄ Reference A")
             graph.bind(sample?.histogram.orEmpty(), baseline?.histogram.orEmpty())
         }
-        hold.isEnabled = sample != null && measured >= 3
+        if (preview != null) {
+            val latest = displayed.readings().lastOrNull()
+            live.show(latest?.let {
+                "Estimated from held frame\nP10 ${it.levels.shadows}  ·  P50 ${it.midtone}  ·  P90 ${it.levels.highlights}"
+            }.orEmpty())
+            delta.show("Previewing −2 to +2 EV. Camera settings stay fixed.")
+            phases.show("Light sweep  ·  ${((now - preview.started) / 1000L) + 1} / 10 s")
+        }
+        hold.isEnabled = preview == null && sample != null && measured >= 3
         hold.show(if (held == null) "Hold as reference A" else "Replace reference A")
-        clear.isEnabled = held != null
-        copy.isEnabled = sample != null || baseline != null
+        clear.isEnabled = preview == null && held != null
+        copy.isEnabled = preview == null && (sample != null || baseline != null)
     }
 
     private fun column() = LinearLayout(context).apply { orientation = VERTICAL }
@@ -346,11 +447,31 @@ private class LightScopeChart(
 
     private var mode = ScopeMode.SURFACE
 
-    fun bindHistory(slices: List<LightScopeHistory.Slice>, nextMode: ScopeMode) {
-        if (history == slices && mode == nextMode) return
+    private var trend = LightScopeHistory.Trend.WAITING
+    private var estimated = false
+    private var arrived = 0L
+    private var terrain: Picture? = null
+    private val measuredCrest = Path()
+    private val crest = PathMeasure()
+    private val highlight = Path()
+    private val tip = FloatArray(2)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        terrain = null
+    }
+
+    fun bindHistory(slices: List<LightScopeHistory.Slice>, nextMode: ScopeMode,
+                    nextTrend: LightScopeHistory.Trend, preview: Boolean) {
+        if (history == slices && mode == nextMode && estimated == preview) return
+        if (history?.lastOrNull()?.at != slices.lastOrNull()?.at || estimated != preview) arrived = SystemClock.uptimeMillis()
+        trend = nextTrend
+        estimated = preview
+        terrain = null
         mode = nextMode
         history = slices
         contentDescription = if (slices.isEmpty()) "Waiting for luminance history"
+            else if (estimated) "Exposure sweep preview, ${slices.size} samples, ${trend.label}"
             else if (mode == ScopeMode.TRAILS) "Live percentile trails, ${slices.size} frame samples"
             else "Live luminance history, ${slices.size} frame samples"
         invalidate()
@@ -359,6 +480,7 @@ private class LightScopeChart(
     fun bind(liveCounts: List<Int>, heldCounts: List<Int>) {
         if (history == null && liveCounts == liveBins && heldCounts == heldBins && contentDescription != null) return
         history = null
+        terrain = null
         liveBins = liveCounts
         heldBins = heldCounts
         live = LightScopeHistogram.fractions(liveCounts)
@@ -389,8 +511,22 @@ private class LightScopeChart(
         canvas.drawRoundRect(border, border, width - border, height - border, 8 * density, 8 * density, paint)
         val slices = history
         if (slices != null) {
-            if (mode == ScopeMode.TRAILS) drawTrails(canvas, slices, left, top, right, bottom)
-            else drawHistory(canvas, slices, left, top, right, bottom)
+            val ageMs = (SystemClock.uptimeMillis() - arrived).coerceAtLeast(0)
+            val animate = android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
+            if (mode == ScopeMode.TRAILS) {
+                drawTrails(canvas, slices, left, top, right, bottom, if (animate) ageMs else 0L)
+            } else if (slices.isNotEmpty()) {
+                val cached = terrain ?: Picture().also { picture ->
+                    val surface = picture.beginRecording(width, height)
+                    drawHistory(surface, slices, left, top, right, bottom)
+                    picture.endRecording()
+                    terrain = picture
+                }
+                canvas.drawPicture(cached)
+                if (animate && ageMs < 520L) drawCrestSweep(canvas, ageMs / 520f)
+            }
+            val duration = if (mode == ScopeMode.TRAILS) 1000L else 520L
+            if (animate && slices.isNotEmpty() && ageMs < duration && isShown) postInvalidateDelayed(33L)
             return
         }
         paint.color = 0x153FB5ED
@@ -565,6 +701,8 @@ private class LightScopeChart(
         paint.strokeWidth = density * 1.3f
         paint.color = 0xFFFFE5B3.toInt()
         canvas.drawPath(line, paint)
+        measuredCrest.set(line)
+        crest.setPath(measuredCrest, false)
         // Place depth pins only on separate, measured local maxima of the back ridge.
         val rear = slices.first()
         val maxima = (1 until lastBin).filter { j ->
@@ -603,13 +741,32 @@ private class LightScopeChart(
         }
     }
 
+    private fun drawCrestSweep(canvas: Canvas, progress: Float) {
+        val distance = crest.length * progress
+        if (!crest.getPosTan(distance, tip, null)) return
+        val color = when (trend) {
+            LightScopeHistory.Trend.RISING -> referenceColor
+            LightScopeHistory.Trend.FALLING -> 0xFF74BCFF.toInt()
+            else -> liveColor
+        }
+        highlight.reset()
+        crest.getSegment(maxOf(0f, distance - crest.length * .16f), distance, highlight, true)
+        paint.style = Paint.Style.STROKE
+        paint.color = color
+        paint.strokeWidth = 3.2f * density
+        canvas.drawPath(highlight, paint)
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(tip[0], tip[1], 3.6f * density, paint)
+    }
+
     private fun drawTrails(canvas: Canvas, slices: List<LightScopeHistory.Slice>,
-                           left: Float, top: Float, right: Float, bottom: Float) {
+                           left: Float, top: Float, right: Float, bottom: Float, ageMs: Long) {
         val latest = slices.lastOrNull() ?: return
-        val span = (latest.at - slices.first().at).coerceAtLeast(1L)
+        val span = LightScopeHistory.WINDOW_MS
+        val axisEnd = latest.at + ageMs.coerceAtMost(1000L)
         val start = left + 20*density
         val end = right - 8*density
-        fun x(s: LightScopeHistory.Slice) = end - (end-start) * (latest.at - s.at).toFloat()/span
+        fun x(s: LightScopeHistory.Slice) = end - (end-start) * (axisEnd - s.at).toFloat()/span
         val low = ((slices.minOf { it.levels.shadows } - 12).coerceAtLeast(0) / 16) * 16
         val high = (((slices.maxOf { it.levels.highlights } + 27) / 16) * 16).coerceAtMost(255)
         fun y(v: Int) = bottom - (bottom-top) * (v - low) / (high - low)
@@ -620,6 +777,8 @@ private class LightScopeChart(
             paint.strokeWidth = .6f*density
             canvas.drawLine(start,y(level),end,y(level),paint)
         }
+        canvas.save()
+        canvas.clipRect(start, top - 3*density, right, bottom + 3*density)
         fill.reset()
         fill.moveTo(x(slices.first()), bottom)
         for (s in slices) fill.lineTo(x(s), y(s.levels.midtones))
@@ -653,11 +812,13 @@ private class LightScopeChart(
             }
             paint.style = Paint.Style.FILL
             for (s in slices) canvas.drawCircle(x(s), y(read(s.levels)), 1.5f*density, paint)
-            canvas.drawCircle(x(latest), y(read(latest.levels)), 3*density, paint)
+            val arrival = 1f - (ageMs / 460f).coerceIn(0f, 1f)
+            canvas.drawCircle(x(latest), y(read(latest.levels)), (2.5f + 2f * arrival) * density, paint)
         }
         trail(0xFF5EADD8.toInt()) { it.shadows }
         trail(liveColor) { it.midtones }
         trail(referenceColor) { it.highlights }
+        canvas.restore()
         caption(canvas,"P50  ${latest.midtone}",start, top-3*density,liveColor,Paint.Align.LEFT)
         caption(canvas,String.format(Locale.US,"%.1f s ago",span/1000.0),start,bottom+13*density,0xFF9EBAC2.toInt(),Paint.Align.LEFT)
         caption(canvas,"Now",end,bottom+13*density,0xFF9EBAC2.toInt(),Paint.Align.RIGHT)

@@ -346,9 +346,12 @@ internal class ViewfinderControls(
             panel.z = maxOf(panel.z, topControl + dp(1))
         }
         root.addView(panel,FrameLayout.LayoutParams(dp(350),-2,Gravity.TOP or Gravity.LEFT))
-        exposureTimer=CameraOptionTimeout.watch(panel,camera.window) {
-            hideExposure()
-            reopenNightOnTap=reopenNight
+        // A live scope is a monitor. Keep collecting readings until Done, Back, or a camera mode change.
+        if (content !is LightScopeDeck) {
+            exposureTimer=CameraOptionTimeout.watch(panel,camera.window) {
+                hideExposure()
+                reopenNightOnTap=reopenNight
+            }
         }
     }
 

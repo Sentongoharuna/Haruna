@@ -11,6 +11,10 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.ScrollView
 import android.widget.TextView
+import android.content.ContentValues
+import android.provider.MediaStore
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 internal fun checkLightScope(runner: Instrumentation, app: Context) {
     val prefs = app.duSharedPreferences(DevelopUgandaV277LightingExposure.PREFS, Context.MODE_PRIVATE)
@@ -41,6 +45,28 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
             history.add(800L, sample.histogram)
             check(history.readings().map { it.at } == listOf(100L, 800L))
             check(history.readings().all { it.midtone == 1 && it.bins.first() == .5f })
+            fun concentrated(bin: Int) = List(64) { if (it == bin) 960 else 0 }
+            val motion = LightScopeHistory()
+            motion.add(0L, concentrated(20))
+            check(motion.trend() == LightScopeHistory.Trend.WAITING)
+            motion.add(1000L, concentrated(20))
+            check(motion.trend() == LightScopeHistory.Trend.STEADY)
+            motion.add(2000L, concentrated(40))
+            check(motion.trend() == LightScopeHistory.Trend.RISING)
+            motion.add(3000L, concentrated(20))
+            check(motion.trend() == LightScopeHistory.Trend.FALLING)
+            motion.add(4000L, List(64) { if (it == 10 || it == 30) 480 else 0 })
+            check(motion.trend() == LightScopeHistory.Trend.WIDENING)
+            motion.add(5000L, concentrated(20))
+            check(motion.trend() == LightScopeHistory.Trend.NARROWING)
+            motion.add(8500L, concentrated(30))
+            check(motion.trend() == LightScopeHistory.Trend.WAITING)
+            val sweep = LightScopeSweep(concentrated(30), 0L)
+            check(sweep.estimate(0f) == sweep.bins && sweep.stops(2500) == -2f && sweep.stops(7500) == 2f)
+            check(sweep.stops(10000) == 0f && sweep.estimate(2f).sum() == 960)
+            val dark = LightScopeHistogram.levels(sweep.estimate(-2f))!!
+            val light = LightScopeHistogram.levels(sweep.estimate(2f))!!
+            check(dark.midtones < 121 && light.midtones > 121)
             history.add(9000L, sample.histogram)
             check(history.readings().single().at == 9000L)
             history.add(20L, sample.histogram)
@@ -144,6 +170,71 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                                 }
                             }
                             changed > pixels.size / 12 && tracedColumns > bounds.width() / 25
+                        }
+                        val durationScale = shell("settings get global animator_duration_scale").trim()
+                        try {
+                            shell("settings put global animator_duration_scale 1")
+                            ui {
+                                check(view("tool03_scope_history")!!.performClick())
+                                check(view("tool03_scope_sweep")!!.performClick())
+                                check(!view("tool03_scope_hold")!!.isEnabled)
+                            }
+                            val states = StringBuilder()
+                            val start = SystemClock.uptimeMillis()
+                            var trails = false
+                            val resolver = app.contentResolver
+                            val info = ContentValues().apply {
+                                put(MediaStore.Downloads.DISPLAY_NAME, "LightScope-Motion.zip")
+                                put(MediaStore.Downloads.MIME_TYPE, "application/zip")
+                                put(MediaStore.Downloads.RELATIVE_PATH, "Download/develop.uganda")
+                                put(MediaStore.Downloads.IS_PENDING, 1)
+                            }
+                            val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, info))
+                            try {
+                                ZipOutputStream(requireNotNull(resolver.openOutputStream(uri)).buffered()).use { zip ->
+                                    zip.setLevel(0)
+                                    do {
+                                        val elapsed = SystemClock.uptimeMillis() - start
+                                        if (elapsed >= 4900L && !trails) {
+                                            ui { check(view("tool03_scope_trails")!!.performClick()) }
+                                            trails = true
+                                        }
+                                        val status = ui { (view("tool03_scope_status") as TextView).text.toString() }
+                                        val frame = requireNotNull(runner.uiAutomation.takeScreenshot())
+                                        val time = SystemClock.uptimeMillis() - start
+                                        val name = "frame-$time.jpg"
+                                        try {
+                                            zip.putNextEntry(ZipEntry(name))
+                                            check(frame.compress(Bitmap.CompressFormat.JPEG, 90, zip))
+                                            zip.closeEntry()
+                                        } finally { frame.recycle() }
+                                        states.append("$time\t$name\t${if (trails) "Trails" else "Surface"}\t$status\n")
+                                        SystemClock.sleep((140L - (SystemClock.uptimeMillis() - start - elapsed)).coerceAtLeast(1L))
+                                    } while (SystemClock.uptimeMillis() - start < 11000L)
+                                    zip.putNextEntry(ZipEntry("readings.tsv"))
+                                    zip.write(states.toString().toByteArray())
+                                    zip.closeEntry()
+                                }
+                                info.clear()
+                                info.put(MediaStore.Downloads.IS_PENDING, 0)
+                                check(resolver.update(uri, info, null, null) == 1)
+                            } catch (error: Throwable) {
+                                resolver.delete(uri, null, null)
+                                throw error
+                            }
+                            check("Sweep preview" in states && " EV " in states)
+                            await("sweep returns to live history") {
+                                view("tool03_scope_histogram")?.contentDescription?.startsWith("Live percentile trails") == true &&
+                                    view("tool03_scope_hold")?.isEnabled == true
+                            }
+                            ui {
+                                check(view("tool03_scope_sweep")!!.performClick())
+                                check(view("tool03_scope_sweep")!!.performClick())
+                                check(view("tool03_scope_hold")!!.isEnabled)
+                            }
+                        } finally {
+                            if (durationScale == "null" || durationScale.isEmpty()) shell("settings delete global animator_duration_scale")
+                            else shell("settings put global animator_duration_scale $durationScale")
                         }
                     }
                     ui { check(view("tool03_scope_ab")!!.performClick()) }

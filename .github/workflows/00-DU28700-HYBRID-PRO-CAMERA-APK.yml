@@ -1,5 +1,5 @@
-name: 00 - DU 291.74 SCULPTED LIGHT SCOPE APK
-# Builds V291.74 from the committed Android project.
+name: 00 - DU 291.75 LIGHT SCOPE MOTION APK
+# Builds V291.75 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29174-sculpted-light-scope'
+      - 'codex/du29175-light-scope-motion'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29174' app/build.gradle.kts
-          grep -F 'versionName = "291.74-sculpted-light-scope"' app/build.gradle.kts
+          grep -F 'versionCode = 29175' app/build.gradle.kts
+          grep -F 'versionName = "291.75-light-scope-motion"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29174-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29175-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29174-SCULPTED-LIGHT-SCOPE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29175-LIGHT-SCOPE-MOTION-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -118,6 +118,7 @@ jobs:
             adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
             for page in Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback NightViewCompact NightViewWide NightViewScope NightViewReview LightScopeCompact LightScopeWide LightScopeComparison LightScopeHistory LightScopeTrails LightScopeWideSurface; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
+            adb pull /sdcard/Download/develop.uganda/LightScope-Motion.zip
             adb pull /sdcard/Pictures/develop.uganda/Editor-Tracks.png
             adb pull /sdcard/Pictures/develop.uganda/Tabletop-Interview.png
             adb pull /sdcard/Pictures/develop.uganda/Gallery-Actions.png
@@ -145,7 +146,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29174-SCULPTED-LIGHT-SCOPE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29175-LIGHT-SCOPE-MOTION-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
@@ -157,6 +158,7 @@ jobs:
             Aperture-Check.txt
             Highlight-Protect-Check.txt
             Workflow-*.png
+            LightScope-Motion.zip
             Editor-Tracks.png
             Tabletop-Interview.png
             Gallery-Actions.png
@@ -170,7 +172,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29174-SCULPTED-LIGHT-SCOPE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29175-LIGHT-SCOPE-MOTION-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
