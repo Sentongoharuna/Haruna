@@ -60,10 +60,6 @@ object DevelopUgandaCameraModeNavigator {
                 // viewfinder, not a blue app-style card. The thin top rule and
                 // selected-mode dot carry structure without covering preview.
                 setBackgroundColor(DevelopUgandaFivemods8Theme.transparent)
-                // Main and Live's existing decks retain a 10dp lower pad. This
-                // cancels that legacy pad while this strip supplies the real
-                // system-bar inset below its own icon row.
-                translationY = dp(10).toFloat()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     setOnApplyWindowInsetsListener { view, insets ->
                         view.setPadding(
@@ -233,13 +229,14 @@ private class DevelopUgandaCameraModeGlyphView(
         val available = (width - thickness * 2).coerceAtLeast(1f)
         val measured = labelPaint.measureText(label)
         if (measured > available) labelPaint.textSize *= available / measured
+        val baseline = height - labelPaint.descent() - resources.displayMetrics.density
         labelPaint.color = edge.ink
         labelPaint.style = Paint.Style.STROKE
-        labelPaint.strokeWidth = thickness
-        canvas.drawText(label, width * 0.5f, height * 0.98f, labelPaint)
+        labelPaint.strokeWidth = minOf(thickness, resources.displayMetrics.density * 1.6f)
+        canvas.drawText(label, width * 0.5f, baseline, labelPaint)
         labelPaint.color = color
         labelPaint.style = Paint.Style.FILL
-        canvas.drawText(label, width * 0.5f, height * 0.98f, labelPaint)
+        canvas.drawText(label, width * 0.5f, baseline, labelPaint)
     }
 
     private fun drawGlyph(canvas: Canvas, unit: Float, color: Int, extra: Float) {

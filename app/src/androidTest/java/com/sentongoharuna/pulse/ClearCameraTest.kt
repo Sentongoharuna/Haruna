@@ -49,7 +49,22 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                         check(!label.typeface.isBold && label.textSize >= 12.9f * label.resources.displayMetrics.scaledDensity)
                         check(label.lineHeight * 2 <= label.height && label.maxLines == 2)
                     }
-                    check(labels.all { it.currentTextColor == Color.WHITE && it.shadowRadius == 0f })
+                    for (label in labels + (find("camera_mode_settings") as TextView) + (find("f12_identity_badge") as TextView)) {
+                        check(label.currentTextColor == Color.WHITE && label.shadowRadius == 0f)
+                        val display = label.layout.text as? android.text.Spanned ?: error("Missing backing on ${label.tag}")
+                        val backing = display.getSpans(0, display.length, android.text.style.BackgroundColorSpan::class.java).first()
+                        val onWhite = androidx.core.graphics.ColorUtils.compositeColors(backing.backgroundColor, Color.WHITE)
+                        check(androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE, onWhite) >= 4.5)
+                    }
+                    val strip = find("fivemods_8_icon_strip") as android.view.ViewGroup
+                    val modes = strip.getChildAt(1) as android.view.ViewGroup
+                    for (i in 0 until modes.childCount) {
+                        val tab = modes.getChildAt(i)
+                        val visible = Rect()
+                        check(tab.getLocalVisibleRect(visible) && visible.bottom >= tab.height - 1) {
+                            "Bottom of mode ${tab.contentDescription} is clipped on $name: $visible"
+                        }
+                    }
                     separated(hud, "camera_mode_settings"); separated(hud, q); separated(hud, lut); separated(q, lut)
                     separated("numbered_tools_touch", lut); separated("numbered_tools_touch", hud)
                     check(find("numbered_tools_touch")!!.performClick())

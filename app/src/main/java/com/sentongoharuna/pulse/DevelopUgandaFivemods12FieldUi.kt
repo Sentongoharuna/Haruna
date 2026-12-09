@@ -507,7 +507,10 @@ object DevelopUgandaFivemods12CameraShell {
             setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             panel.addView(this, LinearLayout.LayoutParams(-1, dp(20)))
         } else null
-        listOfNotNull(badge, state, mode, format, codec, timecode, storage, battery, audio, device, exposure).forEach(CameraPreviewStyle::readable)
+        listOfNotNull(badge, state, mode, format, codec, timecode, storage, battery, audio, device, exposure).forEach { label ->
+            CameraPreviewStyle.readable(label)
+            CameraPreviewStyle.protectPreviewLabel(label)
+        }
         root.addView(
             lane,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP).apply {

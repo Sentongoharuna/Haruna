@@ -141,6 +141,8 @@ internal fun checkGallery(runner: Instrumentation, app: Context, tests: Context)
         source.recycle()
         await("single preview after sharing") { frame("Selected photo") != null }
         runner.waitForIdleSync()
+        // The edit test just displayed the platform’s short save confirmation over the action labels.
+        android.os.SystemClock.sleep(2500)
         val screenshot = requireNotNull(runner.uiAutomation.takeScreenshot())
         try { requireNotNull(resolver.openOutputStream(file("Gallery-Actions.png", "image/png"))).use {
             check(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
