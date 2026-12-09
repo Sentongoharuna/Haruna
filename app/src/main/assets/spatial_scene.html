@@ -79,6 +79,28 @@
 [data-corner] #analysisDepth {display:block;max-height:none;background:#081322;border:1px solid #3d597d;border-radius:7px}
 [data-corner] #analysisNote,[data-corner] #analysisDepthCaption {margin:6px 0;font-size:12px}
 [data-corner] #sceneAnalysis h3 {font-size:13px;margin:10px 0 5px}
+
+[data-corner] #analysisWide:empty,[data-corner] #analysisInline:empty {display:none}
+[data-corner] #analysisWide #sceneAnalysis {margin-bottom:0}
+[data-corner] #toolReady {
+ display:grid;gap:8px;align-content:center;padding:15px 12px;
+ border:1px solid #47618b;border-radius:11px;background:#111e34;
+}
+[data-corner] #toolReady[hidden] {display:none}
+[data-corner] #toolReady h2 {margin:0;color:#fff;font-size:15px}
+[data-corner] #toolReady ol {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;padding:0;list-style:none}
+[data-corner] #toolReady li {padding:6px 8px;border:1px solid #3d597d;border-radius:6px;color:#e7f1ff}
+[data-corner] #toolReady li b {color:#a3fff0;margin-inline-end:6px;font-variant-numeric:tabular-nums}
+[data-corner] #buildMeter {display:grid;gap:4px;margin:7px 0;color:#fff;font-variant-numeric:tabular-nums}
+[data-corner] #buildMeter[hidden] {display:none}
+[data-corner] #buildMeter div {display:flex;gap:6px;justify-content:space-between;align-items:center}
+[data-corner] #buildPercent {color:#a3fff0;font-weight:650}
+[data-corner] #processProgress {height:6px;border:0;border-radius:6px;overflow:hidden}
+[data-corner] #processProgress::-webkit-progress-bar {background:#263850}
+[data-corner] #processProgress::-webkit-progress-value {background:#94f4e4;transition:width 130ms linear}
+@media(prefers-reduced-motion:reduce) {
+ [data-corner] #processProgress::-webkit-progress-value {transition:none}
+}
 </style>
 <body>
 <header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
@@ -99,8 +121,14 @@
 <label>Horizontal lens field of view in degrees <input id="fov" type="number" min="20" max="150" value="61" step="any"></label>
 <p>Measure travel between the two camera positions for approximate metric depth. Enter the field of view of the recorded frame. Leave travel empty for relative units.</p></details>
 <output id="timing"></output><br><button id="left" disabled>Set first view</button><button id="right" disabled>Build from second view</button>
+<div id="analysisWide" class="corner-only"></div>
 </section>
 <section class="tool-result" aria-label="Reconstruction and exports">
+<div id="toolReady" class="corner-only">
+<h2>Reconstruction preview</h2>
+<p>Select the first view to start. The preview follows the pair through each stage.</p>
+<ol><li><b>01</b>Sources</li><li><b>02</b>Matches</li><li><b>03</b>Depth</li><li><b>04</b>Final 3D</li></ol>
+</div>
 <section id="reconstructionProcess" class="corner-only" hidden aria-labelledby="processHeading">
 <h2 id="processHeading">Reconstruction stages</h2>
 <div id="processSteps">
@@ -110,7 +138,10 @@
 <button data-stage="final" aria-pressed="false" disabled>4 Final 3D</button>
 </div>
 <div id="processStatus" role="status"></div>
+<div id="buildMeter" hidden>
+<div><span id="buildPhase">Matching source frames</span><strong id="buildPercent">0%</strong></div>
 <progress id="processProgress" aria-label="Rows processed" hidden></progress>
+</div>
 <button id="processCancel" hidden>Cancel build</button>
 <div id="processMetrics" hidden>
 <span>Samples<strong id="samplesRead">0</strong></span><span>Verified<strong id="matchesRead">0</strong></span><span>Discarded<strong id="rejectedRead">0</strong></span>
@@ -120,7 +151,7 @@
 <div id="processPick" role="status" hidden></div>
 <p id="processDescription"></p>
 <button id="processOpenOrbit" hidden>Open 3D Orbit</button>
-<details id="sceneAnalysis" hidden>
+<div id="analysisInline"><details id="sceneAnalysis" hidden>
 <summary>Analysis and report</summary>
 <dl id="analysisMetrics"></dl>
 <h3>Depth distribution</h3>
@@ -128,7 +159,7 @@
 <p id="analysisDepthCaption"></p>
 <p id="analysisNote"></p>
 <button id="saveAnalysis" type="button">Save analysis report</button>
-</details>
+</details></div>
 </section>
 <section id="workspace" class="corner-only" hidden>
 <button id="comparison" aria-pressed="true">Compare</button>
@@ -269,19 +300,23 @@ async function buildScene(){
   if(live)stopLive(true);
   sourceViews(firstDetail||sceneBitmap(firstFrame),detail||sceneBitmap(secondFrame),w,h,
    'Source A '+(livePair?'held':firstTime.toFixed(2)+' s')+' · Source B '+(livePair?'held':secondTime.toFixed(2)+' s'));
-  el('processProgress').hidden=el('processCancel').hidden=false;
+  el('buildMeter').hidden=el('processProgress').hidden=el('processCancel').hidden=false;
+  el('processProgress').value=0;
+  el('buildPhase').textContent='Matching source frames';
+  updateLiveCounter('buildPercent','0%');
   msg.textContent='Processing the selected pair…';
   await new Promise(requestAnimationFrame);
   if(token!==buildEpoch)return;
   summary=await matchWithProgress(matchViews(firstFrame,secondFrame,w,h,opt),h,step,token);
   if(!summary||token!==buildEpoch)return;
+  el('buildPhase').textContent='Matching complete';
   el('processStatus').textContent='Estimating depth from '+summary.matches.length+' verified pairs…';
   await new Promise(requestAnimationFrame);
   if(token!==buildEpoch)return;
   result=triangulate(firstFrame,w,h,summary.matches,opt);
   building=false;
   right.disabled=false;
-  el('processProgress').hidden=el('processCancel').hidden=true;
+  el('buildMeter').hidden=el('processProgress').hidden=el('processCancel').hidden=true;
   if(result.length<24){
    el('processStatus').textContent='Only '+result.length+' reliable pairs. Try a closer second view with more shared texture.';
    showStage('matches');
@@ -338,6 +373,8 @@ function resetProcess() {
  building=false;
  el('reconstructionProcess').hidden=true;
  el('processProgress').hidden=true;
+ el('buildMeter').hidden=true;
+ el('toolReady').hidden=false;
  el('processCancel').hidden=true;
  process.frames=[];
  process.matches=[];
@@ -356,6 +393,7 @@ function sourceViews(firstImage, secondImage, width, height, label) {
  process.height=height;
  process.unit='';
  el('reconstructionProcess').hidden=false;
+ el('toolReady').hidden=true;
  el('processStatus').textContent=label;
  showStage('sources');
 }
@@ -411,6 +449,25 @@ function createAnalysis(points,counts,width,height,report) {
  };
 }
 
+const expandedStudio=matchMedia('(min-width:620px) and (min-height:500px)');
+function syncAnalysisPane() {
+ if(!studio)return;
+ const analysis=el('sceneAnalysis');
+ const mount=el(expandedStudio.matches?'analysisWide':'analysisInline');
+ if(analysis.parentNode!==mount)mount.appendChild(analysis);
+}
+
+function updateLiveCounter(id,value) {
+ const node=el(id), label=String(value);
+ if(node.textContent===label)return;
+ node.textContent=label;
+ if(building&&node.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  for(const animation of node.getAnimations())animation.cancel();
+  node.animate([{opacity:.72,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],
+    {duration:170,easing:'ease-out'});
+ }
+}
+
 function publishAnalysis(data) {
  process.analysis=data;
  const list=el('analysisMetrics');
@@ -446,7 +503,10 @@ function publishAnalysis(data) {
   'Relative scale. Enter measured camera travel to estimate depth in metres.':
   'Approximate metric scale · '+data.scale.travel_cm+' cm measured travel · '+data.scale.horizontal_fov_deg+'° horizontal field of view.')+
   ' Coverage counts grid cells with a verified point. Shifts are measured on the sampled frames.';
- el('sceneAnalysis').hidden=false;
+ const analysis=el('sceneAnalysis');
+ analysis.hidden=false;
+ syncAnalysisPane();
+ analysis.open=expandedStudio.matches;
 }
 
 async function saveAnalysisReport() {
@@ -539,9 +599,9 @@ function paintStage() {
 
  el('processMetrics').hidden=!(stage==='matches'&&counts);
  if(counts){
-  el('samplesRead').textContent=counts.checked;
-  el('matchesRead').textContent=matches.length;
-  el('rejectedRead').textContent=counts.unmatched+counts.inconsistent;
+  updateLiveCounter('samplesRead',counts.checked);
+  updateLiveCounter('matchesRead',matches.length);
+  updateLiveCounter('rejectedRead',counts.unmatched+counts.inconsistent);
  }
  el('processScale').hidden=stage!=='depth';
  const pick=el('processPick');
@@ -594,6 +654,7 @@ async function matchWithProgress(iterator, height, step, token) {
    process.counts=state;
    process.matches=state.matches;
    progress.value=rows;
+   updateLiveCounter('buildPercent',Math.round(100*rows/total)+'%');
    process.scan=rows/total;
    el('processStatus').textContent='Matching row '+rows+' of '+total+' · '+state.matches.length+' verified pairs';
    showStage(process.stage==='sources'&&rows===1?'matches':process.stage);
@@ -1012,6 +1073,7 @@ if (studio) {
  };
  el('bookmark').onclick = addBookmark;el('restoreView').onclick = restoreBookmark;
  el('still').onclick = saveStill;el('orbitClip').onclick = saveOrbit;
- addEventListener('resize', () => setMode(mode));
+ syncAnalysisPane();
+ addEventListener('resize', () => {syncAnalysisPane();setMode(mode);});
 }
 </script>

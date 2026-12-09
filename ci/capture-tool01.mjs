@@ -35,6 +35,7 @@ try {
   await new Promise(requestAnimationFrame);
   return points.length;
  })()`);
+ await evalJS("if(el('sceneAnalysis').parentElement.id!=='analysisWide'||!el('sceneAnalysis').open)throw Error('Expanded analysis did not use the capture column')");
  const size=(await cdp('Page.getLayoutMetrics')).cssContentSize;
  const screen=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,
   clip:{x:0,y:0,width:832,height:Math.ceil(size.height),scale:1}});
@@ -46,7 +47,7 @@ try {
  await evalJS("if(getComputedStyle(document.querySelector('.tool-layout')).gridTemplateColumns.split(' ').length!==1||points.length!==window.beforeFold)throw Error('Folded layout lost the compact column or result');showStage('matches');el('reconstructionProcess').scrollIntoView({block:'start'})");
  const folded=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Folded.png',Buffer.from(folded.data,'base64'));
- await evalJS("setMode('coverage');document.getElementById('workspace').scrollIntoView({block:'start'})");
+ await evalJS("if(el('sceneAnalysis').parentElement.id!=='analysisInline')throw Error('Compact analysis did not return below the stages');setMode('coverage');document.getElementById('workspace').scrollIntoView({block:'start'})");
  const compact=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Coverage.png',Buffer.from(compact.data,'base64'));
  for(const [stage,name] of [['sources','Sources'],['matches','Matches'],['depth','Depth'],['final','Final-3D']]){

@@ -39,7 +39,10 @@ try {
   const built=buildScene();
   await until(()=>building&&process.counts&&el('processProgress').value>0);
   if(el('processProgress').hidden||process.points.length)throw Error('Matching progress appeared out of order');
+  if(el('buildMeter').hidden||el('toolReady').hidden!==true||el('buildPercent').textContent!==Math.round(100*el('processProgress').value/el('processProgress').max)+'%')throw Error('Live percent lost the measured row progress');
+  if(Number(el('samplesRead').textContent)!==process.counts.checked)throw Error('Live sample counter does not match the processing pass');
   await built;
+  if(!el('buildMeter').hidden)throw Error('Completed build still shows the live progress meter');
   if(el('workspace').hidden||comparison.hidden||points.length<24)throw Error('Comparison did not open');
   if(process.counts.checked!==process.matches.length+process.counts.unmatched+process.counts.inconsistent)throw Error('Match totals do not reconcile');
   if(process.stage!=='depth'||process.points.length!==points.length)throw Error('Depth stage did not retain the actual output');
