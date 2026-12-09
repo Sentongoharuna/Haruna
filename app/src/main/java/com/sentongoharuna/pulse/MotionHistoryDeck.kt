@@ -1,6 +1,9 @@
 package com.sentongoharuna.pulse
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -164,8 +167,20 @@ internal class MotionHistoryDeck(private val camera: DevelopUgandaCameraActivity
     private val tint=0xffa4e6dd.toInt()
     private fun dp(v:Int)=(v*d).roundToInt()
     private fun line(size:Float, color:Int)=TextView(context).apply {textSize=size;setTextColor(color);setPadding(dp(3),dp(4),dp(3),dp(3))}
+    private fun surface(selected:Boolean=false):RippleDrawable{
+        val fill=GradientDrawable().apply {
+            cornerRadius=dp(7).toFloat()
+            setColor(if(selected) 0xff205052.toInt() else 0xff132e3a.toInt())
+            setStroke(dp(1),if(selected) 0xff78c6b9.toInt() else 0xff42616c.toInt())
+        }
+        return RippleDrawable(ColorStateList.valueOf(0x4477d9c3),fill,null)
+    }
     private fun action(title:String,id:String,run:()->Unit)=Button(context).apply{
-        text=title;tag=id;isAllCaps=false;textSize=12f;minWidth=0;minimumWidth=0;setPadding(dp(5),0,dp(5),0)
+        text=title;tag=id;isAllCaps=false;textSize=12f;minWidth=0;minimumWidth=0;minHeight=dp(44);minimumHeight=dp(44)
+        setPadding(dp(8),0,dp(8),0)
+        backgroundTintList=null;background=surface()
+        setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),
+            intArrayOf(0xffa3bbc0.toInt(),0xffeef5ef.toInt())))
         setOnClickListener { CameraButtonSetup.feedback(this);run() }
     }
     private val graph=MotionHistoryCanvas(context)
@@ -201,10 +216,10 @@ internal class MotionHistoryDeck(private val camera: DevelopUgandaCameraActivity
         header.addView(line(20f,Color.WHITE).apply{text="Motion history"},LayoutParams(0,-2,1f))
         header.addView(action("Done","tool04_history_done",close));addView(header);addView(status)
         val controls=LinearLayout(context)
-        controls.addView(liveButton,LayoutParams(0,-2,1f));controls.addView(demo,LayoutParams(0,-2,1f));addView(controls)
+        controls.addView(liveButton,LayoutParams(0,-2,1f).apply { marginEnd=dp(5) });controls.addView(demo,LayoutParams(0,-2,1f));addView(controls)
         information.addView(counts);information.addView(legend)
         val choices=LinearLayout(context)
-        filters.forEach { (_,button)-> choices.addView(button,LayoutParams(0,-2,1f)) }
+        filters.forEachIndexed { index,(_,button)-> choices.addView(button,LayoutParams(0,-2,1f).apply { if(index>0)marginStart=dp(4) }) }
         information.addView(choices);information.addView(explanation)
         addView(cols);setWide(false)
     }
@@ -223,9 +238,11 @@ internal class MotionHistoryDeck(private val camera: DevelopUgandaCameraActivity
         val now=if(currentPass==null)wall else wall-started
         val filter=camera.motionPolarity();val sens=camera.motionSensitivity()
         filters.forEach { (mode,button)->
-            if(button.isSelected!=(mode==filter)) button.isSelected=mode==filter
-            button.setTextColor(if(mode==filter) tint else 0xffbfd0d4.toInt())
-            button.setBackgroundColor(if(mode==filter) 0xff22494e.toInt() else 0xff132c37.toInt())
+            val selected=mode==filter
+            if(button.isSelected!=selected){
+                button.isSelected=selected
+                button.background=surface(selected)
+            }
         }
         if(currentPass!=null && (demoAt<0 || now-demoAt>=100)){
             currentPass.update(now,when(sens){"SUBTLE"->.16f;"LARGE"->.45f;else->.28f});demoAt=now

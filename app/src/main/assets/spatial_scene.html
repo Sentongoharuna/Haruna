@@ -2306,6 +2306,24 @@ function startCapturePresentation() {
   'Lines connect features verified in both directions.','Turn the points to see which surfaces the pair could reconstruct.'];
  const buttons=[...card.querySelectorAll('[data-lesson]')];
  const examples=[];
+ const projectionCache=new WeakMap();
+ function fitCloud(pts){
+  let fit=projectionCache.get(pts);if(fit)return fit;
+  const median=k=>pts.map(p=>p[k]).sort((a,b)=>a-b)[pts.length>>1];
+  const origin=[median(0),median(1),median(2)];
+  const xs=[],ys=[];
+  for(const angle of [-.30,0,.30]){
+   for(const p of pts){
+    const x=p[0]-origin[0],y=p[1]-origin[1],z=p[2]-origin[2];
+    xs.push(x*Math.cos(angle)+z*Math.sin(angle));ys.push(y*.94+z*.17);
+   }
+  }
+  xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);
+  const edge=(arr,q)=>arr[Math.floor((arr.length-1)*q)];
+  const x0=edge(xs,.025),x1=edge(xs,.975),y0=edge(ys,.025),y1=edge(ys,.975);
+  fit={origin,mx:(x0+x1)/2,my:(y0+y1)/2,scale:Math.min(480/Math.max(.001,x1-x0),148/Math.max(.001,y1-y0))};
+  projectionCache.set(pts,fit);return fit;
+ }
  const originalClicks=stageTiles.map(({button})=>button.onclick);
  let teachingTiles=false,showDepth=false;
  let example=null,exampleFirst=null,phase=0,phaseTime=0,previous=0,shown=true,request=0,ready=false;
@@ -2363,14 +2381,18 @@ function startCapturePresentation() {
   }else{
    const pts=data.points;
    if(pts.length){
-    const bounds=isLive?{center,scale}:example.bounds;
-    const angle=reduced.matches?.20:.30*Math.sin(u*Math.PI*2);
+    const fit=fitCloud(pts),angle=reduced.matches?.20:.30*Math.sin(u*Math.PI*2);
     const cs=Math.cos(angle),sn=Math.sin(angle);
+    for(let row=0;row<4;row++)line(52-row*8,164+row*9,546+row*8,164+row*9,'#17323c');
+    for(let col=0;col<8;col++)line(52+col*70.6,164,28+col*77.4,191,'#17323c');
+    ink.save();ink.beginPath();ink.rect(6,13,588,185);ink.clip();
     for(const p of pts){
-     const dx=p[0]-bounds.center[0],dy=p[1]-bounds.center[1],dz=p[2]-bounds.center[2];
-     const x=300+(dx*cs+dz*sn)*bounds.scale,y=111-(dy*.94+dz*.17)*bounds.scale;
-     ink.fillStyle='rgb('+p[3]+','+p[4]+','+p[5]+')';ink.fillRect(x,y,3.6,3.6);
+     const dx=p[0]-fit.origin[0],dy=p[1]-fit.origin[1],dz=p[2]-fit.origin[2];
+     const x=300+(dx*cs+dz*sn-fit.mx)*fit.scale,y=103-(dy*.94+dz*.17-fit.my)*fit.scale;
+     ink.fillStyle='rgba(80,151,159,.34)';ink.fillRect(x-1.1,y-1.1,5.7,5.7);
+     ink.fillStyle='rgb('+p[3]+','+p[4]+','+p[5]+')';ink.fillRect(x,y,4,4);
     }
+    ink.restore();
    }
    label(pts.length+' colored 3D points',14,218,'#b0e6df');
   }
@@ -2445,9 +2467,7 @@ function startCapturePresentation() {
   const firstPixels=pixels(a),secondPixels=pixels(b),opt={step:5,threshold:.82,travel:1,focal:w/(2*Math.tan(61*Math.PI/360)),unitScale:1};
   const it=matchViews(firstPixels,secondPixels,w,h,opt);let state=it.next();while(!state.done)state=it.next();
   const matches=state.value.matches,pts=triangulate(firstPixels,w,h,matches,opt);
-  const mid=[0,1,2].map(k=>pts.map(p=>p[k]).sort((a,b)=>a-b)[pts.length>>1]);
-  const radii=pts.map(p=>Math.hypot(p[0]-mid[0],p[1]-mid[1],p[2]-mid[2])).sort((a,b)=>a-b);
-  example={a,b,w,h,matches,points:pts,bounds:{center:mid,scale:122/Math.max(.001,radii[Math.floor(radii.length*.85)])}};
+  example={a,b,w,h,matches,points:pts};
   for(const idx of [1,2,3,3]){
    paint(example,idx,.35,false);
    const mini=document.createElement('canvas');mini.width=320;mini.height=116;
