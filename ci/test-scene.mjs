@@ -157,5 +157,73 @@ try {
  })()`);
  assert(upgraded[0]>24&&upgraded[1]>100&&upgraded[2]>100,JSON.stringify(upgraded));
  console.log('Around Corners Studio comparison, coverage, live capture, bookmark and exports passed:',upgraded);
+ const v65=await evalJS(`(async()=>{
+  const until=async f=>{for(let i=0;i<200&&!f();i++)await new Promise(r=>setTimeout(r,30));if(!f())throw Error(msg.textContent+' / '+el('filmStatus').textContent)};
+  const dt=new DataTransfer();
+  dt.items.add(new File([Uint8Array.from(atob('${fixture}'),ch=>ch.charCodeAt(0))],'fusion.mp4',{type:'video/mp4'}));
+  el('file').files=dt.files;el('file').dispatchEvent(new Event('change'));
+  await until(()=>!left.disabled&&!el('filmstrip').hidden);
+  await findVideoPairs();
+  const pair=el('candidateList').querySelector('button');
+  if(!pair)throw Error('No verified pair suggested');
+  pair.click();
+  await until(()=>!right.disabled);
+  if(pair.getAttribute('aria-pressed')!=='true'||!process.frames[1])throw Error('Suggestion did not load both source views');
+
+  seek.value=0;seek.oninput();await until(()=>!left.disabled);
+  left.click();seek.value=400;seek.oninput();await until(()=>!right.disabled);
+  el('baseline').value='20';await buildScene();
+  const original=points.length;
+  seek.value=160;seek.oninput();await until(()=>!left.disabled&&!el('mergeThird').disabled);
+  await addThirdView();
+  if(process.pairData.length!==2||process.pair!==1||points.length<=original||process.analysis.fusion.added_points!==points.length-original)
+   throw Error('Source C did not add supported points: '+el('fusionStatus').textContent);
+  if(!(report.third_s>report.first_s)||process.analysis.fusion.shared_anchors<18)throw Error('Missing fusion evidence');
+  showStage('sources');
+  if(el('fusionAC').getAttribute('aria-pressed')!=='true'||(expandedStudio.matches&&el('wideBLabel').textContent!=='Source C'))throw Error('Source C did not reach Sources');
+  showStage('matches');
+  if(Number(el('matchesRead').textContent)!==process.pairData[1].counts.matches.length)throw Error('Source C did not reach Matches');
+  showStage('depth');
+  if(!el('processDescription').textContent.includes('Combined depth'))throw Error('Source C did not reach Depth');
+  showStage('final');
+  const projected=point=>{
+   const w=process.width,h=process.height,f=Math.min(w/c.width,h/c.height);
+   const pos=projectOrbitPoint(point);
+   return [(w-c.width*f)/2+pos[0]*f,(h-c.height*f)/2+pos[1]*f];
+  };
+  const tap=point=>{
+   const rect=processCanvas.getBoundingClientRect(),w=process.width,h=process.height;
+   const fit=Math.min(processCanvas.clientWidth/w,processCanvas.clientHeight/h);
+   const [x,y]=projected(point);
+   selectProcessMatch({clientX:rect.left+(rect.width-w*fit)/2+x*fit,clientY:rect.top+(rect.height-h*fit)/2+y*fit});
+  };
+  const inside=point=>{const [x,y]=projected(point);return x>5&&x<process.width-5&&y>5&&y<process.height-5};
+  const registered=[...process.pairData[1].additions].find(inside);
+  if(!registered)throw Error('No new point is visible in Final 3D');
+  tap(registered);
+  if(processPoint()!==registered||process.pair!==1)throw Error('A registered point could not trace from 3D back to Source C');
+  showStage('sources');
+  if(processPoint()!==registered||!el('tracePartner').textContent.includes('C'))throw Error('Source C point trace was not retained');
+  showStage('final');
+  const zoom=el('zoom').valueAsNumber;
+  el('orbitNear').click();
+  if(el('zoom').valueAsNumber<=zoom)throw Error('Orbit zoom control failed');
+  el('orbitFit').click();
+  const unclipped=processCanvas.toDataURL();
+  el('orbitSlice').value=0;el('orbitSlice').oninput();
+  if(!el('sliceLabel').textContent.includes(' m')||processCanvas.toDataURL()===unclipped)throw Error('Depth slice did not change the visible points');
+  el('orbitFit').click();
+  const a=points.find(inside),b=points.find(candidate=>{
+   if(!inside(candidate))return false;
+   const [x,y]=projected(a),[bx,by]=projected(candidate);return Math.hypot(x-bx,y-by)>16;
+  });
+  el('measureOrbit').click();tap(a);tap(b);
+  const [ma,mb]=process.measurePoints;
+  if(!mb||!el('orbitDistance').textContent.includes(Math.hypot(ma[0]-mb[0],ma[1]-mb[1],ma[2]-mb[2]).toFixed(2)+' m'))
+   throw Error('Metric point distance is incorrect');
+  return [original,points.length,process.analysis.fusion.shared_anchors,el('orbitDistance').textContent];
+ })()`);
+ assert(v65[1]>v65[0]&&v65[2]>=18,JSON.stringify(v65));
+ console.log('Pair suggestions, Source C connection through all four stages, depth slice, zoom and metric distance passed:',v65);
  ws.close();
 }finally{chrome.kill()}

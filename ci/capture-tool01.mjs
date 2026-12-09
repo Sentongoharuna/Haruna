@@ -49,11 +49,17 @@ try {
   showStage('depth');
  })()`);
  await evalJS("if(el('sceneAnalysis').parentElement.id!=='analysisWide'||!el('sceneAnalysis').open)throw Error('Expanded analysis did not use the capture column')");
+ await evalJS("showStage('final');el('choosePoint').click();yaw=.25;pitch=.12;paintStage();window.foldTrace=process.selectedMatch");
+ await cdp('Emulation.setDeviceMetricsOverride',{width:399,height:931,deviceScaleFactor:2,mobile:true});
+ await evalJS("(async()=>{await new Promise(requestAnimationFrame);syncWideSources();if(process.stage!=='final'||process.selectedMatch!==window.foldTrace||yaw!==.25||pitch!==.12||!el('wideSources').hidden)throw Error('Fold discarded the active reconstruction view')})()");
+ await cdp('Emulation.setDeviceMetricsOverride',{width:832,height:1230,deviceScaleFactor:1.5,mobile:false});
+ await evalJS("(async()=>{await new Promise(requestAnimationFrame);syncWideSources();if(process.stage!=='final'||process.selectedMatch!==window.foldTrace||yaw!==.25||el('wideSources').hidden)throw Error('Unfold discarded the active reconstruction view')})()");
+ await evalJS("showStage('depth')");
  const size=(await cdp('Page.getLayoutMetrics')).cssContentSize;
  const screen=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,
   clip:{x:0,y:0,width:832,height:Math.ceil(size.height),scale:1}});
  writeFileSync('Tool-01-Comparison.png',Buffer.from(screen.data,'base64'));
- await evalJS("showStage('matches');el('choosePoint').click();window.beforeFold=points.length;window.scrollTo(0,0)");
+ await evalJS("showStage('matches');if(!process.selectedMatch)el('choosePoint').click();window.beforeFold=points.length;window.scrollTo(0,0)");
  const wide=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Unfolded.png',Buffer.from(wide.data,'base64'));
  await cdp('Emulation.setDeviceMetricsOverride',{width:399,height:931,deviceScaleFactor:2,mobile:true});
@@ -72,6 +78,12 @@ try {
    await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:position.x+36,y:position.y+5});
    await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,x:position.x+36,y:position.y+5});
    if(await evalJS('yaw')===position.yaw)throw Error('The final-stage canvas did not rotate');
+   const pinchX=position.x+70, pinchY=position.y+8;
+   const beforeZoom=await evalJS("el('zoom').valueAsNumber");
+   await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:pinchX-16,y:pinchY,id:1},{x:pinchX+16,y:pinchY,id:2}]});
+   await cdp('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:pinchX-29,y:pinchY,id:1},{x:pinchX+29,y:pinchY,id:2}]});
+   await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   if(await evalJS("el('zoom').valueAsNumber")<=beforeZoom)throw Error('Pinch did not zoom the orbit');
    await evalJS("el('reconstructionProcess').scrollIntoView({block:'start'})");
   }
   const image=await cdp('Page.captureScreenshot',{format:'png'});
@@ -88,5 +100,22 @@ try {
  await evalJS("el('clipAssembly').open=true;el('clipAssembly').scrollIntoView({block:'start'});if(el('clipAssembly').hidden)throw Error('Missing assembly panel')");
  const assembly=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Assembly.png',Buffer.from(assembly.data,'base64'));
+ await evalJS("findVideoPairs()");
+ await evalJS("el('filmstrip').scrollIntoView({block:'start'})");
+ const suggestions=await cdp('Page.captureScreenshot',{format:'png'});
+ writeFileSync('Tool-01-Frame-Pairs.png',Buffer.from(suggestions.data,'base64'));
+ await evalJS(`(async()=>{
+  const until=async predicate=>{for(let i=0;i<160&&!predicate();i++)await new Promise(r=>setTimeout(r,30));if(!predicate())throw Error(el('guide').textContent)};
+  const images=process.pairData[0].frames.map(frame=>frame.toDataURL());
+  let at=0;
+  window.Output.preview=()=>{const index=at++;setTimeout(()=>receivePreview(images[Math.min(index,1)],index+1),10)};
+  el('live').click();
+  await until(()=>!left.disabled);
+  left.click();
+  await until(()=>!el('captureAdvice').hidden&&el('captureEvidence').textContent.endsWith('vertical shift'));
+  el('liveControls').scrollIntoView({block:'start'});
+ })()`);
+ const guidance=await cdp('Page.captureScreenshot',{format:'png'});
+ writeFileSync('Tool-01-Live-Guide.png',Buffer.from(guidance.data,'base64'));
  ws.close();
 }finally{chrome.kill()}
