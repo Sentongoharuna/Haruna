@@ -112,7 +112,20 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
     fun chooseSection(host: View, title: String, screenshot: String? = null) {
         ui { check(host.findViewWithTag<Button>("studio_section_picker").performClick()) }
         test.waitForIdleSync()
-        if (screenshot != null) saveWorkflowScreenshot(test, app, screenshot)
+        if (screenshot != null) {
+            ui {
+                val dialog = WindowInspector.getGlobalWindowViews().asReversed().first { window ->
+                    window.findViewWithTag<View>("studio_section_search") != null
+                }
+                val search = dialog.findViewWithTag<android.widget.EditText>("studio_section_search")
+                val list = descendants(dialog).filterIsInstance<android.widget.ListView>().first()
+                search.setText("no-such-section")
+                check(list.count == 0 && dialog.findViewWithTag<View>("studio_sections_empty").isShown)
+                search.setText(if (title == "Deliver") "LIV" else "rifi")
+                check(list.count == 1 && list.getItemAtPosition(0).toString() == title)
+            }
+            saveWorkflowScreenshot(test, app, screenshot)
+        }
         ui {
             val list = WindowInspector.getGlobalWindowViews().asReversed().flatMap(::descendants)
                 .filterIsInstance<android.widget.ListView>().first { it.isShown }
@@ -206,7 +219,7 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                             }
                             saveWorkflowScreenshot(test, app, "StudioSettings")
                             ui { descendants(content).filterIsInstance<android.widget.EditText>().first().setText("audio") }
-                            chooseSection(content, "Search", "SettingsSections")
+                            chooseSection(content, "Verification", "SettingsSections")
                             ui { check(descendants(content).filterIsInstance<android.widget.EditText>().first().text.isEmpty()) }
                         } finally { ui { settings.finish() }; test.waitForIdleSync() }
                     } finally { test.removeMonitor(monitor) }

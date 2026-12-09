@@ -39,10 +39,12 @@ class GalleryActivity : AppCompatActivity() {
     private var position = 0L
     private var comparisonMs = 0L
     private var referenceFirst = false
+    private var wipePhotos = false
+    private var wipePercent = 50
     private var photoZoom=1f
     private var photoX=.5f
     private var photoY=.5f
-    private fun resetPhotoCrop() { photoZoom=1f; photoX=.5f; photoY=.5f }
+    private fun resetPhotoCrop() { photoZoom=1f; photoX=.5f; photoY=.5f; wipePhotos=false; wipePercent=50 }
     private var player: ExoPlayer? = null
     private var lensCard: TextView?=null
     private var lensTimer: CameraOptionTimeout?=null
@@ -106,6 +108,8 @@ class GalleryActivity : AppCompatActivity() {
         quarterTurns = state?.getInt("turns") ?: 0
         position = state?.getLong("position") ?: 0L
         referenceFirst = state?.getBoolean("referenceFirst") ?: false
+        wipePhotos = state?.getBoolean("wipePhotos") ?: false
+        wipePercent = (state?.getInt("wipePercent", 50) ?: 50).coerceIn(0, 100)
         comparisonMs = state?.getLong("comparisonMs") ?: 0L
         photoZoom=state?.getFloat("photoZoom",1f) ?: 1f
         photoX=state?.getFloat("photoX",.5f) ?: .5f; photoY=state?.getFloat("photoY",.5f) ?: .5f
@@ -322,21 +326,7 @@ class GalleryActivity : AppCompatActivity() {
         val commands = LinearLayout(this).apply { gravity = Gravity.CENTER }
         toolsRow.addView(commands, LinearLayout.LayoutParams(-1, -2))
         commands.addView(button("Change reference") { pickReference.launch(arrayOf(if (video) "video/*" else "image/*")) })
-        val panel = object : LinearLayout(this) {
-            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-                val width = MeasureSpec.getSize(widthSpec)
-                val height = MeasureSpec.getSize(heightSpec)
-                val direction = if (width >= dp(600) || width > height * 1.25f) HORIZONTAL else VERTICAL
-                if (orientation != direction) {
-                    orientation = direction
-                    for (i in 0 until childCount) {
-                        getChildAt(i).layoutParams = if (direction == HORIZONTAL) LayoutParams(0, -1, 1f)
-                            else LayoutParams(-1, 0, 1f)
-                    }
-                }
-                super.onMeasure(widthSpec, heightSpec)
-            }
-        }.apply {
+        val panel = GalleryComparisonPanes(this).apply {
             tag = "gallery_compare_panes"
             orientation = LinearLayout.VERTICAL
             showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
@@ -354,6 +344,7 @@ class GalleryActivity : AppCompatActivity() {
             val image = picture(title)
             frame.addView(image)
             frame.addView(label(title + " · " + nameOf(uri)).apply {
+                tag = "gallery_pane_label"
                 textSize = 12f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.MIDDLE
@@ -380,6 +371,39 @@ class GalleryActivity : AppCompatActivity() {
         }.apply { tag = "gallery_compare_swap" }
         commands.addView(swap)
         if (!video) {
+            val divider = SeekBar(this).apply {
+                tag = "gallery_wipe_position"
+                contentDescription = "Photo comparison divider"
+                max = 100
+                progress = wipePercent
+                minimumHeight = dp(48)
+            }
+            val mode = button("Wipe", "Switch photo comparison layout") {
+                wipePhotos = !wipePhotos
+                panel.wipeEnabled = wipePhotos
+                divider.visibility = if (wipePhotos) View.VISIBLE else View.GONE
+                val toggle = commands.findViewWithTag<Button>("gallery_wipe")
+                toggle.text = if (wipePhotos) "Split" else "Wipe"
+                toggle.contentDescription = if (wipePhotos) "Show both photo panes" else "Overlay photos with a draggable divider"
+            }.apply {
+                tag = "gallery_wipe"
+                text = if (wipePhotos) "Split" else "Wipe"
+                contentDescription = if (wipePhotos) "Show both photo panes" else "Overlay photos with a draggable divider"
+            }
+            commands.addView(mode)
+            toolsRow.addView(divider, LinearLayout.LayoutParams(-1, -2))
+            divider.visibility = if (wipePhotos) View.VISIBLE else View.GONE
+            panel.wipeEnabled = wipePhotos
+            panel.percent = wipePercent
+            panel.onDrag = { value -> divider.progress = value }
+            divider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                override fun onProgressChanged(bar: SeekBar, value: Int, user: Boolean) {
+                    wipePercent = value
+                    panel.percent = value
+                }
+            })
             bindPhotoComparison(left, right, images, commands)
             return
         }
@@ -528,6 +552,8 @@ class GalleryActivity : AppCompatActivity() {
                 saveBusy = false
                 if (saved.isSuccess) {
                     retain(destination)
+                    resetPhotoCrop()
+                    referenceFirst = false
                     reference = source
                     item = destination
                     mime = "image/png"
@@ -592,6 +618,7 @@ class GalleryActivity : AppCompatActivity() {
         out.putString("reference", reference?.toString()); out.putString("action", action?.name)
         out.putInt("turns", quarterTurns); out.putLong("position", player?.currentPosition ?: position)
         out.putBoolean("referenceFirst", referenceFirst)
+        out.putBoolean("wipePhotos", wipePhotos); out.putInt("wipePercent", wipePercent)
         out.putLong("comparisonMs", comparisonMs)
     }
     override fun onDestroy() { generation++; frameJob?.cancel(true); releasePlayer(); worker.shutdown(); super.onDestroy() }

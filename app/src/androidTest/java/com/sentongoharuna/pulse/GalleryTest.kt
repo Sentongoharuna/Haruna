@@ -152,7 +152,34 @@ internal fun checkGallery(runner: Instrumentation, app: Context, tests: Context)
                     check(frame("Reference") === referenceImage && frame("Selected") != null)
                 }
                 saveWorkflowScreenshot(runner, app, "GalleryCompare$layout")
-                ui { check(tagged("compare_swap").performClick()) }
+                ui { check(tagged("wipe").performClick()) }
+                await("full size photo overlay on $layout") {
+                    val panes = tagged("compare_panes") as LinearLayout
+                    (0..1).all { panes.getChildAt(it).width == panes.width && panes.getChildAt(it).height == panes.height }
+                }
+                ui {
+                    val bar = tagged("wipe_position") as SeekBar
+                    check(bar.performAccessibilityAction(android.R.id.accessibilityActionSetProgress, Bundle().apply {
+                        putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 25f)
+                    }))
+                    val panes = tagged("compare_panes") as LinearLayout
+                    val width = panes.width
+                    check(kotlin.math.abs(panes.getChildAt(0).clipBounds!!.right - width * .25f) <= 1)
+                    val start = SystemClock.uptimeMillis()
+                    for ((action, fraction) in listOf(android.view.MotionEvent.ACTION_DOWN to .25f,
+                        android.view.MotionEvent.ACTION_MOVE to .65f, android.view.MotionEvent.ACTION_UP to .65f)) {
+                        val event = android.view.MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
+                            width * fraction, panes.height * .5f, 0)
+                        try { check(panes.dispatchTouchEvent(event)) } finally { event.recycle() }
+                    }
+                    check(bar.progress == 65)
+                    check(panes.getChildAt(1).clipBounds!!.left == panes.getChildAt(0).clipBounds!!.right)
+                }
+                saveWorkflowScreenshot(runner, app, "GalleryWipe$layout")
+                ui {
+                    check(tagged("wipe").performClick())
+                    check(tagged("compare_swap").performClick())
+                }
             }
         } finally {
             shell("wm size " + (initialSize ?: "reset"))

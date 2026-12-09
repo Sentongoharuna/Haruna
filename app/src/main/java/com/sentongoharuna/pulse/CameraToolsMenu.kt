@@ -94,8 +94,27 @@ internal class CameraToolsMenu(
             clipToOutline = true
         }
         panel = box
-        if (!list) box.addView(button("$caption ▾", "numbered_tools_touch") { reveal(true) })
-        else {
+        val pinnedTitle = preferences.getString("pinned_tool", null)
+        val pinnedTool = tools.firstOrNull { it.title == pinnedTitle }
+        if (!list) {
+            val launcher = button("$caption ▾", "numbered_tools_touch") { reveal(true) }
+            if (pinnedTool != null) {
+                val name = pinnedTool.title.substringAfter(" • ", pinnedTool.title)
+                launcher.text = "$caption ▾\nHold for $name"
+                launcher.maxLines = 2
+                launcher.ellipsize = android.text.TextUtils.TruncateAt.END
+                launcher.contentDescription = "$caption. Hold to open $name"
+                androidx.core.view.ViewCompat.replaceAccessibilityAction(launcher,
+                    androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+                    "Open pinned tool: $name") { view, _ -> view.performLongClick() }
+                launcher.setOnLongClickListener {
+                    reveal(true)
+                    panel?.let { showControls(it, pinnedTool.title, pinnedTool.controls) }
+                    true
+                }
+            }
+            box.addView(launcher)
+        } else {
             val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
             header.addView(button("$caption ▴", "numbered_tools_close", ::close), LinearLayout.LayoutParams(0, -2, 1f))
             header.addView(button("?", "numbered_tools_coach") {
@@ -111,8 +130,7 @@ internal class CameraToolsMenu(
                 addView(categories)
             }
             items.addView(rail)
-            val pinnedTitle = preferences.getString("pinned_tool", null)
-            tools.firstOrNull { it.title == pinnedTitle }?.let { tool ->
+            pinnedTool?.let { tool ->
                 val pinned = button("Pinned · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_pinned") {
                     showControls(box, tool.title, tool.controls)
                 }

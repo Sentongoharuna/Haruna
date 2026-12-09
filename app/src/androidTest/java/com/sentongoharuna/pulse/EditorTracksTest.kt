@@ -100,6 +100,19 @@ internal fun checkEditorTracks(runner: Instrumentation, app: Context, tests: Con
         press("editor_expand_preview")
         await("expanded preview") { tag("editor_preview").height > originalHeight && !tag("editor_workspace_tabs").isShown }
         check(ui { (tag("editor_preview") as PlayerView).player === originalPlayer })
+        ui {
+            val surface = tag("editor_preview") as PlayerView
+            val player = requireNotNull(surface.player)
+            val position = player.currentPosition
+            surface.showController()
+            val rewind = surface.findViewById<Button>(androidx.media3.ui.R.id.exo_rew_with_amount)
+            val forward = surface.findViewById<Button>(androidx.media3.ui.R.id.exo_ffwd_with_amount)
+            check(rewind.text.isNotBlank() && forward.text.isNotBlank())
+            player.seekTo(500L)
+            check(forward.performClick() && player.currentPosition > 500L)
+            check(rewind.performClick() && player.currentPosition == 0L)
+            player.seekTo(position)
+        }
         saveWorkflowScreenshot(runner, app, "ExpandedEditor")
         ui { editor!!.onBackPressedDispatcher.onBackPressed() }
         await("restored editor") { tag("editor_workspace_tabs").isShown && tag("editor_preview").height == originalHeight }

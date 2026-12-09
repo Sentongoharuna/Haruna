@@ -108,6 +108,16 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                 saveWorkflowScreenshot(test, app, "PinnedTool$name")
                 ui {
                     check(find("numbered_tools_pinned")!!.performClick())
+                    check(find("numbered_tool_back")!!.performClick())
+                    check(find("numbered_tools_close")!!.performClick())
+                    (find("viewfinder_controls") as ViewfinderControls).onFocusTap(host.height * .55f)
+                    val launcher = requireNotNull(find("numbered_tools_touch"))
+                    check(launcher.isLongClickable && launcher.contentDescription.contains("Subject Recognition", true))
+                }
+                saveWorkflowScreenshot(test, app, "QuickPin$name")
+                ui {
+                    check(find("numbered_tools_touch")!!.performLongClick())
+                    check((find("numbered_tool_back") as TextView).text.contains("Subject Recognition", true))
                     val unpin = requireNotNull(find("numbered_tool_pin"))
                     check(unpin.isSelected && unpin.performClick() && !unpin.isSelected)
                     check(find("numbered_tool_back")!!.performClick())

@@ -2,6 +2,11 @@ package com.sentongoharuna.pulse
 
 import android.content.Context
 import android.graphics.Rect
+import android.view.WindowManager
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.TextView
+import androidx.core.widget.doAfterTextChanged
 import android.view.View
 import android.widget.Button
 import android.widget.HorizontalScrollView
@@ -109,15 +114,7 @@ internal object WorkflowPageNavigation {
             DevelopUgandaBroadcastPresentation.workflowAction(this)
             setOnClickListener {
                 WorkflowTouch.action(this)
-                val names = sections.map { it.first }.toTypedArray()
-                DevelopUgandaDialogStyler.PageBuilder(context)
-                    .setTitle("Go to section")
-                    .setSingleChoiceItems(names, current) { dialog, index ->
-                        dialog.dismiss()
-                        buttons[index].performClick()
-                    }
-                    .setNegativeButton("Close", null)
-                    .show()
+                openDirectory(context, sections.map { it.first }, current) { index -> buttons[index].performClick() }
             }
         }
         return LinearLayout(context).apply {
@@ -125,6 +122,75 @@ internal object WorkflowPageNavigation {
             setBackgroundColor(theme.surface)
             addView(rail, LinearLayout.LayoutParams(0, -2, 1f))
             addView(directory, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = theme.spacingUnitPx })
+        }
+    }
+
+    private fun openDirectory(context: Context, names: List<String>, current: Int, jump: (Int) -> Unit) {
+        val theme = DevelopUgandaFivemods8Theme
+        val gap = theme.spacingUnitPx
+        val builder = DevelopUgandaDialogStyler.PageBuilder(context)
+        val matches = names.indices.toMutableList()
+        val rows = ArrayAdapter<String>(builder.context, android.R.layout.simple_list_item_single_choice,
+            ArrayList(names))
+        val title = TextView(builder.context).apply {
+            text = "Go to section"
+            WorkflowMenuStyle.heading(this)
+        }
+        val search = EditText(builder.context).apply {
+            tag = "studio_section_search"
+            hint = "Find a section"
+            isSingleLine = true
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
+            setTextColor(theme.content)
+            setHintTextColor(theme.contentDim)
+            setPaddingRelative(gap, gap / 2, gap, gap / 2)
+            background = DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised)
+        }
+        val empty = TextView(builder.context).apply {
+            text = "No matching sections"
+            tag = "studio_sections_empty"
+            WorkflowMenuStyle.description(this)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
+        val header = LinearLayout(builder.context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(gap * 2, gap, gap * 2, gap)
+            isFocusableInTouchMode = true
+            addView(title)
+            addView(search, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+            addView(empty, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
+            requestFocus()
+        }
+        val dialog = builder.setCustomTitle(header)
+            .setSingleChoiceItems(rows, current) { picker, position ->
+                picker.dismiss()
+                jump(matches[position])
+            }
+            .setNegativeButton("Close", null)
+            .show()
+        dialog.window?.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        search.doAfterTextChanged { entry ->
+            val query = entry.toString().trim()
+            matches.clear()
+            matches.addAll(names.indices.filter { names[it].contains(query, ignoreCase = true) })
+            rows.setNotifyOnChange(false)
+            rows.clear()
+            rows.addAll(matches.map(names::get))
+            rows.notifyDataSetChanged()
+            dialog.listView.clearChoices()
+            val selected = matches.indexOf(current)
+            if (selected >= 0) dialog.listView.setItemChecked(selected, true)
+            dialog.listView.setSelection(0)
+            empty.visibility = if (matches.isEmpty()) View.VISIBLE else View.GONE
+        }
+        search.setOnEditorActionListener { _, action, _ ->
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_GO && matches.size == 1) {
+                dialog.dismiss()
+                jump(matches.single())
+                true
+            } else false
         }
     }
 
