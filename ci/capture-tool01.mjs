@@ -112,7 +112,7 @@ try {
   el('live').click();
   await until(()=>!left.disabled);
   left.click();
-  await until(()=>!el('captureAdvice').hidden&&el('captureEvidence').textContent.endsWith('vertical shift'));
+  await until(()=>Number(el('previewCount').textContent)>=2&&!el('captureAdvice').hidden&&el('captureEvidence').textContent.endsWith('vertical shift'));
   el('liveControls').scrollIntoView({block:'start'});
  })()`);
  const guidance=await cdp('Page.captureScreenshot',{format:'png'});

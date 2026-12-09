@@ -166,6 +166,7 @@ try {
   await findVideoPairs();
   const pair=el('candidateList').querySelector('button');
   if(!pair)throw Error('No verified pair suggested');
+  if(differentFrames(first??presented,first??presented))throw Error('A duplicate frame was accepted as new evidence');
   pair.click();
   await until(()=>!right.disabled);
   if(pair.getAttribute('aria-pressed')!=='true'||!process.frames[1])throw Error('Suggestion did not load both source views');

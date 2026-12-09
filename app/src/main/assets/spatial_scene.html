@@ -493,7 +493,29 @@ el('file').onchange=e=>{if(!e.target.files.length||saveInProgress||exportingView
  el('filmStatus').textContent='';
  stopLive();cameraPair=false;liveImage.hidden=true;v.hidden=true;el('emptySource').hidden=true;reset();first=null;firstSize=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);const file=e.target.files[0];sourceKey=JSON.stringify([file.name,file.size,file.lastModified]);src=URL.createObjectURL(file);v.src=src;msg.textContent='Loading video…'};
 let presented=null, generation=0;
-function acceptFrame(attempt=0){const id=++generation;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(id!==generation||cameraPair||v.seeking||v.readyState<2)return;presented=grab();if(presented[3]===0){if(attempt<45)setTimeout(()=>{if(id===generation)acceptFrame(attempt+1)},24);else msg.textContent='Choose a frame using the slider.';return}el('timing').textContent='Current '+v.currentTime.toFixed(2)+' s'+(first?' · First '+firstTime.toFixed(2)+' s':'');left.disabled=false;right.disabled=!first||v.currentTime<=firstTime;if(report)el('mergeThird').disabled=Boolean(registering);queueGuide()}));}
+function acceptFrame(attempt=0){
+ const id=++generation;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(id!==generation||cameraPair||v.seeking||v.readyState<2)return;
+  presented=grab();
+  if(presented[3]===0){
+   if(attempt<45)setTimeout(()=>{if(id===generation)acceptFrame(attempt+1)},24);
+   else msg.textContent='Choose a frame using the slider.';
+   return;
+  }
+  const canPair=first&&v.currentTime>firstTime;
+  el('timing').textContent='Current '+v.currentTime.toFixed(2)+' s'+(first?' · First '+firstTime.toFixed(2)+' s':'');
+  left.disabled=false;
+  right.disabled=!canPair;
+  if(report)el('mergeThird').disabled=Boolean(registering);
+  if(studio&&!report&&!building&&process.frames[0]){
+   process.frames[1]=canPair?detailFrame(v):null;
+   el('processStatus').textContent='Source A '+firstTime.toFixed(2)+' s'+(canPair?' · Source B preview '+v.currentTime.toFixed(2)+' s':' selected');
+   paintStage();
+  }
+  queueGuide();
+ }));
+}
 v.onloadeddata=()=>{if(!(v.duration>0&&isFinite(v.duration))){el('emptySource').hidden=false;msg.textContent='Choose a video with a known duration.';return} if(!cameraPair){v.hidden=false;el('emptySource').hidden=true;}const ratio=240/Math.max(v.videoWidth,v.videoHeight);frame.width=Math.max(1,Math.round(v.videoWidth*ratio));frame.height=Math.max(1,Math.round(v.videoHeight*ratio));seek.value=0;seek.disabled=false;if(studio)el('filmstrip').hidden=false;v.currentTime=Math.min(.01,v.duration/2);acceptFrame();msg.textContent='Choose the first view.'};
 v.onerror=()=>{v.hidden=true;el('filmstrip').hidden=true;if(!cameraPair)el('emptySource').hidden=false;msg.textContent='This video could not be opened.';};
 seek.oninput=()=>{if(building){reset();msg.textContent="Build interrupted. Choose the second view again."}el('mergeThird').disabled=true;generation++;presented=null;left.disabled=right.disabled=true;v.currentTime=Math.min(Math.max(0,v.duration-.03),v.duration*seek.value/1000)};
@@ -1172,12 +1194,14 @@ function paintStage() {
   });
  } else if(stage==='depth') {
   instrumentGrid(ink,w,h,12,8);
-  for(const p of points.slice(0,Math.ceil(points.length*process.reveal))) {
+  const shown=points.slice(0,Math.ceil(points.length*process.reveal));
+  shown.forEach((p,index)=>{
    const t=Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.0001,far-near)));
-   ink.fillStyle=depthColor(t);
+   const revealing=process.reveal<1&&index>=shown.length-22;
+   ink.fillStyle=revealing?'#59f6ae':depthColor(t);
    const side=Math.max(2,(report?.sample_step||3)-.45);
    ink.fillRect(p[6]-side/2,p[7]-side/2,side,side);
-  }
+  });
   if(overlay)paintCoverage(ink,w,h);
   if(selectedMatch)drawTraceRing(ink,selectedMatch[0],selectedMatch[1]);
  } else {
@@ -1457,6 +1481,14 @@ function frameTexture(pixels,w,h){
  return count?total/count:0;
 }
 
+function differentFrames(a,b){
+ let delta=0;
+ for(let i=0;i<a.length;i+=32){
+  delta+=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);
+ }
+ return delta>Math.ceil(a.length/32)*1.5;
+}
+
 function captureReading(e,w,texture){
  if(texture<5)return 'Add more texture';
  if(e.matches.length<8||e.areas.size<6)return 'Keep more of the same scene in view';
@@ -1561,6 +1593,7 @@ async function findVideoPairs(){
     const a=frames[i],b=frames[i+distance];
     if(!b)continue;
     signal.throwIfAborted();
+    if(!differentFrames(a.pixels,b.pixels)){bar.value++;continue;}
     const e=quickEvidence(a.pixels,b.pixels,width,height,opt);
     if(captureReading(e,width,Math.min(a.texture,b.texture))==='Capture ready'){
      const score=e.areas.size/12+e.rate-Math.abs(e.shift/width-.035)*2-e.rise*.1;
@@ -1619,6 +1652,16 @@ function updateGuide() {
  if(!opt||firstSize[0]!==frame.width||firstSize[1]!==frame.height){
   guide.textContent='Keep the same orientation and check capture settings.';
   advice.hidden=true;
+  return;
+ }
+ if(currentTime()<=firstTime+.001||!differentFrames(first,presented)){
+  const action='Slide a little farther';
+  guide.dataset.quality='attention';
+  guide.textContent='First view held. Continue sideways to capture a distinct second view.';
+  advice.hidden=!live;advice.dataset.ready='false';
+  el('captureAction').textContent=action;
+  el('captureEvidence').textContent='Waiting for camera movement';
+  paintCaptureGuide({areas:new Set()},action,opt.travel);
   return;
  }
  const {width:w,height:h}=frame;
