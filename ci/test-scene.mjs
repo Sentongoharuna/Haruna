@@ -47,6 +47,15 @@ try {
   if(!process.frames[1]||process.stage!=='sources')throw Error('Source pair was lost');
   showStage('matches');
   if(!el('processDescription').textContent.includes(process.matches.length+' matched'))throw Error('Missing verified match count');
+  if(Number(el('samplesRead').textContent)!==process.counts.checked || el('processMetrics').hidden)throw Error('Instrument counters lost the actual sample count');
+  const match=process.matches.find(p=>p[0]>20&&p[1]>20);
+  const pane=processCanvas.getBoundingClientRect(),w=process.width,h=process.height;
+  const unit=Math.min(processCanvas.clientWidth/(2*w),processCanvas.clientHeight/h);
+  selectProcessMatch({clientX:pane.left+(pane.width-2*w*unit)/2+match[0]*unit,
+   clientY:pane.top+(pane.height-h*unit)/2+match[1]*unit});
+  if(process.selectedMatch!==match||el('processPick').hidden)throw Error('Match inspection did not highlight the sampled point');
+  showStage('depth');
+  if(el('processScale').hidden||!el('processMetrics').hidden)throw Error('Depth scale or stage counters ignore the active view');
   showStage('final');
   if(el('processOpenOrbit').hidden||process.stage!=='final')throw Error('Final stage did not expose the orbit');
 
