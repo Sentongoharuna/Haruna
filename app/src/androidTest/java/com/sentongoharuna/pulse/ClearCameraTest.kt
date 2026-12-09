@@ -83,6 +83,17 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                 }
                 saveWorkflowScreenshot(test, app, "Clear$name")
                 ui {
+                    check(find("tool_group_TRACKING")!!.performClick())
+                    for (i in 1..12) check(find("numbered_tool_$i")!!.isShown == (i in 4..7))
+                    check(find("numbered_tool_6")!!.performClick())
+                    a.onBackPressedDispatcher.onBackPressed()
+                    check(find("tool_group_TRACKING")!!.isSelected)
+                    check(find("tool_group_CAPTURE")!!.performClick())
+                    for (i in 1..12) check(find("numbered_tool_$i")!!.isShown == (i in listOf(8, 9, 11, 12)))
+                }
+                saveWorkflowScreenshot(test, app, "CaptureTools$name")
+                ui { check(find("tool_group_ALL")!!.performClick()) }
+                ui {
                     check(find("numbered_tool_6")!!.performClick())
                     val firstTitle = (find("numbered_tool_back") as TextView).text.toString()
                     check(find("numbered_tool_back")!!.performClick())

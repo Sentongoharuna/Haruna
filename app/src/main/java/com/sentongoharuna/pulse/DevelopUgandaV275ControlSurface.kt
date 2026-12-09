@@ -179,7 +179,11 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(10), space(12), space(10))
             background = rounded(panel, line, 18, 0)
-            addView(label(title, 21f, white, true).apply { tag = "du_page_title" })
+            val titleRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            titleRow.addView(label(title, 21f, white, true).apply { tag = "du_page_title" },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            LiveCoach.addHelp(this@DevelopUgandaV275SettingsBaseActivity, titleRow)
+            addView(titleRow)
             addView(label(subtitle, 12f, muted, false).apply { setPadding(0, space(4), 0, 0) })
         }
         page.addView(hero)

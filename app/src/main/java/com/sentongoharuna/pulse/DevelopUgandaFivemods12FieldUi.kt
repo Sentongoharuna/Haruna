@@ -580,16 +580,47 @@ object DevelopUgandaFivemods12HomeShell {
             setTextColor(DevelopUgandaFivemods8Theme.content)
             DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
             typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.START
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            minHeight = dp(48)
             isClickable = true
             isFocusable = true
             elevation = 0f
             contentDescription = "FIVEMODS 12 field status. Open Field Console."
             setOnClickListener { activity.startActivity(Intent(activity, DevelopUgandaFivemods12FieldConsoleActivity::class.java)) }
         }
-        val identity = DevelopUgandaFivemods12Identity.forPage(DevelopUgandaModeProfiles.selected(activity).page)
-        card.background = rounded(DevelopUgandaFivemods8Theme.surfaceRaised, identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
-        footer.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+        val details = TextView(activity).apply {
+            tag = "home_field_details"
+            setTextColor(DevelopUgandaFivemods8Theme.contentDim)
+            DevelopUgandaFivemods8Theme.applyTypeScale(this, 13f)
+            setPadding(dp(12), dp(4), dp(12), dp(10))
+            visibility = View.GONE
+        }
+        val bar = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        val disclosure = Button(activity).apply {
+            tag = "home_field_disclosure"
+            text = "Details"
+            contentDescription = "Show field status details"
+            DevelopUgandaBroadcastPresentation.workflowAction(this)
+            setOnClickListener {
+                val open = details.visibility != View.VISIBLE
+                details.visibility = if (open) View.VISIBLE else View.GONE
+                isSelected = open
+                text = if (open) "Less" else "Details"
+                contentDescription = if (open) "Hide field status details" else "Show field status details"
+            }
+        }
+        bar.addView(card, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(disclosure)
+        LiveCoach.addHelp(activity, bar)
+        val statusPanel = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), 0, dp(2), 0)
+            background = rounded(DevelopUgandaFivemods8Theme.surfaceRaised, DevelopUgandaFivemods8Theme.outline,
+                DevelopUgandaFivemods8Theme.radiusPx, dp(1))
+            addView(bar)
+            addView(details)
+        }
+        footer.addView(statusPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
             leftMargin = dp(12)
             rightMargin = dp(12)
             bottomMargin = dp(12)
@@ -600,7 +631,7 @@ object DevelopUgandaFivemods12HomeShell {
         )
         val windowObservation = DevelopUgandaResponsiveDeviceLayout.observe(activity) { state ->
             card.post {
-                DevelopUgandaResponsiveDeviceLayout.applyBottomCardGeometry(activity, footer, card, state)
+                DevelopUgandaResponsiveDeviceLayout.applyBottomCardGeometry(activity, footer, statusPanel, state)
                 footer.requestLayout()
             }
         }
@@ -613,13 +644,15 @@ object DevelopUgandaFivemods12HomeShell {
             override fun run() {
                 if (!card.isAttachedToWindow) return
                 val profile = DevelopUgandaModeProfiles.selected(activity)
-                val id = DevelopUgandaFivemods12Identity.forPage(profile.page)
                 val preflight = DevelopUgandaFivemods12Preflight.snapshot(activity, profile.page, log = false)
                 val protection = DevelopUgandaFivemods12RecordingProtection.state(activity, profile.page)
                 val recent = DevelopUgandaV274MediaVaultStore.lastClipSummary(activity)
-                card.text = buildString {
-                    append(id.badge).append(" • ").append(preflight.summary)
-                    append("\nSPACE ").append(protection.storageMinutes?.let { "$it MIN" } ?: "UNKNOWN")
+                val shortStatus = profile.shortName + " · " + preflight.summary
+                val battery = protection.batteryPercent?.let { "Battery $it%" } ?: "Battery unknown"
+                card.text = "$shortStatus\n$battery"
+                card.contentDescription = "$shortStatus. $battery. Open Field Console"
+                details.text = buildString {
+                    append("SPACE ").append(protection.storageMinutes?.let { "$it MIN" } ?: "UNKNOWN")
                     append(" • BAT ").append(protection.batteryPercent?.let { "$it%" } ?: "UNKNOWN")
                     append(" • THERM ").append(protection.thermalStatus)
                     append("\nGPS ").append(DevelopUgandaFivemods12Preflight.shortGpsLabel(activity))

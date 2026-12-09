@@ -17,6 +17,12 @@ internal class CameraToolsMenu(
     private val bounds: () -> Rect?,
     private val dismissReadouts: () -> Unit,
 ) {
+    private enum class Group(val caption: String, val numbers: Set<Int>) {
+        ALL("All", emptySet()), SCENE("Scene", setOf(1, 2, 3, 10)),
+        TRACKING("Tracking", setOf(4, 5, 6, 7)), CAPTURE("Capture", setOf(8, 9, 11, 12));
+        fun includes(number: Int) = this == ALL || number in numbers
+    }
+    private var group = Group.ALL
     private val root get() = camera.studioRoot()
     private val theme = DevelopUgandaFivemods8Theme
     private val accent get() = DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).chromeAccentColor
@@ -27,7 +33,7 @@ internal class CameraToolsMenu(
     private var restore: (() -> Unit)? = null
     private var timer: CameraOptionTimeout? = null
     private val back = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = close()
+        override fun handleOnBackPressed() { if (restore != null) reveal(true) else close() }
     }
     private val layout = ViewTreeObserver.OnGlobalLayoutListener { place() }
     init { camera.onBackPressedDispatcher.addCallback(camera, back) }
@@ -81,7 +87,7 @@ internal class CameraToolsMenu(
             orientation = LinearLayout.VERTICAL
             tag = "numbered_tools_panel"
             setTag(R.id.du_feedback_scope, WorkflowTouch.Group.TOOLS)
-            if (list) background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(184), edge = accent)
+            if (list) background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(232), edge = accent)
             val pad = if (list) theme.spacingUnitPx else dp(2)
             setPadding(pad, pad, pad, pad)
             clipToOutline = true
@@ -98,19 +104,48 @@ internal class CameraToolsMenu(
             }.apply { gravity = Gravity.CENTER; contentDescription = "Live Coach" }, LinearLayout.LayoutParams(dp(48), dp(48)))
             box.addView(header)
             val items = LinearLayout(camera).apply { orientation = LinearLayout.VERTICAL }
+            val categories = LinearLayout(camera)
+            val rail = HorizontalScrollView(camera).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(categories)
+            }
+            items.addView(rail)
             val recentTitle = camera.duSharedPreferences("studio_tools", android.content.Context.MODE_PRIVATE)
                 .getString("recent_title", null)
-            tools.firstOrNull { it.title == recentTitle }?.let { tool ->
-                val recent = button("Resume · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_resume") {
+            val previous = tools.indexOfFirst { it.title == recentTitle }
+            val recent = tools.getOrNull(previous)?.let { tool ->
+                button("Resume · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_resume") {
                     showControls(box, tool.title, tool.controls)
-                }
-                items.addView(recent, LinearLayout.LayoutParams(-1, -2))
+                }.also { items.addView(it, LinearLayout.LayoutParams(-1, -2)) }
             }
-            tools.forEachIndexed { index, (title, original, status) ->
-                items.addView(button(title.removePrefix("Tool ") + "\n" + status(), "numbered_tool_${index + 1}") {
+            val rows = tools.mapIndexed { index, (title, original, status) ->
+                button(title.removePrefix("Tool ") + "\n" + status(), "numbered_tool_${index + 1}") {
                     showControls(box, title, original)
-                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
+                }.also {
+                    items.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
+                }
             }
+            fun select(next: Group) {
+                group = next
+                rows.forEachIndexed { i, row -> row.visibility = if (group.includes(i + 1)) View.VISIBLE else View.GONE }
+                recent?.visibility = if (group.includes(previous + 1)) View.VISIBLE else View.GONE
+                for ((i, kind) in Group.entries.withIndex()) {
+                    val tab = categories.getChildAt(i) as Button
+                    tab.isSelected = kind == group
+                    tab.text = if (tab.isSelected) "✓ ${kind.caption}" else kind.caption
+                    if (tab.isSelected) tab.post { rail.scrollTo(tab.left - (rail.width - tab.width) / 2, 0) }
+                }
+            }
+            for (kind in Group.entries) {
+                val tab = button(kind.caption, "tool_group_${kind.name}") { select(kind) }.apply {
+                    contentDescription = if (kind == Group.ALL) "Show all camera tools" else "Show ${kind.caption} tools"
+                    gravity = Gravity.CENTER
+                    minWidth = dp(48)
+                    minimumWidth = dp(48)
+                }
+                categories.addView(tab, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(3) })
+            }
+            select(group)
             box.addView(ScrollView(camera).apply { addView(items) }, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         val shutter = root.findViewWithTag<View>("gi4_professional_record_tally")

@@ -33,6 +33,12 @@ internal class StudioModeGrid(context: Context) : ViewGroup(context) {
             item.measure(MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
             rowHeight = maxOf(rowHeight, item.measuredHeight)
         }
+        // Android lays out a Button's text using its measured height, even when its parent draws a taller cell.
+        for (i in 0 until childCount) {
+            val item = getChildAt(i)
+            item.measure(MeasureSpec.makeMeasureSpec(item.measuredWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))
+        }
         setMeasuredDimension(width, resolveSize(rows * rowHeight + maxOf(0, rows - 1) * gap, heightSpec))
     }
 

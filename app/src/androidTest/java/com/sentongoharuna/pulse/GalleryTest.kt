@@ -124,6 +124,33 @@ internal fun checkGallery(runner: Instrumentation, app: Context, tests: Context)
         }
         ui { tagged("compare").performClick(); selected("compare") }
         await("both photo previews") { frame("Selected") != null && frame("Reference") != null }
+        fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            runner.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+        var initialWidth = 0
+        ui { initialWidth = root.width }
+        val initialSize = Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
+        try {
+            for ((layout, size) in listOf("Phone" to "360x780", "Fold" to "900x1020")) {
+                shell("wm size $size")
+                await("comparison panes on $layout") {
+                    val panes = root.findViewWithTag<LinearLayout>("gallery_compare_panes") ?: return@await false
+                    val first = panes.getChildAt(0)
+                    val last = panes.getChildAt(1)
+                    val across = panes.orientation == LinearLayout.HORIZONTAL
+                    val filled = if (across) first.right <= last.left && last.right == panes.width
+                                 else first.bottom <= last.top && last.bottom == panes.height
+                    val help = root.findViewWithTag<View>("du.live.coach")
+                    panes.width == root.findViewWithTag<View>("gallery_media").width &&
+                        (across == (layout == "Fold")) && filled && help?.parent is LinearLayout &&
+                        frame("Selected") != null && frame("Reference") != null
+                }
+                saveWorkflowScreenshot(runner, app, "GalleryCompare$layout")
+            }
+        } finally {
+            shell("wm size " + (initialSize ?: "reset"))
+            runner.waitForIdleSync()
+        }
+        await("restored comparison") { root.width == initialWidth && frame("Selected") != null && frame("Reference") != null }
         ui {
             val edited = requireNotNull(frame("Selected"))
             val ref = requireNotNull(frame("Reference"))

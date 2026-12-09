@@ -917,10 +917,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val viewerPane = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
-            addView(label("Editor", 20f, DevelopUgandaFivemods8Theme.content, true).apply {
+            val titleRow = LinearLayout(this@DevelopUgandaEditorActivity).apply { gravity = Gravity.CENTER_VERTICAL }
+            titleRow.addView(label("Editor", 20f, DevelopUgandaFivemods8Theme.content, true).apply {
                 tag = "du_page_title"
-                setPadding(0, 0, 0, dp(4))
-            })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            LiveCoach.addHelp(this@DevelopUgandaEditorActivity, titleRow)
+            addView(titleRow)
             addView(sourceView)
             addView(
                 playerView,

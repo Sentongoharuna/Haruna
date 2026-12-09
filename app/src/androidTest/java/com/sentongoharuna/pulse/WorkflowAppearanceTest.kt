@@ -105,6 +105,7 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                     for (i in 0 until 5) {
                         val bounds = android.graphics.Rect()
                         val button = grid.getChildAt(i)
+                        check(button.measuredHeight == button.height) { "Mode text measured outside its cell on $layout" }
                         check(button.getLocalVisibleRect(bounds) && bounds.width() == button.width) { "Hidden mode $i on $layout" }
                     }
                     val toggle = requireNotNull(root.findViewWithTag<Button>("home_production_console_toggle"))
@@ -123,6 +124,17 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 }
                 SystemClock.sleep(650)
                 saveWorkflowScreenshot(test, app, "Home$layout")
+                ui {
+                    val summary = requireNotNull(root.findViewWithTag<View>("f12_home_status_footer"))
+                    val help = requireNotNull(root.findViewWithTag<View>("du.live.coach"))
+                    val disclosure = requireNotNull(root.findViewWithTag<Button>("home_field_disclosure"))
+                    val details = requireNotNull(root.findViewWithTag<android.widget.TextView>("home_field_details"))
+                    check(help.parent === disclosure.parent && summary.parent === help.parent)
+                    check(details.visibility == View.GONE && disclosure.performClick())
+                    check(details.visibility == View.VISIBLE && details.text.contains("GPS"))
+                }
+                if (layout == "Phone") saveWorkflowScreenshot(test, app, "FieldDetails")
+                ui { check(root.findViewWithTag<Button>("home_field_disclosure").performClick()) }
                 if (layout == "Phone") {
                     val monitor = test.addMonitor(DevelopUgandaV275CameraSettingsActivity::class.java.name, null, false)
                     try {

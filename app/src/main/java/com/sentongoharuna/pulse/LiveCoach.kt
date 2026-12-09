@@ -49,9 +49,25 @@ internal object LiveCoach {
     }
     private fun View.getChildAtContext():Context = (this as? ViewGroup)?.let {if(it.childCount>0)it.getChildAt(0).context else null} ?:context
 
-    fun attachWindow(a:Activity,root:FrameLayout){
-        if(a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(badgeTag)!=null ||root.findViewWithTag<View>(guideTag)!=null)return
-        val badge=TextView(a).apply {
+    private val observedWindows = java.util.WeakHashMap<FrameLayout, Boolean>()
+
+    fun addHelp(activity: Activity, row: LinearLayout) {
+        val root = activity.window.decorView as FrameLayout
+        val help = badge(activity, root)
+        help.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                for (i in root.childCount - 1 downTo 0) {
+                    if (root.getChildAt(i).tag == badgeTag) root.removeViewAt(i)
+                }
+                observeWindow(activity, root)
+            }
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        })
+        row.addView(help, LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)))
+    }
+
+    private fun badge(a: Activity, root: FrameLayout): TextView =
+        TextView(a).apply {
             WorkflowTouch.bind(this, WorkflowTouch.Group.COACH)
             tag=badgeTag;text="?";contentDescription="Live Coach ready · explain controls or start a guide"
             gravity=Gravity.CENTER;textSize=15f;setTextColor(theme.content);typeface=android.graphics.Typeface.DEFAULT_BOLD
@@ -65,6 +81,12 @@ internal object LiveCoach {
             setPadding(0,0,0,0);isFocusable=true
             setOnClickListener { open(a,root) }
         }
+
+    fun attachWindow(a:Activity,root:FrameLayout){
+        if (a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(guideTag) != null) return
+        observeWindow(a, root)
+        if (root.findViewWithTag<View>(badgeTag) != null) return
+        val badge = badge(a, root)
         val camera=a is DevelopUgandaCameraActivity && root===a.window.decorView
         val lp=FrameLayout.LayoutParams(dp(a,48),dp(a,48),(if(camera) Gravity.CENTER_VERTICAL else Gravity.BOTTOM) or Gravity.START)
         val main=root===a.window.decorView
@@ -104,13 +126,21 @@ internal object LiveCoach {
                 else->false
             }
         }
+    }
+
+    private fun observeWindow(a: Activity, root: FrameLayout) {
+        if (observedWindows.put(root, true) != null) return
         val focus=ViewTreeObserver.OnWindowFocusChangeListener { focused->
             if(!focused){ root.post{scan(a)};root.postDelayed({scan(a)},160) }
         }
         root.viewTreeObserver.addOnWindowFocusChangeListener(focus)
         root.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
             override fun onViewAttachedToWindow(v:View){}
-            override fun onViewDetachedFromWindow(v:View){if(root.viewTreeObserver.isAlive)root.viewTreeObserver.removeOnWindowFocusChangeListener(focus);root.removeOnAttachStateChangeListener(this)}
+            override fun onViewDetachedFromWindow(v:View){
+                observedWindows.remove(root)
+                if(root.viewTreeObserver.isAlive)root.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
+                root.removeOnAttachStateChangeListener(this)
+            }
         })
     }
 

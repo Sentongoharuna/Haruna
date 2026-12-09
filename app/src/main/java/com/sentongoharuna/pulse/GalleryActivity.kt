@@ -19,8 +19,6 @@ import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -128,37 +126,36 @@ class GalleryActivity : AppCompatActivity() {
         releasePlayer()
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(DevelopUgandaFivemods8Theme.surface) }
         setContentView(page)
-        ViewCompat.setOnApplyWindowInsetsListener(page) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(page)
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), dp(5), dp(6), dp(5))
             setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceRaised)
         }
         header.addView(button("‹", "Back") { onBackPressedDispatcher.onBackPressed() }, dp(48), -2)
-        heading = label(item?.let(::nameOf) ?: "Gallery").apply {
+        header.addView(label(if (item == null) "Gallery" else if (video) "Gallery · Video" else "Gallery · Photo").apply {
             tag = "du_page_title"
-            WorkflowMenuStyle.heading(this)
-            isSingleLine = true
-            ellipsize = TextUtils.TruncateAt.MIDDLE
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        }
-        val titles = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), 0, dp(8), 0)
-            if (item != null) addView(label(if (video) "Gallery · Video" else "Gallery · Photo").apply {
-                WorkflowMenuStyle.description(this, true)
-            })
-            addView(heading)
-        }
-        header.addView(titles, weight())
-        if (item!=null && !video) header.addView(button("Lens","Show saved capture lens") { showLensCard() }.apply { tag="gallery_lens" })
+            WorkflowMenuStyle.heading(this, compact = true)
+            setPadding(dp(8), 0, dp(4), 0)
+        }, weight())
         header.addView(button("Browse") { browse() })
+        LiveCoach.addHelp(this, header)
         page.addView(header)
+        heading = label(item?.let(::nameOf).orEmpty()).apply {
+            tag = "gallery_filename"
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            WorkflowMenuStyle.description(this)
+        }
+        if (item != null) {
+            val fileRow = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(8), 0)
+                addView(heading, weight())
+                if (!video) addView(button("Lens", "Show saved capture lens") { showLensCard() }.apply { tag = "gallery_lens" })
+            }
+            page.addView(fileRow)
+        }
         toolsRow = LinearLayout(this).apply { gravity = Gravity.CENTER; visibility = View.GONE }
         page.addView(toolsRow)
         body = FrameLayout(this).apply { tag = "gallery_media" }
@@ -316,12 +313,30 @@ class GalleryActivity : AppCompatActivity() {
     private fun showComparison(left: Uri, right: Uri) {
         toolsRow.visibility = View.VISIBLE
         toolsRow.addView(button("Change reference") { pickReference.launch(arrayOf(if (video) "video/*" else "image/*")) })
-        val panel = LinearLayout(this).apply {
-            orientation = if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
-                LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(68))
+        val panel = object : LinearLayout(this) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                val width = MeasureSpec.getSize(widthSpec)
+                val height = MeasureSpec.getSize(heightSpec)
+                val direction = if (width >= dp(600) || width > height * 1.25f) HORIZONTAL else VERTICAL
+                if (orientation != direction) {
+                    orientation = direction
+                    for (i in 0 until childCount) {
+                        getChildAt(i).layoutParams = if (direction == HORIZONTAL) LayoutParams(0, -1, 1f)
+                            else LayoutParams(-1, 0, 1f)
+                    }
+                }
+                super.onMeasure(widthSpec, heightSpec)
+            }
+        }.apply {
+            tag = "gallery_compare_panes"
+            orientation = LinearLayout.VERTICAL
+            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+            dividerDrawable = GradientDrawable().apply {
+                setColor(DevelopUgandaFivemods8Theme.outline)
+                setSize(dp(1), dp(1))
+            }
         }
-        body.addView(panel)
+        body.addView(panel, FrameLayout.LayoutParams(-1, -1))
         fun pane(title: String, uri: Uri): ImageView {
             val frame = FrameLayout(this)
             val params = if (panel.orientation == LinearLayout.HORIZONTAL) LinearLayout.LayoutParams(0, -1, 1f)
