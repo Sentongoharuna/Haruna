@@ -21,7 +21,7 @@ import java.util.Locale
 
 internal class LightField {
     data class Centre(val x: Float, val y: Float)
-    data class Frame(val at: Long, val values: List<Int>, val centre: Centre?, val tracks: LightAreaTracker.Reading)
+    data class Frame(val at: Long, val values: List<Int>, val centre: Centre?, val tracks: LightAreaTracker.Reading, val change: ReliefChange)
     private val frames = ArrayDeque<Frame>()
     private val tracker = LightAreaTracker()
     val last get() = frames.lastOrNull()
@@ -53,7 +53,8 @@ internal class LightField {
             }
         }
         val centre = if (mass > 0f) Centre(x / mass, y / mass) else null
-        frames.addLast(Frame(at, values, centre, tracker.measure(at, values)))
+        val baseline = frames.minByOrNull { abs(at - it.at - 500L) }
+        frames.addLast(Frame(at, values, centre, tracker.measure(at, values), ReliefChange.measure(values, at, baseline)))
     }
 
     fun direction(): String {
@@ -81,12 +82,30 @@ internal class LightField {
     }
 }
 
-internal class LightFieldDemo(private val held: List<Int>, val started: Long, val crossing: Boolean = false) {
+internal class LightFieldDemo(private val held: List<Int>, val started: Long, val mode: FieldMode = FieldMode.CENTRE) {
     val field = LightField()
 
     fun update(elapsed: Long) {
         val t = elapsed.coerceIn(0L, DURATION)
-        if (crossing) {
+        if (mode == FieldMode.RELIEF) {
+            // Vary only the input luminance. The live and preview renderer share the same measurements.
+            fun ease(value: Double): Double {
+                val u = value.coerceIn(0.0, 1.0)
+                return u*u*(3.0-2.0*u)
+            }
+            val power = ease((t-500)/2300.0) * (1.0-ease((t-6750)/2000.0))
+            val position = ease((t-3200)/2800.0)
+            val cx = .23+.56*position
+            val cy = .65-.32*position
+            field.add(t, held.mapIndexed { i, value ->
+                val x = (i % LightField.COLS + .5) / LightField.COLS
+                val y = (i / LightField.COLS + .5) / LightField.ROWS
+                val dx = (x-cx)/.185; val dy = (y-cy)/.235
+                (value*.22 + 14 + power*(22 + 178*exp(-.5*(dx*dx+dy*dy)))).roundToInt().coerceIn(0,255)
+            })
+            return
+        }
+        if (mode == FieldMode.TRACKS) {
             val u = ((t - 700L) / 8000.0).coerceIn(0.0, 1.0)
             val progress = u * u * (3.0 - 2.0 * u)
             val cx = .13 + .74 * progress
@@ -319,8 +338,9 @@ internal class LightFieldView(context: Context) : View(context) {
                     if (length >= 4*d) {
                         val ux = dx / length
                         val uy = dy / length
-                        val ax = px + ux * (radius + 9*d)
-                        val ay = py + uy * (radius + 9*d)
+                        val extension = (length * .32f).coerceIn(6*d,19*d)
+                        val ax = px + ux * (radius + extension)
+                        val ay = py + uy * (radius + extension)
                         paint.style = Paint.Style.STROKE
                         paint.color = hue
                         paint.strokeWidth = 2*d

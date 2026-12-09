@@ -424,7 +424,7 @@ object DevelopUgandaV242QualityMatchPro {
                     "Tool 03 • Light Scope",
                     { "HISTOGRAM & A/B" },
                     "Measure the distribution of brightness in the camera preview. Compare a held reference with a live reading.",
-                    "Hold a reference, then change the lighting, framing or camera exposure to see the difference."
+                    "Open Field → Relief to see brightness rise and fall across the frame. Tap Light pass to preview the movement."
                 ) { box, _ ->
                     if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
                         box.addView(v253MiniAction("OPEN LIGHT SCOPE") {

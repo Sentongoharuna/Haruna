@@ -75,7 +75,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
             check(tracking.last!!.tracks.phase == LightAreaTracker.Phase.SINGLE)
             tracking.add(5000, List(48) { 130 })
             check(tracking.last!!.tracks.first == null)
-            val crossing = LightFieldDemo(List(48) { 180 }, 0L, true)
+            val crossing = LightFieldDemo(List(48) { 180 }, 0L, FieldMode.TRACKS)
             val observed = mutableSetOf<LightAreaTracker.Phase>()
             for (elapsed in 0L..10000L step 130L) {
                 crossing.update(elapsed)
@@ -85,6 +85,21 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
             }
             check(observed.containsAll(listOf(LightAreaTracker.Phase.CLOSING, LightAreaTracker.Phase.JOINED,
                 LightAreaTracker.Phase.OPENING, LightAreaTracker.Phase.STEADY)))
+            val pass = LightFieldDemo(List(48) { 95 }, 0L, FieldMode.RELIEF)
+            val reliefPhases = mutableSetOf<String>()
+            for (at in 0L..10000L step 120L) {
+                pass.update(at)
+                reliefPhases.add(pass.field.last!!.change.phase)
+            }
+            check(reliefPhases.containsAll(listOf("Building light", "Light shifting", "Fading light", "Settled")))
+            val constant = LightField()
+            constant.add(0L, List(48) { 80 })
+            constant.add(400L, List(48) { 82 })
+            check(constant.last!!.change.phase == "Settled")
+            constant.add(850L, List(48) { 180 })
+            check(constant.last!!.change.rising == 48)
+            constant.add(4200L, List(48) { 55 })
+            check(!constant.last!!.change.ready)
             val crossed = crossing.field.last!!.tracks
             check(crossed.first!!.x > crossed.second!!.x && crossed.distance!! > 5f)
             val history = LightScopeHistory()
@@ -199,6 +214,10 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         await("wide live tracks") { (view("tool03_scope_status") as TextView).text.startsWith("Live tracks") }
                         SystemClock.sleep(200)
                         captureField("LightScopeTracksWide")
+                        ui { check(view("tool03_field_relief")!!.performClick()) }
+                        await("wide relief") { view("tool03_light_relief")?.isShown == true }
+                        SystemClock.sleep(300)
+                        saveWorkflowScreenshot(runner, app, "LightScopeReliefWide")
                     }
                     if (layout == "Compact") {
                         ui {
@@ -315,6 +334,21 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                             }
                             check(listOf("Approaching", "One shared area", "Separating").all { it in trackStates })
                             await("tracks return to live") { (view("tool03_scope_status") as TextView).text.startsWith("Live tracks") }
+                            ui { check(view("tool03_field_relief")!!.performClick()) }
+                            await("live relief") { view("tool03_light_relief")?.isShown == true &&
+                                (view("tool03_scope_status") as TextView).text.startsWith("Live relief") }
+                            SystemClock.sleep(300)
+                            saveWorkflowScreenshot(runner, app, "LightScopeReliefLive")
+                            ui { check(view("tool03_scope_sweep")!!.performClick()) }
+                            val reliefStates = captureLightScope(runner, app, "LightScope-Relief.zip") {
+                                ui {
+                                    view("tool03_light_relief")!!.contentDescription.toString() to
+                                        (view("tool03_scope_status") as TextView).text.toString()
+                                }
+                            }
+                            check(listOf("Building light","Light shifting","Fading light","Settled").all { it in reliefStates })
+                            await("relief returns to live") { (view("tool03_scope_status") as TextView).text.startsWith("Live relief") }
+
                             ui {
                                 check(view("tool03_scope_hold")!!.isEnabled)
                                 check(view("tool03_scope_sweep")!!.performClick())
