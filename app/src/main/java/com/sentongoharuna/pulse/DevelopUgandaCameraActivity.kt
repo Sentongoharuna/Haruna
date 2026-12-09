@@ -976,7 +976,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         if (v261MonitorVisible() && !cleanModeEnabled) View.VISIBLE else View.GONE
                 }
 
-                val stripExposure = mainControlsEnabled() && (v261HighlightShadowAssistOn || stripHighlightWarnings())
+                val stripExposure = mainControlsEnabled() &&
+                    (v261HighlightShadowAssistOn || stripHighlightWarnings() || viewfinderControls?.showingNight == true)
                 if (
                     (stripExposure || viewfinderControls?.measuringHighlights == true || proSensor.metersIso || motionEventsEnabled() || isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF" || v255MonitorNeedsFrames() || DevelopUgandaV277LightingExposure.bool(this@DevelopUgandaCameraActivity, "lighting_coach", true)) &&
                     (!cleanModeEnabled || proSensor.metersIso || viewfinderControls?.measuringHighlights == true) &&

@@ -149,7 +149,8 @@ private fun captureNightViewLayouts(runner: Instrumentation, app: Context) {
                 }
                 awaitReady {
                     val reading=tagged("tool02_state") as? TextView
-                    reading?.text?.contains("Live")==true
+                    reading?.text?.contains("Live")==true &&
+                        tagged("tool02_trend")?.contentDescription?.firstOrNull()?.isDigit()==true
                 }
                 SystemClock.sleep(750)
                 saveWorkflowScreenshot(runner,app,"NightView$layout")
