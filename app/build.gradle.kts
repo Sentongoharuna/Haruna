@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29161
-        versionName = "291.61-clip-assembly-depth-activity"
+        versionCode = 29162
+        versionName = "291.62-linked-point-reconstruction"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

@@ -65,9 +65,19 @@ try {
   selectProcessMatch({clientX:pane.left+(pane.width-2*w*unit)/2+match[0]*unit,
    clientY:pane.top+(pane.height-h*unit)/2+match[1]*unit});
   if(process.selectedMatch!==match||el('processPick').hidden)throw Error('Match inspection did not highlight the sampled point');
+  const selectedTrace=process.selectedMatch;
+  const tracedIndex=process.matches.indexOf(selectedTrace);
+  if(el('pointTrace').hidden||el('traceShift').textContent!==selectedTrace[4]+' px')throw Error('Point trace did not use the real disparity');
+  showStage('sources');
+  if(process.selectedMatch!==selectedTrace||el('pointTrace').hidden)throw Error('Point trace lost its source pair');
   showStage('depth');
+  if(process.selectedMatch!==selectedTrace||el('traceDepth').textContent!==(-process.points[tracedIndex][2]).toFixed(2)+' '+process.unit)throw Error('Trace did not explain the corresponding reconstructed depth');
   if(el('processScale').hidden||!el('processMetrics').hidden)throw Error('Depth scale or stage counters ignore the active view');
   showStage('final');
+  if(processPoint()!==process.points[tracedIndex]||processCanvas.dataset.orbit!=='true')throw Error('Final stage lost the linked orbit point');
+  el('nextPoint').click();
+  if(processPoint()!==process.points[tracedIndex+1])throw Error('Point navigation does not follow the verified samples');
+
   if(el('processOpenOrbit').hidden||process.stage!=='final')throw Error('Final stage did not expose the orbit');
 
   if(comparison.width<compareWidth*2||comparison.height<compareHeight*2)throw Error('Comparison raster is not high resolution');

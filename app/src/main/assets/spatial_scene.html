@@ -114,6 +114,22 @@
 [data-corner] #clipAssembly {padding:8px 10px;margin-top:8px;border-color:#54769e}
 [data-corner] #clipAssembly progress {display:block;width:100%;accent-color:#95f7e8;margin:6px 0}
 [data-corner] #clipAssembly progress[hidden] {display:none}
+
+[data-corner] #pointLab {margin:9px 0;background:#0e1a30;border:1px solid #47628a;border-radius:9px;padding:8px 10px}
+[data-corner] #pointLab[hidden],[data-corner] #pointTrace[hidden] {display:none}
+[data-corner] #pointLab .trace-tools {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+[data-corner] #pointLab button {margin:0}
+[data-corner] #pointIndex {font-variant-numeric:tabular-nums;color:#affff0}
+[data-corner] #pointTrace {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px;margin:8px 0}
+[data-corner] #pointTrace div {display:grid;gap:2px;background:#14243d;padding:7px;border:1px solid #456186;border-radius:6px}
+[data-corner] #pointTrace dt {color:#d7e7ff;font-size:11px}
+[data-corner] #pointTrace dd {margin:0;color:#adfff1;font-size:13px;font-variant-numeric:tabular-nums}
+[data-corner] #pointLabText {margin:5px 0;color:#e6f0ff}
+[data-corner] #processCanvas[data-orbit=true] {cursor:grab}
+[data-corner] #processCanvas[data-orbit=true]:active {cursor:grabbing}
+[data-corner] #reconstructionMethod {margin:7px 0;padding:2px 9px;background:#111f36}
+[data-corner] #reconstructionMethod ol {padding-inline-start:22px}
+[data-corner] #reconstructionMethod li {margin:4px 0}
 </style>
 <body>
 <header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
@@ -186,6 +202,21 @@
 <canvas id="processCanvas" aria-label="Selected reconstruction stage"></canvas>
 <div id="processScale" hidden><span>Near</span><i aria-hidden="true"></i><span>Far</span></div>
 <div id="processPick" role="status" hidden></div>
+<section id="pointLab" aria-label="Trace a reconstructed point" hidden>
+<div class="trace-tools"><button id="choosePoint">Inspect a point</button><button id="previousPoint" aria-label="Previous verified sample" hidden>Previous</button><button id="nextPoint" aria-label="Next verified sample" hidden>Next</button><span id="pointIndex"></span></div>
+<dl id="pointTrace" hidden>
+<div><dt>Frame A</dt><dd id="traceA"></dd></div><div><dt>Frame B</dt><dd id="traceB"></dd></div>
+<div><dt>Sideways shift</dt><dd id="traceShift"></dd></div><div><dt>Estimated depth</dt><dd id="traceDepth"></dd></div>
+</dl>
+<div id="pointLabText"></div>
+</section>
+<details id="reconstructionMethod">
+<summary>How the reconstruction works</summary>
+<ol><li>Slide sideways across a still, textured scene and choose two overlapping views.</li>
+<li>Tool 01 checks nearby visual details in both directions and keeps consistent matches.</li>
+<li>It estimates depth from horizontal shift and lens field of view. Add measured travel to estimate metres.</li>
+<li>It colors each verified 3D point from the source image. Gaps stay visible where the pair has no supported estimate.</li></ol>
+</details>
 <p id="processDescription"></p>
 <button id="processOpenOrbit" hidden>Open 3D Orbit</button>
 <div id="analysisInline"><details id="sceneAnalysis" hidden>
@@ -374,10 +405,25 @@ async function buildScene(){
  el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=firstDetail||sceneBitmap(first);lowerImage=detail||sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');
  process.points=result;
  process.unit=units;
+ process.geometry={focal:opt.focal,baseline:opt.unitScale};
  publishAnalysis(createAnalysis(result,summary,w,h,report));
  el('processStatus').textContent=result.length+' points reconstructed from '+tested+' samples.';
  showStage('depth');}msg.textContent=result.length+' colored 3D points. Drag to orbit. Depth and scale are approximate.'};
-function draw(){g.fillStyle='#080d18';g.fillRect(0,0,c.width,c.height);const projected=points.map(p=>{const [x,y,z]=center.map((n,k)=>p[k]-n),u=x*Math.cos(yaw)+z*Math.sin(yaw),d=z*Math.cos(yaw)-x*Math.sin(yaw);return [u,y*Math.cos(pitch)-d*Math.sin(pitch),d*Math.cos(pitch)+y*Math.sin(pitch),p]});projected.sort((a,b)=>a[2]-b[2]);for(const [x,y,z,p] of projected){g.fillStyle=el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3,6).join(',')+')';g.fillRect(320+x*scale*el('zoom').value,150-y*scale*el('zoom').value,3,3)}}
+function projectOrbitPoint(point) {
+ const [x,y,z]=point.slice(0,3).map((value,index)=>value-center[index]);
+ const u=x*Math.cos(yaw)+z*Math.sin(yaw), d=z*Math.cos(yaw)-x*Math.sin(yaw);
+ const zoom=scale*Number(el('zoom').value);
+ return [320+u*zoom,150-(y*Math.cos(pitch)-d*Math.sin(pitch))*zoom,d*Math.cos(pitch)+y*Math.sin(pitch)];
+}
+
+function draw(){
+ g.fillStyle='#080d18';g.fillRect(0,0,c.width,c.height);
+ const projected=points.map(p=>[...projectOrbitPoint(p),p]).sort((a,b)=>a[2]-b[2]);
+ for(const [x,y,z,p] of projected){
+  g.fillStyle=el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3,6).join(',')+')';
+  g.fillRect(x,y,3,3);
+ }
+}
 c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY];draw()};c.onpointerup=c.onpointercancel=()=>drag=null;el('zoom').oninput=draw;
 el('view').onchange=()=>{yaw=el('view').value==='Side'?Math.PI/2:0;pitch=el('view').value==='Top'?Math.PI/2:0;draw()};
 el('color').onchange=draw;el('home').onclick=()=>{el('view').value='Front';el('zoom').value=1;el('view').onchange()};
@@ -400,10 +446,12 @@ const process = {
  scanHistory:[],
  scan:null,
  selectedMatch:null,
+ geometry:null,
  unit:''
 };
 let buildEpoch=0, building=false;
 const processCanvas=el('processCanvas');
+let processOrbitGesture=null;
 
 function resetProcess() {
  buildEpoch++;
@@ -425,6 +473,8 @@ function resetProcess() {
  el('sceneAnalysis').open=false;
  process.scan=null;
  process.selectedMatch=null;
+ process.geometry=null;
+ processOrbitGesture=null;
 }
 
 function sourceViews(firstImage, secondImage, width, height, label) {
@@ -613,6 +663,7 @@ function paintStage() {
   process.frames.forEach((image,i)=>{
    if(image)ink.drawImage(image,w*i,0,w,h);
   });
+  if(stage==='sources'&&selectedMatch){drawTraceRing(ink,selectedMatch[0],selectedMatch[1]);drawTraceRing(ink,w+selectedMatch[2],selectedMatch[3]);}
   if(stage==='matches'){
    ink.fillStyle='rgba(8,17,35,.34)';ink.fillRect(0,0,width,h);
    instrumentGrid(ink,width,h,16,6);
@@ -641,11 +692,18 @@ function paintStage() {
    const side=Math.max(2,(report?.sample_step||3)-.45);
    ink.fillRect(p[6]-side/2,p[7]-side/2,side,side);
   }
+  if(selectedMatch)drawTraceRing(ink,selectedMatch[0],selectedMatch[1]);
  } else {
   draw();
   const fit=Math.min(w/c.width,h/c.height);
   ink.drawImage(c,(w-c.width*fit)/2,(h-c.height*fit)/2,c.width*fit,c.height*fit);
   instrumentGrid(ink,w,h,12,8);
+  const point=processPoint();
+  if(point){
+   const [x,y]=projectOrbitPoint(point);
+   const px=(w-c.width*fit)/2+x*fit,py=(h-c.height*fit)/2+y*fit;
+   if(px>=0&&px<=w&&py>=0&&py<=h)drawTraceRing(ink,px,py);
+  }
   ink.strokeStyle='#8cf5e3';ink.lineWidth=.65;
   const inset=4, mark=Math.min(11,w/8,h/8);
   for(const [x,y,dx,dy] of [[inset,inset,1,1],[w-inset,inset,-1,1],[inset,h-inset,1,-1],[w-inset,h-inset,-1,-1]]){
@@ -676,26 +734,111 @@ function paintStage() {
   ' failed the return match. Tap near a point to inspect its displacement.';
  if(stage==='depth') description.textContent='Sideways shift between each matched pair estimates depth. Gold is nearer and violet is farther. Dark gaps have no depth estimate. Scale: '+process.unit+'.';
  if(stage==='final') description.textContent=points.length+
-  ' colored 3D points. Open the orbit below to rotate and export the result.';
+  ' colored 3D points. Drag here to rotate, tap a point to trace it, or open the full orbit for export.';
+ processCanvas.dataset.orbit=String(stage==='final');
+ updatePointLab();
  el('processOpenOrbit').hidden=stage!=='final';
 }
 
-function selectProcessMatch(event) {
- if(process.stage!=='matches'||!process.matches.length)return;
- const {width:w,height:h}=process;
- const bounds=processCanvas.getBoundingClientRect();
- const scale=Math.min(processCanvas.clientWidth/(2*w),processCanvas.clientHeight/h);
- if(scale<=0)return;
- const x=(event.clientX-bounds.left-(bounds.width-2*w*scale)/2)/scale;
- const y=(event.clientY-bounds.top-(bounds.height-h*scale)/2)/scale;
- const offset=x>=w?1:0;
- let distance=14, selected=null;
- for(const point of process.matches){
-  const d=Math.hypot(point[offset*2]+offset*w-x,point[offset*2+1]-y);
-  if(d<distance){distance=d;selected=point}
+function drawTraceRing(ink,x,y) {
+ ink.strokeStyle='#d6fff6';ink.lineWidth=.9;
+ ink.beginPath();ink.arc(x,y,4.5,0,Math.PI*2);
+ ink.moveTo(x-7,y);ink.lineTo(x-3,y);
+ ink.moveTo(x+3,y);ink.lineTo(x+7,y);
+ ink.moveTo(x,y-7);ink.lineTo(x,y-3);
+ ink.moveTo(x,y+3);ink.lineTo(x,y+7);
+ ink.stroke();
+}
+
+function processPoint() {
+ return process.points[process.matches.indexOf(process.selectedMatch)];
+}
+
+function updatePointLab() {
+ const lab=el('pointLab'), selected=process.selectedMatch;
+ lab.hidden=!process.matches.length;
+ el('pointTrace').hidden=!selected;
+ el('choosePoint').hidden=Boolean(selected);
+ el('previousPoint').hidden=el('nextPoint').hidden=!selected;
+ if(!selected){
+  el('pointIndex').textContent='';
+  el('pointLabText').textContent='Follow one verified point through Sources, Matches, Depth and Final 3D.';
+  return;
  }
- process.selectedMatch=selected;
- paintStage();
+ const index=process.matches.indexOf(selected), point=processPoint();
+ const [x,y,bx,by,shift]=selected;
+ el('previousPoint').disabled=index<=0;
+ el('nextPoint').disabled=index>=process.matches.length-1;
+ el('pointIndex').textContent='Point '+(index+1)+' of '+process.matches.length;
+ el('traceA').textContent=x+' / '+y+' px';
+ el('traceB').textContent=bx+' / '+by+' px';
+ el('traceShift').textContent=shift+' px';
+ el('traceDepth').textContent=point?(-point[2]).toFixed(2)+' '+process.unit:'Estimating…';
+ const g=process.geometry;
+ el('pointLabText').textContent=g&&point
+  ? (process.unit==='m'
+    ? g.focal.toFixed(1)+' px focal length × '+g.baseline.toFixed(2)+' m travel ÷ '+shift+' px shift.'
+    : g.focal.toFixed(1)+' px focal length ÷ '+shift+' px shift. Enter measured travel to estimate metres.')
+  : 'The coordinates refer to the sampled source frames.';
+}
+
+function selectProcessMatch(event) {
+ if(!process.matches.length)return;
+ const {width:w,height:h,stage}=process;
+ const paired=stage==='sources'||stage==='matches', width=paired?2*w:w;
+ const bounds=processCanvas.getBoundingClientRect();
+ const ratio=Math.min(processCanvas.clientWidth/width,processCanvas.clientHeight/h);
+ if(ratio<=0)return;
+ const x=(event.clientX-bounds.left-(bounds.width-width*ratio)/2)/ratio;
+ const y=(event.clientY-bounds.top-(bounds.height-h*ratio)/2)/ratio;
+ const offset=paired&&x>=w?1:0, orbitFit=Math.min(w/c.width,h/c.height);
+ let distance=14, selected=null;
+ process.matches.forEach((match,index)=>{
+  let px=match[offset*2]+offset*w, py=match[offset*2+1];
+  if(stage==='final'){
+   const point=process.points[index];
+   if(!point)return;
+   const [ox,oy]=projectOrbitPoint(point);
+   px=(w-c.width*orbitFit)/2+ox*orbitFit;py=(h-c.height*orbitFit)/2+oy*orbitFit;
+  }
+  const d=Math.hypot(px-x,py-y);
+  if(d<distance){distance=d;selected=match}
+ });
+ if(selected){process.selectedMatch=selected;paintStage();}
+}
+
+function bindProcessView() {
+ el('choosePoint').onclick=()=>{
+  if(!process.matches.length)return;
+  process.selectedMatch=process.matches[Math.floor(process.matches.length/2)];
+  paintStage();
+ };
+ for(const [id,step] of [['previousPoint',-1],['nextPoint',1]]){
+  el(id).onclick=()=>{
+   const match=process.matches[process.matches.indexOf(process.selectedMatch)+step];
+   if(match){process.selectedMatch=match;paintStage();}
+  };
+ }
+ processCanvas.addEventListener('pointerdown',event=>{
+  if(process.stage!=='final')return;
+  processOrbitGesture={id:event.pointerId,x:event.clientX,y:event.clientY,dragged:false};
+  processCanvas.setPointerCapture(event.pointerId);
+ });
+ processCanvas.addEventListener('pointermove',event=>{
+  const last=processOrbitGesture;
+  if(!last||last.id!==event.pointerId||process.stage!=='final')return;
+  const dx=event.clientX-last.x,dy=event.clientY-last.y;
+  if(!last.dragged&&Math.hypot(dx,dy)<4)return;
+  last.dragged=true;last.x=event.clientX;last.y=event.clientY;
+  yaw+=dx*.012;pitch=Math.max(-1.55,Math.min(1.55,pitch+dy*.012));
+  paintStage();
+ });
+ processCanvas.addEventListener('pointercancel',()=>{processOrbitGesture=null});
+ processCanvas.addEventListener('pointerup',event=>{
+  const rotated=processOrbitGesture?.dragged;
+  processOrbitGesture=null;
+  if(!rotated)selectProcessMatch(event);
+ });
 }
 
 async function matchWithProgress(iterator, height, step, token, depthScale, depthUnit) {
@@ -1156,7 +1299,7 @@ async function saveOrbit() {
 if (studio) {
  el('closeStudio').onclick = () => { resetProcess();stopLive();Output.close(); };
  document.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>showStage(button.dataset.stage));
- processCanvas.addEventListener('pointerup',selectProcessMatch);
+ bindProcessView();
  el('saveAnalysis').onclick=saveAnalysisReport;
  if(typeof Output!=='undefined'&&typeof Output.pickAssembly==='function'){
   el('clipAssembly').hidden=false;

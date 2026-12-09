@@ -41,7 +41,7 @@ try {
  const screen=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,
   clip:{x:0,y:0,width:832,height:Math.ceil(size.height),scale:1}});
  writeFileSync('Tool-01-Comparison.png',Buffer.from(screen.data,'base64'));
- await evalJS("showStage('matches');window.beforeFold=points.length;window.scrollTo(0,0)");
+ await evalJS("showStage('matches');el('choosePoint').click();window.beforeFold=points.length;window.scrollTo(0,0)");
  const wide=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Unfolded.png',Buffer.from(wide.data,'base64'));
  await cdp('Emulation.setDeviceMetricsOverride',{width:399,height:931,deviceScaleFactor:2,mobile:true});
@@ -53,6 +53,15 @@ try {
  writeFileSync('Tool-01-Coverage.png',Buffer.from(compact.data,'base64'));
  for(const [stage,name] of [['sources','Sources'],['matches','Matches'],['depth','Depth'],['final','Final-3D']]){
   await evalJS("showStage("+JSON.stringify(stage)+");document.getElementById('reconstructionProcess').scrollIntoView({block:'start'})");
+  if(stage==='final'){
+   const spot=await evalJS("processCanvas.scrollIntoView({block:'center'});JSON.stringify({x:processCanvas.getBoundingClientRect().x+40,y:processCanvas.getBoundingClientRect().y+35,yaw})");
+   const position=JSON.parse(spot);
+   await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,x:position.x,y:position.y});
+   await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:position.x+36,y:position.y+5});
+   await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,x:position.x+36,y:position.y+5});
+   if(await evalJS('yaw')===position.yaw)throw Error('The final-stage canvas did not rotate');
+   await evalJS("el('reconstructionProcess').scrollIntoView({block:'start'})");
+  }
   const image=await cdp('Page.captureScreenshot',{format:'png'});
   writeFileSync('Tool-01-'+name+'.png',Buffer.from(image.data,'base64'));
  }
