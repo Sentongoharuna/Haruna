@@ -5,7 +5,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -14,6 +18,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 internal data class LightScopeState(
@@ -23,7 +28,9 @@ internal data class LightScopeState(
 )
 
 internal object LightScopeHistogram {
-    const val BIN_COUNT = 16
+    const val BIN_COUNT = 64
+    const val NEAR_BLACK_MAX = 22
+    const val NEAR_WHITE_MIN = 242
 
     fun bin(luma: Int) = luma.coerceIn(0, 255) / (256 / BIN_COUNT)
 
@@ -42,7 +49,7 @@ internal class LightScopeDeck(
     private val ink = 0xFF0B2236.toInt()
     private val panel = 0xFF142D46.toInt()
     private val line = 0xFF567791.toInt()
-    private val cyan = 0xFF8EE5FF.toInt()
+    private val cyan = 0xFFA3D7F5.toInt()
     private val amber = 0xFFFFC484.toInt()
     private val muted = 0xFFCEDCE8.toInt()
     private val columns = LinearLayout(context)
@@ -60,7 +67,7 @@ internal class LightScopeDeck(
     private var sampleAt: Long? = null
     private var intervalMs: Long? = null
     private var measured = 0
-    private val graph = LightScopeChart(context, cyan, amber).apply { tag = "tool03_scope_histogram" }
+    private val graph = LightScopeChart(context, amber).apply { tag = "tool03_scope_histogram" }
     private var reference: LightScopeState? = null
     private val hold = button("Hold as reference A", "tool03_scope_hold") {
         val reading = camera.lightScopeState()
@@ -100,10 +107,12 @@ internal class LightScopeDeck(
         addView(header)
         addRow(this, status)
         addRow(this, phases)
-        addRow(graphColumn, label(13f, Color.WHITE).apply { text = "Preview brightness histogram" })
-        graphColumn.addView(graph, LayoutParams(-1, dp(100)))
-        addRow(graphColumn, label(11f, muted).apply { text = "Dark 0   →   255 Bright" })
-        addRow(graphColumn, label(11f, muted).apply { text = "Cyan  Live B    Amber  Reference A" })
+        addRow(graphColumn, label(14f, Color.WHITE).apply { text = "Luminance" })
+        graphColumn.addView(graph, LayoutParams(-1, dp(158)))
+        val legend = LinearLayout(context)
+        legend.addView(label(11f, Color.WHITE).apply { text = "━ Live B" }, LayoutParams(0, -2, 1f))
+        legend.addView(label(11f, amber).apply { text = "┄ Reference A" }, LayoutParams(0, -2, 1f))
+        addRow(graphColumn, legend)
         addRow(readings, live)
         addRow(readings, delta)
         addRow(readings, hold)
@@ -167,7 +176,7 @@ internal class LightScopeDeck(
         phases.show(buildString {
             append(phase)
             append("\nPreview  ${if (reading.lens != null) "lens linked" else "waiting"}")
-            append("\nLuma     ${if (sample == null) "waiting" else "${sample.histogram.sum()} samples · 16 bins"}")
+            append("\nLuma     ${if (sample == null) "waiting" else "${sample.histogram.sum()} samples · ${LightScopeHistogram.BIN_COUNT} bins"}")
             append("\nFrames   $measured")
             intervalMs?.let { append("  ·  ${it} ms interval") }
             append("\nCompare  ${if (baseline == null) "waiting for A" else "A held"}")
@@ -227,16 +236,27 @@ internal class LightScopeDeck(
     }
 }
 
-private class LightScopeChart(
-    context: Context,
-    private val liveColor: Int,
-    private val referenceColor: Int,
-) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+private class LightScopeChart(context: Context, private val referenceColor: Int) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 10 * resources.displayMetrics.scaledDensity
+        typeface = Typeface.MONOSPACE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val line = Path()
+    private val fill = Path()
+    private val referenceDash = DashPathEffect(floatArrayOf(4 * density, 3 * density), 0f)
+    private var liveBins = emptyList<Int>()
+    private var heldBins = emptyList<Int>()
     private var live = emptyList<Float>()
     private var reference = emptyList<Float>()
+    private var liveFill: LinearGradient? = null
 
     fun bind(liveCounts: List<Int>, heldCounts: List<Int>) {
+        if (liveCounts == liveBins && heldCounts == heldBins && contentDescription != null) return
+        liveBins = liveCounts
+        heldBins = heldCounts
         live = LightScopeHistogram.fractions(liveCounts)
         reference = LightScopeHistogram.fractions(heldCounts)
         contentDescription = when {
@@ -248,34 +268,96 @@ private class LightScopeChart(
         invalidate()
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        liveFill = if (h > 0) LinearGradient(
+            0f, 0f, 0f, h.toFloat(),
+            0xC0CBDFF2.toInt(), 0x0AC1D6E9, Shader.TileMode.CLAMP,
+        ) else null
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val pad = resources.displayMetrics.density * 4
-        val usableWidth = width - 2 * pad
-        val usableHeight = height - 2 * pad
-        if (usableWidth <= 0 || usableHeight <= 0) return
-        val bottom = height - pad
-        val binWidth = usableWidth / LightScopeHistogram.BIN_COUNT
-        val peak = maxOf(live.maxOrNull() ?: 0f, reference.maxOrNull() ?: 0f, 0.01f)
-        paint.color = 0xFF385772.toInt()
-        paint.strokeWidth = pad / 4
-        for (i in 0..4) {
-            val y = bottom - usableHeight * i / 4f
-            canvas.drawLine(pad, y, width - pad, y, paint)
+        val textHeight = paint.fontMetrics.let { it.descent - it.ascent }
+        val border = 4 * density
+        val left = 11 * density
+        val right = width - 11 * density
+        val top = textHeight + 9 * density
+        val bottom = height - textHeight - 9 * density
+        if (right <= left || bottom <= top) return
+        val plotWidth = right - left
+        val plotHeight = bottom - top
+
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFF0A121D.toInt()
+        canvas.drawRoundRect(border, border, width - border, height - border, 8 * density, 8 * density, paint)
+        paint.color = 0x153FB5ED
+        val low = left + plotWidth * (LightScopeHistogram.NEAR_BLACK_MAX + 1) / 256f
+        canvas.drawRect(left, top, low, bottom, paint)
+        paint.color = 0x22F1AD68
+        val high = left + plotWidth * LightScopeHistogram.NEAR_WHITE_MIN / 256f
+        canvas.drawRect(high, top, right, bottom, paint)
+
+        paint.color = 0x405A6D83
+        paint.strokeWidth = density * .65f
+        for (division in 0..4) {
+            val x = left + plotWidth * division / 4f
+            val y = top + plotHeight * division / 4f
+            canvas.drawLine(x, top, x, bottom, paint)
+            canvas.drawLine(left, y, right, y, paint)
         }
-        paint.color = liveColor
-        live.forEachIndexed { bin, fraction ->
-            val x = pad + bin * binWidth
-            canvas.drawRect(x, bottom - usableHeight * fraction / peak, x + binWidth * 0.78f, bottom, paint)
+
+        val peak = maxOf(live.maxOrNull() ?: 0f, reference.maxOrNull() ?: 0f)
+        if (peak > 0f) {
+            val scalePercent = ceil(peak * 20f).toInt() * 5
+            val displayScale = scalePercent / 100f
+            drawTrace(canvas, live, left, top, right, bottom, displayScale, false)
+            drawTrace(canvas, reference, left, top, right, bottom, displayScale, true)
+            paint.color = 0xFFB3C3D1.toInt()
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText("$scalePercent% / bin", right, top - 4 * density, paint)
         }
-        paint.color = referenceColor
-        paint.strokeWidth = pad / 2
-        reference.forEachIndexed { bin, fraction ->
-            if (fraction > 0f) {
-                val x = pad + bin * binWidth
-                val y = bottom - usableHeight * fraction / peak
-                canvas.drawLine(x, y, x + binWidth * 0.83f, y, paint)
+
+        paint.color = 0xFFB3C3D1.toInt()
+        val axisBaseline = bottom + 4 * density - paint.ascent()
+        for ((index, level) in listOf(0, 64, 128, 192, 255).withIndex()) {
+            paint.textAlign = when (index) {
+                0 -> Paint.Align.LEFT
+                4 -> Paint.Align.RIGHT
+                else -> Paint.Align.CENTER
             }
+            canvas.drawText(level.toString(), left + plotWidth * index / 4f, axisBaseline, paint)
         }
+    }
+
+    private fun drawTrace(
+        canvas: Canvas, bins: List<Float>,
+        left: Float, top: Float, right: Float, bottom: Float,
+        scale: Float, held: Boolean,
+    ) {
+        if (bins.isEmpty()) return
+        line.reset()
+        bins.forEachIndexed { index, value ->
+            val x = left + (right - left) * index / bins.lastIndex
+            val y = bottom - (bottom - top) * (value / scale).coerceIn(0f, 1f)
+            if (index == 0) line.moveTo(x, y) else line.lineTo(x, y)
+        }
+        if (!held) {
+            fill.set(line)
+            fill.lineTo(right, bottom)
+            fill.lineTo(left, bottom)
+            fill.close()
+            paint.style = Paint.Style.FILL
+            paint.shader = liveFill
+            canvas.drawPath(fill, paint)
+            paint.shader = null
+        }
+        paint.style = Paint.Style.STROKE
+        paint.color = if (held) referenceColor else 0xFFECF3FA.toInt()
+        paint.strokeWidth = density * if (held) 1f else 1.4f
+        paint.pathEffect = if (held) referenceDash else null
+        canvas.drawPath(line, paint)
+        paint.pathEffect = null
+        paint.style = Paint.Style.FILL
     }
 }

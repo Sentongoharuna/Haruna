@@ -17,10 +17,10 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
     val previousCoach = if (prefs.contains("lighting_coach")) prefs.getBoolean("lighting_coach", true) else null
     prefs.edit().putBoolean("lighting_coach", false).commit()
     try {
-        check(LightScopeHistogram.bin(0) == 0 && LightScopeHistogram.bin(15) == 0)
-        check(LightScopeHistogram.bin(16) == 1 && LightScopeHistogram.bin(255) == 15)
-        check(LightScopeHistogram.fractions(List(16) { 0 }).isEmpty())
-        check(LightScopeHistogram.fractions(List(16) { -1 }).isEmpty())
+        check(LightScopeHistogram.bin(0) == 0 && LightScopeHistogram.bin(3) == 0)
+        check(LightScopeHistogram.bin(4) == 1 && LightScopeHistogram.bin(255) == 63)
+        check(LightScopeHistogram.fractions(List(64) { 0 }).isEmpty())
+        check(LightScopeHistogram.fractions(List(64) { -1 }).isEmpty())
         val testFrame = Bitmap.createBitmap(40, 24, Bitmap.Config.ARGB_8888)
         try {
             val pixels = IntArray(40 * 24) { if (it % 40 < 20) Color.BLACK else Color.WHITE }
@@ -29,7 +29,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                 app, testFrame, null, null, null, scopeActive = true,
             )
             check(sample.histogram.first() == 480 && sample.histogram.last() == 480)
-            check(sample.histogram.sum() == 960)
+            check(sample.histogram.size == 64 && sample.histogram.sum() == 960)
             val fractions = LightScopeHistogram.fractions(sample.histogram)
             check(fractions.first() == .5f && fractions.last() == .5f)
             check(sample.shadowPct == 50 && sample.highlightPct == 50)
@@ -94,7 +94,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         check(view("tool03_scope_copy")?.isEnabled == true)
                         val phases = (view("tool03_scope_phases") as TextView).text.toString()
                         check(phases.startsWith("Comparing A with live B"))
-                        check("960 samples · 16 bins" in phases && "ms interval" in phases)
+                        check("960 samples · 64 bins" in phases && "ms interval" in phases)
                     }
                     val initialPhases = ui { (view("tool03_scope_phases") as TextView).text.toString() }
                     await("$layout advancing live measurements") {

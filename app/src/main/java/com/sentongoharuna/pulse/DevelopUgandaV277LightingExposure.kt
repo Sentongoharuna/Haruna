@@ -136,8 +136,8 @@ object DevelopUgandaV277LightingExposure {
                 sumR += r
                 sumB += b
                 count++
-                if (y8 >= 242) high++
-                if (y8 <= 22) shadow++
+                if (y8 >= LightScopeHistogram.NEAR_WHITE_MIN) high++
+                if (y8 <= LightScopeHistogram.NEAR_BLACK_MAX) shadow++
 
                 if (xn in 0.33f..0.67f && yn in 0.30f..0.70f) {
                     centerSum += y8
