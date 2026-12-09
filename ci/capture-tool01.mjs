@@ -65,6 +65,11 @@ try {
   const image=await cdp('Page.captureScreenshot',{format:'png'});
   writeFileSync('Tool-01-'+name+'.png',Buffer.from(image.data,'base64'));
  }
+ for(const [stage,toggle,name] of [['depth','coverageOverlay','Sample-Coverage'],['final','orbitEvidence','Match-Quality']]){
+  await evalJS('showStage('+JSON.stringify(stage)+');el('+JSON.stringify(toggle)+').click();el("reconstructionProcess").scrollIntoView({block:"start"})');
+  const image=await cdp('Page.captureScreenshot',{format:'png'});
+  writeFileSync('Tool-01-'+name+'.png',Buffer.from(image.data,'base64'));
+ }
  await evalJS("showStage('matches');el('sceneAnalysis').open=true;el('sceneAnalysis').scrollIntoView({block:'start'})");
  const analysis=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Analysis.png',Buffer.from(analysis.data,'base64'));

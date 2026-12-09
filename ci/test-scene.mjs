@@ -68,12 +68,34 @@ try {
   const selectedTrace=process.selectedMatch;
   const tracedIndex=process.matches.indexOf(selectedTrace);
   if(el('pointTrace').hidden||el('traceShift').textContent!==selectedTrace[4]+' px')throw Error('Point trace did not use the real disparity');
+  const evidence=selectedTrace[5];
+  if(el('traceMargin').textContent!==evidence.margin.toFixed(3)||
+     el('traceReturn').textContent!==evidence.returnX+' x / '+evidence.returnY+' y px'||
+     !el('traceSimilarity').textContent.endsWith(evidence.similarity.toFixed(3)))throw Error('Selected point lost its measured match evidence');
   showStage('sources');
   if(process.selectedMatch!==selectedTrace||el('pointTrace').hidden)throw Error('Point trace lost its source pair');
   showStage('depth');
   if(process.selectedMatch!==selectedTrace||el('traceDepth').textContent!==(-process.points[tracedIndex][2]).toFixed(2)+' '+process.unit)throw Error('Trace did not explain the corresponding reconstructed depth');
   if(el('processScale').hidden||!el('processMetrics').hidden)throw Error('Depth scale or stage counters ignore the active view');
+  const tiles=process.analysis.coverage.source_a_tiles;
+  if(tiles.reduce((n,t)=>n+t.checked,0)!==process.counts.checked||
+     tiles.reduce((n,t)=>n+t.verified,0)!==process.matches.length||
+     Object.values(process.analysis.match_quality).reduce((a,b)=>a+b,0)!==points.length)throw Error('Reported coverage or match bands do not reconcile');
+  el('coverageOverlay').click();
+  const bounds=processCanvas.getBoundingClientRect(), fit=Math.min(processCanvas.clientWidth/w,processCanvas.clientHeight/h);
+  selectProcessMatch({clientX:bounds.left+(bounds.width-w*fit)/2+selectedTrace[0]*fit,
+   clientY:bounds.top+(bounds.height-h*fit)/2+selectedTrace[1]*fit});
+  const selectedCell=coverageCell(selectedTrace[0],selectedTrace[1],w,h);
+  if(process.selectedCell!==selectedCell||coverageCell(process.selectedMatch[0],process.selectedMatch[1],w,h)!==selectedCell||
+     !el('diagnosticLegend').textContent.includes(tiles[selectedCell].verified+' of '+tiles[selectedCell].checked))throw Error('Coverage interaction lost the selected cell evidence');
+  el('coverageOverlay').click();
+  process.selectedMatch=selectedTrace;
   showStage('final');
+  const originalOrbit=processCanvas.toDataURL();
+  el('orbitEvidence').click();
+  if(el('orbitEvidence').getAttribute('aria-pressed')!=='true'||originalOrbit===processCanvas.toDataURL())throw Error('Quality shading did not change the orbit');
+  el('orbitEvidence').click();
+  if(originalOrbit!==processCanvas.toDataURL())throw Error('Original color mode did not recover');
   if(processPoint()!==process.points[tracedIndex]||processCanvas.dataset.orbit!=='true')throw Error('Final stage lost the linked orbit point');
   el('nextPoint').click();
   if(processPoint()!==process.points[tracedIndex+1])throw Error('Point navigation does not follow the verified samples');

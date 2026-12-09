@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29162
-        versionName = "291.62-linked-point-reconstruction"
+        versionCode = 29163
+        versionName = "291.63-reconstruction-diagnostics"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

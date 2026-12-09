@@ -122,6 +122,11 @@
 [data-corner] #pointIndex {font-variant-numeric:tabular-nums;color:#affff0}
 [data-corner] #pointTrace {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px;margin:8px 0}
 [data-corner] #pointTrace div {display:grid;gap:2px;background:#14243d;padding:7px;border:1px solid #456186;border-radius:6px}
+[data-corner] .stage-diagnostics {display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}
+[data-corner] .stage-diagnostics button {white-space:normal}
+[data-corner] .stage-diagnostics button[aria-pressed="true"] {border-color:#94f3e2;background:#183449;color:#fff}
+[data-corner] #diagnosticLegend {display:block;color:#dbeaff;font-size:12px;margin:6px 0}
+[data-corner] .stage-diagnostics[hidden],[data-corner] #diagnosticLegend[hidden] {display:none}
 [data-corner] #pointTrace dt {color:#d7e7ff;font-size:11px}
 [data-corner] #pointTrace dd {margin:0;color:#adfff1;font-size:13px;font-variant-numeric:tabular-nums}
 [data-corner] #pointLabText {margin:5px 0;color:#e6f0ff}
@@ -199,7 +204,12 @@
 <div id="batchActivity"></div>
 <canvas id="matchHistory" width="480" height="76" aria-label="Verified match rate by processed batch"></canvas>
 </div>
+<div class="stage-diagnostics" id="stageDiagnostics" hidden>
+<button id="coverageOverlay" aria-pressed="false">Sample coverage</button>
+<button id="orbitEvidence" aria-pressed="false">Color by match quality</button>
+</div>
 <canvas id="processCanvas" aria-label="Selected reconstruction stage"></canvas>
+<div id="diagnosticLegend" role="status" hidden></div>
 <div id="processScale" hidden><span>Near</span><i aria-hidden="true"></i><span>Far</span></div>
 <div id="processPick" role="status" hidden></div>
 <section id="pointLab" aria-label="Trace a reconstructed point" hidden>
@@ -207,6 +217,9 @@
 <dl id="pointTrace" hidden>
 <div><dt>Frame A</dt><dd id="traceA"></dd></div><div><dt>Frame B</dt><dd id="traceB"></dd></div>
 <div><dt>Sideways shift</dt><dd id="traceShift"></dd></div><div><dt>Estimated depth</dt><dd id="traceDepth"></dd></div>
+<div><dt>Patch similarity</dt><dd id="traceSimilarity"></dd></div>
+<div><dt>Lead over alternatives</dt><dd id="traceMargin"></dd></div>
+<div><dt>Return error</dt><dd id="traceReturn"></dd></div>
 </dl>
 <div id="pointLabText"></div>
 </section>
@@ -215,7 +228,8 @@
 <ol><li>Slide sideways across a still, textured scene and choose two overlapping views.</li>
 <li>Tool 01 checks nearby visual details in both directions and keeps consistent matches.</li>
 <li>It estimates depth from horizontal shift and lens field of view. Add measured travel to estimate metres.</li>
-<li>It colors each verified 3D point from the source image. Gaps stay visible where the pair has no supported estimate.</li></ol>
+<li>It colors each verified 3D point from the source image. Gaps stay visible where the pair has no supported estimate.</li>
+<li>Match quality compares the weaker measurements from the two passes. Similarity runs from −1 to 1. A strong match has similarity of at least 0.95, a lead of at least 0.20 over competing shifts, and no return error. A verified match is limited if similarity is below 0.88, its lead is below 0.10, or it has a one-pixel return error. The remaining matches are moderate.</li></ol>
 </details>
 <p id="processDescription"></p>
 <button id="processOpenOrbit" hidden>Open 3D Orbit</button>
@@ -254,7 +268,7 @@
 function* matchViews(first,second,w,h,{step,travel,threshold}){
  const gray=rgba=>{const g=new Float32Array(w*h);for(let i=0;i<g.length;i++)g[i]=.299*rgba[4*i]+.587*rgba[4*i+1]+.114*rgba[4*i+2];return g};
  const a=gray(first),b=gray(second),radius=3,maxD=Math.min(60,w>>2);
- const state={matches:[],checked:0,unmatched:0,inconsistent:0};
+ const state={matches:[],checked:0,unmatched:0,inconsistent:0,tiles:Array.from({length:96},()=>({checked:0,verified:0}))};
  function match(src,dst,x,y,dir){
   let best=threshold,secondBest=-1,dx=0,dy=0;const scores=[];
   let mean=0,energy=0;const patch=[];
@@ -268,27 +282,47 @@ function* matchViews(first,second,w,h,{step,travel,threshold}){
     for(let j=-radius;j<=radius;j++){let n=(yy+j)*w+xx-radius;for(let i=0;i<2*radius+1;i++){const p=dst[n+i];sum+=p;sq+=p*p;cross+=p*patch[k++]}}
     const c=cross/Math.sqrt(energy*Math.max(1,sq-sum*sum/patch.length));if(c>score){score=c;offset=v}
    }scores[d]=score;if(score>best){best=score;dx=d;dy=offset}
-  }if(!dx)return null;for(let i=2;i<scores.length;i++)if(Math.abs(i-dx)>2)secondBest=Math.max(secondBest,scores[i]);return best-secondBest>.055?[dx,dy]:null
+  }if(!dx)return null;for(let i=2;i<scores.length;i++)if(Math.abs(i-dx)>2)secondBest=Math.max(secondBest,scores[i]);return best-secondBest>.055?[dx,dy,best,best-secondBest]:null
  }
  for(let y=6;y<h-6;y+=step){
   for(let x=6;x<w-6;x+=step){
+   const cell=state.tiles[coverageCell(x,y,w,h)];
+   cell.checked++;
    state.checked++;
    const m=match(a,b,x,y,-travel);
    if(!m){state.unmatched++;continue}
    const bx=x-travel*m[0],by=y+m[1],back=match(b,a,bx,by,travel);
    if(!back||Math.abs(back[0]-m[0])>1||Math.abs(back[1]+m[1])>1){state.inconsistent++;continue}
-   state.matches.push([x,y,bx,by,m[0]]);
+   state.matches.push([x,y,bx,by,m[0],{
+    similarity:Math.min(m[2],back[2]),
+    margin:Math.min(m[3],back[3]),
+    returnX:Math.abs(back[0]-m[0]),
+    returnY:Math.abs(back[1]+m[1])
+   }]);
+   cell.verified++;
   }
   yield state;
  }
  return state;
 }
 
+function coverageCell(x,y,w,h){
+ return Math.floor(y/h*8)*12+Math.floor(x/w*12);
+}
+
+function qualityBand({similarity,margin,returnX,returnY}){
+ if(returnX||returnY||similarity<.88||margin<.10)return 'Limited';
+ if(similarity>=.95&&margin>=.20)return 'Strong';
+ return 'Moderate';
+}
+
+const qualityColor={Strong:'#a2fff0',Moderate:'#a3aaff',Limited:'#ffc975'};
+
 function triangulate(first,w,h,matches,{focal,unitScale}){
- return matches.map(([x,y,bx,by,shift])=>{
+ return matches.map(([x,y,bx,by,shift,evidence])=>{
   const n=4*(y*w+x);
   return [(x-w/2)*unitScale/shift,(h/2-y)*unitScale/shift,-focal*unitScale/shift,
-   first[n],first[n+1],first[n+2],x,y,bx,by];
+   first[n],first[n+1],first[n+2],x,y,bx,by,evidence];
  });
 }
 
@@ -416,12 +450,12 @@ function projectOrbitPoint(point) {
  return [320+u*zoom,150-(y*Math.cos(pitch)-d*Math.sin(pitch))*zoom,d*Math.cos(pitch)+y*Math.sin(pitch)];
 }
 
-function draw(){
- g.fillStyle='#080d18';g.fillRect(0,0,c.width,c.height);
+function draw(byQuality=false,ink=g){
+ ink.fillStyle='#080d18';ink.fillRect(0,0,c.width,c.height);
  const projected=points.map(p=>[...projectOrbitPoint(p),p]).sort((a,b)=>a[2]-b[2]);
  for(const [x,y,z,p] of projected){
-  g.fillStyle=el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3,6).join(',')+')';
-  g.fillRect(x,y,3,3);
+  ink.fillStyle=byQuality===true?qualityColor[qualityBand(p[10])]:el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3,6).join(',')+')';
+  ink.fillRect(x,y,3,3);
  }
 }
 c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch+=(e.clientY-drag[1])*.012;drag=[e.clientX,e.clientY];draw()};c.onpointerup=c.onpointercancel=()=>drag=null;el('zoom').oninput=draw;
@@ -447,10 +481,17 @@ const process = {
  scan:null,
  selectedMatch:null,
  geometry:null,
+ coverage:false,
+ selectedCell:null,
+ orbitEvidence:false,
  unit:''
 };
 let buildEpoch=0, building=false;
 const processCanvas=el('processCanvas');
+const processOrbitCanvas=document.createElement('canvas');
+processOrbitCanvas.width=c.width;
+processOrbitCanvas.height=c.height;
+const processOrbitInk=processOrbitCanvas.getContext('2d');
 let processOrbitGesture=null;
 
 function resetProcess() {
@@ -474,6 +515,9 @@ function resetProcess() {
  process.scan=null;
  process.selectedMatch=null;
  process.geometry=null;
+ process.coverage=false;
+ process.selectedCell=null;
+ process.orbitEvidence=false;
  processOrbitGesture=null;
 }
 
@@ -518,6 +562,8 @@ function createAnalysis(points,counts,width,height,report) {
  const orderedDepth=points.map(point=>-point[2]).sort((a,b)=>a-b);
  const lateral=points.map(p=>Math.abs(p[6]-p[8])).sort((a,b)=>a-b);
  const vertical=points.map(p=>Math.abs(p[7]-p[9])).sort((a,b)=>a-b);
+ const quality={strong:0,moderate:0,limited:0};
+ for(const point of points)quality[qualityBand(point[10]).toLowerCase()]++;
  const low=orderedDepth[0],high=orderedDepth[orderedDepth.length-1];
  const histogram=Array(high-low<1e-8?1:10).fill(0);
  for(const depth of orderedDepth) {
@@ -529,13 +575,14 @@ function createAnalysis(points,counts,width,height,report) {
   sources:{first_s:report.first_s,second_s:report.second_s,live:report.live,sampled_width:width,sampled_height:height},
   matching:{checked:counts.checked,verified:points.length,no_clear_match:counts.unmatched,
    failed_return_match:counts.inconsistent,match_threshold:report.match_threshold,sample_step_px:report.sample_step},
+  match_quality:quality,
   scan:process.scanHistory.length?{
    elapsed_ms:Math.round(process.scanHistory[process.scanHistory.length-1].elapsedMs),
    batches:process.scanHistory.map(batch=>({rows_processed:batch.rows,samples:batch.samples,verified:batch.verified,
     elapsed_ms:Math.round(batch.elapsedMs),estimated_median_depth:batch.medianDepth}))
   }:null,
   coverage:{grid_columns:12,grid_rows:8,source_a_cells:occupiedCells(points,width,height,6),
-   source_b_cells:occupiedCells(points,width,height,8)},
+   source_b_cells:occupiedCells(points,width,height,8),source_a_tiles:counts.tiles},
   shifts:{median_sideways_px:depthPercentile(lateral,.5),median_vertical_px:depthPercentile(vertical,.5)},
   scale:{units:report.units,travel_cm:report.units==='meters'?Number(report.travel_cm):null,
    horizontal_fov_deg:report.horizontal_fov_deg},
@@ -570,6 +617,7 @@ function publishAnalysis(data) {
  const scale=data.scale.units==='meters'?'m':'relative units';
  const values=[
   ['Verified samples',count+' / '+checked+' · '+(100*count/checked).toFixed(1)+'%'],
+  ['Match quality',data.match_quality.strong+' strong · '+data.match_quality.moderate+' moderate · '+data.match_quality.limited+' limited'],
   ['Source A coverage',data.coverage.source_a_cells+' / 96 cells'],
   ['Source B coverage',data.coverage.source_b_cells+' / 96 cells'],
   ['Median sideways shift',data.shifts.median_sideways_px.toFixed(1)+' px'],
@@ -649,9 +697,48 @@ function depthColor(t) {
  return 'rgb('+from.map((value,i)=>Math.round(value+(to[i]-value)*mix)).join(',')+')';
 }
 
+function paintCoverage(ink,w,h){
+ const selected=process.selectedCell;
+ process.counts.tiles.forEach(({checked,verified},i)=>{
+  if(!checked)return;
+  const x=(i%12)*w/12,y=Math.floor(i/12)*h/8,ratio=verified/checked;
+  ink.fillStyle=!verified?'rgba(255,175,79,.40)':'rgba(80,239,210,'+(.12+.55*ratio)+')';
+  ink.fillRect(x,y,w/12,h/8);
+  if(i===selected){
+   ink.strokeStyle='#fff';
+   ink.lineWidth=1;
+   ink.strokeRect(x+.5,y+.5,w/12-1,h/8-1);
+  }
+ });
+ instrumentGrid(ink,w,h,12,8);
+}
+
+function updateDiagnostics(stage){
+ const coverage=Boolean(process.counts)&&!building&&(stage==='sources'||stage==='depth');
+ const orbit=stage==='final';
+ const overlay=coverage&&process.coverage;
+ const colored=orbit&&process.orbitEvidence;
+ el('stageDiagnostics').hidden=!coverage&&!orbit;
+ el('coverageOverlay').hidden=!coverage;
+ el('coverageOverlay').setAttribute('aria-pressed',String(overlay));
+ el('orbitEvidence').hidden=!orbit;
+ el('orbitEvidence').setAttribute('aria-pressed',String(colored));
+ const legend=el('diagnosticLegend');
+ legend.hidden=!overlay&&!colored;
+ if(colored)legend.textContent='Mint · Strong   Violet · Moderate   Amber · Limited. Based on patch similarity, lead over alternatives and return error.';
+ if(overlay){
+  const tile=process.counts.tiles[process.selectedCell];
+  legend.textContent=tile
+   ? 'Source A · Cell '+(process.selectedCell+1)+' · '+tile.verified+' of '+tile.checked+' samples verified. '+(tile.verified?'White reticle marks the match with the largest lead in this cell.':tile.checked?'Try another sideways view that keeps this area visible.':'This cell falls outside the sampled area.')
+   : 'Source A coverage. Brighter mint means a higher verified rate. Amber cells have zero verified matches. Tap a cell to check its sample counts.';
+ }
+ return overlay;
+}
+
 function paintStage() {
  const {width:w,height:h,matches,points,stage,counts,scan,selectedMatch}=process;
  if(!w||!h)return;
+ const overlay=updateDiagnostics(stage);
  const pair=stage==='sources'||stage==='matches', width=pair?w*2:w;
  const ink=processCanvas.getContext('2d');
  processCanvas.width=width*2;
@@ -663,6 +750,7 @@ function paintStage() {
   process.frames.forEach((image,i)=>{
    if(image)ink.drawImage(image,w*i,0,w,h);
   });
+  if(stage==='sources'&&overlay)paintCoverage(ink,w,h);
   if(stage==='sources'&&selectedMatch){drawTraceRing(ink,selectedMatch[0],selectedMatch[1]);drawTraceRing(ink,w+selectedMatch[2],selectedMatch[3]);}
   if(stage==='matches'){
    ink.fillStyle='rgba(8,17,35,.34)';ink.fillRect(0,0,width,h);
@@ -692,11 +780,12 @@ function paintStage() {
    const side=Math.max(2,(report?.sample_step||3)-.45);
    ink.fillRect(p[6]-side/2,p[7]-side/2,side,side);
   }
+  if(overlay)paintCoverage(ink,w,h);
   if(selectedMatch)drawTraceRing(ink,selectedMatch[0],selectedMatch[1]);
  } else {
-  draw();
+  draw(process.orbitEvidence,processOrbitInk);
   const fit=Math.min(w/c.width,h/c.height);
-  ink.drawImage(c,(w-c.width*fit)/2,(h-c.height*fit)/2,c.width*fit,c.height*fit);
+  ink.drawImage(processOrbitCanvas,(w-c.width*fit)/2,(h-c.height*fit)/2,c.width*fit,c.height*fit);
   instrumentGrid(ink,w,h,12,8);
   const point=processPoint();
   if(point){
@@ -766,13 +855,16 @@ function updatePointLab() {
   return;
  }
  const index=process.matches.indexOf(selected), point=processPoint();
- const [x,y,bx,by,shift]=selected;
+ const [x,y,bx,by,shift,evidence]=selected;
  el('previousPoint').disabled=index<=0;
  el('nextPoint').disabled=index>=process.matches.length-1;
  el('pointIndex').textContent='Point '+(index+1)+' of '+process.matches.length;
  el('traceA').textContent=x+' / '+y+' px';
  el('traceB').textContent=bx+' / '+by+' px';
  el('traceShift').textContent=shift+' px';
+ el('traceSimilarity').textContent=qualityBand(evidence)+' · '+evidence.similarity.toFixed(3);
+ el('traceMargin').textContent=evidence.margin.toFixed(3);
+ el('traceReturn').textContent=evidence.returnX+' x / '+evidence.returnY+' y px';
  el('traceDepth').textContent=point?(-point[2]).toFixed(2)+' '+process.unit:'Estimating…';
  const g=process.geometry;
  el('pointLabText').textContent=g&&point
@@ -783,7 +875,7 @@ function updatePointLab() {
 }
 
 function selectProcessMatch(event) {
- if(!process.matches.length)return;
+ if(!process.counts)return;
  const {width:w,height:h,stage}=process;
  const paired=stage==='sources'||stage==='matches', width=paired?2*w:w;
  const bounds=processCanvas.getBoundingClientRect();
@@ -791,6 +883,14 @@ function selectProcessMatch(event) {
  if(ratio<=0)return;
  const x=(event.clientX-bounds.left-(bounds.width-width*ratio)/2)/ratio;
  const y=(event.clientY-bounds.top-(bounds.height-h*ratio)/2)/ratio;
+ if(process.coverage&&!building&&(stage==='sources'||stage==='depth')&&x>=0&&x<w&&y>=0&&y<h){
+  process.selectedCell=coverageCell(x,y,w,h);
+  process.selectedMatch=process.matches
+   .filter(match=>coverageCell(match[0],match[1],w,h)===process.selectedCell)
+   .reduce((best,match)=>!best||match[5].margin>best[5].margin?match:best,null);
+  paintStage();
+  return;
+ }
  const offset=paired&&x>=w?1:0, orbitFit=Math.min(w/c.width,h/c.height);
  let distance=14, selected=null;
  process.matches.forEach((match,index)=>{
@@ -804,19 +904,22 @@ function selectProcessMatch(event) {
   const d=Math.hypot(px-x,py-y);
   if(d<distance){distance=d;selected=match}
  });
- if(selected){process.selectedMatch=selected;paintStage();}
+ if(selected){process.selectedCell=null;process.selectedMatch=selected;paintStage();}
 }
 
 function bindProcessView() {
+ el('coverageOverlay').onclick=()=>{process.coverage=!process.coverage;process.selectedCell=null;paintStage()};
+ el('orbitEvidence').onclick=()=>{process.orbitEvidence=!process.orbitEvidence;paintStage()};
  el('choosePoint').onclick=()=>{
   if(!process.matches.length)return;
+  process.selectedCell=null;
   process.selectedMatch=process.matches[Math.floor(process.matches.length/2)];
   paintStage();
  };
  for(const [id,step] of [['previousPoint',-1],['nextPoint',1]]){
   el(id).onclick=()=>{
    const match=process.matches[process.matches.indexOf(process.selectedMatch)+step];
-   if(match){process.selectedMatch=match;paintStage();}
+   if(match){process.selectedCell=null;process.selectedMatch=match;paintStage();}
   };
  }
  processCanvas.addEventListener('pointerdown',event=>{
