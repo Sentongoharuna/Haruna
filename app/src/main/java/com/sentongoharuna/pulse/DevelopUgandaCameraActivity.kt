@@ -640,6 +640,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AWB_STATE),
                     request.get(android.hardware.camera2.CaptureRequest.CONTROL_AWB_LOCK)
                 )
+                if (!isStill) irisFrame?.received?.let(::refreshAdaptiveNightPreview)
                 f12CameraShell?.onFrame()
             }
         }
@@ -2278,7 +2279,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun supportsNight30(info: androidx.camera.core.CameraInfo?) =
         info?.supportedFrameRateRanges?.any { it.lower == 30 && it.upper == 30 } == true
 
-    internal data class NightReading(val details: String, val action: String?)
+    internal data class NightReading(val details: String, val action: String?, val signals: NightViewSignals)
 
     internal fun nightVideoReading(): NightReading {
         val frame = freshIrisFrame()?.takeIf { it.received >= proBindAt && cameraPreviewStreaming }
@@ -2304,7 +2305,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             scope.target > 0 -> "${scope.target} fps target"
             else -> "Auto frame rate"
         }
-        return NightReading("$lens\nShutter ${NightVideoRate.shutter(frame?.exposure)}   ·   ISO ${frame?.iso ?: "—"}\n$rate", action)
+        val signals = NightViewSignals(
+            ambientLux.takeIf { cameraActivityResumed },
+            frame?.exposure,
+            frame?.frameNs,
+            cameraExposureStatus().sample,
+            frame != null,
+            frame?.let { "${it.cameraId}/${it.physicalId ?: it.cameraId}" },
+        )
+        return NightReading("$lens\nShutter ${NightVideoRate.shutter(frame?.exposure)}   ·   ISO ${frame?.iso ?: "—"}\n$rate", action, signals)
     }
 
     internal fun toggleNightVideoRate() {
@@ -2738,6 +2747,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
     internal fun installCameraTools(rows: List<CameraToolRow>) { viewfinderControls?.installCameraTools(rows) }
     internal fun closeCameraTools() { viewfinderControls?.closeCameraTools() }
+    internal fun openNightViewDeck() { viewfinderControls?.openNightVideo() }
     internal fun studioRoot() = root
 
     internal fun viewfinderDials(group: Int): List<CameraDial> {
@@ -4588,28 +4598,57 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    @Volatile private var nightPreviewChoice = "OFF"
+    @Volatile private var lastNightAdaptiveCheck = 0L
     private var nightPreviewModeApplied = "OFF"
+    private var nightComparingOriginal = false
+    private var nightAdaptiveLevel = "OFF"
 
-    internal fun nightPreviewMode(): String = when {
-        Build.VERSION.SDK_INT < 33 -> "UNAVAILABLE"
-        else -> nightPreviewModeApplied
+    internal fun nightPreviewMode(): String =
+        if (Build.VERSION.SDK_INT < 33) "UNAVAILABLE" else nightPreviewChoice
+
+    internal fun nightPreviewStrength(): String = nightPreviewModeApplied
+
+    internal fun nightPreviewComparing(): Boolean = nightComparingOriginal
+
+    internal fun compareNightPreview(enabled: Boolean) {
+        if (!::previewView.isInitialized || Build.VERSION.SDK_INT < 33 || enabled == nightComparingOriginal) return
+        if (enabled && nightPreviewChoice == "OFF") return
+        val restore = if (nightPreviewChoice == "ADAPTIVE") nightAdaptiveLevel else nightPreviewChoice
+        if (applyNightPreview(if (enabled) "OFF" else restore)) nightComparingOriginal = enabled
     }
 
     internal fun setNightPreviewMode(mode: String) {
-        if (Build.VERSION.SDK_INT < 33 || !::previewView.isInitialized) return
-        if (mode !in setOf("OFF", "SOFT", "STRONG", "MONO")) return
-        if (applyNightPreview(mode)) {
+        if (Build.VERSION.SDK_INT < 33 || !::previewView.isInitialized || mode !in NightViewPolicy.modes) return
+        val effective = if (mode == "ADAPTIVE") {
+            NightViewPolicy.adaptive(nightAdaptiveLevel, ambientLux, freshIrisFrame()?.iso)
+        } else mode
+        if (applyNightPreview(effective)) {
+            nightPreviewChoice = mode
+            nightComparingOriginal = false
+            if (mode == "ADAPTIVE") nightAdaptiveLevel = effective
             v254PutText("night_preview", mode)
-            toast("NIGHT VIEW • $mode • PREVIEW ONLY")
         } else {
             toast("NIGHT VIEW UNAVAILABLE ON THIS DEVICE")
+        }
+    }
+
+    private fun refreshAdaptiveNightPreview(received: Long) {
+        if (nightPreviewChoice != "ADAPTIVE" || received - lastNightAdaptiveCheck < 500) return
+        lastNightAdaptiveCheck = received
+        runOnUiThread {
+            if (nightPreviewChoice != "ADAPTIVE" || !cameraPreviewStreaming || !cameraActivityResumed || isDestroyed) return@runOnUiThread
+            val frame = freshIrisFrame()?.takeIf { it.received >= proBindAt } ?: return@runOnUiThread
+            val desired = NightViewPolicy.adaptive(nightAdaptiveLevel, ambientLux, frame.iso)
+            if (desired == nightAdaptiveLevel) return@runOnUiThread
+            if (nightComparingOriginal || applyNightPreview(desired)) nightAdaptiveLevel = desired
         }
     }
 
     private fun applyNightPreview(mode: String): Boolean {
         if (Build.VERSION.SDK_INT < 33) return false
         return runCatching {
-            previewView.setRenderEffect(DevelopUgandaNightPreview.create(mode))
+            if (nightPreviewModeApplied != mode) previewView.setRenderEffect(DevelopUgandaNightPreview.create(mode))
             nightPreviewModeApplied = mode
         }.isSuccess
     }
@@ -4638,7 +4677,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         if (isTikTokCam()) updateFlowerPreview()
         if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) {
-            applyNightPreview(v254Text("night_preview", "OFF"))
+            nightPreviewModeApplied = "OFF"
+            nightComparingOriginal = false
+            val savedNightView = v254Text("night_preview", "OFF")
+            val previewLevel = if (savedNightView == "ADAPTIVE") "SOFT" else savedNightView
+            if (savedNightView in NightViewPolicy.modes && applyNightPreview(previewLevel)) {
+                nightPreviewChoice = savedNightView
+                nightAdaptiveLevel = if (savedNightView == "ADAPTIVE") previewLevel else "OFF"
+            }
             motionEventsView = DevelopUgandaMotionEventsView(this).also {
                 root.addView(it, FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,

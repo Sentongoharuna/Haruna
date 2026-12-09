@@ -407,17 +407,17 @@ object DevelopUgandaV242QualityMatchPro {
                 v253CameraTool(
                     "Tool 02 • Night View",
                     { activity.nightPreviewMode() },
-                    "Lift shadows in the viewfinder to frame a dark scene. Recorded footage keeps the camera's original exposure and color.",
-                    "Choose Soft to lift shadows, Strong for a brighter preview, or Mono for black-and-white framing. Choose Off for the standard preview. Requires Android 13 or later."
-                ) { box, refresh ->
-                    if (android.os.Build.VERSION.SDK_INT >= 33) {
-                        v253ChoiceGrid(
-                            box,
-                            listOf("OFF" to "OFF", "SOFT" to "SOFT", "STRONG" to "STRONG", "MONO" to "MONO"),
-                            { activity.nightPreviewMode() },
-                        ) { mode -> activity.setNightPreviewMode(mode); refresh() }
+                    "Open the low-light deck to compare viewfinder looks and check live sensor readings.",
+                    "Preview looks affect the viewfinder. The separate 30 fps action changes the next compatible video take."
+                ) { box, _ ->
+                    if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                        box.addView(v253MiniAction("OPEN NIGHT VIEW") {
+                            setDrawer(false)
+                            activity.closeCameraTools()
+                            activity.openNightViewDeck()
+                        }.apply { tag = "tool02_open_night_view" })
                     } else {
-                        box.addView(v253LiveValue("NIGHT VIEW REQUIRES ANDROID 13 OR LATER"))
+                        box.addView(v253LiveValue("Open Main Camera to use Night View."))
                     }
                 },
                 v253CameraTool(

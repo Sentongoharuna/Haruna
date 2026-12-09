@@ -243,68 +243,78 @@ internal class ViewfinderControls(
     fun openNightVideo() {
         if (page != DevelopUgandaCameraPage.MAIN || cleanPanel != null) return
         hideExposure()
+        closeCameraTools()
         if (selection != null) closeEditor()
         val root = camera.studioRoot()
-        val content = LinearLayout(camera).apply {
-            orientation = VERTICAL
-            setPadding(dp(8), dp(4), dp(8), dp(4))
-            background = DevelopUgandaBroadcastPresentation.workflowPanel(DevelopUgandaFivemods8Theme.surfaceScrim(184), edge = accent)
+        val content = NightViewDeck(camera, ::hideExposure)
+        val panel = ScrollView(camera).apply {
+            tag = "tool02_night_viewport"
+            addView(content)
         }
-        val header = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(label("Night Video", 17f), LayoutParams(0, -2, 1f))
-        header.addView(button("Done", theme.outline, ::hideExposure))
-        content.addView(header)
-        val reading = label("", 13f).apply {
-            tag = "night_video_reading"
-            typeface = Typeface.MONOSPACE
-            background = DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised)
-        }
-        val action = button("") { camera.toggleNightVideoRate() }.apply { tag = "night_video_rate" }
-        content.addView(reading, LayoutParams(-1, -2).apply { setMargins(0,theme.spacingUnitPx/2,0,theme.spacingUnitPx/2) })
-        content.addView(action)
-        val panel = ScrollView(camera).apply { addView(content) }
-        val update = object : Runnable {
-            override fun run() {
-                val state = camera.nightVideoReading()
-                if (reading.text != state.details) reading.text = state.details
-                if (action.text != state.action.orEmpty()) action.text = state.action.orEmpty()
-                action.visibility = if (state.action != null) VISIBLE else GONE
-                panel.postDelayed(this, 400)
-            }
-        }
+        val preferredLeft = preferences.getBoolean("main_ev_left", false)
+        var state = DevelopUgandaResponsiveDeviceLayout.state(camera)
         fun place() {
-            val area = exposureBounds()
-            if (area == null || area.width() < dp(48) || area.height() < dp(48)) { panel.visibility = INVISIBLE; return }
-            panel.visibility = VISIBLE
-            val width = minOf(dp(310), area.width())
-            content.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
-            val height = minOf(area.height(), content.measuredHeight)
-            val x = if (preferences.getBoolean("main_ev_left", false)) area.left else area.right - width
-            val y = area.bottom - height
-            val lp = panel.layoutParams as FrameLayout.LayoutParams
-            if (lp.width != width || lp.height != height || lp.leftMargin != x || lp.topMargin != y) {
-                lp.width = width; lp.height = height; lp.leftMargin = x; lp.topMargin = y
-                panel.layoutParams = lp
+            val area = exposureBounds()?.let { android.graphics.Rect(it) }
+            if (area == null) { panel.visibility = INVISIBLE; return }
+            val fold = state.foldBounds?.takeIf { state.isOccluding || state.isSeparating }
+            if (fold != null) {
+                val origin = IntArray(2).also(root::getLocationInWindow)
+                when(state.foldAxis) {
+                    DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL -> {
+                        val left = (fold.left-origin[0]).coerceIn(area.left,area.right)
+                        val right = (fold.right-origin[0]).coerceIn(area.left,area.right)
+                        val leftWidth = left-area.left
+                        val rightWidth = area.right-right
+                        val useLeft = leftWidth>=dp(265) && (preferredLeft || rightWidth<dp(265)) ||
+                            rightWidth<dp(265) && leftWidth>=rightWidth
+                        if (useLeft) area.right=left-dp(4) else area.left=right+dp(4)
+                    }
+                    DevelopUgandaResponsiveDeviceLayout.FoldAxis.HORIZONTAL -> {
+                        val top = (fold.top-origin[1]).coerceIn(area.top,area.bottom)
+                        val bottom = (fold.bottom-origin[1]).coerceIn(area.top,area.bottom)
+                        if (area.bottom-bottom>=dp(310) || top-area.top<area.bottom-bottom) area.top=bottom+dp(4)
+                        else area.bottom=top-dp(4)
+                    }
+                    else -> Unit
+                }
+            }
+            if(area.width()<dp(180)||area.height()<dp(140)){panel.visibility=INVISIBLE;return}
+            panel.visibility=VISIBLE
+            val wide=area.width()>=dp(590)&&area.height()>=dp(360)
+            val width=minOf(dp(if(wide) 592 else 350),area.width())
+            content.setWide(wide)
+            content.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.UNSPECIFIED)
+            val cap=(area.height()*.75f).roundToInt().coerceAtLeast(dp(140))
+            val height=minOf(area.height(),cap,content.measuredHeight)
+            val x=if(preferredLeft) area.left else area.right-width
+            val y=area.bottom-height
+            val lp=panel.layoutParams as FrameLayout.LayoutParams
+            if(lp.width!=width||lp.height!=height||lp.leftMargin!=x||lp.topMargin!=y){
+                lp.width=width;lp.height=height;lp.leftMargin=x;lp.topMargin=y
+                panel.layoutParams=lp
             }
         }
-        val layout = android.view.ViewTreeObserver.OnGlobalLayoutListener { place() }
+        val layout=android.view.ViewTreeObserver.OnGlobalLayoutListener { place() }
+        var observation: DevelopUgandaResponsiveDeviceLayout.Observation? = null
         panel.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) { root.viewTreeObserver.addOnGlobalLayoutListener(layout) }
+            override fun onViewAttachedToWindow(v: View) {
+                root.viewTreeObserver.addOnGlobalLayoutListener(layout)
+                observation=DevelopUgandaResponsiveDeviceLayout.observe(camera) { next -> state=next; place() }
+            }
             override fun onViewDetachedFromWindow(v: View) {
-                if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
-                panel.removeCallbacks(update)
+                if(root.viewTreeObserver.isAlive)root.viewTreeObserver.removeOnGlobalLayoutListener(layout)
+                observation?.close()
+                observation=null
             }
         })
-        nightPanel = panel
-        apertureBack.isEnabled = true
-        panel.translationZ = maxOf(camera.studioPreview().z, root.findViewWithTag<View>("gi4_professional_record_tally")?.z ?: 0f) + dp(12)
-        root.addView(panel, FrameLayout.LayoutParams(dp(310), -2, Gravity.TOP or Gravity.LEFT))
-        exposureTimer = CameraOptionTimeout.watch(panel, camera.window) {
+        nightPanel=panel
+        apertureBack.isEnabled=true
+        panel.translationZ=maxOf(camera.studioPreview().z,root.findViewWithTag<View>("gi4_professional_record_tally")?.z?:0f)+dp(12)
+        root.addView(panel,FrameLayout.LayoutParams(dp(350),-2,Gravity.TOP or Gravity.LEFT))
+        exposureTimer=CameraOptionTimeout.watch(panel,camera.window) {
             hideExposure()
-            reopenNightOnTap = true
+            reopenNightOnTap=true
         }
-        update.run()
-        place()
     }
 
     private fun openRecordCheck() {

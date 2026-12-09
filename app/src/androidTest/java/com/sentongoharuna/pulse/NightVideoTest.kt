@@ -4,12 +4,23 @@ import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
 import android.view.inspector.WindowInspector
+import android.widget.ScrollView
 import android.widget.TextView
 
 internal fun checkNightVideo(runner: Instrumentation, app: Context) {
+    check(NightViewPolicy.adaptive("OFF", 4f, 100) == "STRONG")
+    check(NightViewPolicy.adaptive("STRONG", 11f, 100) == "STRONG")
+    check(NightViewPolicy.adaptive("STRONG", 20f, 100) == "SOFT")
+    check(NightViewPolicy.adaptive("SOFT", 55f, 100) == "SOFT")
+    check(NightViewPolicy.adaptive("SOFT", 80f, 100) == "OFF")
+    check(NightViewPolicy.adaptive("OFF", null, 1700) == "STRONG")
+    check(NightViewPolicy.adaptive("OFF", null, null) == "SOFT")
+    check(NightViewPolicy.exposureShare(8_000_000L, 16_000_000L) == 50)
+    check(NightViewPolicy.exposureShare(16_000_000L, null) == null)
     val scope = NightVideoRate.Scope("rear", "SOCIAL 60", 60)
     check(NightVideoRate.offer(60, true, 25f, null, false))
     check(NightVideoRate.offer(60, true, null, 1200, false))
@@ -51,6 +62,7 @@ internal fun checkNightVideo(runner: Instrumentation, app: Context) {
     CameraOptionTimeout.setSeconds(app, 5)
     val camera = runner.startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
+    val originalMode = ui { camera.nightPreviewMode() }
     try {
         await("settings") { view("camera_mode_settings")?.isShown == true }
         ui { check(view("camera_mode_settings")!!.performClick()) }
@@ -67,12 +79,100 @@ internal fun checkNightVideo(runner: Instrumentation, app: Context) {
             val b = Rect()
             check(card.getGlobalVisibleRect(a) && shutter.getGlobalVisibleRect(b) && a.bottom <= b.top)
         }
+        ui {
+            check(view("tool02_mode_shadow_map")!!.performClick())
+            check(camera.nightPreviewMode() == "SHADOW MAP" && camera.nightPreviewStrength() == "SHADOW MAP")
+            check(view("tool02_compare")!!.performClick())
+            check(camera.nightPreviewComparing() && camera.nightPreviewStrength() == "OFF")
+            check(camera.nightPreviewMode() == "SHADOW MAP")
+            check(view("tool02_compare")!!.performClick())
+            check(!camera.nightPreviewComparing() && camera.nightPreviewStrength() == "SHADOW MAP")
+            camera.setNightPreviewMode(originalMode)
+        }
         await("idle night panel to disappear") { view("night_video_reading") == null }
         ui { (view("viewfinder_controls") as ViewfinderControls).onFocusTap(100f) }
         await("tap to reopen night panel") { view("night_video_reading")?.isShown == true }
     } finally {
-        ui { camera.finish() }
+        ui { camera.setNightPreviewMode(originalMode); camera.finish() }
         runner.waitForIdleSync()
         CameraOptionTimeout.setSeconds(app, previous)
+    }
+    captureNightViewLayouts(runner, app)
+}
+
+private fun captureNightViewLayouts(runner: Instrumentation, app: Context) {
+    fun shell(command: String) =
+        ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand(command))
+            .bufferedReader().use { it.readText() }
+    fun <T> ui(action: () -> T): T {
+        var value: Result<T>? = null
+        runner.runOnMainSync { value = runCatching(action) }
+        return requireNotNull(value).getOrThrow()
+    }
+    fun awaitReady(ready: () -> Boolean) {
+        val until = SystemClock.uptimeMillis()+12000L
+        do {
+            if(ui(ready))return
+            SystemClock.sleep(80)
+        } while (SystemClock.uptimeMillis()<until)
+        error("Night View deck did not reach the expected layout")
+    }
+    val displaySize=Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
+    val displayDensity=Regex("""Override density: (\d+)""").find(shell("wm density"))?.groupValues?.get(1)
+    val prior=CameraOptionTimeout.seconds(app)
+    try {
+        shell("wm density 160")
+        CameraOptionTimeout.setSeconds(app, 20)
+        for((layout,size) in listOf("Compact" to "390x870","Wide" to "820x960")){
+            shell("wm size $size")
+            SystemClock.sleep(450)
+            val camera=runner.startActivitySync(Intent(app,DevelopUgandaAllProCameraActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
+            val mode=ui { camera.nightPreviewMode() }
+            fun tagged(tag: String)=camera.window.decorView.findViewWithTag<View>(tag)
+            try {
+                awaitReady { tagged("viewfinder_controls")?.isShown==true }
+                ui { (tagged("viewfinder_controls") as ViewfinderControls).openToolList() }
+                awaitReady { tagged("numbered_tool_2")?.isShown == true }
+                ui { check(tagged("numbered_tool_2")!!.performClick()) }
+                awaitReady { tagged("tool02_open_night_view")?.isShown==true }
+                ui { check(tagged("tool02_open_night_view")!!.performClick()) }
+                awaitReady { tagged("tool02_layout_"+layout.lowercase(java.util.Locale.US))?.isShown==true }
+                ui {
+                    check(tagged("tool02_mode_adaptive")!!.performClick())
+                    check(camera.nightPreviewMode()=="ADAPTIVE")
+                    check(tagged("tool02_trend") != null)
+                    val deck=Rect();val record=Rect()
+                    check(tagged("tool02_night_viewport")!!.getGlobalVisibleRect(deck))
+                    check(tagged("gi4_professional_record_tally")!!.getGlobalVisibleRect(record))
+                    check(!Rect.intersects(deck,record))
+                }
+                awaitReady {
+                    val reading=tagged("tool02_state") as? TextView
+                    reading?.text?.contains("Live")==true
+                }
+                SystemClock.sleep(750)
+                saveWorkflowScreenshot(runner,app,"NightView$layout")
+                if(layout=="Compact"){
+                    ui { (tagged("tool02_night_viewport") as ScrollView).fullScroll(View.FOCUS_DOWN) }
+                    SystemClock.sleep(350)
+                    saveWorkflowScreenshot(runner,app,"NightViewScope")
+                }
+                ui {
+                    check(tagged("tool02_compare")!!.performClick())
+                    check(camera.nightPreviewComparing())
+                    check(tagged("tool02_done")!!.performClick())
+                    check(!camera.nightPreviewComparing()&&camera.nightPreviewMode()=="ADAPTIVE")
+                }
+            } finally {
+                ui { camera.setNightPreviewMode(mode); camera.finish() }
+                runner.waitForIdleSync()
+            }
+        }
+    } finally {
+        shell("wm size "+(displaySize?:"reset"))
+        shell("wm density "+(displayDensity?:"reset"))
+        CameraOptionTimeout.setSeconds(app,prior)
+        SystemClock.sleep(450)
     }
 }
