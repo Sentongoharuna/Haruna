@@ -45,7 +45,6 @@
 [data-corner] #workspace button, [data-corner] #bookmarks button { margin-inline-end:6px }
 [data-corner] #reconstructionProcess {border:1px solid var(--line,#53698e);border-radius:14px;padding:10px;margin:12px 0}
 [data-corner] #reconstructionProcess h2 {font-size:15px;margin:2px 0 7px}
-[data-corner] #processSteps {display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
 [data-corner] #processCanvas {max-height:45vh;border-radius:9px;border:1px solid var(--line,#53698e)}
 [data-corner] #processProgress {width:100%;accent-color:var(--accent,#d0b06f)}
 [data-corner] #processStatus {display:block;margin:6px 0;min-height:1.4em;font-variant-numeric:tabular-nums}
@@ -70,19 +69,39 @@
 [data-corner] [data-stage="depth"] {--stage:var(--depth);--stage-rgb:var(--depth-rgb)}
 [data-corner] [data-stage="final"] {--stage:var(--orbit);--stage-rgb:var(--orbit-rgb)}
 [data-corner] #reconstructionProcess h2 {color:#fff;font-size:16px;letter-spacing:.06em}
-[data-corner] #processSteps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-[data-corner] #processSteps button {
- min-width:0; padding:5px 3px; color:#fff; font-size:clamp(11px,2.9vw,14px);
- border:1px solid rgba(var(--stage-rgb),.55); border-radius:7px;
- background:linear-gradient(165deg,rgba(var(--stage-rgb),.20),transparent 90%),#10172c;
- box-shadow:inset 0 2px rgba(var(--stage-rgb),.65);
+[data-corner] #stageMonitor {
+ position:sticky;top:0;z-index:4;padding:5px 0 6px;
+ background:#101529;
+ border-block-end:1px solid #4f5781;
 }
-[data-corner] #processSteps button:disabled {opacity:.65}
+[data-corner] #processSteps {
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;
+}
+[data-corner] #processSteps button {
+ min-width:0;margin:0;padding:4px 5px 3px;color:#fff;
+ display:grid;grid-template-rows:auto auto auto;gap:3px;text-align:start;
+ font-size:clamp(11px,2.8vw,14px);line-height:1.1;
+ border:1px solid rgba(var(--stage-rgb),.59);border-radius:7px;
+ background:linear-gradient(155deg,rgba(var(--stage-rgb),.23),transparent 90%),#10172c;
+ box-shadow:inset 0 2px rgba(var(--stage-rgb),.68);
+}
+[data-corner] #processSteps button:disabled {opacity:1}
 [data-corner] #processSteps button[aria-pressed="true"] {
- border-color:var(--stage);
- background:linear-gradient(165deg,rgba(var(--stage-rgb),.43),rgba(var(--stage-rgb),.12)),#141c30;
- box-shadow:inset 0 -3px var(--stage);
- font-weight:700;
+ border-color:var(--stage);background:linear-gradient(155deg,rgba(var(--stage-rgb),.41),rgba(var(--stage-rgb),.13)),#10172c;
+ box-shadow:inset 0 -2px var(--stage);
+}
+[data-corner] #processSteps button:focus-visible {outline:2px solid #fff;outline-offset:-3px}
+[data-corner] #processSteps canvas {
+ width:100%;height:clamp(34px,6.3vh,68px);max-height:none;
+ display:block;border-radius:4px;touch-action:auto;
+}
+[data-corner] #processSteps strong,[data-corner] #processSteps small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-corner] #processSteps small {color:#eff4ff;font-size:10px;font-variant-numeric:tabular-nums}
+@media(min-width:620px), (max-height:500px) {
+ [data-corner] #processSteps {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:335px) and (max-height:500px) {
+ [data-corner] #processSteps {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 [data-corner] #processCanvas {display:block;border-color:rgba(var(--signal-rgb),.72);border-radius:7px}
 [data-corner] #processStatus {
@@ -106,10 +125,6 @@
 [data-corner] #processScale {display:flex;align-items:center;gap:7px;color:#fff;font-size:11px;margin:7px 0}
 [data-corner] #processScale i {flex:1;height:4px;border-radius:4px;background:linear-gradient(90deg,#ffd36a,#a6fff3,#8b9cff)}
 [data-corner] #processPick {margin:5px 0;color:var(--signal);font-size:12px}
-@media(max-width:320px) {
- [data-corner] #processSteps {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
 [data-corner] #sceneAnalysis {
  margin:8px 0 3px; background:linear-gradient(135deg,#2b2144,#141c32 75%);border-color:#8a70b7;
 }
@@ -236,6 +251,15 @@
 <body>
 <header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
 
+<nav id="stageMonitor" class="corner-only" aria-label="Live reconstruction stages">
+<div id="processSteps">
+<button type="button" data-stage="sources" aria-pressed="false" disabled><strong>Sources</strong><canvas width="320" height="116" aria-hidden="true"></canvas><small></small></button>
+<button type="button" data-stage="matches" aria-pressed="false" disabled><strong>Matches</strong><canvas width="320" height="116" aria-hidden="true"></canvas><small></small></button>
+<button type="button" data-stage="depth" aria-pressed="false" disabled><strong>Depth</strong><canvas width="320" height="116" aria-hidden="true"></canvas><small></small></button>
+<button type="button" data-stage="final" aria-pressed="false" disabled><strong>Final 3D</strong><canvas width="320" height="116" aria-hidden="true"></canvas><small></small></button>
+</div>
+</nav>
+
 <div class="tool-layout"><section class="tool-inputs" aria-label="Source and capture">
 <p>Film a still room. Keep the phone level, face straight ahead and slide slowly sideways. Include textured surfaces. Choose two nearby frames with the same objects in view.</p>
 <input id="file" type="file" accept="video/*">
@@ -290,12 +314,7 @@
 </div>
 <section id="reconstructionProcess" class="corner-only" hidden aria-labelledby="processHeading">
 <h2 id="processHeading">Reconstruction stages</h2>
-<div id="processSteps">
-<button data-stage="sources" aria-pressed="true">1 Sources</button>
-<button data-stage="matches" aria-pressed="false" disabled>2 Matches</button>
-<button data-stage="depth" aria-pressed="false" disabled>3 Depth</button>
-<button data-stage="final" aria-pressed="false" disabled>4 Final 3D</button>
-</div>
+
 <div id="processStatus" role="status"></div>
 <div id="buildMeter" hidden>
 <div><span id="buildPhase">Matching source frames</span><strong id="buildPercent">0%</strong></div>
@@ -491,7 +510,7 @@ function reset(){
 el('file').onchange=e=>{if(!e.target.files.length||saveInProgress||exportingView)return;
  cancelPairScan();el('candidateList').replaceChildren();el('candidateList').hidden=el('filmstrip').hidden=true;
  el('filmStatus').textContent='';
- stopLive();cameraPair=false;liveImage.hidden=true;v.hidden=true;el('emptySource').hidden=true;reset();first=null;firstSize=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);const file=e.target.files[0];sourceKey=JSON.stringify([file.name,file.size,file.lastModified]);src=URL.createObjectURL(file);v.src=src;msg.textContent='Loading video…'};
+ stopLive();cameraPair=false;presented=null;liveImage.hidden=true;v.hidden=true;el('emptySource').hidden=true;reset();first=null;firstSize=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);const file=e.target.files[0];sourceKey=JSON.stringify([file.name,file.size,file.lastModified]);src=URL.createObjectURL(file);v.src=src;msg.textContent='Loading video…'};
 let presented=null, generation=0;
 function acceptFrame(attempt=0){
  const id=++generation;
@@ -512,7 +531,7 @@ function acceptFrame(attempt=0){
    process.frames[1]=canPair?detailFrame(v):null;
    el('processStatus').textContent='Source A '+firstTime.toFixed(2)+' s'+(canPair?' · Source B preview '+v.currentTime.toFixed(2)+' s':' selected');
    paintStage();
-  }
+  }else if(studio)updateStageMonitor();
   queueGuide();
  }));
 }
@@ -559,6 +578,7 @@ async function buildScene(){
   building=true;
   right.disabled=true;
   if(live)stopLive(true);
+  process.geometry={focal:opt.focal,baseline:opt.unitScale};
   sourceViews(firstDetail||sceneBitmap(firstFrame),detail||sceneBitmap(secondFrame),w,h,
    'Source A '+(livePair?'held':firstTime.toFixed(2)+' s')+' · Source B '+(livePair?'held':secondTime.toFixed(2)+' s'));
   el('buildMeter').hidden=el('processProgress').hidden=el('processCancel').hidden=false;
@@ -696,6 +716,7 @@ function resetProcess() {
  el('orbitSlice').value=100;
  finishRegistration('');
  syncWideSources();
+ updateStageMonitor();
 }
 
 function sourceViews(firstImage, secondImage, width, height, label) {
@@ -709,17 +730,16 @@ function sourceViews(firstImage, secondImage, width, height, label) {
  showStage('sources');
 }
 
+function availableStages(){
+ return {sources:process.frames.length>0,matches:!!process.counts,depth:process.points.length>0,final:!!report};
+}
+
 function showStage(stage) {
- const available={sources:process.frames.length>0,matches:!!process.counts,depth:process.points.length>0,final:!!report};
+ const available=availableStages();
  if(!available[stage])return;
  process.stage=stage;
  if(stage==='final'&&process.pair&&process.selectedMatch&&!process.pairData[1]?.additions.has(processPoint()))process.selectedMatch=null;
  el('reconstructionProcess').dataset.stage=stage;
- document.querySelectorAll('#processSteps button').forEach(button=>{
-  const id=button.dataset.stage;
-  button.disabled=!available[id];
-  button.setAttribute('aria-pressed',String(id===stage));
- });
  paintStage();
 }
 
@@ -1045,7 +1065,7 @@ function revealReconstructedPoints(epoch){
  const tick=now=>{
   if(epoch!==buildEpoch)return;
   process.reveal=Math.min(1,(now-start)/420);
-  if(process.stage==='depth')paintStage();
+  if(process.stage==='depth')paintStage();else updateStageMonitor();
   if(process.reveal<1)requestAnimationFrame(tick);
  };
  requestAnimationFrame(tick);
@@ -1145,28 +1165,38 @@ function bindOrbitInspection(){
  });
 }
 
-function paintStage() {
- const {width:w,height:h,matches,stage,counts,scan,selectedMatch}=process;
- if(!w||!h)return;
- const overlay=updateDiagnostics(stage);
- syncWideSources();
- updateOrbitTools();
- const third=el('thirdView');
- third.hidden=!report||report.live||building;
- el('mergeThird').disabled=Boolean(registering)||!presented||v.seeking;
- el('fusionPairs').hidden=process.pairData.length<2;
- el('fusionAB').setAttribute('aria-pressed',String(process.pair===0));
- el('fusionAC').setAttribute('aria-pressed',String(process.pair===1));
- if(!third.hidden&&!el('fusionStatus').textContent)el('fusionStatus').textContent='Scrub to a third sideways view after Source A. Only supported new points are added.';
+// The detail canvas and the persistent tiles use the same source, links and geometry.
+let orbitRender=null;
+function drawStageOrbit(){
+ const cutoff=orbitCutoff(), zoom=el('zoom').value, color=el('color').value;
+ const cache=orbitRender;
+ if(cache&&cache.points===points&&cache.yaw===yaw&&cache.pitch===pitch&&cache.zoom===zoom&&
+  cache.color===color&&cache.quality===process.orbitEvidence&&cache.cutoff===cutoff)return;
+ draw(process.orbitEvidence,processOrbitInk,cutoff);
+ orbitRender={points,yaw,pitch,zoom,color,quality:process.orbitEvidence,cutoff};
+}
+
+function renderStage(canvas,stage,{available=true,overlay=false,preview=false,frames=process.frames,projectedDepth=null,depthBand=[near,far]}={}){
+ const {matches,scan,selectedMatch}=process;
+ const w=process.frames[0]?process.width:frame.width;
+ const h=process.frames[0]?process.height:frame.height;
  const pair=stage==='sources'||stage==='matches', width=pair?w*2:w;
- const ink=processCanvas.getContext('2d');
- processCanvas.width=width*2;
- processCanvas.height=h*2;
- ink.scale(2,2);
- ink.fillStyle='#080e1f';ink.fillRect(0,0,width,h);
+ const ink=canvas.getContext('2d');
+ if(!preview){
+  canvas.width=width*2;
+  canvas.height=h*2;
+ }
+ ink.resetTransform();
+ ink.fillStyle='#080e1f';ink.fillRect(0,0,canvas.width,canvas.height);
+ if(!available||!w||!h){
+  instrumentGrid(ink,canvas.width,canvas.height,12,5);
+  return;
+ }
+ const ratio=Math.min(canvas.width/width,canvas.height/h);
+ ink.setTransform(ratio,0,0,ratio,(canvas.width-width*ratio)/2,(canvas.height-h*ratio)/2);
 
  if(pair) {
-  process.frames.forEach((image,i)=>{
+  frames.forEach((image,i)=>{
    if(image)ink.drawImage(image,w*i,0,w,h);
   });
   if(stage==='sources'&&overlay)paintCoverage(ink,w,h);
@@ -1186,18 +1216,19 @@ function paintStage() {
    }
   }
   ink.fillStyle='#90b6ee';ink.fillRect(w-.25,0,.5,h);
-  process.frames.forEach((image,i)=>{
+  frames.forEach((image,i)=>{
    ink.fillStyle='rgba(7,16,30,.9)';ink.fillRect(w*i,0,w,13);
    ink.fillStyle=i===0?'#59d8ff':'#c396ff';ink.fillRect(w*i+1,1,2,10);
    ink.fillStyle='#fff';ink.font='bold 9px sans-serif';
-   ink.fillText(i===0?'Source A':image?(process.pair?'Source C':'Source B'):'Choose Source B',w*i+5,9);
+   ink.fillText(i===0?(process.frames[0]?'Source A':'Preview'):image?(process.pair?'Source C':'Source B'):'Choose Source B',w*i+5,9);
   });
  } else if(stage==='depth') {
   instrumentGrid(ink,w,h,12,8);
-  const shown=points.slice(0,Math.ceil(points.length*process.reveal));
+  const cloud=projectedDepth??points;
+  const shown=cloud.slice(0,Math.ceil(cloud.length*process.reveal));
   shown.forEach((p,index)=>{
-   const t=Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.0001,far-near)));
-   const revealing=process.reveal<1&&index>=shown.length-22;
+   const t=Math.max(0,Math.min(1,(-p[2]-depthBand[0])/Math.max(.0001,depthBand[1]-depthBand[0])));
+   const revealing=(building||process.reveal<1)&&index>=shown.length-22;
    ink.fillStyle=revealing?'#59f6ae':depthColor(t);
    const side=Math.max(2,(report?.sample_step||3)-.45);
    ink.fillRect(p[6]-side/2,p[7]-side/2,side,side);
@@ -1205,7 +1236,7 @@ function paintStage() {
   if(overlay)paintCoverage(ink,w,h);
   if(selectedMatch)drawTraceRing(ink,selectedMatch[0],selectedMatch[1]);
  } else {
-  draw(process.orbitEvidence,processOrbitInk,orbitCutoff());
+  drawStageOrbit();
   const fit=Math.min(w/c.width,h/c.height);
   ink.drawImage(processOrbitCanvas,(w-c.width*fit)/2,(h-c.height*fit)/2,c.width*fit,c.height*fit);
   instrumentGrid(ink,w,h,12,8);
@@ -1219,6 +1250,59 @@ function paintStage() {
    ink.beginPath();ink.moveTo(x+dx*mark,y);ink.lineTo(x,y);ink.lineTo(x,y+dy*mark);ink.stroke();
   }
  }
+}
+
+const stageTiles=[...document.querySelectorAll('#processSteps button')].map(button=>({
+ button,stage:button.dataset.stage,canvas:button.querySelector('canvas'),status:button.querySelector('small')
+}));
+
+function updateStageMonitor(){
+ if(!studio)return;
+ const available=availableStages();
+ const a=process.frames[0]??(presented?(live?latestPreview:(v.readyState>=2&&!v.seeking?v:null)):null);
+ const b=process.frames[1]??(a&&process.frames[0]&&live&&liveTime>firstTime?latestPreview:null);
+ let projectedDepth=null,depthBand=[near,far];
+ if(building&&process.matches.length&&first&&process.geometry){
+  const {width:w,height:h,geometry}=process;
+  projectedDepth=triangulate(first,w,h,process.matches,{focal:geometry.focal,unitScale:geometry.baseline});
+  const depths=projectedDepth.map(point=>-point[2]).sort((a,b)=>a-b);
+  depthBand=[depthPercentile(depths,.1),depthPercentile(depths,.9)];
+ }
+ const captions={
+  sources:process.frames[1]?'A / '+(process.pair?'C':'B')+' ready':process.frames[0]?(b?'Second view preview':'First view held'):a?'Source preview':'Waiting for footage',
+  matches:building?(process.counts?Math.round((process.scan??0)*100)+'% · '+process.matches.length+' matches':'Starting scan'):process.counts?process.matches.length+' verified':'Waiting for pair',
+  depth:available.depth?points.length+' estimates':projectedDepth?projectedDepth.length+' provisional':'Waiting for matches',
+  final:available.final?points.length+' 3D points':building?'Building scene':'Waiting for depth'
+ };
+ for(const {button,stage,canvas,status} of stageTiles){
+  button.disabled=!available[stage];
+  button.setAttribute('aria-pressed',String(available[stage]&&stage===process.stage));
+  if(status.textContent!==captions[stage])status.textContent=captions[stage];
+  renderStage(canvas,stage,{available:available[stage]||(stage==='sources'&&Boolean(a))||(stage==='depth'&&Boolean(projectedDepth)),
+   preview:true,frames:stage==='sources'?[a,b]:process.frames,projectedDepth,depthBand});
+ }
+}
+
+function syncMonitorOffset(){
+ const height=el('stageMonitor').offsetHeight;
+ document.documentElement.style.scrollPaddingTop=height+8+'px';
+}
+
+function paintStage() {
+ const {width:w,height:h,matches,stage,counts,selectedMatch}=process;
+ if(!w||!h)return;
+ const overlay=updateDiagnostics(stage);
+ syncWideSources();
+ updateOrbitTools();
+ const third=el('thirdView');
+ third.hidden=!report||report.live||building;
+ el('mergeThird').disabled=Boolean(registering)||!presented||v.seeking;
+ el('fusionPairs').hidden=process.pairData.length<2;
+ el('fusionAB').setAttribute('aria-pressed',String(process.pair===0));
+ el('fusionAC').setAttribute('aria-pressed',String(process.pair===1));
+ if(!third.hidden&&!el('fusionStatus').textContent)el('fusionStatus').textContent='Scrub to a third sideways view after Source A. Only supported new points are added.';
+ renderStage(processCanvas,stage,{overlay});
+ updateStageMonitor();
 
  el('processMetrics').hidden=!(stage==='matches'&&counts);
  el('scanTelemetry').hidden=process.pair!==0||!process.scanHistory.length||(!building&&stage!=='matches');
@@ -1704,6 +1788,7 @@ function stopLive(keepPair = false) {
   seek.disabled=false;el('filmstrip').hidden=false;acceptFrame();
  }
  el('guide').textContent = 'Open a video or start the live capture guide.';
+ updateStageMonitor();
 }
 
 function requestPreview() {
@@ -1738,6 +1823,7 @@ function receivePreview(uri, at) {
   presented = ctx.getImageData(0, 0, frame.width, frame.height).data;
   liveTime = at;
   trackLivePreview(at,presented);
+  updateStageMonitor();
   left.disabled = false;
   right.disabled = !first || at <= firstTime;
   el('timing').textContent = first ? (at - firstTime).toFixed(1)+' s since first view' : 'Live camera';
@@ -2022,7 +2108,10 @@ if (studio) {
  el('cancelThird').onclick=()=>{finishRegistration('Source C registration cancelled.');paintStage()};
  el('fusionAB').onclick=()=>switchPair(0);
  el('fusionAC').onclick=()=>switchPair(1);
- document.querySelectorAll('#processSteps button').forEach(button=>button.onclick=()=>showStage(button.dataset.stage));
+ for(const {button,stage} of stageTiles)button.onclick=()=>{
+  showStage(stage);
+  el('reconstructionProcess').scrollIntoView({block:'start'});
+ };
  bindProcessView();
  el('saveAnalysis').onclick=saveAnalysisReport;
  if(typeof Output!=='undefined'&&typeof Output.pickAssembly==='function'){
@@ -2043,7 +2132,7 @@ if (studio) {
   cancelPairScan();el('filmstrip').hidden=true;
   reset();
   generation++;
-  first=presented=null;firstSize=null;
+  first=presented=null;firstSize=null;latestPreview=null;updateStageMonitor();
   v.pause();v.hidden=true;liveImage.hidden=false;el('emptySource').hidden=true;seek.disabled=true;
   left.disabled=right.disabled=true;
   el('guide').textContent='Opening live guide…';el('live').textContent='Stop live guide';
@@ -2062,6 +2151,9 @@ if (studio) {
  el('bookmark').onclick = addBookmark;el('restoreView').onclick = restoreBookmark;
  el('still').onclick = saveStill;el('orbitClip').onclick = saveOrbit;
  syncAnalysisPane();
+ updateStageMonitor();
+ syncMonitorOffset();
+ new ResizeObserver(syncMonitorOffset).observe(el('stageMonitor'));
  addEventListener('resize', () => {syncAnalysisPane();syncWideSources();setMode(mode);});
  expandedStudio.addEventListener('change',()=>{syncAnalysisPane();syncWideSources();});
 }

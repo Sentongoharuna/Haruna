@@ -36,6 +36,7 @@ try {
   await until(()=>!left.disabled);left.click();seek.value=400;seek.dispatchEvent(new Event('input'));
   await until(()=>!right.disabled);
   await until(()=>el('guide').textContent.includes('quick matches'));
+  const waiting=Object.fromEntries(stageTiles.map(({stage,canvas})=>[stage,canvas.toDataURL()]));
   const built=buildScene();
   await until(()=>building&&process.counts&&el('processProgress').value>0);
   if(el('processProgress').hidden||process.points.length)throw Error('Matching progress appeared out of order');
@@ -43,6 +44,12 @@ try {
   if(Number(el('samplesRead').textContent)!==process.counts.checked)throw Error('Live sample counter does not match the processing pass');
   if(el('scanTelemetry').hidden||!process.scanHistory.length||!el('scanVerifiedRate').textContent.endsWith('%'))throw Error('Live scan telemetry missing');
   if(!el('batchActivity').textContent.includes('verified'))throw Error('Batch activity was not visible during matching');
+  await until(()=>stageTiles.find(t=>t.stage==='depth').status.textContent.includes('provisional'));
+  if(stageTiles.find(t=>t.stage==='matches').canvas.toDataURL()===waiting.matches||
+     stageTiles.find(t=>t.stage==='depth').canvas.toDataURL()===waiting.depth)
+   throw Error('Concurrent previews did not render verified matches and provisional depth');
+  if(!stageTiles.find(t=>t.stage==='final').status.textContent.includes('Building'))
+   throw Error('Final preview did not show that it is still processing');
   await built;
   if(!process.scanHistory.some(b=>b.medianDepth>0)||!el('batchActivity').textContent.includes('Median depth'))throw Error('Live estimated depth never appeared');
   assemblyUpdate('working','Assembling two clips',42);
@@ -51,6 +58,12 @@ try {
   if(!el('assemblyProgress').hidden||el('assemblySave').hidden)throw Error('Assembly save control did not unlock');
   if(process.scanHistory.length<2||process.scanHistory.reduce((n,b)=>n+b.samples,0)!==process.counts.checked)throw Error('Scan batches do not account for all checked samples');
   if(!el('buildMeter').hidden)throw Error('Completed build still shows the live progress meter');
+  if(stageTiles.length!==4||stageTiles.some(t=>t.button.disabled||(t.stage!=='sources'&&t.canvas.toDataURL()===waiting[t.stage])))
+   throw Error('All four completed stage previews must coexist with live imagery');
+  const beforeSelection=stageTiles.map(t=>t.canvas.toDataURL());
+  showStage('sources');
+  if(stageTiles.some((t,i)=>t.canvas.toDataURL()!==beforeSelection[i]))
+   throw Error('Changing the detail view cleared or replaced another stage preview');
   if(el('workspace').hidden||comparison.hidden||points.length<24)throw Error('Comparison did not open');
   if(process.counts.checked!==process.matches.length+process.counts.unmatched+process.counts.inconsistent)throw Error('Match totals do not reconcile');
   if(process.stage!=='depth'||process.points.length!==points.length)throw Error('Depth stage did not retain the actual output');

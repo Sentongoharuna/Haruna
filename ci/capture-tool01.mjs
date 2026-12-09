@@ -17,6 +17,11 @@ try {
  await evalJS("window.Output={pickAssembly(){},cancelAssembly(){},saveAssembly(){}}");
  await evalJS('document.open();document.write('+JSON.stringify(html)+');document.close()');
  // Generated from the checked-in pipe-paving test photo using a horizontal crop.
+ await evalJS(`(() => {
+  if(stageTiles.length!==4||stageTiles.some(({button,canvas,status})=>
+    !button.getBoundingClientRect().height||!canvas.getBoundingClientRect().height||!status.textContent.includes('Waiting')))
+   throw Error('The four waiting screens must be visible before loading a clip');
+ })()`);
  await evalJS("if(getComputedStyle(el('video')).display!=='none'||el('emptySource').hidden)throw Error('Empty video drew a stretched player');if(getComputedStyle(document.querySelector('.tool-layout')).gridTemplateColumns.split(' ').length!==2)throw Error('Expanded tool did not make two columns')");
  const fixture=readFileSync('ci/tool01-paving-sample.mp4').toString('base64');
  await evalJS(`(async()=>{
@@ -60,10 +65,17 @@ try {
   clip:{x:0,y:0,width:832,height:Math.ceil(size.height),scale:1}});
  writeFileSync('Tool-01-Comparison.png',Buffer.from(screen.data,'base64'));
  await evalJS("showStage('matches');if(!process.selectedMatch)el('choosePoint').click();window.beforeFold=points.length;window.scrollTo(0,0)");
+ await evalJS("el('reconstructionProcess').scrollIntoView({block:'start'})");
  const wide=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Unfolded.png',Buffer.from(wide.data,'base64'));
  await cdp('Emulation.setDeviceMetricsOverride',{width:399,height:931,deviceScaleFactor:2,mobile:true});
  await evalJS("if(getComputedStyle(document.querySelector('.tool-layout')).gridTemplateColumns.split(' ').length!==1||points.length!==window.beforeFold)throw Error('Folded layout lost the compact column or result');showStage('matches');el('reconstructionProcess').scrollIntoView({block:'start'})");
+ await evalJS(`(() => {
+  const boxes=stageTiles.map(({canvas})=>canvas.getBoundingClientRect());
+  if(Math.abs(el('stageMonitor').getBoundingClientRect().top)>2||
+     boxes.some(box=>box.top<0||box.bottom>innerHeight||box.width<85||box.height<28)||
+     boxes[0].top!==boxes[1].top||boxes[0].top>=boxes[2].top)throw Error('Folded previews must stay above scrolled content in a 2 by 2 grid');
+ })()`);
  const folded=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Folded.png',Buffer.from(folded.data,'base64'));
  await evalJS("if(el('sceneAnalysis').parentElement.id!=='analysisInline')throw Error('Compact analysis did not return below the stages');setMode('coverage');document.getElementById('workspace').scrollIntoView({block:'start'})");

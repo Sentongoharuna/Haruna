@@ -1,6 +1,5 @@
-name: 00 - DU 291.65 GUIDED MULTIVIEW RECONSTRUCTION APK
-# Builds V291.65 from the committed Android project.
-# Run on a fresh emulator after the previous live-metering timeout.
+name: 00 - DU 291.66 PERSISTENT STAGE MONITOR APK
+# Builds V291.66 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -8,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29165-guided-multiview-reconstruction'
+      - 'codex/du29166-persistent-stage-monitor'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -46,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29165' app/build.gradle.kts
-          grep -F 'versionName = "291.65-guided-multiview-reconstruction"' app/build.gradle.kts
+          grep -F 'versionCode = 29166' app/build.gradle.kts
+          grep -F 'versionName = "291.66-persistent-stage-monitor"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -75,7 +74,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29165-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29166-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -86,7 +85,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29165-GUIDED-MULTIVIEW-RECONSTRUCTION-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29166-PERSISTENT-STAGE-MONITOR-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -137,7 +136,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29165-GUIDED-MULTIVIEW-RECONSTRUCTION-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29166-PERSISTENT-STAGE-MONITOR-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
@@ -162,7 +161,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29165-GUIDED-MULTIVIEW-RECONSTRUCTION-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29166-PERSISTENT-STAGE-MONITOR-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
