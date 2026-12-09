@@ -109,13 +109,13 @@ private fun captureNightViewLayouts(runner: Instrumentation, app: Context) {
         runner.runOnMainSync { value = runCatching(action) }
         return requireNotNull(value).getOrThrow()
     }
-    fun awaitReady(ready: () -> Boolean) {
+    fun awaitReady(label: String, ready: () -> Boolean) {
         val until = SystemClock.uptimeMillis()+12000L
         do {
             if(ui(ready))return
             SystemClock.sleep(80)
         } while (SystemClock.uptimeMillis()<until)
-        error("Night View deck did not reach the expected layout")
+        error("Night View deck timed out waiting for $label")
     }
     val displaySize=Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
     val displayDensity=Regex("""Override density: (\d+)""").find(shell("wm density"))?.groupValues?.get(1)
@@ -131,13 +131,17 @@ private fun captureNightViewLayouts(runner: Instrumentation, app: Context) {
             val mode=ui { camera.nightPreviewMode() }
             fun tagged(tag: String)=camera.window.decorView.findViewWithTag<View>(tag)
             try {
-                awaitReady { tagged("viewfinder_controls")?.isShown==true }
-                ui { (tagged("viewfinder_controls") as ViewfinderControls).openToolList() }
-                awaitReady { tagged("numbered_tool_2")?.isShown == true }
+                awaitReady("$layout viewfinder attached") { tagged("viewfinder_controls")?.isAttachedToWindow==true }
+                ui {
+                    val controls=tagged("viewfinder_controls") as ViewfinderControls
+                    controls.onFocusTap(camera.studioRoot().height*.5f)
+                    controls.openToolList()
+                }
+                awaitReady("$layout Tool 2 menu entry") { tagged("numbered_tool_2")?.isShown == true }
                 ui { check(tagged("numbered_tool_2")!!.performClick()) }
-                awaitReady { tagged("tool02_open_night_view")?.isShown==true }
+                awaitReady("$layout Night View launch action") { tagged("tool02_open_night_view")?.isShown==true }
                 ui { check(tagged("tool02_open_night_view")!!.performClick()) }
-                awaitReady { tagged("tool02_layout_"+layout.lowercase(java.util.Locale.US))?.isShown==true }
+                awaitReady("$layout deck geometry") { tagged("tool02_layout_"+layout.lowercase(java.util.Locale.US))?.isShown==true }
                 ui {
                     check(tagged("tool02_mode_adaptive")!!.performClick())
                     check(camera.nightPreviewMode()=="ADAPTIVE")
@@ -147,7 +151,7 @@ private fun captureNightViewLayouts(runner: Instrumentation, app: Context) {
                     check(tagged("gi4_professional_record_tally")!!.getGlobalVisibleRect(record))
                     check(!Rect.intersects(deck,record))
                 }
-                awaitReady {
+                awaitReady("$layout live exposure trend") {
                     val reading=tagged("tool02_state") as? TextView
                     reading?.text?.contains("Live")==true &&
                         tagged("tool02_trend")?.contentDescription?.firstOrNull()?.isDigit()==true
