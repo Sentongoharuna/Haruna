@@ -62,6 +62,31 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
             check(field.readings().single().at == 10L)
             field.add(20L, emptyList())
             check(field.last == null)
+            val tracking = LightField()
+            fun spots(a: Int, b: Int?) = List(48) { i ->
+                when (i) { a -> 245; b -> 218; else -> 28 }
+            }
+            tracking.add(0, spots(17, 22))
+            check(tracking.last!!.tracks.first!!.x < tracking.last!!.tracks.second!!.x)
+            tracking.add(800, spots(21, 18)) // relative strength changes while the spots close.
+            check(tracking.last!!.tracks.phase == LightAreaTracker.Phase.CLOSING)
+            check(tracking.last!!.tracks.first!!.x < tracking.last!!.tracks.second!!.x)
+            tracking.add(1500, spots(18, null))
+            check(tracking.last!!.tracks.phase == LightAreaTracker.Phase.SINGLE)
+            tracking.add(5000, List(48) { 130 })
+            check(tracking.last!!.tracks.first == null)
+            val crossing = LightFieldDemo(List(48) { 180 }, 0L, true)
+            val observed = mutableSetOf<LightAreaTracker.Phase>()
+            for (elapsed in 0L..10000L step 130L) {
+                crossing.update(elapsed)
+                val tracks = crossing.field.last!!.tracks
+                observed.add(tracks.phase)
+                if (tracks.phase == LightAreaTracker.Phase.JOINED) check(tracks.second == null && tracks.distance == null)
+            }
+            check(observed.containsAll(listOf(LightAreaTracker.Phase.CLOSING, LightAreaTracker.Phase.JOINED,
+                LightAreaTracker.Phase.OPENING, LightAreaTracker.Phase.STEADY)))
+            val crossed = crossing.field.last!!.tracks
+            check(crossed.first!!.x > crossed.second!!.x && crossed.distance!! > 5f)
             val history = LightScopeHistory()
             history.add(100L, sample.histogram)
             history.add(200L, sample.histogram)
@@ -170,6 +195,10 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         ui { check(view("tool03_scope_field_tab")!!.performClick()) }
                         await("wide field") { view("tool03_light_field")?.isShown == true && view("tool03_scope_sweep")?.isEnabled == true }
                         captureField("LightScopeFieldWide")
+                        ui { check(view("tool03_field_tracks")!!.performClick()) }
+                        await("wide live tracks") { (view("tool03_scope_status") as TextView).text.startsWith("Live tracks") }
+                        SystemClock.sleep(200)
+                        captureField("LightScopeTracksWide")
                     }
                     if (layout == "Compact") {
                         ui {
@@ -273,6 +302,25 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                             }
                             check(pinToggled && released && "Moving left" in fieldStates && "Moving right" in fieldStates)
                             await("field returns to live") { (view("tool03_scope_status") as TextView).text.startsWith("Live field") }
+                            ui { check(view("tool03_field_tracks")!!.performClick()) }
+                            await("live tracks") { (view("tool03_scope_status") as TextView).text.startsWith("Live tracks") }
+                            SystemClock.sleep(200)
+                            captureField("LightScopeTracksLive")
+                            ui { check(view("tool03_scope_sweep")!!.performClick()) }
+                            val trackStates = captureLightScope(runner, app, "LightScope-Tracks.zip") {
+                                ui {
+                                    (view("tool03_scope_live") as TextView).text.toString().substringAfter('\n') to
+                                        (view("tool03_scope_status") as TextView).text.toString()
+                                }
+                            }
+                            check(listOf("Approaching", "One shared area", "Separating").all { it in trackStates })
+                            await("tracks return to live") { (view("tool03_scope_status") as TextView).text.startsWith("Live tracks") }
+                            ui {
+                                check(view("tool03_scope_hold")!!.isEnabled)
+                                check(view("tool03_scope_sweep")!!.performClick())
+                                check(view("tool03_field_centre")!!.performClick())
+                                check((view("tool03_scope_status") as TextView).text.startsWith("Live field"))
+                            }
                             ui {
                                 check(view("tool03_scope_sweep")!!.performClick())
                                 check(view("tool03_scope_trails")!!.performClick())

@@ -14,17 +14,23 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.sqrt
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import java.util.Locale
 
 internal class LightField {
     data class Centre(val x: Float, val y: Float)
-    data class Frame(val at: Long, val values: List<Int>, val centre: Centre?)
+    data class Frame(val at: Long, val values: List<Int>, val centre: Centre?, val tracks: LightAreaTracker.Reading)
     private val frames = ArrayDeque<Frame>()
+    private val tracker = LightAreaTracker()
     val last get() = frames.lastOrNull()
     val previous get() = frames.getOrNull(frames.lastIndex - 1)
     fun readings() = frames.toList()
-    fun clear() = frames.clear()
+    fun clear() {
+        frames.clear()
+        tracker.clear()
+    }
 
     fun add(at: Long, values: List<Int>) {
         if (values.size != SIZE || values.any { it !in 0..255 }) { clear(); return }
@@ -47,7 +53,7 @@ internal class LightField {
             }
         }
         val centre = if (mass > 0f) Centre(x / mass, y / mass) else null
-        frames.addLast(Frame(at, values, centre))
+        frames.addLast(Frame(at, values, centre, tracker.measure(at, values)))
     }
 
     fun direction(): String {
@@ -75,11 +81,31 @@ internal class LightField {
     }
 }
 
-internal class LightFieldDemo(private val held: List<Int>, val started: Long) {
+internal class LightFieldDemo(private val held: List<Int>, val started: Long, val crossing: Boolean = false) {
     val field = LightField()
 
     fun update(elapsed: Long) {
         val t = elapsed.coerceIn(0L, DURATION)
+        if (crossing) {
+            val u = ((t - 700L) / 8000.0).coerceIn(0.0, 1.0)
+            val progress = u * u * (3.0 - 2.0 * u)
+            val cx = .13 + .74 * progress
+            val cy = .33 + .34 * progress
+            fun beam(x: Double, y: Double, bx: Double, by: Double): Double {
+                val dx = (x - bx) / .105
+                val dy = (y - by) / .145
+                return exp(-.5 * (dx * dx + dy * dy))
+            }
+            field.add(t, held.mapIndexed { i, v ->
+                val x = (i % LightField.COLS + .5) / LightField.COLS
+                val y = (i / LightField.COLS + .5) / LightField.ROWS
+                // Two independent lights approach, overlap, pass and settle on opposite sides.
+                val a = (210 - 40 * progress) * beam(x, y, cx, cy)
+                val b = (170 + 40 * progress) * beam(x, y, 1.0 - cx, 1.0 - cy)
+                (v * .14 + maxOf(a, b)).roundToInt().coerceIn(0, 255)
+            })
+            return
+        }
         val travel = when {
             t < 4200L -> t / 4200.0
             t <= 5600L -> 1.0
@@ -126,6 +152,7 @@ internal class LightFieldView(context: Context) : View(context) {
     private var field: LightField? = null
     private var rendered: LightField.Frame? = null
     private var arrived = 0L
+    private var tracks = false
     private var waitingForFrame = false
     private var pinned: Int? = null
     private var lastTouchZone: Int? = null
@@ -136,7 +163,9 @@ internal class LightFieldView(context: Context) : View(context) {
         isFocusable = true
     }
 
-    fun bind(source: LightField, waiting: Boolean) {
+    fun bind(source: LightField, waiting: Boolean, showTracks: Boolean = tracks) {
+        if (showTracks != tracks) pinned = null
+        tracks = showTracks
         waitingForFrame = waiting
         val next = source.last
         val switched = source !== field
@@ -155,6 +184,7 @@ internal class LightFieldView(context: Context) : View(context) {
         val description = "Light field, " + when {
             waiting || next == null -> "waiting for fresh frame"
             pinned != null -> "pinned ${LightField.zone(pinned!!)}"
+            tracks -> next.tracks.phase.label
             else -> source.direction()
         }
         if (contentDescription != description) contentDescription = description
@@ -243,6 +273,121 @@ internal class LightFieldView(context: Context) : View(context) {
         canvas.drawText(value, px, py, paint)
     }
 
+    private fun drawTracks(canvas: Canvas, frames: List<LightField.Frame>, t: Float) {
+        val latest = frames.last()
+        val current = latest.tracks
+        val joined = current.phase == LightAreaTracker.Phase.JOINED
+        val hasPair = current.second != null
+        fun area(frame: LightField.Frame, index: Int) =
+            if (index == 0) frame.tracks.first else frame.tracks.second
+        for (index in 0..1) {
+            val hue = if (index == 0) teal else amber
+            for (i in 1 until frames.size) {
+                val a = frames[i - 1]
+                val b = frames[i]
+                val age = latest.at - b.at
+                if (age > 4000L || a.tracks.series != current.series || b.tracks.series != current.series ||
+                    a.tracks.second == null || b.tracks.second == null) continue
+                val start = area(a, index) ?: continue
+                val end = area(b, index) ?: continue
+                val blend = if (i == frames.lastIndex) t else 1f
+                paint.color = hue
+                paint.alpha = (235f * (1f - age / 4200f)).toInt()
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2.4f * d
+                canvas.drawLine(x(start.x / LightField.COLS), y(start.y / LightField.ROWS),
+                    x((start.x + (end.x - start.x) * blend) / LightField.COLS),
+                    y((start.y + (end.y - start.y) * blend) / LightField.ROWS), paint)
+            }
+            val spot = area(latest, index) ?: continue
+            val previous = frames.getOrNull(frames.lastIndex - 1)
+            val start = if (hasPair && previous?.tracks?.series == current.series && previous.tracks.second != null)
+                area(previous, index) ?: spot else spot
+            val px = x((start.x + (spot.x - start.x) * t) / LightField.COLS)
+            val py = y((start.y + (spot.y - start.y) * t) / LightField.ROWS)
+            val label = if (joined) "1+2" else if (hasPair) (index + 1).toString() else "•"
+            paint.textSize = 11f * resources.displayMetrics.scaledDensity
+            val radius = maxOf(9*d, paint.measureText(label) * .5f + 4*d)
+            if (hasPair) {
+                val earlier = frames.lastOrNull { it.tracks.series == current.series &&
+                    it.tracks.second != null && latest.at - it.at in 350L..800L }
+                val origin = earlier?.let { area(it, index) }
+                if (origin != null) {
+                    val dx = px - x(origin.x / LightField.COLS)
+                    val dy = py - y(origin.y / LightField.ROWS)
+                    val length = sqrt(dx*dx + dy*dy)
+                    if (length >= 4*d) {
+                        val ux = dx / length
+                        val uy = dy / length
+                        val ax = px + ux * (radius + 9*d)
+                        val ay = py + uy * (radius + 9*d)
+                        paint.style = Paint.Style.STROKE
+                        paint.color = hue
+                        paint.strokeWidth = 2*d
+                        canvas.drawLine(px, py, ax, ay, paint)
+                        canvas.drawLine(ax, ay, ax - (5*ux - 3*uy)*d, ay - (5*uy + 3*ux)*d, paint)
+                        canvas.drawLine(ax, ay, ax - (5*ux + 3*uy)*d, ay - (5*uy - 3*ux)*d, paint)
+                    }
+                }
+            }
+            paint.color = ink
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(px, py, radius, paint)
+            paint.color = if (joined) pale else hue
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.8f*d
+            canvas.drawCircle(px, py, radius, paint)
+            if (joined) {
+                paint.color = amber
+                canvas.drawArc(px-radius-3*d, py-radius-3*d, px+radius+3*d, py+radius+3*d, 0f, 180f, false, paint)
+                paint.color = teal
+                canvas.drawArc(px-radius-3*d, py-radius-3*d, px+radius+3*d, py+radius+3*d, 180f, 180f, false, paint)
+            }
+            paint.textAlign = Paint.Align.CENTER
+            text(canvas, label, px, py - (paint.ascent() + paint.descent()) * .5f, pale)
+            paint.textAlign = Paint.Align.LEFT
+        }
+    }
+
+    private fun drawSeparation(canvas: Canvas, frames: List<LightField.Frame>) {
+        val latest = frames.last()
+        val distance = latest.tracks.distance
+        val caption = when {
+            distance != null -> String.format(Locale.US, "%.1f zones apart", distance)
+            latest.tracks.phase == LightAreaTracker.Phase.JOINED -> "Shared footprint"
+            else -> "Waiting for two areas"
+        }
+        text(canvas, caption, plot.left, plot.bottom + 16*d, pale)
+        paint.textAlign = Paint.Align.RIGHT
+        text(canvas, "Last 8 s", plot.right, plot.bottom + 16*d, muted)
+        paint.textAlign = Paint.Align.LEFT
+        val base = height - 7*d
+        paint.color = 0xFF254451.toInt()
+        paint.strokeWidth = d
+        canvas.drawLine(plot.left, base, plot.right, base, paint)
+        trace.reset()
+        var connected = false
+        for (f in frames) {
+            val gap = f.tracks.distance
+            val px = x(1f - (latest.at - f.at).toFloat() / LightScopeHistory.WINDOW_MS)
+            if (f.tracks.series != latest.tracks.series || gap == null) {
+                connected = false
+                if (f.tracks.series == latest.tracks.series && f.tracks.phase == LightAreaTracker.Phase.JOINED) {
+                    paint.color = amber
+                    canvas.drawLine(px, base - 3*d, px, base, paint)
+                }
+            } else {
+                val py = base - 36*d*gap / 8.61f
+                if (connected) trace.lineTo(px, py) else trace.moveTo(px, py)
+                connected = true
+            }
+        }
+        paint.style = Paint.Style.STROKE
+        paint.color = teal
+        paint.strokeWidth = 1.8f*d
+        canvas.drawPath(trace, paint)
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawColor(ink)
@@ -271,7 +416,7 @@ internal class LightFieldView(context: Context) : View(context) {
             }
             text(canvas, "255", start + palette.size*band + 4*d, 16*d, muted, 9f)
         }
-        text(canvas, "Light field", plot.left, 17*d, pale)
+        text(canvas, if (tracks) "Light tracks" else "Light field", plot.left, 17*d, pale)
         paint.textAlign = Paint.Align.RIGHT
         text(canvas, "8 × 6 zones", plot.right, 17*d, muted)
         paint.textAlign = Paint.Align.LEFT
@@ -295,36 +440,38 @@ internal class LightFieldView(context: Context) : View(context) {
             }
         }
         val frames = source.readings()
-        for (i in 1 until frames.size) {
-            val first = frames[i - 1].centre ?: continue
-            val second = frames[i].centre ?: continue
-            val age = frame.at - frames[i].at
-            if (age > 3500L) continue
-            val endX = if (i == frames.lastIndex) first.x + (second.x - first.x)*t else second.x
-            val endY = if (i == frames.lastIndex) first.y + (second.y - first.y)*t else second.y
-            paint.style = Paint.Style.STROKE
-            paint.color = teal
-            paint.alpha = (220 * (1f - age / 3600f)).toInt()
-            paint.strokeWidth = d * 2
-            canvas.drawLine(x(first.x), y(first.y), x(endX), y(endY), paint)
-        }
         val centre = frame.centre
-        if (centre != null) {
-            val before = recent?.centre ?: centre
-            val cx = x(before.x + (centre.x - before.x)*t)
-            val cy = y(before.y + (centre.y - before.y)*t)
-            paint.style = Paint.Style.STROKE
-            paint.color = ink
-            paint.strokeWidth = 4*d
-            canvas.drawCircle(cx, cy, 7*d, paint)
-            paint.color = teal
-            paint.strokeWidth = 1.8f*d
-            canvas.drawCircle(cx, cy, 7*d, paint)
-            paint.style = Paint.Style.FILL
-            canvas.drawCircle(cx, cy, 2.3f*d, paint)
+        if (tracks) drawTracks(canvas, frames, t) else {
+            for (i in 1 until frames.size) {
+                val first = frames[i - 1].centre ?: continue
+                val second = frames[i].centre ?: continue
+                val age = frame.at - frames[i].at
+                if (age > 3500L) continue
+                val endX = if (i == frames.lastIndex) first.x + (second.x - first.x)*t else second.x
+                val endY = if (i == frames.lastIndex) first.y + (second.y - first.y)*t else second.y
+                paint.style = Paint.Style.STROKE
+                paint.color = teal
+                paint.alpha = (220 * (1f - age / 3600f)).toInt()
+                paint.strokeWidth = d * 2
+                canvas.drawLine(x(first.x), y(first.y), x(endX), y(endY), paint)
+            }
+            if (centre != null) {
+                val before = recent?.centre ?: centre
+                val cx = x(before.x + (centre.x - before.x)*t)
+                val cy = y(before.y + (centre.y - before.y)*t)
+                paint.style = Paint.Style.STROKE
+                paint.color = ink
+                paint.strokeWidth = 4*d
+                canvas.drawCircle(cx, cy, 7*d, paint)
+                paint.color = teal
+                paint.strokeWidth = 1.8f*d
+                canvas.drawCircle(cx, cy, 7*d, paint)
+                paint.style = Paint.Style.FILL
+                canvas.drawCircle(cx, cy, 2.3f*d, paint)
+            }
         }
         val selected = pinned ?: centre?.let { zoneAt(it.x, it.y) }
-        if (selected != null) {
+        if (tracks && pinned == null) drawSeparation(canvas, frames) else if (selected != null) {
             if (pinned != null) {
                 val col = selected % LightField.COLS
                 val row = selected / LightField.COLS

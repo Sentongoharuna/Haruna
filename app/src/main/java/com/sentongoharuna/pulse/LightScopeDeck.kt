@@ -181,6 +181,10 @@ internal class LightScopeDeck(
     private val fieldHistory = LightField()
     private val fieldView = LightFieldView(context)
     private var fieldDemo: LightFieldDemo? = null
+    private var trackAreas = false
+    private val fieldModes = LinearLayout(context)
+    private val centreTab = button("Centre", "tool03_field_centre") { selectFieldTracking(false) }
+    private val tracksTab = button("Tracks", "tool03_field_tracks") { selectFieldTracking(true) }
     private var scopeMode = ScopeMode.SURFACE
     private val graph = LightScopeChart(context, cyan, amber).apply { tag = "tool03_scope_histogram" }
     private var reference: LightScopeState? = null
@@ -188,7 +192,7 @@ internal class LightScopeDeck(
     private val sweepButton = button("Light sweep", "tool03_scope_sweep") {
         if (scopeMode == ScopeMode.FIELD) {
             fieldDemo = if (fieldDemo != null) null else fieldHistory.last?.let {
-                LightFieldDemo(it.values, SystemClock.uptimeMillis())
+                LightFieldDemo(it.values, SystemClock.uptimeMillis(), trackAreas)
             }
         } else if (sweep == null) {
             val bins = camera.lightScopeState().sample?.histogram.orEmpty()
@@ -249,6 +253,11 @@ internal class LightScopeDeck(
         modeControls.addView(fieldTab, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         modeControls.addView(histogramTab, LayoutParams(0, -2, 1f))
         addRow(graphColumn, modeControls)
+        fieldModes.addView(centreTab, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        fieldModes.addView(tracksTab, LayoutParams(0, -2, 1f))
+        addRow(graphColumn, fieldModes)
+        markSelected(centreTab, true)
+        markSelected(tracksTab, false)
         graphColumn.addView(graph, LayoutParams(-1, dp(338)))
         graphColumn.addView(fieldView, LayoutParams(-1, dp(338)))
         addRow(graphColumn, chartCaption)
@@ -265,17 +274,30 @@ internal class LightScopeDeck(
         selectScope(ScopeMode.SURFACE)
     }
 
+    private fun markSelected(tab: Button, selected: Boolean) {
+        tab.isSelected = selected
+        tab.background = plate(if (selected) 0xFF21434A.toInt() else ink)
+        tab.setTextColor(if (selected) cyan else muted)
+    }
+
+    private fun selectFieldTracking(tracks: Boolean) {
+        if (trackAreas != tracks) fieldDemo = null
+        trackAreas = tracks
+        markSelected(centreTab, !tracks)
+        markSelected(tracksTab, tracks)
+        bind(camera.lightScopeState())
+    }
+
     private fun selectScope(mode: ScopeMode) {
         scopeMode = mode
         if (mode == ScopeMode.COMPARE || mode == ScopeMode.FIELD) sweep = null
         if (mode != ScopeMode.FIELD) fieldDemo = null
         fieldView.visibility = if (mode == ScopeMode.FIELD) VISIBLE else GONE
+        fieldModes.visibility = fieldView.visibility
         graph.visibility = if (mode == ScopeMode.FIELD) GONE else VISIBLE
         for ((tab, choice) in listOf(historyTab to ScopeMode.SURFACE, trailsTab to ScopeMode.TRAILS,
                 fieldTab to ScopeMode.FIELD, histogramTab to ScopeMode.COMPARE)) {
-            tab.isSelected = choice == mode
-            tab.background = plate(if (tab.isSelected) 0xFF21434A.toInt() else ink)
-            tab.setTextColor(if (tab.isSelected) cyan else muted)
+            markSelected(tab, choice == mode)
         }
         bind(camera.lightScopeState())
     }
@@ -333,7 +355,7 @@ internal class LightScopeDeck(
         if (moving == null) fieldDemo = null
         sweepButton.show(when {
             preview != null || moving != null -> "Back to live"
-            scopeMode == ScopeMode.FIELD -> "Move light"
+            scopeMode == ScopeMode.FIELD -> if (trackAreas) "Cross lights" else "Move light"
             else -> "Light sweep"
         })
         sweepButton.isEnabled = preview != null || (sample != null && measured > 0 && sample.histogram.isNotEmpty())
@@ -391,22 +413,35 @@ internal class LightScopeDeck(
             moving?.update(now - moving.started)
             val source = moving?.field ?: fieldHistory
             val waiting = moving == null && (source.last == null || sample == null || System.currentTimeMillis() - sample.timestampMs > 2200L)
-            fieldView.bind(source, waiting)
+            fieldView.bind(source, waiting, trackAreas)
             sweepButton.isEnabled = moving != null || (!waiting && fieldHistory.last != null)
-            val sourceName = if (moving != null) "Moving light preview" else "Live field"
-            val movement = if (waiting) "Waiting for fresh frame" else source.direction()
+            val sourceName = when {
+                moving == null -> if (trackAreas) "Live tracks" else "Live field"
+                moving.crossing -> "Crossing preview"
+                else -> "Moving light preview"
+            }
+            val movement = if (waiting) "Waiting for fresh frame"
+                else if (trackAreas) source.last?.tracks?.phase?.label.orEmpty() else source.direction()
             status.show("$sourceName  ·  $movement")
-            chartCaption.show("Amber rises  ·  Blue falls  ·  Tap a zone to pin or release")
+            chartCaption.show(if (trackAreas) "① Teal  ·  ② Amber  ·  Tap a zone for its history"
+                else "Amber rises  ·  Blue falls  ·  Tap a zone to pin or release")
             val last = source.last
             val prev = source.previous
             if (last != null && prev != null && !waiting) {
                 val brighter = last.values.indices.count { last.values[it] - prev.values[it] >= LightField.CHANGE }
                 val darker = last.values.indices.count { prev.values[it] - last.values[it] >= LightField.CHANGE }
-                live.show("$brighter zones brightening  ·  $darker dimming\n${LightField.SIZE - brighter - darker} steady  ·  48 zones total")
+                val reading = last.tracks
+                val detail = when {
+                    !trackAreas -> "${LightField.SIZE - brighter - darker} steady  ·  48 zones total"
+                    reading.second != null && reading.first != null -> "Track 1  ${reading.first.zone()}     Track 2  ${reading.second.zone()}"
+                    reading.phase == LightAreaTracker.Phase.JOINED -> "Both tracks share one visible footprint"
+                    else -> movement
+                }
+                live.show("$brighter zones brightening  ·  $darker dimming\n$detail")
             } else live.show("Collecting consecutive frames")
             if (moving != null) {
-                delta.show("Simulated moving light on a held camera frame.")
-                phases.show("Moving light preview  ·  ${((now - moving.started) / 1000L) + 1} / 10 s")
+                delta.show(if (moving.crossing) "Two simulated lights on a held camera frame." else "Simulated moving light on a held camera frame.")
+                phases.show("$sourceName  ·  ${((now - moving.started) / 1000L) + 1} / 10 s")
             }
         } else if (scopeMode != ScopeMode.COMPARE) {
             val slices = displayed.readings()
