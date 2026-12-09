@@ -1,5 +1,6 @@
 name: 00 - DU 291.65 GUIDED MULTIVIEW RECONSTRUCTION APK
 # Builds V291.65 from the committed Android project.
+# Run on a fresh emulator after the previous live-metering timeout.
 
 on:
   workflow_dispatch:
