@@ -1,0 +1,8 @@
+The seven JSON fixtures contain rounded wall coordinates, preprocessed measurements
+and coordinate-wise medians of the published particle samples. Source:
+https://github.com/sidsoma/consumer-nlos/tree/15314de422a765a2d1b72ea7037dfafb2f908d7c/paper/captured_data/st_spad_person_tracking
+MIT license included. Original files: volume_NNNNNN.npz (the numeric JSON names
+give N). These files are present only in the test APK. The reference estimates
+are algorithm outputs, not ground-truth positions. Archived frames do not have
+the original empty-room noise arrays; the archive test uses a fixed 12-unit scale.
+input.js is a separate synthetic optical fixture for exercising the entire UI.

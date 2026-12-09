@@ -65,7 +65,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "movingRecognitionAndThreeSavedCopies" to { checkMovingRecognition(this, app) },
             "nightVideoReadingsAndOneTakeRate" to { checkNightVideo(this, app) },
             "lightScopeHistogramAndReferenceComparison" to { checkLightScope(this, app) },
-            "stereoCapturePresentationBuildsAnExportableScene" to { checkStereoPresentation(this,app) },
+            "cornerUsbFramesDriveCalibratedPositionAndSignal" to { checkCornerSensor(this,app) },
             "motionHistoryShowsLiveEventsAndFadingPass" to { checkMotionPresentation(this,app) },
             "telephotoLensAndIdleCameraOptions" to { checkTelephotoOptions(this, app) },
             "zoomBurstRetainsOriginalAndComparesAlignedDetail" to { checkZoomBurst(this, app) },

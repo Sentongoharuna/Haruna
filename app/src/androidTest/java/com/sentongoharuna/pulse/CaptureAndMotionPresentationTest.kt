@@ -47,46 +47,61 @@ private class PresentationCheck(val runner:Instrumentation,val app:Context){
         }
     }
 }
-internal fun checkStereoPresentation(runner:Instrumentation,app:Context){
+internal fun checkCornerSensor(runner:Instrumentation,app:Context){
+    val parser=CornerRows()
+    val row={ i:Int -> "$i 0 820 "+List(48){(it+i).toString()}.joinToString(" ")+"\n" }
+    val lines=(0..15).joinToString("") { row(it) }
+    val bytes=("D\n"+lines+"Sensor configuration applied and ranging started.\r\nD\n"+row(0)+row(0)+lines+"D\n"+lines).toByteArray()
+    var parsed=0
+    bytes.asList().chunked(19).forEach { chunk ->
+        val part=chunk.toByteArray()
+        parser.bytes(part,part.size){d,h->check(d.size==16&&d[15]==820&&h[15][47]==62);parsed++}
+    }
+    check(parsed==1)
+    val packet=java.nio.ByteBuffer.wrap(CornerUsb.configuration(30)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    check(List(13){packet.short.toInt()}==listOf(16,1,30,10,30,48,1,0,0,1,1,4,4))
     val t=PresentationCheck(runner,app)
     t.withTool(1){camera,view->
-        t.waitFor("studio action"){t.ui{view("du_corner_studio_action")?.isShown==true}}
-        t.ui{check(view("du_corner_studio_action")!!.performClick())}
-        fun browser(v:View?):WebView?{
-            if(v is WebView)return v
-            if(v is ViewGroup)for(i in 0 until v.childCount){val candidate=browser(v.getChildAt(i));if(candidate!=null)return candidate}
-            return null
-        }
-        fun web()=browser((camera.supportFragmentManager.findFragmentByTag("du_corner_scene") as? SpatialSceneDialog)?.dialog?.window?.decorView)
-        t.waitFor("studio webview"){t.ui{web()!=null}}
-        fun eval(s:String):String{
-            val latch=CountDownLatch(1);var result=""
-            t.ui{web()!!.evaluateJavascript(s){value->result=value;latch.countDown()}}
-            check(latch.await(5,TimeUnit.SECONDS));return result
-        }
-        t.waitFor("example has measured points"){eval("Number(document.getElementById('capturePresentation')?.dataset.points||0)") .toIntOrNull()?.let{it>=24}==true}
-        eval("el('capturePresentation').scrollIntoView({block:'center'});document.querySelectorAll('[data-lesson]')[0].click()")
-        val labels=listOf("PhotoA","PhotoB","Matches","Points")
-        labels.forEachIndexed{index,name->
-            eval("document.querySelectorAll('[data-lesson]')[$index].click()")
-            t.waitFor("active $name"){eval("document.querySelectorAll('[data-lesson]')[$index].getAttribute('aria-pressed')")=="\"true\""}
-            SystemClock.sleep(160);saveWorkflowScreenshot(runner,app,"Studio$name")
-        }
-        var selected=-1
-        val studioMovie=captureScopeSequence(runner,app,"Studio-Presentation.zip"){ elapsed->
-            val index=(elapsed/2650L).toInt().coerceAtMost(3)
-            if(index!=selected){
-                eval("document.querySelectorAll('[data-lesson]')[$index].click();el('presentationPlay').click()")
-                selected=index
+        t.waitFor("live sensor action"){t.ui{view("du_corner_sensor_action")?.isShown==true}}
+        t.ui{check(view("du_corner_sensor_action")!!.performClick())}
+        fun web()=(camera.supportFragmentManager.findFragmentByTag("du_corner_sensor") as? CornerSensorDialog)?.dialog?.window?.decorView?.let { root ->
+            fun find(v:View):WebView?{
+                if(v is WebView)return v
+                if(v is ViewGroup)for(i in 0 until v.childCount){find(v.getChildAt(i))?.let{return it}}
+                return null
             }
-            val name=eval("el('presentationTitle').textContent").trim('"')
-            "Architectural example" to name
+            find(root)
         }
-        check(listOf("Capture photo A","Slide sideways for photo B","Match shared features","Inspect reconstructed depth").all{it in studioMovie})
-        eval("el('usePresentation').click()")
-        t.waitFor("exportable worked example"){eval("Boolean(report && points.length>=24 && !el('save').disabled)")== "true"}
-        t.waitFor("live build display"){eval("el('presentationKind').textContent")== "\"Example reconstruction\""}
-        SystemClock.sleep(250);saveWorkflowScreenshot(runner,app,"StudioBuilt")
+        fun eval(s:String):String{
+            val latch=CountDownLatch(1);var answer=""
+            t.ui{web()?.evaluateJavascript(s){answer=it;latch.countDown()}?:latch.countDown()}
+            check(latch.await(6,TimeUnit.SECONDS));return answer
+        }
+        t.waitFor("sensor screen"){eval("Boolean(window.CornerUIReady)")=="true"}
+        eval("document.getElementById('connect').click()")
+        t.waitFor("honest missing USB"){eval("document.getElementById('detail').textContent").contains("No compatible board")}
+        saveWorkflowScreenshot(runner,app,"CornerOffline")
+        val fixture=runner.context.assets.open("corner/input.js").bufferedReader().use { it.readText() }
+        eval(fixture)
+        fun shot(name:String,state:String){
+            eval("cornerBench.label()")
+            check(eval("document.getElementById('status').textContent").contains(state))
+            SystemClock.sleep(160);saveWorkflowScreenshot(runner,app,"Corner"+name)
+        }
+        eval("cornerBench.start();cornerBench.feed('wall',12)")
+        shot("Wall","Mapping")
+        eval("cornerBench.feed('wall',20);cornerBench.feed('background',12)")
+        shot("Background","Measuring")
+        eval("cornerBench.feed('background',36);cornerBench.feed('track')")
+        shot("Tracking","Position estimated")
+        val coord=eval("document.getElementById('position').textContent")
+        eval("document.getElementById('hold').click();cornerBench.feed('track',1,-.55)")
+        check(eval("document.getElementById('position').textContent")==coord)
+        eval("document.getElementById('hold').click();cornerBench.feed('track',1,-.55)")
+        check(eval("document.getElementById('position').textContent")!=coord)
+        eval("cornerBench.feed('weak')")
+        shot("Weak","Insufficient signal")
+        check(eval("document.getElementById('position').textContent").contains("unresolved"))
     }
 }
 internal fun checkMotionPresentation(runner:Instrumentation,app:Context){
