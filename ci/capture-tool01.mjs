@@ -36,6 +36,18 @@ try {
   await new Promise(requestAnimationFrame);
   return points.length;
  })()`);
+ await evalJS(`(() => {
+  const buttons=[...el('processSteps').querySelectorAll('button')];
+  const colors=['rgb(89, 216, 255)','rgb(195, 150, 255)','rgb(255, 191, 87)','rgb(89, 246, 174)'];
+  buttons.forEach((button,i)=>{
+   button.click();
+   if(el('reconstructionProcess').dataset.stage!==button.dataset.stage||
+      button.getAttribute('aria-pressed')!=='true'||
+      getComputedStyle(button).borderTopColor!==colors[i]||
+      getComputedStyle(button).color!=='rgb(255, 255, 255)')throw Error('Stage palette or selection is incorrect');
+  });
+  showStage('depth');
+ })()`);
  await evalJS("if(el('sceneAnalysis').parentElement.id!=='analysisWide'||!el('sceneAnalysis').open)throw Error('Expanded analysis did not use the capture column')");
  const size=(await cdp('Page.getLayoutMetrics')).cssContentSize;
  const screen=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,

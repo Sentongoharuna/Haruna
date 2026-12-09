@@ -2,8 +2,28 @@
 <style>body{font:14px sans-serif;color:#fff;background:#101b32;margin:10px}canvas,video{width:100%;max-height:30vh;object-fit:contain}canvas{touch-action:none;background:#080d18}button,input{padding:6px;margin:3px 0}[hidden]{display:none}
 .corner-only { display:none }
 [data-corner] .corner-only:not([hidden]) { display:block }
-[data-corner] { max-width:1050px; margin:0 auto; padding:12px; }
-[data-corner] header { display:flex; justify-content:space-between; gap:12px; align-items:center }
+[data-corner] {
+ --source:#59d8ff; --match:#c396ff; --depth:#ffbf57; --orbit:#59f6ae; --coral:#ff87a6;
+ --source-rgb:89,216,255; --match-rgb:195,150,255; --depth-rgb:255,191,87; --orbit-rgb:89,246,174;
+ --spectrum:linear-gradient(90deg,var(--source),var(--match),var(--depth),var(--orbit));
+ --page:#0a1020;
+ max-width:1050px; margin:0 auto; padding:12px;
+ background:radial-gradient(ellipse at 10% 0%,#182b4c 0%,transparent 60%),
+            radial-gradient(ellipse at 100% 20%,#2b1943 0%,transparent 53%),var(--page);
+}
+[data-corner] header {
+ display:flex; justify-content:space-between; gap:12px; align-items:center;
+ padding:3px 0 11px;
+ background:var(--spectrum) left bottom / 100% 2px no-repeat;
+}
+[data-corner] #closeStudio {background:#1d1940;border-color:#a080d6}
+[data-corner] .tool-inputs {border-color:#46678f}
+[data-corner] .tool-result {border-color:#624b8b}
+[data-corner] #live, [data-corner] input::file-selector-button {background:#102c48;border-color:#4e9cc4}
+[data-corner] #left {background:#103346;border-color:#469fbd}
+[data-corner] #right {background:#372956;border-color:#9871da}
+[data-corner] #closeStudio:focus-visible,
+[data-corner] .tool-layout :focus-visible {outline-color:var(--source)}
 [data-corner] h1 { font-size:21px; margin:0 }
 [data-corner] #liveSource, [data-corner] #compare, [data-corner] #scene {
   max-height:48vh; display:block; object-fit:contain; border-radius:10px;
@@ -26,32 +46,49 @@
 [data-corner] #reconstructionProcess {border:1px solid var(--line,#53698e);border-radius:14px;padding:10px;margin:12px 0}
 [data-corner] #reconstructionProcess h2 {font-size:15px;margin:2px 0 7px}
 [data-corner] #processSteps {display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
-[data-corner] #processSteps button[aria-pressed="true"] {border-color:var(--accent,#d0b06f);box-shadow:inset 0 -2px var(--accent,#d0b06f)}
 [data-corner] #processCanvas {max-height:45vh;border-radius:9px;border:1px solid var(--line,#53698e)}
 [data-corner] #processProgress {width:100%;accent-color:var(--accent,#d0b06f)}
 [data-corner] #processStatus {display:block;margin:6px 0;min-height:1.4em;font-variant-numeric:tabular-nums}
 [data-corner] #processDescription {margin:6px 0}
 
 [data-corner] #reconstructionProcess {
- --signal:#a3fff0; --trace:#557fbf;
- position:relative; isolation:isolate; padding:12px;
- border-color:#46618b; border-radius:11px;
- background:linear-gradient(148deg,#152440,#10162b 56%,#181630);
+ --signal:var(--stage,var(--source));
+ --signal-rgb:var(--stage-rgb,var(--source-rgb));
+ position:relative; isolation:isolate; padding:13px 12px;
+ border-color:rgba(var(--signal-rgb),.50); border-radius:11px;
+ background:linear-gradient(135deg,rgba(var(--signal-rgb),.21),transparent 52%),
+            linear-gradient(160deg,#101c35 35%,#151633 82%,#221633);
 }
 [data-corner] #reconstructionProcess::before {
  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
- border-radius:inherit; background:repeating-linear-gradient(0deg,transparent 0 15px,#9abefa0c 15px 16px);
+ border-radius:inherit;
+ background:var(--spectrum) left 10px top / calc(100% - 20px) 3px no-repeat,
+            repeating-linear-gradient(0deg,transparent 0 15px,#9abefa0d 15px 16px);
 }
+[data-corner] [data-stage="sources"] {--stage:var(--source);--stage-rgb:var(--source-rgb)}
+[data-corner] [data-stage="matches"] {--stage:var(--match);--stage-rgb:var(--match-rgb)}
+[data-corner] [data-stage="depth"] {--stage:var(--depth);--stage-rgb:var(--depth-rgb)}
+[data-corner] [data-stage="final"] {--stage:var(--orbit);--stage-rgb:var(--orbit-rgb)}
 [data-corner] #reconstructionProcess h2 {color:#fff;font-size:16px;letter-spacing:.06em}
 [data-corner] #processSteps {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 [data-corner] #processSteps button {
  min-width:0; padding:5px 3px; color:#fff; font-size:clamp(11px,2.9vw,14px);
- border:1px solid #52719d; border-radius:6px; background:#15233d;
+ border:1px solid rgba(var(--stage-rgb),.55); border-radius:7px;
+ background:linear-gradient(165deg,rgba(var(--stage-rgb),.20),transparent 90%),#10172c;
+ box-shadow:inset 0 2px rgba(var(--stage-rgb),.65);
 }
+[data-corner] #processSteps button:disabled {opacity:.65}
 [data-corner] #processSteps button[aria-pressed="true"] {
- border-color:var(--signal); background:#1e3b4c; box-shadow:inset 0 -2px var(--signal);
+ border-color:var(--stage);
+ background:linear-gradient(165deg,rgba(var(--stage-rgb),.43),rgba(var(--stage-rgb),.12)),#141c30;
+ box-shadow:inset 0 -3px var(--stage);
+ font-weight:700;
 }
-[data-corner] #processCanvas {display:block;border-color:#5879aa;border-radius:7px}
+[data-corner] #processCanvas {display:block;border-color:rgba(var(--signal-rgb),.72);border-radius:7px}
+[data-corner] #processStatus {
+ padding:5px 8px; border-inline-start:3px solid var(--signal); border-radius:4px;
+ background:rgba(var(--signal-rgb),.12); color:#fff;
+}
 [data-corner] #processProgress {accent-color:var(--signal)}
 [data-corner] #processMetrics {
  display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:7px 0;
@@ -62,7 +99,10 @@
  display:grid; gap:2px; padding:5px 7px; border:1px solid #3d597d; border-radius:6px;
  background:#0d192c; color:#e0edff; font-size:11px;
 }
-[data-corner] #processMetrics strong {font-size:15px; color:var(--signal)}
+[data-corner] #processMetrics span {border-block-start:2px solid var(--metric,var(--source))}
+[data-corner] #processMetrics span:nth-child(2) {--metric:var(--orbit)}
+[data-corner] #processMetrics span:nth-child(3) {--metric:var(--coral)}
+[data-corner] #processMetrics strong {font-size:15px;color:#fff}
 [data-corner] #processScale {display:flex;align-items:center;gap:7px;color:#fff;font-size:11px;margin:7px 0}
 [data-corner] #processScale i {flex:1;height:4px;border-radius:4px;background:linear-gradient(90deg,#ffd36a,#a6fff3,#8b9cff)}
 [data-corner] #processPick {margin:5px 0;color:var(--signal);font-size:12px}
@@ -70,12 +110,19 @@
  [data-corner] #processSteps {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-[data-corner] #sceneAnalysis {margin:8px 0 3px;background:#101a30;border-color:#46618b}
+[data-corner] #sceneAnalysis {
+ margin:8px 0 3px; background:linear-gradient(135deg,#2b2144,#141c32 75%);border-color:#8a70b7;
+}
 [data-corner] #sceneAnalysis summary {font-weight:600}
 [data-corner] #analysisMetrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;margin:6px 0}
-[data-corner] #analysisMetrics div {border:1px solid #3d597d;border-radius:7px;padding:6px 8px;background:#0c1729}
+[data-corner] #analysisMetrics div {
+ border:1px solid #544e82; border-inline-start:3px solid var(--metric,var(--source));
+ border-radius:7px;padding:6px 8px;background:#111b32
+}
+[data-corner] #analysisMetrics div:nth-child(2n) {--metric:var(--match)}
+[data-corner] #analysisMetrics div:last-child {--metric:var(--depth)}
 [data-corner] #analysisMetrics dt {color:#dce8ff;font-size:11px}
-[data-corner] #analysisMetrics dd {margin:0;color:#a3fff0;font-weight:650;font-variant-numeric:tabular-nums}
+[data-corner] #analysisMetrics dd {margin:0;color:#fff;font-weight:650;font-variant-numeric:tabular-nums}
 [data-corner] #analysisDepth {display:block;max-height:none;background:#081322;border:1px solid #3d597d;border-radius:7px}
 [data-corner] #analysisNote,[data-corner] #analysisDepthCaption {margin:6px 0;font-size:12px}
 [data-corner] #sceneAnalysis h3 {font-size:13px;margin:10px 0 5px}
@@ -89,15 +136,18 @@
 [data-corner] #toolReady[hidden] {display:none}
 [data-corner] #toolReady h2 {margin:0;color:#fff;font-size:15px}
 [data-corner] #toolReady ol {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0;padding:0;list-style:none}
-[data-corner] #toolReady li {padding:6px 8px;border:1px solid #3d597d;border-radius:6px;color:#e7f1ff}
-[data-corner] #toolReady li b {color:#a3fff0;margin-inline-end:6px;font-variant-numeric:tabular-nums}
+[data-corner] #toolReady li {
+ padding:6px 8px;border:1px solid rgba(var(--stage-rgb),.55);border-radius:6px;color:#fff;
+ background:linear-gradient(120deg,rgba(var(--stage-rgb),.22),transparent);
+}
+[data-corner] #toolReady li b {color:var(--stage);margin-inline-end:6px;font-variant-numeric:tabular-nums}
 [data-corner] #buildMeter {display:grid;gap:4px;margin:7px 0;color:#fff;font-variant-numeric:tabular-nums}
 [data-corner] #buildMeter[hidden] {display:none}
 [data-corner] #buildMeter div {display:flex;gap:6px;justify-content:space-between;align-items:center}
-[data-corner] #buildPercent {color:#a3fff0;font-weight:650}
+[data-corner] #buildPercent {color:#fff;font-weight:650}
 [data-corner] #processProgress {height:6px;border:0;border-radius:6px;overflow:hidden}
 [data-corner] #processProgress::-webkit-progress-bar {background:#263850}
-[data-corner] #processProgress::-webkit-progress-value {background:#94f4e4;transition:width 130ms linear}
+[data-corner] #processProgress::-webkit-progress-value {background:linear-gradient(90deg,#487fff,var(--match),var(--coral));transition:width 130ms linear}
 @media(prefers-reduced-motion:reduce) {
  [data-corner] #processProgress::-webkit-progress-value {transition:none}
 }
@@ -105,30 +155,52 @@
 [data-corner] .studio-telemetry {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:7px 0}
 [data-corner] .studio-telemetry div {min-width:0;display:grid;gap:2px;padding:6px 7px;border:1px solid #3d597d;border-radius:6px;background:#0d192c}
 [data-corner] .studio-telemetry span {font-size:11px;color:#dceaff;overflow-wrap:anywhere}
-[data-corner] .studio-telemetry strong {font-variant-numeric:tabular-nums;color:#a3fff0;font-size:13px}
+[data-corner] .studio-telemetry div {
+ background:linear-gradient(145deg,rgba(var(--metric-rgb,var(--source-rgb)),.20),transparent 95%),#101b31;
+ border-block-start:2px solid rgb(var(--metric-rgb,var(--source-rgb)));
+}
+[data-corner] .studio-telemetry div:nth-child(2) {--metric-rgb:var(--match-rgb)}
+[data-corner] .studio-telemetry div:nth-child(3) {--metric-rgb:var(--orbit-rgb)}
+[data-corner] .studio-telemetry strong {font-variant-numeric:tabular-nums;color:#fff;font-size:13px}
 [data-corner] #scanTelemetry h3 {font-size:12px;color:#e9f2ff;margin:5px 0}
 [data-corner] #matchHistory {display:block;width:100%;max-height:94px;object-fit:fill;border:1px solid #3d597d;border-radius:6px;background:#0a1424}
 [data-corner] #scanTelemetry[hidden],[data-corner] #liveTelemetry[hidden] {display:none}
 
 [data-corner] #batchActivity {color:#dbeaff;font-size:12px;margin:3px 0 7px;min-height:1.3em}
-[data-corner] #clipAssembly {padding:8px 10px;margin-top:8px;border-color:#54769e}
-[data-corner] #clipAssembly progress {display:block;width:100%;accent-color:#95f7e8;margin:6px 0}
+[data-corner] #clipAssembly {
+ padding:8px 10px;margin-top:8px;border-color:#b16e91;
+ background:linear-gradient(130deg,#3a2346,#1b1a35 80%);
+}
+[data-corner] #clipAssembly progress {display:block;width:100%;accent-color:var(--coral);margin:6px 0}
 [data-corner] #clipAssembly progress[hidden] {display:none}
 
-[data-corner] #pointLab {margin:9px 0;background:#0e1a30;border:1px solid #47628a;border-radius:9px;padding:8px 10px}
+[data-corner] #pointLab {
+ margin:9px 0;background:#111a32;border:1px solid rgba(var(--signal-rgb),.39);border-radius:9px;padding:8px 10px;
+}
 [data-corner] #pointLab[hidden],[data-corner] #pointTrace[hidden] {display:none}
 [data-corner] #pointLab .trace-tools {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 [data-corner] #pointLab button {margin:0}
-[data-corner] #pointIndex {font-variant-numeric:tabular-nums;color:#affff0}
+[data-corner] #pointIndex {font-variant-numeric:tabular-nums;color:#fff}
 [data-corner] #pointTrace {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px;margin:8px 0}
-[data-corner] #pointTrace div {display:grid;gap:2px;background:#14243d;padding:7px;border:1px solid #456186;border-radius:6px}
+[data-corner] #pointTrace div {
+ display:grid;gap:2px;padding:7px;border:1px solid rgba(var(--readout,var(--source-rgb)),.37);
+ border-inline-start:3px solid rgb(var(--readout,var(--source-rgb)));border-radius:6px;
+ background:linear-gradient(112deg,rgba(var(--readout,var(--source-rgb)),.17),transparent),#131c35;
+}
+[data-corner] #pointTrace div:nth-child(2), [data-corner] #pointTrace div:nth-child(3),
+[data-corner] #pointTrace div:nth-child(6) {--readout:var(--match-rgb)}
+[data-corner] #pointTrace div:nth-child(4) {--readout:var(--depth-rgb)}
+[data-corner] #pointTrace div:nth-child(n+5):not(:nth-child(6)) {--readout:var(--orbit-rgb)}
 [data-corner] .stage-diagnostics {display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}
 [data-corner] .stage-diagnostics button {white-space:normal}
-[data-corner] .stage-diagnostics button[aria-pressed="true"] {border-color:#94f3e2;background:#183449;color:#fff}
+[data-corner] .stage-diagnostics button {border-color:rgba(var(--signal-rgb),.61);color:#fff}
+[data-corner] .stage-diagnostics button[aria-pressed="true"] {
+ border-color:var(--signal);background:linear-gradient(130deg,rgba(var(--signal-rgb),.31),#181f38);
+}
 [data-corner] #diagnosticLegend {display:block;color:#dbeaff;font-size:12px;margin:6px 0}
 [data-corner] .stage-diagnostics[hidden],[data-corner] #diagnosticLegend[hidden] {display:none}
 [data-corner] #pointTrace dt {color:#d7e7ff;font-size:11px}
-[data-corner] #pointTrace dd {margin:0;color:#adfff1;font-size:13px;font-variant-numeric:tabular-nums}
+[data-corner] #pointTrace dd {margin:0;color:#fff;font-size:13px;font-variant-numeric:tabular-nums}
 [data-corner] #pointLabText {margin:5px 0;color:#e6f0ff}
 [data-corner] #processCanvas[data-orbit=true] {cursor:grab}
 [data-corner] #processCanvas[data-orbit=true]:active {cursor:grabbing}
@@ -175,7 +247,7 @@
 <div id="toolReady" class="corner-only">
 <h2>Reconstruction preview</h2>
 <p>Select the first view to start. The preview follows the pair through each stage.</p>
-<ol><li><b>01</b>Sources</li><li><b>02</b>Matches</li><li><b>03</b>Depth</li><li><b>04</b>Final 3D</li></ol>
+<ol><li data-stage="sources"><b>01</b>Sources</li><li data-stage="matches"><b>02</b>Matches</li><li data-stage="depth"><b>03</b>Depth</li><li data-stage="final"><b>04</b>Final 3D</li></ol>
 </div>
 <section id="reconstructionProcess" class="corner-only" hidden aria-labelledby="processHeading">
 <h2 id="processHeading">Reconstruction stages</h2>
@@ -536,7 +608,8 @@ function showStage(stage) {
  const available={sources:process.frames.length>0,matches:!!process.counts,depth:process.points.length>0,final:!!report};
  if(!available[stage])return;
  process.stage=stage;
- document.querySelectorAll('[data-stage]').forEach(button=>{
+ el('reconstructionProcess').dataset.stage=stage;
+ document.querySelectorAll('#processSteps button').forEach(button=>{
   const id=button.dataset.stage;
   button.disabled=!available[id];
   button.setAttribute('aria-pressed',String(id===stage));
@@ -682,11 +755,11 @@ function instrumentGrid(ink,width,height,cellsX,cellsY) {
 }
 
 function drawLink(ink,w,[x,y,bx,by],selected) {
- ink.strokeStyle=selected?'#d6fff6':'rgba(123,249,228,.48)';
+ ink.strokeStyle=selected?'#f4dbff':'rgba(195,150,255,.55)';
  ink.lineWidth=selected?1.35:.55;
  ink.beginPath();ink.moveTo(x,y);ink.lineTo(w+bx,by);ink.stroke();
  for(const [px,py] of [[x,y],[w+bx,by]]) {
-  ink.strokeStyle=selected?'#fff':'#a3fff0';
+  ink.strokeStyle=selected?'#fff':'#c396ff';
   ink.beginPath();ink.arc(px,py,selected?3:1.5,0,Math.PI*2);ink.stroke();
  }
 }
@@ -761,14 +834,15 @@ function paintStage() {
    if(scan!==null&&building){
     const y=scan*h;
     const shine=ink.createLinearGradient(0,Math.max(0,y-10),0,Math.max(1,y+1));
-    shine.addColorStop(0,'rgba(138,250,224,0)');shine.addColorStop(1,'rgba(138,250,224,.38)');
+    shine.addColorStop(0,'rgba(195,150,255,0)');shine.addColorStop(1,'rgba(195,150,255,.45)');
     ink.fillStyle=shine;ink.fillRect(0,Math.max(0,y-10),width,Math.min(11,y+1));
-    ink.fillStyle='#a3fff0';ink.fillRect(0,Math.min(h-1,y),width,1);
+    ink.fillStyle='#e1c2ff';ink.fillRect(0,Math.min(h-1,y),width,1);
    }
   }
   ink.fillStyle='#90b6ee';ink.fillRect(w-.25,0,.5,h);
   process.frames.forEach((image,i)=>{
    ink.fillStyle='rgba(7,16,30,.9)';ink.fillRect(w*i,0,w,13);
+   ink.fillStyle=i===0?'#59d8ff':'#c396ff';ink.fillRect(w*i+1,1,2,10);
    ink.fillStyle='#fff';ink.font='bold 9px sans-serif';
    ink.fillText(i===0?'Source A':image?'Source B':'Choose Source B',w*i+5,9);
   });
@@ -793,7 +867,7 @@ function paintStage() {
    const px=(w-c.width*fit)/2+x*fit,py=(h-c.height*fit)/2+y*fit;
    if(px>=0&&px<=w&&py>=0&&py<=h)drawTraceRing(ink,px,py);
   }
-  ink.strokeStyle='#8cf5e3';ink.lineWidth=.65;
+  ink.strokeStyle='#59f6ae';ink.lineWidth=.85;
   const inset=4, mark=Math.min(11,w/8,h/8);
   for(const [x,y,dx,dy] of [[inset,inset,1,1],[w-inset,inset,-1,1],[inset,h-inset,1,-1],[w-inset,h-inset,-1,-1]]){
    ink.beginPath();ink.moveTo(x+dx*mark,y);ink.lineTo(x,y);ink.lineTo(x,y+dy*mark);ink.stroke();
@@ -997,7 +1071,11 @@ function recordScanBatch(rows,total,samples,verified,elapsedMs,checked,totalVeri
   x0+(x1-x0)*batch.rows/batch.total,
   y1-(y1-y0)*(batch.samples?batch.verified/batch.samples:0)
  ]);
- ink.strokeStyle='#97f9e8';ink.lineWidth=2;ink.beginPath();
+ const chartColor=ink.createLinearGradient(x0,0,x1,0);
+ chartColor.addColorStop(0,'#59d8ff');
+ chartColor.addColorStop(.5,'#c396ff');
+ chartColor.addColorStop(1,'#ffbf57');
+ ink.strokeStyle=chartColor;ink.lineWidth=2;ink.beginPath();
  points.forEach(([x,y],i)=>i?ink.lineTo(x,y):ink.moveTo(x,y));
  ink.stroke();
  ink.fillStyle='#ccfff5';
@@ -1401,7 +1479,7 @@ async function saveOrbit() {
 
 if (studio) {
  el('closeStudio').onclick = () => { resetProcess();stopLive();Output.close(); };
- document.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>showStage(button.dataset.stage));
+ document.querySelectorAll('#processSteps button').forEach(button=>button.onclick=()=>showStage(button.dataset.stage));
  bindProcessView();
  el('saveAnalysis').onclick=saveAnalysisReport;
  if(typeof Output!=='undefined'&&typeof Output.pickAssembly==='function'){

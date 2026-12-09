@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29163
-        versionName = "291.63-reconstruction-diagnostics"
+        versionCode = 29164
+        versionName = "291.64-spectral-reconstruction"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
