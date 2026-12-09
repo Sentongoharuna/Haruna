@@ -6,6 +6,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -372,6 +375,19 @@ private class LightScopeChart(
         invalidate()
     }
 
+    private var backdrop: Shader? = null
+    private var trailWash: Shader? = null
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w <= 0 || h <= 0) return
+        backdrop = RadialGradient(w * .69f, h * .58f, maxOf(w, h) * .78f,
+            intArrayOf(0xFF183844.toInt(), 0xFF102535.toInt(), 0xFF07141F.toInt(), 0xFF030C14.toInt()),
+            null, Shader.TileMode.CLAMP)
+        trailWash = LinearGradient(0f, 0f, 0f, h.toFloat(),
+            0x4659DEDD, 0x0059DEDD, Shader.TileMode.CLAMP)
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val textHeight = paint.fontMetrics.let { it.descent - it.ascent }
@@ -386,7 +402,9 @@ private class LightScopeChart(
 
         paint.style = Paint.Style.FILL
         paint.color = 0xFF07131D.toInt()
+        paint.shader = backdrop
         canvas.drawRoundRect(border, border, width - border, height - border, 8 * density, 8 * density, paint)
+        paint.shader = null
         val slices = history
         if (slices != null) {
             if (mode == ScopeMode.TRAILS) drawTrails(canvas, slices, left, top, right, bottom)
@@ -475,7 +493,7 @@ private class LightScopeChart(
         if (peak <= 0f) return
         val w = right - left
         val h = bottom - top
-        val lift = h * .52f
+        val lift = h * .57f
         val span = (latest.at - slices.first().at).coerceAtLeast(1L)
         fun age(s: LightScopeHistory.Slice) = (latest.at - s.at).toFloat() / span
         fun x(bin: Int, a: Float) = left + w * (.025f + .77f * bin / (LightScopeHistogram.BIN_COUNT - 1) + .18f * a)
@@ -499,19 +517,30 @@ private class LightScopeChart(
                 face(canvas, x(j, a), y(back,j,a), x(j+1,a), y(back,j+1,a),
                     x(j+1,b), y(front,j+1,b), x(j,b), y(front,j,b), mineral(elevation, illumination))
             }
+            // Trace each measured time slice over its lit faces, before the next slice occludes it.
+            line.reset()
+            line.moveTo(x(0, b), y(front, 0, b))
+            for (j in 1..lastBin) line.lineTo(x(j, b), y(front, j, b))
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = density * .85f
+            paint.color = 0x78D1E6D8
+            canvas.drawPath(line, paint)
+            paint.style = Paint.Style.FILL
         }
-        // The cut face shows equal frequency-height intervals under the latest measured ridge.
+        // Shade bands as fractions of the latest ridge, keeping every outer bin height exact.
+        val strata = 12
         for (j in 0 until lastBin) {
-            val l = level(latest,j)
-            val r = level(latest,j+1)
-            for (band in 0 until 7) {
-                val low = band / 7f
-                val high = (band + 1) / 7f
-                if (l <= low && r <= low) continue
-                face(canvas, x(j,0f), base(j,0f)-lift*minOf(low,l),
-                    x(j+1,0f), base(j+1,0f)-lift*minOf(low,r),
-                    x(j+1,0f), base(j+1,0f)-lift*minOf(high,r),
-                    x(j,0f), base(j,0f)-lift*minOf(high,l), mineral((low+high)*.5f, .91f))
+            val l = level(latest, j)
+            val r = level(latest, j + 1)
+            if (l == 0f && r == 0f) continue
+            for (band in 0 until strata) {
+                val low = band.toFloat() / strata
+                val high = (band + 1f) / strata
+                val light = (.96f + (r - l) * .36f - if (band % 3 == 0) .13f else 0f).coerceIn(.62f, 1.14f)
+                face(canvas, x(j, 0f), base(j, 0f) - lift * l * low,
+                    x(j + 1, 0f), base(j + 1, 0f) - lift * r * low,
+                    x(j + 1, 0f), base(j + 1, 0f) - lift * r * high,
+                    x(j, 0f), base(j, 0f) - lift * l * high, mineral((low + high) * .5f, light))
             }
         }
         line.reset()
@@ -522,6 +551,26 @@ private class LightScopeChart(
         paint.strokeWidth = density * 1.3f
         paint.color = 0xFFFFE5B3.toInt()
         canvas.drawPath(line, paint)
+        // Place depth pins only on separate, measured local maxima of the back ridge.
+        val rear = slices.first()
+        val maxima = (1 until lastBin).filter { j ->
+            rear.bins[j] > rear.bins[j - 1] && rear.bins[j] >= rear.bins[j + 1] && level(rear, j) > .15f
+        }.sortedByDescending { rear.bins[it] }
+        val pinned = ArrayList<Int>(3)
+        for (j in maxima) {
+            if (pinned.any { kotlin.math.abs(it - j) < 9 }) continue
+            val a = age(rear)
+            val px = x(j, a)
+            val py = y(rear, j, a)
+            val tip = maxOf(top + 18 * density, py - h * .09f)
+            paint.style = Paint.Style.FILL
+            paint.color = 0xAAA6C4BF.toInt()
+            paint.strokeWidth = density * .7f
+            canvas.drawLine(px, py, px, tip, paint)
+            canvas.drawCircle(px, tip, 2 * density, paint)
+            pinned.add(j)
+            if (pinned.size == 3) break
+        }
         val peakBin = latest.bins.indices.maxByOrNull { latest.bins[it] } ?: 0
         val px = x(peakBin,0f)
         val py = y(latest,peakBin,0f)
@@ -557,6 +606,15 @@ private class LightScopeChart(
             paint.strokeWidth = .6f*density
             canvas.drawLine(start,y(level),end,y(level),paint)
         }
+        fill.reset()
+        fill.moveTo(x(slices.first()), bottom)
+        for (s in slices) fill.lineTo(x(s), y(s.levels.midtones))
+        fill.lineTo(x(latest), bottom)
+        fill.close()
+        paint.style = Paint.Style.FILL
+        paint.shader = trailWash
+        canvas.drawPath(fill, paint)
+        paint.shader = null
         // Each vertical strand is the P10–P90 interval of one measured camera frame.
         for (s in slices) {
             val px = x(s)

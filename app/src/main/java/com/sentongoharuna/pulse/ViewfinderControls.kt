@@ -325,6 +325,10 @@ internal class ViewfinderControls(
         exposureDeck=panel
         apertureBack.isEnabled=true
         panel.translationZ=maxOf(camera.studioPreview().z,root.findViewWithTag<View>("gi4_professional_record_tally")?.z?:0f)+dp(12)
+        if (content is LightScopeDeck) {
+            val topControl = (0 until root.childCount).maxOfOrNull { root.getChildAt(it).z } ?: 0f
+            panel.z = maxOf(panel.z, topControl + dp(1))
+        }
         root.addView(panel,FrameLayout.LayoutParams(dp(350),-2,Gravity.TOP or Gravity.LEFT))
         exposureTimer=CameraOptionTimeout.watch(panel,camera.window) {
             hideExposure()

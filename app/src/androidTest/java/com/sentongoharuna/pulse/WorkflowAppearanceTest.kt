@@ -13,9 +13,17 @@ import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import android.widget.Button
 
-internal fun saveWorkflowScreenshot(test: Instrumentation, context: Context, name: String) {
+internal fun saveWorkflowScreenshot(test: Instrumentation, context: Context, name: String,
+                                    acceptFrame: (Bitmap) -> Boolean = { true }) {
     test.waitForIdleSync()
-    val bitmap = requireNotNull(test.uiAutomation.takeScreenshot())
+    val deadline = android.os.SystemClock.uptimeMillis() + 5000
+    var bitmap = requireNotNull(test.uiAutomation.takeScreenshot())
+    while (!acceptFrame(bitmap)) {
+        bitmap.recycle()
+        check(android.os.SystemClock.uptimeMillis() < deadline) { "Screen did not present $name" }
+        android.os.SystemClock.sleep(100)
+        bitmap = requireNotNull(test.uiAutomation.takeScreenshot())
+    }
     val fields = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "Workflow-$name.png")
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")

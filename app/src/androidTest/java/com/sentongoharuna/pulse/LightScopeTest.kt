@@ -100,12 +100,46 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                             val chart = view("tool03_scope_histogram")!!
                             chart.requestRectangleOnScreen(Rect(0, 0, chart.width, chart.height), true)
                         }
-                        saveWorkflowScreenshot(runner, app, "LightScopeHistory")
+                        val bounds = ui {
+                            Rect().also { check(view("tool03_scope_histogram")!!.getGlobalVisibleRect(it)) }
+                        }
+                        fun chartPixels(bitmap: Bitmap): List<Int> {
+                            val colors = ArrayList<Int>()
+                            for (y in bounds.top + bounds.height() / 5 until bounds.bottom - 12 step 5) {
+                                for (x in bounds.left + 16 until bounds.right - 16 step 5) colors.add(bitmap.getPixel(x, y))
+                            }
+                            return colors
+                        }
+                        var surface = emptyList<Int>()
+                        saveWorkflowScreenshot(runner, app, "LightScopeHistory") { bitmap ->
+                            surface = chartPixels(bitmap)
+                            surface.isNotEmpty()
+                        }
                         ui { check(view("tool03_scope_trails")!!.performClick()) }
                         await("live percentile trails") {
                             view("tool03_scope_histogram")?.contentDescription?.startsWith("Live percentile trails") == true
                         }
-                        saveWorkflowScreenshot(runner, app, "LightScopeTrails")
+                        saveWorkflowScreenshot(runner, app, "LightScopeTrails") { bitmap ->
+                            val pixels = chartPixels(bitmap)
+                            val changed = pixels.indices.count { k ->
+                                val a = pixels[k]
+                                val b = surface[k]
+                                kotlin.math.abs(Color.red(a) - Color.red(b)) +
+                                    kotlin.math.abs(Color.green(a) - Color.green(b)) +
+                                    kotlin.math.abs(Color.blue(a) - Color.blue(b)) > 40
+                            }
+                            // Look for the blue or cyan percentile stroke across the actual screenshot.
+                            val tracedColumns = (bounds.left + 30 until bounds.right - 18 step 6).count { x ->
+                                (bounds.top until bounds.bottom).any { y ->
+                                    val c = bitmap.getPixel(x, y)
+                                    val r = Color.red(c)
+                                    val g = Color.green(c)
+                                    val b = Color.blue(c)
+                                    b > 170 && g > 140 && b - r > 72 && g - r > 52
+                                }
+                            }
+                            changed > pixels.size / 12 && tracedColumns > bounds.width() / 25
+                        }
                     }
                     ui { check(view("tool03_scope_ab")!!.performClick()) }
                     await("$layout live histogram") {

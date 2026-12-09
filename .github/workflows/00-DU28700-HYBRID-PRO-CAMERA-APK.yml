@@ -125,6 +125,15 @@ jobs:
             adb pull /sdcard/Pictures/develop.uganda/Main-Camera-Controls.png
             adb pull /sdcard/Movies/develop.uganda/INTERVIEW_GRAPH_FIXTURE_BRAND.mp4 Interview-Graph-Export-Test.mp4
 
+      - name: Check that both Light Scope modes produced distinct screenshots
+        run: |
+          test -s Workflow-LightScopeHistory.png
+          test -s Workflow-LightScopeTrails.png
+          if cmp -s Workflow-LightScopeHistory.png Workflow-LightScopeTrails.png; then
+            echo "Surface and Trails evidence was identical"
+            exit 1
+          fi
+
       - name: Upload decoded-frame verified graph example
         uses: actions/upload-artifact@v4
         with:
