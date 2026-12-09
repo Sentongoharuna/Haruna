@@ -16,13 +16,42 @@ import android.widget.Button
 internal fun saveWorkflowScreenshot(test: Instrumentation, context: Context, name: String,
                                     acceptFrame: (Bitmap) -> Boolean = { true }) {
     test.waitForIdleSync()
+    var window: android.view.Window? = null
+    val committed = java.util.concurrent.CountDownLatch(1)
+    test.runOnMainSync {
+        val root = WindowInspector.getGlobalWindowViews().lastOrNull { it.isShown && it.hasWindowFocus() }
+        if (root == null) {
+            committed.countDown()
+        } else {
+            val content = root.findViewById<ViewGroup>(android.R.id.content)
+            val owner = generateSequence(content?.getChildAt(0)?.context) {
+                (it as? android.content.ContextWrapper)?.baseContext
+            }.filterIsInstance<android.app.Activity>().firstOrNull()
+            window = owner?.window?.takeIf { it.decorView === root }
+            fun redraw(view: View) {
+                view.invalidate()
+                if (view is ViewGroup) for (i in 0 until view.childCount) redraw(view.getChildAt(i))
+            }
+            if (root.isHardwareAccelerated) {
+                root.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+            } else {
+                root.postOnAnimation { root.postOnAnimation { committed.countDown() } }
+            }
+            redraw(root)
+        }
+    }
+    check(committed.await(5, java.util.concurrent.TimeUnit.SECONDS)) { "No committed frame for $name" }
+    fun capture(): Bitmap {
+        val rendered = window?.let { test.uiAutomation.takeScreenshot(it) }
+        return requireNotNull(rendered ?: test.uiAutomation.takeScreenshot())
+    }
     val deadline = android.os.SystemClock.uptimeMillis() + 5000
-    var bitmap = requireNotNull(test.uiAutomation.takeScreenshot())
+    var bitmap = capture()
     while (!acceptFrame(bitmap)) {
         bitmap.recycle()
         check(android.os.SystemClock.uptimeMillis() < deadline) { "Screen did not present $name" }
         android.os.SystemClock.sleep(100)
-        bitmap = requireNotNull(test.uiAutomation.takeScreenshot())
+        bitmap = capture()
     }
     val fields = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "Workflow-$name.png")
