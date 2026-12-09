@@ -129,5 +129,13 @@ try {
  })()`);
  const guidance=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Live-Guide.png',Buffer.from(guidance.data,'base64'));
+ await evalJS(`(async()=>{
+  await new Promise(resolve=>setTimeout(resolve,600));
+  if(el('captureB').disabled)throw Error('Photo B did not become available');
+  el('captureB').click();
+  el('sourceActions').scrollIntoView({block:'center'});
+ })()`);
+ const photoPair=await cdp('Page.captureScreenshot',{format:'png'});
+ writeFileSync('Tool-01-Photo-Pair.png',Buffer.from(photoPair.data,'base64'));
  ws.close();
 }finally{chrome.kill()}

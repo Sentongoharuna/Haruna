@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29169
-        versionName = "291.69-light-scope"
+        versionCode = 29170
+        versionName = "291.70-photo-capture-live-scope"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

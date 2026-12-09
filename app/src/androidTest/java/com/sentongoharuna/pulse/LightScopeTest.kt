@@ -92,6 +92,13 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         check((view("tool03_scope_delta") as TextView).text.startsWith("B − A"))
                         check(view("tool03_scope_histogram")?.contentDescription == "Live and reference brightness histograms")
                         check(view("tool03_scope_copy")?.isEnabled == true)
+                        val phases = (view("tool03_scope_phases") as TextView).text.toString()
+                        check(phases.startsWith("Comparing A with live B"))
+                        check("960 samples · 16 bins" in phases && "ms interval" in phases)
+                    }
+                    val initialPhases = ui { (view("tool03_scope_phases") as TextView).text.toString() }
+                    await("$layout advancing live measurements") {
+                        (view("tool03_scope_phases") as TextView).text.toString() != initialPhases
                     }
                     saveWorkflowScreenshot(runner, app, "LightScope$layout")
                     if (layout == "Compact") {

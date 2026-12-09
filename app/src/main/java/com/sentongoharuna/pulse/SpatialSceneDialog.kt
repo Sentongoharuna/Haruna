@@ -37,6 +37,10 @@ class SpatialSceneDialog : DialogFragment() {
         callback?.onReceiveValue(uri?.let { arrayOf(it) })
         callback = null
     }
+    private val pickPhotos = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        callback?.onReceiveValue(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
+        callback = null
+    }
     private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         writeDocument(uri)
     }
@@ -105,7 +109,13 @@ class SpatialSceneDialog : DialogFragment() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 callback?.onReceiveValue(null)
                 callback = cb
-                pick.launch(arrayOf("video/*"))
+                if (corner && params.mode == FileChooserParams.MODE_OPEN_MULTIPLE &&
+                    params.acceptTypes.any { it.startsWith("image/") }
+                ) {
+                    pickPhotos.launch(arrayOf("image/*"))
+                } else {
+                    pick.launch(arrayOf("video/*"))
+                }
                 return true
             }
         }

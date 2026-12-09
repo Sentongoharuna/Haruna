@@ -261,8 +261,12 @@
 </nav>
 
 <div class="tool-layout"><section class="tool-inputs" aria-label="Source and capture">
-<p>Film a still room. Keep the phone level, face straight ahead and slide slowly sideways. Include textured surfaces. Choose two nearby frames with the same objects in view.</p>
-<input id="file" type="file" accept="video/*">
+<p>Capture or choose two views of a still scene. Keep the phone level and slide sideways so both views show the same textured surfaces.</p>
+<input id="file" type="file" accept="video/*" aria-label="Choose a video clip">
+<div id="photoControls" class="corner-only">
+<label>Choose two photos <input id="photoFiles" type="file" accept="image/*" multiple></label>
+<p id="photoStatus" role="status">Use two views of the same still scene. Slide sideways, keep the phone level, and use the same lens and orientation.</p>
+</div>
 <div id="liveControls" class="corner-only"><button id="live">Start live capture guide</button>
 <p id="guide" role="status">Open a video or use the camera to select two views.</p>
 <div id="liveTelemetry" class="studio-telemetry" hidden aria-label="Live guide readings">
@@ -281,7 +285,7 @@
 <label>Measured sideways travel in cm (optional) <input id="baseline" type="number" min=".1" max="1000" step="any"></label>
 <label>Horizontal lens field of view in degrees <input id="fov" type="number" min="20" max="150" value="61" step="any"></label>
 <p>Measure travel between the two camera positions for approximate metric depth. Enter the field of view of the recorded frame. Leave travel empty for relative units.</p></details>
-<output id="timing"></output><br><button id="left" disabled>Set first view</button><button id="right" disabled>Build from second view</button>
+<output id="timing"></output><div id="sourceActions"><button id="left" disabled>Set first view</button> <button id="captureB" class="corner-only" type="button" hidden disabled>Capture photo B</button> <button id="right" disabled>Build from second view</button></div>
 <section id="filmstrip" class="corner-only" aria-label="Automatic video frame selection" hidden>
 <button id="findPair" type="button">Find frame pairs</button>
 <button id="cancelPair" type="button" hidden>Cancel scan</button>
@@ -494,7 +498,82 @@ let previewRequest, previewExpiry, guideTask, liveTime = 0, second = null, upper
 let firstDetail = null, latestPreview = null, splitDrag = null;
 let compareWidth = 0, compareHeight = 0;
 let firstSize = null, bookmarkKey = null, sourceKey = null, saveInProgress = false, exportingView = false;
+let photoPair=false,importedPhotos=false,capturedB=null,photoLoad=0;
 const currentTime = () => cameraPair ? liveTime : v.currentTime;
+
+function clearPhotos(){
+ photoLoad++;
+ photoPair=importedPhotos=false;capturedB=null;
+ el('captureB').hidden=true;el('captureB').disabled=true;
+ left.textContent='Set first view';
+ right.textContent='Build from second view';
+ el('photoStatus').textContent='Use two views of the same still scene. Slide sideways, keep the phone level, and use the same lens and orientation.';
+}
+
+async function loadPhotoPair(files){
+ if(saveInProgress||exportingView||building||registering)return;
+ if(files.length!==2){el('photoStatus').textContent='Select exactly two photos in capture order.';return;}
+ const request=++photoLoad;
+ el('photoStatus').textContent='Reading the two photos…';
+ const images=[];
+ try{
+  for(const file of files){
+   const url=URL.createObjectURL(file);
+   try{
+    const image=new Image();
+    image.src=url;
+    await image.decode();
+    if(request!==photoLoad)return;
+    const canvas=detailFrame(image);
+    if(!canvas)throw new Error('Empty photo');
+    images.push(canvas);
+   }finally{URL.revokeObjectURL(url);}
+  }
+  const [a,b]=images;
+  const ratio=a.width/a.height;
+  if(Math.abs((b.width/b.height)/ratio-1)>.025){
+   el('photoStatus').textContent='The photos have different shapes. Use the same orientation and aspect ratio.';return;
+  }
+  cancelPairScan();stopLive();clearPhotos();reset();generation++;
+  cameraPair=photoPair=importedPhotos=true;
+  sourceKey=null;
+  v.pause();v.hidden=true;seek.disabled=true;el('filmstrip').hidden=true;el('emptySource').hidden=true;
+  const scale=240/Math.max(a.width,a.height);
+  frame.width=Math.max(1,Math.round(a.width*scale));frame.height=Math.max(1,Math.round(a.height*scale));
+  liveImage.width=frame.width;liveImage.height=frame.height;liveImage.hidden=false;
+  ctx.drawImage(a,0,0,frame.width,frame.height);
+  first=ctx.getImageData(0,0,frame.width,frame.height).data;
+  ctx.drawImage(b,0,0,frame.width,frame.height);
+  presented=ctx.getImageData(0,0,frame.width,frame.height).data;
+  liveInk.drawImage(frame,0,0);
+  firstTime=0;liveTime=1;firstSize=[frame.width,frame.height];
+  firstDetail=a;capturedB=b;
+  sourceViews(a,b,frame.width,frame.height,'Photo A and photo B selected');
+  left.disabled=true;
+  right.disabled=!differentFrames(first,presented);
+  right.textContent='Build 3D from photos';
+  el('timing').textContent='Two still photos';
+  el('photoStatus').textContent=right.disabled?'Both photos appear identical. Pick a second photo taken after moving sideways.':
+   'Photo A and photo B loaded. Check camera travel direction, then build 3D.';
+  msg.textContent=el('photoStatus').textContent;
+ }catch(_){
+  if(request===photoLoad)el('photoStatus').textContent='A photo could not be read. Try two JPEG, PNG, or WebP photos.';
+ }
+}
+
+function captureLiveB(){
+ if(!live||!first||!presented||currentTime()<=firstTime||
+  firstSize[0]!==frame.width||firstSize[1]!==frame.height||!differentFrames(first,presented))return;
+ capturedB=detailFrame(latestPreview)||sceneBitmap(presented);
+ photoPair=true;
+ stopLive(true);
+ sourceViews(firstDetail||sceneBitmap(first),capturedB,frame.width,frame.height,'Photo A and photo B captured');
+ el('captureB').hidden=true;
+ left.disabled=true;right.disabled=false;
+ right.textContent='Build 3D from photos';
+ el('photoStatus').textContent='Photo B captured. Both views are frozen. Tap Build 3D from photos.';
+ el('guide').textContent='Two camera photos captured.';
+}
 let report=null,near=0,far=1;
 let src,first,firstTime,points=[],yaw=0,pitch=0,center=[0,0,0],scale=1,drag;
 const frame=document.createElement('canvas'),ctx=frame.getContext('2d',{willReadFrequently:true});
@@ -510,7 +589,7 @@ function reset(){
 el('file').onchange=e=>{if(!e.target.files.length||saveInProgress||exportingView)return;
  cancelPairScan();el('candidateList').replaceChildren();el('candidateList').hidden=el('filmstrip').hidden=true;
  el('filmStatus').textContent='';
- stopLive();cameraPair=false;presented=null;liveImage.hidden=true;v.hidden=true;el('emptySource').hidden=true;reset();first=null;firstSize=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);const file=e.target.files[0];sourceKey=JSON.stringify([file.name,file.size,file.lastModified]);src=URL.createObjectURL(file);v.src=src;msg.textContent='Loading video…'};
+ stopLive();clearPhotos();cameraPair=false;presented=null;liveImage.hidden=true;v.hidden=true;el('emptySource').hidden=true;reset();first=null;firstSize=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);const file=e.target.files[0];sourceKey=JSON.stringify([file.name,file.size,file.lastModified]);src=URL.createObjectURL(file);v.src=src;msg.textContent='Loading video…'};
 let presented=null, generation=0;
 function acceptFrame(attempt=0){
  const id=++generation;
@@ -545,6 +624,11 @@ left.onclick=()=>{
  first=presented;firstTime=currentTime();firstSize=[frame.width,frame.height];
  firstDetail=studio ? detailFrame(live ? latestPreview : v) : null;
  reset();right.disabled=true;
+ if(live){
+  el('captureB').hidden=false;
+  el('captureB').disabled=true;
+  el('photoStatus').textContent='Photo A captured. Slide sideways, keep the subject in view, then capture photo B.';
+ }
  if(studio)sourceViews(firstDetail||sceneBitmap(first),null,frame.width,frame.height,'Source A selected');
  msg.textContent=live?'First view held. Move the camera sideways.':'Move the slider forward to a nearby view taken farther along the selected direction.';
  queueGuide();
@@ -558,7 +642,7 @@ function settings(){
 
 right.onclick=buildScene;
 async function buildScene(){
- if(saveInProgress||exportingView||building||registering)return;
+ if(saveInProgress||exportingView||building||registering||live)return;
  cancelPairScan();
  reset();
  const opt = settings();
@@ -569,7 +653,7 @@ async function buildScene(){
  const {degrees,raw,step,travel,threshold}=opt;
  const w=frame.width,h=frame.height,firstFrame=first,secondFrame=presented;
  const secondTime=currentTime(),livePair=cameraPair;
- const detail=studio ? detailFrame(livePair ? latestPreview : v) : null;
+ const detail=studio ? capturedB || detailFrame(livePair ? latestPreview : v) : null;
  second=secondFrame;
  let summary;
  let result;
@@ -580,6 +664,7 @@ async function buildScene(){
   if(live)stopLive(true);
   process.geometry={focal:opt.focal,baseline:opt.unitScale};
   sourceViews(firstDetail||sceneBitmap(firstFrame),detail||sceneBitmap(secondFrame),w,h,
+   photoPair?'Photo A and photo B':
    'Source A '+(livePair?'held':firstTime.toFixed(2)+' s')+' · Source B '+(livePair?'held':secondTime.toFixed(2)+' s'));
   el('buildMeter').hidden=el('processProgress').hidden=el('processCancel').hidden=false;
   el('processProgress').value=0;
@@ -613,7 +698,7 @@ async function buildScene(){
  near=depths[Math.floor(depths.length*.1)];far=depths[Math.floor(depths.length*.9)];
  const tested=summary?.checked??Math.ceil((w-12)/step)*Math.ceil((h-12)/step);
  const units=raw===''?'relative units':'m';
- report={first_s:firstTime,second_s:secondTime,live:livePair,units:raw===''?'relative':'meters',travel_cm:raw||'unspecified',horizontal_fov_deg:degrees,sample_step:step,match_threshold:threshold,direction:travel>0?'right':'left'};
+ report={first_s:firstTime,second_s:secondTime,live:livePair&&!importedPhotos,source:photoPair?'still photos':livePair?'live preview':'video',units:raw===''?'relative':'meters',travel_cm:raw||'unspecified',horizontal_fov_deg:degrees,sample_step:step,match_threshold:threshold,direction:travel>0?'right':'left'};
  el('stats').textContent=result.length+' / '+tested+' samples matched · Middle 80% depth: '+near.toFixed(2)+'–'+far.toFixed(2)+' '+units;
  el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=firstDetail||sceneBitmap(first);lowerImage=detail||sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');
  process.points=result;
@@ -1011,7 +1096,7 @@ function switchPair(index,redraw=true){
 }
 
 async function addThirdView(){
- if(!report||report.live||building||registering||cameraPair||!presented||v.seeking||saveInProgress||exportingView)return;
+ if(!report||report.live||report.source==='still photos'||building||registering||cameraPair||!presented||v.seeking||saveInProgress||exportingView)return;
  if(currentTime()<=report.first_s||Math.abs(currentTime()-report.second_s)<.04){
   el('fusionStatus').textContent='Move the frame slider to a different position after Source A.';return;
  }
@@ -1312,7 +1397,7 @@ function paintStage() {
  syncWideSources();
  updateOrbitTools();
  const third=el('thirdView');
- third.hidden=!report||report.live||building;
+ third.hidden=!report||report.live||report.source==='still photos'||building;
  el('mergeThird').disabled=Boolean(registering)||!presented||v.seeking;
  el('fusionPairs').hidden=process.pairData.length<2;
  el('fusionAB').setAttribute('aria-pressed',String(process.pair===0));
@@ -1792,6 +1877,7 @@ function stopLive(keepPair = false) {
  el('liveTelemetry').hidden=el('captureAdvice').hidden=true;
  el('live').textContent = 'Start live capture guide';
  if (keepPair) return;
+ clearPhotos();
  cameraPair=false;
  presented = first = null;
  left.disabled = right.disabled = true;
@@ -1842,7 +1928,9 @@ function receivePreview(uri, at) {
   trackLivePreview(at,presented);
   updateStageMonitor();
   left.disabled = false;
-  right.disabled = !first || at <= firstTime;
+  right.disabled = true;
+  el('captureB').disabled = !first || at <= firstTime || firstSize[0]!==frame.width ||
+   firstSize[1]!==frame.height || !differentFrames(first,presented);
   el('timing').textContent = first ? (at - firstTime).toFixed(1)+' s since first view' : 'Live camera';
   queueGuide();
   previewRequest = setTimeout(requestPreview, 550);
@@ -2024,7 +2112,7 @@ function clearBookmarks() {
 }
 
 function loadBookmarks() {
- if (report.live || !sourceKey) return;
+ if (report.live || report.source==='still photos' || !sourceKey) return;
  bookmarkKey='around-corners:'+sourceKey+':'+JSON.stringify(report);
  try {
   const saved=JSON.parse(localStorage.getItem(bookmarkKey)||'[]');
@@ -2119,6 +2207,12 @@ async function saveOrbit() {
 
 if (studio) {
  el('closeStudio').onclick = () => { cancelPairScan();resetProcess();stopLive();Output.close(); };
+ el('photoFiles').onchange=event=>{
+  const files=Array.from(event.target.files);
+  event.target.value='';
+  if(files.length)loadPhotoPair(files);
+ };
+ el('captureB').onclick=captureLiveB;
  el('findPair').onclick=findVideoPairs;
  el('cancelPair').onclick=()=>{cancelPairScan();el('filmStatus').textContent='Frame scan cancelled.'};
  el('mergeThird').onclick=addThirdView;
@@ -2145,8 +2239,8 @@ if (studio) {
  };
  el('live').onclick = () => {
   if (live) { stopLive(); return; }
-  if (saveInProgress || exportingView) return;
-  cancelPairScan();el('filmstrip').hidden=true;
+  if (saveInProgress || exportingView || building || registering) return;
+  cancelPairScan();clearPhotos();el('filmstrip').hidden=true;
   reset();
   generation++;
   first=presented=null;firstSize=null;latestPreview=null;updateStageMonitor();
@@ -2154,6 +2248,7 @@ if (studio) {
   left.disabled=right.disabled=true;
   el('guide').textContent='Opening live guide…';el('live').textContent='Stop live guide';
   previewReadings={count:0,last:null};
+  left.textContent='Capture photo A';
   cameraPair=live=true;requestPreview();
  };
  for (const tab of ['comparison','coverage','orbit']) el(tab).onclick = () => { if (!exportingView) setMode(tab); };

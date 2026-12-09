@@ -1,5 +1,5 @@
-name: 00 - DU 291.69 LIGHT SCOPE APK
-# Builds V291.69 from the committed Android project.
+name: 00 - DU 291.70 PHOTO CAPTURE AND LIVE SCOPE APK
+# Builds V291.70 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29169-light-scope'
+      - 'codex/du29170-photo-capture-live-scope'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29169' app/build.gradle.kts
-          grep -F 'versionName = "291.69-light-scope"' app/build.gradle.kts
+          grep -F 'versionCode = 29170' app/build.gradle.kts
+          grep -F 'versionName = "291.70-photo-capture-live-scope"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29169-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29170-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29169-LIGHT-SCOPE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29170-PHOTO-CAPTURE-LIVE-SCOPE-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -136,7 +136,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29169-LIGHT-SCOPE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29170-PHOTO-CAPTURE-LIVE-SCOPE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
@@ -161,7 +161,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29169-LIGHT-SCOPE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29170-PHOTO-CAPTURE-LIVE-SCOPE-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

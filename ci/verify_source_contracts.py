@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29169' in gradle and 'versionName = "291.69-light-scope"' in gradle,
+need('versionCode = 29170' in gradle and 'versionName = "291.70-photo-capture-live-scope"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -817,12 +817,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29169',
-    'versionName = "291.69-light-scope"',
+    'versionCode = 29170',
+    'versionName = "291.70-photo-capture-live-scope"',
     "Run all 82 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29169-LIGHT-SCOPE-APK-",
+    "00-DOWNLOAD-DU29170-PHOTO-CAPTURE-LIVE-SCOPE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1189,7 +1189,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "291.69-light-scope",
+    "release": "291.70-photo-capture-live-scope",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

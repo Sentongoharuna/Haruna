@@ -51,11 +51,20 @@ internal class LightScopeDeck(
     private val status = label(13f, cyan, "tool03_scope_status")
     private val live = label(13f, Color.WHITE, "tool03_scope_live")
     private val delta = label(13f, amber, "tool03_scope_delta")
+    private val phases = label(12f, Color.WHITE, "tool03_scope_phases").apply {
+        background = plate(panel)
+        setPadding(dp(8), dp(5), dp(8), dp(5))
+        typeface = Typeface.MONOSPACE
+    }
+    private var sampleLens: String? = null
+    private var sampleAt: Long? = null
+    private var intervalMs: Long? = null
+    private var measured = 0
     private val graph = LightScopeChart(context, cyan, amber).apply { tag = "tool03_scope_histogram" }
     private var reference: LightScopeState? = null
     private val hold = button("Hold as reference A", "tool03_scope_hold") {
         val reading = camera.lightScopeState()
-        if (reading.sample != null) reference = reading
+        if (reading.sample != null && reading.lens == sampleLens && measured >= 3) reference = reading
         bind(reading)
     }
     private val clear = button("Clear A", "tool03_scope_clear") {
@@ -90,6 +99,7 @@ internal class LightScopeDeck(
         }
         addView(header)
         addRow(this, status)
+        addRow(this, phases)
         addRow(graphColumn, label(13f, Color.WHITE).apply { text = "Preview brightness histogram" })
         graphColumn.addView(graph, LayoutParams(-1, dp(100)))
         addRow(graphColumn, label(11f, muted).apply { text = "Dark 0   →   255 Bright" })
@@ -132,9 +142,36 @@ internal class LightScopeDeck(
 
     private fun bind(reading: LightScopeState) {
         val sample = reading.sample
+        if (reading.lens != sampleLens || sample == null) {
+            sampleLens = reading.lens
+            measured = 0
+            sampleAt = null
+            intervalMs = null
+        }
+        val previousAt = sampleAt
+        if (sample != null && sample.timestampMs != previousAt) {
+            intervalMs = previousAt?.let { (sample.timestampMs - it).takeIf { gap -> gap > 0 } }
+            sampleAt = sample.timestampMs
+            measured++
+        }
         val held = reference
         val baseline = held?.sample
         status.show(reading.status)
+        val phase = when {
+            sample == null -> "Awaiting frame"
+            measured == 1 -> "Reading luminance"
+            measured == 2 -> "Checking the live signal"
+            baseline != null && reading.lens == held?.lens -> "Comparing A with live B"
+            else -> "Measuring live B"
+        }
+        phases.show(buildString {
+            append(phase)
+            append("\nPreview  ${if (reading.lens != null) "lens linked" else "waiting"}")
+            append("\nLuma     ${if (sample == null) "waiting" else "${sample.histogram.sum()} samples · 16 bins"}")
+            append("\nFrames   $measured")
+            intervalMs?.let { append("  ·  ${it} ms interval") }
+            append("\nCompare  ${if (baseline == null) "waiting for A" else "A held"}")
+        })
         live.show(sample?.let {
             "B  Mean ${it.meanLuma} / 255  ·  Centre ${it.centerLuma} / 255\n" +
                 "Near black ${it.shadowPct}%  ·  Near white ${it.highlightPct}%"
@@ -150,7 +187,7 @@ internal class LightScopeDeck(
             )
         })
         graph.bind(sample?.histogram.orEmpty(), baseline?.histogram.orEmpty())
-        hold.isEnabled = sample != null
+        hold.isEnabled = sample != null && measured >= 3
         hold.show(if (held == null) "Hold as reference A" else "Replace reference A")
         clear.isEnabled = held != null
         copy.isEnabled = sample != null || baseline != null
