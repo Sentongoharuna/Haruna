@@ -46,6 +46,7 @@ object DevelopUgandaBroadcastPresentation {
         root.setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
         val clickables = mutableListOf<TextView>()
         walk(root) { view ->
+            if (view.tag == LiveCoach.badgeTag) return@walk
             view.elevation = 0f
             view.stateListAnimator = null
             if (view is TextView) {

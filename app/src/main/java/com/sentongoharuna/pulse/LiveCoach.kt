@@ -19,7 +19,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal object LiveCoach {
-    private const val badgeTag="du.live.coach"
+    internal const val badgeTag="du.live.coach"
     private const val guideTag="du.coach.guide"
     private val theme get() = DevelopUgandaFivemods8Theme
     internal data class Item(val title:String,val detail:String,val bounds:Rect,val action:Boolean,val target:View?=null)
