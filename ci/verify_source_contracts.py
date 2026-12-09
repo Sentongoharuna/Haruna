@@ -261,7 +261,8 @@ need("PHONE / FOLD / WIDE WORKSPACE" in read("DevelopUgandaV275ControlSurface.kt
      "shared display selector missing from settings")
 need(read("DevelopUgandaV275ControlSurface.kt").count("FOLD HUD PANE") >= 2,
      "shared Fold HUD pane selector missing from settings")
-need("DISPLAY • ${DevelopUgandaResponsiveDeviceLayout.summary" in read("DevelopUgandaGeneralHubActivity.kt"),
+need("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}" in read("DevelopUgandaGeneralHubActivity.kt") and
+     "DevelopUgandaResponsiveDeviceLayout.showChooser(home" in read("DevelopUgandaGeneralHubActivity.kt"),
      "shared display selector missing from hub")
 need("DevelopUgandaResponsiveDeviceLayout.showChooser(" in camera,
      "REPORT/INTERVIEW display-layout choice missing")

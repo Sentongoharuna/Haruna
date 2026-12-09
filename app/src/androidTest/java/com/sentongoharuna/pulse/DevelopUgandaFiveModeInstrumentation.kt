@@ -1583,7 +1583,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             SystemClock.sleep(250L)
             waitForIdleSync()
             val root = activity.findViewById<ViewGroup>(android.R.id.content)
-            require(findText(root) { it.contains("PHONE / FOLD / WIDE") || it.contains("DISPLAY • AUTO") }) {
+            require(findText(root) { it.contains("PHONE / FOLD / WIDE") || it.startsWith("Display · AUTO", ignoreCase = true) }) {
                 "${destination.simpleName} is missing the shared display control"
             }
             runOnMainSync { activity.finish() }
