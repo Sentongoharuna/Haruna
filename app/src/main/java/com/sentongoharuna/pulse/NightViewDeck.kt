@@ -355,7 +355,7 @@ private class NightViewTrend(context: Context, private val dark: Int, private va
         ink.color = color
         ink.strokeWidth = 2*resources.displayMetrics.density
         for (sample in samples) {
-            val x = pad + w*(1f-((latestAt-sample.at)/NightViewAssessment.WINDOW_MS).coerceIn(0f,1f))
+            val x = pad + w*(1f-((latestAt-sample.at)/NightViewAssessment.WINDOW_MS.toFloat()).coerceIn(0f,1f))
             val y = pad + h*(1f-value(sample).coerceIn(0f,100f)/100f)
             if (lastAt == Long.MIN_VALUE || sample.at-lastAt > NightViewAssessment.MAX_SAMPLE_GAP_MS) {
                 path.moveTo(x,y)
