@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
+import kotlin.math.sqrt
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -61,7 +62,9 @@ internal object LightScopeHistogram {
 }
 
 internal class LightScopeHistory {
-    data class Slice(val at: Long, val bins: List<Float>, val midtone: Int)
+    data class Slice(val at: Long, val bins: List<Float>, val levels: LightScopeHistogram.Levels) {
+        val midtone get() = levels.midtones
+    }
 
     private val slices = ArrayDeque<Slice>()
 
@@ -73,8 +76,8 @@ internal class LightScopeHistory {
         while (slices.firstOrNull()?.let { at - it.at > WINDOW_MS } == true) slices.removeFirst()
         if (slices.lastOrNull()?.let { at - it.at < MIN_INTERVAL_MS } == true) return
         val bins = LightScopeHistogram.fractions(counts)
-        val midtone = LightScopeHistogram.levels(counts)?.midtones ?: return
-        slices.addLast(Slice(at, bins, midtone))
+        val levels = LightScopeHistogram.levels(counts) ?: return
+        slices.addLast(Slice(at, bins, levels))
     }
 
     fun readings() = slices.toList()
@@ -89,10 +92,10 @@ internal class LightScopeDeck(
     private val camera: DevelopUgandaCameraActivity,
     close: () -> Unit,
 ) : LinearLayout(camera) {
-    private val ink = 0xFF0B2236.toInt()
-    private val panel = 0xFF142D46.toInt()
-    private val line = 0xFF567791.toInt()
-    private val cyan = 0xFFA3D7F5.toInt()
+    private val ink = 0xFF07121A.toInt()
+    private val panel = 0xFF0F222B.toInt()
+    private val line = 0xFF335666.toInt()
+    private val cyan = 0xFF52E8E3.toInt()
     private val amber = 0xFFFFC484.toInt()
     private val muted = 0xFFCEDCE8.toInt()
     private val columns = LinearLayout(context)
@@ -111,12 +114,13 @@ internal class LightScopeDeck(
     private var intervalMs: Long? = null
     private var measured = 0
     private val history = LightScopeHistory()
-    private var historyMode = true
+    private var scopeMode = ScopeMode.SURFACE
     private val graph = LightScopeChart(context, cyan, amber).apply { tag = "tool03_scope_histogram" }
     private var reference: LightScopeState? = null
     private val chartCaption = label(11f, muted)
-    private val historyTab = button("Live history", "tool03_scope_history") { selectScope(true) }
-    private val histogramTab = button("Luminance A/B", "tool03_scope_ab") { selectScope(false) }
+    private val historyTab = button("Surface", "tool03_scope_history") { selectScope(ScopeMode.SURFACE) }
+    private val trailsTab = button("Trails", "tool03_scope_trails") { selectScope(ScopeMode.TRAILS) }
+    private val histogramTab = button("A/B", "tool03_scope_ab") { selectScope(ScopeMode.COMPARE) }
     private val hold = button("Hold as reference A", "tool03_scope_hold") {
         val reading = camera.lightScopeState()
         if (reading.sample != null && reading.lens == sampleLens && measured >= 3) reference = reading
@@ -154,12 +158,13 @@ internal class LightScopeDeck(
         }
         addView(header)
         addRow(this, status)
-        addRow(this, phases)
+
         val modeControls = LinearLayout(context)
         modeControls.addView(historyTab, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        modeControls.addView(trailsTab, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         modeControls.addView(histogramTab, LayoutParams(0, -2, 1f))
         addRow(graphColumn, modeControls)
-        graphColumn.addView(graph, LayoutParams(-1, dp(158)))
+        graphColumn.addView(graph, LayoutParams(-1, dp(338)))
         addRow(graphColumn, chartCaption)
         addRow(readings, live)
         addRow(readings, delta)
@@ -168,17 +173,20 @@ internal class LightScopeDeck(
         actions.addView(clear, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         actions.addView(copy, LayoutParams(0, -2, 1f))
         addRow(readings, actions)
+        addRow(readings, phases)
         addView(columns)
         setWide(false)
-        selectScope(true)
+        selectScope(ScopeMode.SURFACE)
     }
 
-    private fun selectScope(showHistory: Boolean) {
-        historyMode = showHistory
-        historyTab.isSelected = showHistory
-        histogramTab.isSelected = !showHistory
-        historyTab.background = plate(if (showHistory) line else panel)
-        histogramTab.background = plate(if (showHistory) panel else line)
+    private fun selectScope(mode: ScopeMode) {
+        scopeMode = mode
+        for ((tab, choice) in listOf(historyTab to ScopeMode.SURFACE, trailsTab to ScopeMode.TRAILS,
+                histogramTab to ScopeMode.COMPARE)) {
+            tab.isSelected = choice == mode
+            tab.background = plate(if (tab.isSelected) 0xFF21434A.toInt() else ink)
+            tab.setTextColor(if (tab.isSelected) cyan else muted)
+        }
         bind(camera.lightScopeState())
     }
 
@@ -187,7 +195,7 @@ internal class LightScopeDeck(
         columns.removeAllViews()
         columns.orientation = if (wide) HORIZONTAL else VERTICAL
         if (wide) {
-            columns.addView(graphColumn, LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+            columns.addView(graphColumn, LayoutParams(0, -2, 2.2f).apply { marginEnd = dp(12) })
             columns.addView(readings, LayoutParams(0, -2, 1f))
         } else {
             addRow(columns, graphColumn)
@@ -264,10 +272,11 @@ internal class LightScopeDeck(
                     sample.shadowPct - baseline.shadowPct, sample.highlightPct - baseline.highlightPct))
             }
         })
-        if (historyMode) {
+        if (scopeMode != ScopeMode.COMPARE) {
             val slices = history.readings()
-            chartCaption.show("Cyan · newest  /  Gold · median  /  ${slices.size} frames")
-            graph.bindHistory(slices)
+            chartCaption.show(if (scopeMode == ScopeMode.TRAILS) "P10 shadows   ·   P50 midtones   ·   P90 highlights"
+                else "Brightness 0–255   ·   Depth = time   ·   Height = √ frequency")
+            graph.bindHistory(slices, scopeMode)
         } else {
             chartCaption.show("━ Live B     ┄ Reference A")
             graph.bind(sample?.histogram.orEmpty(), baseline?.histogram.orEmpty())
@@ -312,6 +321,8 @@ internal class LightScopeDeck(
     }
 }
 
+private enum class ScopeMode { SURFACE, TRAILS, COMPARE }
+
 private class LightScopeChart(
     context: Context,
     private val liveColor: Int,
@@ -333,10 +344,14 @@ private class LightScopeChart(
     private var reference = emptyList<Float>()
     private var history: List<LightScopeHistory.Slice>? = null
 
-    fun bindHistory(slices: List<LightScopeHistory.Slice>) {
-        if (history == slices) return
+    private var mode = ScopeMode.SURFACE
+
+    fun bindHistory(slices: List<LightScopeHistory.Slice>, nextMode: ScopeMode) {
+        if (history == slices && mode == nextMode) return
+        mode = nextMode
         history = slices
         contentDescription = if (slices.isEmpty()) "Waiting for luminance history"
+            else if (mode == ScopeMode.TRAILS) "Live percentile trails, ${slices.size} frame samples"
             else "Live luminance history, ${slices.size} frame samples"
         invalidate()
     }
@@ -370,11 +385,12 @@ private class LightScopeChart(
         val plotHeight = bottom - top
 
         paint.style = Paint.Style.FILL
-        paint.color = 0xFF0A121D.toInt()
+        paint.color = 0xFF07131D.toInt()
         canvas.drawRoundRect(border, border, width - border, height - border, 8 * density, 8 * density, paint)
         val slices = history
         if (slices != null) {
-            drawHistory(canvas, slices, left, top, right, bottom)
+            if (mode == ScopeMode.TRAILS) drawTrails(canvas, slices, left, top, right, bottom)
+            else drawHistory(canvas, slices, left, top, right, bottom)
             return
         }
         paint.color = 0x153FB5ED
@@ -421,59 +437,159 @@ private class LightScopeChart(
         }
     }
 
-    private fun drawHistory(
-        canvas: Canvas, slices: List<LightScopeHistory.Slice>,
-        left: Float, top: Float, right: Float, bottom: Float,
-    ) {
-        val peak = slices.maxOfOrNull { it.bins.maxOrNull() ?: 0f } ?: 0f
-        if (peak <= 0f) {
-            drawAxis(canvas, left, right, bottom)
-            return
-        }
-        val plotHeight = bottom - top
-        val depth = plotHeight * .58f
-        val height = plotHeight - depth
-        val latestAt = slices.last().at
-        val span = latestAt - slices.first().at
-        paint.color = 0x405A6D83
-        paint.strokeWidth = density * .65f
-        for (tick in 0..4) {
-            val x = left + (right - left) * tick / 4f
-            canvas.drawLine(x, top + height, x, bottom, paint)
-        }
-        for (slice in slices) {
-            val age = (latestAt - slice.at) / LightScopeHistory.WINDOW_MS.toFloat()
-            val baseline = bottom - depth * age
-            val newest = slice === slices.last()
-            line.reset()
-            slice.bins.forEachIndexed { index, value ->
-                val x = left + (right - left) * index / slice.bins.lastIndex
-                val y = baseline - height * (value / peak)
-                if (index == 0) line.moveTo(x, y) else line.lineTo(x, y)
-            }
-            fill.set(line)
-            fill.lineTo(right, baseline)
-            fill.lineTo(left, baseline)
-            fill.close()
-            paint.style = Paint.Style.FILL
-            paint.color = if (newest) 0x553BB5DC else 0xB015293C.toInt()
-            canvas.drawPath(fill, paint)
-            paint.style = Paint.Style.STROKE
-            paint.color = if (newest) liveColor else 0x9976A6C8.toInt()
-            paint.strokeWidth = density * if (newest) 1.6f else .8f
-            canvas.drawPath(line, paint)
-            val midtoneBin = LightScopeHistogram.bin(slice.midtone)
-            val x = left + (right - left) * midtoneBin / slice.bins.lastIndex
-            val y = baseline - height * slice.bins[midtoneBin] / peak
-            paint.style = Paint.Style.FILL
-            paint.color = referenceColor
-            canvas.drawCircle(x, y, density * if (newest) 2.4f else 1.4f, paint)
-        }
+    private fun caption(canvas: Canvas, text: String, x: Float, y: Float, color: Int, align: Paint.Align) {
         paint.style = Paint.Style.FILL
-        paint.textAlign = Paint.Align.RIGHT
-        paint.color = 0xFFB3C3D1.toInt()
-        canvas.drawText(String.format(Locale.US, "%.1f s captured", span / 1000.0), right, top - 4 * density, paint)
-        drawAxis(canvas, left, right, bottom)
+        paint.color = color
+        paint.textAlign = align
+        canvas.drawText(text, x, y, paint)
+    }
+
+    private val rock = intArrayOf(0xFF273B4C.toInt(), 0xFF457178.toInt(), 0xFF8DACA0.toInt(),
+        0xFFE6D6A8.toInt(), 0xFFF0BE86.toInt(), 0xFFCA7255.toInt(), 0xFF964442.toInt())
+
+    private fun mineral(height: Float, light: Float): Int {
+        val position = height.coerceIn(0f, 1f) * (rock.size - 1)
+        val i = position.toInt()
+        val a = rock[i]
+        val b = rock[minOf(i + 1, rock.lastIndex)]
+        fun channel(a: Int, b: Int) = ((a + (b - a) * (position - i)) * light).roundToInt().coerceIn(0, 255)
+        return Color.rgb(channel(Color.red(a), Color.red(b)), channel(Color.green(a), Color.green(b)),
+            channel(Color.blue(a), Color.blue(b)))
+    }
+
+    private fun face(canvas: Canvas, x0: Float, y0: Float, x1: Float, y1: Float,
+                     x2: Float, y2: Float, x3: Float, y3: Float, color: Int) {
+        fill.reset()
+        fill.moveTo(x0, y0); fill.lineTo(x1, y1); fill.lineTo(x2, y2); fill.lineTo(x3, y3); fill.close()
+        paint.color = color
+        paint.style = Paint.Style.FILL_AND_STROKE
+        paint.strokeWidth = .45f * density
+        canvas.drawPath(fill, paint)
+        paint.style = Paint.Style.FILL
+    }
+
+    private fun drawHistory(canvas: Canvas, slices: List<LightScopeHistory.Slice>,
+                            left: Float, top: Float, right: Float, bottom: Float) {
+        val latest = slices.lastOrNull() ?: return
+        val peak = slices.maxOf { it.bins.maxOrNull() ?: 0f }
+        if (peak <= 0f) return
+        val w = right - left
+        val h = bottom - top
+        val lift = h * .52f
+        val span = (latest.at - slices.first().at).coerceAtLeast(1L)
+        fun age(s: LightScopeHistory.Slice) = (latest.at - s.at).toFloat() / span
+        fun x(bin: Int, a: Float) = left + w * (.025f + .77f * bin / (LightScopeHistogram.BIN_COUNT - 1) + .18f * a)
+        fun base(bin: Int, a: Float) = bottom - h * (.045f + .12f * bin / (LightScopeHistogram.BIN_COUNT - 1) + .26f * a)
+        fun level(s: LightScopeHistory.Slice, b: Int) = sqrt(s.bins[b] / peak)
+        fun y(s: LightScopeHistory.Slice, b: Int, a: Float) = base(b, a) - lift * level(s, b)
+        val lastBin = latest.bins.lastIndex
+        paint.color = 0x334D7481
+        paint.strokeWidth = density * .55f
+        for (bin in 0..lastBin step 8) canvas.drawLine(x(bin, 0f), base(bin, 0f), x(bin, 1f), base(bin, 1f), paint)
+        for (i in 1 until slices.size) {
+            val back = slices[i - 1]
+            val front = slices[i]
+            val a = age(back)
+            val b = age(front)
+            for (j in 0 until lastBin) {
+                val l = level(front, j)
+                val r = level(front, j + 1)
+                val elevation = (l + r + level(back, j) + level(back, j + 1)) / 4f
+                val illumination = (.91f + (r - l) * .48f + a * .09f).coerceIn(.56f, 1.17f)
+                face(canvas, x(j, a), y(back,j,a), x(j+1,a), y(back,j+1,a),
+                    x(j+1,b), y(front,j+1,b), x(j,b), y(front,j,b), mineral(elevation, illumination))
+            }
+        }
+        // The cut face shows equal frequency-height intervals under the latest measured ridge.
+        for (j in 0 until lastBin) {
+            val l = level(latest,j)
+            val r = level(latest,j+1)
+            for (band in 0 until 7) {
+                val low = band / 7f
+                val high = (band + 1) / 7f
+                if (l <= low && r <= low) continue
+                face(canvas, x(j,0f), base(j,0f)-lift*minOf(low,l),
+                    x(j+1,0f), base(j+1,0f)-lift*minOf(low,r),
+                    x(j+1,0f), base(j+1,0f)-lift*minOf(high,r),
+                    x(j,0f), base(j,0f)-lift*minOf(high,l), mineral((low+high)*.5f, .91f))
+            }
+        }
+        line.reset()
+        for (j in 0..lastBin) {
+            if (j == 0) line.moveTo(x(j,0f),y(latest,j,0f)) else line.lineTo(x(j,0f),y(latest,j,0f))
+        }
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = density * 1.3f
+        paint.color = 0xFFFFE5B3.toInt()
+        canvas.drawPath(line, paint)
+        val peakBin = latest.bins.indices.maxByOrNull { latest.bins[it] } ?: 0
+        val px = x(peakBin,0f)
+        val py = y(latest,peakBin,0f)
+        val pin = maxOf(top + 15*density, py - h * .19f)
+        paint.color = referenceColor
+        canvas.drawLine(px,py,px,pin,paint)
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(px,pin,2.6f*density,paint)
+        caption(canvas, "Peak Y " + (peakBin * 4 + 1), px, pin-6*density, referenceColor,
+            if (peakBin > 32) Paint.Align.RIGHT else Paint.Align.LEFT)
+        caption(canvas, String.format(Locale.US, "%.1f s  /  %d frames", (latest.at-slices.first().at)/1000.0, slices.size),
+            left, top, 0xFFB9D4D8.toInt(), Paint.Align.LEFT)
+        for (bin in listOf(0, 16, 32, 48, 63)) {
+            caption(canvas, (if (bin == 63) 255 else bin * 4).toString(), x(bin,0f), base(bin,0f)+12*density,
+                0xFFB9D4D8.toInt(), Paint.Align.CENTER)
+        }
+    }
+
+    private fun drawTrails(canvas: Canvas, slices: List<LightScopeHistory.Slice>,
+                           left: Float, top: Float, right: Float, bottom: Float) {
+        val latest = slices.lastOrNull() ?: return
+        val span = (latest.at - slices.first().at).coerceAtLeast(1L)
+        val start = left + 20*density
+        val end = right - 8*density
+        fun x(s: LightScopeHistory.Slice) = end - (end-start) * (latest.at - s.at).toFloat()/span
+        val low = ((slices.minOf { it.levels.shadows } - 12).coerceAtLeast(0) / 16) * 16
+        val high = (((slices.maxOf { it.levels.highlights } + 27) / 16) * 16).coerceAtMost(255)
+        fun y(v: Int) = bottom - (bottom-top) * (v - low) / (high - low)
+        for (tick in 0..4) {
+            val level = low + (high - low) * tick / 4
+            caption(canvas, level.toString(), start-4*density,y(level),0xFF879EA6.toInt(),Paint.Align.RIGHT)
+            paint.color = 0x333B5D67
+            paint.strokeWidth = .6f*density
+            canvas.drawLine(start,y(level),end,y(level),paint)
+        }
+        // Each vertical strand is the P10–P90 interval of one measured camera frame.
+        for (s in slices) {
+            val px = x(s)
+            paint.color = 0x5559B9BF
+            paint.strokeWidth = .7f * density
+            canvas.drawLine(px, y(s.levels.shadows), px, y(s.levels.highlights), paint)
+            for (part in 1..6) {
+                val level = s.levels.shadows + (s.levels.highlights - s.levels.shadows) * part / 7
+                canvas.drawCircle(px, y(level), density * .9f, paint)
+            }
+        }
+        fun trail(color: Int, read: (LightScopeHistogram.Levels) -> Int) {
+            line.reset()
+            slices.forEachIndexed { i, s ->
+                if (i == 0) line.moveTo(x(s),y(read(s.levels))) else line.lineTo(x(s),y(read(s.levels)))
+            }
+            paint.style = Paint.Style.STROKE
+            for ((alpha, weight) in listOf(28 to 7f, 75 to 3.3f, 255 to 1.4f)) {
+                paint.color = color
+                paint.alpha = alpha
+                paint.strokeWidth = density * weight
+                canvas.drawPath(line, paint)
+            }
+            paint.style = Paint.Style.FILL
+            for (s in slices) canvas.drawCircle(x(s), y(read(s.levels)), 1.5f*density, paint)
+            canvas.drawCircle(x(latest), y(read(latest.levels)), 3*density, paint)
+        }
+        trail(0xFF5EADD8.toInt()) { it.shadows }
+        trail(liveColor) { it.midtones }
+        trail(referenceColor) { it.highlights }
+        caption(canvas,"P50  ${latest.midtone}",start, top-3*density,liveColor,Paint.Align.LEFT)
+        caption(canvas,String.format(Locale.US,"%.1f s ago",span/1000.0),start,bottom+13*density,0xFF9EBAC2.toInt(),Paint.Align.LEFT)
+        caption(canvas,"Now",end,bottom+13*density,0xFF9EBAC2.toInt(),Paint.Align.RIGHT)
     }
 
     private fun drawTrace(

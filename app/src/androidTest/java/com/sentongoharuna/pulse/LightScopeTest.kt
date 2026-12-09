@@ -93,7 +93,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         val marker = view("tool03_scope_histogram")?.contentDescription?.toString().orEmpty()
                         val frames = marker.substringAfter("history, ", "").substringBefore(' ').toIntOrNull() ?: 0
                         view("tool03_layout_" + layout.lowercase(java.util.Locale.US))?.isShown == true &&
-                            view("tool03_scope_hold")?.isEnabled == true && frames >= 4
+                            view("tool03_scope_hold")?.isEnabled == true && frames >= 8
                     }
                     if (layout == "Compact") {
                         ui {
@@ -101,6 +101,11 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                             chart.requestRectangleOnScreen(Rect(0, 0, chart.width, chart.height), true)
                         }
                         saveWorkflowScreenshot(runner, app, "LightScopeHistory")
+                        ui { check(view("tool03_scope_trails")!!.performClick()) }
+                        await("live percentile trails") {
+                            view("tool03_scope_histogram")?.contentDescription?.startsWith("Live percentile trails") == true
+                        }
+                        saveWorkflowScreenshot(runner, app, "LightScopeTrails")
                     }
                     ui { check(view("tool03_scope_ab")!!.performClick()) }
                     await("$layout live histogram") {

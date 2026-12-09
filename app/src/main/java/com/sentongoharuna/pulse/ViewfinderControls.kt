@@ -296,10 +296,10 @@ internal class ViewfinderControls(
             if(area.width()<dp(180)||area.height()<dp(140)){panel.visibility=INVISIBLE;return}
             panel.visibility=VISIBLE
             val wide=area.width()>=dp(590)&&area.height()>=dp(360)
-            val width=minOf(dp(if(wide) 592 else 350),area.width())
+            val width = if (content is LightScopeDeck) area.width() else minOf(dp(if(wide) 592 else 350),area.width())
             setWide(content, wide)
             content.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.UNSPECIFIED)
-            val cap=(area.height()*.75f).roundToInt().coerceAtLeast(dp(140))
+            val cap = if (content is LightScopeDeck) area.height() else (area.height()*.75f).roundToInt().coerceAtLeast(dp(140))
             val height=minOf(area.height(),cap,content.measuredHeight)
             val x=if(preferredLeft) area.left else area.right-width
             val y=area.bottom-height
