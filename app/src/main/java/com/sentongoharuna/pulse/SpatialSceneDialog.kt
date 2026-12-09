@@ -46,7 +46,7 @@ class SpatialSceneDialog : DialogFragment() {
             }.isSuccess
             source.delete()
             val message = if (uri == null) "Save cancelled" else if (!ok) "Save failed"
-                else if (kind == "ply") "3D scene saved" else "View saved"
+                else if (kind == "ply") "3D scene saved" else if (kind == "json") "Analysis report saved" else "View saved"
             activity?.runOnUiThread { browser?.evaluateJavascript("done('$message')", null) }
         }, "save-spatial-output").start()
     }
@@ -105,7 +105,7 @@ class SpatialSceneDialog : DialogFragment() {
         view.addJavascriptInterface(object {
             @JavascriptInterface fun begin(): Boolean = openOutput("ply")
             @JavascriptInterface fun beginView(kind: String): Boolean =
-                corner && kind in setOf("png", "webm") && openOutput(kind)
+                corner && kind in setOf("png", "webm", "json") && openOutput(kind)
             @JavascriptInterface fun close() {
                 if (corner) activity?.runOnUiThread { dismiss() }
             }
@@ -121,6 +121,7 @@ class SpatialSceneDialog : DialogFragment() {
                     if (isAdded && browser != null) {
                         when (outputKind) {
                             "ply" -> save.launch("Filmed-location.ply")
+                            "json" -> document.launch(viewDocument("application/json", "Around-corners-analysis.json"))
                             "png" -> document.launch(viewDocument("image/png", "Around-corners-view.png"))
                             "webm" -> document.launch(viewDocument("video/webm", "Around-corners-orbit.webm"))
                         }

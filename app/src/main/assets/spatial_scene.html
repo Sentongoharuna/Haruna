@@ -69,6 +69,16 @@
 @media(max-width:320px) {
  [data-corner] #processSteps {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+[data-corner] #sceneAnalysis {margin:8px 0 3px;background:#101a30;border-color:#46618b}
+[data-corner] #sceneAnalysis summary {font-weight:600}
+[data-corner] #analysisMetrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:6px;margin:6px 0}
+[data-corner] #analysisMetrics div {border:1px solid #3d597d;border-radius:7px;padding:6px 8px;background:#0c1729}
+[data-corner] #analysisMetrics dt {color:#dce8ff;font-size:11px}
+[data-corner] #analysisMetrics dd {margin:0;color:#a3fff0;font-weight:650;font-variant-numeric:tabular-nums}
+[data-corner] #analysisDepth {display:block;max-height:none;background:#081322;border:1px solid #3d597d;border-radius:7px}
+[data-corner] #analysisNote,[data-corner] #analysisDepthCaption {margin:6px 0;font-size:12px}
+[data-corner] #sceneAnalysis h3 {font-size:13px;margin:10px 0 5px}
 </style>
 <body>
 <header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
@@ -110,6 +120,15 @@
 <div id="processPick" role="status" hidden></div>
 <p id="processDescription"></p>
 <button id="processOpenOrbit" hidden>Open 3D Orbit</button>
+<details id="sceneAnalysis" hidden>
+<summary>Analysis and report</summary>
+<dl id="analysisMetrics"></dl>
+<h3>Depth distribution</h3>
+<canvas id="analysisDepth" width="480" height="102" aria-label="Distribution of estimated depth"></canvas>
+<p id="analysisDepthCaption"></p>
+<p id="analysisNote"></p>
+<button id="saveAnalysis" type="button">Save analysis report</button>
+</details>
 </section>
 <section id="workspace" class="corner-only" hidden>
 <button id="comparison" aria-pressed="true">Compare</button>
@@ -283,6 +302,7 @@ async function buildScene(){
  el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=firstDetail||sceneBitmap(first);lowerImage=detail||sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');
  process.points=result;
  process.unit=units;
+ publishAnalysis(createAnalysis(result,summary,w,h,report));
  el('processStatus').textContent=result.length+' points reconstructed from '+tested+' samples.';
  showStage('depth');}msg.textContent=result.length+' colored 3D points. Drag to orbit. Depth and scale are approximate.'};
 function draw(){g.fillStyle='#080d18';g.fillRect(0,0,c.width,c.height);const projected=points.map(p=>{const [x,y,z]=center.map((n,k)=>p[k]-n),u=x*Math.cos(yaw)+z*Math.sin(yaw),d=z*Math.cos(yaw)-x*Math.sin(yaw);return [u,y*Math.cos(pitch)-d*Math.sin(pitch),d*Math.cos(pitch)+y*Math.sin(pitch),p]});projected.sort((a,b)=>a[2]-b[2]);for(const [x,y,z,p] of projected){g.fillStyle=el('color').value==='Depth'?'hsl('+Math.round(230*Math.max(0,Math.min(1,(-p[2]-near)/Math.max(.000001,far-near))))+' 85% 60%)':'rgb('+p.slice(3,6).join(',')+')';g.fillRect(320+x*scale*el('zoom').value,150-y*scale*el('zoom').value,3,3)}}
@@ -304,6 +324,7 @@ const process = {
  matches:[],
  points:[],
  counts:null,
+ analysis:null,
  scan:null,
  selectedMatch:null,
  unit:''
@@ -322,6 +343,9 @@ function resetProcess() {
  process.matches=[];
  process.points=[];
  process.counts=null;
+ process.analysis=null;
+ el('sceneAnalysis').hidden=true;
+ el('sceneAnalysis').open=false;
  process.scan=null;
  process.selectedMatch=null;
 }
@@ -346,6 +370,93 @@ function showStage(stage) {
   button.setAttribute('aria-pressed',String(id===stage));
  });
  paintStage();
+}
+
+function depthPercentile(sorted,fraction) {
+ const at=(sorted.length-1)*fraction, floor=Math.floor(at);
+ return sorted[floor]+(sorted[Math.ceil(at)]-sorted[floor])*(at-floor);
+}
+
+function occupiedCells(points,width,height,offset) {
+ const columns=12,rows=8;
+ return new Set(points.map(point=>{
+  const x=Math.min(columns-1,Math.floor(point[offset]/width*columns));
+  const y=Math.min(rows-1,Math.floor(point[offset+1]/height*rows));
+  return y*columns+x;
+ })).size;
+}
+
+function createAnalysis(points,counts,width,height,report) {
+ const orderedDepth=points.map(point=>-point[2]).sort((a,b)=>a-b);
+ const lateral=points.map(p=>Math.abs(p[6]-p[8])).sort((a,b)=>a-b);
+ const vertical=points.map(p=>Math.abs(p[7]-p[9])).sort((a,b)=>a-b);
+ const low=orderedDepth[0],high=orderedDepth[orderedDepth.length-1];
+ const histogram=Array(high-low<1e-8?1:10).fill(0);
+ for(const depth of orderedDepth) {
+  const index=histogram.length===1?0:Math.min(9,Math.floor((depth-low)/(high-low)*10));
+  histogram[index]++;
+ }
+ return {
+  report_type:'Tool 01 reconstruction analysis',
+  sources:{first_s:report.first_s,second_s:report.second_s,live:report.live,sampled_width:width,sampled_height:height},
+  matching:{checked:counts.checked,verified:points.length,no_clear_match:counts.unmatched,
+   failed_return_match:counts.inconsistent,match_threshold:report.match_threshold,sample_step_px:report.sample_step},
+  coverage:{grid_columns:12,grid_rows:8,source_a_cells:occupiedCells(points,width,height,6),
+   source_b_cells:occupiedCells(points,width,height,8)},
+  shifts:{median_sideways_px:depthPercentile(lateral,.5),median_vertical_px:depthPercentile(vertical,.5)},
+  scale:{units:report.units,travel_cm:report.units==='meters'?Number(report.travel_cm):null,
+   horizontal_fov_deg:report.horizontal_fov_deg},
+  depth:{minimum:low,maximum:high,median:depthPercentile(orderedDepth,.5),p10:depthPercentile(orderedDepth,.1),
+   p90:depthPercentile(orderedDepth,.9),histogram_counts:histogram}
+ };
+}
+
+function publishAnalysis(data) {
+ process.analysis=data;
+ const list=el('analysisMetrics');
+ const count=data.matching.verified, checked=data.matching.checked;
+ const scale=data.scale.units==='meters'?'m':'relative units';
+ const values=[
+  ['Verified samples',count+' / '+checked+' · '+(100*count/checked).toFixed(1)+'%'],
+  ['Source A coverage',data.coverage.source_a_cells+' / 96 cells'],
+  ['Source B coverage',data.coverage.source_b_cells+' / 96 cells'],
+  ['Median sideways shift',data.shifts.median_sideways_px.toFixed(1)+' px'],
+  ['Median vertical shift',data.shifts.median_vertical_px.toFixed(1)+' px'],
+  ['Median depth',data.depth.median.toFixed(2)+' '+scale]
+ ];
+ list.replaceChildren(...values.map(([label,value])=>{
+  const card=document.createElement('div'), term=document.createElement('dt'), detail=document.createElement('dd');
+  term.textContent=label;detail.textContent=value;card.append(term,detail);return card;
+ }));
+ const depth=el('analysisDepth'), ink=depth.getContext('2d'), bins=data.depth.histogram_counts;
+ depth.setAttribute('aria-label','Estimated depth distribution. Counts from near to far: '+bins.join(', '));
+ ink.fillStyle='#081322';ink.fillRect(0,0,480,102);
+ const barWidth=456/bins.length, peak=Math.max(...bins);
+ ink.strokeStyle='#344f74';ink.beginPath();ink.moveTo(12,87);ink.lineTo(468,87);ink.stroke();
+ bins.forEach((n,i)=>{
+  const height=n*68/peak;
+  ink.fillStyle=depthColor(bins.length===1?.5:(i+.5)/bins.length);
+  ink.fillRect(13+i*barWidth,87-height,barWidth-3,height);
+ });
+ const band=data.depth.p10.toFixed(2)+' to '+data.depth.p90.toFixed(2)+' '+scale;
+ el('analysisDepthCaption').textContent=bins.length===1?
+  'One estimated depth level · '+data.depth.median.toFixed(2)+' '+scale+'.':
+  'Middle 80% of points: '+band+'. Histogram spans the full estimated range.';
+ el('analysisNote').textContent=(data.scale.travel_cm===null?
+  'Relative scale. Enter measured camera travel to estimate depth in metres.':
+  'Approximate metric scale · '+data.scale.travel_cm+' cm measured travel · '+data.scale.horizontal_fov_deg+'° horizontal field of view.')+
+  ' Coverage counts grid cells with a verified point. Shifts are measured on the sampled frames.';
+ el('sceneAnalysis').hidden=false;
+}
+
+async function saveAnalysisReport() {
+ if(!process.analysis||saveInProgress||exportingView)return;
+ exportingView=true;
+ try {
+  const json=JSON.stringify(process.analysis,null,2)+'\n';
+  await writeView(new Blob([json],{type:'application/json'}),'json');
+ } catch (_) { done('Analysis report export failed.'); }
+ finally { exportingView=false; }
 }
 
 function instrumentGrid(ink,width,height,cellsX,cellsY) {
@@ -872,6 +983,7 @@ if (studio) {
  el('closeStudio').onclick = () => { resetProcess();stopLive();Output.close(); };
  document.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>showStage(button.dataset.stage));
  processCanvas.addEventListener('pointerup',selectProcessMatch);
+ el('saveAnalysis').onclick=saveAnalysisReport;
  el('processOpenOrbit').onclick=()=>{setMode('orbit');c.scrollIntoView({block:'center'});};
  el('processCancel').onclick=()=>{
   reset();

@@ -89,6 +89,13 @@ try {
    finish:()=>done('saved'),
    preview:()=>{const at=++count;setTimeout(()=>receivePreview(images[Math.min(1,at-1)],at),10)}
   };
+  if(el('sceneAnalysis').hidden||!process.analysis)throw Error('Completed reconstruction has no analysis');
+  await saveAnalysisReport();
+  const analysis=JSON.parse(files.json);
+  if(analysis.matching.verified!==points.length || analysis.depth.histogram_counts.reduce((a,b)=>a+b,0)!==points.length ||
+     analysis.coverage.source_a_cells<1 || analysis.coverage.source_a_cells>96 || analysis.scale.travel_cm!==null)throw Error('Analysis report disagrees with reconstructed data');
+  if(analysis.matching.checked!==analysis.matching.verified+analysis.matching.no_clear_match+analysis.matching.failed_return_match ||
+     analysis.depth.p10>analysis.depth.median || analysis.depth.p90<analysis.depth.median)throw Error('Analysis statistics do not reconcile');
   await saveStill();
   if(!files.png?.startsWith(String.fromCharCode(137)+'PNG'))throw Error('Still does not contain PNG bytes');
   await saveOrbit();

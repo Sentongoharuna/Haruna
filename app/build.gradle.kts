@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29157
-        versionName = "291.57-fold-aware-tools"
+        versionCode = 29158
+        versionName = "291.58-reconstruction-analysis"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
