@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.os.SystemClock
 import android.view.View
 import kotlin.math.ln
 
@@ -37,10 +38,11 @@ internal class DevelopUgandaContrastEvents(private val size: Int) {
 }
 
 internal class DevelopUgandaMotionEventsView(context: Context) : View(context) {
-    private val columns = 64
-    private val rows = 48
+    private val columns = MotionHistory.COLS
+    private val rows = MotionHistory.ROWS
     private val luma = IntArray(columns * rows)
     private val changes = ByteArray(luma.size)
+    val history = MotionHistory()
     private val engine = DevelopUgandaContrastEvents(luma.size)
     private val marker = Paint().apply { alpha = 190 }
     private val clearExpired = Runnable {
@@ -56,14 +58,16 @@ internal class DevelopUgandaMotionEventsView(context: Context) : View(context) {
     private var sampled = false
 
     init {
+        tag = "tool04_event_overlay"
         visibility = GONE
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     fun configure(nextSensitivity: String = sensitivity, nextPolarity: String = polarity) {
+        val changed = nextSensitivity != sensitivity
         sensitivity = nextSensitivity
         polarity = nextPolarity
-        reset()
+        if (changed) reset() else invalidate()
     }
 
     fun reset() {
@@ -74,6 +78,8 @@ internal class DevelopUgandaMotionEventsView(context: Context) : View(context) {
     }
 
     private fun clearEvents() {
+        history.clear()
+        engine.reset()
         changes.fill(0)
         up = 0
         down = 0
@@ -104,7 +110,10 @@ internal class DevelopUgandaMotionEventsView(context: Context) : View(context) {
                     (54 * Color.red(pixel) + 183 * Color.green(pixel) + 19 * Color.blue(pixel)) shr 8
             }
         }
+        val now = SystemClock.uptimeMillis()
+        if (history.latest >= 0L && now - history.latest > 1500L) engine.reset()
         engine.update(luma, threshold, changes)
+        history.add(now, changes)
         up = changes.count { it > 0 }
         down = changes.count { it < 0 }
         sampled = true

@@ -438,8 +438,15 @@ object DevelopUgandaV242QualityMatchPro {
                     "Tool 04 • Motion Events",
                     { activity.motionSensitivity() },
                     "Cyan marks brighter cells and amber marks darker cells. Changes are inferred from sampled camera frames. Camera movement and exposure shifts can also trigger markers.",
-                    "Choose Balanced to start, then close Q and watch for cyan and amber markers. Use Subtle Changes or Large Changes to adjust sensitivity. Use Polarity Display to choose which markers appear."
+                    "Open Motion History to inspect new and fading events. Choose a sensitivity and polarity to use the same settings on the camera."
                 ) { box, refresh ->
+                    if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
+                        box.addView(v253MiniAction("OPEN MOTION HISTORY") {
+                            setDrawer(false) {
+                                activity.window.decorView.findViewWithTag<ViewfinderControls>("viewfinder_controls")?.openMotionHistory()
+                            }
+                        }.apply { tag = "tool04_open_history" })
+                    }
                     v253ChoiceGrid(
                         box,
                         listOf("OFF" to "OFF", "SUBTLE CHANGES" to "SUBTLE", "BALANCED" to "BALANCED", "LARGE CHANGES" to "LARGE"),

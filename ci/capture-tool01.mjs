@@ -19,10 +19,27 @@ try {
  // Generated from the checked-in pipe-paving test photo using a horizontal crop.
  await evalJS(`(() => {
   if(stageTiles.length!==4||stageTiles.some(({button,canvas,status})=>
-    !button.getBoundingClientRect().height||!canvas.getBoundingClientRect().height||!status.textContent.includes('Waiting')))
+    !button.getBoundingClientRect().height||!canvas.getBoundingClientRect().height||!(status.textContent.includes('Waiting')||status.textContent.includes('Example'))))
    throw Error('The four waiting screens must be visible before loading a clip');
  })()`);
  await evalJS("if(getComputedStyle(el('video')).display!=='none'||el('emptySource').hidden)throw Error('Empty video drew a stretched player');if(getComputedStyle(document.querySelector('.tool-layout')).gridTemplateColumns.split(' ').length!==2)throw Error('Expanded tool did not make two columns')");
+ await evalJS(`(async()=>{for(let i=0;i<100&&!Number(el('capturePresentation').dataset.points);i++) await new Promise(r=>setTimeout(r,50));
+  if(Number(el('capturePresentation').dataset.points)<24)throw Error('Example did not reconstruct');
+  el('capturePresentation').scrollIntoView({block:'center'})})()`);
+ const panels=[];
+ for(const [index,part] of ['Photo-A','Photo-B','Feature-Matches','Point-Cloud'].entries()){
+  await evalJS("document.querySelectorAll('[data-lesson]')["+index+"].click();new Promise(r=>setTimeout(r,160))");
+  panels.push(await evalJS("el('presentationCanvas').toDataURL()"));
+  const shot=await cdp('Page.captureScreenshot',{format:'png'});
+  writeFileSync('Tool-01-Lesson-'+part+'.png',Buffer.from(shot.data,'base64'));
+ }
+ assert.equal(new Set(panels).size,4);
+ await evalJS(`(async()=>{el('usePresentation').click();for(let i=0;i<160&&!report;i++)await new Promise(r=>setTimeout(r,50));
+  if(!report||!el('save')||el('save').disabled||points.length<24)throw Error('Build example did not produce exportable points');
+  el('capturePresentation').scrollIntoView({block:'center'});await new Promise(r=>setTimeout(r,180));
+  if(el('presentationKind').textContent!=='Example reconstruction')throw Error('Panel did not follow the build');})()`);
+ const built=await cdp('Page.captureScreenshot',{format:'png'});
+ writeFileSync('Tool-01-Lesson-Built.png',Buffer.from(built.data,'base64'));
  const fixture=readFileSync('ci/tool01-paving-sample.mp4').toString('base64');
  await evalJS(`(async()=>{
   const until=async f=>{for(let i=0;i<160&&!f();i++)await new Promise(r=>setTimeout(r,40));if(!f())throw Error(msg.textContent)};

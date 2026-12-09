@@ -235,7 +235,7 @@ internal class ViewfinderControls(
     }
 
     fun onFocusTap(y: Float) {
-        if (showingLightScope) return
+        if (showingLightScope || exposureDeck?.tag == "tool04_history_viewport") return
         revealSettings()
         if (numberedTools?.expanded == true) return
         numberedTools?.reveal()
@@ -250,6 +250,10 @@ internal class ViewfinderControls(
         "tool03_scope_viewport", false, ::LightScopeDeck, LightScopeDeck::setWide,
     )
 
+    fun openMotionHistory() = openExposureDeck(
+        "tool04_history_viewport", false, ::MotionHistoryDeck, MotionHistoryDeck::setWide,
+    )
+
     private fun <T : LinearLayout> openExposureDeck(
         viewportTag: String,
         reopenNight: Boolean,
@@ -262,6 +266,7 @@ internal class ViewfinderControls(
         if (selection != null) closeEditor()
         val root = camera.studioRoot()
         val content = makeContent(camera, ::hideExposure)
+        val persistentScope = content is LightScopeDeck || content is MotionHistoryDeck
         val panel = ScrollView(camera).apply {
             tag = viewportTag
             addView(content)
@@ -296,10 +301,10 @@ internal class ViewfinderControls(
             if(area.width()<dp(180)||area.height()<dp(140)){panel.visibility=INVISIBLE;return}
             panel.visibility=VISIBLE
             val wide=area.width()>=dp(590)&&area.height()>=dp(360)
-            val width = if (content is LightScopeDeck) area.width() else minOf(dp(if(wide) 592 else 350),area.width())
+            val width = if (persistentScope) area.width() else minOf(dp(if(wide) 592 else 350),area.width())
             setWide(content, wide)
             content.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.UNSPECIFIED)
-            val cap = if (content is LightScopeDeck) area.height() else (area.height()*.75f).roundToInt().coerceAtLeast(dp(140))
+            val cap = if (persistentScope) area.height() else (area.height()*.75f).roundToInt().coerceAtLeast(dp(140))
             val height=minOf(area.height(),cap,content.measuredHeight)
             val x=if(preferredLeft) area.left else area.right-width
             val y=area.bottom-height
@@ -315,7 +320,7 @@ internal class ViewfinderControls(
         val coveredShortcuts = mutableListOf<View>()
         panel.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                if (content is LightScopeDeck) {
+                if (persistentScope) {
                     for (tag in listOf("camera_mode_settings", "du.live.coach")) {
                         val shortcut = camera.window.decorView.findViewWithTag<View>(tag) ?: continue
                         if (shortcut.visibility == VISIBLE) {
@@ -341,13 +346,13 @@ internal class ViewfinderControls(
         exposureDeck=panel
         apertureBack.isEnabled=true
         panel.translationZ=maxOf(camera.studioPreview().z,root.findViewWithTag<View>("gi4_professional_record_tally")?.z?:0f)+dp(12)
-        if (content is LightScopeDeck) {
+        if (persistentScope) {
             val topControl = (0 until root.childCount).maxOfOrNull { root.getChildAt(it).z } ?: 0f
             panel.z = maxOf(panel.z, topControl + dp(1))
         }
         root.addView(panel,FrameLayout.LayoutParams(dp(350),-2,Gravity.TOP or Gravity.LEFT))
         // A live scope is a monitor. Keep collecting readings until Done, Back, or a camera mode change.
-        if (content !is LightScopeDeck) {
+        if (!persistentScope) {
             exposureTimer=CameraOptionTimeout.watch(panel,camera.window) {
                 hideExposure()
                 reopenNightOnTap=reopenNight

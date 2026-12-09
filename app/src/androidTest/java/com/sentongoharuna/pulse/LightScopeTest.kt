@@ -273,7 +273,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                                 check(!view("tool03_scope_hold")!!.isEnabled)
                             }
                             var trails = false
-                            val states = captureLightScope(runner, app, "LightScope-Motion.zip") { elapsed ->
+                            val states = captureScopeSequence(runner, app, "LightScope-Motion.zip") { elapsed ->
                                 if (elapsed >= 4900L && !trails) {
                                     ui { check(view("tool03_scope_trails")!!.performClick()) }
                                     trails = true
@@ -303,7 +303,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                             }
                             var pinToggled = false
                             var released = false
-                            val fieldStates = captureLightScope(runner, app, "LightScope-Field.zip") { elapsed ->
+                            val fieldStates = captureScopeSequence(runner, app, "LightScope-Field.zip") { elapsed ->
                                 if (elapsed > 2450 && !pinToggled) {
                                     shell(touch)
                                     await("zone pinned") { view("tool03_light_field")!!.contentDescription.contains("pinned") }
@@ -326,7 +326,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                             SystemClock.sleep(200)
                             captureField("LightScopeTracksLive")
                             ui { check(view("tool03_scope_sweep")!!.performClick()) }
-                            val trackStates = captureLightScope(runner, app, "LightScope-Tracks.zip") {
+                            val trackStates = captureScopeSequence(runner, app, "LightScope-Tracks.zip") {
                                 ui {
                                     (view("tool03_scope_live") as TextView).text.toString().substringAfter('\n') to
                                         (view("tool03_scope_status") as TextView).text.toString()
@@ -340,7 +340,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                             SystemClock.sleep(300)
                             saveWorkflowScreenshot(runner, app, "LightScopeReliefLive")
                             ui { check(view("tool03_scope_sweep")!!.performClick()) }
-                            val reliefStates = captureLightScope(runner, app, "LightScope-Relief.zip") {
+                            val reliefStates = captureScopeSequence(runner, app, "LightScope-Relief.zip") {
                                 ui {
                                     view("tool03_light_relief")!!.contentDescription.toString() to
                                         (view("tool03_scope_status") as TextView).text.toString()
@@ -424,7 +424,7 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
 }
 
 
-private fun captureLightScope(
+internal fun captureScopeSequence(
     runner: Instrumentation,
     app: Context,
     archiveName: String,
