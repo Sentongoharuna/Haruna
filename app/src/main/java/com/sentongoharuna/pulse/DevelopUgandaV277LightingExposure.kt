@@ -37,7 +37,8 @@ object DevelopUgandaV277LightingExposure {
         val code: String = "",
         val message: String = "",
         val fixLabel: String = "",
-        val histogram: List<Int> = emptyList()
+        val histogram: List<Int> = emptyList(),
+        val fieldLuma: List<Int> = emptyList()
     ) {
         fun isFresh(now: Long = System.currentTimeMillis()): Boolean = timestampMs > 0L && now - timestampMs < 30_000L
         fun shortStrip(): String {
@@ -102,6 +103,9 @@ object DevelopUgandaV277LightingExposure {
         }
 
         val histogram = if (scopeActive) IntArray(LightScopeHistogram.BIN_COUNT) else null
+        val fieldSums = if (scopeActive) IntArray(LightField.SIZE) else null
+        val zoneWidth = sampleW / LightField.COLS
+        val zoneHeight = sampleH / LightField.ROWS
         var sum = 0L
         var sumR = 0L
         var sumB = 0L
@@ -132,6 +136,7 @@ object DevelopUgandaV277LightingExposure {
                 val b = Color.blue(c)
                 val y8 = ((54 * r + 183 * g + 19 * b) shr 8).coerceIn(0, 255)
                 if (histogram != null) histogram[LightScopeHistogram.bin(y8)]++
+                if (fieldSums != null) fieldSums[(y / zoneHeight) * LightField.COLS + x / zoneWidth] += y8
                 sum += y8
                 sumR += r
                 sumB += b
@@ -214,7 +219,8 @@ object DevelopUgandaV277LightingExposure {
             code = guidance.first,
             message = guidance.second,
             fixLabel = guidance.third,
-            histogram = histogram?.toList().orEmpty()
+            histogram = histogram?.toList().orEmpty(),
+            fieldLuma = fieldSums?.map { (it.toFloat() / (zoneWidth * zoneHeight)).roundToInt() }.orEmpty()
         )
         if (coachEnabled) saveSnapshot(context, snapshot)
         return snapshot

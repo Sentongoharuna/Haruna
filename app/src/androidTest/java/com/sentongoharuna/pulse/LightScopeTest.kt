@@ -39,6 +39,29 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
             check(sample.shadowPct == 50 && sample.highlightPct == 50)
             check(LightScopeHistogram.levels(sample.histogram) == LightScopeHistogram.Levels(1, 1, 253))
             check(LightScopeHistogram.levels(List(64) { 0 }) == null)
+            // Reversing two equally bright halves preserves the histogram but moves the light.
+            check(sample.fieldLuma.size == LightField.SIZE)
+            check(sample.fieldLuma.withIndex().all { (i, level) -> level == if (i % 8 < 4) 0 else 255 })
+            val reversed = pixels.map { if (it == Color.BLACK) Color.WHITE else Color.BLACK }.toIntArray()
+            testFrame.setPixels(reversed, 0, 40, 0, 0, 40, 24)
+            val swapped = DevelopUgandaV277LightingExposure.analysePreview(app, testFrame, null, null, null, scopeActive = true)
+            check(swapped.histogram == sample.histogram)
+            val field = LightField()
+            field.add(100L, sample.fieldLuma)
+            field.add(1000L, swapped.fieldLuma)
+            check(field.direction() == "Moving left" && field.last!!.centre!!.x < .4f)
+            field.add(1900L, sample.fieldLuma)
+            check(field.direction() == "Moving right")
+            field.add(2800L, sample.fieldLuma)
+            check(field.direction() == "Centre steady")
+            field.add(3700L, List(48) { 128 })
+            check(field.last!!.centre == null && field.direction() == "Even light")
+            field.add(7000L, swapped.fieldLuma)
+            check(field.previous == null)
+            field.add(10L, sample.fieldLuma)
+            check(field.readings().single().at == 10L)
+            field.add(20L, emptyList())
+            check(field.last == null)
             val history = LightScopeHistory()
             history.add(100L, sample.histogram)
             history.add(200L, sample.histogram)
@@ -104,6 +127,23 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                 val camera = runner.startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as DevelopUgandaCameraActivity
                 fun view(tag: String) = camera.window.decorView.findViewWithTag<View>(tag)
+                fun captureField(name: String) {
+                    val origin = ui {
+                        val field = view("tool03_light_field")!!
+                        IntArray(2).also(field::getLocationOnScreen) to field.width
+                    }
+                    val left = origin.first[0] + origin.second / 2 - 28
+                    val y = origin.first[1] + 12
+                    saveWorkflowScreenshot(runner, app, name) { bitmap ->
+                        fun near(x: Int, red: Int, green: Int, blue: Int): Boolean {
+                            val color = bitmap.getPixel(x, y)
+                            return kotlin.math.abs(Color.red(color) - red) <= 3 &&
+                                kotlin.math.abs(Color.green(color) - green) <= 3 &&
+                                kotlin.math.abs(Color.blue(color) - blue) <= 3
+                        }
+                        near(left + 9, 20, 52, 67) && near(left + 51, 169, 80, 64)
+                    }
+                }
                 try {
                     await("$layout viewfinder") { view("viewfinder_controls")?.isAttachedToWindow == true }
                     ui {
@@ -125,7 +165,12 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         check(view("camera_mode_settings")?.isShown != true)
                         check(view("du.live.coach")?.isShown != true)
                     }
-                    if (layout == "Wide") saveWorkflowScreenshot(runner, app, "LightScopeWideSurface")
+                    if (layout == "Wide") {
+                        saveWorkflowScreenshot(runner, app, "LightScopeWideSurface")
+                        ui { check(view("tool03_scope_field_tab")!!.performClick()) }
+                        await("wide field") { view("tool03_light_field")?.isShown == true && view("tool03_scope_sweep")?.isEnabled == true }
+                        captureField("LightScopeFieldWide")
+                    }
                     if (layout == "Compact") {
                         ui {
                             val chart = view("tool03_scope_histogram")!!
@@ -179,48 +224,13 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                                 check(view("tool03_scope_sweep")!!.performClick())
                                 check(!view("tool03_scope_hold")!!.isEnabled)
                             }
-                            val states = StringBuilder()
-                            val start = SystemClock.uptimeMillis()
                             var trails = false
-                            val resolver = app.contentResolver
-                            val info = ContentValues().apply {
-                                put(MediaStore.Downloads.DISPLAY_NAME, "LightScope-Motion.zip")
-                                put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-                                put(MediaStore.Downloads.RELATIVE_PATH, "Download/develop.uganda")
-                                put(MediaStore.Downloads.IS_PENDING, 1)
-                            }
-                            val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, info))
-                            try {
-                                ZipOutputStream(requireNotNull(resolver.openOutputStream(uri)).buffered()).use { zip ->
-                                    zip.setLevel(0)
-                                    do {
-                                        val elapsed = SystemClock.uptimeMillis() - start
-                                        if (elapsed >= 4900L && !trails) {
-                                            ui { check(view("tool03_scope_trails")!!.performClick()) }
-                                            trails = true
-                                        }
-                                        val status = ui { (view("tool03_scope_status") as TextView).text.toString() }
-                                        val frame = requireNotNull(runner.uiAutomation.takeScreenshot())
-                                        val time = SystemClock.uptimeMillis() - start
-                                        val name = "frame-$time.jpg"
-                                        try {
-                                            zip.putNextEntry(ZipEntry(name))
-                                            check(frame.compress(Bitmap.CompressFormat.JPEG, 90, zip))
-                                            zip.closeEntry()
-                                        } finally { frame.recycle() }
-                                        states.append("$time\t$name\t${if (trails) "Trails" else "Surface"}\t$status\n")
-                                        SystemClock.sleep((140L - (SystemClock.uptimeMillis() - start - elapsed)).coerceAtLeast(1L))
-                                    } while (SystemClock.uptimeMillis() - start < 11000L)
-                                    zip.putNextEntry(ZipEntry("readings.tsv"))
-                                    zip.write(states.toString().toByteArray())
-                                    zip.closeEntry()
+                            val states = captureLightScope(runner, app, "LightScope-Motion.zip") { elapsed ->
+                                if (elapsed >= 4900L && !trails) {
+                                    ui { check(view("tool03_scope_trails")!!.performClick()) }
+                                    trails = true
                                 }
-                                info.clear()
-                                info.put(MediaStore.Downloads.IS_PENDING, 0)
-                                check(resolver.update(uri, info, null, null) == 1)
-                            } catch (error: Throwable) {
-                                resolver.delete(uri, null, null)
-                                throw error
+                                (if (trails) "Trails" else "Surface") to ui { (view("tool03_scope_status") as TextView).text.toString() }
                             }
                             check("Sweep preview" in states && " EV " in states)
                             await("sweep returns to live history") {
@@ -230,6 +240,42 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                             ui {
                                 check(view("tool03_scope_sweep")!!.performClick())
                                 check(view("tool03_scope_sweep")!!.performClick())
+                                check(view("tool03_scope_hold")!!.isEnabled)
+                            }
+                            ui { check(view("tool03_scope_field_tab")!!.performClick()) }
+                            await("live field") {
+                                view("tool03_light_field")?.isShown == true && view("tool03_scope_sweep")?.isEnabled == true
+                            }
+                            captureField("LightScopeFieldLive")
+                            val fieldBounds = ui { Rect().also { check(view("tool03_light_field")!!.getGlobalVisibleRect(it)) } }
+                            val touch = "input tap ${fieldBounds.centerX()} ${fieldBounds.centerY()}"
+                            ui {
+                                check(view("tool03_scope_sweep")!!.performClick())
+                                check(!view("tool03_scope_hold")!!.isEnabled)
+                            }
+                            var pinToggled = false
+                            var released = false
+                            val fieldStates = captureLightScope(runner, app, "LightScope-Field.zip") { elapsed ->
+                                if (elapsed > 2450 && !pinToggled) {
+                                    shell(touch)
+                                    await("zone pinned") { view("tool03_light_field")!!.contentDescription.contains("pinned") }
+                                    pinToggled = true
+                                }
+                                if (elapsed > 6850 && !released) {
+                                    shell(touch)
+                                    await("zone released") { !view("tool03_light_field")!!.contentDescription.contains("pinned") }
+                                    released = true
+                                }
+                                ui {
+                                    view("tool03_light_field")!!.contentDescription.toString() to
+                                        (view("tool03_scope_status") as TextView).text.toString()
+                                }
+                            }
+                            check(pinToggled && released && "Moving left" in fieldStates && "Moving right" in fieldStates)
+                            await("field returns to live") { (view("tool03_scope_status") as TextView).text.startsWith("Live field") }
+                            ui {
+                                check(view("tool03_scope_sweep")!!.performClick())
+                                check(view("tool03_scope_trails")!!.performClick())
                                 check(view("tool03_scope_hold")!!.isEnabled)
                             }
                         } finally {
@@ -293,4 +339,52 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
         if (previousCoach == null) edit.remove("lighting_coach") else edit.putBoolean("lighting_coach", previousCoach)
         edit.commit()
     }
+}
+
+
+private fun captureLightScope(
+    runner: Instrumentation,
+    app: Context,
+    archiveName: String,
+    frameLabel: (Long) -> Pair<String, String>,
+): String {
+    val states = StringBuilder()
+    val start = SystemClock.uptimeMillis()
+    val resolver = app.contentResolver
+    val info = ContentValues().apply {
+        put(MediaStore.Downloads.DISPLAY_NAME, archiveName)
+        put(MediaStore.Downloads.MIME_TYPE, "application/zip")
+        put(MediaStore.Downloads.RELATIVE_PATH, "Download/develop.uganda")
+        put(MediaStore.Downloads.IS_PENDING, 1)
+    }
+    val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, info))
+    try {
+        ZipOutputStream(requireNotNull(resolver.openOutputStream(uri)).buffered()).use { zip ->
+            zip.setLevel(0)
+            do {
+                val elapsed = SystemClock.uptimeMillis() - start
+                val label = frameLabel(elapsed)
+                val frame = requireNotNull(runner.uiAutomation.takeScreenshot())
+                val time = SystemClock.uptimeMillis() - start
+                val name = "frame-$time.jpg"
+                try {
+                    zip.putNextEntry(ZipEntry(name))
+                    check(frame.compress(Bitmap.CompressFormat.JPEG, 90, zip))
+                    zip.closeEntry()
+                } finally { frame.recycle() }
+                states.append("$time\t$name\t${label.first}\t${label.second}\n")
+                SystemClock.sleep((140L - (SystemClock.uptimeMillis() - start - elapsed)).coerceAtLeast(1L))
+            } while (SystemClock.uptimeMillis() - start < 11000L)
+            zip.putNextEntry(ZipEntry("readings.tsv"))
+            zip.write(states.toString().toByteArray())
+            zip.closeEntry()
+        }
+        info.clear()
+        info.put(MediaStore.Downloads.IS_PENDING, 0)
+        check(resolver.update(uri, info, null, null) == 1)
+    } catch (error: Throwable) {
+        resolver.delete(uri, null, null)
+        throw error
+    }
+    return states.toString()
 }

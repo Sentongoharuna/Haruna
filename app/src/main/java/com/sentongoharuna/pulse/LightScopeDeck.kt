@@ -178,12 +178,19 @@ internal class LightScopeDeck(
     private var intervalMs: Long? = null
     private var measured = 0
     private val history = LightScopeHistory()
+    private val fieldHistory = LightField()
+    private val fieldView = LightFieldView(context)
+    private var fieldDemo: LightFieldDemo? = null
     private var scopeMode = ScopeMode.SURFACE
     private val graph = LightScopeChart(context, cyan, amber).apply { tag = "tool03_scope_histogram" }
     private var reference: LightScopeState? = null
     private var sweep: LightScopeSweep? = null
     private val sweepButton = button("Light sweep", "tool03_scope_sweep") {
-        if (sweep == null) {
+        if (scopeMode == ScopeMode.FIELD) {
+            fieldDemo = if (fieldDemo != null) null else fieldHistory.last?.let {
+                LightFieldDemo(it.values, SystemClock.uptimeMillis())
+            }
+        } else if (sweep == null) {
             val bins = camera.lightScopeState().sample?.histogram.orEmpty()
             if (LightScopeHistogram.levels(bins) != null) {
                 sweep = LightScopeSweep(bins.toList(), SystemClock.uptimeMillis())
@@ -195,6 +202,7 @@ internal class LightScopeDeck(
     private val chartCaption = label(11f, muted)
     private val historyTab = button("Surface", "tool03_scope_history") { selectScope(ScopeMode.SURFACE) }
     private val trailsTab = button("Trails", "tool03_scope_trails") { selectScope(ScopeMode.TRAILS) }
+    private val fieldTab = button("Field", "tool03_scope_field_tab") { selectScope(ScopeMode.FIELD) }
     private val histogramTab = button("A/B", "tool03_scope_ab") { selectScope(ScopeMode.COMPARE) }
     private val hold = button("Hold as reference A", "tool03_scope_hold") {
         val reading = camera.lightScopeState()
@@ -215,7 +223,7 @@ internal class LightScopeDeck(
         override fun run() {
             if (!isAttachedToWindow) return
             if (isShown) bind(camera.lightScopeState())
-            postDelayed(this, if (sweep == null) 400L else 180L)
+            postDelayed(this, if (fieldDemo != null) 130L else if (sweep != null) 180L else 400L)
         }
     }
 
@@ -238,9 +246,11 @@ internal class LightScopeDeck(
         val modeControls = LinearLayout(context)
         modeControls.addView(historyTab, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         modeControls.addView(trailsTab, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        modeControls.addView(fieldTab, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         modeControls.addView(histogramTab, LayoutParams(0, -2, 1f))
         addRow(graphColumn, modeControls)
         graphColumn.addView(graph, LayoutParams(-1, dp(338)))
+        graphColumn.addView(fieldView, LayoutParams(-1, dp(338)))
         addRow(graphColumn, chartCaption)
         addRow(readings, live)
         addRow(readings, delta)
@@ -257,9 +267,12 @@ internal class LightScopeDeck(
 
     private fun selectScope(mode: ScopeMode) {
         scopeMode = mode
-        if (mode == ScopeMode.COMPARE) sweep = null
+        if (mode == ScopeMode.COMPARE || mode == ScopeMode.FIELD) sweep = null
+        if (mode != ScopeMode.FIELD) fieldDemo = null
+        fieldView.visibility = if (mode == ScopeMode.FIELD) VISIBLE else GONE
+        graph.visibility = if (mode == ScopeMode.FIELD) GONE else VISIBLE
         for ((tab, choice) in listOf(historyTab to ScopeMode.SURFACE, trailsTab to ScopeMode.TRAILS,
-                histogramTab to ScopeMode.COMPARE)) {
+                fieldTab to ScopeMode.FIELD, histogramTab to ScopeMode.COMPARE)) {
             tab.isSelected = choice == mode
             tab.background = plate(if (tab.isSelected) 0xFF21434A.toInt() else ink)
             tab.setTextColor(if (tab.isSelected) cyan else muted)
@@ -299,6 +312,8 @@ internal class LightScopeDeck(
             sampleAt = null
             intervalMs = null
             history.clear()
+            fieldHistory.clear()
+            fieldDemo = null
             sweep = null
         }
         val previousAt = sampleAt
@@ -307,13 +322,20 @@ internal class LightScopeDeck(
             sampleAt = sample.timestampMs
             measured++
             history.add(sample.timestampMs, sample.histogram)
+            fieldHistory.add(sample.timestampMs, sample.fieldLuma)
         }
         val held = reference
         val baseline = held?.sample
         val now = SystemClock.uptimeMillis()
         val preview = sweep?.takeIf { now - it.started < LightScopeSweep.DURATION }
         if (preview == null) sweep = null
-        sweepButton.show(if (preview == null) "Light sweep" else "Back to live")
+        val moving = fieldDemo?.takeIf { now - it.started < LightFieldDemo.DURATION }
+        if (moving == null) fieldDemo = null
+        sweepButton.show(when {
+            preview != null || moving != null -> "Back to live"
+            scopeMode == ScopeMode.FIELD -> "Move light"
+            else -> "Light sweep"
+        })
         sweepButton.isEnabled = preview != null || (sample != null && measured > 0 && sample.histogram.isNotEmpty())
         val displayed = preview?.history ?: history
         if (preview != null) {
@@ -365,7 +387,28 @@ internal class LightScopeDeck(
                     sample.shadowPct - baseline.shadowPct, sample.highlightPct - baseline.highlightPct))
             }
         })
-        if (scopeMode != ScopeMode.COMPARE) {
+        if (scopeMode == ScopeMode.FIELD) {
+            moving?.update(now - moving.started)
+            val source = moving?.field ?: fieldHistory
+            val waiting = moving == null && (source.last == null || sample == null || System.currentTimeMillis() - sample.timestampMs > 2200L)
+            fieldView.bind(source, waiting)
+            sweepButton.isEnabled = moving != null || (!waiting && fieldHistory.last != null)
+            val sourceName = if (moving != null) "Moving light preview" else "Live field"
+            val movement = if (waiting) "Waiting for fresh frame" else source.direction()
+            status.show("$sourceName  ·  $movement")
+            chartCaption.show("Amber rises  ·  Blue falls  ·  Tap a zone to pin or release")
+            val last = source.last
+            val prev = source.previous
+            if (last != null && prev != null && !waiting) {
+                val brighter = last.values.indices.count { last.values[it] - prev.values[it] >= LightField.CHANGE }
+                val darker = last.values.indices.count { prev.values[it] - last.values[it] >= LightField.CHANGE }
+                live.show("$brighter zones brightening  ·  $darker dimming\n${LightField.SIZE - brighter - darker} steady  ·  48 zones total")
+            } else live.show("Collecting consecutive frames")
+            if (moving != null) {
+                delta.show("Simulated moving light on a held camera frame.")
+                phases.show("Moving light preview  ·  ${((now - moving.started) / 1000L) + 1} / 10 s")
+            }
+        } else if (scopeMode != ScopeMode.COMPARE) {
             val slices = displayed.readings()
             chartCaption.show(if (scopeMode == ScopeMode.TRAILS) "P10 shadows   ·   P50 midtones   ·   P90 highlights"
                 else "Brightness 0–255   ·   Depth = time   ·   Height = √ frequency")
@@ -382,10 +425,10 @@ internal class LightScopeDeck(
             delta.show("Previewing −2 to +2 EV. Camera settings stay fixed.")
             phases.show("Light sweep  ·  ${((now - preview.started) / 1000L) + 1} / 10 s")
         }
-        hold.isEnabled = preview == null && sample != null && measured >= 3
+        hold.isEnabled = preview == null && moving == null && sample != null && measured >= 3
         hold.show(if (held == null) "Hold as reference A" else "Replace reference A")
-        clear.isEnabled = preview == null && held != null
-        copy.isEnabled = preview == null && (sample != null || baseline != null)
+        clear.isEnabled = preview == null && moving == null && held != null
+        copy.isEnabled = preview == null && moving == null && (sample != null || baseline != null)
     }
 
     private fun column() = LinearLayout(context).apply { orientation = VERTICAL }
@@ -422,7 +465,7 @@ internal class LightScopeDeck(
     }
 }
 
-private enum class ScopeMode { SURFACE, TRAILS, COMPARE }
+private enum class ScopeMode { SURFACE, TRAILS, FIELD, COMPARE }
 
 private class LightScopeChart(
     context: Context,
