@@ -95,6 +95,14 @@ internal fun checkEditorTracks(runner: Instrumentation, app: Context, tests: Con
             check(tabs.getGlobalVisibleRect(android.graphics.Rect()))
             scroll.scrollTo(0, 0)
         }
+        val originalHeight = ui { tag("editor_preview").height }
+        val originalPlayer = ui { (tag("editor_preview") as PlayerView).player }
+        press("editor_expand_preview")
+        await("expanded preview") { tag("editor_preview").height > originalHeight && !tag("editor_workspace_tabs").isShown }
+        check(ui { (tag("editor_preview") as PlayerView).player === originalPlayer })
+        saveWorkflowScreenshot(runner, app, "ExpandedEditor")
+        ui { editor!!.onBackPressedDispatcher.onBackPressed() }
+        await("restored editor") { tag("editor_workspace_tabs").isShown && tag("editor_preview").height == originalHeight }
         press("track_tool_trim")
         slider("track_trim_in", 6); slider("track_trim_out", 53)
         button("Apply")

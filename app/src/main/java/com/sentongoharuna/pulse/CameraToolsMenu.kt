@@ -22,6 +22,7 @@ internal class CameraToolsMenu(
         TRACKING("Tracking", setOf(4, 5, 6, 7)), CAPTURE("Capture", setOf(8, 9, 11, 12));
         fun includes(number: Int) = this == ALL || number in numbers
     }
+    private val preferences = camera.duSharedPreferences("studio_tools", android.content.Context.MODE_PRIVATE)
     private var group = Group.ALL
     private val root get() = camera.studioRoot()
     private val theme = DevelopUgandaFivemods8Theme
@@ -55,7 +56,7 @@ internal class CameraToolsMenu(
     }
 
     private fun dp(value: Int) = (value * camera.resources.displayMetrics.density).roundToInt()
-    private fun button(title: String, id: String, click: () -> Unit) = Button(camera).apply {
+    private fun button(title: String, id: String, click: (() -> Unit)? = null) = Button(camera).apply {
         text = title
         tag = id
         isAllCaps = false
@@ -66,7 +67,7 @@ internal class CameraToolsMenu(
             WorkflowMenuStyle.label(this, title.substringBefore('\n'), title.substringAfter('\n', ""), accent)
         }
         CameraPreviewStyle.regularLabel(this)
-        setOnClickListener { CameraButtonSetup.feedback(this); click() }
+        if (click != null) setOnClickListener { CameraButtonSetup.feedback(this); click() }
     }
 
     fun reveal(list: Boolean = false) {
@@ -110,10 +111,16 @@ internal class CameraToolsMenu(
                 addView(categories)
             }
             items.addView(rail)
-            val recentTitle = camera.duSharedPreferences("studio_tools", android.content.Context.MODE_PRIVATE)
-                .getString("recent_title", null)
+            val pinnedTitle = preferences.getString("pinned_tool", null)
+            tools.firstOrNull { it.title == pinnedTitle }?.let { tool ->
+                val pinned = button("Pinned · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_pinned") {
+                    showControls(box, tool.title, tool.controls)
+                }
+                items.addView(pinned, LinearLayout.LayoutParams(-1, -2))
+            }
+            val recentTitle = preferences.getString("recent_title", null)
             val previous = tools.indexOfFirst { it.title == recentTitle }
-            val recent = tools.getOrNull(previous)?.let { tool ->
+            val recent = tools.getOrNull(previous)?.takeUnless { it.title == pinnedTitle }?.let { tool ->
                 button("Resume · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_resume") {
                     showControls(box, tool.title, tool.controls)
                 }.also { items.addView(it, LinearLayout.LayoutParams(-1, -2)) }
@@ -159,8 +166,7 @@ internal class CameraToolsMenu(
 
     private fun showControls(box: LinearLayout, title: String, original: LinearLayout) {
         val controls = original.getChildAt(1) ?: return
-        camera.duSharedPreferences("studio_tools", android.content.Context.MODE_PRIVATE)
-            .edit().putString("recent_title", title).apply()
+        preferences.edit().putString("recent_title", title).apply()
         val visibility = controls.visibility
         val alpha = controls.alpha
         val offset = controls.translationY
@@ -178,7 +184,23 @@ internal class CameraToolsMenu(
             original.addView(controls, 1)
         }
         box.removeAllViews()
-        box.addView(button("‹  " + title, "numbered_tool_back") { reveal(true) })
+        val navigation = LinearLayout(camera).apply { gravity = Gravity.CENTER_VERTICAL }
+        navigation.addView(button("‹  " + title, "numbered_tool_back") { reveal(true) }, LinearLayout.LayoutParams(0, -2, 1f))
+        val pin = button("Pin", "numbered_tool_pin")
+        fun showPin(pinned: Boolean) {
+            pin.isSelected = pinned
+            pin.text = if (pinned) "Unpin" else "Pin"
+            pin.contentDescription = if (pinned) "Unpin $title" else "Pin $title to top of tools"
+        }
+        showPin(preferences.getString("pinned_tool", null) == title)
+        pin.setOnClickListener {
+            CameraButtonSetup.feedback(pin)
+            val shouldPin = !pin.isSelected
+            preferences.edit().putString("pinned_tool", if (shouldPin) title else null).apply()
+            showPin(shouldPin)
+        }
+        navigation.addView(pin, LinearLayout.LayoutParams(-2, -2))
+        box.addView(navigation)
         box.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 

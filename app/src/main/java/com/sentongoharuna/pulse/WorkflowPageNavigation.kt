@@ -101,7 +101,31 @@ internal object WorkflowPageNavigation {
         select(0)
         scroll.setOnScrollChangeListener { _, _, _, _, _ -> follow() }
         scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> follow() }
-        return rail
+        if (sections.size < 2) return rail
+        val directory = Button(context).apply {
+            tag = "studio_section_picker"
+            text = "Sections ▾"
+            contentDescription = "Choose a page section"
+            DevelopUgandaBroadcastPresentation.workflowAction(this)
+            setOnClickListener {
+                WorkflowTouch.action(this)
+                val names = sections.map { it.first }.toTypedArray()
+                DevelopUgandaDialogStyler.PageBuilder(context)
+                    .setTitle("Go to section")
+                    .setSingleChoiceItems(names, current) { dialog, index ->
+                        dialog.dismiss()
+                        buttons[index].performClick()
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
+            }
+        }
+        return LinearLayout(context).apply {
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setBackgroundColor(theme.surface)
+            addView(rail, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(directory, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = theme.spacingUnitPx })
+        }
     }
 
     fun frame(scroll: ScrollView, bar: View): LinearLayout =

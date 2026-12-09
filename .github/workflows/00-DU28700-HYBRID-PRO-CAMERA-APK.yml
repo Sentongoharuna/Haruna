@@ -1,5 +1,5 @@
-name: 00 - DU 291.85 FIELD WORKSPACE APK
-# Builds V291.85 from the committed Android project.
+name: 00 - DU 291.86 STUDIO NAVIGATION APK
+# Builds V291.86 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29185-field-workspace'
+      - 'codex/du29186-studio-navigation'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29185' app/build.gradle.kts
-          grep -F 'versionName = "291.85-field-workspace"' app/build.gradle.kts
+          grep -F 'versionCode = 29186' app/build.gradle.kts
+          grep -F 'versionName = "291.86-studio-navigation"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -79,7 +79,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29185-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29186-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -90,7 +90,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29185-FIELD-WORKSPACE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29186-STUDIO-NAVIGATION-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -122,7 +122,7 @@ jobs:
             adb pull /sdcard/Download/develop.uganda/Zoom-Burst-Check.txt
             adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
-            for page in HomePhone HomeFold FieldDetails CaptureToolsPhone CaptureToolsFold GalleryComparePhone GalleryCompareFold StudioSettings SettingsNoMatches Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback NightViewCompact NightViewWide NightViewScope NightViewReview LightScopeCompact LightScopeWide LightScopeComparison LightScopeHistory LightScopeTrails LightScopeWideSurface LightScopeFieldLive LightScopeFieldWide LightScopeTracksLive LightScopeTracksWide LightScopeReliefLive LightScopeReliefWide StudioPhotoA StudioPhotoB StudioMatches StudioPoints StudioBuilt StudioSplit StudioLink StudioOrbit StudioPairCheck StudioCameraA MotionLive; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
+            for page in HomeSections SettingsSections PinnedToolPhone PinnedToolFold ExpandedEditor HomePhone HomeFold FieldDetails CaptureToolsPhone CaptureToolsFold GalleryComparePhone GalleryCompareFold StudioSettings SettingsNoMatches Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback NightViewCompact NightViewWide NightViewScope NightViewReview LightScopeCompact LightScopeWide LightScopeComparison LightScopeHistory LightScopeTrails LightScopeWideSurface LightScopeFieldLive LightScopeFieldWide LightScopeTracksLive LightScopeTracksWide LightScopeReliefLive LightScopeReliefWide StudioPhotoA StudioPhotoB StudioMatches StudioPoints StudioBuilt StudioSplit StudioLink StudioOrbit StudioPairCheck StudioCameraA MotionLive; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
             adb pull /sdcard/Download/develop.uganda/Studio-Presentation.zip
             adb pull /sdcard/Download/develop.uganda/MotionHistory-Pass.zip
             adb pull /sdcard/Download/develop.uganda/LightScope-Relief.zip
@@ -156,7 +156,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29185-FIELD-WORKSPACE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29186-STUDIO-NAVIGATION-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
@@ -187,7 +187,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29185-FIELD-WORKSPACE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29186-STUDIO-NAVIGATION-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

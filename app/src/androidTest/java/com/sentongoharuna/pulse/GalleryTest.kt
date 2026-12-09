@@ -144,7 +144,15 @@ internal fun checkGallery(runner: Instrumentation, app: Context, tests: Context)
                         (across == (layout == "Fold")) && filled && help?.parent is LinearLayout &&
                         frame("Selected") != null && frame("Reference") != null
                 }
+                ui {
+                    val panes = tagged("compare_panes") as LinearLayout
+                    val before = panes.getChildAt(0)
+                    val referenceImage = frame("Reference")
+                    check(tagged("compare_swap").performClick() && panes.getChildAt(1) === before)
+                    check(frame("Reference") === referenceImage && frame("Selected") != null)
+                }
                 saveWorkflowScreenshot(runner, app, "GalleryCompare$layout")
+                ui { check(tagged("compare_swap").performClick()) }
             }
         } finally {
             shell("wm size " + (initialSize ?: "reset"))

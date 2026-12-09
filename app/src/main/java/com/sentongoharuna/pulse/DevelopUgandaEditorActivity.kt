@@ -69,6 +69,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     private lateinit var musicLane: Button
     private lateinit var clipStrip: LinearLayout
     private var editorPage = 0
+    private var expandedPreview = false
     private var audioSelected = false
     private lateinit var contextTools: LinearLayout
     private lateinit var frameControls: LinearLayout
@@ -356,6 +357,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         window.navigationBarColor = DevelopUgandaFivemods8Theme.surface
 
         editorPage = savedInstanceState?.getInt("studio_editor_page", 0)?.coerceIn(0, 2) ?: 0
+        expandedPreview = savedInstanceState?.getBoolean("studio_expanded_preview") ?: false
         buildUi()
         buildPlayer()
         readTimelineDraft()?.let(::restoreDraft)
@@ -386,6 +388,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean("audio_track_selected", audioSelected)
         outState.putInt("studio_editor_page", editorPage)
+        outState.putBoolean("studio_expanded_preview", expandedPreview)
     }
 
     override fun onDestroy() {
@@ -914,6 +917,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         // in tabletop posture the physical fold separates viewer and tools.
         listOf(sourceView, playerView, statusView, resultStateView).forEach(root::removeView)
         playerView.tag = "editor_preview"
+        val previewToggle = Button(this).apply {
+            tag = "editor_expand_preview"
+            DevelopUgandaBroadcastPresentation.workflowAction(this)
+        }
         val viewerPane = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
@@ -921,6 +928,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             titleRow.addView(label("Editor", 20f, DevelopUgandaFivemods8Theme.content, true).apply {
                 tag = "du_page_title"
             }, LinearLayout.LayoutParams(0, -2, 1f))
+            titleRow.addView(previewToggle)
             LiveCoach.addHelp(this@DevelopUgandaEditorActivity, titleRow)
             addView(titleRow)
             addView(sourceView)
@@ -1070,6 +1078,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }
         }
         placeCoach(library.visibility == View.VISIBLE)
+        var libraryAvailable = library.visibility == View.VISIBLE
+        fun showLibrary() {
+            library.visibility = if (libraryAvailable && !expandedPreview) View.VISIBLE else View.GONE
+            placeCoach(library.visibility == View.VISIBLE)
+        }
         val posture = DevelopUgandaResponsiveDeviceLayout.observe(this) { state ->
             monitor.post {
                 if (!isDestroyed) {
@@ -1087,8 +1100,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         params.weight = 0.36f
                         params.rightMargin = 0
                     }
-                    library.visibility = if (split || state.widthDp >= 840) View.VISIBLE else View.GONE
-                    placeCoach(library.visibility == View.VISIBLE)
+                    libraryAvailable = split || state.widthDp >= 840
+                    showLibrary()
                     library.layoutParams = params
                 }
             }
@@ -1113,6 +1126,24 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             view.setPadding(dp(12), bars.top + dp(8), dp(12), bars.bottom + dp(8))
             insets
         }
+        val previewBack = object : androidx.activity.OnBackPressedCallback(expandedPreview) {
+            override fun handleOnBackPressed() { previewToggle.performClick() }
+        }
+        onBackPressedDispatcher.addCallback(this, previewBack)
+        fun showPreviewState() {
+            console.visibility = if (expandedPreview) View.GONE else View.VISIBLE
+            previewToggle.text = if (expandedPreview) "Restore" else "Expand"
+            previewToggle.contentDescription = if (expandedPreview) "Restore editing controls" else "Expand video preview"
+            previewToggle.isSelected = expandedPreview
+            previewBack.isEnabled = expandedPreview
+            showLibrary()
+        }
+        previewToggle.setOnClickListener {
+            WorkflowTouch.action(previewToggle)
+            expandedPreview = !expandedPreview
+            showPreviewState()
+        }
+        showPreviewState()
         DevelopUgandaBroadcastPresentation.decorate(workspace)
         setContentView(workspace)
         DevelopUgandaAdaptivePageLayout.attachEditor(this, workspace, monitor, console)

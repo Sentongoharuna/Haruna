@@ -99,6 +99,19 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                     check(find("numbered_tool_back")!!.performClick())
                     check(find("numbered_tools_resume")!!.performClick())
                     check((find("numbered_tool_back") as TextView).text.toString() == firstTitle)
+                    val pin = requireNotNull(find("numbered_tool_pin"))
+                    check(pin.performClick() && pin.isSelected)
+                    check(find("numbered_tool_back")!!.performClick())
+                    check(find("tool_group_CAPTURE")!!.performClick())
+                    check(find("numbered_tools_pinned")!!.isShown)
+                }
+                saveWorkflowScreenshot(test, app, "PinnedTool$name")
+                ui {
+                    check(find("numbered_tools_pinned")!!.performClick())
+                    val unpin = requireNotNull(find("numbered_tool_pin"))
+                    check(unpin.isSelected && unpin.performClick() && !unpin.isSelected)
+                    check(find("numbered_tool_back")!!.performClick())
+                    check(find("numbered_tools_pinned") == null)
                 }
             } finally { ui { a.finish() }; test.waitForIdleSync() }
         }

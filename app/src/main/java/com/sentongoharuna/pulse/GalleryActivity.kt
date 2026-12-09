@@ -38,6 +38,7 @@ class GalleryActivity : AppCompatActivity() {
     private var quarterTurns = 0
     private var position = 0L
     private var comparisonMs = 0L
+    private var referenceFirst = false
     private var photoZoom=1f
     private var photoX=.5f
     private var photoY=.5f
@@ -66,6 +67,7 @@ class GalleryActivity : AppCompatActivity() {
                 item = uri
                 mime = type
                 reference = null
+                referenceFirst = false
                 resetPhotoCrop()
                 action = null
                 position = 0
@@ -83,6 +85,7 @@ class GalleryActivity : AppCompatActivity() {
                 retain(uri)
                 resetPhotoCrop()
                 reference = uri
+                referenceFirst = false
                 comparisonMs = player?.currentPosition ?: position
                 quarterTurns = 0
                 action = Action.COMPARE
@@ -102,6 +105,7 @@ class GalleryActivity : AppCompatActivity() {
         action = state?.getString("action")?.let(Action::valueOf)
         quarterTurns = state?.getInt("turns") ?: 0
         position = state?.getLong("position") ?: 0L
+        referenceFirst = state?.getBoolean("referenceFirst") ?: false
         comparisonMs = state?.getLong("comparisonMs") ?: 0L
         photoZoom=state?.getFloat("photoZoom",1f) ?: 1f
         photoX=state?.getFloat("photoX",.5f) ?: .5f; photoY=state?.getFloat("photoY",.5f) ?: .5f
@@ -223,6 +227,8 @@ class GalleryActivity : AppCompatActivity() {
         if (lensCard!=null) { hideLensCard(); return }
         val photo=item ?: return
         val other=reference.takeIf { comparing }
+        val first = if (referenceFirst && other != null) other else photo
+        val second = if (referenceFirst && other != null) photo else other
         val card=label("Reading capture lens…").apply {
             tag="gallery_lens_reading"; setPadding(dp(12),dp(8),dp(12),dp(8))
             background=shape(0xEB191C20.toInt(),0x7798A5AD)
@@ -231,8 +237,8 @@ class GalleryActivity : AppCompatActivity() {
         lensCard=card
         body.addView(card,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
         worker.execute {
-            val a=CaptureLens.read(this,photo,nameOf(photo))
-            val details=if(other==null) a else "Top / left · $a\nBottom / right · " + CaptureLens.read(this,other,nameOf(other))
+            val a=CaptureLens.read(this,first,nameOf(first))
+            val details=if(second==null) a else "Top / left · $a\nBottom / right · " + CaptureLens.read(this,second,nameOf(second))
             runOnUiThread {
                 if(!isDestroyed && lensCard===card) {
                     card.text=details
@@ -312,7 +318,10 @@ class GalleryActivity : AppCompatActivity() {
 
     private fun showComparison(left: Uri, right: Uri) {
         toolsRow.visibility = View.VISIBLE
-        toolsRow.addView(button("Change reference") { pickReference.launch(arrayOf(if (video) "video/*" else "image/*")) })
+        toolsRow.orientation = LinearLayout.VERTICAL
+        val commands = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        toolsRow.addView(commands, LinearLayout.LayoutParams(-1, -2))
+        commands.addView(button("Change reference") { pickReference.launch(arrayOf(if (video) "video/*" else "image/*")) })
         val panel = object : LinearLayout(this) {
             override fun onMeasure(widthSpec: Int, heightSpec: Int) {
                 val width = MeasureSpec.getSize(widthSpec)
@@ -356,14 +365,30 @@ class GalleryActivity : AppCompatActivity() {
         val pair = !video && ZoomBurst.partner(this,nameOf(left))==right
         fun title(uri:Uri, fallback:String) = if (!pair) fallback else if (nameOf(uri).endsWith("_Original.jpg")) "Sharpest original" else "Combined"
         val images = listOf(pane(title(left,"Selected"), left), pane(title(right,"Reference"), right))
+        fun swapPanes() {
+            val first = panel.getChildAt(0)
+            val params = first.layoutParams
+            panel.removeViewAt(0)
+            panel.addView(first, params)
+        }
+        if (referenceFirst) swapPanes()
+        val swap = button("Swap", "Swap comparison order") {
+            hideLensCard()
+            swapPanes()
+            referenceFirst = !referenceFirst
+            panel.announceForAccessibility(if (referenceFirst) "Reference first" else "Selected item first")
+        }.apply { tag = "gallery_compare_swap" }
+        commands.addView(swap)
         if (!video) {
-            bindPhotoComparison(left,right,images)
+            bindPhotoComparison(left, right, images, commands)
             return
         }
         val scrub = SeekBar(this).apply { tag = "gallery_time"; contentDescription = "Comparison time"; isEnabled = false; minimumHeight = dp(48) }
-        toolsRow.addView(scrub, weight())
+        val timeline = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        toolsRow.addView(timeline, LinearLayout.LayoutParams(-1, -2))
+        timeline.addView(scrub, weight())
         val stamp = label("").apply { textSize = 13f; setPadding(dp(4), 0, dp(8), 0) }
-        toolsRow.addView(stamp)
+        timeline.addView(stamp)
         fun frames() {
             val ms = comparisonMs
             stamp.text = "%.1fs".format(java.util.Locale.getDefault(), ms / 1000.0)
@@ -391,7 +416,7 @@ class GalleryActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindPhotoComparison(left: Uri, right: Uri, images: List<ImageView>) {
+    private fun bindPhotoComparison(left: Uri, right: Uri, images: List<ImageView>, commands: LinearLayout) {
         lateinit var magnify: Button
         fun refresh() {
             val z=photoZoom; val x=photoX; val y=photoY
@@ -410,7 +435,7 @@ class GalleryActivity : AppCompatActivity() {
             photoZoom=when { photoZoom<1.99f -> 2f; photoZoom<3.99f -> 4f; photoZoom<7.99f -> 8f; else -> 1f }
             constrain(); refresh()
         }.apply { tag="gallery_compare_zoom" }
-        toolsRow.addView(magnify)
+        commands.addView(magnify)
         for (image in images) {
             var lastX=0f; var lastY=0f; var dirty=false
             val scale=android.view.ScaleGestureDetector(this,object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
@@ -566,6 +591,7 @@ class GalleryActivity : AppCompatActivity() {
         out.putString("item", item?.toString()); out.putString("mime", mime)
         out.putString("reference", reference?.toString()); out.putString("action", action?.name)
         out.putInt("turns", quarterTurns); out.putLong("position", player?.currentPosition ?: position)
+        out.putBoolean("referenceFirst", referenceFirst)
         out.putLong("comparisonMs", comparisonMs)
     }
     override fun onDestroy() { generation++; frameJob?.cancel(true); releasePlayer(); worker.shutdown(); super.onDestroy() }

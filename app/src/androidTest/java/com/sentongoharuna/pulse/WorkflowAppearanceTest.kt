@@ -107,13 +107,25 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
         requireNotNull(outcome).getOrThrow()
     }
     val previous = Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
+    fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup)
+        (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
+    fun chooseSection(host: View, title: String, screenshot: String? = null) {
+        ui { check(host.findViewWithTag<Button>("studio_section_picker").performClick()) }
+        test.waitForIdleSync()
+        if (screenshot != null) saveWorkflowScreenshot(test, app, screenshot)
+        ui {
+            val list = WindowInspector.getGlobalWindowViews().asReversed().flatMap(::descendants)
+                .filterIsInstance<android.widget.ListView>().first { it.isShown }
+            val index = (0 until list.count).first { list.getItemAtPosition(it).toString() == title }
+            check(list.performItemClick(list.getChildAt(index - list.firstVisiblePosition), index, list.getItemIdAtPosition(index)))
+        }
+        test.waitForIdleSync()
+    }
     val startingMode = DevelopUgandaModeProfiles.selected(app)
     val prefs = app.duSharedPreferences(DevelopUgandaV270Guidance.PREFS_NAME, Context.MODE_PRIVATE)
     val hadSeen = prefs.contains("coach_seen_271")
     val seen = prefs.getBoolean("coach_seen_271", false)
     prefs.edit().putBoolean("coach_seen_271", true).commit()
-    fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup)
-        (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
     try {
         for ((layout, size) in listOf("Phone" to "360x780", "Fold" to "900x1020")) {
             shell("wm size $size")
@@ -165,6 +177,10 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 if (layout == "Phone") saveWorkflowScreenshot(test, app, "FieldDetails")
                 ui { check(root.findViewWithTag<Button>("home_field_disclosure").performClick()) }
                 if (layout == "Phone") {
+                    chooseSection(root, "Deliver", "HomeSections")
+                    SystemClock.sleep(450)
+                    ui { check(descendants(root).filterIsInstance<android.widget.ScrollView>().any { it.scrollY > 0 }) }
+                    chooseSection(root, "Home")
                     val monitor = test.addMonitor(DevelopUgandaV275CameraSettingsActivity::class.java.name, null, false)
                     try {
                         ui { check(descendants(root).filterIsInstance<Button>().first { it.text == "Camera settings" }.performClick()) }
@@ -189,6 +205,9 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                                 search.clearFocus()
                             }
                             saveWorkflowScreenshot(test, app, "StudioSettings")
+                            ui { descendants(content).filterIsInstance<android.widget.EditText>().first().setText("audio") }
+                            chooseSection(content, "Search", "SettingsSections")
+                            ui { check(descendants(content).filterIsInstance<android.widget.EditText>().first().text.isEmpty()) }
                         } finally { ui { settings.finish() }; test.waitForIdleSync() }
                     } finally { test.removeMonitor(monitor) }
                 }
