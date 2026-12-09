@@ -33,6 +33,18 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
             val fractions = LightScopeHistogram.fractions(sample.histogram)
             check(fractions.first() == .5f && fractions.last() == .5f)
             check(sample.shadowPct == 50 && sample.highlightPct == 50)
+            check(LightScopeHistogram.levels(sample.histogram) == LightScopeHistogram.Levels(1, 1, 253))
+            check(LightScopeHistogram.levels(List(64) { 0 }) == null)
+            val history = LightScopeHistory()
+            history.add(100L, sample.histogram)
+            history.add(200L, sample.histogram)
+            history.add(800L, sample.histogram)
+            check(history.readings().map { it.at } == listOf(100L, 800L))
+            check(history.readings().all { it.midtone == 1 && it.bins.first() == .5f })
+            history.add(9000L, sample.histogram)
+            check(history.readings().single().at == 9000L)
+            history.add(20L, sample.histogram)
+            check(history.readings().single().at == 20L)
         } finally {
             testFrame.recycle()
         }
@@ -77,10 +89,22 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                     ui { check(view("numbered_tool_3")!!.performClick()) }
                     await("$layout launch") { view("tool03_open_scope")?.isShown == true }
                     ui { check(view("tool03_open_scope")!!.performClick()) }
-                    await("$layout live histogram") {
+                    await("$layout live luminance history") {
+                        val marker = view("tool03_scope_histogram")?.contentDescription?.toString().orEmpty()
+                        val frames = marker.substringAfter("history, ", "").substringBefore(' ').toIntOrNull() ?: 0
                         view("tool03_layout_" + layout.lowercase(java.util.Locale.US))?.isShown == true &&
-                            view("tool03_scope_hold")?.isEnabled == true &&
-                            view("tool03_scope_histogram")?.contentDescription == "Live brightness histogram"
+                            view("tool03_scope_hold")?.isEnabled == true && frames >= 4
+                    }
+                    if (layout == "Compact") {
+                        ui {
+                            val chart = view("tool03_scope_histogram")!!
+                            chart.requestRectangleOnScreen(Rect(0, 0, chart.width, chart.height), true)
+                        }
+                        saveWorkflowScreenshot(runner, app, "LightScopeHistory")
+                    }
+                    ui { check(view("tool03_scope_ab")!!.performClick()) }
+                    await("$layout live histogram") {
+                        view("tool03_scope_histogram")?.contentDescription == "Live brightness histogram"
                     }
                     ui {
                         val deck = Rect()
@@ -95,6 +119,8 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                         val phases = (view("tool03_scope_phases") as TextView).text.toString()
                         check(phases.startsWith("Comparing A with live B"))
                         check("960 samples · 64 bins" in phases && "ms interval" in phases)
+                        check("P10" in (view("tool03_scope_live") as TextView).text)
+                        check("Midtones" in (view("tool03_scope_delta") as TextView).text)
                     }
                     val initialPhases = ui { (view("tool03_scope_phases") as TextView).text.toString() }
                     await("$layout advancing live measurements") {
@@ -109,6 +135,8 @@ internal fun checkLightScope(runner: Instrumentation, app: Context) {
                     ui {
                         check(view("tool03_scope_clear")!!.performClick())
                         check(view("tool03_scope_histogram")?.contentDescription == "Live brightness histogram")
+                        check(view("tool03_scope_history")!!.performClick())
+                        check(view("tool03_scope_histogram")?.contentDescription?.startsWith("Live luminance history") == true)
                         check(view("tool03_scope_done")!!.performClick())
                         check(view("tool03_scope_viewport") == null)
                     }

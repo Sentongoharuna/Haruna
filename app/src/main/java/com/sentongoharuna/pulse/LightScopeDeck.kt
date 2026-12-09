@@ -32,11 +32,56 @@ internal object LightScopeHistogram {
 
     fun bin(luma: Int) = luma.coerceIn(0, 255) / (256 / BIN_COUNT)
 
+    private fun total(counts: List<Int>): Long =
+        if (counts.size != BIN_COUNT || counts.any { it < 0 }) 0 else counts.sumOf(Int::toLong)
+
     fun fractions(counts: List<Int>): List<Float> {
-        if (counts.size != BIN_COUNT || counts.any { it < 0 }) return emptyList()
-        val total = counts.sumOf(Int::toLong)
+        val total = total(counts)
         if (total == 0L) return emptyList()
         return counts.map { it.toFloat() / total }
+    }
+
+    data class Levels(val shadows: Int, val midtones: Int, val highlights: Int)
+
+    fun levels(counts: List<Int>): Levels? {
+        val total = total(counts)
+        if (total == 0L) return null
+        val targets = listOf(10, 50, 90).map { (total * it + 99L) / 100L }
+        val values = ArrayList<Int>(3)
+        var cumulative = 0L
+        val binWidth = 256 / BIN_COUNT
+        counts.forEachIndexed { index, count ->
+            cumulative += count
+            while (values.size < targets.size && cumulative >= targets[values.size]) {
+                values.add(index * binWidth + (binWidth - 1) / 2)
+            }
+        }
+        return Levels(values[0], values[1], values[2])
+    }
+}
+
+internal class LightScopeHistory {
+    data class Slice(val at: Long, val bins: List<Float>, val midtone: Int)
+
+    private val slices = ArrayDeque<Slice>()
+
+    fun clear() = slices.clear()
+
+    fun add(at: Long, counts: List<Int>) {
+        val last = slices.lastOrNull()
+        if (last != null && at < last.at) clear()
+        while (slices.firstOrNull()?.let { at - it.at > WINDOW_MS } == true) slices.removeFirst()
+        if (slices.lastOrNull()?.let { at - it.at < MIN_INTERVAL_MS } == true) return
+        val bins = LightScopeHistogram.fractions(counts)
+        val midtone = LightScopeHistogram.levels(counts)?.midtones ?: return
+        slices.addLast(Slice(at, bins, midtone))
+    }
+
+    fun readings() = slices.toList()
+
+    companion object {
+        const val WINDOW_MS = 8000L
+        private const val MIN_INTERVAL_MS = 550L
     }
 }
 
@@ -65,8 +110,13 @@ internal class LightScopeDeck(
     private var sampleAt: Long? = null
     private var intervalMs: Long? = null
     private var measured = 0
-    private val graph = LightScopeChart(context, amber).apply { tag = "tool03_scope_histogram" }
+    private val history = LightScopeHistory()
+    private var historyMode = true
+    private val graph = LightScopeChart(context, cyan, amber).apply { tag = "tool03_scope_histogram" }
     private var reference: LightScopeState? = null
+    private val chartCaption = label(11f, muted)
+    private val historyTab = button("Live history", "tool03_scope_history") { selectScope(true) }
+    private val histogramTab = button("Luminance A/B", "tool03_scope_ab") { selectScope(false) }
     private val hold = button("Hold as reference A", "tool03_scope_hold") {
         val reading = camera.lightScopeState()
         if (reading.sample != null && reading.lens == sampleLens && measured >= 3) reference = reading
@@ -105,12 +155,12 @@ internal class LightScopeDeck(
         addView(header)
         addRow(this, status)
         addRow(this, phases)
-        addRow(graphColumn, label(14f, Color.WHITE).apply { text = "Luminance" })
+        val modeControls = LinearLayout(context)
+        modeControls.addView(historyTab, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        modeControls.addView(histogramTab, LayoutParams(0, -2, 1f))
+        addRow(graphColumn, modeControls)
         graphColumn.addView(graph, LayoutParams(-1, dp(158)))
-        val legend = LinearLayout(context)
-        legend.addView(label(11f, Color.WHITE).apply { text = "━ Live B" }, LayoutParams(0, -2, 1f))
-        legend.addView(label(11f, amber).apply { text = "┄ Reference A" }, LayoutParams(0, -2, 1f))
-        addRow(graphColumn, legend)
+        addRow(graphColumn, chartCaption)
         addRow(readings, live)
         addRow(readings, delta)
         addRow(readings, hold)
@@ -120,7 +170,16 @@ internal class LightScopeDeck(
         addRow(readings, actions)
         addView(columns)
         setWide(false)
-        bind(LightScopeState("Waiting for live preview"))
+        selectScope(true)
+    }
+
+    private fun selectScope(showHistory: Boolean) {
+        historyMode = showHistory
+        historyTab.isSelected = showHistory
+        histogramTab.isSelected = !showHistory
+        historyTab.background = plate(if (showHistory) line else panel)
+        histogramTab.background = plate(if (showHistory) panel else line)
+        bind(camera.lightScopeState())
     }
 
     fun setWide(wide: Boolean) {
@@ -154,12 +213,14 @@ internal class LightScopeDeck(
             measured = 0
             sampleAt = null
             intervalMs = null
+            history.clear()
         }
         val previousAt = sampleAt
         if (sample != null && sample.timestampMs != previousAt) {
             intervalMs = previousAt?.let { (sample.timestampMs - it).takeIf { gap -> gap > 0 } }
             sampleAt = sample.timestampMs
             measured++
+            history.add(sample.timestampMs, sample.histogram)
         }
         val held = reference
         val baseline = held?.sample
@@ -179,21 +240,38 @@ internal class LightScopeDeck(
             intervalMs?.let { append("  ·  ${it} ms interval") }
             append("\nCompare  ${if (baseline == null) "waiting for A" else "A held"}")
         })
+        val liveLevels = sample?.let { LightScopeHistogram.levels(it.histogram) }
+        val heldLevels = baseline?.let { LightScopeHistogram.levels(it.histogram) }
         live.show(sample?.let {
-            "B  Mean ${it.meanLuma} / 255  ·  Centre ${it.centerLuma} / 255\n" +
-                "Near black ${it.shadowPct}%  ·  Near white ${it.highlightPct}%"
+            buildString {
+                append("B  Mean ${it.meanLuma} / 255  ·  Centre ${it.centerLuma} / 255")
+                liveLevels?.let { levels ->
+                    append("\nP10 ${levels.shadows}  ·  P50 ${levels.midtones}  ·  P90 ${levels.highlights}")
+                }
+                append("\nNear black ${it.shadowPct}%  ·  Near white ${it.highlightPct}%")
+            }
         } ?: "No live reading")
         delta.show(when {
             baseline == null -> "Hold A to compare a lighting change."
             sample == null -> "A held  ·  waiting for B"
             reading.lens != held?.lens -> "A is from a different lens. Hold a new A on this lens."
-            else -> String.format(
-                Locale.US, "B − A  Mean %+d / 255\nNear black %+d pp  ·  Near white %+d pp",
-                sample.meanLuma - baseline.meanLuma, sample.shadowPct - baseline.shadowPct,
-                sample.highlightPct - baseline.highlightPct,
-            )
+            else -> buildString {
+                append(String.format(Locale.US, "B − A  Mean %+d / 255", sample.meanLuma - baseline.meanLuma))
+                if (liveLevels != null && heldLevels != null) append(String.format(
+                    Locale.US, "  ·  Midtones %+d", liveLevels.midtones - heldLevels.midtones,
+                ))
+                append(String.format(Locale.US, "\nNear black %+d pp  ·  Near white %+d pp",
+                    sample.shadowPct - baseline.shadowPct, sample.highlightPct - baseline.highlightPct))
+            }
         })
-        graph.bind(sample?.histogram.orEmpty(), baseline?.histogram.orEmpty())
+        if (historyMode) {
+            val slices = history.readings()
+            chartCaption.show("Cyan · newest  /  Gold · median  /  ${slices.size} frames")
+            graph.bindHistory(slices)
+        } else {
+            chartCaption.show("━ Live B     ┄ Reference A")
+            graph.bind(sample?.histogram.orEmpty(), baseline?.histogram.orEmpty())
+        }
         hold.isEnabled = sample != null && measured >= 3
         hold.show(if (held == null) "Hold as reference A" else "Replace reference A")
         clear.isEnabled = held != null
@@ -234,7 +312,11 @@ internal class LightScopeDeck(
     }
 }
 
-private class LightScopeChart(context: Context, private val referenceColor: Int) : View(context) {
+private class LightScopeChart(
+    context: Context,
+    private val liveColor: Int,
+    private val referenceColor: Int,
+) : View(context) {
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 10 * resources.displayMetrics.scaledDensity
@@ -249,9 +331,19 @@ private class LightScopeChart(context: Context, private val referenceColor: Int)
     private var heldBins = emptyList<Int>()
     private var live = emptyList<Float>()
     private var reference = emptyList<Float>()
+    private var history: List<LightScopeHistory.Slice>? = null
+
+    fun bindHistory(slices: List<LightScopeHistory.Slice>) {
+        if (history == slices) return
+        history = slices
+        contentDescription = if (slices.isEmpty()) "Waiting for luminance history"
+            else "Live luminance history, ${slices.size} frame samples"
+        invalidate()
+    }
 
     fun bind(liveCounts: List<Int>, heldCounts: List<Int>) {
-        if (liveCounts == liveBins && heldCounts == heldBins && contentDescription != null) return
+        if (history == null && liveCounts == liveBins && heldCounts == heldBins && contentDescription != null) return
+        history = null
         liveBins = liveCounts
         heldBins = heldCounts
         live = LightScopeHistogram.fractions(liveCounts)
@@ -280,6 +372,11 @@ private class LightScopeChart(context: Context, private val referenceColor: Int)
         paint.style = Paint.Style.FILL
         paint.color = 0xFF0A121D.toInt()
         canvas.drawRoundRect(border, border, width - border, height - border, 8 * density, 8 * density, paint)
+        val slices = history
+        if (slices != null) {
+            drawHistory(canvas, slices, left, top, right, bottom)
+            return
+        }
         paint.color = 0x153FB5ED
         val low = left + plotWidth * (LightScopeHistogram.NEAR_BLACK_MAX + 1) / 256f
         canvas.drawRect(left, top, low, bottom, paint)
@@ -307,7 +404,12 @@ private class LightScopeChart(context: Context, private val referenceColor: Int)
             canvas.drawText("$scalePercent% / bin", right, top - 4 * density, paint)
         }
 
+        drawAxis(canvas, left, right, bottom)
+    }
+
+    private fun drawAxis(canvas: Canvas, left: Float, right: Float, bottom: Float) {
         paint.color = 0xFFB3C3D1.toInt()
+        val plotWidth = right - left
         val axisBaseline = bottom + 4 * density - paint.ascent()
         for ((index, level) in listOf(0, 64, 128, 192, 255).withIndex()) {
             paint.textAlign = when (index) {
@@ -317,6 +419,61 @@ private class LightScopeChart(context: Context, private val referenceColor: Int)
             }
             canvas.drawText(level.toString(), left + plotWidth * index / 4f, axisBaseline, paint)
         }
+    }
+
+    private fun drawHistory(
+        canvas: Canvas, slices: List<LightScopeHistory.Slice>,
+        left: Float, top: Float, right: Float, bottom: Float,
+    ) {
+        val peak = slices.maxOfOrNull { it.bins.maxOrNull() ?: 0f } ?: 0f
+        if (peak <= 0f) {
+            drawAxis(canvas, left, right, bottom)
+            return
+        }
+        val plotHeight = bottom - top
+        val depth = plotHeight * .58f
+        val height = plotHeight - depth
+        val latestAt = slices.last().at
+        val span = latestAt - slices.first().at
+        paint.color = 0x405A6D83
+        paint.strokeWidth = density * .65f
+        for (tick in 0..4) {
+            val x = left + (right - left) * tick / 4f
+            canvas.drawLine(x, top + height, x, bottom, paint)
+        }
+        for (slice in slices) {
+            val age = (latestAt - slice.at) / LightScopeHistory.WINDOW_MS.toFloat()
+            val baseline = bottom - depth * age
+            val newest = slice === slices.last()
+            line.reset()
+            slice.bins.forEachIndexed { index, value ->
+                val x = left + (right - left) * index / slice.bins.lastIndex
+                val y = baseline - height * (value / peak)
+                if (index == 0) line.moveTo(x, y) else line.lineTo(x, y)
+            }
+            fill.set(line)
+            fill.lineTo(right, baseline)
+            fill.lineTo(left, baseline)
+            fill.close()
+            paint.style = Paint.Style.FILL
+            paint.color = if (newest) 0x553BB5DC else 0xB015293C.toInt()
+            canvas.drawPath(fill, paint)
+            paint.style = Paint.Style.STROKE
+            paint.color = if (newest) liveColor else 0x9976A6C8.toInt()
+            paint.strokeWidth = density * if (newest) 1.6f else .8f
+            canvas.drawPath(line, paint)
+            val midtoneBin = LightScopeHistogram.bin(slice.midtone)
+            val x = left + (right - left) * midtoneBin / slice.bins.lastIndex
+            val y = baseline - height * slice.bins[midtoneBin] / peak
+            paint.style = Paint.Style.FILL
+            paint.color = referenceColor
+            canvas.drawCircle(x, y, density * if (newest) 2.4f else 1.4f, paint)
+        }
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.RIGHT
+        paint.color = 0xFFB3C3D1.toInt()
+        canvas.drawText(String.format(Locale.US, "%.1f s captured", span / 1000.0), right, top - 4 * density, paint)
+        drawAxis(canvas, left, right, bottom)
     }
 
     private fun drawTrace(
@@ -341,7 +498,7 @@ private class LightScopeChart(context: Context, private val referenceColor: Int)
             canvas.drawPath(fill, paint)
         }
         paint.style = Paint.Style.STROKE
-        paint.color = if (held) referenceColor else 0xFFECF3FA.toInt()
+        paint.color = if (held) referenceColor else liveColor
         paint.strokeWidth = density * if (held) 1f else 1.4f
         paint.pathEffect = if (held) referenceDash else null
         canvas.drawPath(line, paint)
