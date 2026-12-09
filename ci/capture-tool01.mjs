@@ -154,5 +154,22 @@ try {
  })()`);
  const photoPair=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Photo-Pair.png',Buffer.from(photoPair.data,'base64'));
+
+ await evalJS(`(async()=>{
+  const until=async f=>{for(let i=0;i<180&&!f();i++)await new Promise(r=>setTimeout(r,30));if(!f())throw Error('Capture desk: '+el('photoStatus').textContent)};
+  el('capturePresentation').scrollIntoView({block:'center'});
+  await until(()=>el('deskNext').textContent==='Build 3D'&&!el('deskRetake').hidden);
+  window.heldFirst=first;el('deskRetake').click();
+  await until(()=>live&&el('deskNext').textContent==='Capture B'&&!el('deskNext').disabled);
+  if(first!==window.heldFirst||capturedB||points.length)throw Error('Retake changed A or retained stale depth');
+  el('deskNext').click();await until(()=>!live&&capturedB&&el('deskNext').textContent==='Build 3D');
+  el('deskNext').click();await until(()=>points.length>=24&&el('deskNext').textContent==='Inspect full 3D');
+  for(const [i,label,value] of [[1,'Photo split',33],[2,'Feature pair',7],[3,'Orbit angle',50]]){
+   document.querySelectorAll('[data-lesson]')[i].click();await until(()=>el('deskLabel').textContent===label);
+   el('deskSlider').value=String(value);el('deskSlider').dispatchEvent(new Event('input'));
+   await until(()=>el('deskValue').textContent.startsWith(String(value)));
+  }
+  el('deskNext').click();if(process.stage!=='final'||save.disabled)throw Error('3D inspection or export unavailable');
+ })()`);
  ws.close();
 }finally{chrome.kill()}

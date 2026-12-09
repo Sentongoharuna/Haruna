@@ -87,6 +87,19 @@ internal fun checkStereoPresentation(runner:Instrumentation,app:Context){
         t.waitFor("exportable worked example"){eval("Boolean(report && points.length>=24 && !el('save').disabled)")== "true"}
         t.waitFor("live build display"){eval("el('presentationKind').textContent")== "\"Example reconstruction\""}
         SystemClock.sleep(250);saveWorkflowScreenshot(runner,app,"StudioBuilt")
+        fun review(stage:Int,label:String,value:Int,shot:String){
+            eval("document.querySelectorAll('[data-lesson]')[$stage].click()")
+            t.waitFor(label){eval("el('deskLabel').textContent")==("\""+label+"\"")}
+            eval("el('deskSlider').value='$value';el('deskSlider').dispatchEvent(new Event('input'))")
+            t.waitFor("selected value $value"){eval("el('deskValue').textContent").trim('"').startsWith(value.toString())}
+            SystemClock.sleep(140);saveWorkflowScreenshot(runner,app,shot)
+        }
+        review(1,"Photo split",32,"StudioSplit")
+        review(2,"Feature pair",9,"StudioLink")
+        review(3,"Orbit angle",55,"StudioOrbit")
+        check(eval("Boolean(report && points.length>=24 && !el('save').disabled)")=="true")
+        eval("el('deskNext').click()")
+        t.waitFor("full 3D inspection"){eval("el('reconstructionProcess').dataset.stage")=="\"final\""}
     }
 }
 internal fun checkMotionPresentation(runner:Instrumentation,app:Context){
