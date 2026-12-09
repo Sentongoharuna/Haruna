@@ -14,6 +14,7 @@ try {
  const palette=':root{--page:#0F1B3D;--card:#19294F;--ink:#FFFFFF;--muted:#FFFFFF;--line:#53698E;--accent:#D0B06F;--gap:8px;--radius:18px;--target:48px;--type:13px}';
  const css=readFileSync('app/src/main/assets/workflow_camera_tools.css','utf8');
  const html=readFileSync('app/src/main/assets/spatial_scene.html','utf8').replace('<body>','<body data-corner>').replace('</style>','</style><style>'+palette+css+'</style>');
+ await evalJS("window.Output={pickAssembly(){},cancelAssembly(){},saveAssembly(){}}");
  await evalJS('document.open();document.write('+JSON.stringify(html)+');document.close()');
  // Generated from the checked-in pipe-paving test photo using a horizontal crop.
  await evalJS("if(getComputedStyle(el('video')).display!=='none'||el('emptySource').hidden)throw Error('Empty video drew a stretched player');if(getComputedStyle(document.querySelector('.tool-layout')).gridTemplateColumns.split(' ').length!==2)throw Error('Expanded tool did not make two columns')");
@@ -58,5 +59,8 @@ try {
  await evalJS("showStage('matches');el('sceneAnalysis').open=true;el('sceneAnalysis').scrollIntoView({block:'start'})");
  const analysis=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Analysis.png',Buffer.from(analysis.data,'base64'));
+ await evalJS("el('clipAssembly').open=true;el('clipAssembly').scrollIntoView({block:'start'});if(el('clipAssembly').hidden)throw Error('Missing assembly panel')");
+ const assembly=await cdp('Page.captureScreenshot',{format:'png'});
+ writeFileSync('Tool-01-Assembly.png',Buffer.from(assembly.data,'base64'));
  ws.close();
 }finally{chrome.kill()}

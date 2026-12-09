@@ -37,8 +37,8 @@ internal class Tool01ClipAssembler(
 
     fun start(uris: List<Uri>) {
         if (busy) return
-        if (uris.size !in 2..12) {
-            update(if (canSave) "ready" else "idle", "Choose between 2 and 12 clips.", null)
+        if (uris.size < 2) {
+            update(if (canSave) "ready" else "idle", "Choose at least two clips.", null)
             return
         }
         val token = ++generation
