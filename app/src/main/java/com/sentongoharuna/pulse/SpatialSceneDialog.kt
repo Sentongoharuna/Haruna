@@ -62,14 +62,14 @@ class SpatialSceneDialog : DialogFragment() {
         }, "save-spatial-output").start()
     }
 
-    private fun sendPreview() {
+    private fun sendPreview(ticket: Int = 0) {
         val host = activity as? DevelopUgandaCameraActivity ?: return
         host.runOnUiThread {
             val view = browser ?: return@runOnUiThread
             val bitmap = runCatching { host.studioPreview().bitmap }.getOrNull()
             if (bitmap == null || !host.studioPreview().isShown) {
                 bitmap?.recycle()
-                view.evaluateJavascript("receivePreview(null)", null)
+                view.evaluateJavascript("receivePreview(null,0,$ticket)", null)
                 return@runOnUiThread
             }
             Thread({
@@ -87,7 +87,7 @@ class SpatialSceneDialog : DialogFragment() {
                 host.runOnUiThread {
                     if (browser === view) {
                         val value = data?.let { "'data:image/jpeg;base64,$it'" } ?: "null"
-                        browser?.evaluateJavascript("receivePreview($value,$at)", null)
+                        browser?.evaluateJavascript("receivePreview($value,$at,$ticket)", null)
                     }
                 }
             }, "spatial-guide-preview").start()
@@ -144,6 +144,9 @@ class SpatialSceneDialog : DialogFragment() {
                 if (corner) activity?.runOnUiThread {
                     if (clipAssembler?.canSave == true) assemblyDestination.launch("Around-Corners-Assembled.mp4")
                 }
+            }
+            @JavascriptInterface fun previewFrame(ticket: Int) {
+                if (corner) sendPreview(ticket)
             }
             @JavascriptInterface fun preview() {
                 if (corner) sendPreview()

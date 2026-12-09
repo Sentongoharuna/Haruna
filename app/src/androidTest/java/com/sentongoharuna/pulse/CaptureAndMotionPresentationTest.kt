@@ -83,7 +83,12 @@ internal fun checkStereoPresentation(runner:Instrumentation,app:Context){
             "Architectural example" to name
         }
         check(listOf("Capture photo A","Slide sideways for photo B","Match shared features","Inspect reconstructed depth").all{it in studioMovie})
-        eval("el('usePresentation').click()")
+        eval("el('checkExample').click()")
+        t.waitFor("measured photo pair"){eval("Boolean(importedPhotos && el('pairCheck').dataset.quality==='ready' && !report)")=="true"}
+        eval("el('pairCheck').scrollIntoView({block:'center'})")
+        check(eval("el('pairRegions').textContent").contains(" / 12"))
+        SystemClock.sleep(180);saveWorkflowScreenshot(runner,app,"StudioPairCheck")
+        eval("el('deskNext').click();el('capturePresentation').scrollIntoView({block:'center'})")
         t.waitFor("exportable worked example"){eval("Boolean(report && points.length>=24 && !el('save').disabled)")== "true"}
         t.waitFor("live build display"){eval("el('presentationKind').textContent")== "\"Example reconstruction\""}
         SystemClock.sleep(250);saveWorkflowScreenshot(runner,app,"StudioBuilt")
@@ -100,6 +105,13 @@ internal fun checkStereoPresentation(runner:Instrumentation,app:Context){
         check(eval("Boolean(report && points.length>=24 && !el('save').disabled)")=="true")
         eval("el('deskNext').click()")
         t.waitFor("full 3D inspection"){eval("el('reconstructionProcess').dataset.stage")=="\"final\""}
+        // Acquire a real frame through the activity's preview bridge on the emulator.
+        eval("el('live').click()")
+        t.waitFor("native camera frame in Studio"){eval("Boolean(live && latestPreview && presented && previewReadings.count>0 && !left.disabled)")=="true"}
+        eval("left.click();el('pairCheck').scrollIntoView({block:'center'})")
+        t.waitFor("held first camera photo"){eval("Boolean(live && first && !el('pairCheck').hidden && el('pairSource').textContent==='LIVE CAMERA')")=="true"}
+        SystemClock.sleep(240);saveWorkflowScreenshot(runner,app,"StudioCameraA")
+        eval("stopLive()")
     }
 }
 internal fun checkMotionPresentation(runner:Instrumentation,app:Context){
