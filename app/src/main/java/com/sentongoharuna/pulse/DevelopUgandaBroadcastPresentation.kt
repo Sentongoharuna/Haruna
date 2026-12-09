@@ -186,7 +186,8 @@ object DevelopUgandaBroadcastPresentation {
         val sectionTab = view.tag == "studio_section_tab"
         val fill = if (sectionTab) DevelopUgandaFivemods8Theme.surface else if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
             DevelopUgandaButtonWeight.PRIMARY -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .48f).let { highlight ->
-                if (ColorUtils.calculateContrast(DevelopUgandaFivemods8Theme.content, highlight) >= 4.5) highlight
+                val background = ColorUtils.compositeColors(highlight, DevelopUgandaFivemods8Theme.surface)
+                if (ColorUtils.calculateContrast(DevelopUgandaFivemods8Theme.content, background) >= 4.5) background
                 else ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .25f)
             }
             DevelopUgandaButtonWeight.DESTRUCTIVE -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surface, DevelopUgandaFivemods8Theme.record, .12f)
