@@ -169,7 +169,7 @@ internal class MotionHistoryDeck(private val camera: DevelopUgandaCameraActivity
     private val status=line(14f,tint).apply{tag="tool04_history_status"}
     private val counts=line(13f,Color.WHITE).apply{tag="tool04_event_counts"}
     private val explanation=line(12f,0xffb6cacc.toInt())
-    private val legend=line(12f,0xffb6cacc.toInt()).apply{text="Cyan brightens  ·  Amber darkens  ·  Recent events glow"}
+    private val legend=line(12f,0xffb6cacc.toInt()).apply{text="Cyan brightens  ·  Amber darkens  ·  Older marks fade"}
     private var started=0L
     private var pass:MotionPass?=null
     private var demoAt=-1L

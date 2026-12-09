@@ -72,6 +72,17 @@ internal fun checkStereoPresentation(runner:Instrumentation,app:Context){
             t.waitFor("active $name"){eval("document.querySelectorAll('[data-lesson]')[$index].getAttribute('aria-pressed')")=="\"true\""}
             SystemClock.sleep(160);saveWorkflowScreenshot(runner,app,"Studio$name")
         }
+        var selected=-1
+        val studioMovie=captureScopeSequence(runner,app,"Studio-Presentation.zip"){ elapsed->
+            val index=(elapsed/2650L).toInt().coerceAtMost(3)
+            if(index!=selected){
+                eval("document.querySelectorAll('[data-lesson]')[$index].click();el('presentationPlay').click()")
+                selected=index
+            }
+            val name=eval("el('presentationTitle').textContent").trim('"')
+            "Architectural example" to name
+        }
+        check(listOf("Capture photo A","Slide sideways for photo B","Match shared features","Inspect reconstructed depth").all{it in studioMovie})
         eval("el('usePresentation').click()")
         t.waitFor("exportable worked example"){eval("Boolean(report && points.length>=24 && !el('save').disabled)")== "true"}
         t.waitFor("live build display"){eval("el('presentationKind').textContent")== "\"Example reconstruction\""}

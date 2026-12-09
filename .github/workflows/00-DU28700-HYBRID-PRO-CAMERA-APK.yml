@@ -118,6 +118,7 @@ jobs:
             adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
             for page in Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback NightViewCompact NightViewWide NightViewScope NightViewReview LightScopeCompact LightScopeWide LightScopeComparison LightScopeHistory LightScopeTrails LightScopeWideSurface LightScopeFieldLive LightScopeFieldWide LightScopeTracksLive LightScopeTracksWide LightScopeReliefLive LightScopeReliefWide StudioPhotoA StudioPhotoB StudioMatches StudioPoints StudioBuilt MotionLive; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
+            adb pull /sdcard/Download/develop.uganda/Studio-Presentation.zip
             adb pull /sdcard/Download/develop.uganda/MotionHistory-Pass.zip
             adb pull /sdcard/Download/develop.uganda/LightScope-Relief.zip
             adb pull /sdcard/Download/develop.uganda/LightScope-Tracks.zip
@@ -167,6 +168,7 @@ jobs:
             LightScope-Tracks.zip
             LightScope-Relief.zip
             MotionHistory-Pass.zip
+            Studio-Presentation.zip
             Editor-Tracks.png
             Tabletop-Interview.png
             Gallery-Actions.png
