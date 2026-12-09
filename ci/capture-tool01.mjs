@@ -16,6 +16,7 @@ try {
  const html=readFileSync('app/src/main/assets/spatial_scene.html','utf8').replace('<body>','<body data-corner>').replace('</style>','</style><style>'+palette+css+'</style>');
  await evalJS('document.open();document.write('+JSON.stringify(html)+');document.close()');
  // Generated from the checked-in pipe-paving test photo using a horizontal crop.
+ await evalJS("if(getComputedStyle(el('video')).display!=='none'||el('emptySource').hidden)throw Error('Empty video drew a stretched player');if(getComputedStyle(document.querySelector('.tool-layout')).gridTemplateColumns.split(' ').length!==2)throw Error('Expanded tool did not make two columns')");
  const fixture=readFileSync('ci/tool01-paving-sample.mp4').toString('base64');
  await evalJS(`(async()=>{
   const until=async f=>{for(let i=0;i<160&&!f();i++)await new Promise(r=>setTimeout(r,40));if(!f())throw Error(msg.textContent)};
@@ -38,7 +39,13 @@ try {
  const screen=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,
   clip:{x:0,y:0,width:832,height:Math.ceil(size.height),scale:1}});
  writeFileSync('Tool-01-Comparison.png',Buffer.from(screen.data,'base64'));
+ await evalJS("showStage('matches');window.beforeFold=points.length;window.scrollTo(0,0)");
+ const wide=await cdp('Page.captureScreenshot',{format:'png'});
+ writeFileSync('Tool-01-Unfolded.png',Buffer.from(wide.data,'base64'));
  await cdp('Emulation.setDeviceMetricsOverride',{width:399,height:931,deviceScaleFactor:2,mobile:true});
+ await evalJS("if(getComputedStyle(document.querySelector('.tool-layout')).gridTemplateColumns.split(' ').length!==1||points.length!==window.beforeFold)throw Error('Folded layout lost the compact column or result');showStage('matches');el('reconstructionProcess').scrollIntoView({block:'start'})");
+ const folded=await cdp('Page.captureScreenshot',{format:'png'});
+ writeFileSync('Tool-01-Folded.png',Buffer.from(folded.data,'base64'));
  await evalJS("setMode('coverage');document.getElementById('workspace').scrollIntoView({block:'start'})");
  const compact=await cdp('Page.captureScreenshot',{format:'png'});
  writeFileSync('Tool-01-Coverage.png',Buffer.from(compact.data,'base64'));

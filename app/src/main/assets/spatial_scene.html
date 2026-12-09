@@ -73,11 +73,13 @@
 <body>
 <header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
 
+<div class="tool-layout"><section class="tool-inputs" aria-label="Source and capture">
 <p>Film a still room. Keep the phone level, face straight ahead and slide slowly sideways. Include textured surfaces. Choose two nearby frames with the same objects in view.</p>
 <input id="file" type="file" accept="video/*">
 <div id="liveControls" class="corner-only"><button id="live">Start live capture guide</button>
 <p id="guide" role="status">Open a video or use the camera to select two views.</p></div>
-<video id="video" playsinline muted></video><canvas id="liveSource" class="corner-only" hidden></canvas>
+<div id="emptySource" class="tool-empty">Choose a video or start the live guide to see the source here.</div>
+<video id="video" playsinline muted hidden></video><canvas id="liveSource" class="corner-only" hidden></canvas>
 <label>Frame <input id="seek" type="range" min="0" max="1000" value="0" disabled></label>
 <details><summary>Capture settings</summary>
 <label>Camera travel <select id="direction"><option value="1">Right</option><option value="-1">Left</option></select></label>
@@ -87,6 +89,8 @@
 <label>Horizontal lens field of view in degrees <input id="fov" type="number" min="20" max="150" value="61" step="any"></label>
 <p>Measure travel between the two camera positions for approximate metric depth. Enter the field of view of the recorded frame. Leave travel empty for relative units.</p></details>
 <output id="timing"></output><br><button id="left" disabled>Set first view</button><button id="right" disabled>Build from second view</button>
+</section>
+<section class="tool-result" aria-label="Reconstruction and exports">
 <section id="reconstructionProcess" class="corner-only" hidden aria-labelledby="processHeading">
 <h2 id="processHeading">Reconstruction stages</h2>
 <div id="processSteps">
@@ -126,6 +130,7 @@
 <button id="still">Save still</button><button id="orbitClip">Save orbit clip</button>
 </section>
 <button id="save" disabled>Save 3D points (.ply)</button><p id="msg" role="status"></p>
+</section></div>
 <script>
 // Compare normalized grayscale patches across nearly horizontal stereo pairs.
 function* matchViews(first,second,w,h,{step,travel,threshold}){
@@ -198,11 +203,11 @@ function reset(){
   selected = null;
  }
  report=null;el('inspect').hidden=true;points=[];save.disabled=true;c.hidden=el('zoomLabel').hidden=true}
-el('file').onchange=e=>{if(!e.target.files.length||saveInProgress||exportingView)return;stopLive();cameraPair=false;liveImage.hidden=true;v.hidden=false;reset();first=null;firstSize=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);const file=e.target.files[0];sourceKey=JSON.stringify([file.name,file.size,file.lastModified]);src=URL.createObjectURL(file);v.src=src;msg.textContent='Loading video…'};
+el('file').onchange=e=>{if(!e.target.files.length||saveInProgress||exportingView)return;stopLive();cameraPair=false;liveImage.hidden=true;v.hidden=true;el('emptySource').hidden=true;reset();first=null;firstSize=null;el('timing').textContent='';left.disabled=right.disabled=seek.disabled=true;if(src)URL.revokeObjectURL(src);const file=e.target.files[0];sourceKey=JSON.stringify([file.name,file.size,file.lastModified]);src=URL.createObjectURL(file);v.src=src;msg.textContent='Loading video…'};
 let presented=null, generation=0;
 function acceptFrame(attempt=0){const id=++generation;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(id!==generation||cameraPair||v.seeking||v.readyState<2)return;presented=grab();if(presented[3]===0){if(attempt<45)setTimeout(()=>{if(id===generation)acceptFrame(attempt+1)},24);else msg.textContent='Choose a frame using the slider.';return}el('timing').textContent='Current '+v.currentTime.toFixed(2)+' s'+(first?' · First '+firstTime.toFixed(2)+' s':'');left.disabled=false;right.disabled=!first||v.currentTime<=firstTime;queueGuide()}));}
-v.onloadeddata=()=>{if(!(v.duration>0&&isFinite(v.duration))){msg.textContent='Choose a video with a known duration.';return}const ratio=240/Math.max(v.videoWidth,v.videoHeight);frame.width=Math.max(1,Math.round(v.videoWidth*ratio));frame.height=Math.max(1,Math.round(v.videoHeight*ratio));seek.value=0;seek.disabled=false;v.currentTime=Math.min(.01,v.duration/2);acceptFrame();msg.textContent='Choose the first view.'};
-v.onerror=()=>msg.textContent='This video could not be opened.';
+v.onloadeddata=()=>{if(!(v.duration>0&&isFinite(v.duration))){el('emptySource').hidden=false;msg.textContent='Choose a video with a known duration.';return} if(!cameraPair){v.hidden=false;el('emptySource').hidden=true;}const ratio=240/Math.max(v.videoWidth,v.videoHeight);frame.width=Math.max(1,Math.round(v.videoWidth*ratio));frame.height=Math.max(1,Math.round(v.videoHeight*ratio));seek.value=0;seek.disabled=false;v.currentTime=Math.min(.01,v.duration/2);acceptFrame();msg.textContent='Choose the first view.'};
+v.onerror=()=>{v.hidden=true;if(!cameraPair)el('emptySource').hidden=false;msg.textContent='This video could not be opened.';};
 seek.oninput=()=>{if(building){reset();msg.textContent="Build interrupted. Choose the second view again."}generation++;presented=null;left.disabled=right.disabled=true;v.currentTime=Math.min(Math.max(0,v.duration-.03),v.duration*seek.value/1000)};
 v.onseeked=()=>acceptFrame();
 function grab(){ctx.drawImage(v,0,0,frame.width,frame.height);return ctx.getImageData(0,0,frame.width,frame.height).data}
@@ -545,7 +550,8 @@ function stopLive(keepPair = false) {
  presented = first = null;
  left.disabled = right.disabled = true;
  liveImage.hidden = true;
- if (src) {
+ el('emptySource').hidden = Boolean(src&&v.readyState>=2);
+ if (src&&v.readyState>=2) {
   v.hidden = false;
   const ratio=240/Math.max(v.videoWidth,v.videoHeight);
   frame.width=Math.max(1,Math.round(v.videoWidth*ratio));
@@ -878,7 +884,7 @@ if (studio) {
   reset();
   generation++;
   first=presented=null;firstSize=null;
-  v.pause();v.hidden=true;liveImage.hidden=false;seek.disabled=true;
+  v.pause();v.hidden=true;liveImage.hidden=false;el('emptySource').hidden=true;seek.disabled=true;
   left.disabled=right.disabled=true;
   el('guide').textContent='Opening live guide…';el('live').textContent='Stop live guide';
   cameraPair=live=true;requestPreview();

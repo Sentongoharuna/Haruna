@@ -70,6 +70,20 @@ class SphericalReframeDialog : DialogFragment() {
         return AlertDialog.Builder(ctx).setTitle("Tool 09 · Reframe 360° video").setView(view)
             .setNegativeButton("Close", null).create()
     }
+    override fun onStart() {
+        super.onStart()
+        resizeTool()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        resizeTool()
+    }
+
+    private fun resizeTool() {
+        dialog?.window?.let { WorkflowToolPage.sizeDialog(it, requireActivity()) }
+    }
+
     override fun onDestroyView() {
         callback?.onReceiveValue(null)
         callback = null

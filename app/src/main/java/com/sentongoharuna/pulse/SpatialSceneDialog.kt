@@ -18,6 +18,7 @@ import java.io.File
 
 class SpatialSceneDialog : DialogFragment() {
     private var browser: WebView? = null
+    private var toolRoot: android.widget.FrameLayout? = null
     private var callback: ValueCallback<Array<Uri>>? = null
     private var temp: File? = null
     private var outputKind = "ply"
@@ -131,7 +132,11 @@ class SpatialSceneDialog : DialogFragment() {
         val content = if (corner) html.replace("<body>", "<body data-corner>") else html
         view.loadDataWithBaseURL("https://scene.invalid/", WorkflowToolPage.style(ctx, content), "text/html", "UTF-8", null)
         return if (corner) {
-            Dialog(ctx, android.R.style.Theme_Material_NoActionBar).apply { setContentView(view) }
+            Dialog(ctx, android.R.style.Theme_Material_NoActionBar).apply {
+                val root = android.widget.FrameLayout(ctx).apply { addView(view, ViewGroup.LayoutParams(-1, -1)) }
+                toolRoot = root
+                setContentView(root)
+            }
         } else {
             AlertDialog.Builder(ctx).setTitle("Tool 10 · Filmed location to 3D").setView(view)
                 .setNegativeButton("Close", null).create()
@@ -140,7 +145,18 @@ class SpatialSceneDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        if (corner) dialog?.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        val window = dialog?.window ?: return
+        if (corner) {
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            toolRoot?.let { WorkflowToolPage.fitSystemBars(window, it) }
+        } else {
+            WorkflowToolPage.sizeDialog(window, requireActivity())
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!corner) dialog?.window?.let { WorkflowToolPage.sizeDialog(it, requireActivity()) }
     }
 
     private fun openOutput(kind: String): Boolean = synchronized(this) {
@@ -164,6 +180,7 @@ class SpatialSceneDialog : DialogFragment() {
         callback = null
         browser?.apply { removeJavascriptInterface("Output"); stopLoading(); destroy() }
         browser = null
+        toolRoot = null
         synchronized(this) { temp?.delete(); temp = null }
         super.onDestroyView()
     }

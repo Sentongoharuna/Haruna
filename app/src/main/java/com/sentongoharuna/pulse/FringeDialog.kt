@@ -130,5 +130,19 @@ class FringeDialog : DialogFragment() {
         listOf(status,values).forEach { DevelopUgandaFivemods8Theme.applyTypeScale(it,13f); it.setTextColor(DevelopUgandaFivemods8Theme.content) }
         return AlertDialog.Builder(ctx).setTitle("Tool 12 · Color fringe correction").setView(scroll).setNegativeButton("Close",null).create()
     }
+    override fun onStart() {
+        super.onStart()
+        resizeTool()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        resizeTool()
+    }
+
+    private fun resizeTool() {
+        dialog?.window?.let { WorkflowToolPage.sizeDialog(it, requireActivity(), maxWidthDp = 580) }
+    }
+
     override fun onDestroy(){revision.incrementAndGet();worker.shutdown();super.onDestroy()}
 }

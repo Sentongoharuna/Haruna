@@ -1,10 +1,10 @@
 <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{background:#101b32;color:white;font:15px sans-serif;margin:12px}canvas{width:100%;touch-action:none;background:black}button,input{margin:4px 0;padding:6px}video{display:none}</style>
-<p>Open a stitched 2:1 spherical video. Drag to look around. Save records your chosen view from the current position in silent 720p WebM.</p>
-<input id="file" type="file" accept="video/*"><canvas id="screen" width="1280" height="720"></canvas>
-<video id="video" playsinline muted></video>
+<body><div class="tool-layout tool-reframe"><section class="tool-inputs" aria-label="360-degree video controls"><p>Open a stitched 2:1 spherical video. Drag to look around. Save records your chosen view from the current position in silent 720p WebM.</p>
+<input id="file" type="file" accept="video/*">
+<video id="video" playsinline muted></video><div class="tool-transport">
 <button id="play" disabled>Play / pause</button> <button id="save" disabled>Record view</button>
-<label>Position <input id="seek" type="range" min="0" max="1000" value="0"></label><p id="msg" role="status"></p>
+<label>Position <input id="seek" type="range" min="0" max="1000" value="0"></label><p id="msg" role="status"></p></div></section><section class="tool-result" aria-label="360-degree preview"><canvas id="screen" width="1280" height="720"></canvas></section></div>
 <script>
 const el=id=>document.getElementById(id),c=el('screen'),v=el('video'),play=el('play'),save=el('save'),file=el('file'),seek=el('seek'),msg=el('msg');
 const gl=c.getContext('webgl',{alpha:false,preserveDrawingBuffer:true});let yaw=0,pitch=0,url,rec,chain,failed,drag;
