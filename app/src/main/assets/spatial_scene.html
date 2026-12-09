@@ -101,6 +101,14 @@
 @media(prefers-reduced-motion:reduce) {
  [data-corner] #processProgress::-webkit-progress-value {transition:none}
 }
+
+[data-corner] .studio-telemetry {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:7px 0}
+[data-corner] .studio-telemetry div {min-width:0;display:grid;gap:2px;padding:6px 7px;border:1px solid #3d597d;border-radius:6px;background:#0d192c}
+[data-corner] .studio-telemetry span {font-size:11px;color:#dceaff;overflow-wrap:anywhere}
+[data-corner] .studio-telemetry strong {font-variant-numeric:tabular-nums;color:#a3fff0;font-size:13px}
+[data-corner] #scanTelemetry h3 {font-size:12px;color:#e9f2ff;margin:5px 0}
+[data-corner] #matchHistory {display:block;width:100%;max-height:94px;object-fit:fill;border:1px solid #3d597d;border-radius:6px;background:#0a1424}
+[data-corner] #scanTelemetry[hidden],[data-corner] #liveTelemetry[hidden] {display:none}
 </style>
 <body>
 <header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
@@ -109,7 +117,12 @@
 <p>Film a still room. Keep the phone level, face straight ahead and slide slowly sideways. Include textured surfaces. Choose two nearby frames with the same objects in view.</p>
 <input id="file" type="file" accept="video/*">
 <div id="liveControls" class="corner-only"><button id="live">Start live capture guide</button>
-<p id="guide" role="status">Open a video or use the camera to select two views.</p></div>
+<p id="guide" role="status">Open a video or use the camera to select two views.</p>
+<div id="liveTelemetry" class="studio-telemetry" hidden aria-label="Live guide readings">
+<div><span>Previews read</span><strong id="previewCount">0</strong></div>
+<div><span>Preview interval</span><strong id="previewInterval">—</strong></div>
+<div><span>Image brightness</span><strong id="previewBrightness">—</strong></div>
+</div></div>
 <div id="emptySource" class="tool-empty">Choose a video or start the live guide to see the source here.</div>
 <video id="video" playsinline muted hidden></video><canvas id="liveSource" class="corner-only" hidden></canvas>
 <label>Frame <input id="seek" type="range" min="0" max="1000" value="0" disabled></label>
@@ -145,6 +158,15 @@
 <button id="processCancel" hidden>Cancel build</button>
 <div id="processMetrics" hidden>
 <span>Samples<strong id="samplesRead">0</strong></span><span>Verified<strong id="matchesRead">0</strong></span><span>Discarded<strong id="rejectedRead">0</strong></span>
+</div>
+<div id="scanTelemetry" hidden>
+<div class="studio-telemetry" aria-label="Reconstruction timing">
+<div><span>Elapsed scan</span><strong id="scanElapsed">—</strong></div>
+<div><span>Samples / second</span><strong id="scanThroughput">—</strong></div>
+<div><span>Verified rate</span><strong id="scanVerifiedRate">—</strong></div>
+</div>
+<h3>Verified rate by batch</h3>
+<canvas id="matchHistory" width="480" height="76" aria-label="Verified match rate by processed batch"></canvas>
 </div>
 <canvas id="processCanvas" aria-label="Selected reconstruction stage"></canvas>
 <div id="processScale" hidden><span>Near</span><i aria-hidden="true"></i><span>Far</span></div>
@@ -360,6 +382,7 @@ const process = {
  points:[],
  counts:null,
  analysis:null,
+ scanHistory:[],
  scan:null,
  selectedMatch:null,
  unit:''
@@ -381,6 +404,8 @@ function resetProcess() {
  process.points=[];
  process.counts=null;
  process.analysis=null;
+ process.scanHistory=[];
+ el('scanTelemetry').hidden=true;
  el('sceneAnalysis').hidden=true;
  el('sceneAnalysis').open=false;
  process.scan=null;
@@ -439,6 +464,11 @@ function createAnalysis(points,counts,width,height,report) {
   sources:{first_s:report.first_s,second_s:report.second_s,live:report.live,sampled_width:width,sampled_height:height},
   matching:{checked:counts.checked,verified:points.length,no_clear_match:counts.unmatched,
    failed_return_match:counts.inconsistent,match_threshold:report.match_threshold,sample_step_px:report.sample_step},
+  scan:process.scanHistory.length?{
+   elapsed_ms:Math.round(process.scanHistory[process.scanHistory.length-1].elapsedMs),
+   batches:process.scanHistory.map(batch=>({rows_processed:batch.rows,samples:batch.samples,verified:batch.verified,
+    elapsed_ms:Math.round(batch.elapsedMs)}))
+  }:null,
   coverage:{grid_columns:12,grid_rows:8,source_a_cells:occupiedCells(points,width,height,6),
    source_b_cells:occupiedCells(points,width,height,8)},
   shifts:{median_sideways_px:depthPercentile(lateral,.5),median_vertical_px:depthPercentile(vertical,.5)},
@@ -461,7 +491,7 @@ function updateLiveCounter(id,value) {
  const node=el(id), label=String(value);
  if(node.textContent===label)return;
  node.textContent=label;
- if(building&&node.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+ if((building||live)&&node.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
   for(const animation of node.getAnimations())animation.cancel();
   node.animate([{opacity:.72,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],
     {duration:170,easing:'ease-out'});
@@ -598,6 +628,7 @@ function paintStage() {
  }
 
  el('processMetrics').hidden=!(stage==='matches'&&counts);
+ el('scanTelemetry').hidden=!process.scanHistory.length||(!building&&stage!=='matches');
  if(counts){
   updateLiveCounter('samplesRead',counts.checked);
   updateLiveCounter('matchesRead',matches.length);
@@ -646,7 +677,8 @@ async function matchWithProgress(iterator, height, step, token) {
  const progress=el('processProgress');
  progress.max=Math.max(1,total);
  progress.value=0;
- let next=iterator.next(), rows=0;
+ const started=performance.now();
+ let next=iterator.next(), rows=0, checked=0, verified=0;
  while(!next.done) {
   const state=next.value;
   rows++;
@@ -656,6 +688,10 @@ async function matchWithProgress(iterator, height, step, token) {
    progress.value=rows;
    updateLiveCounter('buildPercent',Math.round(100*rows/total)+'%');
    process.scan=rows/total;
+   recordScanBatch(rows,total,state.checked-checked,state.matches.length-verified,
+    performance.now()-started,state.checked,state.matches.length);
+   checked=state.checked;
+   verified=state.matches.length;
    el('processStatus').textContent='Matching row '+rows+' of '+total+' · '+state.matches.length+' verified pairs';
    showStage(process.stage==='sources'&&rows===1?'matches':process.stage);
    await new Promise(requestAnimationFrame);
@@ -664,6 +700,49 @@ async function matchWithProgress(iterator, height, step, token) {
   next=iterator.next();
  }
  return next.value;
+}
+
+function recordScanBatch(rows,total,samples,verified,elapsedMs,checked,totalVerified) {
+ process.scanHistory.push({rows,total,samples,verified,elapsedMs});
+ updateLiveCounter('scanElapsed',(elapsedMs/1000).toFixed(2)+' s');
+ updateLiveCounter('scanThroughput',elapsedMs>0?Math.round(checked*1000/elapsedMs):'—');
+ updateLiveCounter('scanVerifiedRate',checked?(100*totalVerified/checked).toFixed(1)+'%':'—');
+ const canvas=el('matchHistory'), ink=canvas.getContext('2d'), w=canvas.width,h=canvas.height;
+ ink.clearRect(0,0,w,h);
+ const x0=37,x1=w-12,y0=9,y1=h-12;
+ ink.font='10px sans-serif';
+ ink.textAlign='right';
+ for(const part of [0,.5,1]){
+  const y=y1-(y1-y0)*part;
+  ink.fillStyle='#bbd1e8';ink.fillText(Math.round(100*part)+'%',x0-5,y+3);
+  ink.strokeStyle='#304767';ink.beginPath();ink.moveTo(x0,y);ink.lineTo(x1,y);ink.stroke();
+ }
+ const points=process.scanHistory.map(batch=>[
+  x0+(x1-x0)*batch.rows/batch.total,
+  y1-(y1-y0)*(batch.samples?batch.verified/batch.samples:0)
+ ]);
+ ink.strokeStyle='#97f9e8';ink.lineWidth=2;ink.beginPath();
+ points.forEach(([x,y],i)=>i?ink.lineTo(x,y):ink.moveTo(x,y));
+ ink.stroke();
+ ink.fillStyle='#ccfff5';
+ const last=points[points.length-1];
+ ink.beginPath();ink.arc(last[0],last[1],3,0,Math.PI*2);ink.fill();
+ canvas.setAttribute('aria-label','Latest batch '+verified+' verified of '+samples+' samples');
+}
+
+let previewReadings={count:0,last:null};
+function trackLivePreview(at,pixels) {
+ const interval=previewReadings.last===null?null:Math.max(0,at-previewReadings.last);
+ previewReadings.last=at;
+ previewReadings.count++;
+ let total=0,n=0;
+ for(let i=0;i<pixels.length;i+=64){
+  total+=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];n++;
+ }
+ updateLiveCounter('previewCount',previewReadings.count);
+ updateLiveCounter('previewInterval',interval===null?'—':interval.toFixed(2)+' s');
+ updateLiveCounter('previewBrightness',n?Math.round(100*total/(255*n))+'%':'—');
+ el('liveTelemetry').hidden=false;
 }
 
 function queueGuide() {
@@ -716,6 +795,7 @@ function stopLive(keepPair = false) {
  clearTimeout(previewRequest);
  clearTimeout(previewExpiry);
  previewPending = false;
+ el('liveTelemetry').hidden=true;
  el('live').textContent = 'Start live capture guide';
  if (keepPair) return;
  cameraPair=false;
@@ -764,6 +844,7 @@ function receivePreview(uri, at) {
   liveInk.drawImage(frame, 0, 0);
   presented = ctx.getImageData(0, 0, frame.width, frame.height).data;
   liveTime = at;
+  trackLivePreview(at,presented);
   left.disabled = false;
   right.disabled = !first || at <= firstTime;
   el('timing').textContent = first ? (at - firstTime).toFixed(1)+' s since first view' : 'Live camera';
@@ -1060,6 +1141,7 @@ if (studio) {
   v.pause();v.hidden=true;liveImage.hidden=false;el('emptySource').hidden=true;seek.disabled=true;
   left.disabled=right.disabled=true;
   el('guide').textContent='Opening live guide…';el('live').textContent='Stop live guide';
+  previewReadings={count:0,last:null};
   cameraPair=live=true;requestPreview();
  };
  for (const tab of ['comparison','coverage','orbit']) el(tab).onclick = () => { if (!exportingView) setMode(tab); };

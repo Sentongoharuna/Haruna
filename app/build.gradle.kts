@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29159
-        versionName = "291.59-live-reconstruction-dashboard"
+        versionCode = 29160
+        versionName = "291.60-live-scan-telemetry"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
