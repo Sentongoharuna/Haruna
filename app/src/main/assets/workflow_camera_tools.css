@@ -65,3 +65,14 @@ body {box-sizing:border-box;width:auto;max-width:1180px;margin:0 auto;padding:cl
 @media (min-width: 620px) and (min-height: 500px) {
   .tool-inputs, .tool-result { padding: clamp(14px, 2vw, 24px); background: var(--card); }
 }
+
+.tool-layout details[open] { border-inline-start: 3px solid var(--accent); }
+.tool-layout details[open] > summary { color: var(--ink); }
+.tool-layout button[aria-pressed="true"], .tool-layout button[aria-selected="true"] {
+  border-color: var(--accent);
+  background-color: color-mix(in srgb, var(--card) 82%, var(--accent));
+}
+.tool-layout button:enabled:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  .tool-layout button:enabled:active { transform: none; }
+}

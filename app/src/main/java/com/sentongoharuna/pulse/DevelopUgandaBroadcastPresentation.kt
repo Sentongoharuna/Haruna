@@ -183,13 +183,18 @@ object DevelopUgandaBroadcastPresentation {
         expandTarget: Boolean = true,
         outdoor: Boolean = false,
     ) {
-        val fill = if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
-            DevelopUgandaButtonWeight.PRIMARY -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .25f)
+        val sectionTab = view.tag == "studio_section_tab"
+        val fill = if (sectionTab) DevelopUgandaFivemods8Theme.surface else if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
+            DevelopUgandaButtonWeight.PRIMARY -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .48f).let { highlight ->
+                if (ColorUtils.calculateContrast(DevelopUgandaFivemods8Theme.content, highlight) >= 4.5) highlight
+                else ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .25f)
+            }
             DevelopUgandaButtonWeight.DESTRUCTIVE -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surface, DevelopUgandaFivemods8Theme.record, .12f)
             DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
             else -> DevelopUgandaFivemods8Theme.surfaceRaised
         }
         val border = when {
+            sectionTab -> DevelopUgandaFivemods8Theme.transparent
             (latched && !view.isSelected) || weight == DevelopUgandaButtonWeight.PRIMARY -> accent
             weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
             outdoor -> android.graphics.Color.rgb(187,204,221)
@@ -359,10 +364,10 @@ object DevelopUgandaBroadcastPresentation {
         if (view.tag == "du_page_title") WorkflowMenuStyle.heading(view)
         else DevelopUgandaFivemods8Theme.applyTypeScale(view, requested)
         view.includeFontPadding = false
-        view.setLineSpacing(0f, 1f)
+        view.setLineSpacing(0f, if (view !is Button && !telemetry && raw.length > 55) 1.12f else 1f)
         if (view.tag == "du_section_label") {
-            view.text = raw.uppercase(Locale.US)
-            view.letterSpacing = 0.08f
+            androidx.core.view.ViewCompat.setAccessibilityHeading(view, true)
+            view.letterSpacing = 0.02f
             view.setTextColor(DevelopUgandaFivemods8Theme.contentDim)
         }
         if (numericMatches.isNotEmpty()) {

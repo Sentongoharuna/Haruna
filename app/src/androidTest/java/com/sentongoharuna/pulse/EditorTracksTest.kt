@@ -86,7 +86,15 @@ internal fun checkEditorTracks(runner: Instrumentation, app: Context, tests: Con
         await("source frames") { (tag("editor_frame") as TextView).text.contains("/ 60") && tag("track_tool_trim").isEnabled }
         press("track_video_0")
         check(tools() == listOf("Trim", "Split", "Colour"))
-        ui { check(tag("editor_preview").width >= editor!!.findViewById<View>(android.R.id.content).width * .84) }
+        ui {
+            check(tag("editor_preview").width >= editor!!.findViewById<View>(android.R.id.content).width * .84)
+            val tabs = tag("editor_workspace_tabs")
+            val scroll = tag("editor_workspace_scroll") as android.widget.ScrollView
+            check(tabs.parent === scroll.parent && tabs.bottom <= scroll.top)
+            scroll.fullScroll(View.FOCUS_DOWN)
+            check(tabs.getGlobalVisibleRect(android.graphics.Rect()))
+            scroll.scrollTo(0, 0)
+        }
         press("track_tool_trim")
         slider("track_trim_in", 6); slider("track_trim_out", 53)
         button("Apply")

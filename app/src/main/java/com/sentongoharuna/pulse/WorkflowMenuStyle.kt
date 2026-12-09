@@ -27,6 +27,7 @@ internal object WorkflowMenuStyle {
     fun description(view: TextView, compact: Boolean = false) {
         theme.applyTypeScale(view, if (compact) 13f else 14f)
         view.setTextColor(theme.contentDim)
+        view.setLineSpacing(0f, 1.12f)
     }
 
     fun label(view: TextView, title: String, value: String, numberAccent: Int? = null) {

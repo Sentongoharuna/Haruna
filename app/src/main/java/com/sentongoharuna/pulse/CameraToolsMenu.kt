@@ -98,6 +98,14 @@ internal class CameraToolsMenu(
             }.apply { gravity = Gravity.CENTER; contentDescription = "Live Coach" }, LinearLayout.LayoutParams(dp(48), dp(48)))
             box.addView(header)
             val items = LinearLayout(camera).apply { orientation = LinearLayout.VERTICAL }
+            val recentTitle = camera.duSharedPreferences("studio_tools", android.content.Context.MODE_PRIVATE)
+                .getString("recent_title", null)
+            tools.firstOrNull { it.title == recentTitle }?.let { tool ->
+                val recent = button("Resume · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_resume") {
+                    showControls(box, tool.title, tool.controls)
+                }
+                items.addView(recent, LinearLayout.LayoutParams(-1, -2))
+            }
             tools.forEachIndexed { index, (title, original, status) ->
                 items.addView(button(title.removePrefix("Tool ") + "\n" + status(), "numbered_tool_${index + 1}") {
                     showControls(box, title, original)
@@ -116,6 +124,8 @@ internal class CameraToolsMenu(
 
     private fun showControls(box: LinearLayout, title: String, original: LinearLayout) {
         val controls = original.getChildAt(1) ?: return
+        camera.duSharedPreferences("studio_tools", android.content.Context.MODE_PRIVATE)
+            .edit().putString("recent_title", title).apply()
         val visibility = controls.visibility
         val alpha = controls.alpha
         val offset = controls.translationY

@@ -355,6 +355,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         window.statusBarColor = DevelopUgandaFivemods8Theme.surface
         window.navigationBarColor = DevelopUgandaFivemods8Theme.surface
 
+        editorPage = savedInstanceState?.getInt("studio_editor_page", 0)?.coerceIn(0, 2) ?: 0
         buildUi()
         buildPlayer()
         readTimelineDraft()?.let(::restoreDraft)
@@ -384,6 +385,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("audio_track_selected", audioSelected)
+        outState.putInt("studio_editor_page", editorPage)
     }
 
     override fun onDestroy() {
@@ -413,6 +415,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             }
 
         val tabs = LinearLayout(this).apply {
+            tag = "editor_workspace_tabs"
             setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceRaised)
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
@@ -1010,6 +1013,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val outputs = (0 until root.childCount).map(root::getChildAt).filterNot { it in timelineViews + importViews + trimViews + sharedViews }
         val pages = listOf("Timeline", "Quick cut", "Output")
         fun showPage(index: Int) {
+            if (editorPage != index) (root.parent as? android.widget.ScrollView)?.scrollTo(0, 0)
             editorPage = index
             timelineViews.forEach { it.visibility = if (index == 0) View.VISIBLE else View.GONE }
             importViews.forEach { it.visibility = if (index == 1) View.VISIBLE else View.GONE }
@@ -1022,8 +1026,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         pages.forEachIndexed { n, title -> tabs.addView(action(title, DevelopUgandaFivemods8Theme.accent) { showPage(n) },
             weight().apply { if (n > 0) marginStart = dp(4) }) }
-        showPage(0)
+        showPage(editorPage)
+        root.removeView(tabs)
         val controlsScroll = android.widget.ScrollView(this).apply {
+            tag = "editor_workspace_scroll"
             isFillViewport = true
             clipToPadding = false
             addView(
@@ -1089,11 +1095,16 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             override fun onViewAttachedToWindow(v: View) = Unit
             override fun onViewDetachedFromWindow(v: View) = posture.close()
         })
+        val console = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(tabs, LinearLayout.LayoutParams(-1, -2))
+            addView(controlsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
         val workspace = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
             addView(monitor)
-            addView(controlsScroll)
+            addView(console)
         }
         ViewCompat.setOnApplyWindowInsetsListener(workspace) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -1102,7 +1113,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         DevelopUgandaBroadcastPresentation.decorate(workspace)
         setContentView(workspace)
-        DevelopUgandaAdaptivePageLayout.attachEditor(this, workspace, monitor, controlsScroll)
+        DevelopUgandaAdaptivePageLayout.attachEditor(this, workspace, monitor, console)
     }
 
     private fun addAssemblyClip(uri: Uri) {

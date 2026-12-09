@@ -397,7 +397,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
         val stageLinks = mutableListOf<Pair<String, View>>("Home" to scroll)
         val hero = panelBlock().apply {
-            background = rounded(card, gold, 18, 1)
+            background = rounded(card, line, 18, 1)
             val titleRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -425,7 +425,15 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
             val home = this@DevelopUgandaGeneralHubActivity
             val profiles = DevelopUgandaModeProfiles.all()
-            val modeRow = LinearLayout(home)
+            val capture = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
+            val workspace = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
+            fun heading(value: String) = text(value, 14f, white, true).apply {
+                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+                setPadding(0, dp(4), 0, dp(6))
+            }
+            capture.addView(heading("Camera mode"))
+            workspace.addView(heading("Workspace"))
+            val modeRow = StudioModeGrid(home).apply { tag = "studio_mode_grid" }
             val purpose = text("", 14f, muted, false).apply {
                 setPadding(0, dp(6), 0, dp(8))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -444,9 +452,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 }.also { button ->
                     button.tag = "home_mode_${mode.page.name}"
                     button.isSingleLine = true
-                    modeRow.addView(button, LinearLayout.LayoutParams(-2, dp(48)).apply {
-                        marginEnd = dp(4)
-                    })
+                    modeRow.addView(button)
                 }
             }
             refreshModeSelection = {
@@ -461,33 +467,46 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     DevelopUgandaCameraPage.STATUS -> "Record a short update for sharing."
                     DevelopUgandaCameraPage.INTERVIEW -> "Frame the speaker and monitor interview audio."
                 }
+                val modeName = if (selected.page == DevelopUgandaCameraPage.TIKTOK) "TikTok" else selected.shortName.lowercase(Locale.US)
+                openCamera.text = "Open $modeName camera"
                 openCamera.contentDescription = "Open ${selected.displayName}"
             }
             refreshModeSelection?.invoke()
-            addView(HorizontalScrollView(home).apply {
-                isHorizontalScrollBarEnabled = true
-                isFillViewport = false
-                addView(modeRow)
-                post { choices.firstOrNull { it.isSelected }?.let { scrollTo(it.left, 0) } }
-            }, LinearLayout.LayoutParams(-1, -2))
-            addView(purpose)
-            addView(openCamera, LinearLayout.LayoutParams(-1, dp(48)))
+            capture.addView(modeRow)
+            capture.addView(purpose)
+            capture.addView(openCamera, LinearLayout.LayoutParams(-1, dp(48)))
             fun shortcuts(first: Pair<String, Class<out Activity>>, second: Pair<String, Class<out Activity>>) {
-                val row = LinearLayout(home)
+                val row = LinearLayout(home).apply { minimumHeight = dp(48) }
                 for ((index, shortcut) in listOf(first, second).withIndex()) {
-                    row.addView(v267ActionButton(shortcut.first, cyan) { v267Open(shortcut.second) },
-                        LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    val action = v267ActionButton(shortcut.first, cyan) { v267Open(shortcut.second) }.apply {
+                        val icon = when (shortcut.second) {
+                            GalleryActivity::class.java -> R.drawable.studio_gallery
+                            DevelopUgandaEditorActivity::class.java -> R.drawable.studio_edit
+                            DevelopUgandaV275CameraSettingsActivity::class.java -> R.drawable.studio_camera
+                            else -> R.drawable.studio_settings
+                        }
+                        studioIcon(icon)
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        minimumHeight = dp(48)
+                        minHeight = dp(48)
+                    }
+                    row.addView(action, LinearLayout.LayoutParams(0, -1, 1f).apply {
                             if (index == 1) marginStart = dp(6)
                         })
                 }
-                addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                workspace.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
             }
             shortcuts("Gallery" to GalleryActivity::class.java, "Editor" to DevelopUgandaEditorActivity::class.java)
             shortcuts("Camera settings" to DevelopUgandaV275CameraSettingsActivity::class.java,
                 "Workflow settings" to DevelopUgandaV275WorkflowSettingsActivity::class.java)
-            addView(v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
+            workspace.addView(v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
                 DevelopUgandaResponsiveDeviceLayout.showChooser(home, onChanged = { home.recreate() })
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            addView(StudioHomePanes(home).apply {
+                tag = "studio_home_panes"
+                addView(capture)
+                addView(workspace)
+            })
             DevelopUgandaV28012RuntimeGuard.lastCrashSummary(this@DevelopUgandaGeneralHubActivity)?.let { crash ->
                 addView(text(crash, 7.2f, red, true).apply {
                     setPadding(0, space(7), 0, space(2))
@@ -501,29 +520,53 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(lastRefreshView)
         }
         page.addView(hero)
-        page.addView(buildV28012ProWorkflowConsole())
+        val console = buildV28012ProWorkflowConsole()
+        val consolePrefs = v267Prefs()
+        var expanded = consolePrefs.getBoolean("show_production_console", false)
+        lateinit var disclosure: Button
+        disclosure = v267ActionButton("Production console", gold) {
+            expanded = !expanded
+            consolePrefs.edit().putBoolean("show_production_console", expanded).apply()
+            console.visibility = if (expanded) View.VISIBLE else View.GONE
+            disclosure.isSelected = expanded
+            disclosure.text = if (expanded) "Hide production console ▴" else "Show production console ▾"
+            disclosure.contentDescription = disclosure.text
+        }.apply {
+            tag = "home_production_console_toggle"
+            isSelected = expanded
+            text = if (expanded) "Hide production console ▴" else "Show production console ▾"
+            contentDescription = text
+        }
+        console.tag = "home_production_console_body"
+        console.visibility = if (expanded) View.VISIBLE else View.GONE
+        page.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(6), 0, dp(4))
+            addView(disclosure, LinearLayout.LayoutParams(-1, dp(48)))
+            addView(console)
+        })
 
         stageLinks += "Prepare" to section(page, "Prepare the shoot")
         page.addView(
             routeCard(
-                "SMART STORY / FIELD DESK",
-                "Define the story first • choose the next required shot • keep Scene/Take, ratings and delivery intent organized",
+                "Story planner",
+                "Plan the next shot, rate takes and choose where the story will go.",
                 gold,
                 DevelopUgandaV269SmartStoryDeskActivity::class.java
             ) { DevelopUgandaV269StoryDeskStore.commandSummary(this) }
         )
         page.addView(
             routeCard(
-                "CAMERA HEALTH",
-                "Run before long or important takes • real CameraX / Camera2 capabilities • storage • battery • thermal checks",
+                "Camera health",
+                "Check available lenses, storage, battery and temperature before a long take.",
                 cyan,
                 DevelopUgandaCameraHealthActivity::class.java
             ) { cameraHealthStatus() }
         )
         page.addView(
             routeCard(
-                "BRAND + METADATA",
-                "Set project-facing identity and metadata before shooting so new clips are organized consistently",
+                "Brand and metadata",
+                "Choose the branding and tags for new clips.",
                 gold,
                 DevelopUgandaBrandMetadataActivity::class.java
             ) {
@@ -538,8 +581,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
         page.addView(
             routeCard(
-                "LIGHT / EXPOSURE INTELLIGENCE",
-                "V277 preview-derived lighting analysis • face-region exposure guidance • highlight/shadow protection • tap spot meter • flicker-risk guidance. Screen guidance only; Clean Master is not burned with meters.",
+                "Light and exposure",
+                "Check face exposure, highlights, shadows and flicker on the live preview.",
                 gold,
                 DevelopUgandaV277LightingExposureActivity::class.java
             ) { DevelopUgandaV277LightingExposure.lightStatus(this) }
@@ -548,32 +591,32 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         stageLinks += "Direct" to section(page, "Direct and monitor")
         page.addView(
             routeCard(
-                "LOCAL DIRECTOR MONITOR",
-                "Open a dedicated monitoring hub for waveform, RGB parade, framing guides and audio headroom.",
+                "Director monitor",
+                "Inspect waveforms, RGB levels, framing and audio headroom.",
                 cyan,
                 LocalDirectorMonitor::class.java
             ) { "Main Camera · ${cameraHealthStatus()}" }
         )
         page.addView(
             routeCard(
-                "REMOTE DIRECTOR • V262",
-                "Use a second Android phone on the same Wi-Fi/hotspot for low-bandwidth preview, remote START REC / SAFE STOP, zoom and AF/AE/AWB controls. The camera phone keeps the full-quality master.",
+                "Remote director",
+                "Preview and control the camera from a second Android phone on the same Wi-Fi.",
                 gold,
                 DevelopUgandaV262RemoteDirectorActivity::class.java
             ) { directorSetupStatus(false) }
         )
         page.addView(
             routeCard(
-                "MULTI-CAM DIRECTOR • V263",
-                "Coordinate CAM A/B/C/D, reuse camera identity / Scene / Take and prepare multiple phone angles for synchronized director operation without claiming hardware genlock.",
+                "Multi-camera director",
+                "Assign cameras A through D and coordinate angles by scene and take.",
                 green,
                 DevelopUgandaV263MultiCamDirectorActivity::class.java
             ) { "CAM A/B/C/D • MULTI-CAM CONTROL • PROJECT LINKED" }
         )
         page.addView(
             routeCard(
-                "LIVE CUT DIRECTOR • V264",
-                "Preview→Program decisions, camera matching, shared clock mapping and exportable cut metadata for the preserved multi-camera workflow.",
+                "Live cut director",
+                "Preview the next angle, switch the program feed and save cut metadata.",
                 violet,
                 DevelopUgandaV264LiveCutDirectorActivity::class.java
             ) { directorSetupStatus(true) }
@@ -582,40 +625,40 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         stageLinks += "Review" to section(page, "Review and color")
         page.addView(
             routeCard(
-                "PROXY SYNC / MULTI-CAM REVIEW",
-                "Create and transfer review proxies after the master is safe • shared-timeline angle switching • take rating + notes",
+                "Multi-camera review",
+                "Sync review copies, switch angles on a shared timeline and rate takes.",
                 green,
                 DevelopUgandaV265ProxySyncReviewActivity::class.java
             ) { "PROXIES • SYNC REVIEW • MASTERS STAY LOCAL" }
         )
         page.addView(
             routeCard(
-                "LUTS / COLOR STUDIO",
-                "Choose and refine the finishing look after capture • 17³ color master • Uganda scene palettes • original master preserved",
+                "LUTs and color",
+                "Choose a scene palette and refine the look of a captured clip.",
                 violet,
                 DevelopUgandaColorStudioActivity::class.java
             ) { "17³ LUT ENGINE • ORIGINAL MASTER PRESERVED" }
         )
         page.addView(
             routeCard(
-                "MEDIA VAULT / INSTANT REVIEW",
-                "V274 preserved • protect masters • BEST/KEEP/RETAKE • frame grab • search/filter • health labels • delivery queue",
+                "Media vault",
+                "Find masters, save frames and mark takes to keep or record again.",
                 gold,
                 DevelopUgandaV274MediaVaultActivity::class.java
             ) { DevelopUgandaV274MediaVaultStore.hubSummary(this) }
         )
         page.addView(
             routeCard(
-                "V276 RECOVERY CENTER",
-                "REC journal • interrupted-session review • finalize verification • recording event log • original masters untouched",
+                "Recording recovery",
+                "Review interrupted sessions and check whether the recording finished.",
                 red,
                 DevelopUgandaV276RecoveryCenterActivity::class.java
             ) { DevelopUgandaV276RecordingSafety.recoverySummary(this).lineSequence().firstOrNull() ?: "RECOVERY READY" }
         )
         page.addView(
             routeCard(
-                "STORY PACKAGES / QC",
-                "Review saved packages, clip health, metadata, ratings and packaged reporting work before delivery",
+                "Story packages",
+                "Check clips, metadata and ratings before delivery.",
                 green,
                 DevelopUgandaStoryPackagesActivity::class.java
             ) {
@@ -627,15 +670,15 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         stageLinks += "Deliver" to section(page, "Edit and deliver")
         page.addView(
             routeCard(
-                "V274 DELIVERY QUEUE • PRESERVED",
-                "Choose ORIGINAL / TikTok / Reels / YouTube / News Desk / WhatsApp delivery intent. Original can share now; format-changing exports are marked render-required until created by the editor/export pipeline.",
+                "Delivery queue",
+                "Share an original or queue a version for TikTok, Reels, YouTube or WhatsApp.",
                 violet,
                 DevelopUgandaV274MediaVaultActivity::class.java
             ) { "${DevelopUgandaV274MediaVaultStore.selectedPreset(this)} • QUEUE ${DevelopUgandaV274MediaVaultStore.queue(this).size}" }
         )
         page.addView(
             routeCard(
-                "EDIT VIDEO",
+                "Video editor",
                 "Trim or assemble clips, then export a custom portrait, landscape or square MP4.",
                 cyan,
                 DevelopUgandaEditorActivity::class.java
@@ -643,8 +686,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
         page.addView(
             routeCard(
-                "STORY DELIVERY / FIELD DESK",
-                "Return to the story desk to confirm shot completion, take notes and delivery intent before sharing",
+                "Story delivery",
+                "Confirm the shot list and delivery format before sharing the story.",
                 gold,
                 DevelopUgandaV269SmartStoryDeskActivity::class.java
             ) { "DELIVERY ${DevelopUgandaV269StoryDeskStore.socialPreset(this)} • ${DevelopUgandaV269StoryDeskStore.brandMode(this)}" }

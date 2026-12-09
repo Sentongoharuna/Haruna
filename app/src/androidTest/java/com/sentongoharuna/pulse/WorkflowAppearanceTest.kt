@@ -93,7 +93,22 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             try {
                 val root = hub.window.decorView
+                test.waitForIdleSync()
                 ui {
+                    val grid = requireNotNull(root.findViewWithTag<ViewGroup>("studio_mode_grid"))
+                    val panes = requireNotNull(root.findViewWithTag<android.widget.LinearLayout>("studio_home_panes"))
+                    check((panes.orientation == android.widget.LinearLayout.HORIZONTAL) == (layout == "Fold"))
+                    check(grid.childCount == 5 && grid.width > 0)
+                    for (i in 0 until 5) {
+                        val bounds = android.graphics.Rect()
+                        val button = grid.getChildAt(i)
+                        check(button.getLocalVisibleRect(bounds) && bounds.width() == button.width) { "Hidden mode $i on $layout" }
+                    }
+                    val toggle = requireNotNull(root.findViewWithTag<Button>("home_production_console_toggle"))
+                    val console = requireNotNull(root.findViewWithTag<View>("home_production_console_body"))
+                    val initial = console.visibility
+                    check(toggle.performClick() && console.visibility != initial)
+                    check(toggle.performClick() && console.visibility == initial)
                     for (profile in DevelopUgandaModeProfiles.all()) {
                         val choice = requireNotNull(root.findViewWithTag<Button>("home_mode_${profile.page.name}"))
                         check(choice.performClick() && choice.isSelected && DevelopUgandaModeProfiles.selected(app).page == profile.page)
@@ -116,6 +131,14 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                             ui {
                                 val search = descendants(content).filterIsInstance<android.widget.EditText>().first()
                                 search.setText("audio")
+                                val results = requireNotNull(content.findViewWithTag<android.widget.TextView>("settings_results"))
+                                check(results.visibility == View.VISIBLE && results.text.contains("matching item"))
+                                search.setText("zzzzzz")
+                                check(results.text.startsWith("No matches"))
+                            }
+                            saveWorkflowScreenshot(test, app, "SettingsNoMatches")
+                            ui {
+                                val search = descendants(content).filterIsInstance<android.widget.EditText>().first()
                                 val clear = requireNotNull(content.findViewWithTag<Button>("settings_clear_search"))
                                 check(clear.visibility == View.VISIBLE && clear.performClick())
                                 check(search.text.isNullOrEmpty() && clear.visibility == View.GONE)

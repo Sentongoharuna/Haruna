@@ -121,16 +121,27 @@ object DevelopUgandaAdaptivePageLayout {
         })
     }
 
-    fun filter(page: LinearLayout, query: String, textFor: (View) -> String) {
+    fun filter(page: LinearLayout, query: String, textFor: (View) -> String): Int {
         val binding = synchronized(bindings) { bindings[page] }
         val views = binding?.original ?: (0 until page.childCount).map(page::getChildAt)
-        views.drop(binding?.fullSpanCount ?: 0).forEach { child ->
-            child.visibility = if (query.isBlank() || textFor(child).contains(query, ignoreCase = true)) {
-                View.VISIBLE
+        var heading: View? = null
+        var wholeSection = false
+        var matches = 0
+        for (child in views.drop(binding?.fullSpanCount ?: 0)) {
+            if (child.tag == "du_section_label") {
+                heading = child
+                wholeSection = query.isNotBlank() && textFor(child).contains(query, ignoreCase = true)
+                child.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
             } else {
-                View.GONE
+                val show = query.isEmpty() || wholeSection || textFor(child).contains(query, ignoreCase = true)
+                child.visibility = if (show) View.VISIBLE else View.GONE
+                if (show) {
+                    heading?.visibility = View.VISIBLE
+                    matches++
+                }
             }
         }
+        return matches
     }
 
     /** Re-capture a page whose top-level cards were deliberately rebuilt. */

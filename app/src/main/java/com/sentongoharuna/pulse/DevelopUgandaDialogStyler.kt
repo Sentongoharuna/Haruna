@@ -31,7 +31,7 @@ object DevelopUgandaDialogStyler {
                 accent,
                 primary = id == android.app.AlertDialog.BUTTON_POSITIVE,
             )
-            action.typeface = Typeface.DEFAULT_BOLD
+            action.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         val message = dialog.findViewById<TextView>(android.R.id.message)
         val compact = !message?.text.isNullOrEmpty() && dialog.listView == null
@@ -68,7 +68,7 @@ object DevelopUgandaDialogStyler {
                 accent,
                 primary = id == AlertDialog.BUTTON_POSITIVE,
             )
-            action.typeface = Typeface.DEFAULT_BOLD
+            action.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         val message = dialog.findViewById<TextView>(android.R.id.message)
         val compact = !message?.text.isNullOrEmpty() && dialog.listView == null

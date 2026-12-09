@@ -67,6 +67,13 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                     if (name == "Fold") check(rect("numbered_tools_panel").width() < host.width / 2)
                 }
                 saveWorkflowScreenshot(test, app, "Clear$name")
+                ui {
+                    check(find("numbered_tool_6")!!.performClick())
+                    val firstTitle = (find("numbered_tool_back") as TextView).text.toString()
+                    check(find("numbered_tool_back")!!.performClick())
+                    check(find("numbered_tools_resume")!!.performClick())
+                    check((find("numbered_tool_back") as TextView).text.toString() == firstTitle)
+                }
             } finally { ui { a.finish() }; test.waitForIdleSync() }
         }
     } finally { shell("wm size " + (override ?: "reset")); SystemClock.sleep(450) }

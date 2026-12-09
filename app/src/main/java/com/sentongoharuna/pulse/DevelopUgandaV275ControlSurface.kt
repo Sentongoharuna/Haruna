@@ -206,14 +206,31 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             addView(search, LinearLayout.LayoutParams(0, -2, 1f))
             addView(clearSearch, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         }
+        val results = label("", 13f, muted, false).apply {
+            tag = "settings_results"
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+            setPadding(space(4), dp(6), 0, dp(2))
+        }
+        val searchBlock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(searchBar)
+            addView(results)
+        }
         searchField = search
         DevelopUgandaFivemods8Theme.applyTypeScale(search, 13f)
         search.doAfterTextChanged { editable ->
             val query = editable?.toString()?.trim().orEmpty()
             clearSearch.visibility = if (editable.isNullOrEmpty()) View.GONE else View.VISIBLE
-            DevelopUgandaAdaptivePageLayout.filter(page, query, ::viewText)
+            val count = DevelopUgandaAdaptivePageLayout.filter(page, query, ::viewText)
+            results.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
+            results.text = when (count) {
+                0 -> "No matches for “$query”. Try a setting or section name."
+                1 -> "1 matching item"
+                else -> "$count matching items"
+            }
         }
-        page.addView(searchBar, LinearLayout.LayoutParams(
+        page.addView(searchBlock, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = space(8); bottomMargin = space(8) })

@@ -186,7 +186,12 @@ class GalleryActivity : AppCompatActivity() {
                 }.apply { isEnabled = quarterTurns != 0 })
             }
         }
-        strip = LinearLayout(this).apply {
+        strip = object : LinearLayout(this) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                val width = minOf(dp(480), MeasureSpec.getSize(widthSpec))
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightSpec)
+            }
+        }.apply {
             tag = "gallery_actions"
             gravity = Gravity.CENTER
             background = shape(DevelopUgandaFivemods8Theme.surfaceScrim(238), DevelopUgandaFivemods8Theme.outline)
@@ -194,10 +199,21 @@ class GalleryActivity : AppCompatActivity() {
         }
         for (option in Action.entries) {
             val cell = button(option.label) { choose(option) }.apply { tag = "gallery_" + option.name.lowercase() }
+            cell.studioIcon(when (option) {
+                Action.EDIT -> R.drawable.studio_edit
+                Action.COMPARE -> R.drawable.studio_compare
+                Action.SHARE -> R.drawable.studio_share
+            }, above = true)
+            cell.setPadding(dp(3), dp(5), dp(3), dp(5))
             strip.addView(cell, weight())
         }
-        val width = minOf(dp(360), (resources.displayMetrics.widthPixels - dp(24)).coerceAtLeast(dp(180)))
-        body.addView(strip, FrameLayout.LayoutParams(width, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(10) })
+        val dock = FrameLayout(this).apply {
+            tag = "gallery_dock"
+            setPadding(dp(6), dp(3), dp(6), dp(3))
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+        }
+        dock.addView(strip, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        page.addView(dock, LinearLayout.LayoutParams(-1, -2))
         markSelection()
     }
 
@@ -283,7 +299,7 @@ class GalleryActivity : AppCompatActivity() {
     private fun showVideo(uri: Uri) {
         val surface = PlayerView(this).apply {
             tag = "gallery_player"
-            setPadding(0, 0, 0, dp(72))
+            setPadding(0, 0, 0, 0)
         }
         body.addView(surface)
         val exo = ExoPlayer.Builder(this).build()

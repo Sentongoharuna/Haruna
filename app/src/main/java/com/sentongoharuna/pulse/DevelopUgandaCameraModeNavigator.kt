@@ -117,9 +117,11 @@ object DevelopUgandaCameraModeNavigator {
                     glyph = destination.glyph,
                     active = active,
                     accent = destination.chromeAccentColor,
-                    code = DevelopUgandaFivemods12Identity.forPage(destination.page).code,
+                    label = if (destination.page == DevelopUgandaCameraPage.TIKTOK) "TikTok" else
+                        destination.shortName.lowercase(java.util.Locale.ROOT).replaceFirstChar { it.uppercase() },
                 ).apply {
                     contentDescription = DevelopUgandaFivemods12Identity.forPage(destination.page).badge
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = destination.displayName
                     isSelected = active
                     isClickable = !active
                     isFocusable = !active
@@ -184,7 +186,7 @@ private class DevelopUgandaCameraModeGlyphView(
     private val glyph: DevelopUgandaModeGlyph,
     private val active: Boolean,
     private val accent: Int,
-    private val code: String,
+    private val label: String,
 ) : View(activity) {
 
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -192,9 +194,9 @@ private class DevelopUgandaCameraModeGlyphView(
         strokeJoin = Paint.Join.ROUND
     }
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val codePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
 
     init { CameraControlInk.register(this) }
@@ -227,14 +229,17 @@ private class DevelopUgandaCameraModeGlyphView(
             backgroundPaint.color = accent
             canvas.drawRoundRect(x - half, y - radius, x + half, y + radius, radius, radius, backgroundPaint)
         }
-        codePaint.textSize = unit * 0.17f
-        codePaint.color = edge.ink
-        codePaint.style = Paint.Style.STROKE
-        codePaint.strokeWidth = thickness
-        canvas.drawText(code, width * 0.5f, height * 0.98f, codePaint)
-        codePaint.color = color
-        codePaint.style = Paint.Style.FILL
-        canvas.drawText(code, width * 0.5f, height * 0.98f, codePaint)
+        labelPaint.textSize = unit * .22f
+        val available = (width - thickness * 2).coerceAtLeast(1f)
+        val measured = labelPaint.measureText(label)
+        if (measured > available) labelPaint.textSize *= available / measured
+        labelPaint.color = edge.ink
+        labelPaint.style = Paint.Style.STROKE
+        labelPaint.strokeWidth = thickness
+        canvas.drawText(label, width * 0.5f, height * 0.98f, labelPaint)
+        labelPaint.color = color
+        labelPaint.style = Paint.Style.FILL
+        canvas.drawText(label, width * 0.5f, height * 0.98f, labelPaint)
     }
 
     private fun drawGlyph(canvas: Canvas, unit: Float, color: Int, extra: Float) {

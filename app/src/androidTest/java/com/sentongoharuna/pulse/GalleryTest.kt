@@ -107,6 +107,7 @@ internal fun checkGallery(runner: Instrumentation, app: Context, tests: Context)
         await("selected photo") { frame("Selected photo") != null && root.height > 0 }
         ui {
             check(tagged("media").height > root.height * .65)
+            check(tagged("media").bottom <= tagged("dock").top) { "Actions overlap the gallery preview" }
             tagged("edit").performClick()
             selected("edit")
             requireNotNull(byText(root, "Rotate 90°")).performClick()
