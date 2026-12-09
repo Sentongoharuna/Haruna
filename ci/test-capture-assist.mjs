@@ -40,13 +40,13 @@ try {
   window.feed=(index,at)=>{const id=window.nextTicket;window.nextTicket=null;receivePreview(photos[index],at,id)};
   el('live').click()
  })()`);
- async function frame(index,at){await until('Boolean(window.nextTicket)');await js('feed('+index+','+at+')');await until('liveTime==='+at);await sleep(160)}
- await frame(0,1);await js("left.click();el('autoB').click()");
+ async function frame(index,at){await until('Boolean(window.nextTicket)');await js('feed('+index+','+at+')');await until('liveTime==='+at);await until("el('pairCheck').dataset.frameTime==='"+at+"'")}
+ await frame(0,1);await js("left.click()");await until("!el('autoB').disabled");await js("el('autoB').click()");assert.equal(await js('autoBEnabled'),true);
  await frame(0,1.6);assert.equal(await js('steadyB.length'),0);
  await frame(3,2.2);assert.match(await js("el('pairState').textContent"),/texture/);assert.equal(await js('steadyB.length'),0);
  await frame(1,2.8);await until("!el('pairReverse').hidden");assert.equal(await js('live&&!capturedB'),true);
  await shot('Direction');await js("el('pairReverse').click()");assert.equal(await js("el('direction').value"),'-1');
- await frame(1,3.4);assert.equal(await js('steadyB.length'),2);await shot('Steady');
+ await frame(1,3.4);assert.equal(await js('steadyB.length'),2,await js("JSON.stringify([autoBEnabled,document.hidden,el('pairState').textContent,el('pairShift').textContent,steadyB])"));await shot('Steady');
  await frame(3,4);assert.equal(await js('steadyB.length'),0);
  await frame(1,4.6);await frame(1,5.2);assert.equal(await js('live&&!capturedB'),true);
  await until('Boolean(window.nextTicket)');await js('receivePreview(photos[1],500,window.nextTicket-1)');assert.equal(await js('liveTime'),5.2);

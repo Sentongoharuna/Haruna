@@ -702,6 +702,7 @@ left.onclick=()=>{
  if(live){
   el('captureB').hidden=false;
   el('captureB').disabled=true;
+  showPairCheck(null,'Slide a little farther',null);
   el('photoStatus').textContent='Photo A captured. Slide sideways, keep the subject in view, then capture photo B.';
  }
  if(studio)sourceViews(firstDetail||sceneBitmap(first),null,frame.width,frame.height,'Source A selected');
@@ -1917,6 +1918,7 @@ function showPairCheck(e,action,reversed){
  const box=el('pairCheck');
  box.hidden=!(live||photoPair&&capturedB);
  if(box.hidden)return;
+ box.dataset.frameTime=String(currentTime());
  const held=Boolean(capturedB&&!live);
  const ready=action==='Capture ready'&&!reversed;
  box.dataset.quality=ready?'ready':'attention';
