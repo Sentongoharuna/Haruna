@@ -22,6 +22,13 @@ class SpatialSceneDialog : DialogFragment() {
     private var callback: ValueCallback<Array<Uri>>? = null
     private var temp: File? = null
     private var outputKind = "ply"
+    private var clipAssembler: Tool01ClipAssembler? = null
+    private val selectAssembly = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) clipAssembler?.start(uris)
+    }
+    private val assemblyDestination = registerForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
+        if (uri != null) clipAssembler?.save(uri)
+    }
     private val corner get() = arguments?.getBoolean("corner") == true
     private val document = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         writeDocument(result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK })
@@ -109,6 +116,25 @@ class SpatialSceneDialog : DialogFragment() {
             @JavascriptInterface fun close() {
                 if (corner) activity?.runOnUiThread { dismiss() }
             }
+            @JavascriptInterface fun pickAssembly() {
+                if (corner) activity?.runOnUiThread {
+                    if (browser == null) return@runOnUiThread
+                    if (clipAssembler == null) clipAssembler = Tool01ClipAssembler(ctx.applicationContext) { phase, message, percent ->
+                        val stateJson = org.json.JSONObject.quote(phase)
+                        val messageJson = org.json.JSONObject.quote(message)
+                        browser?.evaluateJavascript("assemblyUpdate($stateJson,$messageJson,${percent ?: "null"})", null)
+                    }
+                    if (clipAssembler?.busy == false) selectAssembly.launch(arrayOf("video/*"))
+                }
+            }
+            @JavascriptInterface fun cancelAssembly() {
+                if (corner) activity?.runOnUiThread { clipAssembler?.cancel() }
+            }
+            @JavascriptInterface fun saveAssembly() {
+                if (corner) activity?.runOnUiThread {
+                    if (clipAssembler?.canSave == true) assemblyDestination.launch("Around-Corners-Assembled.mp4")
+                }
+            }
             @JavascriptInterface fun preview() {
                 if (corner) sendPreview()
             }
@@ -182,6 +208,8 @@ class SpatialSceneDialog : DialogFragment() {
         browser?.apply { removeJavascriptInterface("Output"); stopLoading(); destroy() }
         browser = null
         toolRoot = null
+        clipAssembler?.dispose()
+        clipAssembler = null
         synchronized(this) { temp?.delete(); temp = null }
         super.onDestroyView()
     }

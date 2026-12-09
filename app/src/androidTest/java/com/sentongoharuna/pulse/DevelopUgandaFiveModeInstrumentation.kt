@@ -112,7 +112,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "ordinaryPagesShareOneInstrumentChrome" to ::ordinaryPagesShareOneInstrumentChrome,
             "instrumentDetailsStayCompactAndStateHonest" to ::instrumentDetailsStayCompactAndStateHonest,
             "typedTrackerDetectsPeopleAndVehicle" to ::typedTrackerDetectsPeopleAndVehicle,
-            "cornerReplayIsPackaged" to ::cornerReplayIsPackaged,
+            "cornerReplayIsPackaged" to { cornerReplayIsPackaged(); tool01AssemblesSelectedClips() },
             "nightPreviewEffectsCompile" to ::nightPreviewEffectsCompile,
             "motionEventsRespectPolarityAndReset" to ::motionEventsRespectPolarityAndReset,
             "headAlignFocusRejectsProfileAndTinyFaces" to ::headAlignFocusRejectsProfileAndTinyFaces,
@@ -2483,6 +2483,33 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             for (mode in listOf("SOFT", "STRONG", "MONO")) {
                 require(DevelopUgandaNightPreview.create(mode) != null) { "Missing $mode night preview effect" }
             }
+        }
+    }
+
+    private fun tool01AssemblesSelectedClips() {
+        val file = java.io.File.createTempFile("tool01-assembly-source", ".mp4", app.cacheDir)
+        val completed = java.util.concurrent.CountDownLatch(1)
+        val state = java.util.concurrent.atomic.AtomicReference("")
+        lateinit var assembler: Tool01ClipAssembler
+        try {
+            context.assets.open("interview-render-test.mp4").use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            }
+            val uri = android.net.Uri.fromFile(file)
+            runOnMainSync {
+                assembler = Tool01ClipAssembler(app) { phase, message, _ ->
+                    if (phase == "ready" || phase == "idle") {
+                        state.set(message)
+                        completed.countDown()
+                    }
+                }
+                assembler.start(listOf(uri, uri))
+            }
+            require(completed.await(50, TimeUnit.SECONDS)) { "Tool 01 assembly timed out" }
+            require(state.get().startsWith("2 clips assembled")) { state.get() }
+        } finally {
+            runOnMainSync { runCatching { assembler.dispose() } }
+            file.delete()
         }
     }
 

@@ -42,7 +42,13 @@ try {
   if(el('buildMeter').hidden||el('toolReady').hidden!==true||el('buildPercent').textContent!==Math.round(100*el('processProgress').value/el('processProgress').max)+'%')throw Error('Live percent lost the measured row progress');
   if(Number(el('samplesRead').textContent)!==process.counts.checked)throw Error('Live sample counter does not match the processing pass');
   if(el('scanTelemetry').hidden||!process.scanHistory.length||!el('scanVerifiedRate').textContent.endsWith('%'))throw Error('Live scan telemetry missing');
+  if(!el('batchActivity').textContent.includes('verified'))throw Error('Batch activity was not visible during matching');
   await built;
+  if(!process.scanHistory.some(b=>b.medianDepth>0)||!el('batchActivity').textContent.includes('Median depth'))throw Error('Live estimated depth never appeared');
+  assemblyUpdate('working','Assembling two clips',42);
+  if(el('assemblyProgress').hidden||el('assemblyProgress').value!==42||el('assemblyCancel').hidden)throw Error('Assembly progress controls did not respond');
+  assemblyUpdate('ready','Saved locally',null);
+  if(!el('assemblyProgress').hidden||el('assemblySave').hidden)throw Error('Assembly save control did not unlock');
   if(process.scanHistory.length<2||process.scanHistory.reduce((n,b)=>n+b.samples,0)!==process.counts.checked)throw Error('Scan batches do not account for all checked samples');
   if(!el('buildMeter').hidden)throw Error('Completed build still shows the live progress meter');
   if(el('workspace').hidden||comparison.hidden||points.length<24)throw Error('Comparison did not open');
@@ -97,6 +103,7 @@ try {
   if(el('sceneAnalysis').hidden||!process.analysis)throw Error('Completed reconstruction has no analysis');
   await saveAnalysisReport();
   const analysis=JSON.parse(files.json);
+  if(!analysis.scan.batches.some(b=>b.estimated_median_depth>0))throw Error('Exported analysis lost estimated batch depth');
   if(!analysis.scan||analysis.scan.elapsed_ms<=0||analysis.scan.batches.reduce((n,b)=>n+b.verified,0)!==points.length)throw Error('Analysis report lost the real scan timeline');
   if(analysis.matching.verified!==points.length || analysis.depth.histogram_counts.reduce((a,b)=>a+b,0)!==points.length ||
      analysis.coverage.source_a_cells<1 || analysis.coverage.source_a_cells>96 || analysis.scale.travel_cm!==null)throw Error('Analysis report disagrees with reconstructed data');

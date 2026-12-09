@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29160
-        versionName = "291.60-live-scan-telemetry"
+        versionCode = 29161
+        versionName = "291.61-clip-assembly-depth-activity"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

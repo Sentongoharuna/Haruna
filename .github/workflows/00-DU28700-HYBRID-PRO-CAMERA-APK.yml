@@ -1,5 +1,5 @@
-name: 00 - DU 291.60 LIVE SCAN TELEMETRY APK
-# Builds V291.60 from the committed Android project.
+name: 00 - DU 291.61 CLIP ASSEMBLY DEPTH ACTIVITY APK
+# Builds V291.61 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29160-live-scan-telemetry'
+      - 'codex/du29161-clip-assembly-depth-activity'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -45,8 +45,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29160' app/build.gradle.kts
-          grep -F 'versionName = "291.60-live-scan-telemetry"' app/build.gradle.kts
+          grep -F 'versionCode = 29161' app/build.gradle.kts
+          grep -F 'versionName = "291.61-clip-assembly-depth-activity"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -74,7 +74,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29160-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29161-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -85,7 +85,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29160-LIVE-SCAN-TELEMETRY-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29161-CLIP-ASSEMBLY-DEPTH-ACTIVITY-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -136,7 +136,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29160-LIVE-SCAN-TELEMETRY-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29161-CLIP-ASSEMBLY-DEPTH-ACTIVITY-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
@@ -161,7 +161,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29160-LIVE-SCAN-TELEMETRY-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29161-CLIP-ASSEMBLY-DEPTH-ACTIVITY-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

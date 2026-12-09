@@ -109,6 +109,11 @@
 [data-corner] #scanTelemetry h3 {font-size:12px;color:#e9f2ff;margin:5px 0}
 [data-corner] #matchHistory {display:block;width:100%;max-height:94px;object-fit:fill;border:1px solid #3d597d;border-radius:6px;background:#0a1424}
 [data-corner] #scanTelemetry[hidden],[data-corner] #liveTelemetry[hidden] {display:none}
+
+[data-corner] #batchActivity {color:#dbeaff;font-size:12px;margin:3px 0 7px;min-height:1.3em}
+[data-corner] #clipAssembly {padding:8px 10px;margin-top:8px;border-color:#54769e}
+[data-corner] #clipAssembly progress {display:block;width:100%;accent-color:#95f7e8;margin:6px 0}
+[data-corner] #clipAssembly progress[hidden] {display:none}
 </style>
 <body>
 <header class="corner-only"><h1>Around Corners Studio</h1><button id="closeStudio">Done</button></header>
@@ -135,6 +140,15 @@
 <p>Measure travel between the two camera positions for approximate metric depth. Enter the field of view of the recorded frame. Leave travel empty for relative units.</p></details>
 <output id="timing"></output><br><button id="left" disabled>Set first view</button><button id="right" disabled>Build from second view</button>
 <div id="analysisWide" class="corner-only"></div>
+<details id="clipAssembly" class="corner-only" hidden>
+<summary>Assemble clips automatically</summary>
+<p>Select two or more videos. The tool joins them in the order returned by the video picker, with an output frame shaped like the first clip.</p>
+<div id="assemblyStatus" role="status">Choose clips to get started.</div>
+<progress id="assemblyProgress" aria-label="Clip assembly progress" max="100" hidden></progress>
+<button id="assemblyPick" type="button">Choose clips</button>
+<button id="assemblyCancel" type="button" hidden>Cancel assembly</button>
+<button id="assemblySave" type="button" hidden>Save assembled MP4</button>
+</details>
 </section>
 <section class="tool-result" aria-label="Reconstruction and exports">
 <div id="toolReady" class="corner-only">
@@ -166,6 +180,7 @@
 <div><span>Verified rate</span><strong id="scanVerifiedRate">—</strong></div>
 </div>
 <h3>Verified rate by batch</h3>
+<div id="batchActivity"></div>
 <canvas id="matchHistory" width="480" height="76" aria-label="Verified match rate by processed batch"></canvas>
 </div>
 <canvas id="processCanvas" aria-label="Selected reconstruction stage"></canvas>
@@ -329,7 +344,7 @@ async function buildScene(){
   msg.textContent='Processing the selected pair…';
   await new Promise(requestAnimationFrame);
   if(token!==buildEpoch)return;
-  summary=await matchWithProgress(matchViews(firstFrame,secondFrame,w,h,opt),h,step,token);
+  summary=await matchWithProgress(matchViews(firstFrame,secondFrame,w,h,opt),h,step,token,opt.focal*opt.unitScale,raw?'m':'relative units');
   if(!summary||token!==buildEpoch)return;
   el('buildPhase').textContent='Matching complete';
   el('processStatus').textContent='Estimating depth from '+summary.matches.length+' verified pairs…';
@@ -467,7 +482,7 @@ function createAnalysis(points,counts,width,height,report) {
   scan:process.scanHistory.length?{
    elapsed_ms:Math.round(process.scanHistory[process.scanHistory.length-1].elapsedMs),
    batches:process.scanHistory.map(batch=>({rows_processed:batch.rows,samples:batch.samples,verified:batch.verified,
-    elapsed_ms:Math.round(batch.elapsedMs)}))
+    elapsed_ms:Math.round(batch.elapsedMs),estimated_median_depth:batch.medianDepth}))
   }:null,
   coverage:{grid_columns:12,grid_rows:8,source_a_cells:occupiedCells(points,width,height,6),
    source_b_cells:occupiedCells(points,width,height,8)},
@@ -537,6 +552,17 @@ function publishAnalysis(data) {
  analysis.hidden=false;
  syncAnalysisPane();
  analysis.open=expandedStudio.matches;
+}
+
+function assemblyUpdate(state, message, percent) {
+ const bar=el('assemblyProgress');
+ bar.hidden=state!=='working';
+ if(typeof percent==='number')bar.value=Math.max(0,Math.min(100,percent));
+ else bar.removeAttribute('value');
+ el('assemblyStatus').textContent=message;
+ el('assemblyPick').disabled=state==='working'||state==='saving';
+ el('assemblyCancel').hidden=state!=='working';
+ el('assemblySave').hidden=state!=='ready';
 }
 
 async function saveAnalysisReport() {
@@ -672,7 +698,7 @@ function selectProcessMatch(event) {
  paintStage();
 }
 
-async function matchWithProgress(iterator, height, step, token) {
+async function matchWithProgress(iterator, height, step, token, depthScale, depthUnit) {
  const total=Math.max(0,Math.ceil((height-12)/step));
  const progress=el('processProgress');
  progress.max=Math.max(1,total);
@@ -688,8 +714,10 @@ async function matchWithProgress(iterator, height, step, token) {
    progress.value=rows;
    updateLiveCounter('buildPercent',Math.round(100*rows/total)+'%');
    process.scan=rows/total;
+   const batchDepths=state.matches.slice(verified).map(match=>depthScale/match[4]).sort((a,b)=>a-b);
+   const medianDepth=batchDepths.length?depthPercentile(batchDepths,.5):null;
    recordScanBatch(rows,total,state.checked-checked,state.matches.length-verified,
-    performance.now()-started,state.checked,state.matches.length);
+    performance.now()-started,state.checked,state.matches.length,medianDepth,depthUnit);
    checked=state.checked;
    verified=state.matches.length;
    el('processStatus').textContent='Matching row '+rows+' of '+total+' · '+state.matches.length+' verified pairs';
@@ -702,8 +730,10 @@ async function matchWithProgress(iterator, height, step, token) {
  return next.value;
 }
 
-function recordScanBatch(rows,total,samples,verified,elapsedMs,checked,totalVerified) {
- process.scanHistory.push({rows,total,samples,verified,elapsedMs});
+function recordScanBatch(rows,total,samples,verified,elapsedMs,checked,totalVerified,medianDepth,depthUnit) {
+ process.scanHistory.push({rows,total,samples,verified,elapsedMs,medianDepth});
+ const batchDepth=medianDepth===null?'Depth awaiting matches':('Median depth '+medianDepth.toFixed(2)+' '+depthUnit);
+ updateLiveCounter('batchActivity','Latest batch · '+verified+' / '+samples+' verified · '+batchDepth);
  updateLiveCounter('scanElapsed',(elapsedMs/1000).toFixed(2)+' s');
  updateLiveCounter('scanThroughput',elapsedMs>0?Math.round(checked*1000/elapsedMs):'—');
  updateLiveCounter('scanVerifiedRate',checked?(100*totalVerified/checked).toFixed(1)+'%':'—');
@@ -726,6 +756,8 @@ function recordScanBatch(rows,total,samples,verified,elapsedMs,checked,totalVeri
  ink.stroke();
  ink.fillStyle='#ccfff5';
  const last=points[points.length-1];
+ ink.strokeStyle='rgba(151,249,232,.55)';ink.lineWidth=1;
+ ink.beginPath();ink.moveTo(last[0],y0);ink.lineTo(last[0],y1);ink.stroke();
  ink.beginPath();ink.arc(last[0],last[1],3,0,Math.PI*2);ink.fill();
  canvas.setAttribute('aria-label','Latest batch '+verified+' verified of '+samples+' samples');
 }
@@ -1126,6 +1158,12 @@ if (studio) {
  document.querySelectorAll('[data-stage]').forEach(button=>button.onclick=()=>showStage(button.dataset.stage));
  processCanvas.addEventListener('pointerup',selectProcessMatch);
  el('saveAnalysis').onclick=saveAnalysisReport;
+ if(typeof Output!=='undefined'&&typeof Output.pickAssembly==='function'){
+  el('clipAssembly').hidden=false;
+  el('assemblyPick').onclick=()=>Output.pickAssembly();
+  el('assemblyCancel').onclick=()=>Output.cancelAssembly();
+  el('assemblySave').onclick=()=>Output.saveAssembly();
+ }
  el('processOpenOrbit').onclick=()=>{setMode('orbit');c.scrollIntoView({block:'center'});};
  el('processCancel').onclick=()=>{
   reset();
