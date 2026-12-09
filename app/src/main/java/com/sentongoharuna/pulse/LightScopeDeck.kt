@@ -6,10 +6,8 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -251,7 +249,6 @@ private class LightScopeChart(context: Context, private val referenceColor: Int)
     private var heldBins = emptyList<Int>()
     private var live = emptyList<Float>()
     private var reference = emptyList<Float>()
-    private var liveFill: LinearGradient? = null
 
     fun bind(liveCounts: List<Int>, heldCounts: List<Int>) {
         if (liveCounts == liveBins && heldCounts == heldBins && contentDescription != null) return
@@ -266,14 +263,6 @@ private class LightScopeChart(context: Context, private val referenceColor: Int)
             else -> "Waiting for brightness readings"
         }
         invalidate()
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        liveFill = if (h > 0) LinearGradient(
-            0f, 0f, 0f, h.toFloat(),
-            0xC0CBDFF2.toInt(), 0x0AC1D6E9, Shader.TileMode.CLAMP,
-        ) else null
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -348,9 +337,8 @@ private class LightScopeChart(context: Context, private val referenceColor: Int)
             fill.lineTo(left, bottom)
             fill.close()
             paint.style = Paint.Style.FILL
-            paint.shader = liveFill
+            paint.color = 0x62CBDFF2.toInt()
             canvas.drawPath(fill, paint)
-            paint.shader = null
         }
         paint.style = Paint.Style.STROKE
         paint.color = if (held) referenceColor else 0xFFECF3FA.toInt()
