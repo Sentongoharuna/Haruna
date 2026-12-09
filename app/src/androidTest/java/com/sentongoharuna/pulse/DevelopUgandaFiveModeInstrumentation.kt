@@ -50,6 +50,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "studioHomeRoutesAndSettings" to { checkStudioHome(this, app) },
             "workflowGuideUsesPageActions" to { checkWorkflowCoach(this, app) },
             "cameraToolsOneThroughTwelveOpenAndFade" to { checkNumberedTools(this, app) },
             "recognitionFramesAndNamesInSavedVideo" to { checkRecognitionExport(this, app) },
@@ -739,7 +740,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val shortcut = findTagged(root, "camera_mode_settings").single()
         require(shortcut.isShown && shortcut.isClickable)
         require((shortcut as TextView).currentTextColor == android.graphics.Color.WHITE)
-        require(app.getColor(R.color.du_content_dim) == android.graphics.Color.WHITE)
+        require(androidx.core.graphics.ColorUtils.calculateContrast(
+            app.getColor(R.color.du_content_dim), app.getColor(R.color.du_surface_raised)) >= 4.5)
         require(DevelopUgandaAppearance.corners(app) == DevelopUgandaAppearance.Corners.SOFT)
         val ripple = shortcut.background as android.graphics.drawable.RippleDrawable
         val states = ripple.getDrawable(0) as android.graphics.drawable.StateListDrawable
@@ -1743,7 +1745,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             require(buttons.isNotEmpty()) { "${destination.simpleName} has no visible instrument actions" }
             buttons.forEach { button ->
                 val textSp = button.textSize / button.resources.displayMetrics.scaledDensity
-                require(textSp <= 11.25f) { "Oversized action ${button.text}: ${textSp}sp" }
+                require(textSp in 10.75f..13.25f) { "Oversized action ${button.text}: ${textSp}sp" }
                 require(button.elevation == 0f && button.translationZ == 0f) {
                     "Depth chrome returned on ${button.text}"
                 }
@@ -2629,8 +2631,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             val titleSp = title.textSize / title.resources.displayMetrics.scaledDensity
             val bodySp = body.textSize / body.resources.displayMetrics.scaledDensity
             val actionSp = positive.textSize / positive.resources.displayMetrics.scaledDensity
-            require(titleSp <= 13.25f && bodySp <= 11.25f && actionSp <= 11.25f) {
-                "Dialog typography escaped the 13/11/11 instrument scale"
+            require(titleSp in 15.75f..16.25f && bodySp in 12.75f..13.25f && actionSp in 12.75f..13.25f) {
+                "Dialog typography escaped the 16/13/13 instrument scale"
             }
             require(positive.background is RippleDrawable) {
                 "Dialog action bypassed shared outlined chrome"

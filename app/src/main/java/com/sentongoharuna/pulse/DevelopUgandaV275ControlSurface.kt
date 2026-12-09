@@ -193,13 +193,27 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             setPadding(space(12), space(8), space(12), space(8))
             background = rounded(card, line, 14, 1)
         }
+        val clearSearch = Button(this).apply {
+            text = "Clear"
+            contentDescription = "Clear search"
+            tag = "settings_clear_search"
+            visibility = View.GONE
+            DevelopUgandaBroadcastPresentation.workflowAction(this)
+            setOnClickListener { search.text.clear(); search.requestFocus() }
+        }
+        val searchBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(search, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(clearSearch, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+        }
         searchField = search
         DevelopUgandaFivemods8Theme.applyTypeScale(search, 13f)
         search.doAfterTextChanged { editable ->
             val query = editable?.toString()?.trim().orEmpty()
+            clearSearch.visibility = if (editable.isNullOrEmpty()) View.GONE else View.VISIBLE
             DevelopUgandaAdaptivePageLayout.filter(page, query, ::viewText)
         }
-        page.addView(search, LinearLayout.LayoutParams(
+        page.addView(searchBar, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = space(8); bottomMargin = space(8) })
@@ -240,8 +254,8 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(10), space(12), space(10))
             background = rounded(card, line, 14, 1)
-            addView(label(title, 10.4f, accent, true))
-            addView(label(detail, 8f, muted, false).apply { setPadding(0, space(3), 0, 0) })
+            addView(label(title, 14f, accent, true))
+            addView(label(detail, 13f, muted, false).apply { setPadding(0, space(3), 0, 0) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = space(5) })
     }
 
@@ -305,8 +319,8 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         )
         val copy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(label(title, 10.4f, white, true))
-            addView(label(detail, 7.7f, muted, false).apply { setPadding(0, space(2), 0, 0) })
+            addView(label(title, 14f, white, true))
+            addView(label(detail, 13f, muted, false).apply { setPadding(0, space(2), 0, 0) })
         }
         row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(label("›", 13f, accent, true).apply {
@@ -333,8 +347,8 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         }
         val copy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(label(title, 10.2f, white, true))
-            addView(label(detail, 7.6f, muted, false).apply { setPadding(0, space(2), 0, 0) })
+            addView(label(title, 14f, white, true))
+            addView(label(detail, 13f, muted, false).apply { setPadding(0, space(2), 0, 0) })
         }
         row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val pill = Button(this).apply {
@@ -383,8 +397,8 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             setPadding(space(12), space(9), space(12), space(10))
             background = rounded(card, line, 14, 1)
         }
-        box.addView(label(title, 10.2f, white, true))
-        box.addView(label(detail, 7.6f, muted, false).apply { setPadding(0, space(2), 0, space(7)) })
+        box.addView(label(title, 14f, white, true))
+        box.addView(label(detail, 13f, muted, false).apply { setPadding(0, space(2), 0, space(7)) })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val buttons = mutableListOf<Button>()
         fun refresh() {

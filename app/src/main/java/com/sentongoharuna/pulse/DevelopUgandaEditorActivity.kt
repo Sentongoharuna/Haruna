@@ -412,7 +412,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
             }
 
-        val tabs = LinearLayout(this)
+        val tabs = LinearLayout(this).apply {
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceRaised)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
         root.addView(tabs)
         val pickerRow =
             LinearLayout(this).apply {
@@ -911,6 +914,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         val viewerPane = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
+            addView(label("Editor", 20f, DevelopUgandaFivemods8Theme.content, true).apply {
+                tag = "du_page_title"
+                setPadding(0, 0, 0, dp(4))
+            })
             addView(sourceView)
             addView(
                 playerView,
@@ -1013,7 +1020,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             updateFilmstripVisibility()
             for (n in pages.indices) tabs.getChildAt(n)?.isSelected = n == index
         }
-        pages.forEachIndexed { n, title -> tabs.addView(action(title, DevelopUgandaFivemods8Theme.accent) { showPage(n) }, weight()) }
+        pages.forEachIndexed { n, title -> tabs.addView(action(title, DevelopUgandaFivemods8Theme.accent) { showPage(n) },
+            weight().apply { if (n > 0) marginStart = dp(4) }) }
         showPage(0)
         val controlsScroll = android.widget.ScrollView(this).apply {
             isFillViewport = true

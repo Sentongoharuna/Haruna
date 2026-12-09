@@ -62,6 +62,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private val sections = mutableListOf<View>()
     private var flowTrack: LinearLayout? = null
     private var lastOpenedCard: View? = null
+    private var refreshModeSelection: (() -> Unit)? = null
     private var hasResumedOnce = false
     private lateinit var initialAppearance: DevelopUgandaAppearance.Snapshot
     private val uiFaultMarkers = mutableMapOf<String, TextView>()
@@ -264,6 +265,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshModeSelection?.invoke()
         if (initialAppearance != DevelopUgandaAppearance.snapshot(this)) {
             recreate()
             return
@@ -421,44 +423,71 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             titleRow.addView(help, LinearLayout.LayoutParams(dp(42), dp(42)))
             addView(titleRow)
 
-            val profile = DevelopUgandaModeProfiles.selected(this@DevelopUgandaGeneralHubActivity)
-            addView(text(profile.displayName, 19f, white, true).apply {
-                setPadding(0, space(3), 0, space(5))
-            })
-            addView(v267ActionButton("Open camera", profile.chromeAccentColor) { v267OpenSelectedMode() },
-                LinearLayout.LayoutParams(-1, dp(48)))
-            val settingsRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, space(5), 0, space(4))
+            val home = this@DevelopUgandaGeneralHubActivity
+            val profiles = DevelopUgandaModeProfiles.all()
+            val modeRow = LinearLayout(home)
+            val purpose = text("", 14f, muted, false).apply {
+                setPadding(0, dp(6), 0, dp(8))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             }
-            settingsRow.addView(
-                v267ActionButton("CAMERA ⚙", cyan) {
-                    v267Open(DevelopUgandaV275CameraSettingsActivity::class.java)
-                },
-                LinearLayout.LayoutParams(0, dp(32), 1f).apply { rightMargin = space(2) }
-            )
-            settingsRow.addView(
-                v267ActionButton("WORKFLOW ⚙", gold) {
-                    v267Open(DevelopUgandaV275WorkflowSettingsActivity::class.java)
-                },
-                LinearLayout.LayoutParams(0, dp(32), 1f).apply { leftMargin = space(2) }
-            )
-            addView(settingsRow)
-            addView(
-                v267ActionButton(
-                    "DISPLAY • ${DevelopUgandaResponsiveDeviceLayout.summary(this@DevelopUgandaGeneralHubActivity)}",
-                    muted,
-                ) {
-                    DevelopUgandaResponsiveDeviceLayout.showChooser(
-                        this@DevelopUgandaGeneralHubActivity,
-                        onChanged = { this@DevelopUgandaGeneralHubActivity.recreate() },
-                    )
-                },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)).apply {
-                    bottomMargin = space(3)
-                },
-            )
+            val openCamera = v267ActionButton("Open camera", gold) { v267OpenSelectedMode() }.apply {
+                tag = "du_primary_action"
+            }
+            val choices = profiles.map { mode ->
+                val name = when (mode.page) {
+                    DevelopUgandaCameraPage.TIKTOK -> "TikTok"
+                    else -> mode.shortName.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
+                }
+                v267ActionButton(name, mode.chromeAccentColor) {
+                    DevelopUgandaModeProfiles.rememberSelected(home, mode.page)
+                    refreshModeSelection?.invoke()
+                }.also { button ->
+                    button.tag = "home_mode_${mode.page.name}"
+                    button.isSingleLine = true
+                    modeRow.addView(button, LinearLayout.LayoutParams(-2, dp(48)).apply {
+                        marginEnd = dp(4)
+                    })
+                }
+            }
+            refreshModeSelection = {
+                val selected = DevelopUgandaModeProfiles.selected(home)
+                for ((index, button) in choices.withIndex()) {
+                    button.isSelected = profiles[index].page == selected.page
+                }
+                purpose.text = when (selected.page) {
+                    DevelopUgandaCameraPage.MAIN -> "Capture photos and video with manual camera controls."
+                    DevelopUgandaCameraPage.LIVE -> "Prepare your feed and start a live broadcast."
+                    DevelopUgandaCameraPage.TIKTOK -> "Frame and record a vertical short."
+                    DevelopUgandaCameraPage.STATUS -> "Record a short update for sharing."
+                    DevelopUgandaCameraPage.INTERVIEW -> "Frame the speaker and monitor interview audio."
+                }
+                openCamera.contentDescription = "Open ${selected.displayName}"
+            }
+            refreshModeSelection?.invoke()
+            addView(HorizontalScrollView(home).apply {
+                isHorizontalScrollBarEnabled = true
+                isFillViewport = false
+                addView(modeRow)
+                post { choices.firstOrNull { it.isSelected }?.let { scrollTo(it.left, 0) } }
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(purpose)
+            addView(openCamera, LinearLayout.LayoutParams(-1, dp(48)))
+            fun shortcuts(first: Pair<String, Class<out Activity>>, second: Pair<String, Class<out Activity>>) {
+                val row = LinearLayout(home)
+                for ((index, shortcut) in listOf(first, second).withIndex()) {
+                    row.addView(v267ActionButton(shortcut.first, cyan) { v267Open(shortcut.second) },
+                        LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                            if (index == 1) marginStart = dp(6)
+                        })
+                }
+                addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            }
+            shortcuts("Gallery" to GalleryActivity::class.java, "Editor" to DevelopUgandaEditorActivity::class.java)
+            shortcuts("Camera settings" to DevelopUgandaV275CameraSettingsActivity::class.java,
+                "Workflow settings" to DevelopUgandaV275WorkflowSettingsActivity::class.java)
+            addView(v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
+                DevelopUgandaResponsiveDeviceLayout.showChooser(home, onChanged = { home.recreate() })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
             DevelopUgandaV28012RuntimeGuard.lastCrashSummary(this@DevelopUgandaGeneralHubActivity)?.let { crash ->
                 addView(text(crash, 7.2f, red, true).apply {
                     setPadding(0, space(7), 0, space(2))

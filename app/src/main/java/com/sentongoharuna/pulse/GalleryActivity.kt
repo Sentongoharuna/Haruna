@@ -134,16 +134,28 @@ class GalleryActivity : AppCompatActivity() {
             insets
         }
         ViewCompat.requestApplyInsets(page)
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceRaised)
+        }
         header.addView(button("‹", "Back") { onBackPressedDispatcher.onBackPressed() }, dp(48), -2)
         heading = label(item?.let(::nameOf) ?: "Gallery").apply {
             tag = "du_page_title"
             WorkflowMenuStyle.heading(this)
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.MIDDLE
-            gravity = Gravity.CENTER
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
         }
-        header.addView(heading, weight())
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), 0, dp(8), 0)
+            if (item != null) addView(label(if (video) "Gallery · Video" else "Gallery · Photo").apply {
+                WorkflowMenuStyle.description(this, true)
+            })
+            addView(heading)
+        }
+        header.addView(titles, weight())
         if (item!=null && !video) header.addView(button("Lens","Show saved capture lens") { showLensCard() }.apply { tag="gallery_lens" })
         header.addView(button("Browse") { browse() })
         page.addView(header)
@@ -177,7 +189,7 @@ class GalleryActivity : AppCompatActivity() {
         strip = LinearLayout(this).apply {
             tag = "gallery_actions"
             gravity = Gravity.CENTER
-            background = shape(0xCD191C20.toInt(), 0x6679838C)
+            background = shape(DevelopUgandaFivemods8Theme.surfaceScrim(238), DevelopUgandaFivemods8Theme.outline)
             setPadding(dp(4), dp(3), dp(4), dp(3))
         }
         for (option in Action.entries) {
@@ -263,8 +275,8 @@ class GalleryActivity : AppCompatActivity() {
             cell.isSelected = selected
             cell.text = if (selected) "✓ " + option.label else option.label
             cell.contentDescription = option.label
-            cell.background = shape(if (selected) 0x463D4851 else Color.TRANSPARENT,
-                if (selected) 0xFFE2E7EA.toInt() else Color.TRANSPARENT)
+            cell.background = shape(if (selected) DevelopUgandaFivemods8Theme.surfaceRaised else Color.TRANSPARENT,
+                if (selected) DevelopUgandaFivemods8Theme.accent else Color.TRANSPARENT)
         }
     }
 

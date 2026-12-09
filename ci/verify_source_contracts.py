@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29182' in gradle and 'versionName = "291.82-pair-check"' in gradle,
+need('versionCode = 29183' in gradle and 'versionName = "291.83-studio-ui"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -480,7 +480,7 @@ need("chromeAccent" not in dialog_styler and "forPage(it).accent" in dialog_styl
 styles = (ROOT / "app/src/main/res/values/styles.xml").read_text(encoding="utf-8")
 need("DUAlertDialogTheme" in styles and "DUDialogAction" in styles,
      "shared dialog accent/type route missing")
-for dialog_size in ("13sp", "11sp"):
+for dialog_size in ("16sp", "13sp"):
     need(dialog_size in styles, f"compact dialog type missing: {dialog_size}")
 dialog_surface = (ROOT / "app/src/main/res/drawable/du_dialog_surface.xml").read_text(encoding="utf-8")
 dialog_action = (ROOT / "app/src/main/res/drawable/du_dialog_action.xml").read_text(encoding="utf-8")
@@ -546,9 +546,9 @@ for anchor in ("confirmedForMedia", "retimeForAssembly", "DRAFT_REVIEW_REQUIRED"
 for anchor in (
     'view.tag == "du_record_tally" -> 40f',
     'view.tag == "du_hero_value" -> 22f',
-    'view is Button -> 11f',
+    'view is Button -> 13f',
     'view.tag == "du_page_title" -> 21f',
-    'view.tag == "du_section_label" -> 12f',
+    'view.tag == "du_section_label" -> 14f',
     'view.tag == "du_telemetry_value"',
     'TypefaceSpan("monospace")',
     "view.elevation = 0f",
@@ -817,12 +817,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29182',
-    'versionName = "291.82-pair-check"',
-    "Run all 84 bounded API 35 device tests",
+    'versionCode = 29183',
+    'versionName = "291.83-studio-ui"',
+    "Run all 85 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29182-PAIR-CHECK-APK-",
+    "00-DOWNLOAD-DU29183-STUDIO-UI-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1189,7 +1189,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "291.82-pair-check",
+    "release": "291.83-studio-ui",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

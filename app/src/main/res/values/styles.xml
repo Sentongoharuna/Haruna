@@ -28,21 +28,21 @@
     </style>
 
     <style name="DUDialogTitle" parent="TextAppearance.AppCompat.Title">
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:textColor">@color/du_content</item>
     </style>
 
     <style name="DUDialogBody" parent="TextAppearance.AppCompat.Body1">
-        <item name="android:textSize">11sp</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:textColor">@color/du_content</item>
     </style>
 
     <style name="DUDialogAction" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
-        <item name="android:textSize">11sp</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:textColor">@color/du_dialog_action_text</item>
         <item name="android:background">@drawable/du_dialog_action</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:minHeight">40dp</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:elevation">0dp</item>
     </style>
 </resources>

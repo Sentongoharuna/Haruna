@@ -150,10 +150,10 @@ internal class CameraToolsMenu(
             .onEach { it.inset(-dp(4), -dp(4)) }
         val wide = area.width() >= dp(600)
         val width = if (expanded) {
-            if (wide) minOf(dp(314), area.width() * 2 / 5) else minOf(dp(314), area.width())
+            if (wide) minOf(dp(376), area.width() * 2 / 5) else minOf(dp(340), area.width())
         } else minOf(dp(158), area.width())
         val target = CameraControlSpace.slot(area, obstacles, listOf(width, minOf(width, dp(if (expanded) 208 else 116))),
-            dp(if (expanded) 350 else 54), dp(if (expanded) 108 else 48),
+            if (expanded) minOf(dp(490), area.height()) else dp(54), dp(if (expanded) 108 else 48),
             CameraButtonSetup.get(camera,CameraButtonSetup.Option.EDGE) == "Right")
         if (target == null) { view.visibility = View.INVISIBLE; return }
         view.visibility = View.VISIBLE

@@ -18,14 +18,14 @@ internal object WorkflowMenuStyle {
     private val theme get() = DevelopUgandaFivemods8Theme
 
     fun heading(view: TextView, compact: Boolean = false) {
-        theme.applyTypeScale(view, if (compact) 13f else 20f)
+        theme.applyTypeScale(view, if (compact) 16f else 20f)
         view.typeface = Typeface.DEFAULT_BOLD
         view.setTextColor(theme.content)
         ViewCompat.setAccessibilityHeading(view, true)
     }
 
     fun description(view: TextView, compact: Boolean = false) {
-        theme.applyTypeScale(view, if (compact) 11f else 13f)
+        theme.applyTypeScale(view, if (compact) 13f else 14f)
         view.setTextColor(theme.contentDim)
     }
 
@@ -34,7 +34,10 @@ internal object WorkflowMenuStyle {
         view.gravity = Gravity.START or Gravity.CENTER_VERTICAL
         val caption = if (value.isEmpty()) title else "$title\n$value"
         if (CameraPreviewStyle.cameraContext(view.context)) {
-            view.text = caption
+            view.text = SpannableString(caption).apply {
+                if (value.isNotEmpty()) setSpan(RelativeSizeSpan(.86f), title.length + 1, length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             CameraPreviewStyle.readable(view)
             return
         }

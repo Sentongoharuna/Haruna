@@ -184,12 +184,13 @@ object DevelopUgandaBroadcastPresentation {
         outdoor: Boolean = false,
     ) {
         val fill = if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
-            DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.surfaceRaised
+            DevelopUgandaButtonWeight.PRIMARY -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .25f)
+            DevelopUgandaButtonWeight.DESTRUCTIVE -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surface, DevelopUgandaFivemods8Theme.record, .12f)
             DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
             else -> DevelopUgandaFivemods8Theme.surfaceRaised
         }
         val border = when {
-            latched || weight == DevelopUgandaButtonWeight.PRIMARY -> accent
+            (latched && !view.isSelected) || weight == DevelopUgandaButtonWeight.PRIMARY -> accent
             weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
             outdoor -> android.graphics.Color.rgb(187,204,221)
             else -> DevelopUgandaFivemods8Theme.outline
@@ -204,7 +205,7 @@ object DevelopUgandaBroadcastPresentation {
         val states = StateListDrawable().apply {
             addState(
                 intArrayOf(-android.R.attr.state_enabled),
-                rounded(fill, disabledBorder),
+                rounded(DevelopUgandaFivemods8Theme.surface, disabledBorder),
             )
             addState(
                 intArrayOf(android.R.attr.state_pressed),
@@ -227,8 +228,11 @@ object DevelopUgandaBroadcastPresentation {
             states,
             null,
         )
-        view.setTextColor(content)
-        DevelopUgandaFivemods8Theme.applyTypeScale(view, 11f)
+        view.setTextColor(ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(DevelopUgandaFivemods8Theme.contentDim, content),
+        ))
+        DevelopUgandaFivemods8Theme.applyTypeScale(view, 13f)
         val pad = DevelopUgandaFivemods8Theme.spacingUnitPx
         view.setPadding(pad, maxOf(1, pad / 2), pad, maxOf(1, pad / 2))
         view.minHeight = 0
@@ -344,13 +348,13 @@ object DevelopUgandaBroadcastPresentation {
         val requested = when {
             view.tag == "du_record_tally" -> 40f
             view.tag == "du_hero_value" -> 22f
-            view is Button -> 11f
+            view is Button -> 13f
             view.tag == "du_page_title" -> 21f
-            view.tag == "du_section_label" -> 12f
+            view.tag == "du_section_label" -> 14f
             raw.startsWith("develop.uganda", ignoreCase = true) -> 13f
             telemetry -> 13f
-            view.typeface?.isBold == true && raw.length < 54 -> 13f
-            else -> 11f
+            view.typeface?.isBold == true && raw.length < 54 -> 14f
+            else -> 13f
         }
         if (view.tag == "du_page_title") WorkflowMenuStyle.heading(view)
         else DevelopUgandaFivemods8Theme.applyTypeScale(view, requested)

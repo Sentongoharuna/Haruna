@@ -54,7 +54,7 @@ object DevelopUgandaNavySheet {
         titleBox.addView(
             TextView(activity).apply {
                 text = title
-                textSize = 14.5f
+                WorkflowMenuStyle.heading(this)
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 typeface = Typeface.DEFAULT_BOLD
             }
@@ -63,9 +63,9 @@ object DevelopUgandaNavySheet {
         titleBox.addView(
             TextView(activity).apply {
                 text = subtitle
-                textSize = 7.7f
+                WorkflowMenuStyle.description(this)
                 setTextColor(DevelopUgandaFivemods8Theme.contentDim)
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = Typeface.DEFAULT
                 setPadding(0, dp(activity, 2), 0, dp(activity, 5))
             }
         )
@@ -82,6 +82,7 @@ object DevelopUgandaNavySheet {
         header.addView(
             Button(activity).apply {
                 text = "×"
+                contentDescription = "Close"
                 textSize = 18f
                 isAllCaps = false
                 setTextColor(DevelopUgandaFivemods8Theme.content)
@@ -94,8 +95,8 @@ object DevelopUgandaNavySheet {
                 setOnClickListener { dialog.dismiss() }
             },
             LinearLayout.LayoutParams(
-                dp(activity, 44),
-                dp(activity, 40)
+                dp(activity, 48),
+                dp(activity, 48)
             )
         )
 
@@ -116,7 +117,8 @@ object DevelopUgandaNavySheet {
                         } else {
                             label
                         }
-                    textSize = 9.1f
+                    DevelopUgandaFivemods8Theme.applyTypeScale(this, 14f)
+                    isSelected = selected
                     isAllCaps = false
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
                     typeface = Typeface.DEFAULT_BOLD
@@ -149,7 +151,7 @@ object DevelopUgandaNavySheet {
                 },
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(activity, 50)
+                    ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply {
                     topMargin = dp(activity, 5)
                 }

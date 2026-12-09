@@ -68,3 +68,69 @@ internal fun checkWorkflowCoach(test: Instrumentation, app: Context) {
         test.runOnMainSync { check(buttons(requireNotNull(guide)).first { it.text == "Done" }.performClick()) }
     } finally { test.runOnMainSync { hub.finish() }; test.waitForIdleSync() }
 }
+
+internal fun checkStudioHome(test: Instrumentation, app: Context) {
+    fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+        test.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+    fun ui(block: () -> Unit) {
+        var outcome: Result<Unit>? = null
+        test.runOnMainSync { outcome = runCatching(block) }
+        requireNotNull(outcome).getOrThrow()
+    }
+    val previous = Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
+    val startingMode = DevelopUgandaModeProfiles.selected(app)
+    val prefs = app.duSharedPreferences(DevelopUgandaV270Guidance.PREFS_NAME, Context.MODE_PRIVATE)
+    val hadSeen = prefs.contains("coach_seen_271")
+    val seen = prefs.getBoolean("coach_seen_271", false)
+    prefs.edit().putBoolean("coach_seen_271", true).commit()
+    fun descendants(view: View): List<View> = listOf(view) + if (view is ViewGroup)
+        (0 until view.childCount).flatMap { descendants(view.getChildAt(it)) } else emptyList()
+    try {
+        for ((layout, size) in listOf("Phone" to "360x780", "Fold" to "900x1020")) {
+            shell("wm size $size")
+            SystemClock.sleep(420)
+            val hub = test.startActivitySync(Intent(app, DevelopUgandaGeneralHubActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            try {
+                val root = hub.window.decorView
+                ui {
+                    for (profile in DevelopUgandaModeProfiles.all()) {
+                        val choice = requireNotNull(root.findViewWithTag<Button>("home_mode_${profile.page.name}"))
+                        check(choice.performClick() && choice.isSelected && DevelopUgandaModeProfiles.selected(app).page == profile.page)
+                        check(root.findViewWithTag<View>("du_primary_action").contentDescription == "Open ${profile.displayName}")
+                    }
+                    check(root.findViewWithTag<Button>("home_mode_MAIN").performClick())
+                    val names = descendants(root).filterIsInstance<Button>().map { it.text.toString() }
+                    check(names.containsAll(listOf("Gallery", "Editor", "Camera settings", "Workflow settings")))
+                }
+                SystemClock.sleep(650)
+                saveWorkflowScreenshot(test, app, "Home$layout")
+                if (layout == "Phone") {
+                    val monitor = test.addMonitor(DevelopUgandaV275CameraSettingsActivity::class.java.name, null, false)
+                    try {
+                        ui { check(descendants(root).filterIsInstance<Button>().first { it.text == "Camera settings" }.performClick()) }
+                        val settings = requireNotNull(test.waitForMonitorWithTimeout(monitor, 6000))
+                        try {
+                            test.waitForIdleSync()
+                            val content = settings.window.decorView
+                            ui {
+                                val search = descendants(content).filterIsInstance<android.widget.EditText>().first()
+                                search.setText("audio")
+                                val clear = requireNotNull(content.findViewWithTag<Button>("settings_clear_search"))
+                                check(clear.visibility == View.VISIBLE && clear.performClick())
+                                check(search.text.isNullOrEmpty() && clear.visibility == View.GONE)
+                                search.clearFocus()
+                            }
+                            saveWorkflowScreenshot(test, app, "StudioSettings")
+                        } finally { ui { settings.finish() }; test.waitForIdleSync() }
+                    } finally { test.removeMonitor(monitor) }
+                }
+            } finally { ui { hub.finish() }; test.waitForIdleSync() }
+        }
+    } finally {
+        DevelopUgandaModeProfiles.rememberSelected(app, startingMode.page)
+        prefs.edit().apply { if (hadSeen) putBoolean("coach_seen_271", seen) else remove("coach_seen_271") }.commit()
+        shell("wm size " + (previous ?: "reset"))
+        SystemClock.sleep(450)
+    }
+}

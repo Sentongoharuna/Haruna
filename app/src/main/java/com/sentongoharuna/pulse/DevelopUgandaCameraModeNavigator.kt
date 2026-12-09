@@ -120,6 +120,7 @@ object DevelopUgandaCameraModeNavigator {
                     code = DevelopUgandaFivemods12Identity.forPage(destination.page).code,
                 ).apply {
                     contentDescription = DevelopUgandaFivemods12Identity.forPage(destination.page).badge
+                    isSelected = active
                     isClickable = !active
                     isFocusable = !active
                     if (!active) {
@@ -207,7 +208,7 @@ private class DevelopUgandaCameraModeGlyphView(
             if (active) {
                 accent
             } else {
-                DevelopUgandaFivemods8Theme.contentDim
+                android.graphics.Color.WHITE
             }
         val edge = CameraControlInk.edge(this)
         val thickness = 2f * edge.widthDp * resources.displayMetrics.density
@@ -215,17 +216,18 @@ private class DevelopUgandaCameraModeGlyphView(
         drawGlyph(canvas, unit, color, 0f)
 
         if (active) {
+            val x = width * .5f
+            val y = height * .15f
+            val half = unit * .16f
+            val radius = unit * .025f
+            val inset = thickness / 2
             backgroundPaint.color = edge.ink
-            canvas.drawCircle(width * .5f, height * .86f, unit * .042f + thickness / 2, backgroundPaint)
+            canvas.drawRoundRect(x - half - inset, y - radius - inset, x + half + inset, y + radius + inset,
+                radius + inset, radius + inset, backgroundPaint)
             backgroundPaint.color = accent
-            canvas.drawCircle(
-                width * 0.5f,
-                height * 0.86f,
-                unit * 0.042f,
-                backgroundPaint
-            )
+            canvas.drawRoundRect(x - half, y - radius, x + half, y + radius, radius, radius, backgroundPaint)
         }
-        codePaint.textSize = unit * 0.13f
+        codePaint.textSize = unit * 0.17f
         codePaint.color = edge.ink
         codePaint.style = Paint.Style.STROKE
         codePaint.strokeWidth = thickness
