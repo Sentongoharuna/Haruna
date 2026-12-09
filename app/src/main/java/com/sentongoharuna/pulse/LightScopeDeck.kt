@@ -6,9 +6,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
-import android.graphics.LinearGradient
-import android.graphics.RadialGradient
-import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -375,19 +372,6 @@ private class LightScopeChart(
         invalidate()
     }
 
-    private var backdrop: Shader? = null
-    private var trailWash: Shader? = null
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        if (w <= 0 || h <= 0) return
-        backdrop = RadialGradient(w * .69f, h * .58f, maxOf(w, h) * .78f,
-            intArrayOf(0xFF183844.toInt(), 0xFF102535.toInt(), 0xFF07141F.toInt(), 0xFF030C14.toInt()),
-            null, Shader.TileMode.CLAMP)
-        trailWash = LinearGradient(0f, 0f, 0f, h.toFloat(),
-            0x4659DEDD, 0x0059DEDD, Shader.TileMode.CLAMP)
-    }
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val textHeight = paint.fontMetrics.let { it.descent - it.ascent }
@@ -402,9 +386,7 @@ private class LightScopeChart(
 
         paint.style = Paint.Style.FILL
         paint.color = 0xFF07131D.toInt()
-        paint.shader = backdrop
         canvas.drawRoundRect(border, border, width - border, height - border, 8 * density, 8 * density, paint)
-        paint.shader = null
         val slices = history
         if (slices != null) {
             if (mode == ScopeMode.TRAILS) drawTrails(canvas, slices, left, top, right, bottom)
@@ -612,9 +594,8 @@ private class LightScopeChart(
         fill.lineTo(x(latest), bottom)
         fill.close()
         paint.style = Paint.Style.FILL
-        paint.shader = trailWash
+        paint.color = 0x193A989D
         canvas.drawPath(fill, paint)
-        paint.shader = null
         // Each vertical strand is the P10–P90 interval of one measured camera frame.
         for (s in slices) {
             val px = x(s)
