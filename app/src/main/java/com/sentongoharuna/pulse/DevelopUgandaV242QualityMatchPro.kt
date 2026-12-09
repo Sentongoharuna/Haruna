@@ -428,9 +428,7 @@ object DevelopUgandaV242QualityMatchPro {
                 ) { box, _ ->
                     if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
                         box.addView(v253MiniAction("OPEN LIGHT SCOPE") {
-                            setDrawer(false)
-                            activity.closeCameraTools()
-                            activity.openLightScopeDeck()
+                            setDrawer(false) { activity.openLightScopeDeck() }
                         }.apply { tag = "tool03_open_scope" })
                     } else {
                         box.addView(v253LiveValue("Open Main Camera to use Light Scope."))
@@ -3232,7 +3230,7 @@ object DevelopUgandaV242QualityMatchPro {
         }
 
         private var drawerTimer: CameraOptionTimeout? = null
-        private fun setDrawer(open: Boolean) {
+        private fun setDrawer(open: Boolean, afterClose: (() -> Unit)? = null) {
             drawerTimer?.stop()
             drawerTimer = null
             activity.closeCameraTools()
@@ -3286,6 +3284,7 @@ object DevelopUgandaV242QualityMatchPro {
                         settings?.visibility = View.VISIBLE
                         drawer.alpha = 1f
                         drawer.translationX = 0f
+                        afterClose?.invoke()
                     }
                     .start()
 
