@@ -108,7 +108,10 @@ internal class MainExposureScale(
     private fun fadeAfter(ms: Long) {
         hold()
         if (managedIdle && ms>=5000) return
-        val timeout=CameraOptionTimeout.duration(context,ms)
+        val timeout = if (ms < 5000) {
+            if (context.duSharedPreferences("camera_shortcuts", Context.MODE_PRIVATE).getBoolean("keep_ev_after_release",false)) return
+            CameraOptionTimeout.feedbackDuration(context,ms)
+        } else CameraOptionTimeout.duration(context,ms)
         if (timeout>0) postDelayed(fade,timeout)
     }
 

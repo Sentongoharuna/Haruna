@@ -867,6 +867,14 @@ internal class ViewfinderControls(
                     side.text = sideLabel()
                 }
                 list.addView(side, spaced(-1))
+                val key = "keep_ev_after_release"
+                fun holdLabel() = "Keep EV ruler after adjustment · " + if (preferences.getBoolean(key,false)) "On" else "Off"
+                val keep = button(holdLabel()) {}.apply { tag = "main_ev_keep" }
+                keep.setOnClickListener {
+                    preferences.edit().putBoolean(key,!preferences.getBoolean(key,false)).apply()
+                    keep.text = holdLabel()
+                }
+                list.addView(keep,spaced(-1))
             }
             fun openLab(tool: ImagingMode?) {
                 if (camera.studioRecording()) {
