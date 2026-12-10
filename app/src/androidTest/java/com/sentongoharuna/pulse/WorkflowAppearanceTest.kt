@@ -329,6 +329,21 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 if (layout == "Phone") saveWorkflowScreenshot(test, app, "FieldDetails")
                 ui { check(root.findViewWithTag<Button>("home_field_disclosure").performClick()) }
                 if (layout == "Phone") {
+                    val cameraMonitor = test.addMonitor(DevelopUgandaAllProCameraActivity::class.java.name, null, false)
+                    try {
+                        ui { check(root.findViewWithTag<Button>("home_qcam").performClick()) }
+                        val camera = requireNotNull(test.waitForMonitorWithTimeout(cameraMonitor, 8000))
+                        try {
+                            val deadline = SystemClock.uptimeMillis() + 8000
+                            var opened = false
+                            while (!opened && SystemClock.uptimeMillis() < deadline) {
+                                test.waitForIdleSync()
+                                ui { opened = camera.window.decorView.findViewWithTag<View>("v242_settings_drawer")?.isShown == true }
+                                if (!opened) SystemClock.sleep(100)
+                            }
+                            check(opened) { "Home Q Main did not open Main Camera quick controls" }
+                        } finally { ui { camera.finish() }; test.waitForIdleSync() }
+                    } finally { test.removeMonitor(cameraMonitor) }
                     chooseSection(root, "Deliver", "HomeSections")
                     SystemClock.sleep(450)
                     ui { check(descendants(root).filterIsInstance<android.widget.ScrollView>().any { it.scrollY > 0 }) }

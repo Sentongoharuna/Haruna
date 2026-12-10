@@ -49,6 +49,7 @@ object DevelopUgandaV242QualityMatchPro {
         private val activity: DevelopUgandaCameraActivity,
         private val root: FrameLayout
     ) {
+        private val toggleDisplays = mutableListOf<(StudioCardStyle.Badge, Boolean) -> Unit>()
         private val numberedRows = mutableListOf<CameraToolRow>()
         private val handler = Handler(Looper.getMainLooper())
         private lateinit var marker: View
@@ -147,17 +148,17 @@ object DevelopUgandaV242QualityMatchPro {
         }
 
         private fun buildSettingsTab() {
-            settingsTab = proButton("Q • MAIN\nPRO").apply {
+            settingsTab = proButton("Q Main\nControls").apply {
                 tag = "v287_main_q_button"
                 CameraControlInk.caption(this)
-                contentDescription = "Open Main Camera quick control"
+                contentDescription = "Q Main. Open Main Camera quick controls"
                 setOnClickListener { setDrawer(true) }
             }
 
             root.addView(
                 settingsTab,
                 FrameLayout.LayoutParams(
-                    maxOf(dp(82), settingsTab.paint.measureText("Q • MAIN").toInt() + dp(12)),
+                    maxOf(dp(82), settingsTab.paint.measureText("Controls").toInt() + dp(12)),
                     maxOf(dp(48), settingsTab.lineHeight * 2 + dp(6))
                 ).apply {
                     gravity = Gravity.END or Gravity.TOP
@@ -314,7 +315,7 @@ object DevelopUgandaV242QualityMatchPro {
             }
             header.addView(
                 TextView(activity).apply {
-                    text = "MAIN CAMERA • Q CONTROL"
+                    text = "Q Main"
                     WorkflowMenuStyle.heading(this)
                 },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -353,6 +354,23 @@ object DevelopUgandaV242QualityMatchPro {
                 override fun afterTextChanged(s: android.text.Editable?) = Unit
             })
 
+
+            v253Section(body, "QUICK SWITCHES")
+            body.addView(v253Panel(
+                v253InlineToggle("Microphone meter", activity::v254AudioMeterEnabled) { activity.v254ToggleAudioMeter() },
+                v253InlineToggle("Waveform monitor", activity::v255WaveformEnabled) { activity.v255ToggleWaveform() },
+                v253InlineToggle("False colour", activity::v255FalseColorEnabled) { activity.v255ToggleFalseColor() },
+            ))
+            val tagStyle = v253MiniAction("On/off tag style") {
+                val styles = StudioCardStyle.Badge.entries
+                DevelopUgandaDialogStyler.PageBuilder(activity).setTitle("Q Main on/off tags")
+                    .setSingleChoiceItems(styles.map { it.label }.toTypedArray(), StudioCardStyle.badge(activity).ordinal) { dialog, index ->
+                        StudioCardStyle.prefs(activity).edit().putString("badge", styles[index].name).apply()
+                        refreshToggleTags(false)
+                        dialog.dismiss()
+                    }.setNegativeButton("Cancel", null).show()
+            }
+            body.addView(tagStyle)
 
             if (activity.part10CameraPage() == DevelopUgandaCameraPage.MAIN) {
                 v253Section(body, "CAMERA ADJUSTMENTS")
@@ -958,12 +976,8 @@ object DevelopUgandaV242QualityMatchPro {
                         ),
                         { activity.v287AssistModeLabel() }
                     ) { value -> activity.v287SetAssistMode(value); refresh() }
-                    box.addView(v253MiniAction(
-                        if (activity.v255WaveformEnabled()) "WAVEFORM • ON" else "WAVEFORM • OFF"
-                    ) { activity.v255ToggleWaveform(); refresh() })
-                    box.addView(v253MiniAction(
-                        if (activity.v255FalseColorEnabled()) "FALSE COLOR • ON" else "FALSE COLOR • OFF"
-                    ) { activity.v255ToggleFalseColor(); refresh() })
+                    box.addView(v253InlineToggle("Waveform", activity::v255WaveformEnabled) { activity.v255ToggleWaveform(); refresh() })
+                    box.addView(v253InlineToggle("False colour", activity::v255FalseColorEnabled) { activity.v255ToggleFalseColor(); refresh() })
                 },
                 v253ExpandableRow(
                     "Image Detail",
@@ -2679,161 +2693,60 @@ object DevelopUgandaV242QualityMatchPro {
             }
         }
 
-        private fun v253ToggleRow(
-            title: String,
-            detail: String,
-            state: () -> Boolean,
-            action: () -> Unit
-        ): LinearLayout {
+        private fun refreshToggleTags(animate: Boolean) {
+            val style = StudioCardStyle.badge(activity)
+            val motion = animate && activity.v256SwitchMotionEnabled() && StudioCardStyle.motion(activity)
+            toggleDisplays.forEach { it(style, motion) }
+        }
+
+        private fun v253ToggleRow(title: String, detail: String, state: () -> Boolean, action: () -> Unit): LinearLayout =
+            buildToggleRow(title, detail, v253Copy(title, detail), state, action)
+
+        private fun v253InlineToggle(title: String, state: () -> Boolean, action: () -> Unit): LinearLayout {
+            val label = TextView(activity).apply {
+                text = title
+                DevelopUgandaFivemods8Theme.applyTypeScale(this, 14f)
+                setTextColor(DevelopUgandaFivemods8Theme.content)
+            }
+            return buildToggleRow(title, "", label, state, action)
+        }
+
+        private fun buildToggleRow(title: String, detail: String, label: View, state: () -> Boolean, action: () -> Unit): LinearLayout {
             val row = LinearLayout(activity).apply {
                 tag = "v260_setting_row|${title.lowercase()} ${detail.lowercase()}"
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(9), dp(10), dp(9))
-                isClickable = true
+                setPaddingRelative(dp(12), dp(6), dp(10), dp(6))
+                minimumHeight = dp(48)
                 isFocusable = true
+                contentDescription = if (detail.isBlank()) title else "$title. $detail"
+                background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.transparent)
             }
-            val copy = v253Copy(title, detail)
-            row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val switch = v253MovingSwitch(state)
-            row.addView(switch, LinearLayout.LayoutParams(dp(76), dp(36)))
-            row.post { v275SyncToggleRow(row, state()) }
-            fun toggle() {
-                if (activity.v256SwitchHapticsEnabled()) {
-                    WorkflowTouch.action(row)
+            row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+            val tag = QMainStateTag(activity).apply { this.tag = "qmain_state_$title" }
+            row.addView(tag, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+            row.setAccessibilityDelegate(object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = "android.widget.Switch"
+                    info.isCheckable = true
+                    info.isChecked = state()
                 }
-                action()
-                v253SyncSwitch(switch, state(), activity.v256SwitchMotionEnabled())
-                v275SyncToggleRow(row, state())
-            }
-            row.setOnClickListener { toggle() }
-            switch.setOnClickListener { toggle() }
-            return row
-        }
-
-        private fun v253InlineToggle(title: String, state: () -> Boolean, action: () -> Unit): LinearLayout {
-            val row = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(7), dp(7), dp(7))
-                background = rounded(DevelopUgandaFivemods8Theme.surfaceScrim(136), DevelopUgandaFivemods8Theme.outlineScrim(85), 11)
-            }
-            row.addView(TextView(activity).apply {
-                text = title
-                textSize = 8.2f
-                setTextColor(DevelopUgandaFivemods8Theme.content)
-                typeface = Typeface.DEFAULT_BOLD
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val switch = v253MovingSwitch(state)
-            row.addView(switch, LinearLayout.LayoutParams(dp(70), dp(32)))
-            row.post { v275SyncToggleRow(row, state()) }
-            fun toggle() {
-                if (activity.v256SwitchHapticsEnabled()) {
-                    WorkflowTouch.action(row)
-                }
-                action()
-                v253SyncSwitch(switch, state(), activity.v256SwitchMotionEnabled())
-                v275SyncToggleRow(row, state())
-            }
-            row.setOnClickListener { toggle() }
-            switch.setOnClickListener { toggle() }
-            return row
-        }
-
-        private fun v275SyncToggleRow(row: LinearLayout, enabled: Boolean) {
-            row.background = rounded(
-                DevelopUgandaFivemods8Theme.transparent,
-                if (enabled) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.outlineScrim(85),
-                12
-            )
-            row.elevation = 0f
-        }
-
-        private fun v253MovingSwitch(state: () -> Boolean): FrameLayout {
-            val track = FrameLayout(activity).apply {
-                tag = "v253_moving_switch"
-                isClickable = true
-                isFocusable = true
-                setPadding(dp(3), dp(3), dp(3), dp(3))
-                elevation = 0f
-            }
-
-            val offLabel = TextView(activity).apply {
-                tag = "v256_switch_off_label"
-                text = "OFF"
-                textSize = 6.4f
-                gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(DevelopUgandaFivemods8Theme.content)
-            }
-            val onLabel = TextView(activity).apply {
-                tag = "v256_switch_on_label"
-                text = "ON"
-                textSize = 6.4f
-                gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(DevelopUgandaFivemods8Theme.content)
-            }
-            track.addView(offLabel, FrameLayout.LayoutParams(dp(33), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START or Gravity.CENTER_VERTICAL))
-            track.addView(onLabel, FrameLayout.LayoutParams(dp(33), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END or Gravity.CENTER_VERTICAL))
-
-            val thumb = LinearLayout(activity).apply {
-                tag = "v253_switch_thumb"
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                background = rounded(DevelopUgandaFivemods8Theme.surface, DevelopUgandaFivemods8Theme.outline, 50)
-                elevation = 0f
-                repeat(6) { index ->
-                    addView(View(activity).apply {
-                        background = rounded(DevelopUgandaFivemods8Theme.outline, DevelopUgandaFivemods8Theme.transparent, 50)
-                    }, LinearLayout.LayoutParams(dp(2), dp(2)).apply {
-                        if (index > 0) marginStart = dp(2)
-                    })
-                }
-            }
-            track.addView(thumb, FrameLayout.LayoutParams(dp(38), dp(30)).apply {
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                leftMargin = dp(3)
             })
-            track.post { v253SyncSwitch(track, state(), false) }
-            return track
-        }
-
-        private fun v253SyncSwitch(track: FrameLayout, enabled: Boolean, animated: Boolean) {
-            track.background = rounded(
-                if (enabled) DevelopUgandaFivemods8Theme.outline else DevelopUgandaFivemods8Theme.surface,
-                if (enabled) DevelopUgandaFivemods8Theme.content else DevelopUgandaFivemods8Theme.outline,
-                50
-            )
-            track.elevation = 0f
-            val off = track.findViewWithTag<TextView>("v256_switch_off_label")
-            val on = track.findViewWithTag<TextView>("v256_switch_on_label")
-            off?.alpha = if (enabled) 0.28f else 1f
-            on?.alpha = if (enabled) 1f else 0.28f
-
-            val thumb = track.findViewWithTag<View>("v253_switch_thumb") ?: return
-            thumb.background = rounded(
-                if (enabled) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.surface,
-                if (enabled) DevelopUgandaFivemods8Theme.content else DevelopUgandaFivemods8Theme.outline,
-                50
-            )
-            val travel = (track.width - dp(44)).coerceAtLeast(dp(24)).toFloat()
-            val target = if (enabled) 0f else travel
-            thumb.animate().cancel()
-            if (animated) {
-                thumb.animate()
-                    .translationX(target)
-                    .scaleX(0.96f)
-                    .scaleY(0.96f)
-                    .setDuration(115L)
-                    .withEndAction {
-                        thumb.animate().scaleX(1f).scaleY(1f).setDuration(75L).start()
-                    }
-                    .setInterpolator(android.view.animation.DecelerateInterpolator())
-                    .start()
-            } else {
-                thumb.translationX = target
+            fun sync(style: StudioCardStyle.Badge, animate: Boolean) {
+                val on = state()
+                tag.show(on, style, animate)
+                androidx.core.view.ViewCompat.setStateDescription(row, if (on) "On" else "Off")
             }
+            toggleDisplays += ::sync
+            sync(StudioCardStyle.badge(activity), false)
+            if (label is LinearLayout) label.getChildAt(0)?.setOnClickListener { row.performClick() }
+            row.setOnClickListener {
+                if (activity.v256SwitchHapticsEnabled()) WorkflowTouch.action(row)
+                action()
+                refreshToggleTags(true)
+            }
+            return row
         }
 
         private fun v253CameraTool(
@@ -2870,14 +2783,18 @@ object DevelopUgandaV242QualityMatchPro {
             WorkflowTouch.bind(header, WorkflowTouch.Group.SETTINGS)
             header.addView(v253Copy(title, detail), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val statusView = TextView(activity).apply {
-                text = status()
                 DevelopUgandaFivemods8Theme.applyTypeScale(this, 11f)
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 typeface = Typeface.DEFAULT_BOLD
                 maxLines = 2
             }
-            header.addView(statusView, LinearLayout.LayoutParams(dp(92), ViewGroup.LayoutParams.WRAP_CONTENT))
+            val badge = QMainStateTag(activity)
+            val statusSlot = FrameLayout(activity).apply {
+                addView(statusView, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
+                addView(badge, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
+            }
+            header.addView(statusSlot, LinearLayout.LayoutParams(dp(92), ViewGroup.LayoutParams.WRAP_CONTENT))
             val arrow = TextView(activity).apply {
                 text = "⌄"
                 textSize = 13f
@@ -2893,7 +2810,22 @@ object DevelopUgandaV242QualityMatchPro {
                 visibility = View.GONE
                 alpha = 0f
             }
-            fun refresh() { statusView.text = status() }
+            fun refresh() {
+                val value = status()
+                val on = when (value.trim().uppercase(java.util.Locale.ROOT)) {
+                    "ON", "METER ON" -> true
+                    "OFF", "METER OFF" -> false
+                    else -> null
+                }
+                statusView.text = value
+                statusView.visibility = if (on == null) View.VISIBLE else View.GONE
+                badge.visibility = if (on == null) View.GONE else View.VISIBLE
+                if (on != null) badge.show(on, StudioCardStyle.badge(activity), false)
+                androidx.core.view.ViewCompat.setStateDescription(header, value)
+            }
+            refresh()
+            // Expanded and collapsed groups both report their current status when the drawer reopens.
+            if (badge.visibility == View.VISIBLE) toggleDisplays += { _, _ -> refresh() }
             builder(box, ::refresh)
             shell.addView(box)
 
@@ -3256,6 +3188,7 @@ object DevelopUgandaV242QualityMatchPro {
             zoomRuler.animate().cancel()
 
             if (open) {
+                refreshToggleTags(false)
                 scrim.alpha = 0f
                 scrim.visibility = View.VISIBLE
                 drawer.alpha = 0f

@@ -688,7 +688,7 @@ need('getBoolean("advanced_hud", false)' in camera and
 need(quality_pro.count('root.findViewWithTag<View>(LUT_TAG)?.visibility = View.VISIBLE') == 1 and
      quality_pro.count('root.findViewWithTag<View>(ASPECT_TAG)?.visibility = View.GONE') == 1,
      "PRO refresh does not preserve the single LUT/format ownership rule")
-need('settingsTab = proButton("Q • MAIN\\nPRO")' in quality_pro and
+need('settingsTab = proButton("Q Main\\nControls")' in quality_pro and
      'tag = "v287_main_q_button"' in quality_pro,
      "explicit camera Settings route missing")
 for anchor in (

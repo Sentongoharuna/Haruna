@@ -524,7 +524,7 @@ class DevelopUgandaV275CameraSettingsActivity : DevelopUgandaV275SettingsBaseAct
         }
         liveWindow(page)
 
-        action(page, "OPEN MAIN CAMERA Q CONTROL", "Focus, exposure, monitor assist, stabilization and M1/M2/M3 recall.", cyan) {
+        action(page, "Q Main · Main camera controls", "Focus, exposure, monitor assist, stabilization and M1/M2/M3 recall.", cyan) {
             startActivity(Intent(this, DevelopUgandaAllProCameraActivity::class.java).putExtra("v275_open_pro_settings", true))
         }
         action(page, "TOOL 01 • SEE AROUND CORNERS", "Open a recorded LiDAR reconstruction replay.", cyan) {

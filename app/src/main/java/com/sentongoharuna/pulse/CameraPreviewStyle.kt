@@ -39,6 +39,7 @@ internal object CameraPreviewStyle {
     }
 
     fun labelTree(view: View) {
+        if (view is QMainStateTag) return
         if (view is TextView && view !is EditText) {
             if (view is Button || view.isClickable) {
                 clearControl(view)

@@ -480,7 +480,19 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             refreshModeSelection?.invoke()
             capture.addView(modeRow)
             capture.addView(purpose)
-            capture.addView(openCamera, LinearLayout.LayoutParams(-1, dp(48)))
+            val launches = StudioTileGrid(home, 114, 2)
+            openCamera.minHeight = dp(48)
+            launches.addView(openCamera)
+            launches.addView(v267ActionButton("Q Main", cyan) {
+                startActivity(Intent(home, DevelopUgandaAllProCameraActivity::class.java)
+                    .putExtra("v275_open_pro_settings", true))
+            }.apply {
+                tag = "home_qcam"
+                contentDescription = "Q Main. Open Main Camera quick controls"
+                minHeight = dp(48)
+                StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
+            })
+            capture.addView(launches)
             val mediaRoutes = listOf("Gallery" to GalleryActivity::class.java, "Editor" to DevelopUgandaEditorActivity::class.java,
                 "LUT studio" to DevelopUgandaColorStudioActivity::class.java, "Media vault" to DevelopUgandaV274MediaVaultActivity::class.java,
                 "Delivery queue" to DevelopUgandaDeliveryQueueActivity::class.java)

@@ -1291,7 +1291,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         awaitTagged(root, "f12_status_strip", 4_000L)
 
         val q = awaitTagged(root, "v287_main_q_button", 4_000L) as TextView
-        require(q.visibility == View.VISIBLE && q.text.toString().contains("Q • MAIN")) {
+        require(q.visibility == View.VISIBLE && q.text.toString().lineSequence().first() == "Q Main") {
             "MAIN Q control is missing from the clean viewfinder"
         }
         require(findTagged(root, "develop_uganda_v235_live_grade_panel").single().visibility == View.VISIBLE)
@@ -1311,6 +1311,46 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             SystemClock.sleep(50L)
         }
         require(drawer.visibility == View.VISIBLE) { "MAIN Q panel did not open" }
+
+        val tag = awaitTagged(root, "qmain_state_Microphone meter", 4_000L) as QMainStateTag
+        val toggle = tag.parent as View
+        val initial = activity.v254AudioMeterEnabled()
+        val preferences = StudioCardStyle.prefs(activity)
+        val before = preferences.getString("badge", null)
+        fun verifyBadge(expected: Boolean) {
+            val info = toggle.createAccessibilityNodeInfo()
+            require(info.isCheckable && info.isChecked == expected)
+            val word = if (expected) "On" else "Off"
+            require(androidx.core.view.ViewCompat.getStateDescription(toggle).toString() == word)
+            require(findViews(tag, TextView::class.java).any { it.text.toString().endsWith(word) })
+            val indicator = findViews(tag, androidx.appcompat.widget.SwitchCompat::class.java).single()
+            require(indicator.isChecked == expected)
+            require((indicator.visibility == View.VISIBLE) == (StudioCardStyle.badge(activity) == StudioCardStyle.Badge.TRACK))
+        }
+        var checked: Result<Unit>? = null
+        try {
+            runOnMainSync {
+                checked = runCatching {
+                    for (style in StudioCardStyle.Badge.entries) {
+                        preferences.edit().putString("badge", style.name).apply()
+                        require(toggle.performClick())
+                        verifyBadge(!initial)
+                        require(toggle.performClick())
+                        verifyBadge(initial)
+                    }
+                    preferences.edit().putString("badge", StudioCardStyle.Badge.TRACK.name).apply()
+                    if (activity.v254AudioMeterEnabled()) { toggle.performClick(); toggle.performClick() } else toggle.performClick()
+                    verifyBadge(true)
+                }
+            }
+            requireNotNull(checked).getOrThrow()
+            saveWorkflowScreenshot(this, activity, "QMainTags")
+        } finally {
+            runOnMainSync {
+                preferences.edit().putString("badge", before).apply()
+                if (activity.v254AudioMeterEnabled() != initial) toggle.performClick()
+            }
+        }
 
         val console = awaitTagged(root, "v288_main_camera_console", 4_000L) as TextView
         require(console.text.toString().contains("TV ") && console.text.toString().contains("AF ")) {
