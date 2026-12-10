@@ -117,11 +117,11 @@ internal class TimedBrandPanel(
         val titleHeight = 51f * scale
         val rowHeight = 34f * scale
 
-        fun outlined(text: String, baseline: Float) {
+        fun outlined(text: String, baseline: Float, edgeAlpha: Int) {
             paint.strokeJoin = Paint.Join.ROUND
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = paint.textSize * .11f
-            paint.color = Color.rgb(16,25,35)
+            paint.color = Color.argb(edgeAlpha, 16, 25, 35)
             canvas.drawText(text,left,baseline,paint)
             paint.style = Paint.Style.FILL
             paint.color = Color.WHITE
@@ -136,7 +136,7 @@ internal class TimedBrandPanel(
                 paint.textSize = (paint.textSize * width / measured).coerceAtLeast(19f * scale)
             }
             val fitted = TextUtils.ellipsize(text, paint, width, TextUtils.TruncateAt.END).toString()
-            outlined(fitted, baseline)
+            outlined(fitted, baseline, edgeAlpha = 64)
         }
         var y = top
         header?.let { draw(it, y + 36f * scale, 39f, true); y += titleHeight }
@@ -174,7 +174,7 @@ internal class TimedBrandPanel(
             var baseline = minOf(canvas.height * .69f, canvas.height * .89f - block + lines.first().second)
             for ((text,size) in lines) {
                 paint.textSize = size
-                outlined(text, baseline)
+                outlined(text, baseline, edgeAlpha = 255)
                 baseline += size * 1.16f
             }
         }
