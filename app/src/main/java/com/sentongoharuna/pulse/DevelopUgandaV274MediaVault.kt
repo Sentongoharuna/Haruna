@@ -180,10 +180,11 @@ object DevelopUgandaV274MediaVaultStore {
 
     private fun saveClips(context: Context, items: List<Clip>) {
         val a = JSONArray()
-        items.sortedByDescending { it.createdMs }.take(250).forEach { a.put(clipToJson(it)) }
+        items.sortedByDescending { it.createdMs }.forEach { a.put(clipToJson(it)) }
         prefs(context).edit().putString(KEY_CLIPS, a.toString()).apply()
     }
 
+    @Synchronized
     fun onClipFinalized(
         context: Context,
         name: String,
@@ -212,7 +213,7 @@ object DevelopUgandaV274MediaVaultStore {
         existing.add(
             0,
             Clip(
-                id = "V274_${System.currentTimeMillis()}",
+                id = "V274_${java.util.UUID.randomUUID()}",
                 name = name.ifBlank { "DU_${System.currentTimeMillis()}" },
                 uri = uri,
                 durationMs = durationMs.coerceAtLeast(0L),
@@ -224,7 +225,7 @@ object DevelopUgandaV274MediaVaultStore {
                 scene = scene.coerceAtLeast(1),
                 take = take.coerceAtLeast(1),
                 health = health,
-                warnings = warnings.take(12),
+                warnings = warnings,
                 rating = "UNRATED",
                 isProtected = false,
                 frameUri = "",
@@ -235,6 +236,7 @@ object DevelopUgandaV274MediaVaultStore {
         saveClips(context, existing)
     }
 
+    @Synchronized
     private fun updateClip(context: Context, id: String, transform: (Clip) -> Clip) {
         val updated = clips(context).map { if (it.id == id) transform(it) else it }
         saveClips(context, updated)
@@ -258,6 +260,7 @@ object DevelopUgandaV274MediaVaultStore {
     fun setClipDeliveryPreset(context: Context, id: String, preset: String) =
         updateClip(context, id) { it.copy(deliveryPreset = preset) }
 
+    @Synchronized
     fun removeEntry(context: Context, id: String) {
         saveClips(context, clips(context).filterNot { it.id == id })
     }
@@ -313,10 +316,11 @@ object DevelopUgandaV274MediaVaultStore {
         }
     }
 
+    @Synchronized
     fun enqueue(context: Context, clip: Clip, preset: String): DeliveryItem {
         val state = if (preset == PRESET_ORIGINAL) "READY TO SHARE" else "RENDER REQUIRED"
         val item = DeliveryItem(clip.id, clip.name, preset, clip.outputMode, state, System.currentTimeMillis())
-        val items = queue(context).toMutableList().apply { add(0, item) }.take(100)
+        val items = queue(context).toMutableList().apply { add(0, item) }
         val a = JSONArray()
         items.forEach {
             a.put(JSONObject().apply {
@@ -333,6 +337,7 @@ object DevelopUgandaV274MediaVaultStore {
         return item
     }
 
+    @Synchronized
     fun clearQueue(context: Context) {
         prefs(context).edit().putString(KEY_QUEUE, "[]").apply()
     }
@@ -369,6 +374,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
     private lateinit var liveSummary: TextView
     private lateinit var searchBox: EditText
     private var filter = "ALL"
+    private val pages by lazy { TakePages(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -556,7 +562,7 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
             })
             return
         }
-        items.take(80).forEach { clipList.addView(clipCard(it)) }
+        pages.bind(items,filter+"|"+q,clipList,::refresh).forEach { clipList.addView(clipCard(it)) }
     }
 
     private fun clipCard(c: DevelopUgandaV274MediaVaultStore.Clip): View = block(card, if (c.isProtected) gold else line).apply {
@@ -571,8 +577,8 @@ class DevelopUgandaV274MediaVaultActivity : AppCompatActivity() {
         titleRow.contentDescription = "Open ${c.name} in Gallery"
         addView(titleRow)
         addView(text(identity?.badge ?: "MODE UNKNOWN • IDENTITY UNAVAILABLE", 8.6f, identity?.accent ?: muted, true).apply { setPadding(0, dp(3), 0, 0) })
-        val sceneCode = c.scene.coerceIn(0, 999).toString().padStart(3, '0')
-val takeCode = c.take.coerceIn(0, 999).toString().padStart(3, '0')
+        val sceneCode = c.scene.coerceAtLeast(0).toString().padStart(3, '0')
+val takeCode = c.take.coerceAtLeast(0).toString().padStart(3, '0')
 addView(text("${c.project} • ${c.camera} • MODE ${c.mode?.name ?: "UNKNOWN"} • S$sceneCode T$takeCode", 8.3f, cyan, true).apply { setPadding(0, dp(3), 0, 0) })
         addView(text("MODE ${c.mode?.name ?: "UNKNOWN"} • ${DevelopUgandaV274MediaVaultStore.formatDuration(c.durationMs)} • ${DevelopUgandaV274MediaVaultStore.formatBytes(c.bytes)} • ${c.outputMode} • ${c.health}", 8.1f, muted, false).apply { setPadding(0, dp(3), 0, 0) })
         if (c.warnings.isNotEmpty()) addView(text("WARN • ${c.warnings.joinToString(" • ").take(160)}", 7.7f, red, false).apply { setPadding(0, dp(3), 0, 0) })

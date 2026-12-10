@@ -141,7 +141,12 @@ class DevelopUgandaStoryPlayerActivity :
         controlsButton = WorkflowSetup.button(this, "Review controls", "take_review_controls") { controls?.open() }.apply {
             isEnabled = false
         }
-        root.addView(controlsButton, FrameLayout.LayoutParams(dp(125), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
+        val reviewActions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(controlsButton)
+            addView(WorkflowSetup.button(this@DevelopUgandaStoryPlayerActivity,"Mark frame","take_mark_frame") { controls?.markCurrentFrame() })
+        }
+        root.addView(reviewActions, FrameLayout.LayoutParams(dp(125), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
         statusView.setPaddingRelative(dp(12), dp(8), dp(129), dp(8))
         reviewPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

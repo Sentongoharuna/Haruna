@@ -25,16 +25,15 @@ internal class ViewfinderControls(
     private val flyout = LinearLayout(camera).apply { orientation = VERTICAL; visibility = GONE }
     companion object {
         private fun settingsFor(page: DevelopUgandaCameraPage) = buildList {
-
-        add(Setting(0,"Exposure compensation","EV")); add(Setting(0,"Shutter speed","Shutter"))
-        add(Setting(0,"ISO / gain","ISO")); add(Setting(2,"White balance","WB"))
-        add(Setting(1,"Focus and subject","Focus")); add(Setting(3,"Frame rate","FPS"))
-        if(page==DevelopUgandaCameraPage.TIKTOK) add(Setting(3,"Flower colour","Look"))
-        add(Setting(1,"Lens and focal length","Lens")); add(Setting(1,"Zoom"))
-        add(Setting(5,"Movie audio","Audio")); add(Setting(3,"Focus peaking and zebras","Guides"))
-        add(Setting(5,"Review last take","Review")); add(Setting(5,"Clear viewfinder","Clear view"))
-        add(Setting(1,"Run focus pull A → B","Focus A→B")); add(Setting(5,"Run zoom A → B","Zoom A→B"))
-    }
+            add(Setting(0,"Exposure compensation","EV")); add(Setting(0,"Shutter speed","Shutter"))
+            add(Setting(0,"ISO / gain","ISO")); add(Setting(2,"White balance","WB"))
+            add(Setting(1,"Focus and subject","Focus")); add(Setting(3,"Frame rate","FPS"))
+            if(page==DevelopUgandaCameraPage.TIKTOK) add(Setting(3,"Flower colour","Look"))
+            add(Setting(1,"Lens and focal length","Lens")); add(Setting(1,"Zoom"))
+            add(Setting(5,"Movie audio","Audio")); add(Setting(3,"Focus peaking and zebras","Guides"))
+            add(Setting(5,"Review last take","Review")); add(Setting(5,"Clear viewfinder","Clear view"))
+            add(Setting(1,"Run focus pull A → B","Focus A→B")); add(Setting(5,"Run zoom A → B","Zoom A→B"))
+        }
         fun actionNames(page: DevelopUgandaCameraPage): List<String> =
             if (page == DevelopUgandaCameraPage.MAIN || page == DevelopUgandaCameraPage.TIKTOK) settingsFor(page).map { it.name } else emptyList()
     }

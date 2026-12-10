@@ -58,6 +58,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val cards = mutableListOf<CardRefs>()
+    private var refreshHomeLayout: (() -> Unit)? = null
     private val homeActions = linkedMapOf<String,OperatorAction>()
     private fun showOperatorWorkflow() {
         val catalog = OperatorWorkflow.actions(this,cards.map { it.route },homeActions.values.toList(),::applyWorkflowSetup)
@@ -592,6 +593,38 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 WorkflowSetup.setups(home) { applyWorkflowSetup() }
             }.apply { tag = "workspace_operator_setups" })
             workspaceWidgets = FieldWidgets.Workspace(home).also { workspace.addView(it) }
+            val homeItems = linkedMapOf<String,View>(
+                "Camera guidance" to purpose,
+                "Camera mode buttons" to modeRow, "Open camera" to openCamera,
+                "Q Main shortcut" to launches.findViewWithTag<View>("home_qcam"),
+                "Media shortcuts" to grid, "My workflow" to workflowActions.getChildAt(0),
+                "Review take" to workflowActions.getChildAt(1)
+            )
+            for (i in 0 until setup.childCount) {
+                val item = setup.getChildAt(i) as? Button ?: continue
+                homeItems[item.text.toString()] = item
+            }
+            val operator = WorkflowSetup.prefs(home)
+            refreshHomeLayout = {
+                for ((name,item) in homeItems) item.visibility =
+                    if (operator.getBoolean("home.show.$name",true)) View.VISIBLE else View.GONE
+            }
+            val layoutButton = tile("Home layout",R.drawable.studio_settings) {
+                val box = WorkflowSetup.column(home)
+                for ((name,_) in homeItems) WorkflowSetup.toggle(home,box,name,"home.show.$name",
+                    { operator.getBoolean("home.show.$name",true) }) { show ->
+                    operator.edit().putBoolean("home.show.$name",show).apply()
+                    refreshHomeLayout?.invoke()
+                }
+                val layoutDialog=WorkflowSetup.sheet(home,"Home layout",box)
+                box.addView(WorkflowSetup.button(home,"Restore default layout","home_layout_reset") {
+                    val edit=operator.edit()
+                    for(name in homeItems.keys) edit.remove("home.show.$name")
+                    edit.apply(); refreshHomeLayout?.invoke(); layoutDialog.dismiss()
+                })
+            }.apply { tag="home_layout_options" }
+            setup.addView(layoutButton)
+            refreshHomeLayout?.invoke()
             workspace.addView(setup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(8) })
             workspace.addView(v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
                 DevelopUgandaResponsiveDeviceLayout.showChooser(home, onChanged = { home.recreate() })
@@ -2976,6 +3009,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     }
 
     private fun applyWorkflowSetup() {
+        refreshHomeLayout?.invoke()
         workspaceWidgets?.refresh()
         pageControls.refresh()
         refreshLiveCards(false)

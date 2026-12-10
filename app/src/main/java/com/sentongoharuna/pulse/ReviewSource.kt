@@ -34,12 +34,13 @@ internal object ReviewSource {
         for (clip in clips.filter { camera==null || it.mode==camera }) sources += Take(Uri.parse(clip.uri),clip.name,clip.name,true,
             listOf(clip.project,clip.camera,clip.mode?.shortNameForReview().orEmpty(),"Scene ${clip.scene}","Take ${clip.take}",clip.rating).filter { it.isNotBlank() }.joinToString(" · "))
         val ordered=sources.distinctBy { it.uri }
+        val pages=TakePages(a)
         fun render() {
             list.removeAllViews()
             val q=search.text.toString().trim()
             val rows=ordered.filter { it.label.contains(q,true) || it.detail.contains(q,true) }
             if (rows.isEmpty()) list.addView(WorkflowSetup.title(a,if(ordered.isEmpty()) "Record or choose a take to start review." else "No matching takes"))
-            for (s in rows) list.addView(WorkflowSetup.button(a,listOf(s.label,s.detail).filter { it.isNotBlank() }.joinToString("\n"),"review_source_"+s.uri) {
+            for (s in pages.bind(rows,q,list,::render)) list.addView(WorkflowSetup.button(a,listOf(s.label,s.detail).filter { it.isNotBlank() }.joinToString("\n"),"review_source_"+s.uri) {
                 dialog.dismiss()
                 if (s.video) play(a,s.uri,s.label,s.id) else a.startActivity(Intent(a,GalleryActivity::class.java).setDataAndType(s.uri,"image/*"))
             })

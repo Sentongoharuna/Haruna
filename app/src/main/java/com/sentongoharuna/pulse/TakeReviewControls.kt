@@ -83,6 +83,9 @@ internal class TakeReviewControls(private val host: Activity, private val player
                 changed()
             }.setNegativeButton("Cancel",null).show()
     }
+    fun markCurrentFrame() {
+        if (duration <= 0) message("Wait for video to load") else editMark(null) { refresh() }
+    }
     private fun share() {
         val lines=mutableListOf(label)
         if (end > start) lines.add("In "+time(start)+" · Out "+time(end))
