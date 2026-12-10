@@ -16,7 +16,8 @@ try {
  let tab;
  for (let attempt = 0; attempt < 120 && !tab && chrome.exitCode === null; attempt++) {
    try {
-     const port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\\n')[0];
+     const port = Number.parseInt(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8'), 10);
+     assert(Number.isInteger(port) && port > 0 && port <= 65535);
      const response = await fetch('http://127.0.0.1:' + port + '/json/list');
      tab = (await response.json()).find(target => target.type === 'page');
    } catch { /* Chrome publishes the port and page target asynchronously. */ }
