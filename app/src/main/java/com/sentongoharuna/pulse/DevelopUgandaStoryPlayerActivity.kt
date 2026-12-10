@@ -105,6 +105,7 @@ class DevelopUgandaStoryPlayerActivity :
             TextView(
                 this
             ).apply {
+                tag = "take_playback_status"
                 text =
                     "develop.uganda • STORY PLAYER"
 
@@ -259,25 +260,16 @@ class DevelopUgandaStoryPlayerActivity :
             object :
                 Player.Listener {
 
-                override fun onPlaybackStateChanged(
-                    playbackState: Int
-                ) {
-                    statusView.text =
-                        when (
-                            playbackState
-                        ) {
-                            Player.STATE_BUFFERING ->
-                                "BUFFERING • $label"
-
-                            Player.STATE_READY ->
-                                "PLAYING • $label"
-
-                            Player.STATE_ENDED ->
-                                "ENDED • $label"
-
-                            else ->
-                                "develop.uganda • $label"
-                        }
+                override fun onEvents(player: Player, events: Player.Events) {
+                    val error = player.playerError
+                    statusView.text = when {
+                        error != null -> "PLAYBACK ERROR • ${error.errorCodeName}"
+                        player.playbackState == Player.STATE_BUFFERING -> "BUFFERING • $label"
+                        player.playbackState == Player.STATE_ENDED -> "ENDED • $label"
+                        player.isPlaying -> "PLAYING • $label"
+                        player.playbackState == Player.STATE_READY && !player.playWhenReady -> "PAUSED • $label"
+                        else -> "READY • $label"
+                    }
                 }
 
                 override fun onPlayerError(

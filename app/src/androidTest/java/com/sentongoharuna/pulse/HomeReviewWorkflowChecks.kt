@@ -101,7 +101,9 @@ internal fun checkHomeReviewWorkflow(test: Instrumentation, app: Context) {
                     if(!ready) SystemClock.sleep(100)
                 }
                 check(ready) { "Bundled location video did not prepare" }
-                ui { player.pause(); player.seekTo(2250) }
+                ui { player.pause() }
+                ui { check((find("take_playback_status") as TextView).text.startsWith("PAUSED")) { "Paused video must show PAUSED in the player header" } }
+                ui { player.seekTo(2250) }
                 click("take_review_controls")
                 click("review_clear")
                 click("review_in")

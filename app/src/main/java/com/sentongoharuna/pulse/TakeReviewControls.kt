@@ -109,7 +109,8 @@ internal class TakeReviewControls(private val host: Activity, private val player
         render={
             list.removeAllViews()
             val visible=marks().filter { filter=="All" || it.getString("kind")==filter }
-            list.addView(WorkflowSetup.title(host,"${visible.size} markers · $label"))
+            val countLabel=if (visible.size==1) "1 marker" else "${visible.size} markers"
+            list.addView(WorkflowSetup.title(host,"$countLabel · $label"))
             visible.forEach { m ->
                 val id=m.getString("id")
                 val title=time(m.getLong("at"))+" · "+m.getString("kind")
