@@ -14,6 +14,9 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.camera.view.PreviewView
+import androidx.core.view.doOnPreDraw
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
     val camera = test.startActivitySync(Intent(app, DevelopUgandaAllProCameraActivity::class.java)
@@ -30,6 +33,7 @@ internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
         lateinit var right: Button
         lateinit var modes: View
         lateinit var sampler: CameraOutlineSampler
+        val fixtureReady = CountDownLatch(1)
         var clicks = 0
         ui {
             scene = FrameLayout(camera)
@@ -51,8 +55,9 @@ internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
             modes = DevelopUgandaCameraModeNavigator.create(camera, DevelopUgandaCameraPage.MAIN,
                 { (it * camera.resources.displayMetrics.density).toInt() }, { false }, {})
             scene.addView(modes, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            scene.doOnPreDraw { fixtureReady.countDown() }
         }
-        test.waitForIdleSync()
+        check(fixtureReady.await(15, TimeUnit.SECONDS)) { "Camera outline fixture did not reach its first draw" }
         ui {
             val frame = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
             val row = (modes as ViewGroup).getChildAt(1) as ViewGroup
@@ -76,7 +81,9 @@ internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
                 return dark
             }
             feed(235, 18)
-            check(CameraControlInk.edge(first) == ControlOutline.DARK && CameraControlInk.edge(last) == ControlOutline.LIGHT)
+            check(CameraControlInk.edge(first) == ControlOutline.DARK && CameraControlInk.edge(last) == ControlOutline.LIGHT) {
+                "Preview ${preview.width}×${preview.height}, first ${first.width}px ${CameraControlInk.edge(first)}, last ${last.width}px ${CameraControlInk.edge(last)}"
+            }
             val darkText = renderedEdge(left)
             val darkIcon = renderedEdge(first)
             feed(123, 123)
