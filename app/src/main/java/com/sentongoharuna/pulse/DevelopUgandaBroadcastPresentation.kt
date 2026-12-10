@@ -409,6 +409,7 @@ object DevelopUgandaBroadcastPresentation {
 
     private fun flattenDrawable(drawable: Drawable?) {
         when (drawable) {
+            is StudioCardStyle.CardDrawable -> return
             is GradientDrawable -> drawable.cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
             is LayerDrawable -> for (index in 0 until drawable.numberOfLayers) {
                 flattenDrawable(drawable.getDrawable(index))

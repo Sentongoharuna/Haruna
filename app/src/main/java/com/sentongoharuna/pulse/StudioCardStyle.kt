@@ -17,13 +17,14 @@ internal object StudioCardStyle {
     enum class Badge(val label: String) { TRACK("Switch and word"), SYMBOL("Symbol and word"), WORD("Word only") }
     enum class Role(val label: String, val entry: Entry) {
         ROUTE("Navigation", Entry.SLIDE), SETTING("Settings", Entry.FADE),
-        READOUT("Readouts", Entry.RISE), LOOK("LUT looks", Entry.FADE)
+        READOUT("Readouts", Entry.RISE), LOOK("LUT looks", Entry.FADE),
+        CAMERA("Camera modes", Entry.FADE), WORKSPACE("Workspace", Entry.SLIDE), CONSOLE("Production console", Entry.RISE)
     }
 
     fun prefs(c: Context) = c.duSharedPreferences("studio_card_style", Context.MODE_PRIVATE)
     private inline fun <reified E : Enum<E>> read(c: Context, key: String, default: E) =
         prefs(c).getString(key, null)?.let { saved -> enumValues<E>().firstOrNull { it.name == saved } } ?: default
-    fun entry(c: Context, role: Role) = read(c, "entry_${role.name}", role.entry)
+    fun entry(c: Context, role: Role) = read(c, "entry_${role.name}", read(c, "entry_ALL", role.entry))
     fun words(c: Context) = read(c, "words", Words.SLIDE)
     fun badge(c: Context) = read(c, "badge", Badge.TRACK)
     fun interval(c: Context) = prefs(c).getInt("seconds", 7).coerceIn(4, 15)
@@ -56,22 +57,27 @@ internal object StudioCardStyle {
     }
 
     // The Develop Uganda home card defines the perimeter for every instrument card.
-    private fun strokePx(context: Context) = context.resources.displayMetrics.density.toInt().coerceAtLeast(1)
+    class CardDrawable : GradientDrawable()
 
     fun applyRing(context: Context, face: GradientDrawable) {
-        face.cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
-        face.setStroke(strokePx(context), DevelopUgandaFivemods8Theme.outline)
+        val style = StudioCardAppearance.resolve(context, null)
+        style.applyTo(face)
+        style.fill?.let { face.setColor(it) }
     }
 
-    fun surface(context: Context, fill: Int) = GradientDrawable().apply {
+    fun surface(context: Context, fill: Int) = CardDrawable().apply {
         setColor(fill)
         applyRing(context, this)
     }
 
-    fun interactiveSurface(view: View, fill: Int, accent: Int, active: Boolean,
-                           disabled: Int = fill, pressedBlend: Float = .22f): android.graphics.drawable.Drawable {
-        val selected = ColorUtils.blendARGB(fill, accent, .16f)
-        val face = surface(view.context, fill).apply {
+    fun interactiveSurface(view: View, baseFill: Int, accent: Int, active: Boolean,
+                           disabled: Int = baseFill, pressedBlend: Float = .22f,
+                           role: Role? = null): android.graphics.drawable.Drawable {
+        val style = StudioCardAppearance.resolve(view.context, role)
+        val fill = style.fill ?: baseFill
+        val selected = ColorUtils.blendARGB(fill, accent, style.selection)
+        val face = CardDrawable().apply {
+            style.applyTo(this)
             setColor(ColorStateList(
                 arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_pressed),
                     intArrayOf(android.R.attr.state_focused), intArrayOf(android.R.attr.state_selected),
@@ -81,10 +87,10 @@ internal object StudioCardStyle {
             ))
         }
         if (!view.isClickable && view !is TextView) return face
-        val stroke = strokePx(view.context)
+        val stroke = if (style.pattern == "Hidden") 0 else style.width
         val mask = GradientDrawable().apply {
             setColor(Color.WHITE)
-            cornerRadius = (DevelopUgandaFivemods8Theme.radiusPx - stroke).coerceAtLeast(0).toFloat()
+            cornerRadius = (style.radius - stroke).coerceAtLeast(0f)
         }
         return RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 30)), face, InsetDrawable(mask, stroke))
     }
@@ -92,7 +98,7 @@ internal object StudioCardStyle {
     fun refresh(view: View) {
         val binding = view.getTag(R.id.du_card_role) as? Binding ?: return
         view.backgroundTintList = null
-        view.background = interactiveSurface(view, DevelopUgandaFivemods8Theme.surfaceRaised, binding.accent, binding.active)
+        view.background = interactiveSurface(view, DevelopUgandaFivemods8Theme.surfaceRaised, binding.accent, binding.active, role = binding.role)
     }
 
     fun enter(view: View) {
@@ -114,7 +120,8 @@ internal class StudioCardCaption(context: Context) : androidx.appcompat.widget.A
     private var index = 0
     private val visibleRect = android.graphics.Rect()
     fun showLines(vararg values: String) {
-        lines = values.toList()
+        lines = values.toList() + StudioCardStyle.prefs(context).getString("extra_captions", "").orEmpty().lineSequence()
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinct().toList()
         index = 0
         animate().cancel()
         translationY = 0f

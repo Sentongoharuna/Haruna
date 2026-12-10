@@ -577,9 +577,11 @@ for anchor in (
 ):
     need(anchor in presentation, f"shared ordinary-page instrument chrome missing: {anchor}")
 card_style = read("StudioCardStyle.kt")
-need("setStroke(strokePx(context), DevelopUgandaFivemods8Theme.outline)" in card_style and
-     "enum class Edge" not in card_style and "DashPathEffect" not in card_style,
-     "cards must share the continuous home outline in every state")
+card_appearance = read("StudioCardAppearance.kt")
+need("style.applyTo(this)" in card_style and 'PATTERN("Line pattern", listOf("Solid"' in card_appearance and
+     'WIDTH("Line thickness", listOf("1 dp"' in card_appearance and
+     "color(Part.COLOR) ?: DevelopUgandaFivemods8Theme.outline" in card_appearance,
+     "the default card must inherit the thin continuous home outline")
 need("DevelopUgandaBroadcastPresentation.applyInstrumentPage(content)" in theme12,
      "ordinary activities do not receive the shared instrument pass")
 for anchor in (

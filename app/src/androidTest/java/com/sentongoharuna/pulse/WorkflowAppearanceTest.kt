@@ -144,6 +144,28 @@ private fun checkHomeCardRings(root: View) {
     } finally { bitmap.recycle() }
 }
 
+private fun checkCardAppearanceOverrides(context: Context) {
+    val type = StudioCardStyle.Role.CONSOLE
+    val other = StudioCardStyle.Role.WORKSPACE
+    val width = StudioCardAppearance.Part.WIDTH
+    val color = StudioCardAppearance.Part.COLOR
+    val prefs = StudioCardStyle.prefs(context)
+    val globalKey = StudioCardAppearance.key(null, width)
+    val localKey = StudioCardAppearance.key(type, color)
+    val previousGlobal = prefs.getString(globalKey, null)
+    val previousLocal = prefs.getString(localKey, null)
+    try {
+        val initial = StudioCardAppearance.resolve(context, type)
+        prefs.edit().putString(globalKey, "3 dp").putString(localKey, "#FA0550").apply()
+        val customized = StudioCardAppearance.resolve(context, type)
+        check(customized.width == (3 * context.resources.displayMetrics.density).toInt())
+        check(customized.color == android.graphics.Color.rgb(250, 5, 80))
+        check(StudioCardAppearance.resolve(context, other).color == initial.color)
+        prefs.edit().remove(localKey).remove(globalKey).apply()
+        check(StudioCardAppearance.resolve(context, type) == initial)
+    } finally { prefs.edit().putString(globalKey, previousGlobal).putString(localKey, previousLocal).apply() }
+}
+
 internal fun checkStudioHome(test: Instrumentation, app: Context) {
     fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(
         test.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
@@ -200,6 +222,7 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                             .take(8).joinToString(" | ") { it.text.toString() }
                     }
                     checkHomeCardRings(root)
+                    checkCardAppearanceOverrides(app)
                     check(DevelopUgandaAdaptivePageLayout.foldColumnGap(744, 372, 372, 12) == (366 to 378))
                     check(DevelopUgandaAdaptivePageLayout.foldColumnGap(744, 302, 338, 12) == (302 to 338))
                     val panes = requireNotNull(root.findViewWithTag<android.widget.LinearLayout>("studio_home_panes"))
@@ -249,6 +272,34 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 val wasOpen = console.visibility == View.VISIBLE
                 ui { if (!wasOpen) toggle.performClick() }
                 test.waitForIdleSync()
+                val project = root.findViewWithTag<android.widget.TextView>("console_project")
+                ui {
+                    check(project.text.contains(DevelopUgandaModeProfiles.selected(app).displayName))
+                    project.requestRectangleOnScreen(android.graphics.Rect(0, 0, project.width, project.height), true)
+                }
+                test.waitForIdleSync()
+                saveWorkflowScreenshot(test, app, "ConsoleOverview$layout")
+                val customize = root.findViewWithTag<Button>("console_customize")
+                fun layoutDialog(): android.widget.ListView = WindowInspector.getGlobalWindowViews().asReversed()
+                    .flatMap(::descendants).filterIsInstance<android.widget.ListView>().first { it.isShown }
+                ui { check(customize.performClick()) }
+                test.waitForIdleSync()
+                ui {
+                    val list = layoutDialog()
+                    val battery = (0 until list.count).first { list.getItemAtPosition(it).toString() == "Battery" }
+                    check(list.isItemChecked(battery))
+                    check(list.performItemClick(list.getChildAt(battery - list.firstVisiblePosition), battery, list.getItemIdAtPosition(battery)))
+                    check(list.rootView.findViewById<Button>(android.R.id.button1).performClick())
+                }
+                test.waitForIdleSync()
+                ui {
+                    check(root.findViewWithTag<View>("console_metric_battery").visibility == View.GONE)
+                    check(customize.performClick())
+                }
+                test.waitForIdleSync()
+                ui { check(layoutDialog().rootView.findViewById<Button>(android.R.id.button3).performClick()) }
+                test.waitForIdleSync()
+                ui { check(root.findViewWithTag<View>("console_metric_battery").visibility == View.VISIBLE) }
                 val diagnostics = root.findViewWithTag<View>("console_diagnostics")
                 val detailToggle = root.findViewWithTag<Button>("console_diagnostics_toggle")
                 val wasDetailed = diagnostics.visibility == View.VISIBLE

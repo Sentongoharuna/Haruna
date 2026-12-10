@@ -1,8 +1,7 @@
 package com.sentongoharuna.pulse
 
 import android.app.Activity
-import android.view.Gravity
-import android.view.View
+import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -17,7 +16,8 @@ internal object StudioCardSettings {
             orientation = LinearLayout.VERTICAL
             setPadding(2*gap, gap, 2*gap, gap)
         }
-        var role = StudioCardStyle.Role.ROUTE
+        var scope: StudioCardStyle.Role? = null
+        var selectedPreview = false
         val prefs = StudioCardStyle.prefs(activity)
         val controls = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val preview = LinearLayout(activity).apply {
@@ -30,11 +30,13 @@ internal object StudioCardSettings {
         preview.addView(heading)
         preview.addView(words)
         body.addView(preview)
-        body.addView(controls)
+        body.addView(ScrollView(activity).apply { addView(controls) }, LinearLayout.LayoutParams(-1, -2))
         fun draw() {
             controls.removeAllViews()
-            StudioCardStyle.bind(preview, role)
-            heading.text = role.label
+            val role = scope ?: StudioCardStyle.Role.ROUTE
+            StudioCardStyle.bind(preview, role, active = selectedPreview)
+            preview.background = StudioCardStyle.interactiveSurface(preview, theme.surfaceRaised, theme.accent, selectedPreview, role = scope)
+            heading.text = (scope?.label ?: "All cards") + if (selectedPreview) " · Selected" else " · Preview"
             words.showLines("Preview of the selected card style.", "The title stays in place as the caption changes.")
             StudioCardStyle.enter(preview)
             fun <T> field(key: String, title: String, options: List<T>, selected: T, label: (T) -> String, save: (T) -> Unit) {
@@ -53,9 +55,51 @@ internal object StudioCardSettings {
                     }
                 }, LinearLayout.LayoutParams(-1,-2).apply { topMargin = gap })
             }
-            field("role", "Card type", StudioCardStyle.Role.entries, role, { it.label }) { role = it }
-            field("entry", "Entrance · " + role.label, StudioCardStyle.Entry.entries, StudioCardStyle.entry(activity, role), { it.label }) {
-                prefs.edit().putString("entry_${role.name}", it.name).apply()
+            field("scope", "Apply to", listOf(null) + StudioCardStyle.Role.entries, scope, { it?.label ?: "All cards" }) { scope = it }
+            field("preview", "Preview state", listOf(false, true), selectedPreview, { if (it) "Selected" else "Idle" }) { selectedPreview = it }
+            for (part in StudioCardAppearance.Part.entries) {
+                val key = StudioCardAppearance.key(scope, part)
+                val inherited = "Follow all cards"
+                val stored = prefs.getString(key, null)
+                val value = stored ?: if (scope == null) part.choices.first() else inherited
+                val color = part == StudioCardAppearance.Part.COLOR || part == StudioCardAppearance.Part.FILL
+                val options = buildList {
+                    if (scope != null) add(inherited)
+                    addAll(part.choices)
+                    if (color && value.startsWith("#")) add(value)
+                    if (color) add("Custom colour…")
+                }
+                field(part.name.lowercase(), part.label, options, value, { it }) { picked ->
+                    when (picked) {
+                        inherited -> prefs.edit().remove(key).apply()
+                        "Custom colour…" -> {
+                            val input = EditText(activity).apply {
+                                isSingleLine = true
+                                hint = "#506880"
+                                setText(stored?.takeIf { it.startsWith("#") }.orEmpty())
+                            }
+                            val picker = AlertDialog.Builder(activity).setTitle(part.label).setView(input)
+                                .setPositiveButton("Apply", null).setNegativeButton("Cancel", null).create()
+                            DevelopUgandaDialogStyler.show(picker)
+                            picker.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                                val hex = input.text.toString().trim().removePrefix("#")
+                                if (!Regex("[0-9a-fA-F]{6}").matches(hex)) input.error = "Enter six colour digits, for example 506880"
+                                else {
+                                    prefs.edit().putString(key, "#" + hex.uppercase()).apply()
+                                    picker.dismiss()
+                                    draw()
+                                }
+                            }
+                        }
+                        else -> prefs.edit().putString(key, picked).apply()
+                    }
+                }
+            }
+            val entryKey = scope?.let { "entry_${it.name}" } ?: "entry_ALL"
+            val defaultEntry = if (scope == null) "By card type" else "Follow all cards"
+            field("entry", "Entrance motion", listOf(defaultEntry) + StudioCardStyle.Entry.entries.map { it.label },
+                StudioCardStyle.Entry.entries.firstOrNull { it.name == prefs.getString(entryKey, null) }?.label ?: defaultEntry, { it }) { choice ->
+                prefs.edit().putString(entryKey, StudioCardStyle.Entry.entries.firstOrNull { it.label == choice }?.name).apply()
             }
             field("words", "Changing captions", StudioCardStyle.Words.entries, StudioCardStyle.words(activity), { it.label }) {
                 prefs.edit().putString("words", it.name).apply()
@@ -64,18 +108,35 @@ internal object StudioCardSettings {
                 field("seconds", "Time between captions", listOf(4,7,15), StudioCardStyle.interval(activity), { "$it seconds" }) {
                     prefs.edit().putInt("seconds", it).apply()
                 }
+            controls.addView(Button(activity).apply {
+                text = "Edit additional captions"
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
+                setOnClickListener {
+                    val input = EditText(activity).apply {
+                        hint = "One caption per line"
+                        minLines = 2
+                        setText(prefs.getString("extra_captions", ""))
+                    }
+                    val dialog = AlertDialog.Builder(activity).setTitle("Additional rotating captions").setView(input)
+                        .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                            prefs.edit().putString("extra_captions", input.text.toString().trim()).apply()
+                            draw()
+                        }.create()
+                    DevelopUgandaDialogStyler.show(dialog)
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = gap })
             field("badge", "On/off tags", StudioCardStyle.Badge.entries, StudioCardStyle.badge(activity), { it.label }) {
                 prefs.edit().putString("badge", it.name).apply()
             }
         }
         draw()
         val dialog = AlertDialog.Builder(activity).setTitle("Card appearance")
-            .setView(ScrollView(activity).apply { addView(body) })
-            .setNeutralButton("Reset this type", null).setPositiveButton("Done", null).create()
+            .setView(body)
+            .setNeutralButton("Reset outline & fill", null).setPositiveButton("Done", null).create()
         dialog.setOnDismissListener { done() }
         DevelopUgandaDialogStyler.show(dialog)
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            prefs.edit().remove("entry_${role.name}").apply()
+            StudioCardAppearance.reset(activity, scope, allTypes = scope == null)
             draw()
         }
     }
