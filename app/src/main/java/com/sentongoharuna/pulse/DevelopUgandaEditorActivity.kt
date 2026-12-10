@@ -997,16 +997,19 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             addView(statusView)
             addView(resultStateView)
         }
-        val toolButtons = LinearLayout(this)
-        val timelineTools = android.widget.HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = true
-            addView(toolButtons)
+        val timelineTools = StudioTileGrid(this, 118, 4).apply {
+            tag = "editor_tool_grid"
+            setPadding(0, dp(6), 0, dp(8))
         }
         root.addView(timelineTools)
         fun toolRow(vararg items: Pair<String, () -> Unit>) {
-            val row = LinearLayout(this)
-            items.forEach { (name, run) -> row.addView(action(name, DevelopUgandaFivemods8Theme.content, run), weight()) }
-            toolButtons.addView(row, LinearLayout.LayoutParams(dp(116) * items.size, dp(48)))
+            items.forEach { (name, run) ->
+                timelineTools.addView(action(name, DevelopUgandaFivemods8Theme.content, run).apply {
+                    minHeight = dp(48)
+                    isSingleLine = false
+                    StudioCardStyle.bind(this, StudioCardStyle.Role.ROUTE)
+                })
+            }
         }
         fun menu(title: String, labels: Array<String>, run: (String) -> Unit) {
             DevelopUgandaDialogStyler.PageBuilder(this).setTitle(title).setItems(labels) { _, n -> run(labels[n]) }.show()
@@ -1066,7 +1069,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             tag = "timeline_grade_clip"; isEnabled = false
         }
         timelineHeader.addView(clipGradeButton,weight())
-        timelineHeader.addView(action("More tools", DevelopUgandaFivemods8Theme.content) { more = !more; moreVisibility() }, weight())
+        timelineHeader.addView(action("More tools", DevelopUgandaFivemods8Theme.content) { more = !more; moreVisibility() }.apply { tag = "editor_more_tools" }, weight())
         timelineHeader.addView(action("Export", DevelopUgandaFivemods8Theme.accent) { exportTimeline() }.apply { tag = "timeline_export_video" }, weight())
         listOf(contextTools, frameControls, timelineHeader).forEach { root.addView(it) }
         // Keep the sequence and its filmstrip above the editing commands.

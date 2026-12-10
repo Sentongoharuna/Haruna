@@ -7455,39 +7455,6 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     DevelopUgandaFivemods8Theme.outline
             }
 
-        private val idleFill =
-            Paint(
-                Paint.ANTI_ALIAS_FLAG
-            ).apply {
-                style =
-                    Paint.Style.FILL
-
-                color =
-                    DevelopUgandaFivemods8Theme.surfaceScrim(82)
-            }
-
-        private val pressedFill =
-            Paint(
-                Paint.ANTI_ALIAS_FLAG
-            ).apply {
-                style =
-                    Paint.Style.FILL
-
-                color =
-                    DevelopUgandaFivemods8Theme.accentScrim(90)
-            }
-
-        private val selectedFill =
-            Paint(
-                Paint.ANTI_ALIAS_FLAG
-            ).apply {
-                style =
-                    Paint.Style.FILL
-
-                color =
-                    DevelopUgandaFivemods8Theme.accent
-            }
-
         init {
             gravity =
                 Gravity.CENTER
@@ -7501,22 +7468,9 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 null
         }
 
-        private fun selectedWordColor(): Int =
-            DevelopUgandaFivemods8Theme.surface
-
         override fun drawableStateChanged() {
             super.drawableStateChanged()
-
-            setTextColor(
-                if (
-                    isSelected
-                ) {
-                    selectedWordColor()
-                } else {
-                    DevelopUgandaFivemods8Theme.content
-                }
-            )
-
+            setTextColor(Color.WHITE)
             invalidate()
         }
 
@@ -7536,32 +7490,13 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     2f
 
             ringPaint.color =
-                if (isSelected) {
+                if (isSelected || isPressed || isFocused) {
                     DevelopUgandaFivemods8Theme.accent
                 } else {
                     DevelopUgandaFivemods8Theme.outline
                 }
 
-            canvas.drawRoundRect(
-                inset,
-                inset,
-                width -
-                    inset,
-                height -
-                    inset,
-                radius,
-                radius,
-                when {
-                    isSelected ->
-                        selectedFill
 
-                    isPressed ->
-                        pressedFill
-
-                    else ->
-                        idleFill
-                }
-            )
 
             canvas.drawRoundRect(
                 inset,

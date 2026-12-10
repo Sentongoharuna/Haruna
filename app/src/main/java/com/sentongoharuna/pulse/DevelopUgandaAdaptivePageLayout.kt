@@ -141,6 +141,7 @@ object DevelopUgandaAdaptivePageLayout {
                 }
             }
         }
+        binding?.lastState?.takeIf { it.supportsTwoPane && it.foldBounds == null }?.let { apply(binding, it) }
         return matches
     }
 
@@ -245,6 +246,42 @@ object DevelopUgandaAdaptivePageLayout {
 
         val leading = original.take(binding.fullSpanCount.coerceAtMost(original.size))
         leading.forEach { child -> binding.page.addView(child, copyParams(binding, child)) }
+        // Keep reading order and align neighbouring card edges on a flat, wide display.
+        // Separating folds use their measured left and right regions below.
+        if (state.foldBounds == null) {
+            val cards = mutableListOf<View>()
+            fun flushPair() {
+                if (cards.isEmpty()) return
+                val row = LinearLayout(binding.activity).apply {
+                    tag = TAG_TWO_PANE
+                    isBaselineAligned = false
+                    orientation = LinearLayout.HORIZONTAL
+                }
+                fun cell(child: View?) {
+                    val v = child ?: View(binding.activity)
+                    row.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                }
+                cell(cards.first())
+                row.addView(View(binding.activity), LinearLayout.LayoutParams(dp(12), 0))
+                cell(cards.getOrNull(1))
+                val gap = DevelopUgandaFivemods8Theme.spacingUnitPx
+                binding.page.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
+                cards.clear()
+            }
+            for (child in original.drop(leading.size)) {
+                if (child.visibility == View.GONE) continue
+                if (child.tag == TAG_FULL_SPAN || child.tag == "du_section_label" || child !is ViewGroup) {
+                    flushPair()
+                    binding.page.addView(child, copyParams(binding, child))
+                } else {
+                    cards += child
+                    if (cards.size == 2) flushPair()
+                }
+            }
+            flushPair()
+            restoreOperatorState(binding, previousScrollY, previousFocus)
+            return
+        }
         val groups = groups(original.drop(leading.size))
         var pending = mutableListOf<Group>()
         fun flush() {

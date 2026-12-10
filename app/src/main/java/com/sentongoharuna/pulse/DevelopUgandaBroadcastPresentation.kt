@@ -109,6 +109,7 @@ object DevelopUgandaBroadcastPresentation {
         root.setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
         flattenChrome(root)
         walk(root) { view ->
+            StudioCardStyle.refresh(view)
             if (view is TextView) applyTypography(view)
             if (view is EditText) {
                 view.background = rounded(
@@ -184,6 +185,7 @@ object DevelopUgandaBroadcastPresentation {
         expandTarget: Boolean = true,
         outdoor: Boolean = false,
     ) {
+        if (view.getTag(R.id.du_card_role) != null) { StudioCardStyle.refresh(view); return }
         val sectionTab = view.tag == "studio_section_tab"
         val fill = if (sectionTab) DevelopUgandaFivemods8Theme.surface else if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
             DevelopUgandaButtonWeight.PRIMARY -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .48f).let { highlight ->
@@ -315,6 +317,12 @@ object DevelopUgandaBroadcastPresentation {
         modeAccent: Int = DevelopUgandaFivemods8Theme.accent,
         latched: Boolean = false,
     ) {
+        if (view is ViewGroup && !CameraPreviewStyle.cameraContext(view.context)) {
+            val role = if (WorkflowTouch.group(view) == WorkflowTouch.Group.SETTINGS) StudioCardStyle.Role.SETTING else StudioCardStyle.Role.ROUTE
+            StudioCardStyle.bind(view, role, modeAccent, latched || weight == DevelopUgandaButtonWeight.PRIMARY)
+            DevelopUgandaFivemods8Theme.expandTouchTarget(view)
+            return
+        }
         val resolvedFill = if (weight == DevelopUgandaButtonWeight.TERTIARY && !latched)
             DevelopUgandaFivemods8Theme.transparent else DevelopUgandaFivemods8Theme.surfaceRaised
         val border = when {

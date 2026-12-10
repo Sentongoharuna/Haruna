@@ -171,6 +171,11 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                         val choice = requireNotNull(root.findViewWithTag<Button>("home_mode_${profile.page.name}"))
                         check(choice.performClick() && choice.isSelected && DevelopUgandaModeProfiles.selected(app).page == profile.page)
                         check(root.findViewWithTag<View>("du_primary_action").contentDescription == "Open ${profile.displayName}")
+                        val stageGrid = root.findViewWithTag<ViewGroup>("console_stage_grid")
+                        check((0 until stageGrid.childCount).map { stageGrid.getChildAt(it).tag } ==
+                            profile.stages.map { "console_stage_${it.id}" })
+                        check(root.findViewWithTag<StudioCardCaption>("workspace_mode_caption").text.toString() ==
+                            DevelopUgandaCameraModeRoutes.guidance(profile.page).first)
                     }
                     check(root.findViewWithTag<Button>("home_mode_MAIN").performClick())
                     val names = descendants(root).filterIsInstance<Button>().map { it.text.toString() }
@@ -178,6 +183,28 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 }
                 SystemClock.sleep(650)
                 saveWorkflowScreenshot(test, app, "Home$layout")
+                val toggle = root.findViewWithTag<Button>("home_production_console_toggle")
+                val console = root.findViewWithTag<View>("home_production_console_body")
+                val wasOpen = console.visibility == View.VISIBLE
+                ui { if (!wasOpen) toggle.performClick() }
+                test.waitForIdleSync()
+                val diagnostics = root.findViewWithTag<View>("console_diagnostics")
+                val detailToggle = root.findViewWithTag<Button>("console_diagnostics_toggle")
+                val wasDetailed = diagnostics.visibility == View.VISIBLE
+                ui {
+                    check(detailToggle.performClick() && (diagnostics.visibility == View.VISIBLE) != wasDetailed)
+                    check(detailToggle.performClick() && (diagnostics.visibility == View.VISIBLE) == wasDetailed)
+                    val grid = root.findViewWithTag<ViewGroup>("workspace_shortcuts")
+                    check(grid.childCount == 2 && grid.getChildAt(0).measuredHeight == grid.getChildAt(1).measuredHeight)
+                    val stages = root.findViewWithTag<View>("console_stage_grid")
+                    stages.requestRectangleOnScreen(android.graphics.Rect(0, 0, stages.width, stages.height), true)
+                }
+                test.waitForIdleSync()
+                saveWorkflowScreenshot(test, app, "ProductionConsole$layout")
+                ui {
+                    if (!wasOpen) toggle.performClick()
+                    descendants(root).filterIsInstance<android.widget.ScrollView>().first().scrollTo(0,0)
+                }
                 ui {
                     val summary = requireNotNull(root.findViewWithTag<View>("f12_home_status_footer"))
                     val help = requireNotNull(root.findViewWithTag<View>("du.live.coach"))

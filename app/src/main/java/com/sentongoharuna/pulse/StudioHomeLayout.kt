@@ -68,7 +68,7 @@ internal class StudioHomePanes(context: Context) : LinearLayout(context) {
             orientation = if (wide) HORIZONTAL else VERTICAL
             for (i in 0 until childCount) {
                 getChildAt(i).layoutParams = LayoutParams(if (wide) 0 else LayoutParams.MATCH_PARENT,
-                    LayoutParams.WRAP_CONTENT, if (wide) 1f else 0f).apply {
+                    if (wide) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT, if (wide) 1f else 0f).apply {
                     if (i > 0 && wide) marginStart = (18 * density).roundToInt()
                     if (i > 0 && !wide) topMargin = (8 * density).roundToInt()
                 }
@@ -85,4 +85,44 @@ internal fun android.widget.TextView.studioIcon(resource: Int, above: Boolean = 
     compoundDrawablePadding = (5 * resources.displayMetrics.density).roundToInt()
     if (above) setCompoundDrawablesRelative(null, icon, null, null)
     else setCompoundDrawablesRelative(icon, null, null, null)
+}
+
+/** Aligned rows use the tallest visible card in each row at the actual pane width. */
+internal class StudioTileGrid(context: Context, private val minimumDp: Int, private val maxColumns: Int) : ViewGroup(context) {
+    private val cells = ArrayList<android.graphics.Rect>()
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val width = MeasureSpec.getSize(widthSpec)
+        val gap = DevelopUgandaFivemods8Theme.spacingUnitPx
+        val available = (width - paddingLeft - paddingRight).coerceAtLeast(1)
+        val min = (minimumDp * resources.displayMetrics.density * maxOf(1f, resources.configuration.fontScale)).roundToInt()
+        val visible = (0 until childCount).filter { getChildAt(it).visibility != GONE }
+        val columns = ((available + gap) / (min + gap)).coerceIn(1, minOf(maxColumns, visible.size.coerceAtLeast(1)))
+        cells.clear()
+        repeat(childCount) { cells.add(android.graphics.Rect()) }
+        var y = paddingTop
+        visible.chunked(columns).forEach { row ->
+            var h = 0
+            row.forEachIndexed { i, index ->
+                val col = if (layoutDirection == LAYOUT_DIRECTION_RTL) columns-1-i else i
+                val x = paddingLeft + (available + gap)*col/columns
+                val end = paddingLeft + (available + gap)*(col+1)/columns - gap
+                val child = getChildAt(index)
+                child.measure(MeasureSpec.makeMeasureSpec((end-x).coerceAtLeast(1), MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
+                h = maxOf(h, child.measuredHeight)
+                cells[index].set(x, y, end, y)
+            }
+            for (index in row) {
+                val rect = cells[index]
+                rect.bottom = y+h
+                getChildAt(index).measure(MeasureSpec.makeMeasureSpec(rect.width(), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+            }
+            y += h + gap
+        }
+        setMeasuredDimension(width, resolveSize(y + paddingBottom - if (visible.isEmpty()) 0 else gap, heightSpec))
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        cells.forEachIndexed { i, rect -> if (getChildAt(i).visibility != GONE) getChildAt(i).layout(rect.left, rect.top, rect.right, rect.bottom) }
+    }
+    override fun generateDefaultLayoutParams() = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
 }

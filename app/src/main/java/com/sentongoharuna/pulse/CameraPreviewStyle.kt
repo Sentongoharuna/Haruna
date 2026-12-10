@@ -9,7 +9,8 @@ import android.graphics.Rect
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.method.TransformationMethod
-import android.text.style.BackgroundColorSpan
+import android.text.TextPaint
+import android.text.style.CharacterStyle
 import android.view.ViewGroup
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
@@ -38,7 +39,13 @@ internal object CameraPreviewStyle {
     }
 
     fun labelTree(view: View) {
-        if (view is TextView && view !is EditText) readable(view)
+        if (view is TextView && view !is EditText) {
+            if (view is Button || view.isClickable) {
+                clearControl(view)
+                protectPreviewLabel(view)
+            }
+            readable(view)
+        }
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) labelTree(view.getChildAt(index))
         }
@@ -46,13 +53,18 @@ internal object CameraPreviewStyle {
 
     private class PreviewLabelContrast(
         private val previous: TransformationMethod?,
-        private val color: Int
+        private val label: TextView
     ) : TransformationMethod {
         override fun getTransformation(source: CharSequence?, view: View?): CharSequence? {
             val display = previous?.getTransformation(source, view) ?: source
             if (display.isNullOrEmpty()) return display
             return SpannableString(display).apply {
-                setSpan(BackgroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(object : CharacterStyle() {
+                    override fun updateDrawState(paint: TextPaint) {
+                        val radius = label.resources.displayMetrics.density * ControlOutline.DARK.widthDp
+                        paint.setShadowLayer(radius, 0f, 0f, Color.BLACK)
+                    }
+                }, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
 
@@ -64,8 +76,7 @@ internal object CameraPreviewStyle {
     // The display transformation follows changing labels without touching their values, hit areas or the camera image.
     fun protectPreviewLabel(view: TextView) {
         if (view.transformationMethod !is PreviewLabelContrast) {
-            view.transformationMethod = PreviewLabelContrast(view.transformationMethod,
-                view.context.getColor(R.color.du_viewfinder_indicator_backing))
+            view.transformationMethod = PreviewLabelContrast(view.transformationMethod, view)
         }
     }
 
@@ -101,16 +112,29 @@ internal object CameraPreviewStyle {
             addState(intArrayOf(android.R.attr.state_checked), shape(accent))
             addState(intArrayOf(), shape(edge))
         }
-        return RippleDrawable(ColorStateList.valueOf(0x30FFFFFF), states,
-            DevelopUgandaBroadcastPresentation.workflowPanel(Color.WHITE, Color.WHITE))
+        return RippleDrawable(ColorStateList.valueOf(Color.TRANSPARENT), states, null)
+    }
+
+    private fun clearControl(view: TextView) {
+        if (view is CompoundButton || view.getTag(R.id.du_camera_clear_edge) === view.background && view.background != null) return
+        val accent = DevelopUgandaFivemods8Theme.accent
+        installEdge(view, accent, DevelopUgandaFivemods8Theme.outline)
+    }
+
+    private fun installEdge(view: TextView, accent: Int, edge: Int) {
+        val clear = outline(accent, edge)
+        val padding = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
+        view.backgroundTintList = null
+        view.background = clear
+        view.setPadding(padding[0], padding[1], padding[2], padding[3])
+        view.setTag(R.id.du_camera_clear_edge, clear)
     }
 
     fun action(view: TextView, accent: Int, primary: Boolean) {
         WorkflowTouch.bind(view)
         val outdoor = CameraButtonSetup.get(view.context, CameraButtonSetup.Option.LOOK) == "Outdoor"
         val edge = if (outdoor) Color.WHITE else if (primary) accent else DevelopUgandaFivemods8Theme.outline
-        view.backgroundTintList = null
-        view.background = outline(accent, edge)
+        installEdge(view, accent, edge)
         readable(view)
     }
 

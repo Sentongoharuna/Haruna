@@ -2,4 +2,6 @@
     <item type="id" name="du_coach_help" />
     <item type="id" name="du_workflow_touch" />
     <item type="id" name="du_feedback_scope" />
+    <item type="id" name="du_camera_clear_edge" />
+    <item type="id" name="du_card_role" />
 </resources>

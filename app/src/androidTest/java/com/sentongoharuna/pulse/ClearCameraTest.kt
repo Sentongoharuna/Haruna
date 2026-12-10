@@ -51,10 +51,24 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                     }
                     for (label in labels + (find("camera_mode_settings") as TextView) + (find("f12_identity_badge") as TextView)) {
                         check(label.currentTextColor == Color.WHITE && label.shadowRadius == 0f)
-                        val display = label.layout.text as? android.text.Spanned ?: error("Missing backing on ${label.tag}")
-                        val backing = display.getSpans(0, display.length, android.text.style.BackgroundColorSpan::class.java).first()
-                        val onWhite = androidx.core.graphics.ColorUtils.compositeColors(backing.backgroundColor, Color.WHITE)
-                        check(androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE, onWhite) >= 4.5)
+                        val display = label.layout.text as android.text.Spanned
+                        check(display.getSpans(0, display.length, android.text.style.BackgroundColorSpan::class.java).isEmpty())
+                        if (label in labels || label.tag == "camera_mode_settings") {
+                            val drawable = requireNotNull(label.background)
+                            val pixels = Bitmap.createBitmap(label.width, label.height, Bitmap.Config.ARGB_8888)
+                            try {
+                                for (state in listOf(intArrayOf(android.R.attr.state_enabled),
+                                    intArrayOf(android.R.attr.state_enabled, android.R.attr.state_pressed),
+                                    intArrayOf(android.R.attr.state_enabled, android.R.attr.state_selected))) {
+                                    pixels.eraseColor(Color.TRANSPARENT)
+                                    drawable.state = state
+                                    drawable.draw(Canvas(pixels))
+                                    check(Color.alpha(pixels.getPixel(pixels.width / 2, pixels.height / 2)) == 0) {
+                                        "Camera control ${label.tag} has a filled centre"
+                                    }
+                                }
+                            } finally { drawable.state = label.drawableState; pixels.recycle() }
+                        }
                     }
                     val strip = find("fivemods_8_icon_strip") as android.view.ViewGroup
                     val modes = strip.getChildAt(1) as android.view.ViewGroup

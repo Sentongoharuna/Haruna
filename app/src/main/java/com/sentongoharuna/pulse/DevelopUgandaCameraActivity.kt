@@ -23640,39 +23640,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     DevelopUgandaFivemods8Theme.outline
             }
 
-        private val idleFillPaint =
-            Paint(
-                Paint.ANTI_ALIAS_FLAG
-            ).apply {
-                style =
-                    Paint.Style.FILL
-
-                color =
-                    DevelopUgandaFivemods8Theme.surfaceScrim(82)
-            }
-
-        private val pressedFillPaint =
-            Paint(
-                Paint.ANTI_ALIAS_FLAG
-            ).apply {
-                style =
-                    Paint.Style.FILL
-
-                color =
-                    DevelopUgandaFivemods8Theme.accentScrim(79)
-            }
-
-        private val selectedFillPaint =
-            Paint(
-                Paint.ANTI_ALIAS_FLAG
-            ).apply {
-                style =
-                    Paint.Style.FILL
-
-                color =
-                    DevelopUgandaFivemods8Theme.surfaceRaised
-            }
-
         init {
             gravity =
                 Gravity.CENTER
@@ -23702,31 +23669,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val radius =
                 DevelopUgandaFivemods8Theme.radiusPx.toFloat()
 
-            // Dark/transparent centre until a real selection is active.
-            canvas.drawRoundRect(
-                inset,
-                inset,
-                width -
-                    inset,
-                height -
-                    inset,
-                radius,
-                radius,
-                when {
-                    isSelected ->
-                        selectedFillPaint
 
-                    isPressed ->
-                        pressedFillPaint
-
-                    else ->
-                        idleFillPaint
-                }
-            )
 
             // The shared control standard reserves accent for an active state.
             ringPaint.color =
-                if (isSelected) {
+                if (isSelected || isPressed || isFocused) {
                     DevelopUgandaFivemods8Theme.accent
                 } else {
                     DevelopUgandaFivemods8Theme.outline

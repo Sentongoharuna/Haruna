@@ -21,6 +21,14 @@ import android.widget.Toast
 object DevelopUgandaCameraModeRoutes {
     fun all(): List<DevelopUgandaModeProfile> = DevelopUgandaModeProfiles.all()
 
+    internal fun guidance(page: DevelopUgandaCameraPage): Pair<String, String> = when (page) {
+        DevelopUgandaCameraPage.MAIN -> "Capture photos and video with manual camera controls." to "Open Q for exposure controls or LUTs to preview a look."
+        DevelopUgandaCameraPage.LIVE -> "Prepare your feed and start a live broadcast." to "Check the connection and microphone before going live."
+        DevelopUgandaCameraPage.TIKTOK -> "Frame and record a vertical short." to "Check the subject’s headroom in the vertical frame."
+        DevelopUgandaCameraPage.STATUS -> "Record a short update for sharing." to "Frame your update, then review the take before sharing."
+        DevelopUgandaCameraPage.INTERVIEW -> "Frame the speaker and monitor interview audio." to "Check your subject and the microphone before each answer."
+    }
+
     fun launch(activity: Activity, destination: DevelopUgandaModeProfile) {
         // Use the exact guarded Activity routing used by Workflow/Home cards.
         // This is called only after the departing CameraX session has had time
@@ -105,7 +113,17 @@ object DevelopUgandaCameraModeNavigator {
             )
         )
 
-        DevelopUgandaCameraModeRoutes.all().forEach { destination ->
+        val destinations = DevelopUgandaCameraModeRoutes.all()
+        fun chooseMode() {
+            if (handoffInFlight) return
+            val labels = destinations.map { it.displayName + "\n" + DevelopUgandaCameraModeRoutes.guidance(it.page).first }
+            DevelopUgandaDialogStyler.PageBuilder(activity).setTitle("Camera modes")
+                .setSingleChoiceItems(labels.toTypedArray(), destinations.indexOfFirst { it.page == current }) { dialog, index ->
+                    dialog.dismiss()
+                    if (destinations[index].page != current) strip.getChildAt(index).performClick()
+                }.setNegativeButton("Close", null).show()
+        }
+        destinations.forEach { destination ->
             val active = destination.page == current
             val tab =
                 DevelopUgandaCameraModeGlyphView(
@@ -120,7 +138,9 @@ object DevelopUgandaCameraModeNavigator {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = destination.displayName
                     isSelected = active
                     isClickable = !active
-                    isFocusable = !active
+                    isFocusable = true
+                    androidx.core.view.ViewCompat.setStateDescription(this, if (active) "Current mode" else null)
+                    setOnLongClickListener { chooseMode(); true }
                     if (!active) {
                         WorkflowTouch.bind(this, WorkflowTouch.Group.ACTIONS)
                         setOnClickListener {
@@ -216,7 +236,7 @@ private class DevelopUgandaCameraModeGlyphView(
         if (active) {
             val x = width * .5f
             val y = height * .15f
-            val half = unit * .16f
+            val half = unit * .23f
             val radius = unit * .025f
             val inset = thickness / 2
             backgroundPaint.color = edge.ink

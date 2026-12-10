@@ -261,6 +261,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
                     setPadding(dp(9),dp(7),dp(8),dp(7))
                     isFocusable = true; isSelected = active
                     setOnClickListener { choose(index + 2) }
+                    StudioCardStyle.bind(this, StudioCardStyle.Role.LOOK, accent, active)
                 }
                 val swatches = column()
                 style?.slots?.forEach { slot -> swatches.addView(View(this).apply { setBackgroundColor(Color.parseColor(slot.hex)) }, LinearLayout.LayoutParams(dp(24),dp(8))) }

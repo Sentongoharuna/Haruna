@@ -298,8 +298,7 @@ class GalleryActivity : AppCompatActivity() {
             cell.isSelected = selected
             cell.text = if (selected) "✓ " + option.label else option.label
             cell.contentDescription = option.label
-            cell.background = shape(if (selected) DevelopUgandaFivemods8Theme.surfaceRaised else Color.TRANSPARENT,
-                if (selected) DevelopUgandaFivemods8Theme.accent else Color.TRANSPARENT)
+            StudioCardStyle.bind(cell, StudioCardStyle.Role.ROUTE, active = selected)
         }
     }
 

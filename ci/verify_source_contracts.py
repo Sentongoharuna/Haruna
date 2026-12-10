@@ -36,7 +36,7 @@ camera = read("DevelopUgandaCameraActivity.kt")
 
 # The original protected construction block contains 1/4/1. Two later,
 # separately protected state updates bring the complete-file inventory to
-# 2/4/2. Checking both catches a moved, added, or removed preview scrim.
+# 2/4/1. Checking both catches a moved, added, or removed preview scrim.
 camera_ui = selected(
     camera,
     "    private fun buildUi() {",
@@ -46,7 +46,7 @@ camera_ui = selected(
 for alpha, expected in {38: 1, 66: 4, 82: 1}.items():
     found = camera_ui.count(f"DevelopUgandaFivemods8Theme.surfaceScrim({alpha})")
     need(found == expected, f"camera UI surfaceScrim({alpha}) {found} != {expected}")
-for alpha, expected in {38: 2, 66: 4, 82: 2}.items():
+for alpha, expected in {38: 2, 66: 4, 82: 1}.items():
     found = camera.count(f"DevelopUgandaFivemods8Theme.surfaceScrim({alpha})")
     need(found == expected, f"whole-file surfaceScrim({alpha}) {found} != {expected}")
 need(
@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29190' in gradle and 'versionName = "291.90-grade-review"' in gradle,
+need('versionCode = 29191' in gradle and 'versionName = "291.91-card-studio"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -774,9 +774,10 @@ need("lightWarningStabilizeMs = 2_000L" in camera and
 instrument_source = "\n".join(
     path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.kt")
 )
-need(instrument_source.count("setShadowLayer(") == 3 and
+need(instrument_source.count("setShadowLayer(") == 4 and
+     read("CameraPreviewStyle.kt").count("paint.setShadowLayer(radius, 0f, 0f, Color.BLACK)") == 1 and
      instrument_source.count("setShadowLayer(0f") == 3,
-     "camera labels should draw without text shadows")
+     "only the neutral glyph edge may add preview contrast")
 for forbidden in ("LinearGradient", "RadialGradient", "SweepGradient"):
     need(forbidden not in instrument_source, f"shader gradient returned: {forbidden}")
 need("glow" not in instrument_source.lower(), "animated glow chrome returned")
@@ -818,12 +819,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29190',
-    'versionName = "291.90-grade-review"',
+    'versionCode = 29191',
+    'versionName = "291.91-card-studio"',
     "Run all 87 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29190-GRADE-REVIEW-APK-",
+    "00-DOWNLOAD-DU29191-CARD-STUDIO-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1190,9 +1191,9 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "291.90-grade-review",
+    "release": "291.91-card-studio",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
-    "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
+    "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),
     "clean_master_captioned": False,
     "mode_count": 5,

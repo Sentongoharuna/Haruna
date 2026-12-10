@@ -112,6 +112,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private var v28018AlertView: TextView? = null
     private var v28019QaView: TextView? = null
     private var v28012PrimaryAction: Button? = null
+    private var consoleStageGrid: StudioTileGrid? = null
+    private var consoleMode: DevelopUgandaCameraPage? = null
     private val v28012StageChips = mutableMapOf<String, TextView>()
     private var v28012SelectedStageId: String? = null
     private val v28012ContextButtons = mutableListOf<Button>()
@@ -297,7 +299,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
         if (hasResumedOnce) {
             lastOpenedCard?.let { card ->
-                if (workflowMotionEnabled()) {
+                if (workflowMotionEnabled() && StudioCardStyle.entry(this, StudioCardStyle.Role.ROUTE) != StudioCardStyle.Entry.STILL) {
                     card.animate().cancel()
                     card.scaleX = 1.015f
                     card.scaleY = 1.015f
@@ -432,10 +434,18 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 setPadding(0, dp(4), 0, dp(6))
             }
+            for (pane in listOf(capture, workspace)) {
+                pane.setPadding(space(10), space(8), space(10), space(10))
+            }
+            StudioCardStyle.bind(capture, StudioCardStyle.Role.ROUTE)
+            StudioCardStyle.bind(workspace, StudioCardStyle.Role.SETTING)
             capture.addView(heading("Camera mode"))
             workspace.addView(heading("Workspace"))
             val modeRow = StudioModeGrid(home).apply { tag = "studio_mode_grid" }
-            val purpose = text("", 14f, muted, false).apply {
+            val purpose = StudioCardCaption(home).apply {
+                tag = "workspace_mode_caption"
+                WorkflowMenuStyle.description(this)
+                minLines = 2
                 setPadding(0, dp(6), 0, dp(8))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             }
@@ -461,13 +471,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 for ((index, button) in choices.withIndex()) {
                     button.isSelected = profiles[index].page == selected.page
                 }
-                purpose.text = when (selected.page) {
-                    DevelopUgandaCameraPage.MAIN -> "Capture photos and video with manual camera controls."
-                    DevelopUgandaCameraPage.LIVE -> "Prepare your feed and start a live broadcast."
-                    DevelopUgandaCameraPage.TIKTOK -> "Frame and record a vertical short."
-                    DevelopUgandaCameraPage.STATUS -> "Record a short update for sharing."
-                    DevelopUgandaCameraPage.INTERVIEW -> "Frame the speaker and monitor interview audio."
-                }
+                val guidance = DevelopUgandaCameraModeRoutes.guidance(selected.page)
+                purpose.showLines(guidance.first, guidance.second)
+                if (consoleStageGrid != null) refreshV28012ProWorkflowConsole(animated = false)
                 val modeName = if (selected.page == DevelopUgandaCameraPage.TIKTOK) "TikTok" else selected.shortName.lowercase(Locale.US)
                 openCamera.text = "Open $modeName camera"
                 openCamera.contentDescription = "Open ${selected.displayName}"
@@ -476,30 +482,53 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             capture.addView(modeRow)
             capture.addView(purpose)
             capture.addView(openCamera, LinearLayout.LayoutParams(-1, dp(48)))
-            fun shortcuts(first: Pair<String, Class<out Activity>>, second: Pair<String, Class<out Activity>>) {
-                val row = LinearLayout(home).apply { minimumHeight = dp(48) }
-                for ((index, shortcut) in listOf(first, second).withIndex()) {
-                    val action = v267ActionButton(shortcut.first, cyan) { v267Open(shortcut.second) }.apply {
-                        val icon = when (shortcut.second) {
-                            GalleryActivity::class.java -> R.drawable.studio_gallery
-                            DevelopUgandaEditorActivity::class.java -> R.drawable.studio_edit
-                            DevelopUgandaV275CameraSettingsActivity::class.java -> R.drawable.studio_camera
-                            else -> R.drawable.studio_settings
-                        }
-                        studioIcon(icon)
-                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                        minimumHeight = dp(48)
-                        minHeight = dp(48)
-                    }
-                    row.addView(action, LinearLayout.LayoutParams(0, -1, 1f).apply {
-                            if (index == 1) marginStart = dp(6)
-                        })
+            val mediaRoutes = listOf("Gallery" to GalleryActivity::class.java, "Editor" to DevelopUgandaEditorActivity::class.java,
+                "LUT studio" to DevelopUgandaColorStudioActivity::class.java, "Media vault" to DevelopUgandaV274MediaVaultActivity::class.java,
+                "Delivery queue" to DevelopUgandaDeliveryQueueActivity::class.java)
+            val prefs = v267Prefs()
+            val grid = StudioTileGrid(home, 114, 2).apply { tag = "workspace_shortcuts" }
+            fun tile(title: String, icon: Int, role: StudioCardStyle.Role, open: () -> Unit) =
+                v267ActionButton(title, cyan, open).apply {
+                    studioIcon(icon)
+                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    minHeight = dp(48)
+                    setPaddingRelative(space(12), space(7), space(8), space(7))
+                    StudioCardStyle.bind(this, role)
                 }
-                workspace.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            fun pins() = (0..1).map { i ->
+                mediaRoutes.firstOrNull { it.first == prefs.getString("workspace_pin_$i", null) } ?: mediaRoutes[i]
             }
-            shortcuts("Gallery" to GalleryActivity::class.java, "Editor" to DevelopUgandaEditorActivity::class.java)
-            shortcuts("Camera settings" to DevelopUgandaV275CameraSettingsActivity::class.java,
-                "Workflow settings" to DevelopUgandaV275WorkflowSettingsActivity::class.java)
+            fun drawPins() {
+                grid.removeAllViews()
+                pins().forEachIndexed { i, route ->
+                    val icon = if (route.second == DevelopUgandaEditorActivity::class.java) R.drawable.studio_edit else R.drawable.studio_gallery
+                    grid.addView(tile(route.first, icon, StudioCardStyle.Role.ROUTE) { v267Open(route.second) }.apply { tag = "workspace_pin_$i" })
+                }
+            }
+            drawPins()
+            workspace.addView(grid)
+            val setup = StudioTileGrid(home, 114, 2)
+            setup.addView(tile("Camera settings", R.drawable.studio_camera, StudioCardStyle.Role.SETTING) { v267Open(DevelopUgandaV275CameraSettingsActivity::class.java) })
+            setup.addView(tile("Workflow settings", R.drawable.studio_settings, StudioCardStyle.Role.SETTING) { v267Open(DevelopUgandaV275WorkflowSettingsActivity::class.java) })
+            setup.addView(tile("Card appearance", R.drawable.studio_settings, StudioCardStyle.Role.SETTING) {
+                StudioCardSettings.show(home) { home.recreate() }
+            })
+            setup.addView(tile("Edit shortcuts", R.drawable.studio_edit, StudioCardStyle.Role.SETTING) {
+                DevelopUgandaDialogStyler.PageBuilder(home).setTitle("Edit workspace shortcuts")
+                    .setItems(pins().mapIndexed { i, route -> "Shortcut ${i+1} · ${route.first}" }.toTypedArray()) { _, slot ->
+                        val current = pins()
+                        DevelopUgandaDialogStyler.PageBuilder(home).setTitle("Choose a shortcut")
+                            .setSingleChoiceItems(mediaRoutes.map { it.first }.toTypedArray(), mediaRoutes.indexOf(current[slot])) { dialog, choice ->
+                                val picked = mediaRoutes[choice]
+                                val edit = prefs.edit().putString("workspace_pin_$slot", picked.first)
+                                if (picked == current[1-slot]) edit.putString("workspace_pin_${1-slot}", current[slot].first)
+                                edit.apply()
+                                dialog.dismiss()
+                                drawPins()
+                            }.setNegativeButton("Cancel", null).show()
+                    }.show()
+            })
+            workspace.addView(setup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(8) })
             workspace.addView(v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
                 DevelopUgandaResponsiveDeviceLayout.showChooser(home, onChanged = { home.recreate() })
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
@@ -901,60 +930,52 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val shell = panelBlock().apply {
             background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 24, 1)
         }
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(space(12), space(10), space(12), space(10))
+            StudioCardStyle.bind(this, StudioCardStyle.Role.READOUT)
         }
-        titleRow.addView(
-            text("V280/19 • FIELD RELIABILITY + PRODUCTION QA", 14.5f, white, true),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        titleRow.addView(text("STABLE", 7.2f, gold, true).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(62), ViewGroup.LayoutParams.WRAP_CONTENT))
-        shell.addView(titleRow)
+        val details = LinearLayout(this).apply {
+            tag = "console_diagnostics"
+            orientation = LinearLayout.VERTICAL
+        }
+        shell.addView(summary)
+        summary.addView(text("Production overview", 17f, white, true).apply { WorkflowMenuStyle.heading(this, true) })
 
         v28012RibbonView = text("PROJECT • CHECKING LIVE STATUS…", 7.9f, cyan, true).apply {
             setPadding(0, space(7), 0, space(3))
             maxLines = 2
         }
-        shell.addView(v28012RibbonView)
+        summary.addView(v28012RibbonView)
         v28018SessionView = text("LIVE SESSION • CHECKING…", 7.6f, cyan, true).apply {
             setPadding(0, space(2), 0, space(2))
             maxLines = 2
         }
-        shell.addView(v28018SessionView)
+        details.addView(v28018SessionView)
         v28018AlertView = text("OPERATOR PRIORITY • CHECKING…", 7.7f, gold, true).apply {
             setPadding(0, space(2), 0, space(3))
             maxLines = 3
         }
-        shell.addView(v28018AlertView)
+        summary.addView(v28018AlertView)
         v28019QaView = text("FIELD QA • CHECKING SESSION…", 7.5f, green, true).apply {
             setPadding(0, space(2), 0, space(3))
             maxLines = 2
         }
-        shell.addView(v28019QaView)
+        details.addView(v28019QaView)
         v28012ReadyView = text("READY • CHECKING…", 11.5f, green, true).apply { setPadding(0, space(3), 0, space(2)) }
-        shell.addView(v28012ReadyView)
+        summary.addView(v28012ReadyView)
         v28012NextView = text("NEXT ACTION • CHECKING…", 10.0f, gold, true).apply { setPadding(0, space(2), 0, space(2)) }
-        shell.addView(v28012NextView)
+        summary.addView(v28012NextView)
         v28012DetailView = text("AUDIO • LIGHT • SAFETY • STORY • DIRECTOR • DELIVERY", 7.8f, muted, false).apply {
             setPadding(0, space(2), 0, space(8))
             maxLines = 3
         }
-        shell.addView(v28012DetailView)
+        details.addView(v28012DetailView)
 
-        val metricScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-        val metricRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val metricRow = StudioTileGrid(this, 105, 4).apply { tag = "console_metric_grid" }
         fun addMetric(label: String, accent: Int, bounded: Boolean): MetricCardRefs {
             val refs = liveMetricCard(label, accent, bounded)
-            metricRow.addView(
-                refs.shell,
-                LinearLayout.LayoutParams(space(136), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    rightMargin = space(8)
-                },
-            )
+            metricRow.addView(refs.shell)
             return refs
         }
         batteryMetric = addMetric("BATTERY", green, true)
@@ -965,77 +986,38 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         clipMetric = addMetric("CLIPS", green, false)
         coverageMetric = addMetric("COVERAGE", cyan, true)
         storyMetric = addMetric("STORY", gold, true)
-        metricScroll.addView(metricRow)
-        shell.addView(
-            metricScroll,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = space(8)
-            },
-        )
+        details.addView(metricRow, LinearLayout.LayoutParams(-1,-2).apply { topMargin = space(8); bottomMargin = space(8) })
         v28013CueView = text("OPERATOR CUE • CHECKING…", 8.0f, cyan, true).apply {
             setPadding(0, space(3), 0, space(2))
             maxLines = 3
         }
-        shell.addView(v28013CueView)
+        details.addView(v28013CueView)
         v28013ProgressView = text("○ PREP  ○ SHOOT  ○ DIRECT  ○ REVIEW  ○ DELIVER", 7.2f, muted, true).apply {
             setPadding(0, space(2), 0, space(7))
             maxLines = 2
         }
-        shell.addView(v28013ProgressView)
+        details.addView(v28013ProgressView)
 
-        val stageScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-        val stageRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        DevelopUgandaV28012ProWorkflowConsole.modeStages(this).forEachIndexed { index, stage ->
-            val availability = if (stage.availability == DevelopUgandaStageAvailability.ABSENT) "ABSENT" else "PENDING"
-            val chip = text("${index + 1} ${stage.label}\n$availability", 7.7f, white, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(space(9), space(7), space(9), space(7))
-                minWidth = dp(130)
-                minHeight = dp(58)
-                background = rounded(card, line, 14, 1)
-                isClickable = true
-                isFocusable = true
-                contentDescription = "${stage.label}. $availability. ${stage.nextAction}"
-                setOnClickListener {
-                    WorkflowTouch.action(this)
-                    if (stage.availability == DevelopUgandaStageAvailability.ABSENT) {
-                        Toast.makeText(this@DevelopUgandaGeneralHubActivity, "${stage.label} • PROFILE DATA ABSENT", Toast.LENGTH_SHORT).show()
-                    } else {
-                        v28012SelectedStageId = stage.id
-                        DevelopUgandaV28012ProWorkflowConsole.selectStage(
-                            this@DevelopUgandaGeneralHubActivity,
-                            DevelopUgandaV28012ProWorkflowConsole.shellStage(stage),
-                        )
-                        refreshV28012ProWorkflowConsole(animated = true)
-                    }
-                }
-            }
-            v28012StageChips[stage.id] = chip
-            stageRow.addView(chip, LinearLayout.LayoutParams(space(138), ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = space(5) })
-        }
-        stageScroll.addView(stageRow)
-        shell.addView(stageScroll)
+        shell.addView(text("Workflow stage", 14f, white, true).apply { setPadding(0, space(12), 0, space(6)) })
+        consoleStageGrid = StudioTileGrid(this, 116, 5).apply { tag = "console_stage_grid" }
+        shell.addView(consoleStageGrid)
 
         v28012PrimaryAction = v267ActionButton("OPEN READY CHECK", gold) { v28012OpenSelectedStage() }.apply {
-            tag = "du_primary_action"
+            tag = "console_stage_action"
         }
-        shell.addView(v28012PrimaryAction, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, space(48)).apply { topMargin = space(8) })
+        v28012PrimaryAction?.minHeight = dp(48)
+        shell.addView(v28012PrimaryAction, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = space(8) })
 
-        val contextLabel = text("CONTEXT CONTROLS • THE BUTTONS BELOW FOLLOW THE SELECTED STAGE", 7.0f, muted, true).apply {
+        val contextLabel = text("Stage tools", 7.0f, muted, true).apply {
             setPadding(0, space(8), 0, space(5))
         }
         shell.addView(contextLabel)
-        val contextRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val contextRow = StudioTileGrid(this, 105, 4).apply { tag = "console_stage_tools" }
         repeat(4) { index ->
             val button = v267ActionButton("READY", if (index == 0) cyan else if (index == 1) gold else if (index == 2) green else violet) { }
             v28012ContextButtons += button
-            contextRow.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                leftMargin = if (index == 0) 0 else space(2)
-                rightMargin = if (index == 3) 0 else space(2)
-            })
+            button.minHeight = dp(48)
+            contextRow.addView(button)
         }
         shell.addView(contextRow)
 
@@ -1050,7 +1032,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
         autoRow.addView(
             v267ActionButton("MASTER CHECK", cyan) {
-                Toast.makeText(this@DevelopUgandaGeneralHubActivity, DevelopUgandaV28018LiveOperatorIntelligence.masterSummary(DevelopUgandaV28012ProWorkflowConsole.snapshot(this@DevelopUgandaGeneralHubActivity)), Toast.LENGTH_LONG).show()
+                DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Master check")
+                    .setMessage(DevelopUgandaV28018LiveOperatorIntelligence.masterSummary(DevelopUgandaV28012ProWorkflowConsole.snapshot(this)))
+                    .setPositiveButton("Done", null).show()
             },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = space(2); rightMargin = space(2) }
         )
@@ -1058,20 +1042,33 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             v267ActionButton("FIELD QA", gold) {
                 DevelopUgandaV28012SafeActions.run(this@DevelopUgandaGeneralHubActivity, "V28019 FIELD QA") {
                     val snap = DevelopUgandaV28012ProWorkflowConsole.snapshot(this@DevelopUgandaGeneralHubActivity)
-                    Toast.makeText(
-                        this@DevelopUgandaGeneralHubActivity,
-                        DevelopUgandaV28019FieldReliability.fullReport(this@DevelopUgandaGeneralHubActivity, snap).take(3500),
-                        Toast.LENGTH_LONG
-                    ).show()
+                    DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Field QA")
+                        .setMessage(DevelopUgandaV28019FieldReliability.fullReport(this, snap))
+                        .setPositiveButton("Done", null).show()
                 }
             },
             LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = space(2) }
         )
         shell.addView(autoRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = space(6) })
 
-        shell.addView(text("V280/19 reliability is read-only supervision • Clean Master, CameraX recording, V276 safety, V272 audio continuity, LUTS/rulers, V262–V265 Director stack, V280/18 intelligence and FIX3 navigation guards remain authoritative.", 6.9f, muted, false).apply {
-            setPadding(0, space(7), 0, 0)
-        })
+        val detailsToggle = v267ActionButton("Session diagnostics", cyan) {}.apply { tag = "console_diagnostics_toggle" }
+        fun displayDetails(open: Boolean) {
+            details.visibility = if (open) View.VISIBLE else View.GONE
+            if (open && details.isAttachedToWindow) {
+                for (i in 0 until metricRow.childCount) StudioCardStyle.enter(metricRow.getChildAt(i))
+            }
+            detailsToggle.text = if (open) "Hide session diagnostics ▴" else "Show session diagnostics ▾"
+            detailsToggle.isSelected = open
+            androidx.core.view.ViewCompat.setStateDescription(detailsToggle, if (open) "Expanded" else "Collapsed")
+        }
+        displayDetails(v267Prefs().getBoolean("console_diagnostics_open", false))
+        detailsToggle.setOnClickListener {
+            val open = details.visibility != View.VISIBLE
+            v267Prefs().edit().putBoolean("console_diagnostics_open", open).apply()
+            displayDetails(open)
+        }
+        shell.addView(detailsToggle, LinearLayout.LayoutParams(-1,-2).apply { topMargin = space(8) })
+        shell.addView(details)
         v28012SafeUi("V28012 CONSOLE") { refreshV28012ProWorkflowConsole(animated = false) }
         return shell
     }
@@ -1086,7 +1083,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
         val active = DevelopUgandaV28012ProWorkflowConsole.activeStage(this, snap)
         val auto = DevelopUgandaV28012ProWorkflowConsole.autoStage(snap)
-        val lively = animated && workflowMotionEnabled()
+        val lively = animated && workflowMotionEnabled() && StudioCardStyle.words(this) != StudioCardStyle.Words.STATIC
         refreshConsoleMetrics(snap, lively)
 
         v267SetLiveText(v28012RibbonView, DevelopUgandaV28012ProWorkflowConsole.statusRibbon(snap), lively)
@@ -1107,6 +1104,33 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         })
 
         val modeStages = DevelopUgandaV28012ProWorkflowConsole.modeStages(this)
+        val selectedMode = DevelopUgandaModeProfiles.selected(this)
+        val grid = consoleStageGrid ?: return
+        if (selectedMode.page != consoleMode) {
+            consoleMode = selectedMode.page
+            v28012SelectedStageId = null
+            grid.removeAllViews()
+            v28012StageChips.clear()
+            for (stage in modeStages) {
+                val chip = v267ActionButton(stage.label, selectedMode.chromeAccentColor) {
+                    if (stage.availability == DevelopUgandaStageAvailability.ABSENT) {
+                        Toast.makeText(this, "No stage data for ${selectedMode.displayName}", Toast.LENGTH_SHORT).show()
+                    } else {
+                        v28012SelectedStageId = stage.id
+                        DevelopUgandaV28012ProWorkflowConsole.selectStage(this, DevelopUgandaV28012ProWorkflowConsole.shellStage(stage))
+                        refreshV28012ProWorkflowConsole(animated = true)
+                    }
+                }.apply {
+                    tag = "console_stage_${stage.id}"
+                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    setPaddingRelative(space(12), space(6), space(8), space(6))
+                    minHeight = dp(54)
+                    StudioCardStyle.bind(this, StudioCardStyle.Role.ROUTE, selectedMode.chromeAccentColor)
+                }
+                v28012StageChips[stage.id] = chip
+                grid.addView(chip)
+            }
+        }
         val activeModeStage = v28012SelectedStageId?.let { id -> modeStages.firstOrNull { it.id == id } }
             ?: DevelopUgandaModeProfiles.stageForDetailed(this, DevelopUgandaV28012ProWorkflowConsole.stageLabel(active))
         modeStages.forEachIndexed { index, stage ->
@@ -1118,9 +1142,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             val isActive = stage.id == activeModeStage?.id
             v28012StageChips[stage.id]?.apply {
-                text = "${index + 1} ${stage.label}\n$state • ${DevelopUgandaV28012ProWorkflowConsole.stageSummary(snap, shellStage)}"
+                val label = "${stage.label}\n${if (state == "ABSENT") "No data" else state.lowercase(Locale.ROOT)}"
+                if (text.toString() != label) text = label
+                contentDescription = "${stage.label}. $state. ${DevelopUgandaV28012ProWorkflowConsole.stageSummary(snap, shellStage)}"
+                isSelected = isActive
                 setTextColor(if (isActive) white else muted)
-                background = rounded(if (isActive) DevelopUgandaFivemods8Theme.surface else card, if (isActive) DevelopUgandaModeProfiles.selected(this@DevelopUgandaGeneralHubActivity).chromeAccentColor else line, 14, if (isActive) 2 else 1)
                 alpha = if (stage.availability == DevelopUgandaStageAvailability.ABSENT) 0.52f else if (isActive) 1f else 0.88f
             }
         }
@@ -2261,6 +2287,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             setPadding(space(8), space(8), space(8), space(8))
             background = rounded(card, line, 12, 1)
             visibility = View.GONE
+            StudioCardStyle.bind(this, StudioCardStyle.Role.READOUT, accent)
             addView(text(title, 11f, accent, true))
             addView(
                 value,
@@ -2903,26 +2930,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
         val refs = CardRefs(title, shell, arrow, accentLine, live, liveProvider, accent)
         cards.add(refs)
-        shell.postDelayed({ animateCardIn(refs) }, (cards.size * 38L).coerceAtMost(520L))
         return shell
-    }
-
-    private fun animateCardIn(refs: CardRefs) {
-        if (!workflowMotionEnabled()) return
-        val distance = when (workflowMotionStyle()) {
-            "NORMAL" -> dp(15)
-            "REDUCED" -> dp(4)
-            else -> dp(9)
-        }.toFloat()
-        refs.shell.alpha = 0f
-        refs.shell.translationY = distance
-        refs.accent.scaleX = 0.25f
-        refs.shell.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity)
-            .start()
-        refs.accent.animate().scaleX(1f).useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity).start()
     }
 
     private fun animateEntrance(hero: View) {
@@ -2956,14 +2964,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 "STATUS • UNKNOWN • READ FAILED"
             }
             if (view.text.toString() != next) {
-                val canAnimate = animated && view.getLocalVisibleRect(android.graphics.Rect()) && workflowMotionEnabled()
+                val canAnimate = animated && StudioCardStyle.words(this) != StudioCardStyle.Words.STATIC && view.getLocalVisibleRect(android.graphics.Rect()) && workflowMotionEnabled()
                 workloadRolls.remove(view)?.cancel()
                 if (canAnimate && rollWorkloadNumbers(view, next)) return@forEach
                 view.text = next
                 if (canAnimate) {
                     view.animate().cancel()
                     view.alpha = 0.48f
-                    view.translationX = dp(3).toFloat()
+                    view.translationX = if (StudioCardStyle.words(this) == StudioCardStyle.Words.SLIDE) dp(3).toFloat() else 0f
                     view.animate().alpha(1f).translationX(0f).useDevelopUgandaMotion(this@DevelopUgandaGeneralHubActivity).start()
                 }
             }
@@ -2975,6 +2983,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(space(14), space(11), space(14), space(11))
             background = rounded(card, line, 18, 1)
+            StudioCardStyle.bind(this, StudioCardStyle.Role.READOUT, accent)
             addView(text(title, 12.5f, accent, true))
             addView(text(detail, 8.8f, muted, false).apply { setPadding(0, space(5), 0, 0) })
         }

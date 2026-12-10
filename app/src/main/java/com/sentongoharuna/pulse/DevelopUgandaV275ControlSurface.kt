@@ -274,7 +274,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             setTag(R.id.du_coach_help, detail)
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(10), space(12), space(10))
-            background = rounded(card, line, 14, 1)
+            StudioCardStyle.bind(this, StudioCardStyle.Role.READOUT)
             addView(label(title, 14f, accent, true))
             addView(label(detail, 13f, muted, false).apply { setPadding(0, space(3), 0, 0) })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = space(5) })
@@ -372,41 +372,45 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             addView(label(detail, 13f, muted, false).apply { setPadding(0, space(2), 0, 0) })
         }
         row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val pill = Button(this).apply {
-            DevelopUgandaFivemods8Theme.applyTypeScale(this, 8f)
-            typeface = Typeface.DEFAULT_BOLD
-            minWidth = 0
-            minHeight = 0
-            setPadding(space(8), 0, space(8), 0)
-            isAllCaps = false
+        val tagStyle = StudioCardStyle.badge(this)
+        val pill = androidx.appcompat.widget.SwitchCompat(this).apply {
+            tag = "state_tag_$title"
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            showText = false
+            switchPadding = space(6)
+            switchMinWidth = dp(36)
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            if (tagStyle != StudioCardStyle.Badge.TRACK) {
+                thumbDrawable = null
+                trackDrawable = null
+                switchMinWidth = 0
+                switchPadding = 0
+            }
+            DevelopUgandaFivemods8Theme.applyTypeScale(this, 13f)
         }
-        row.addView(pill, LinearLayout.LayoutParams(dp(76), dp(44)))
-        DevelopUgandaFivemods8Theme.expandTouchTarget(pill)
-
+        row.addView(pill, LinearLayout.LayoutParams(-2, -2).apply { marginStart = space(8) })
+        row.setAccessibilityDelegate(object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.Switch"
+                info.isCheckable = true
+                info.isChecked = state()
+            }
+        })
         fun sync() {
             val on = state()
-            pill.text = if (on) "● ON" else "○ OFF"
-            DevelopUgandaBroadcastPresentation.styleActionSurface(
-                row,
-                DevelopUgandaButtonWeight.SECONDARY,
-                gold,
-                latched = on,
-            )
-            DevelopUgandaBroadcastPresentation.styleButton(
-                pill,
-                if (on) DevelopUgandaButtonWeight.PRIMARY else DevelopUgandaButtonWeight.TERTIARY,
-                gold,
-                latched = on,
-            )
-            WorkflowTouch.bind(pill, WorkflowTouch.Group.SETTINGS)
+            val word = if (on) "On" else "Off"
+            pill.text = if (tagStyle == StudioCardStyle.Badge.SYMBOL) (if (on) "✓  " else "○  ") + word else word
+            pill.isChecked = on
+            pill.setTextColor(if (on) white else muted)
+            androidx.core.view.ViewCompat.setStateDescription(row, word)
+            row.contentDescription = "$title. $detail"
+            StudioCardStyle.bind(row, StudioCardStyle.Role.SETTING, gold, on)
         }
-        fun doToggle(source: View) {
-            WorkflowTouch.action(source)
-            onToggle()
-            sync()
-        }
-        row.setOnClickListener { doToggle(it) }
-        pill.setOnClickListener { doToggle(it) }
+        row.setOnClickListener { WorkflowTouch.action(it); onToggle(); sync() }
         sync()
         page.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = space(5) })
     }
@@ -418,9 +422,10 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             setPadding(space(12), space(9), space(12), space(10))
             background = rounded(card, line, 14, 1)
         }
+        StudioCardStyle.bind(box, StudioCardStyle.Role.SETTING)
         box.addView(label(title, 14f, white, true))
         box.addView(label(detail, 13f, muted, false).apply { setPadding(0, space(2), 0, space(7)) })
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val row = StudioTileGrid(this, 88, 4)
         val buttons = mutableListOf<Button>()
         fun refresh() {
             val current = selected().uppercase(Locale.US)
@@ -451,7 +456,8 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
                 }
             }
             buttons += b
-            row.addView(b, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = space(3) })
+            b.minHeight = dp(48)
+            row.addView(b)
             DevelopUgandaFivemods8Theme.expandTouchTarget(b)
         }
         box.addView(row)
@@ -653,6 +659,9 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
         )
 
         section(page, "APPEARANCE")
+        action(page, "Card appearance", "Choose borders and entrance motion per card type, caption timing, and on/off tags.") {
+            StudioCardSettings.show(this) { recreate() }
+        }
         action(page, "Touch feedback", "Customize press motion, return speed and haptics by tag.") {
             WorkflowTouchSettings.show(this)
         }
