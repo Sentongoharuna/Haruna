@@ -9,14 +9,14 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 
 internal object StudioCardSettings {
-    fun show(activity: Activity, done: () -> Unit) {
+    fun show(activity: Activity, initialRole: StudioCardStyle.Role? = null, done: () -> Unit) {
         val theme = DevelopUgandaFivemods8Theme
         val gap = theme.spacingUnitPx.coerceAtLeast(4)
         val body = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(2*gap, gap, 2*gap, gap)
         }
-        var scope: StudioCardStyle.Role? = null
+        var scope = initialRole
         var selectedPreview = false
         val prefs = StudioCardStyle.prefs(activity)
         val controls = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }

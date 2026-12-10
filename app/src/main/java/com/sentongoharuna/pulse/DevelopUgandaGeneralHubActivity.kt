@@ -111,7 +111,13 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private var v28018AlertView: TextView? = null
     private var v28019QaView: TextView? = null
     private var v28012PrimaryAction: Button? = null
-    private var consoleStageGrid: StudioTileGrid? = null
+    private var consoleStageGrid: ProductionConsoleBank? = null
+    private var consoleActionStage: String? = null
+    private var consoleRecommendation: TextView? = null
+    private var consoleSampleTime: TextView? = null
+    private var consoleTypeScale = 1f
+    private var consoleSampleElapsed = 0L
+    private val consoleSignals = mutableMapOf<String, Button>()
     private var consoleMode: DevelopUgandaCameraPage? = null
     private val v28012StageChips = mutableMapOf<String, TextView>()
     private var v28012SelectedStageId: String? = null
@@ -169,7 +175,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             v28012SafeUi("V278 WORKFLOW TICK") { refreshV278WorkflowHome(animated = true) }
             v28012SafeUi("V279 SHOOTING TICK") { refreshV279ActiveShooting(animated = true) }
             v28012SafeUi("V280 DIRECTOR TICK") { refreshV280SmartDirector(animated = true) }
-            v28012SafeUi("V28012 CONSOLE TICK") { refreshV28012ProWorkflowConsole(animated = true) }
+            val consoleRate = v267Prefs().getInt("console_ui_refresh", 0)
+            if (consoleStageGrid?.isShown == true && consoleRate != 2 &&
+                (consoleRate == 0 || android.os.SystemClock.elapsedRealtime() - consoleSampleElapsed >= 10_000L)) {
+                v28012SafeUi("V28012 CONSOLE TICK") { refreshV28012ProWorkflowConsole(animated = true) }
+            }
             v28012SafeUi("V275 CONTROL TICK") { refreshV275ControlSurface(animated = true) }
             lastRefreshView?.apply {
                 val firstUpdate = compoundDrawablesRelative[0] == null
@@ -569,6 +579,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             expanded = !expanded
             consolePrefs.edit().putBoolean("show_production_console", expanded).apply()
             console.visibility = if (expanded) View.VISIBLE else View.GONE
+            if (expanded) v28012SafeUi("V28012 CONSOLE") { refreshV28012ProWorkflowConsole(false) }
             disclosure.isSelected = expanded
             disclosure.text = if (expanded) "Hide production console ▴" else "Show production console ▾"
             disclosure.contentDescription = disclosure.text
@@ -938,161 +949,192 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     }
 
     private fun buildV28012ProWorkflowConsole(): View {
-        val shell = panelBlock()
+        val prefs = v267Prefs()
+        fun option(key: String) = prefs.getInt("console_ui_" + key, 0)
+        val scale = when (option("type")) { 1 -> 1.15f; 2 -> 1.3f; else -> 1f }
+        val gap = when (option("spacing")) { 1 -> 2; 2 -> 7; else -> 4 }
+        val shell = panelBlock().apply { StudioCardStyle.bind(this, StudioCardStyle.Role.CONSOLE) }
+        consoleTypeScale = scale
         fun group() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        fun heading(label: String) = text(label, 16f, white, true).apply {
-            setPadding(0, space(10), 0, space(5))
+        fun label(title: String, size: Float, colour: Int, bold: Boolean = false) =
+            text(title, size * scale, colour, bold).apply { setPadding(0, space(gap), 0, space(gap)) }
+        fun heading(title: String) = label(title, 14f, white, true).apply {
             androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
         }
-        fun line(size: Float, color: Int) = text("Checking…", size, color, false).apply {
-            setPadding(0, space(2), 0, space(2))
+        val choices = linkedMapOf<String, Pair<String, View>>()
+        fun item(key: String, title: String, view: View): View {
+            choices[key] = title to view
+            return view
         }
-        fun section(container: LinearLayout, label: String) = group().also { block ->
-            block.addView(heading(label))
-            container.addView(block)
+        fun readout(parent: LinearLayout, key: String, title: String, colour: Int, size: Float = 12f): TextView {
+            val line = label("Checking…", size, colour).apply { tag = "console_$key" }
+            parent.addView(item(key, title, line))
+            return line
         }
-        val prefs = v267Prefs()
-        val summary = group().apply {
-            setPadding(space(12), space(8), space(12), space(10))
+        fun button(title: String, action: () -> Unit) = v267ActionButton(title, cyan, action).apply {
+            minHeight = dp(48)
+            textSize = 13f * scale
             StudioCardStyle.bind(this, StudioCardStyle.Role.CONSOLE)
         }
-        shell.addView(summary)
-        summary.addView(heading("Production console"))
-        v28012RibbonView = line(14f, white).apply { tag = "console_project" }.also(summary::addView)
-        v28012ReadyView = line(15f, green).also(summary::addView)
-        v28018AlertView = line(13f, gold).also(summary::addView)
 
-        val settings = v267ActionButton("Customize console", muted) {}.apply { tag = "console_customize" }
-        shell.addView(settings, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(6) })
-        val main = group()
-        shell.addView(main)
-        val workflow = section(main, "Workflow stage")
-        v28012NextView = line(14f, white).apply { tag = "console_active_stage" }.also(workflow::addView)
-        consoleStageGrid = StudioTileGrid(this, 116, 5).apply { tag = "console_stage_grid" }
-        workflow.addView(consoleStageGrid)
-        v28012PrimaryAction = v267ActionButton("Open ready check", gold) { v28012OpenSelectedStage() }.apply {
+        shell.addView(heading("Production console"))
+        val summary = group()
+        shell.addView(summary)
+        v28012RibbonView = readout(summary, "project", "Project ribbon", cyan, 13f)
+        v28018SessionView = readout(summary, "session", "Live session", white)
+        v28018AlertView = readout(summary, "alerts", "Operator priority and alerts", gold)
+        v28019QaView = readout(summary, "qa", "Field quality", green)
+        v28012ReadyView = readout(summary, "ready_line", "Readiness headline", green, 15f)
+        consoleRecommendation = readout(summary, "recommendation", "Next recommended action", gold, 14f)
+        v28012DetailView = readout(summary, "reason", "Recommendation detail", muted)
+        consoleSampleTime = readout(summary, "updated", "Reading time", muted, 11f)
+
+        val bank = ProductionConsoleBank(this, 142, 4, option("bank"))
+        bank.cells.tag = "console_metric_grid"
+        fun metric(key: String, title: String, accent: Int, bounded: Boolean): MetricCardRefs {
+            val refs = liveMetricCard(title, accent, bounded)
+            val wrap = FrameLayout(this).apply {
+                tag = "console_metric_$key"
+                addView(refs.shell, FrameLayout.LayoutParams(-1, -2))
+            }
+            refs.value.textSize = refs.value.textSize / resources.displayMetrics.scaledDensity * scale
+            bank.addCell(item(key, title, wrap))
+            return refs
+        }
+        batteryMetric = metric("battery", "Battery", green, true)
+        storageMetric = metric("storage", "Free storage", cyan, false)
+        thermalMetric = metric("thermal", "Thermal", red, false)
+        readinessMetric = metric("readiness", "Readiness", gold, true)
+        takeMetric = metric("take", "Take", violet, false)
+        clipMetric = metric("clips", "Clips", green, false)
+        coverageMetric = metric("coverage", "Coverage", cyan, true)
+        storyMetric = metric("story", "Story progress", gold, true)
+        val track = group()
+        shell.addView(track)
+        track.addView(bank)
+        val workflow = group()
+        track.addView(workflow)
+        v28013CueView = readout(workflow, "cue", "Operator cue", cyan)
+        v28013ProgressView = readout(workflow, "flow", "Workflow progress", muted)
+        v28012NextView = readout(workflow, "active_stage", "Selected stage", white, 14f)
+        val stages = ProductionConsoleBank(this, 154, 5, option("stages"))
+        stages.cells.tag = "console_stage_grid"
+        consoleStageGrid = stages
+        workflow.addView(item("stage_bank", "Stage cards", stages))
+        v28012PrimaryAction = button("Open camera health") { v28012OpenSelectedStage() }.apply {
             tag = "console_stage_action"
-            minHeight = dp(48)
-            StudioCardStyle.bind(this, StudioCardStyle.Role.CONSOLE, gold, active = true)
-        }
-        workflow.addView(v28012PrimaryAction, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(6) })
-        val toolsBlock = section(workflow, "Stage tools")
-        val contextRow = StudioTileGrid(this, 120, 4).apply { tag = "console_stage_tools" }
+        }.also { workflow.addView(item("primary", "Stage action", it)) }
+
+        val stageTools = StudioTileGrid(this, 118, 4).apply { tag = "console_stage_tools" }
         repeat(4) {
-            val button = v267ActionButton("Stage tool", cyan) {}.apply { minHeight = dp(48) }
-            v28012ContextButtons += button
-            contextRow.addView(button)
+            val control = button("Stage tool") {}
+            v28012ContextButtons += control
+            stageTools.addView(control)
         }
-        toolsBlock.addView(contextRow)
-        val other = StudioTileGrid(this, 112, 3)
-        fun control(label: String, action: () -> Unit) {
-            other.addView(v267ActionButton(label, cyan, action).apply { minHeight = dp(48) })
+        workflow.addView(item("tools", "Stage shortcuts", stageTools))
+        val actions = StudioTileGrid(this, 116, 4)
+        fun action(key: String, title: String, click: () -> Unit) {
+            actions.addView(item(key, title, button(title, click).apply { tag = "console_$key" }))
         }
-        control("Follow suggested stage") {
+        action("auto", "Auto next") {
+            prefs.edit().remove("console_stage_" + DevelopUgandaModeProfiles.selected(this).page.name).apply()
             v28012SelectedStageId = null
             DevelopUgandaV28012ProWorkflowConsole.clearManualStage(this)
-            refreshV28012ProWorkflowConsole(animated = true)
+            refreshV28012ProWorkflowConsole(false)
         }
-        control("Master check") {
+        action("master", "Master check") {
             DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Master check")
                 .setMessage(DevelopUgandaV28018LiveOperatorIntelligence.masterSummary(DevelopUgandaV28012ProWorkflowConsole.snapshot(this)))
                 .setPositiveButton("Done", null).show()
         }
-        control("Field quality report") {
-            val snapshot = DevelopUgandaV28012ProWorkflowConsole.snapshot(this)
-            DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Field quality report")
-                .setMessage(DevelopUgandaV28019FieldReliability.fullReport(this, snapshot)).setPositiveButton("Done", null).show()
+        action("report", "Field QA report") {
+            DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Field QA report")
+                .setMessage(DevelopUgandaV28019FieldReliability.fullReport(this, DevelopUgandaV28012ProWorkflowConsole.snapshot(this)))
+                .setPositiveButton("Done", null).show()
         }
-        workflow.addView(other, LinearLayout.LayoutParams(-1,-2).apply { topMargin = space(6) })
+        action("shot_list", "Shot checklist") {
+            ProductionConsoleControls.shotList(this) { refreshV28012ProWorkflowConsole(false) }
+        }
+        shell.addView(actions)
 
-        val health = section(main, "Device readings")
-        val metricRow = StudioTileGrid(this, 108, 4).apply { tag = "console_metric_grid" }
-        health.addView(metricRow)
         val details = group().apply { tag = "console_diagnostics" }
-        val production = section(details, "Shoot progress")
-        val shootRow = StudioTileGrid(this, 108, 4)
-        production.addView(shootRow)
-        val choices = linkedMapOf<String, Pair<String, View>>()
-        fun metric(grid: StudioTileGrid, id: String, title: String, accent: Int, bounded: Boolean): MetricCardRefs {
-            val refs = liveMetricCard(title, accent, bounded)
-            val wrapper = FrameLayout(this).apply {
-                tag = "console_metric_$id"
-                addView(refs.shell, FrameLayout.LayoutParams(-1, -2))
+        val detailsToggle = button("Production checks") {}.apply { tag = "console_diagnostics_toggle" }
+        shell.addView(detailsToggle)
+        shell.addView(details)
+        val signals = StudioTileGrid(this, 155, 3)
+        details.addView(signals)
+        fun signal(key: String, title: String, target: Class<out Activity>) {
+            val view = button(title) { v267Open(target) }.apply {
+                tag = "console_signal_$key"
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setPaddingRelative(space(12), space(8), space(12), space(8))
             }
-            choices[id] = title to wrapper
-            grid.addView(wrapper)
-            return refs
+            consoleSignals[key] = view
+            signals.addView(item("signal_$key", title, view))
         }
-        batteryMetric = metric(metricRow, "battery", "Battery", green, true)
-        storageMetric = metric(metricRow, "storage", "Free storage", cyan, false)
-        thermalMetric = metric(metricRow, "thermal", "Thermal", red, false)
-        readinessMetric = metric(metricRow, "readiness", "Readiness", gold, true)
-        takeMetric = metric(shootRow, "take", "Take", violet, false)
-        clipMetric = metric(shootRow, "clips", "Clips", green, false)
-        coverageMetric = metric(shootRow, "coverage", "Coverage", cyan, true)
-        storyMetric = metric(shootRow, "story", "Story progress", gold, true)
-        // Keep metric wrappers available even when all readings in a group are hidden.
-        choices["alerts"] = "Operator alerts" to requireNotNull(v28018AlertView)
-        choices["tools"] = "Stage tools" to toolsBlock
-        val session = section(details, "Session details")
-        v28018SessionView = line(13f, white).also(session::addView)
-        v28019QaView = line(13f, green).also(session::addView)
-        v28012DetailView = line(13f, muted).also(session::addView)
-        v28013CueView = line(13f, cyan).also(session::addView)
-        v28013ProgressView = line(13f, muted).also(session::addView)
-        choices["session"] = "Session details" to session
-        val detailsToggle = v267ActionButton("Session diagnostics", cyan) {}.apply { tag = "console_diagnostics_toggle" }
-        fun displayDetails(open: Boolean) {
-            details.visibility = if (open) View.VISIBLE else View.GONE
-            detailsToggle.text = if (open) "Hide session diagnostics ▴" else "Show session diagnostics ▾"
+        signal("audio", "Audio input", DevelopUgandaAudioGuardCameraActivity::class.java)
+        signal("light", "Lighting", DevelopUgandaV277LightingExposureActivity::class.java)
+        signal("safety", "Recording safety", DevelopUgandaV276RecoveryCenterActivity::class.java)
+        signal("story", "Next shot", DevelopUgandaV269SmartStoryDeskActivity::class.java)
+        signal("media", "Take review", DevelopUgandaV274MediaVaultActivity::class.java)
+        signal("delivery", "Delivery queue", DevelopUgandaDeliveryQueueActivity::class.java)
+        fun displayDetails() {
+            val available = consoleSignals.values.any { it.visibility == View.VISIBLE }
+            val open = prefs.getBoolean("console_diagnostics_open", false)
+            detailsToggle.visibility = if (available) View.VISIBLE else View.GONE
+            detailsToggle.text = if (open) "Hide production checks ▴" else "Show production checks ▾"
             detailsToggle.isSelected = open
             androidx.core.view.ViewCompat.setStateDescription(detailsToggle, if (open) "Expanded" else "Collapsed")
+            details.visibility = if (open && available) View.VISIBLE else View.GONE
         }
-        displayDetails(prefs.getBoolean("console_diagnostics_open", false))
         detailsToggle.setOnClickListener {
-            val open = details.visibility != View.VISIBLE
-            prefs.edit().putBoolean("console_diagnostics_open", open).apply()
-            displayDetails(open)
+            prefs.edit().putBoolean("console_diagnostics_open", !prefs.getBoolean("console_diagnostics_open", false)).apply()
+            displayDetails()
         }
-        shell.addView(detailsToggle, LinearLayout.LayoutParams(-1,-2).apply { topMargin = space(8) })
-        shell.addView(details)
+        val settingsRow = StudioTileGrid(this, 120, 3)
+        val refresh = button("Refresh readings") { refreshV28012ProWorkflowConsole(false) }
+        refresh.tag = "console_refresh"
+        settingsRow.addView(refresh)
+        val settings = button("Visible controls") {}.apply { tag = "console_customize" }
+        settingsRow.addView(settings)
+        settingsRow.addView(button("Layout and appearance") {
+            ProductionConsoleControls.layout(this, prefs) { recreate() }
+        }.apply { tag = "console_layout" })
+        shell.addView(settingsRow)
         fun applyLayout() {
             for ((key, choice) in choices) {
                 choice.second.visibility = if (prefs.getBoolean("console_visible_$key", true)) View.VISIBLE else View.GONE
             }
-            fun hasCells(grid: ViewGroup) = (0 until grid.childCount).any { grid.getChildAt(it).visibility == View.VISIBLE }
-            health.visibility = if (hasCells(metricRow)) View.VISIBLE else View.GONE
-            production.visibility = if (hasCells(shootRow)) View.VISIBLE else View.GONE
-            detailsToggle.visibility = if (production.visibility == View.VISIBLE || session.visibility == View.VISIBLE) View.VISIBLE else View.GONE
-            val healthFirst = prefs.getBoolean("console_health_first", true)
-            val first = if (healthFirst) health else workflow
-            if (main.getChildAt(0) !== first) {
-                main.removeView(first)
-                main.addView(first, 0)
-            }
+            val first = if (prefs.getBoolean("console_health_first", true)) bank else workflow
+            if (track.getChildAt(0) !== first) { track.removeView(first); track.addView(first, 0) }
+            displayDetails()
         }
-        applyLayout()
         settings.setOnClickListener {
-            val keys = choices.keys.toList()
-            val labels = choices.values.map { it.first } + "Show device readings before workflow"
-            val checked = BooleanArray(labels.size) { i ->
-                if (i == keys.size) prefs.getBoolean("console_health_first", true)
-                else prefs.getBoolean("console_visible_${keys[i]}", true)
-            }
-            DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Customize production console")
-                .setMultiChoiceItems(labels.toTypedArray(), checked) { _, index, on -> checked[index] = on }
-                .setNegativeButton("Cancel", null).setNeutralButton("Restore defaults") { _, _ ->
-                    val edit = prefs.edit().remove("console_health_first")
+            val keys = choices.keys.sortedBy { if (it == "battery") "" else choices.getValue(it).first }
+            val labels = keys.map { choices.getValue(it).first } + listOf("Readings before stages", "Detailed stage summaries")
+            val checked = BooleanArray(labels.size) { i -> when (i) {
+                keys.size -> prefs.getBoolean("console_health_first", true)
+                keys.size + 1 -> prefs.getBoolean("console_stage_details", true)
+                else -> prefs.getBoolean("console_visible_" + keys[i], true)
+            } }
+            DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Visible console controls")
+                .setMultiChoiceItems(labels.toTypedArray(), checked.copyOf()) { _, i, on -> checked[i] = on }
+                .setNeutralButton("Restore defaults") { _, _ ->
+                    val edit = prefs.edit().remove("console_health_first").remove("console_stage_details")
                     keys.forEach { edit.remove("console_visible_$it") }
                     edit.apply()
                     applyLayout()
-                }.setPositiveButton("Apply") { _, _ ->
-                    val edit = prefs.edit().putBoolean("console_health_first", checked.last())
+                    refreshV28012ProWorkflowConsole(false)
+                }.setNegativeButton("Cancel", null).setPositiveButton("Apply") { _, _ ->
+                    val edit = prefs.edit().putBoolean("console_health_first", checked[keys.size])
+                        .putBoolean("console_stage_details", checked.last())
                     keys.forEachIndexed { i, key -> edit.putBoolean("console_visible_$key", checked[i]) }
                     edit.apply()
                     applyLayout()
+                    refreshV28012ProWorkflowConsole(false)
                 }.show()
         }
+        applyLayout()
         v28012SafeUi("V28012 CONSOLE") { refreshV28012ProWorkflowConsole(animated = false) }
         return shell
     }
@@ -1105,17 +1147,46 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             v267SetLiveText(v28018AlertView, "Device readings unavailable", false)
             v28012PrimaryAction?.isEnabled = false
             v267SetLiveText(v28012NextView, "Waiting for current stage data", false)
+            listOf(consoleRecommendation, consoleSampleTime, v28018SessionView, v28019QaView, v28012DetailView,
+                v28013CueView, v28013ProgressView).forEach { view -> v267SetLiveText(view, "Reading unavailable", false) }
+            consoleSignals.values.forEach { view -> view.text = view.text.toString().substringBefore('\n') + "\nReading unavailable" }
+            v28012StageChips.values.forEach { view -> view.text = view.text.toString().substringBefore('\n') }
             hideConsoleMetrics()
             throw it
         }
+        val selectedMode = DevelopUgandaModeProfiles.selected(this)
+        val modeStages = selectedMode.stages
+        val changedMode = selectedMode.page != consoleMode
+        val prefs = v267Prefs()
+        if (changedMode) {
+            val saved = prefs.getString("console_stage_" + selectedMode.page.name, null)
+            val stage = modeStages.firstOrNull { it.id == saved }
+            v28012SelectedStageId = stage?.id
+            if (stage != null) DevelopUgandaV28012ProWorkflowConsole.selectStage(this, DevelopUgandaV28012ProWorkflowConsole.shellStage(stage))
+            else if (consoleMode != null || prefs.contains("console_has_mode_selection"))
+                DevelopUgandaV28012ProWorkflowConsole.clearManualStage(this)
+        }
         val active = DevelopUgandaV28012ProWorkflowConsole.activeStage(this, snap)
         val manual = DevelopUgandaV28012ProWorkflowConsole.manualStage(this) != null
-        val lively = animated && workflowMotionEnabled() && StudioCardStyle.words(this) != StudioCardStyle.Words.STATIC
+        val lively = animated && prefs.getInt("console_ui_motion", 0) == 0 &&
+            workflowMotionEnabled() && StudioCardStyle.words(this) != StudioCardStyle.Words.STATIC
         refreshConsoleMetrics(snap, lively)
-
-        val selectedMode = DevelopUgandaModeProfiles.selected(this)
+        consoleSampleElapsed = android.os.SystemClock.elapsedRealtime()
+        v267SetLiveText(consoleSampleTime, "Read at " + refreshClock.format(java.util.Date()), false)
         v28012PrimaryAction?.isEnabled = true
-        v267SetLiveText(v28012RibbonView, "${selectedMode.displayName} · ${snap.project}\nScene ${snap.scene} · Take ${snap.take}", lively)
+        v267SetLiveText(v28012RibbonView, selectedMode.displayName + "  ·  " + DevelopUgandaV28012ProWorkflowConsole.statusRibbon(snap), lively)
+        v267SetLiveText(consoleRecommendation, "Next action  ·  " + DevelopUgandaV28012ProWorkflowConsole.nextAction(snap), lively)
+        fun signal(key: String, label: String, detail: String) {
+            val view = consoleSignals[key] ?: return
+            val value = label + "\n" + detail
+            if (view.text.toString() != value) view.text = value
+        }
+        signal("audio", "Audio input", snap.audio + " · " + snap.audioLock)
+        signal("light", "Lighting", snap.light)
+        signal("safety", "Recording safety", snap.safety)
+        signal("story", "Next shot", snap.storyShot + " · " + snap.storyProgress + "% complete")
+        signal("media", "Take review", "${snap.clipCount} clips · ${snap.bestCount} best · ${snap.lastRating}")
+        signal("delivery", "Delivery queue", snap.deliveryPreset + " · " + snap.deliveryQueue + " queued")
         v267SetLiveText(v28018SessionView, "LIVE SESSION • ${DevelopUgandaV28018LiveOperatorIntelligence.sessionBar(snap)}", lively)
         val alerts = buildList {
             if (snap.recoveryNeeded) add("Recording recovery pending")
@@ -1125,7 +1196,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
         val attention = if (alerts.isEmpty()) DevelopUgandaV28018LiveOperatorIntelligence.alert(snap)
             else alerts.joinToString(" · ")
-        v267SetLiveText(v28018AlertView, attention, lively)
+        v267SetLiveText(v28018AlertView, DevelopUgandaV28018LiveOperatorIntelligence.operatorPriority(snap) + "  ·  " + attention, lively)
         val qa = DevelopUgandaV28019FieldReliability.report(this, snap)
         v267SetLiveText(v28019QaView, "FIELD QA • ${qa.summary} • SESSION ${qa.uptime}", lively)
         v28019QaView?.setTextColor(when { qa.score >= 90 -> green; qa.score >= 70 -> gold; else -> red })
@@ -1139,68 +1210,60 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             else -> green
         })
 
-        val modeStages = DevelopUgandaV28012ProWorkflowConsole.modeStages(this)
         val grid = consoleStageGrid ?: return
-        if (selectedMode.page != consoleMode) {
+        if (changedMode) {
             consoleMode = selectedMode.page
-            v28012SelectedStageId = null
-            grid.removeAllViews()
+            grid.cells.removeAllViews()
             v28012StageChips.clear()
             for (stage in modeStages) {
                 val chip = v267ActionButton(stage.label, selectedMode.chromeAccentColor) {
-                    if (stage.availability == DevelopUgandaStageAvailability.ABSENT) {
-                        Toast.makeText(this, "No stage data for ${selectedMode.displayName}", Toast.LENGTH_SHORT).show()
-                    } else {
-                        v28012SelectedStageId = stage.id
-                        DevelopUgandaV28012ProWorkflowConsole.selectStage(this, DevelopUgandaV28012ProWorkflowConsole.shellStage(stage))
-                        refreshV28012ProWorkflowConsole(animated = true)
-                    }
+                    v28012SelectedStageId = stage.id
+                    prefs.edit().putString("console_stage_" + selectedMode.page.name, stage.id)
+                        .putBoolean("console_has_mode_selection", true).apply()
+                    DevelopUgandaV28012ProWorkflowConsole.selectStage(this, DevelopUgandaV28012ProWorkflowConsole.shellStage(stage))
+                    refreshV28012ProWorkflowConsole(animated = true)
                 }.apply {
                     tag = "console_stage_${stage.id}"
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
                     setPaddingRelative(space(12), space(6), space(8), space(6))
                     minHeight = dp(54)
+                    textSize = 12f * consoleTypeScale
                     StudioCardStyle.bind(this, StudioCardStyle.Role.CONSOLE, selectedMode.chromeAccentColor)
                 }
                 v28012StageChips[stage.id] = chip
-                grid.addView(chip)
+                grid.addCell(chip)
             }
         }
-        val activeModeStage = v28012SelectedStageId?.let { id -> modeStages.firstOrNull { it.id == id } }
+        val activeId = v28012SelectedStageId ?: when (active) {
+            DevelopUgandaV28012ProWorkflowConsole.STAGE_SHOOT -> "RECORD"
+            else -> null
+        }
+        val activeModeStage = modeStages.firstOrNull { it.id == activeId }
             ?: DevelopUgandaModeProfiles.stageForDetailed(this, DevelopUgandaV28012ProWorkflowConsole.stageLabel(active))
+        val detailed = prefs.getBoolean("console_stage_details", true)
         modeStages.forEachIndexed { index, stage ->
             val shellStage = DevelopUgandaV28012ProWorkflowConsole.shellStage(stage)
-            val state = if (stage.availability == DevelopUgandaStageAvailability.ABSENT) {
-                "ABSENT"
-            } else {
-                DevelopUgandaV28012ProWorkflowConsole.stageState(this, snap, shellStage)
-            }
             val isActive = stage.id == activeModeStage?.id
+            val state = if (isActive) (if (manual) "Selected" else "Suggested") else "Open"
+            val summary = DevelopUgandaV28012ProWorkflowConsole.stageSummary(snap, shellStage)
             v28012StageChips[stage.id]?.apply {
-                val label = "${stage.label}\n${if (state == "ABSENT") "No data" else state.lowercase(Locale.ROOT)}"
-                if (text.toString() != label) text = label
-                contentDescription = "${stage.label}. $state. ${DevelopUgandaV28012ProWorkflowConsole.stageSummary(snap, shellStage)}"
+                val title = "${index + 1}  ${stage.label}  ·  $state"
+                val value = if (detailed) title + "\n" + summary else title
+                if (text.toString() != value) text = value
+                contentDescription = "${stage.label}. $state. $summary"
                 isSelected = isActive
                 setTextColor(if (isActive) white else muted)
-                alpha = if (stage.availability == DevelopUgandaStageAvailability.ABSENT) 0.52f else if (isActive) 1f else 0.88f
             }
         }
-
         val stageLabel = activeModeStage?.label ?: DevelopUgandaV28012ProWorkflowConsole.stageLabel(active)
         val source = if (manual) "Selected" else "Suggested"
-        v267SetLiveText(v28012NextView, "$source · $stageLabel", lively)
-        val action = when {
-            snap.recoveryNeeded -> "Open recording recovery"
-            activeModeStage?.availability == DevelopUgandaStageAvailability.PRESENT -> activeModeStage.nextAction
-            else -> when (active) {
-                DevelopUgandaV28012ProWorkflowConsole.STAGE_PREPARE -> "Open camera health"
-                DevelopUgandaV28012ProWorkflowConsole.STAGE_SHOOT -> "Open ${selectedMode.displayName}"
-                DevelopUgandaV28012ProWorkflowConsole.STAGE_DIRECT -> "Open live cut director"
-                DevelopUgandaV28012ProWorkflowConsole.STAGE_REVIEW -> "Open media vault"
-                else -> "Open editor"
-            }
+        v267SetLiveText(v28012NextView, "$source stage  ·  $stageLabel", lively)
+        val route = ProductionConsoleControls.route(activeModeStage?.id, selectedMode, snap.recoveryNeeded)
+        v28012PrimaryAction?.apply {
+            text = route.label
+            contentDescription = route.label
+            consoleActionStage = activeModeStage?.id
         }
-        v28012PrimaryAction?.apply { text = action; contentDescription = action }
         configureV28012ContextControls(active)
     }
 
@@ -1249,32 +1312,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun v28012OpenSelectedStage() {
         val snap = DevelopUgandaV28012ProWorkflowConsole.snapshot(this)
-        val modeStage = v28012SelectedStageId?.let { id ->
-            DevelopUgandaV28012ProWorkflowConsole.modeStages(this).firstOrNull { it.id == id }
-        } ?: DevelopUgandaModeProfiles.stageForDetailed(
-            this,
-            DevelopUgandaV28012ProWorkflowConsole.stageLabel(
-                DevelopUgandaV28012ProWorkflowConsole.activeStage(this, snap),
-            ),
-        )
-        if (snap.recoveryNeeded) {
-            v267Open(DevelopUgandaV276RecoveryCenterActivity::class.java)
-            return
-        }
-        if (modeStage != null && modeStage.availability == DevelopUgandaStageAvailability.PRESENT) {
-            v275OpenStage(modeStage.id)
-            return
-        }
-        when (DevelopUgandaV28012ProWorkflowConsole.activeStage(this, snap)) {
-            DevelopUgandaV28012ProWorkflowConsole.STAGE_PREPARE -> {
-                if (snap.recoveryNeeded) v267Open(DevelopUgandaV276RecoveryCenterActivity::class.java)
-                else v267Open(DevelopUgandaCameraHealthActivity::class.java)
-            }
-            DevelopUgandaV28012ProWorkflowConsole.STAGE_SHOOT -> v267OpenSelectedMode()
-            DevelopUgandaV28012ProWorkflowConsole.STAGE_DIRECT -> v267Open(DevelopUgandaV264LiveCutDirectorActivity::class.java)
-            DevelopUgandaV28012ProWorkflowConsole.STAGE_REVIEW -> v267Open(DevelopUgandaV274MediaVaultActivity::class.java)
-            else -> v267Open(DevelopUgandaEditorActivity::class.java)
-        }
+        val route = ProductionConsoleControls.route(consoleActionStage, DevelopUgandaModeProfiles.selected(this), snap.recoveryNeeded)
+        v267Open(route.screen)
     }
 
     private fun buildV280SmartDirector(): View {

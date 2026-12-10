@@ -275,7 +275,17 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 val project = root.findViewWithTag<android.widget.TextView>("console_project")
                 ui {
                     check(project.text.contains(DevelopUgandaModeProfiles.selected(app).displayName))
-                    project.requestRectangleOnScreen(android.graphics.Rect(0, 0, project.width, project.height), true)
+                    val scroller = descendants(root).filterIsInstance<android.widget.ScrollView>().first()
+                    val bounds = android.graphics.Rect(0, 0, console.width, 1)
+                    scroller.offsetDescendantRectToMyCoords(console, bounds)
+                    scroller.scrollTo(0, bounds.top)
+                    check(project.isShown && root.findViewWithTag<View>("console_qa").isShown)
+                    check(root.findViewWithTag<View>("console_recommendation").isShown)
+                    val review = root.findViewWithTag<Button>("console_stage_REVIEW")
+                    check(review.performClick() && review.isSelected)
+                    check(root.findViewWithTag<Button>("console_stage_action").text == "Open media vault")
+                    check(root.findViewWithTag<Button>("console_auto").performClick())
+                    check(root.findViewWithTag<ViewGroup>("console_metric_grid").childCount == 8)
                 }
                 test.waitForIdleSync()
                 saveWorkflowScreenshot(test, app, "ConsoleOverview$layout")
@@ -305,6 +315,8 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 val wasDetailed = diagnostics.visibility == View.VISIBLE
                 ui {
                     check(detailToggle.performClick() && (diagnostics.visibility == View.VISIBLE) != wasDetailed)
+                    val signal = root.findViewWithTag<Button>("console_signal_delivery")
+                    check(signal.text.contains("queued") && signal.hasOnClickListeners())
                     check(detailToggle.performClick() && (diagnostics.visibility == View.VISIBLE) == wasDetailed)
                     val grid = root.findViewWithTag<ViewGroup>("workspace_shortcuts")
                     check(grid.childCount == 2 && grid.getChildAt(0).measuredHeight == grid.getChildAt(1).measuredHeight)

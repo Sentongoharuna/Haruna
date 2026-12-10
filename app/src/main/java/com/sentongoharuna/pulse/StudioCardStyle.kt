@@ -97,8 +97,15 @@ internal object StudioCardStyle {
 
     fun refresh(view: View) {
         val binding = view.getTag(R.id.du_card_role) as? Binding ?: return
+        val relative = view.isPaddingRelative
+        val start = if (relative) view.paddingStart else view.paddingLeft
+        val end = if (relative) view.paddingEnd else view.paddingRight
+        val top = view.paddingTop
+        val bottom = view.paddingBottom
         view.backgroundTintList = null
         view.background = interactiveSurface(view, DevelopUgandaFivemods8Theme.surfaceRaised, binding.accent, binding.active, role = binding.role)
+        if (relative) view.setPaddingRelative(start, top, end, bottom)
+        else view.setPadding(start, top, end, bottom)
     }
 
     fun enter(view: View) {
