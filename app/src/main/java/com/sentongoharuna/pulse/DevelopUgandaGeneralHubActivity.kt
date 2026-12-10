@@ -573,6 +573,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 addView(capture)
                 addView(workspace)
             })
+            workspaceWidgets?.let { addView(it.panel) }
             DevelopUgandaV28012RuntimeGuard.lastCrashSummary(this@DevelopUgandaGeneralHubActivity)?.let { crash ->
                 addView(text(crash, 7.2f, red, true).apply {
                     setPadding(0, space(7), 0, space(2))

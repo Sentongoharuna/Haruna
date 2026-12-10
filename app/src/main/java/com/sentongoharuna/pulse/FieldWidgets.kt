@@ -109,7 +109,12 @@ internal object FieldWidgets {
 
     class Workspace(private val a: Activity) : LinearLayout(a) {
         private val prefs = a.duSharedPreferences("du_workspace_widgets", Context.MODE_PRIVATE)
-        private val host = LinearLayout(a).apply { orientation = VERTICAL }
+        val panel = LinearLayout(a).apply {
+            orientation = VERTICAL
+            tag = "workspace_widget_panel"
+            val space = DevelopUgandaFivemods8Theme.spacingUnitPx
+            setPadding(0, space, 0, 0)
+        }
         private val toggle = Button(a)
         private var open = prefs.getBoolean("expanded", false)
         private var generation = 0
@@ -121,7 +126,6 @@ internal object FieldWidgets {
             toggle.setOnClickListener { open = !open; prefs.edit().putBoolean("expanded", open).apply(); refresh() }
             StudioCardStyle.bind(toggle, StudioCardStyle.Role.WORKSPACE)
             addView(toggle)
-            addView(host)
             refresh()
         }
         override fun onAttachedToWindow() { super.onAttachedToWindow(); refresh() }
@@ -130,19 +134,23 @@ internal object FieldWidgets {
             val token = ++generation
             toggle.text = if (open) "Hide workspace widgets ▴" else "Workspace widgets ▾"
             androidx.core.view.ViewCompat.setStateDescription(toggle, if (open) "Expanded" else "Collapsed")
-            host.visibility = if (open) View.VISIBLE else View.GONE
+            panel.visibility = if (open) View.VISIBLE else View.GONE
             if (!open || !isAttachedToWindow) return
             worker.execute {
                 val cards = FieldWidgetKind.entries.map { it to views(a.applicationContext, it, AppWidgetManager.INVALID_APPWIDGET_ID) }
                 main.post {
                     if (token != generation || !isAttachedToWindow) return@post
-                    host.removeAllViews()
+                    panel.removeAllViews()
+                    val cardsGrid = StudioTileGrid(a, 215, 3)
+                    val actions = StudioTileGrid(a, 156, 2)
+                    panel.addView(cardsGrid)
+                    panel.addView(actions, LayoutParams(-1,-2).apply { topMargin = DevelopUgandaFivemods8Theme.spacingUnitPx })
                     for ((kind, remote) in cards) {
                         if (!prefs.getBoolean("show_" + kind.name, true)) continue
-                        val view = remote.apply(a, host)
+                        val view = remote.apply(a, cardsGrid)
                         view.tag = "workspace_widget_" + kind.name
                         view.findViewById<View>(R.id.widget_refresh).setOnClickListener { refresh(); refreshInstalled(a, kind) }
-                        host.addView(view, LayoutParams(-1,-2).apply { topMargin = DevelopUgandaFivemods8Theme.spacingUnitPx })
+                        cardsGrid.addView(view)
                     }
                     val choose = Button(a).apply {
                         text = "Choose workspace widgets"
@@ -162,7 +170,7 @@ internal object FieldWidgets {
                         }
                     }
                     StudioCardStyle.bind(choose, StudioCardStyle.Role.WORKSPACE)
-                    host.addView(choose)
+                    actions.addView(choose)
                     val pin = Button(a).apply {
                         text = "Add to Android home screen"
                         isAllCaps = false
@@ -170,7 +178,7 @@ internal object FieldWidgets {
                         setOnClickListener { pinWidget() }
                     }
                     StudioCardStyle.bind(pin, StudioCardStyle.Role.WORKSPACE)
-                    host.addView(pin)
+                    actions.addView(pin)
                 }
             }
         }

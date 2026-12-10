@@ -57,9 +57,11 @@ internal object WorkflowStageInspector {
         val status = line(14f)
         val results = line(14f).apply { tag = "stage_inspector_results" }
         val ref = line(12f)
-        body.addView(status); body.addView(results); body.addView(ref)
+        body.addView(status)
+        body.addView(ref)
         val controls = StudioTileGrid(a, 112, 3)
         body.addView(controls)
+        body.addView(results)
         fun action(name: String, id: String, task: () -> Unit) = Button(a).apply {
             text = name
             tag = id
@@ -89,7 +91,8 @@ internal object WorkflowStageInspector {
                     previous == null -> ""
                     r.number != null && previous.has("n") -> {
                         val delta = r.number - previous.getLong("n")
-                        if (delta == 0L) " · unchanged" else " · " + (if (delta > 0) "+" else "") + delta + r.unit + " from A"
+                        val unit = if (r.unit == "%") " percentage points" else r.unit
+                        if (delta == 0L) " · unchanged" else " · " + (if (delta > 0) "+" else "") + delta + unit + " from A"
                     }
                     previous.optString("value") != r.text -> " · was " + previous.optString("value")
                     else -> " · unchanged"

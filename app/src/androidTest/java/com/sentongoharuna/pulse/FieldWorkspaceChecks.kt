@@ -49,6 +49,11 @@ internal fun checkFieldWorkspace(test: Instrumentation, app: Context, hub: Activ
         check(camera.findViewById<View>(R.id.mode_interview).hasOnClickListeners())
         val readiness = root.findViewWithTag<View>("workspace_widget_READINESS")
         check(readiness.findViewById<TextView>(R.id.field_widget_detail).text.contains("Battery"))
+        val panel = root.findViewWithTag<View>("workspace_widget_panel")
+        check(panel.parent === root.findViewWithTag<View>("studio_home_panes").parent)
+        if (layout == "Fold") check(camera.top == readiness.top && camera.left != readiness.left) {
+            "Unfolded widgets did not share the full-width row"
+        }
         check(root.findViewWithTag<View>("workspace_widget_SHOT").findViewById<TextView>(R.id.widget_open).text == "Shot planner")
         scrollTo(camera)
     }
