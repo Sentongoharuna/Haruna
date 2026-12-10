@@ -33,6 +33,12 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_camera" />
         </receiver>
 
+        <receiver android:name=".RecordingBudgetWidget" android:exported="false" android:label="@string/field_budget_widget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_budget" />
+        </receiver>
+        <activity android:name=".ProductionRunSheetActivity" android:exported="false" />
+
         <receiver android:name=".ShootReadinessWidget" android:exported="false" android:label="@string/field_readiness_widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_readiness" />

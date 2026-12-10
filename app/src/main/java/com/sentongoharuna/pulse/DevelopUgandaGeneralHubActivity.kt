@@ -1079,6 +1079,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 .setMessage(DevelopUgandaV28019FieldReliability.fullReport(this, DevelopUgandaV28012ProWorkflowConsole.snapshot(this)))
                 .setPositiveButton("Done", null).show()
         }
+        action("run_sheet", "Production run sheet") { ProductionRunSheet.show(this) }
         action("shot_list", "Shot checklist") {
             ProductionConsoleControls.shotList(this) { refreshV28012ProWorkflowConsole(false) }
         }

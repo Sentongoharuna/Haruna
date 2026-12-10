@@ -143,6 +143,10 @@ internal class CameraToolsMenu(
                 timer?.stop()
                 NumberedToolSetup.show(camera) { reveal(true) }
             })
+            items.addView(button("Production run sheet","numbered_tools_run_sheet") {
+                close()
+                ProductionRunSheet.show(camera,camera.part10CameraPage())
+            })
             pinnedTool?.let { tool ->
                 val pinned = button("Pinned · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_pinned") {
                     showControls(box, tool.title, tool.controls)

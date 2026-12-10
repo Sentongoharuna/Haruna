@@ -6,4 +6,6 @@
   <string name="field_readiness_description">Check the latest battery, storage, thermal and readiness readings.</string>
   <string name="field_shot_widget">Next shot</string>
   <string name="field_shot_description">See the current shot and open the shot plan.</string>
+  <string name="field_budget_widget">Recording budget</string>
+  <string name="field_budget_description">See estimated recording time for the selected camera and open its production run sheet.</string>
 </resources>

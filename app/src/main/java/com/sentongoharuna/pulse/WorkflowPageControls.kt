@@ -90,6 +90,11 @@ internal class WorkflowPageControls(private val activity: Activity, private val 
             }
         }
         grid.addView(WorkflowSetup.button(activity,"Card options","stage_card_options_$stage",browse))
+        if (stage == "Prepare" || stage == "Shoot") {
+            grid.addView(WorkflowSetup.button(activity,"Production run sheet","stage_run_sheet_$stage") {
+                ProductionRunSheet.show(activity)
+            })
+        }
         if (stage == "Shoot") {
             grid.addView(WorkflowSetup.button(activity,"Camera framing guides","stage_framing_guides") {
                 CameraFraming.chooseCamera(activity,changed)

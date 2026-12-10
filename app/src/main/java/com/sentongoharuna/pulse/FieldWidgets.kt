@@ -23,11 +23,13 @@ import java.util.concurrent.Executors
 enum class FieldWidgetKind(val title: Int, val provider: Class<out AppWidgetProvider>) {
     CAMERA(R.string.field_camera_widget, CameraShortcutsWidget::class.java),
     READINESS(R.string.field_readiness_widget, ShootReadinessWidget::class.java),
-    SHOT(R.string.field_shot_widget, NextShotWidget::class.java)
+    SHOT(R.string.field_shot_widget, NextShotWidget::class.java),
+    BUDGET(R.string.field_budget_widget, RecordingBudgetWidget::class.java)
 }
 
 class CameraShortcutsWidget : FieldWidgetProvider(FieldWidgetKind.CAMERA)
 class ShootReadinessWidget : FieldWidgetProvider(FieldWidgetKind.READINESS)
+class RecordingBudgetWidget : FieldWidgetProvider(FieldWidgetKind.BUDGET)
 class NextShotWidget : FieldWidgetProvider(FieldWidgetKind.SHOT)
 
 abstract class FieldWidgetProvider(private val kind: FieldWidgetKind) : AppWidgetProvider() {
@@ -63,9 +65,10 @@ internal object FieldWidgets {
         remote.setViewVisibility(R.id.widget_row_0, if (camera) View.VISIBLE else View.GONE)
         remote.setViewVisibility(R.id.widget_row_1, if (camera) View.VISIBLE else View.GONE)
         remote.setViewVisibility(R.id.widget_row_2, if (camera) View.GONE else View.VISIBLE)
-        fun open(view: Int, title: String, target: Class<out Activity>) {
+        fun open(view: Int, title: String, target: Class<out Activity>, page: DevelopUgandaCameraPage? = null) {
             val intent = Intent(c, target).setAction(c.packageName + ".widget.open." + kind.name + "." + view)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (page != null) intent.putExtra("camera",page.name)
             remote.setTextViewText(view, title)
             remote.setOnClickPendingIntent(view, PendingIntent.getActivity(c, id, intent, flags))
         }
@@ -91,6 +94,13 @@ internal object FieldWidgets {
                     fields.chunked(2).joinToString("\n") { it.joinToString(" · ") } +
                         (if (fields.isEmpty()) stamp.removePrefix(" · ") else stamp)
                 }.getOrElse { "Readings unavailable" + stamp }
+            }
+            FieldWidgetKind.BUDGET -> {
+                val mode = DevelopUgandaModeProfiles.selected(c)
+                open(R.id.widget_open,"Open run sheet",ProductionRunSheetActivity::class.java,mode.page)
+                val plan = ProductionRunSheet.estimate(c,mode.page)
+                listOfNotNull(mode.shortName + " · " + plan.reading,plan.margin?.takeIf { enabled("budget_margin") })
+                    .joinToString("\n") + stamp
             }
             FieldWidgetKind.SHOT -> {
                 open(R.id.widget_open, "Shot planner", DevelopUgandaV269SmartStoryDeskActivity::class.java)
@@ -181,7 +191,7 @@ internal object FieldWidgets {
                         val panel = WorkflowSetup.column(a)
                         val settings = WorkflowSetup.prefs(a)
                         val fields = linkedMapOf("ready" to "Readiness score","battery" to "Battery","storage" to "Free storage",
-                            "thermal" to "Thermal state","progress" to "Shot progress","time" to "Last update time")
+                            "thermal" to "Thermal state","progress" to "Shot progress","budget_margin" to "Recording budget margin","time" to "Last update time")
                         for ((id,label) in fields) WorkflowSetup.toggle(a,panel,label,"widget_setting_$id", {
                             settings.getBoolean("widget." + id,true)
                         }) { on -> settings.edit().putBoolean("widget." + id,on).apply() }
@@ -189,6 +199,7 @@ internal object FieldWidgets {
                             refresh()
                             refreshInstalled(a,FieldWidgetKind.READINESS)
                             refreshInstalled(a,FieldWidgetKind.SHOT)
+                            refreshInstalled(a,FieldWidgetKind.BUDGET)
                         }
                     })
                     val pin = Button(a).apply {
