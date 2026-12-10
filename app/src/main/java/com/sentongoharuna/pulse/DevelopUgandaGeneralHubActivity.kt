@@ -1012,7 +1012,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         clipMetric = metric("clips", "Clips", green, false)
         coverageMetric = metric("coverage", "Coverage", cyan, true)
         storyMetric = metric("story", "Story progress", gold, true)
-        ProductionConsoleControls.readingOrder(prefs).forEach { bank.addCell(metricCells.getValue(it)) }\n        val track = group()
+        ProductionConsoleControls.readingOrder(prefs).forEach { bank.addCell(metricCells.getValue(it)) }
+        val track = group()
         shell.addView(track)
         track.addView(bank)
         val workflow = group()
