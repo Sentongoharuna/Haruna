@@ -50,7 +50,7 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
     val dir = File(app.cacheDir,"clip-grading-test").apply { mkdirs() }
     val image = File(dir,"street.jpg")
     val source = File(dir,"street.mp4")
-    val monitor = test.addMonitor(DevelopUgandaColorStudioActivity::class.java.name,null,false)
+    var monitor = test.addMonitor(DevelopUgandaColorStudioActivity::class.java.name,null,false)
     var editor: DevelopUgandaEditorActivity? = null
     var studio: DevelopUgandaColorStudioActivity? = null
     try {
@@ -70,7 +70,10 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
         val activity = test.startActivitySync(Intent(app,DevelopUgandaEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("develop_uganda_edit_uri",Uri.fromFile(source).toString())) as DevelopUgandaEditorActivity
         editor = activity
-        val launch = { ui { activity.window.decorView.findViewWithTag<View>("timeline_grade_clip").performClick() }; Unit }
+        val launch = { ui {
+            val button = activity.window.decorView.findViewWithTag<View>("timeline_grade_clip")
+            check(button.isEnabled && button.performClick()) { "Grade clip action unavailable" }
+        }; Unit }
         await("Grade button never enabled") { ui { activity.window.decorView.findViewWithTag<View>("timeline_grade_clip").isEnabled } }
         launch()
         val grade = requireNotNull(test.waitForMonitorWithTimeout(monitor,7000)) as DevelopUgandaColorStudioActivity
@@ -154,8 +157,10 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
             requireNotNull(app.contentResolver.openOutputStream(evidence)).use { inputStream.copyTo(it) }
         }
         check(app.contentResolver.update(evidence,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)
+        // Waiting for a matching activity retires its Instrumentation monitor.
+        monitor = test.addMonitor(DevelopUgandaColorStudioActivity::class.java.name,null,false)
         launch()
-        val reopened = requireNotNull(test.waitForMonitorWithTimeout(monitor,7000)) as DevelopUgandaColorStudioActivity
+        val reopened = requireNotNull(test.waitForMonitorWithTimeout(monitor,7000)) { "Clip grading editor did not reopen" } as DevelopUgandaColorStudioActivity
         studio = reopened
         check(ui { reopened.window.decorView.findViewWithTag<View>("studio_look_KAMPALA_LASTLIGHT").isSelected })
         ui { reopened.window.decorView.findViewWithTag<View>("studio_look_SIPI_MIST").performClick(); reopened.finish() }
