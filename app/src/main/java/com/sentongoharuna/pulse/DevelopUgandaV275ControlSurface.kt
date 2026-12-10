@@ -659,7 +659,7 @@ class DevelopUgandaV275WorkflowSettingsActivity : DevelopUgandaV275SettingsBaseA
         )
 
         section(page, "APPEARANCE")
-        action(page, "Card appearance", "Choose borders and entrance motion per card type, caption timing, and on/off tags.") {
+        action(page, "Card appearance", "Choose entrance motion for each card type, caption timing, and on/off tags.") {
             StudioCardSettings.show(this) { recreate() }
         }
         action(page, "Touch feedback", "Customize press motion, return speed and haptics by tag.") {

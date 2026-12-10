@@ -379,18 +379,7 @@ object DevelopUgandaAdaptivePageLayout {
         ).apply { topMargin = dp(6) }
         row.layoutParams = lp
 
-        if (state.foldBounds != null && state.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL) {
-            row.post {
-                val fold = state.foldBounds ?: return@post
-                val location = IntArray(2).also(row::getLocationInWindow)
-                val leftWidth = (fold.left - location[0]).coerceIn(dp(240), (row.width - dp(240)).coerceAtLeast(dp(240)))
-                val rightStart = (fold.right - location[0]).coerceIn(leftWidth, row.width)
-                val rightWidth = (row.width - rightStart).coerceAtLeast(dp(240))
-                left.layoutParams = LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
-                spacer.layoutParams = LinearLayout.LayoutParams((rightStart - leftWidth).coerceAtLeast(dp(12)), 1)
-                right.layoutParams = LinearLayout.LayoutParams(rightWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
-            }
-        }
+        alignFoldColumns(row, state, dp(12))
         return row
     }
 
@@ -474,18 +463,35 @@ object DevelopUgandaAdaptivePageLayout {
         row.addView(View(activity), LinearLayout.LayoutParams(gap, 1))
         row.addView(right, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         host.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        if (state.foldBounds != null && state.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL) {
-            row.post {
-                val fold = state.foldBounds ?: return@post
-                val location = IntArray(2).also(row::getLocationInWindow)
-                val minimum = (240 * density).roundToInt()
-                val leftWidth = (fold.left - location[0]).coerceIn(minimum, (row.width - minimum).coerceAtLeast(minimum))
-                val rightStart = (fold.right - location[0]).coerceIn(leftWidth, row.width)
-                left.layoutParams = LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
-                row.getChildAt(1).layoutParams = LinearLayout.LayoutParams((rightStart - leftWidth).coerceAtLeast(gap), 1)
-                right.layoutParams = LinearLayout.LayoutParams((row.width - rightStart).coerceAtLeast(minimum), ViewGroup.LayoutParams.WRAP_CONTENT)
+        alignFoldColumns(row, state, gap)
+    }
+
+    private fun alignFoldColumns(row: LinearLayout, state: DevelopUgandaResponsiveDeviceLayout.WindowState, gap: Int) {
+        val fold = state.foldBounds ?: return
+        if (state.foldAxis != DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL) return
+        row.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val origin = IntArray(2).also(row::getLocationInWindow)[0]
+            val split = foldColumnGap(row.width, fold.left - origin, fold.right - origin, gap)
+            val widths = intArrayOf(split.first, split.second - split.first, row.width - split.second)
+            if (row.layoutDirection == View.LAYOUT_DIRECTION_RTL) widths.reverse()
+            for (index in widths.indices) {
+                val child = row.getChildAt(index)
+                val params = child.layoutParams as LinearLayout.LayoutParams
+                if (params.width != widths[index] || params.weight != 0f) {
+                    params.width = widths[index]
+                    params.weight = 0f
+                    child.layoutParams = params
+                }
             }
         }
+    }
+
+    internal fun foldColumnGap(width: Int, hingeLeft: Int, hingeRight: Int, minimumGap: Int): Pair<Int, Int> {
+        val left = hingeLeft.coerceIn(0, width)
+        val right = hingeRight.coerceIn(left, width)
+        val gap = maxOf(minimumGap, right - left).coerceAtMost(width)
+        val start = (left - (gap - (right - left)) / 2).coerceIn(0, width - gap)
+        return start to start + gap
     }
 
     private fun flattenDynamic(host: LinearLayout): List<View> {

@@ -615,8 +615,7 @@ object DevelopUgandaFivemods12HomeShell {
         val statusPanel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), 0, dp(2), 0)
-            background = rounded(DevelopUgandaFivemods8Theme.surfaceRaised, DevelopUgandaFivemods8Theme.outline,
-                DevelopUgandaFivemods8Theme.radiusPx, dp(1))
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surfaceRaised)
             addView(bar)
             addView(details)
         }
@@ -672,13 +671,6 @@ object DevelopUgandaFivemods12HomeShell {
             }
         })
         return host
-    }
-
-    private fun rounded(fill: Int, stroke: Int, radius: Int, strokeWidth: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = radius.toFloat()
-        setColor(fill)
-        setStroke(strokeWidth.coerceAtLeast(1), stroke)
     }
 }
 
@@ -762,7 +754,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
                 textSize = 11f
                 isAllCaps = false
                 setTextColor(white)
-                background = rounded(if (active) ink else cardColor, identity.accent, 2, 1)
+                background = StudioCardStyle.surface(context, if (active) ink else cardColor)
                 setOnClickListener {
                     selected = identity.page
                     DevelopUgandaModeProfiles.rememberSelected(this@DevelopUgandaFivemods12FieldConsoleActivity, selected)
@@ -816,7 +808,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
-            background = rounded(cardColor, accent, 2, 1)
+            background = StudioCardStyle.surface(context, cardColor)
             addView(text("${item.label} • ${item.stateLabel}", 13f, white, true))
             addView(text(item.reason, 11f, muted, false).apply { setPadding(0, dp(2), 0, 0) })
             if (item.fix != DevelopUgandaFivemods12Fix.NONE) {
@@ -982,8 +974,8 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
     private fun card(title: String, detail: String, accent: Int): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(8), dp(6), dp(8), dp(6))
-        background = rounded(cardColor, accent, 2, 1)
-        addView(text(title, 13f, white, true))
+        background = StudioCardStyle.surface(context, cardColor)
+        addView(text(title, 13f, if (accent == line) white else accent, true))
         if (detail.isNotBlank()) addView(text(detail, 11f, muted, false).apply { setPadding(0, dp(2), 0, 0) })
         pageStyleMargin(this)
     }
@@ -992,7 +984,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(8), dp(6), dp(6), dp(6))
-        background = rounded(cardColor, DevelopUgandaFivemods8Theme.accent, 2, 1)
+        background = StudioCardStyle.surface(context, cardColor)
         val copy = LinearLayout(this@DevelopUgandaFivemods12FieldConsoleActivity).apply {
             orientation = LinearLayout.VERTICAL
             addView(text(title, 13f, white, true))
@@ -1002,7 +994,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         addView(text(state, 11f, white, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(5), dp(8), dp(5))
-            background = rounded(ink, DevelopUgandaFivemods8Theme.accent, 2, 1)
+            background = StudioCardStyle.surface(context, ink)
         })
         pageStyleMargin(this)
     }
@@ -1013,7 +1005,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         isAllCaps = false
         setTextColor(white)
         typeface = Typeface.DEFAULT_BOLD
-        background = rounded(cardColor, accent, 2, 1)
+        background = StudioCardStyle.interactiveSurface(this, cardColor, accent, false)
         setOnClickListener { action() }
     }
 
@@ -1024,7 +1016,7 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
         typeface = Typeface.MONOSPACE
         gravity = Gravity.CENTER
         setPadding(dp(8), dp(8), dp(8), dp(8))
-        background = rounded(cardColor, line, 2, 1)
+        background = StudioCardStyle.surface(context, cardColor)
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
@@ -1036,13 +1028,6 @@ class DevelopUgandaFivemods12FieldConsoleActivity : AppCompatActivity() {
 
     private fun pageStyleMargin(view: View) {
         view.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) }
-    }
-
-    private fun rounded(fill: Int, stroke: Int, radiusDp: Int, strokeDp: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
-        setColor(fill)
-        setStroke(dp(strokeDp).coerceAtLeast(1), stroke)
     }
 
     private fun fixLabel(fix: DevelopUgandaFivemods12Fix): String = when (fix) {

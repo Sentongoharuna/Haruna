@@ -98,6 +98,52 @@ internal fun checkWorkflowCoach(test: Instrumentation, app: Context) {
     } finally { test.runOnMainSync { hub.finish() }; test.waitForIdleSync() }
 }
 
+private fun checkHomeCardRings(root: View) {
+    val hero = requireNotNull(root.findViewWithTag<View>("studio_home_card"))
+    val theme = DevelopUgandaFivemods8Theme
+    val stroke = root.resources.displayMetrics.density.toInt().coerceAtLeast(1)
+    val size = maxOf(128, 4 * theme.radiusPx + 20)
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val enabled = android.R.attr.state_enabled
+    val states = listOf(intArrayOf(enabled), intArrayOf(enabled, android.R.attr.state_selected),
+        intArrayOf(enabled, android.R.attr.state_pressed), intArrayOf(enabled, android.R.attr.state_focused),
+        intArrayOf(enabled, android.R.attr.state_activated), intArrayOf(enabled, android.R.attr.state_checked), intArrayOf())
+    fun checkFace(view: View, label: String) {
+        val copy = requireNotNull(view.background.constantState).newDrawable(root.resources).mutate()
+        // Inspect the card layer independently of the time-based touch ripple.
+        val face = if (copy is RippleDrawable) copy.getDrawable(0) else copy
+        face.setBounds(0, 0, size, size)
+        for (state in states) {
+            face.state = state
+            bitmap.eraseColor(android.graphics.Color.TRANSPARENT)
+            face.draw(canvas)
+            val fill = bitmap.getPixel(size / 2, size / 2)
+            for (offset in 0 until stroke + 6) {
+                val expected = if (offset < stroke) theme.outline else fill
+                for (along in size / 3 until 2 * size / 3) {
+                    check(bitmap.getPixel(offset, along) == expected && bitmap.getPixel(size - 1 - offset, along) == expected &&
+                        bitmap.getPixel(along, offset) == expected && bitmap.getPixel(along, size - 1 - offset) == expected) {
+                        "$label perimeter differs at depth $offset, position $along, state ${state.toList()}"
+                    }
+                }
+            }
+            check(bitmap.getPixel(0, 0) == android.graphics.Color.TRANSPARENT || theme.radiusPx == 0)
+        }
+    }
+    try {
+        checkFace(hero, "Develop Uganda")
+        for (tag in listOf("workspace_pin_0", "home_mode_MAIN", "home_mode_LIVE", "home_production_console_toggle", "home_production_console_body")) {
+            checkFace(requireNotNull(root.findViewWithTag<View>(tag)), tag)
+        }
+        for (role in StudioCardStyle.Role.entries) {
+            val view = View(root.context).apply { isClickable = true }
+            StudioCardStyle.bind(view, role, android.graphics.Color.MAGENTA, active = true)
+            checkFace(view, role.label)
+        }
+    } finally { bitmap.recycle() }
+}
+
 internal fun checkStudioHome(test: Instrumentation, app: Context) {
     fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(
         test.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
@@ -153,6 +199,9 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                         "Studio home missing on $layout. " + descendants(root).filterIsInstance<android.widget.TextView>()
                             .take(8).joinToString(" | ") { it.text.toString() }
                     }
+                    checkHomeCardRings(root)
+                    check(DevelopUgandaAdaptivePageLayout.foldColumnGap(744, 372, 372, 12) == (366 to 378))
+                    check(DevelopUgandaAdaptivePageLayout.foldColumnGap(744, 302, 338, 12) == (302 to 338))
                     val panes = requireNotNull(root.findViewWithTag<android.widget.LinearLayout>("studio_home_panes"))
                     check((panes.orientation == android.widget.LinearLayout.HORIZONTAL) == (layout == "Fold"))
                     if (layout == "Fold") {

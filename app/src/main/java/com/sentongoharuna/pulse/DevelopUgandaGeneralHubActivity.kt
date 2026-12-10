@@ -48,7 +48,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private val ink = DevelopUgandaFivemods8Theme.surface
     private val panel = DevelopUgandaFivemods8Theme.surface
     private val card = DevelopUgandaFivemods8Theme.surfaceRaised
-    private val line = DevelopUgandaFivemods8Theme.outline
     private val gold = DevelopUgandaFivemods8Theme.accent
     private val cyan = DevelopUgandaFivemods8Theme.content
     private val green = DevelopUgandaFivemods8Theme.accent
@@ -136,7 +135,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val title: String,
         val shell: LinearLayout,
         val arrow: TextView,
-        val accent: View,
         val live: TextView?,
         val liveProvider: (() -> String)?,
         val liveColor: Int,
@@ -400,7 +398,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
         val stageLinks = mutableListOf<Pair<String, View>>("Home" to scroll)
         val hero = panelBlock().apply {
-            background = rounded(card, line, 18, 1)
+            tag = "studio_home_card"
             val titleRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -928,7 +926,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV28012ProWorkflowConsole(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 24, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val summary = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1230,7 +1228,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV280SmartDirector(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 24, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1261,7 +1259,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val chip = text("${index + 1} $shot", 7.0f, muted, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(space(10), space(7), space(10), space(7))
-                background = rounded(DevelopUgandaFivemods8Theme.surface, line, 13, 1)
+                background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -1336,7 +1334,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         v280ShotChips.forEach { (index, chip) ->
             val isActive = index == active
             chip.setTextColor(if (isActive) ink else muted)
-            chip.background = rounded(if (isActive) gold else DevelopUgandaFivemods8Theme.surface, if (isActive) DevelopUgandaFivemods8Theme.content else line, 13, 1)
+            chip.background = StudioCardStyle.surface(chip.context, if (isActive) gold else DevelopUgandaFivemods8Theme.surface)
             chip.elevation = 0f
             if (isActive && animated && lively) {
                 chip.animate().cancel()
@@ -1349,7 +1347,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV279ActiveShootingHome(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 24, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1375,7 +1373,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val chip = text("${index + 1} ${stage.label}\n$availability", 7.0f, muted, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(space(10), space(7), space(10), space(7))
-                background = rounded(DevelopUgandaFivemods8Theme.surface, line, 13, 1)
+                background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
                 isClickable = true
                 isFocusable = true
                 contentDescription = "${stage.label}. $availability. ${stage.nextAction}"
@@ -1497,7 +1495,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val absent = profileStage?.availability == DevelopUgandaStageAvailability.ABSENT
             val active = name == stage && !absent
             chip.setTextColor(if (active) ink else muted)
-            chip.background = rounded(if (active) gold else DevelopUgandaFivemods8Theme.surfaceRaised, if (active) DevelopUgandaFivemods8Theme.content else line, 13, 1)
+            chip.background = StudioCardStyle.surface(chip.context, if (active) gold else DevelopUgandaFivemods8Theme.surfaceRaised)
             chip.elevation = 0f
             chip.alpha = if (absent) 0.52f else 1f
             if (active && animated && lively) {
@@ -1511,7 +1509,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV278WorkflowHome(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, cyan, 24, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1540,7 +1538,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val chip = text("${index + 1} ${stage.label}\n$availability", 7.1f, muted, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(space(10), space(7), space(10), space(7))
-                background = rounded(DevelopUgandaFivemods8Theme.surface, line, 13, 1)
+                background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
                 isClickable = true
                 isFocusable = true
                 contentDescription = "${stage.label}. $availability. ${stage.nextAction}"
@@ -1637,7 +1635,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val absent = profileStage?.availability == DevelopUgandaStageAvailability.ABSENT
             val active = name == simple && !absent
             chip.setTextColor(if (active) ink else muted)
-            chip.background = rounded(if (active) cyan else DevelopUgandaFivemods8Theme.surfaceRaised, if (active) DevelopUgandaFivemods8Theme.accent else line, 13, 1)
+            chip.background = StudioCardStyle.surface(chip.context, if (active) cyan else DevelopUgandaFivemods8Theme.surfaceRaised)
             chip.elevation = 0f
             chip.alpha = if (absent) 0.52f else 1f
             if (active && animated && lively) {
@@ -1651,7 +1649,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV275ControlSurface(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 22, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val titleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1685,7 +1683,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val chip = text("${index + 1} ${stage.label}\n$availability", 7.2f, muted, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(space(10), space(7), space(10), space(7))
-                background = rounded(DevelopUgandaFivemods8Theme.surface, line, 13, 1)
+                background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
                 isClickable = true
                 isFocusable = true
                 contentDescription = "${stage.label}. $availability. ${stage.nextAction}"
@@ -1843,7 +1841,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val absent = profileStage?.availability == DevelopUgandaStageAvailability.ABSENT
             val active = name == modeStage && !absent
             chip.setTextColor(if (active) ink else if (highlights) muted else white)
-            chip.background = rounded(if (active) gold else DevelopUgandaFivemods8Theme.surfaceRaised, if (active) DevelopUgandaFivemods8Theme.content else line, 13, 1)
+            chip.background = StudioCardStyle.surface(chip.context, if (active) gold else DevelopUgandaFivemods8Theme.surfaceRaised)
             chip.elevation = 0f
             chip.alpha = if (absent) 0.52f else 1f
             if (active && animated && workflowMotionEnabled()) {
@@ -1867,7 +1865,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV277LightingStrip(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 20, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -1893,7 +1891,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV276SafetyStrip(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, green, 20, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -1919,7 +1917,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV270GuidedWorkflow(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, cyan, 22, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val audit = DevelopUgandaV270Guidance.auditRoutes(this)
         val titleRow = LinearLayout(this).apply {
@@ -1962,7 +1960,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV269StoryCommand(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 22, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(text("SMART STORY • FIELD DESK", 13.2f, white, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -2008,7 +2006,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(10), space(12), space(10))
-            background = rounded(DevelopUgandaFivemods8Theme.surface, cyan, 18, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(text("V271 LIVE STRIP", 8.5f, gold, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -2070,7 +2068,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(9), space(12), space(9))
-            background = rounded(DevelopUgandaFivemods8Theme.surface, green, 18, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(text("V272 SOUND + CONTINUITY", 8.5f, gold, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -2106,7 +2104,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(9), space(12), space(9))
-            background = rounded(DevelopUgandaFivemods8Theme.surface, cyan, 18, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(text("V273 MOTION + SHOT CONTROL", 8.5f, gold, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -2146,7 +2144,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(9), space(12), space(9))
-            background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 18, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(text("V274 MEDIA VAULT + DELIVERY", 8.5f, gold, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -2182,7 +2180,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun buildV267CommandCenter(): View {
         val shell = panelBlock().apply {
-            background = rounded(DevelopUgandaFivemods8Theme.surface, gold, 22, 1)
+            background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.surface)
             v267CommandShell = this
         }
 
@@ -2256,7 +2254,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(10), space(9), space(10), space(9))
-            background = rounded(card, line, 16, 1)
+            background = StudioCardStyle.surface(context, card)
             addView(text(title, 7.3f, accent, true))
             addView(text("CHECKING…", 8.2f, white, true).apply {
                 tag = "value"
@@ -2285,7 +2283,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(8), space(8), space(8), space(8))
-            background = rounded(card, line, 12, 1)
+            background = StudioCardStyle.surface(context, card)
             visibility = View.GONE
             StudioCardStyle.bind(this, StudioCardStyle.Role.READOUT, accent)
             addView(text(title, 11f, accent, true))
@@ -2752,11 +2750,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     isClickable = true
                     isFocusable = true
                     alpha = if (absent) 0.52f else 1f
-                    background = rounded(
+                    background = StudioCardStyle.surface(context,
                         if (active) profile.chromeAccentColor else DevelopUgandaFivemods8Theme.surfaceRaised,
-                        line,
-                        12,
-                        1,
                     )
                     contentDescription = "${profile.shortName}. ${stage.label}. $state. ${stage.nextAction}"
                     setOnClickListener {
@@ -2778,7 +2773,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(14), space(14), space(14), space(14))
-            background = rounded(card, line, 16, 1)
+            background = StudioCardStyle.surface(context, card)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 bottomMargin = space(10)
             }
@@ -2839,7 +2834,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val shell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(14), space(11), space(14), space(11))
-            background = rounded(card, line, 18, 1)
+            background = StudioCardStyle.surface(context, card)
             isClickable = true
             isFocusable = true
             contentDescription = "$title. $detail"
@@ -2905,12 +2900,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }.also { shell.addView(it) }
         } else null
 
-        val accentLine = View(this).apply {
-            background = rounded(accent, DevelopUgandaFivemods8Theme.transparent, 50, 0)
-            pivotX = 0f
-        }
-        shell.addView(accentLine, LinearLayout.LayoutParams(space(42), space(2)).apply { topMargin = space(8) })
-
         WorkflowTouch.bind(shell, WorkflowTouch.Group.CARDS)
         shell.setOnClickListener {
             WorkflowTouch.action(shell)
@@ -2928,7 +2917,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             accent,
         )
 
-        val refs = CardRefs(title, shell, arrow, accentLine, live, liveProvider, accent)
+        val refs = CardRefs(title, shell, arrow, live, liveProvider, accent)
         cards.add(refs)
         return shell
     }
@@ -2982,7 +2971,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(space(14), space(11), space(14), space(11))
-            background = rounded(card, line, 18, 1)
+            background = StudioCardStyle.surface(context, card)
             StudioCardStyle.bind(this, StudioCardStyle.Role.READOUT, accent)
             addView(text(title, 12.5f, accent, true))
             addView(text(detail, 8.8f, muted, false).apply { setPadding(0, space(5), 0, 0) })
@@ -3111,14 +3100,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             setTextColor(color)
             typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             gravity = Gravity.START
-        }
-
-    private fun rounded(fill: Int, stroke: Int, radius: Int, strokeWidth: Int): GradientDrawable =
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(fill)
-            cornerRadius = if (radius >= 50) dp(radius).toFloat() else DevelopUgandaFivemods8Theme.radiusPx.toFloat()
-            if (strokeWidth > 0) setStroke(dp(strokeWidth), stroke)
         }
 
     private fun space(value: Int): Int = DevelopUgandaFivemods8Theme.spacingPx(value)

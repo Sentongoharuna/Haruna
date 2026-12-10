@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29191' in gradle and 'versionName = "291.91-card-studio"' in gradle,
+need('versionCode = 29192' in gradle and 'versionName = "291.92-card-rings"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -572,10 +572,14 @@ for anchor in (
     'view.tag == "du_state_value"',
     "StateListDrawable()",
     "view.minimumHeight = 0",
-    "DevelopUgandaButtonWeight.PRIMARY -> accent",
+    "StudioCardStyle.interactiveSurface(view, fill, accent, latched",
     "DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record",
 ):
     need(anchor in presentation, f"shared ordinary-page instrument chrome missing: {anchor}")
+card_style = read("StudioCardStyle.kt")
+need("setStroke(strokePx(context), DevelopUgandaFivemods8Theme.outline)" in card_style and
+     "enum class Edge" not in card_style and "DashPathEffect" not in card_style,
+     "cards must share the continuous home outline in every state")
 need("DevelopUgandaBroadcastPresentation.applyInstrumentPage(content)" in theme12,
      "ordinary activities do not receive the shared instrument pass")
 for anchor in (
@@ -819,12 +823,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29191',
-    'versionName = "291.91-card-studio"',
+    'versionCode = 29192',
+    'versionName = "291.92-card-rings"',
     "Run all 87 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29191-CARD-STUDIO-APK-",
+    "00-DOWNLOAD-DU29192-CARD-RINGS-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1191,7 +1195,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "291.91-card-studio",
+    "release": "291.92-card-rings",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

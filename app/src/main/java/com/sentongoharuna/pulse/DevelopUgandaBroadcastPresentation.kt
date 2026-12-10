@@ -109,7 +109,14 @@ object DevelopUgandaBroadcastPresentation {
         root.setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
         flattenChrome(root)
         walk(root) { view ->
-            StudioCardStyle.refresh(view)
+            if (view.getTag(R.id.du_card_role) != null) {
+                StudioCardStyle.refresh(view)
+            } else if (view is ViewGroup) {
+                val face = view.background as? GradientDrawable
+                if (face != null && face.shape == GradientDrawable.RECTANGLE && face.cornerRadius > 0f) {
+                    StudioCardStyle.applyRing(view.context, face)
+                }
+            }
             if (view is TextView) applyTypography(view)
             if (view is EditText) {
                 view.background = rounded(
@@ -198,46 +205,21 @@ object DevelopUgandaBroadcastPresentation {
             DevelopUgandaButtonWeight.TERTIARY -> DevelopUgandaFivemods8Theme.transparent
             else -> DevelopUgandaFivemods8Theme.surfaceRaised
         }
-        val border = when {
-            sectionTab -> DevelopUgandaFivemods8Theme.transparent
-            (latched && !view.isSelected) || weight == DevelopUgandaButtonWeight.PRIMARY -> accent
-            weight == DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
-            outdoor -> android.graphics.Color.rgb(187,204,221)
-            else -> DevelopUgandaFivemods8Theme.outline
-        }
         val content = DevelopUgandaFivemods8Theme.content
-        val focusedBorder = when (weight) {
-            DevelopUgandaButtonWeight.DESTRUCTIVE -> DevelopUgandaFivemods8Theme.record
-            DevelopUgandaButtonWeight.PRIMARY -> DevelopUgandaFivemods8Theme.content
-            else -> accent
+        view.backgroundTintList = null
+        view.background = if (sectionTab) {
+            val colors = DevelopUgandaFivemods8Theme
+            val states = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), rounded(ColorUtils.blendARGB(fill, accent, .22f), accent))
+                addState(intArrayOf(android.R.attr.state_focused), rounded(fill, accent))
+                addState(intArrayOf(android.R.attr.state_selected), rounded(ColorUtils.blendARGB(fill, accent, .24f), accent))
+                addState(intArrayOf(), rounded(fill, colors.transparent))
+            }
+            RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 56)), states, null)
+        } else {
+            StudioCardStyle.interactiveSurface(view, fill, accent, latched, DevelopUgandaFivemods8Theme.surface,
+                if (outdoor) .42f else .22f)
         }
-        val disabledBorder = ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.outline, 108)
-        val states = StateListDrawable().apply {
-            addState(
-                intArrayOf(-android.R.attr.state_enabled),
-                rounded(DevelopUgandaFivemods8Theme.surface, disabledBorder),
-            )
-            addState(
-                intArrayOf(android.R.attr.state_pressed),
-                rounded(ColorUtils.blendARGB(fill, accent, if (outdoor) .42f else .22f), focusedBorder),
-            )
-            addState(
-                intArrayOf(android.R.attr.state_focused),
-                rounded(fill, focusedBorder),
-            )
-            addState(
-                intArrayOf(android.R.attr.state_selected),
-                rounded(ColorUtils.blendARGB(fill, accent, .24f), focusedBorder),
-            )
-            addState(intArrayOf(android.R.attr.state_checked), rounded(fill, accent))
-            addState(intArrayOf(android.R.attr.state_activated), rounded(fill, accent))
-            addState(intArrayOf(), rounded(fill, border))
-        }
-        view.background = RippleDrawable(
-            ColorStateList.valueOf(ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.content, 56)),
-            states,
-            null,
-        )
         view.setTextColor(ColorStateList(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(DevelopUgandaFivemods8Theme.contentDim, content),
@@ -318,6 +300,10 @@ object DevelopUgandaBroadcastPresentation {
         modeAccent: Int = DevelopUgandaFivemods8Theme.accent,
         latched: Boolean = false,
     ) {
+        if (view is TextView && !CameraPreviewStyle.cameraContext(view.context)) {
+            stylePageAction(view, weight, modeAccent, latched)
+            return
+        }
         if (view is ViewGroup && !CameraPreviewStyle.cameraContext(view.context)) {
             val role = if (WorkflowTouch.group(view) == WorkflowTouch.Group.SETTINGS) StudioCardStyle.Role.SETTING else StudioCardStyle.Role.ROUTE
             StudioCardStyle.bind(view, role, modeAccent, latched || weight == DevelopUgandaButtonWeight.PRIMARY)

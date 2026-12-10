@@ -54,9 +54,6 @@ internal object StudioCardSettings {
                 }, LinearLayout.LayoutParams(-1,-2).apply { topMargin = gap })
             }
             field("role", "Card type", StudioCardStyle.Role.entries, role, { it.label }) { role = it }
-            field("edge", "Outline · " + role.label, StudioCardStyle.Edge.entries, StudioCardStyle.edge(activity, role), { it.label }) {
-                prefs.edit().putString("edge_${role.name}", it.name).apply()
-            }
             field("entry", "Entrance · " + role.label, StudioCardStyle.Entry.entries, StudioCardStyle.entry(activity, role), { it.label }) {
                 prefs.edit().putString("entry_${role.name}", it.name).apply()
             }
@@ -78,7 +75,7 @@ internal object StudioCardSettings {
         dialog.setOnDismissListener { done() }
         DevelopUgandaDialogStyler.show(dialog)
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            prefs.edit().remove("edge_${role.name}").remove("entry_${role.name}").apply()
+            prefs.edit().remove("entry_${role.name}").apply()
             draw()
         }
     }
