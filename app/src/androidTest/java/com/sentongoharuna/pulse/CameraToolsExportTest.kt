@@ -66,6 +66,19 @@ internal fun checkNumberedTools(test: Instrumentation, app: Context) {
         ui { (find("viewfinder_controls") as ViewfinderControls).onFocusTap(120f) }
         waitFor("numbered_tools_touch")
         ui { find("numbered_tools_touch")!!.performClick() }; waitFor("numbered_tool_6")
+        val editorMonitor = test.addMonitor(DevelopUgandaColorStudioActivity::class.java.name, null, false)
+        try {
+            ui {
+                a.closeCameraTools()
+                check(a.window.decorView.findViewWithTag<View>("develop_uganda_v235_live_grade_panel").performClick())
+                val open = a.window.decorView.findViewWithTag<View>("camera_open_lut_editor")
+                check(open.isShown && open.performClick())
+            }
+            val studio = requireNotNull(test.waitForMonitorWithTimeout(editorMonitor, 7000)) { "Camera LUT editor did not open" }
+            try {
+                check(!studio.intent.getStringExtra(DevelopUgandaColorStudioActivity.EXTRA_SCOPE).isNullOrBlank())
+            } finally { ui { studio.finish() }; test.waitForIdleSync() }
+        } finally { test.removeMonitor(editorMonitor) }
     } finally {
         ui { a.finish() }; test.waitForIdleSync(); CameraOptionTimeout.setSeconds(app, prior)
     }

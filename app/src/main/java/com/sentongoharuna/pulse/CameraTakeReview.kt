@@ -35,13 +35,29 @@ internal class CameraTakeReview(
     private var originalParams: FrameLayout.LayoutParams? = null
     private var loadTask: java.util.concurrent.Future<*>? = null
     private var current: Uri? = null
+    private var originalTake: Uri? = null
+    private var annotatedUri: Uri? = null
+    private var boxesUri: Uri? = null
+    private lateinit var annotatedButton: Button
+    private lateinit var boxesButton: Button
+
+    fun onExportReady(source: Uri, annotated: Uri?, boxes: Uri?) {
+        if (source != originalTake || panel.parent == null) return
+        annotatedUri = annotated ?: annotatedUri
+        boxesUri = boxes ?: boxesUri
+        annotatedButton.visibility = if (annotatedUri != null) View.VISIBLE else View.GONE
+        boxesButton.visibility = if (boxesUri != null) View.VISIBLE else View.GONE
+    }
     private var isVideo = false
     private val back = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = close() }
     private var geometry: List<Int> = emptyList()
     private val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> layout() }
 
-    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false, recognition: Uri? = null, branded: Uri? = null, onReplay: (() -> Unit)? = null) {
+    fun show(original:Uri, video:Boolean, ready:Uri?, look:String, inspectFormat: Boolean = false, recognition: Uri? = null, branded: Uri? = null, preferAnnotated: Boolean = true, onReplay: (() -> Unit)? = null) {
         this.inspectFormat = inspectFormat
+        originalTake = original
+        annotatedUri = branded
+        boxesUri = recognition
         originalParams = FrameLayout.LayoutParams(preview.layoutParams as FrameLayout.LayoutParams)
         isVideo = video
         panel.background = DevelopUgandaBroadcastPresentation.workflowPanel(edge = theme.accent)
@@ -56,8 +72,12 @@ internal class CameraTakeReview(
         panel.addView(picture,LinearLayout.LayoutParams(-1,0,1f))
         if (video && onReplay != null) choices.addView(button("Take Replay", onReplay))
         choices.addView(button("Original") { load(original,"Original",video) })
-        if (recognition != null) choices.addView(button("Boxes and names") { load(recognition, "Boxes and names", true) })
-        if (branded != null) choices.addView(button("Branded") { load(branded, "Branded", true) })
+        annotatedButton = button("Camera burn-in") { annotatedUri?.let { load(it, "Camera burn-in", true) } }
+        boxesButton = button("Boxes and names") { boxesUri?.let { load(it, "Boxes and names", true) } }
+        annotatedButton.visibility = if (branded == null) View.GONE else View.VISIBLE
+        boxesButton.visibility = if (recognition == null) View.GONE else View.VISIBLE
+        choices.addView(annotatedButton)
+        choices.addView(boxesButton)
         if (ready != null) choices.addView(button("TikTok Ready") { load(ready,"TikTok Ready · $look",true) })
         choices.addView(button("Share") {
             val uri = current ?: return@button
@@ -82,7 +102,11 @@ internal class CameraTakeReview(
         root.addOnLayoutChangeListener(resize)
         camera.onBackPressedDispatcher.addCallback(camera,back)
         layout()
-        if (recognition == null) load(original,"Original",video) else load(recognition, "Boxes and names", true)
+        when {
+            preferAnnotated && branded != null -> load(branded, "Camera burn-in", true)
+            preferAnnotated && recognition != null -> load(recognition, "Boxes and names", true)
+            else -> load(original, "Original", video)
+        }
     }
 
     private fun layout() {

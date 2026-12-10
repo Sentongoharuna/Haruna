@@ -68,7 +68,8 @@ internal class TimedBrandPanel(
     private val liveFields = listOf(Tag.OPTICS, Tag.GRADE, Tag.SUBJECTS, Tag.ACTION)
     private val details = Tag.entries.filter { it in enabled && it != Tag.BRAND && it !in priorities && it !in liveFields }
         .filter { base[it] != null || cues.any { cue -> cue.fields[it] != null } }
-    private val pages = details.chunked(4)
+    private val tools = setOf(Tag.TOOLS_1, Tag.TOOLS_2, Tag.TOOLS_3, Tag.TOOLS_4)
+    private val pages = details.filterNot { it in tools }.chunked(4) + details.filter { it in tools }.map { listOf(it) }
     private val interval = if (pages.isEmpty()) 3_000L else
         (takeDurationMs / pages.size).coerceIn(250L, 3_000L)
 
@@ -94,10 +95,13 @@ internal class TimedBrandPanel(
             combined(listOf(Tag.GPS_COORDS, Tag.WEATHER)),
             combined(listOf(Tag.COMPASS, Tag.HORIZON, Tag.SPEED_MOTION))
         )
-        val secondary = pages.getOrNull(page).orEmpty().mapNotNull { tag ->
-            value(tag)?.let { text ->
-                if (tag == Tag.DATE_TIME) clock.format(java.util.Date(capturedAtMs + second * 1000L))
-                else text.replace('\n', ' ')
+        val secondary = pages.getOrNull(page).orEmpty().flatMap { tag ->
+            val text = value(tag)
+            when {
+                text == null -> emptyList()
+                tag in tools -> text.lines()
+                tag == Tag.DATE_TIME -> listOf(clock.format(java.util.Date(capturedAtMs + second * 1000L)))
+                else -> listOf(text.replace('\n', ' '))
             }
         }
         val live = liveFields.filter { it in enabled }.mapNotNull { value(it)?.replace('\n', ' ') }

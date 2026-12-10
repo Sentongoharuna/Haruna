@@ -2604,7 +2604,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return studioPrefs.getString("verified_video_format", null) ?: "Open Review last take to inspect"
     }
 
-    internal fun reviewLastFormat() = showTakeReview()
+    internal fun reviewLastFormat() = showTakeReview(preferAnnotated = false)
 
     private fun rememberOriginal(uri: Uri, video: Boolean) {
         if (!viewfinderControlsEnabled() || uri == Uri.EMPTY) return
@@ -2632,14 +2632,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }.also { it.show() }
     }
 
-    private fun showTakeReview() {
+    private fun showTakeReview(preferAnnotated: Boolean = true) {
         val original = studioPrefs.getString("original",null)
         if (original == null) { toast("Capture a photo or video first"); return }
         studioReview?.close()
         studioReview = CameraTakeReview(this, root, previewView, bottomDeck).also { review ->
             review.show(Uri.parse(original), studioPrefs.getBoolean("video",true),
                 studioPrefs.getString("ready",null)?.let(Uri::parse), studioPrefs.getString("readyLook","Natural") ?: "Natural", inspectFormat = mainControlsEnabled(), recognition = studioPrefs.getString("boxes_copy", null)?.let(Uri::parse),
-                branded = (studioPrefs.getString("branded_copy", null) ?: studioPrefs.getString("recognition_copy", null))?.let(Uri::parse),
+                preferAnnotated = preferAnnotated, branded = (studioPrefs.getString("branded_copy", null) ?: studioPrefs.getString("recognition_copy", null))?.let(Uri::parse),
                 onReplay = { review.close(); studioReview = null; openTakeReplay(Uri.parse(original)) })
         }
     }
@@ -2660,7 +2660,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     val mute = i == 1
                     runCatching { recording?.mute(mute) }.onSuccess { studioMuted = mute }.onFailure { toast("Audio control unavailable on this take") }
                 }),
-            CameraDial("Review last take", "", open = ::showTakeReview),
+            CameraDial("Review last take", "", open = { showTakeReview() }),
             CameraDial("Clear viewfinder", "", open = { viewfinderControls?.toggleClean() }),
             endpoint("Zoom point A", studioZoomA) { studioZoomA=it },
             endpoint("Zoom point B", studioZoomB) { studioZoomB=it },
@@ -12775,6 +12775,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun f9HandleDualOutput(outcome: DevelopUgandaFivemods9DualOutputExporter.Outcome) {
+        studioReview?.onExportReady(outcome.cleanUri, outcome.brandUri, outcome.recognitionUri)
         if (studioPrefs.getString("original", null) == outcome.cleanUri.toString()) {
             studioPrefs.edit().putString("boxes_copy", outcome.recognitionUri?.toString())
                 .putString("branded_copy", outcome.brandUri?.toString()).apply()
@@ -12789,8 +12790,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val generation = ++brandResultGeneration
             if (outcome.complete) {
                 brandResultView.setSuccess(
-                    if (outcome.take.recognition.isEmpty()) "BRAND COMPLETE" else "Recognition video ready",
-                    "the BRAND copy was rendered and verified; CLEAN is preserved",
+                    "Camera burn-in ready",
+                    "Open Review last take to play the annotated video.",
                 )
             } else {
                 brandResultView.setFailure(

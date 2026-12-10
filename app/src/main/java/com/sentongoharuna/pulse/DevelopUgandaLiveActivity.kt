@@ -4810,6 +4810,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         )
     }
 
+    internal fun lutStudioRecording() = recording != null
+
     private fun toggleRecording() {
         if (
             recording != null

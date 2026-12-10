@@ -206,12 +206,20 @@ object DevelopUgandaLiveGradePanel {
             card.addView(smallButton("Open LUT editor", DevelopUgandaFivemods8Theme.accent).apply {
                 tag = "camera_open_lut_editor"
                 setOnClickListener {
+                    val inTake = (activity as? DevelopUgandaCameraActivity)?.studioRecording() == true ||
+                        (activity as? DevelopUgandaLiveActivity)?.lutStudioRecording() == true
+                    if (inTake) {
+                        android.widget.Toast.makeText(activity, "Finish this take to open the LUT editor", android.widget.Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    val frame = runCatching { previewView.bitmap?.let(LutCameraFrame::capture) }.getOrNull()
                     timer?.stop()
                     expanded = false
                     card.visibility = View.GONE
                     activity.startActivity(android.content.Intent(activity, DevelopUgandaColorStudioActivity::class.java)
                         .putExtra(DevelopUgandaColorStudioActivity.EXTRA_SCOPE, scope())
-                        .putExtra(DevelopUgandaColorStudioActivity.EXTRA_HINT, hint()))
+                        .putExtra(DevelopUgandaColorStudioActivity.EXTRA_HINT, hint())
+                        .putExtra(DevelopUgandaColorStudioActivity.EXTRA_FRAME, frame))
                 }
             })
 
@@ -269,8 +277,8 @@ object DevelopUgandaLiveGradePanel {
 
             masterLabel =
                 label(
-                    "MASTER LUT STRENGTH • 0%",
-                    8f,
+                    "Strength  0%",
+                    12f,
                     DevelopUgandaFivemods8Theme.content,
                     true
                 )
@@ -292,7 +300,7 @@ object DevelopUgandaLiveGradePanel {
                             fromUser: Boolean
                         ) {
                             masterLabel.text =
-                                "MASTER LUT STRENGTH • $progress%"
+                                "Strength  $progress%"
 
                             if (fromUser && !loading) {
                                 DevelopUgandaColorEngine.setStrength(
@@ -324,7 +332,7 @@ object DevelopUgandaLiveGradePanel {
 
             scrollBody.addView(
                 sectionTitle(
-                    "SCENE PALETTE • AUTHORED LUT COLORS • 0–200%"
+                    "Scene palette"
                 )
             )
 
@@ -335,7 +343,7 @@ object DevelopUgandaLiveGradePanel {
 
             scrollBody.addView(
                 sectionTitle(
-                    "EVERYDAY COLORS • SAME 6 ON EVERY LUT • 0–200%"
+                    "Colour mixer"
                 ).apply {
                     setPadding(0, dp(8), 0, dp(2))
                 }
@@ -343,8 +351,8 @@ object DevelopUgandaLiveGradePanel {
 
             scrollBody.addView(
                 label(
-                    "GREEN • RED • YELLOW • BLUE • ORANGE • BROWN\n100% keeps the designed LUT. Move only the colors you want.",
-                    7.0f,
+                    "100% uses the original colour mix.",
+                    11f,
                     DevelopUgandaFivemods8Theme.contentDim,
                     false
                 ).apply {
@@ -360,7 +368,7 @@ object DevelopUgandaLiveGradePanel {
             scrollBody.addView(
                 label(
                     "Changes are saved for this camera mode.",
-                    7.1f,
+                    11f,
                     DevelopUgandaFivemods8Theme.contentDim,
                     true
                 ).apply {
@@ -480,7 +488,7 @@ object DevelopUgandaLiveGradePanel {
                 val raw =
                     label(
                         "ORIGINAL • LIVE GRADE BYPASSED",
-                        8f,
+                        12f,
                         DevelopUgandaFivemods8Theme.contentDim,
                         true
                     )
@@ -598,7 +606,7 @@ object DevelopUgandaLiveGradePanel {
                         value,
                         example
                     ),
-                    6.8f,
+                    12f,
                     DevelopUgandaFivemods8Theme.content,
                     true
                 ).apply {
@@ -721,7 +729,7 @@ object DevelopUgandaLiveGradePanel {
                 selection.strength.coerceIn(0, 100)
 
             masterLabel.text =
-                "MASTER LUT STRENGTH • ${selection.strength}%"
+                "Strength  ${selection.strength}%"
 
             rebuildControls(selection)
             updateHeader()
@@ -762,6 +770,7 @@ object DevelopUgandaLiveGradePanel {
                             .isDefault()
 
                     when {
+                        StudioLutRecipes.trims.indices.any { StudioLutRecipes.trim(activity, scope(), profile.id, it) != 0 } -> "Custom grade"
                         sceneCustom && everydayCustom ->
                             "SCENE + COLOR CUSTOM"
                         everydayCustom ->
@@ -774,7 +783,7 @@ object DevelopUgandaLiveGradePanel {
                 } ?: "RAW"
 
             active.text =
-                "● V235 LIVE GRADE • $name\n${selection.strength}% • $custom • HOLD ORIGINAL TO COMPARE"
+                "$name\n${selection.strength}% · $custom"
 
             chip.text =
                 "LUT • ${selection.strength}%\n$name"
@@ -855,7 +864,7 @@ object DevelopUgandaLiveGradePanel {
         ): TextView =
             label(
                 value,
-                7.5f,
+                13f,
                 DevelopUgandaFivemods8Theme.accent,
                 true
             ).apply {

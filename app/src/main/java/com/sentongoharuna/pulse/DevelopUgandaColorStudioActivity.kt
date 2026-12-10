@@ -17,9 +17,25 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import kotlin.math.roundToInt
 
+/** A single downscaled viewfinder frame for the editor opened by its camera. */
+internal object LutCameraFrame {
+    private var current: Pair<String, Bitmap>? = null
+    fun capture(source: Bitmap): String {
+        val factor = minOf(1.0, 420.0 / maxOf(source.width, source.height))
+        val image = Bitmap.createScaledBitmap(source, maxOf(1, (source.width*factor).roundToInt()),
+            maxOf(1, (source.height*factor).roundToInt()), true)
+        val key = java.util.UUID.randomUUID().toString()
+        current = key to image
+        return key
+    }
+    fun read(key: String?) = current?.takeIf { it.first == key }?.second
+    fun release(key: String?) { if (current?.first == key) current = null }
+}
+
 class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_SCOPE = "v230_color_scope"
+        const val EXTRA_FRAME = "lut_camera_frame"
         const val EXTRA_HINT = "v230_color_hint"
     }
     private val scope by lazy { intent.getStringExtra(EXTRA_SCOPE)?.ifBlank { "GLOBAL" } ?: "GLOBAL" }
@@ -65,7 +81,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         page = savedInstanceState?.getInt("page") ?: 0
         original = savedInstanceState?.getBoolean("original") ?: false
-        reference = colourChart()
+        reference = LutCameraFrame.read(intent.getStringExtra(EXTRA_FRAME)) ?: colourChart()
         val root = column().apply { setBackgroundColor(ink) }
         val title = row()
         title.addView(label("LUT studio", 25, white, true), weight())
@@ -251,7 +267,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         val s = selection(); val source = reference
         val bypass = original || !s.enabled
         caption.text = "${if (original) "Original" else s.statusLabel()}   ·   ${if (original || !s.enabled) "0" else s.strength.toString()}%"
-        picture.contentDescription = if (photo == null) "Colour reference chart" else "Reference photo"
+        picture.contentDescription = when { photo != null -> "Reference photo"; LutCameraFrame.read(intent.getStringExtra(EXTRA_FRAME)) != null -> "Camera frame"; else -> "Colour reference chart" }
         compare.text = if (original) "View grade" else "View original"
         if (bypass) { picture.setImageBitmap(source); return }
         job = worker.submit {
@@ -284,5 +300,10 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     }
     private fun dp(n: Int) = (n * resources.displayMetrics.density).roundToInt()
     private fun say(s: String) = Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
-    override fun onDestroy() { generation++; worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() {
+        generation++
+        worker.shutdownNow()
+        if (isFinishing) LutCameraFrame.release(intent.getStringExtra(EXTRA_FRAME))
+        super.onDestroy()
+    }
 }

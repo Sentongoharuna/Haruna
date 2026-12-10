@@ -39,7 +39,7 @@ internal class CameraToolsMenu(
     private val layout = ViewTreeObserver.OnGlobalLayoutListener { place() }
     init { camera.onBackPressedDispatcher.addCallback(camera, back) }
 
-    fun recordedTools(group: Int): String? = tools.drop(group * 3).take(3).joinToString("   ·   ") { tool ->
+    fun recordedTools(group: Int): String? = tools.drop(group * 3).take(3).joinToString("\n") { tool ->
         val title = tool.title.substringAfter(" • ", tool.title)
         val value = runCatching { tool.status() }.getOrNull()?.replace('\n', ' ')?.ifBlank { null }
         if (value == null) title else "$title: $value"

@@ -33,6 +33,9 @@ internal fun checkLutStudio(test: Instrumentation, app: Context) {
     StudioLutRecipes.save(app,scope,"GENERAL",named)
     StudioLutRecipes.reset(app,scope,look); engine.setSelectedMenuIndex(app,scope,1)
     check(StudioLutRecipes.load(app,scope,named) && cube()[8][8][8] == warm[8][8][8])
+    val otherScope = "STUDIO_OTHER_FIXTURE"
+    check(StudioLutRecipes.load(app, otherScope, named))
+    check(engine.resolve(app, otherScope, "GENERAL").profile?.id == look && StudioLutRecipes.trim(app,otherScope,look,0) == 45)
     val output = StringWriter(); StudioLutRecipes.writeCube(output,warm)
     val lines = output.toString().trim().lines()
     check(lines.size == 4915 && lines[1] == "LUT_3D_SIZE 17")
@@ -46,7 +49,24 @@ internal fun checkLutStudio(test: Instrumentation, app: Context) {
             val screen = test.startActivitySync(Intent(app,DevelopUgandaColorStudioActivity::class.java)
                 .putExtra(DevelopUgandaColorStudioActivity.EXTRA_SCOPE,scope).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             try {
-                test.waitForIdleSync(); SystemClock.sleep(350)
+                fun readPixels(): IntArray? {
+                    var pixels: IntArray? = null
+                    test.runOnMainSync {
+                        val image = screen.window.decorView.findViewWithTag<android.widget.ImageView>("lut_studio_image")
+                        val bitmap = (image.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                        if (bitmap != null) pixels = IntArray(24) { i -> bitmap.getPixel((i%6)*60+30,(i/6)*36+18) }
+                    }
+                    return pixels
+                }
+                val until = SystemClock.uptimeMillis()+5000
+                while (readPixels() == null && SystemClock.uptimeMillis() < until) SystemClock.sleep(60)
+                val graded = requireNotNull(readPixels())
+                test.runOnMainSync { buttons(screen.window.decorView).single { it.text == "View original" }.performClick() }
+                check(!requireNotNull(readPixels()).contentEquals(graded)) { "Original and adjusted chart were identical" }
+                test.runOnMainSync { buttons(screen.window.decorView).single { it.text == "View grade" }.performClick() }
+                val restored = SystemClock.uptimeMillis()+5000
+                while (readPixels()?.contentEquals(graded) != true && SystemClock.uptimeMillis() < restored) SystemClock.sleep(60)
+                check(readPixels()?.contentEquals(graded) == true)
                 saveWorkflowScreenshot(test,app,name)
                 test.runOnMainSync { buttons(screen.window.decorView).single { it.text == "Adjust" }.performClick() }
                 test.waitForIdleSync()
