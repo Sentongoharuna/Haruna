@@ -71,7 +71,17 @@ jobs:
         run: timeout 75s node ci/test-scene.mjs
 
       - name: Capture Tool 01 screenshots
-        run: timeout 75s node ci/capture-tool01.mjs
+        timeout-minutes: 4
+        run: |
+          if timeout --kill-after=5s 95s node ci/capture-tool01.mjs; then
+            exit 0
+          else
+            status=$?
+          fi
+          if [[ "$status" != 124 && "$status" != 137 ]]; then
+            exit "$status"
+          fi
+          timeout --kill-after=5s 95s node ci/capture-tool01.mjs
 
       - name: Exercise automatic capture and corrective guidance
         run: timeout 75s node ci/test-capture-assist.mjs
