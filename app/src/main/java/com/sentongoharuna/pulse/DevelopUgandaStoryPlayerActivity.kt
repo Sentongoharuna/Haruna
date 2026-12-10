@@ -44,6 +44,19 @@ class DevelopUgandaStoryPlayerActivity :
     private lateinit var statusView: TextView
     private lateinit var reviewPanel: LinearLayout
     private var startPositionMs = 0L
+    private var controls: TakeReviewControls? = null
+    private lateinit var controlsButton: android.widget.Button
+    private val chooseVideo = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) { finish(); return@registerForActivityResult }
+        runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val name = runCatching {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull() ?: "Device video"
+        intent.putExtra(EXTRA_DIRECT_URI, uri.toString()).putExtra(EXTRA_DIRECT_LABEL, name)
+        playUri(uri, name)
+    }
 
     override fun onCreate(
         savedInstanceState: Bundle?
@@ -125,6 +138,11 @@ class DevelopUgandaStoryPlayerActivity :
             }
         )
 
+        controlsButton = WorkflowSetup.button(this, "Review controls", "take_review_controls") { controls?.open() }.apply {
+            isEnabled = false
+        }
+        root.addView(controlsButton, FrameLayout.LayoutParams(dp(125), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
+        statusView.setPaddingRelative(dp(12), dp(8), dp(129), dp(8))
         reviewPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -171,6 +189,11 @@ class DevelopUgandaStoryPlayerActivity :
                 ) ?: "RECORDED VIDEO"
             )
 
+            return
+        }
+
+        if (intent.getBooleanExtra("choose_review_video", false)) {
+            if (savedInstanceState == null) chooseVideo.launch(arrayOf("video/*"))
             return
         }
 
@@ -267,6 +290,8 @@ class DevelopUgandaStoryPlayerActivity :
             )
         )
 
+        controls = TakeReviewControls(this, exo, uri, label)
+        controlsButton.isEnabled = true
         exo.prepare()
         if (startPositionMs > 0L) exo.seekTo(startPositionMs)
         exo.playWhenReady =
@@ -351,6 +376,7 @@ class DevelopUgandaStoryPlayerActivity :
     }
 
     override fun onDestroy() {
+        controls?.close()
         try {
             playerView.player =
                 null

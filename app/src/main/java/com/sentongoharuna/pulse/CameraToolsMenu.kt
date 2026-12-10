@@ -81,6 +81,22 @@ internal class CameraToolsMenu(
         if (click != null) setOnClickListener { CameraButtonSetup.feedback(this); click() }
     }
 
+    fun requestTool(number: Int) {
+        val tool=tools.getOrNull(number-1) ?: return
+        fun open(): Boolean {
+            if (bounds()==null) return false
+            reveal(true)
+            val box=panel ?: return false
+            showControls(box,tool.title,tool.controls)
+            return true
+        }
+        if(open()) return
+        root.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                if (open() && root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnGlobalLayoutListener(this)
+            }
+        })
+    }
     fun reveal(list: Boolean = false) {
         if (!list && expanded) return
         close()

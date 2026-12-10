@@ -50,6 +50,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "homeWorkflowAndTakeReview" to { checkHomeReviewWorkflow(this, app) },
             "studioHomeRoutesAndSettings" to { checkStudioHome(this, app) },
             "workflowGuideUsesPageActions" to { checkWorkflowCoach(this, app) },
             "lutStudioRecipesAndFoldAlignment" to { checkLutStudio(this, app) },

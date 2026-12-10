@@ -58,6 +58,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val cards = mutableListOf<CardRefs>()
+    private val homeActions = linkedMapOf<String,OperatorAction>()
+    private fun showOperatorWorkflow() {
+        val catalog = OperatorWorkflow.actions(this,cards.map { it.route },homeActions.values.toList(),::applyWorkflowSetup)
+        OperatorWorkflow.show(this,catalog) {}
+    }
     private var workspaceWidgets: FieldWidgets.Workspace? = null
     private var buildingStage = ""
     private val pageControls by lazy { WorkflowPageControls(this) { refreshLiveCards(false) } }
@@ -423,6 +428,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
 
         val stageLinks = mutableListOf<Pair<String, View>>("Home" to scroll)
+        homeActions.clear()
+        homeActions["home.camera"] = OperatorAction("home.camera","Home","Choose camera") {
+            val modes=DevelopUgandaModeProfiles.all()
+            DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Choose camera")
+                .setSingleChoiceItems(modes.map { it.displayName }.toTypedArray(),modes.indexOf(DevelopUgandaModeProfiles.selected(this))) { dialog,i ->
+                    DevelopUgandaModeProfiles.rememberSelected(this,modes[i].page); refreshModeSelection?.invoke(); dialog.dismiss()
+                }.setNegativeButton("Cancel",null).show()
+        }
         val hero = panelBlock().apply {
             tag = "studio_home_card"
             val titleRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
@@ -519,6 +532,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
             })
             capture.addView(launches)
+            homeActions["home.open_camera"]=OperatorAction("home.open_camera","Home","Open selected camera"){ v267OpenSelectedMode() }
+            homeActions["home.qmain"]=OperatorAction("home.qmain","Home","Q Main"){ launches.findViewWithTag<View>("home_qcam").performClick() }
             val mediaRoutes = listOf("Gallery" to GalleryActivity::class.java, "Editor" to DevelopUgandaEditorActivity::class.java,
                 "LUT studio" to DevelopUgandaColorStudioActivity::class.java, "Media vault" to DevelopUgandaV274MediaVaultActivity::class.java,
                 "Delivery queue" to DevelopUgandaDeliveryQueueActivity::class.java)
@@ -526,6 +541,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val grid = StudioTileGrid(home, 114, 2).apply { tag = "workspace_shortcuts" }
             fun tile(title: String, icon: Int, open: () -> Unit) =
                 v267ActionButton(title, cyan, open).apply {
+                    homeActions["home."+title] = OperatorAction("home."+title,"Workspace",title,open)
                     studioIcon(icon)
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
                     minHeight = dp(48)
@@ -544,6 +560,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             drawPins()
             workspace.addView(grid)
+            for ((title,target) in mediaRoutes) homeActions["home."+title] = OperatorAction("home."+title,"Workspace",title){ v267Open(target) }
+            val workflowActions = StudioTileGrid(home,114,2)
+            workflowActions.addView(WorkflowSetup.button(home,"My workflow","home_my_workflow",::showOperatorWorkflow))
+            workflowActions.addView(WorkflowSetup.button(home,"Review take","home_review_take") { ReviewSource.open(home) })
+            workspace.addView(workflowActions)
             val setup = StudioTileGrid(home, 114, 2)
             setup.addView(tile("Camera settings", R.drawable.studio_camera) { v267Open(DevelopUgandaV275CameraSettingsActivity::class.java) })
             setup.addView(tile("Workflow settings", R.drawable.studio_settings) { v267Open(DevelopUgandaV275WorkflowSettingsActivity::class.java) })
@@ -826,7 +847,18 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 2)
         DevelopUgandaFivemods8Theme.enforceTouchTargets(scroll)
         scroll.post { animateEntrance(hero) }
-        return WorkflowPageNavigation.frame(scroll, WorkflowPageNavigation.bar(this, scroll, stageLinks))
+        val nav = WorkflowPageNavigation.bar(this,scroll,stageLinks)
+        for ((stage,_) in stageLinks) homeActions["section."+stage] = OperatorAction("section."+stage,"Navigation","Go to "+stage) {
+            val button=nav.findViewsWithTextForHome(stage)
+            button?.performClick()
+        }
+        return WorkflowPageNavigation.frame(scroll,nav)
+    }
+
+    private fun View.findViewsWithTextForHome(stage: String): View? {
+        val found = ArrayList<View>()
+        findViewsWithText(found,"Jump to $stage",View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+        return found.firstOrNull { it.contentDescription=="Jump to $stage" }
     }
 
     private inline fun v28012SafeUi(area: String, block: () -> Unit) {
@@ -987,6 +1019,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val choices = linkedMapOf<String, Pair<String, View>>()
         fun item(key: String, title: String, view: View): View {
             choices[key] = title to view
+            if (view is Button && view.hasOnClickListeners()) homeActions["console."+key] =
+                OperatorAction("console."+key,"Console",title){ view.performClick() }
             return view
         }
         fun readout(parent: LinearLayout, key: String, title: String, colour: Int, size: Float = 12f): TextView {

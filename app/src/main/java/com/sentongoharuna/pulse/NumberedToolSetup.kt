@@ -40,6 +40,10 @@ internal object NumberedToolSetup {
             option("export","Include in tool metadata when its burn-in group is enabled",true)
         }
         render()
+        body.addView(WorkflowSetup.button(a,"Add tool to My workflow","tools.workflow.$number") {
+            OperatorWorkflow.add(a,"tool.$number")
+            android.widget.Toast.makeText(a,"Step added to My workflow",android.widget.Toast.LENGTH_SHORT).show()
+        })
         body.addView(WorkflowSetup.button(a,"Restore tool defaults","tools.defaults.$number") {
             p.edit().remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").apply()
             render()

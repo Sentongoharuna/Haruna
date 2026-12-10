@@ -23,7 +23,9 @@ internal class ViewfinderControls(
     private val theme = DevelopUgandaFivemods8Theme
     private val accent get() = DevelopUgandaModeProfiles.forPage(page).chromeAccentColor
     private val flyout = LinearLayout(camera).apply { orientation = VERTICAL; visibility = GONE }
-    private val catalogue = buildList {
+    companion object {
+        private fun settingsFor(page: DevelopUgandaCameraPage) = buildList {
+
         add(Setting(0,"Exposure compensation","EV")); add(Setting(0,"Shutter speed","Shutter"))
         add(Setting(0,"ISO / gain","ISO")); add(Setting(2,"White balance","WB"))
         add(Setting(1,"Focus and subject","Focus")); add(Setting(3,"Frame rate","FPS"))
@@ -33,6 +35,10 @@ internal class ViewfinderControls(
         add(Setting(5,"Review last take","Review")); add(Setting(5,"Clear viewfinder","Clear view"))
         add(Setting(1,"Run focus pull A → B","Focus A→B")); add(Setting(5,"Run zoom A → B","Zoom A→B"))
     }
+        fun actionNames(page: DevelopUgandaCameraPage): List<String> =
+            if (page == DevelopUgandaCameraPage.MAIN || page == DevelopUgandaCameraPage.TIKTOK) settingsFor(page).map { it.name } else emptyList()
+    }
+    private val catalogue = settingsFor(page)
     private val preferences = camera.duSharedPreferences("camera_shortcuts",android.content.Context.MODE_PRIVATE)
     private val defaultNames = if(page==DevelopUgandaCameraPage.TIKTOK) listOf("Exposure compensation","Flower colour","Focus and subject","Frame rate")
         else listOf("Exposure compensation","Shutter speed","ISO / gain","White balance")
@@ -214,6 +220,11 @@ internal class ViewfinderControls(
     fun installCameraTools(rows: List<CameraToolRow>) {
         numberedTools?.close()
         numberedTools = CameraToolsMenu(camera, rows, ::exposureBounds, ::hideExposure)
+        if (camera.intent.hasExtra("du_open_tool_number")) {
+            val number = camera.intent.getIntExtra("du_open_tool_number",0)
+            camera.intent.removeExtra("du_open_tool_number")
+            post { leaveClean(); numberedTools?.requestTool(number) }
+        }
     }
     fun openToolList() { leaveClean(); numberedTools?.reveal(true) }
     fun closeCameraTools() { numberedTools?.close() }
@@ -980,7 +991,14 @@ internal class ViewfinderControls(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow(); removeCallbacks(liveUpdate); post(liveUpdate)
-        post { revealSettings() }
+        post {
+            revealSettings()
+            val requested = camera.intent.getStringExtra("du_open_camera_setting") ?: return@post
+            camera.intent.removeExtra("du_open_camera_setting")
+            val key = catalogue.firstOrNull { it.name == requested } ?: return@post
+            val dial = camera.viewfinderDials(key.group).firstOrNull { it.name == key.name }
+            if (dial?.open != null) dial.open.invoke() else select(key)
+        }
     }
     override fun onDetachedFromWindow() {
         settingsTimer?.stop()

@@ -37,6 +37,10 @@ internal object WorkflowMap {
         option("Expand description","expanded",false)
         option("Show tag labels","tagLabels",true)
         body.addView(WorkflowSetup.button(a,"Edit card tags","route_edit_tags") { WorkflowTags.edit(a,route,changed) })
+        body.addView(WorkflowSetup.button(a,"Add to My workflow","route_add_step") {
+            OperatorWorkflow.add(a,route.id)
+            android.widget.Toast.makeText(a,"Step added to My workflow",android.widget.Toast.LENGTH_SHORT).show()
+        })
         val dialog = DevelopUgandaDialogStyler.PageBuilder(a).setTitle(route.title)
             .setView(ScrollView(a).apply { addView(body) }).setNegativeButton("Done",null)
             .setNeutralButton("Use stage defaults") { _,_ ->

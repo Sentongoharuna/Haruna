@@ -79,6 +79,10 @@ internal class CameraTakeReview(
         choices.addView(annotatedButton)
         choices.addView(boxesButton)
         if (ready != null) choices.addView(button("TikTok Ready") { load(ready,"TikTok Ready · $look",true) })
+        if (video) choices.addView(button("Review controls") {
+            val uri=current ?: return@button
+            ReviewSource.play(camera,uri,title.text.toString())
+        })
         choices.addView(button("Share") {
             val uri = current ?: return@button
             val share = Intent(Intent.ACTION_SEND).apply {
