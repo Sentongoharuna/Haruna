@@ -39,7 +39,7 @@ internal fun checkConnectedSetup(test: Instrumentation, app: Context, hub: Activ
         check(stage.performClick())
         val query = window("map_search") as EditText
         query.setText("planner")
-        val options = all(query.rootView).filterIsInstance<Button>().single { it.tag.toString().startsWith("map_options_") }
+        val options = all(query.rootView).filterIsInstance<Button>().single { it.tag?.toString().orEmpty().startsWith("map_options_") }
         check(options.performClick())
     }
     test.waitForIdleSync()
@@ -48,9 +48,9 @@ internal fun checkConnectedSetup(test: Instrumentation, app: Context, hub: Activ
     ui {
         (window("map_search") as EditText).setText("")
         check(window("map_filter_Hidden").performClick())
-        check(all(window("map_search").rootView).filterIsInstance<Button>().any { it.tag.toString().startsWith("map_launch_") && it.text.contains("planner",true) })
+        check(all(window("map_search").rootView).filterIsInstance<Button>().any { it.tag?.toString().orEmpty().startsWith("map_launch_") && it.text.contains("planner",true) })
         check(window("map_filter_Starred").performClick())
-        val options = all(window("map_search").rootView).filterIsInstance<Button>().first { it.tag.toString().startsWith("map_options_") }
+        val options = all(window("map_search").rootView).filterIsInstance<Button>().first { it.tag?.toString().orEmpty().startsWith("map_options_") }
         check(options.performClick())
     }
     test.waitForIdleSync()
