@@ -136,6 +136,23 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                     check(unpin.isSelected && unpin.performClick() && !unpin.isSelected)
                     check(find("numbered_tool_back")!!.performClick())
                     check(find("numbered_tools_pinned") == null)
+                    check(find("numbered_tools_close")!!.performClick())
+                    val strip = find("fivemods_8_icon_strip") as android.view.ViewGroup
+                    val tabs = strip.getChildAt(1) as android.view.ViewGroup
+                    check(tabs.getChildAt(0).performLongClick())
+                }
+                test.waitForIdleSync()
+                ui {
+                    val choices = android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
+                        .firstNotNullOf { it.findViewById<android.widget.ListView>(androidx.appcompat.R.id.select_dialog_listview) }
+                    check(choices.count == 5 && choices.checkedItemPosition == 0)
+                    check(choices.getItemAtPosition(4).toString().contains("interview", true))
+                }
+                saveWorkflowScreenshot(test, app, "ModeChooser$name")
+                ui {
+                    val dialog = android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
+                        .first { it.findViewById<View>(androidx.appcompat.R.id.select_dialog_listview) != null }
+                    check(dialog.findViewById<View>(android.R.id.button2).performClick())
                 }
             } finally { ui { a.finish() }; test.waitForIdleSync() }
         }

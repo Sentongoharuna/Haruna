@@ -12,6 +12,7 @@ import android.os.Build
 import android.view.*
 import android.webkit.WebView
 import android.widget.*
+import androidx.core.view.doOnLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONArray
@@ -35,6 +36,15 @@ internal object LiveCoach {
     fun attach(a:Activity){
         val root=a.window.decorView as? FrameLayout ?:return
         attachWindow(a,root)
+    }
+    fun attachDialogTitle(window: Window) {
+        val root = window.decorView as? FrameLayout ?: return
+        val activity = owner(window.context) ?: return
+        root.doOnLayout {
+            val title = root.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                ?: root.findViewById<TextView>(root.resources.getIdentifier("alertTitle", "id", "android"))
+            if (root.isAttachedToWindow && title?.isShown == true) attachWindow(activity, root)
+        }
     }
     private fun scan(a:Activity){
         if(Build.VERSION.SDK_INT<29 || a.isDestroyed || a.isFinishing)return

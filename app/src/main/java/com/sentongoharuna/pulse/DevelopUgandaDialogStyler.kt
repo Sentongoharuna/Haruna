@@ -90,6 +90,7 @@ object DevelopUgandaDialogStyler {
 
     private fun styleWindow(window: android.view.Window?) {
         window ?: return
+        LiveCoach.attachDialogTitle(window)
         window.decorView.elevation = 0f
         window.decorView.translationZ = 0f
         window.setBackgroundDrawable(GradientDrawable().apply {

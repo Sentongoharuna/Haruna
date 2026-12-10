@@ -185,6 +185,7 @@ object DevelopUgandaBroadcastPresentation {
         expandTarget: Boolean = true,
         outdoor: Boolean = false,
     ) {
+        if (view is androidx.appcompat.widget.SwitchCompat) return
         if (view.getTag(R.id.du_card_role) != null) { StudioCardStyle.refresh(view); return }
         val sectionTab = view.tag == "studio_section_tab"
         val fill = if (sectionTab) DevelopUgandaFivemods8Theme.surface else if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
