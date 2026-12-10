@@ -39,7 +39,12 @@ internal fun checkSpotWorkflow(test: Instrumentation, app: Context) {
     fun await(label:String, pred:()->Boolean) {
         val end=SystemClock.elapsedRealtime()+15000
         while(!ui(pred)) {
-            check(SystemClock.elapsedRealtime()<end) { "Timed out waiting for $label" }
+            if (SystemClock.elapsedRealtime() >= end) {
+                saveWorkflowScreenshot(test,app,"SpotFailure")
+                val state=ui { "windows="+WindowInspector.getGlobalWindowViews().size+" panel="+(find("spot_pin")!=null)+
+                    " values="+(find("spot_values") as? TextView)?.text }
+                error("Timed out waiting for $label · $state")
+            }
             SystemClock.sleep(90)
         }
     }

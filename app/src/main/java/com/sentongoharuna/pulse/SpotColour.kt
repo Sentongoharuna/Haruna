@@ -13,6 +13,9 @@ import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.TextureView
+import android.view.ViewGroup
+import android.os.SystemClock
 import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.camera.view.PreviewView
@@ -32,7 +35,17 @@ internal object SpotColour {
     fun openIfRequested(a: Activity, page: DevelopUgandaCameraPage, preview: PreviewView) {
         if (!a.intent.getBooleanExtra(OPEN, false)) return
         a.intent.removeExtra(OPEN)
-        preview.post { if (!a.isFinishing && !a.isDestroyed) camera(a, page, preview) }
+        // Keep the preview exposed while CameraX delivers its first frame.
+        val started = SystemClock.uptimeMillis()
+        preview.post(object : Runnable {
+            override fun run() {
+                if (a.isFinishing || a.isDestroyed) return
+                val initial = liveFrame(preview)
+                if (initial != null || SystemClock.uptimeMillis()-started >= 4500) {
+                    openCamera(a,page,preview,initial)
+                } else preview.postDelayed(this,180)
+            }
+        })
     }
 
     private fun scaled(frame: Bitmap): Bitmap {
@@ -43,12 +56,27 @@ internal object SpotColour {
     }
 
     fun camera(a: Activity, page: DevelopUgandaCameraPage, preview: PreviewView) {
+        openCamera(a,page,preview,liveFrame(preview))
+    }
+
+    private fun liveFrame(preview: PreviewView): Bitmap? {
+        if (!preview.isAttachedToWindow || preview.width<=0 || preview.height<=0) return null
+        fun texture(v: View): TextureView? {
+            if (v is TextureView) return v
+            if (v is ViewGroup) for (i in 0 until v.childCount) texture(v.getChildAt(i))?.let { return it }
+            return null
+        }
+        // PreviewView still supplies the transformed pixels. A delivered texture can
+        // become readable before the stream-state callback is dispatched.
+        val delivered = preview.previewStreamState.value == PreviewView.StreamState.STREAMING ||
+            (texture(preview)?.surfaceTexture?.timestamp ?: 0L)>0L
+        return if (delivered) runCatching { preview.bitmap?.let(::scaled) }.getOrNull() else null
+    }
+
+    private fun openCamera(a: Activity, page: DevelopUgandaCameraPage, preview: PreviewView, initial: Bitmap?) {
         val panel = Panel(a, page.name, DevelopUgandaModeProfiles.forPage(page).displayName + " · preview")
-        panel.open(refresh = {
-            val frame = if (preview.previewStreamState.value == PreviewView.StreamState.STREAMING)
-                runCatching { preview.bitmap?.let(::scaled) }.getOrNull() else null
-            panel.frame(frame)
-        }, other = { ReviewSource.open(a, inspectColour = true) }, restart = { camera(a,page,preview) })
+        panel.frame(initial)
+        panel.open(refresh = { panel.frame(liveFrame(preview)) }, other = { ReviewSource.open(a, inspectColour = true) }, restart = { camera(a,page,preview) })
     }
 
     fun file(a: Activity, uri: Uri, timeMs: Long) {
@@ -180,8 +208,8 @@ internal object SpotColour {
             }
             val timer = object : Runnable {
                 override fun run() {
-                    if (closed || !picture.isAttachedToWindow) return
-                    if (refresh != null && (flag("auto",false) || bitmap==null) && picture.windowVisibility==View.VISIBLE && picture.hasWindowFocus()) refresh()
+                    if (closed || a.isFinishing || a.isDestroyed) return
+                    if (refresh != null && picture.isShown && (bitmap==null || (flag("auto",false) && picture.hasWindowFocus()))) refresh()
                     picture.postDelayed(this,2000)
                 }
             }
@@ -189,10 +217,11 @@ internal object SpotColour {
                 closed = true; picture.removeCallbacks(timer); bitmap = null; picture.image = null
             }
             drawValues()
-            if (refresh != null) { refresh(); picture.postDelayed(timer,1000) }
+            if (refresh != null) { if (bitmap == null) refresh(); picture.postDelayed(timer,400) }
         }
         fun frame(frame: Bitmap?) {
             if (closed || a.isFinishing || a.isDestroyed) return
+            if (frame == null && bitmap != null) return
             bitmap = frame
             message = if (mode=="Review") "Frame unavailable at this position" else "Waiting for camera preview"
             picture.image = frame; picture.invalidate(); drawValues()
