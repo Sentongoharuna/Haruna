@@ -17,6 +17,7 @@ internal class StageCameraLinks(private val a: Activity, private val stage: Stri
                 a.startActivity(Intent(a,mode.destination))
             })
             body.addView(WorkflowSetup.button(a,"Focus assistant","linked_focus") { FieldFocusAssistant.settings(a) {} })
+            body.addView(WorkflowSetup.button(a,"Recording resolution","linked_resolution") { RecordingResolution.launch(a,mode.page) })
             body.addView(WorkflowSetup.button(a,"Framing guides","linked_framing") { CameraFraming.settings(a,mode.page) {} })
             body.addView(WorkflowSetup.button(a,"Production run sheet","linked_run_sheet") { ProductionRunSheet.show(a,mode.page) })
             if (mode.page == DevelopUgandaCameraPage.MAIN) body.addView(WorkflowSetup.button(a,"Numbered tool options","linked_tools") { NumberedToolSetup.show(a) {} })

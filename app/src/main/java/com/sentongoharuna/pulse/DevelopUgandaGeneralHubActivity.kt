@@ -609,6 +609,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 for ((name,item) in homeItems) item.visibility =
                     if (operator.getBoolean("home.show.$name",true)) View.VISIBLE else View.GONE
             }
+            setup.addView(tile("Recording resolution",R.drawable.studio_camera) { RecordingResolution.launch(home) }.apply { tag="home_resolution" })
+            homeItems["Recording resolution"]=setup.getChildAt(setup.childCount-1)
             val layoutButton = tile("Home layout",R.drawable.studio_settings) {
                 val box = WorkflowSetup.column(home)
                 for ((name,_) in homeItems) WorkflowSetup.toggle(home,box,name,"home.show.$name",

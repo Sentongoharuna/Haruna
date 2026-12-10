@@ -234,6 +234,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         )
 
     private var liveQualityIndex = 0
+    private val resolution by lazy { RecordingResolution(this,DevelopUgandaCameraPage.LIVE,{recording!=null},::bindCamera) }
     private var liveActiveFpsLabel = "AUTO FPS"
     private var liveActiveStabilizationLabel = "STAB AUTO"
     private var liveActiveDynamicRangeLabel = "SDR"
@@ -1618,6 +1619,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             )
         )
 
+        liveDeck.addView(resolution.button(), LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.CENTER_HORIZONTAL })
         liveDeck.addView(
             recordArea,
             LinearLayout.LayoutParams(
@@ -2240,6 +2242,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         null
                     }
 
+                resolution.attach(selectedCameraInfo,legacyLiveWantsHdr())
                 liveActiveFpsLabel =
                     if (
                         liveQualityProfiles[
@@ -2270,8 +2273,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     DynamicRange.SDR
                 var enableVideoStabilization =
                     false
-                val requestedQuality =
-                    liveSelectedQuality()
+                val requestedQuality = resolution.order(listOf(liveSelectedQuality())).first()
                 var selectedQuality =
                     requestedQuality
                 var qualityMeasured =
@@ -2341,14 +2343,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                                 selectedDynamicRange
                             )
                         val measuredQuality =
-                            listOf(
-                                selectedQuality,
-                                Quality.UHD,
-                                Quality.FHD,
-                                Quality.HD,
-                                Quality.SD
-                            )
-                                .distinct()
+                            resolution.order(listOf(selectedQuality,Quality.UHD,Quality.FHD,Quality.HD,Quality.SD))
                                 .firstOrNull {
                                     supportedQualities.contains(it)
                                 }
@@ -2533,6 +2528,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         }
                     }
 
+                resolution.bound(videoCapture?.resolutionInfo?.resolution,liveActiveDynamicRangeLabel,liveActiveFpsLabel,liveTargetBitrate())
                 quality =
                     selectedQuality
                 qualityLabel =
@@ -4005,6 +4001,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     private fun liveRequestedFps(): Int {
+        resolution.fps?.let { return it }
         return when (
             liveQualityProfiles[
                 liveQualityIndex
@@ -4018,7 +4015,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         }
     }
 
-    private fun liveWantsHdr(): Boolean {
+    private fun liveWantsHdr() = resolution.requestedHdr(legacyLiveWantsHdr())
+    private fun legacyLiveWantsHdr(): Boolean {
         return liveQualityProfiles[
             liveQualityIndex
         ] in
@@ -4845,6 +4843,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             return
         }
 
+        if(!resolution.mayRecord(::toggleRecording)) return
+        val resolutionRequest=resolution.snapshot()
         val fieldPreflight = DevelopUgandaFivemods12Preflight.snapshot(
             this,
             DevelopUgandaCameraPage.LIVE,
@@ -5142,6 +5142,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         f12PreflightWarnings = emptyList()
                         livePreflightOverrideWarnings = emptyList()
 
+                        if(!event.hasError()) ResolutionReceipt.save(this,event.outputResults.outputUri,resolutionRequest)
                         tabletop?.finished(event.outputResults.outputUri.takeUnless { event.hasError() || it == Uri.EMPTY })
                         if (!event.hasError() && event.outputResults.outputUri != Uri.EMPTY) {
                             DevelopUgandaFivemods12Identity.writeCleanSidecar(
@@ -5700,6 +5701,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     private fun updateTimer() {
+        resolution.tick()
         timerView.text =
             liveTimecode()
 

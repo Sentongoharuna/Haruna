@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29797
-        versionName = "297.97-home-to-review"
+        versionCode = 29798
+        versionName = "297.98-recording-resolution"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -43,7 +43,7 @@ dependencies {
     }
     implementation("com.arthenica:smart-exception-java:0.2.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.7")
-    val camerax = "1.6.1"
+    val camerax = "1.7.0"
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.activity:activity-ktx:1.11.0")

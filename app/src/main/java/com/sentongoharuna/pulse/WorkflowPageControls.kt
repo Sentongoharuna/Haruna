@@ -75,6 +75,7 @@ internal class WorkflowPageControls(private val activity: Activity, private val 
                 control("focus", "Focus assistant", { FieldFocusAssistant.hasPeaking(activity) }) {
                     FieldFocusAssistant.setPeak(activity, !FieldFocusAssistant.hasPeaking(activity))
                 }
+                grid.addView(WorkflowSetup.button(activity,"Recording resolution","stage_resolution") { RecordingResolution.launch(activity) })
                 val settings = Button(activity).apply {
                     tag = "stage_focus_settings"
                     text = "Focus settings"

@@ -1276,6 +1276,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var activeVideoAspectLabel = "9:16 SOCIAL SAFE"
     // FIX4 core delivery state. These are the capabilities actually selected
     // for the current CameraX session, not promises made by the UI labels.
+    private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) }
     private var coreDeliveredProfileLabel = "DEVICE AUTO"
     private var coreDeliveredBitrateBps = 0
     private var coreFocusGeneration = 0L
@@ -3101,8 +3102,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             dial("Capture mode","Select video or still photo before using the main shutter.", captureModes,captureModes[captureModeIndex]) { beforeTake { if (it!=captureModes[captureModeIndex]) cycleCaptureMode() } }
             val caps=cam?.let { runCatching { Recorder.getVideoCapabilities(it.cameraInfo) }.getOrNull() }
             val available=caps?.getSupportedQualities(if (wantsVideoHdr()) DynamicRange.HLG_10_BIT else DynamicRange.SDR).orEmpty()
-            val qualities=mapOf(Quality.HD to "720p",Quality.FHD to "1080p",Quality.UHD to "4K").filterKeys { it in available }
-            dial("Resolution","Choose a video profile advertised for the selected dynamic range. Active output: $coreDeliveredProfileLabel.",qualities.values.toList(),qualities[buildQualityOrder().firstOrNull()] ?: coreDeliveredProfileLabel) { beforeTake { v253SetQuality(when(it) { "720p" -> "FAST HD"; "1080p" -> if (wantsVideoHdr()) "SOCIAL HDR" else "SOCIAL FHD"; else -> if (wantsVideoHdr()) "MASTER HDR" else "MASTER UHD" }) } }
+            val qualities=RecordingResolution.profiles.filterValues { it in available }.keys.toList()
+            dial("Resolution","Requested recording size. Active output: $coreDeliveredProfileLabel.",listOf("Auto")+qualities,resolution.wanted) { beforeTake { resolution.selectSize(it) } }
+            action("Resolution options") { resolution.show() }
             val rates=cam?.cameraInfo?.supportedFrameRateRanges.orEmpty().filter { it.lower==it.upper }.map { it.upper }.distinct().sorted()
             dial("Frame rate","Request a fixed recording frame rate for the next video. The camera may fall back for a particular format.",listOf("Profile")+rates.map { "$it fps" },proFps?.let { "$it fps" } ?: "Profile") { beforeTake { proFps=it.substringBefore(' ').toIntOrNull(); bindCamera() } }
             dial("Encoder bitrate","Target in megabits per second. Actual file bitrate varies with content and encoder.",listOf("Profile")+listOf(8,12,16,24,32,45,60,80).map { "$it Mbps" },proMbps?.let { "$it Mbps" } ?: "Profile") { beforeTake { proMbps=it.substringBefore(' ').toIntOrNull(); bindCamera() } }
@@ -6145,6 +6147,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 bottomDeck.addView(it, LinearLayout.LayoutParams(-1, -2))
             }
         }
+        bottomDeck.addView(resolution.button(),LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.CENTER_HORIZONTAL })
         bottomDeck.addView(actionRow)
         if (isInterviewCamera()) {
             interviewMarkerButton = deckButton("Mark answer", Color.WHITE).apply {
@@ -13485,7 +13488,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         // Resolve the UI's FORMAT / HDR / stabilization choices against the
         // camera's actual CameraX capabilities before opening an encoder.
-        val preferredQualities = buildQualityOrder()
+        resolution.attach(selectedCameraInfo,legacyWantsVideoHdr())
+        val preferredQualities = resolution.order(buildQualityOrder())
         var selectedQuality = Quality.HIGHEST
         var sdrProfiles: List<Quality> = emptyList()
         var selectedDynamicRange = DynamicRange.SDR
@@ -13646,6 +13650,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     android.util.Log.i("DU_INTERVIEW_REPAIR", "CameraX FPS request: $frameRange; profile: ${requestedVideoFps()}")
                 }
 
+                resolution.matchingRate(quality,dynamicRange)?.let { hz ->
+                    videoBuilder.setTargetFrameRate(android.util.Range(hz,hz))
+                    activeVideoFpsLabel="$hz fps requested"
+                }
                 if (dynamicRange != DynamicRange.SDR) {
                     videoBuilder.setDynamicRange(dynamicRange)
                 }
@@ -13762,6 +13770,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
             if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"
 
+            resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             torchOn = false
             torchButton.text = "LIGHT\nOFF"
 
@@ -16842,6 +16851,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
 
+        if(!resolution.mayRecord(::toggleRecording)) return
+        val resolutionRequest=resolution.snapshot()
         val cameraPage = currentCameraPage()
         val continuingProtectedTake = crashSafeSegmentContinuation && crashSafeTake != null
         if (!continuingProtectedTake) {
@@ -17141,7 +17152,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             v255RecordedDurationNs = event.recordingStats.recordedDurationNanos
                             v255RecordedBytes = bytes
                             val cleanUri = event.outputResults.outputUri
-                            if (!hadError) rememberOriginal(cleanUri,true)
+                            if (!hadError) {
+                                ResolutionReceipt.save(this,cleanUri,resolutionRequest)
+                                rememberOriginal(cleanUri,true)
+                            }
                             interviewMarkerButton?.visibility = View.GONE
                             crashSafeTake?.onSegmentFinalized(
                                 cleanUri.takeIf { it != Uri.EMPTY },
@@ -17614,6 +17628,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun refreshHud() {
+        resolution.tick()
         refreshV233ColorMonitor()
         applyAutoDirectorIfNeeded()
         updateReportModePreviewTuning()
@@ -20645,7 +20660,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return v257ApplyBitrate(base)
     }
 
-    private fun requestedVideoFps(): Int = if (nightRate.bound) 30 else profileVideoFps()
+    private fun requestedVideoFps(): Int = if (nightRate.bound) 30 else resolution.fps ?: profileVideoFps()
 
     private fun profileVideoFps(): Int {
         if (mainControlsEnabled()) proFps?.let { return it }
@@ -20672,7 +20687,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
-    private fun wantsVideoHdr(): Boolean {
+    private fun wantsVideoHdr() = resolution.requestedHdr(legacyWantsVideoHdr())
+    private fun legacyWantsVideoHdr(): Boolean {
         return qualityModes[
             qualityIndex
         ] in
@@ -21676,6 +21692,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun coreQualityLabel(quality: Quality): String = when {
         quality == Quality.UHD -> "4K"
+        quality == Quality.QHD -> "1440p"
         quality == Quality.FHD -> "1080"
         quality == Quality.HD -> "720"
         else -> "DEVICE"

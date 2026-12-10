@@ -50,6 +50,7 @@ internal object OperatorWorkflow {
                 }
             }
             entry("review.${mode.page}","Review","Review "+mode.shortName+" takes") { ReviewSource.open(a,mode.page) }
+            entry("resolution.${mode.page}","Cameras","${mode.shortName} recording resolution") { RecordingResolution.launch(a,mode.page) }
             entry("guides.${mode.page}","Cameras","${mode.shortName} framing guides") { CameraFraming.settings(a,mode.page,changed) }
             entry("budget.${mode.page}","Cameras","${mode.shortName} recording budget") { ProductionRunSheet.show(a,mode.page) }
         }

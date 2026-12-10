@@ -50,6 +50,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "recordingResolutionHomeToSavedFile" to { checkRecordingResolution(this,app) },
             "homeWorkflowAndTakeReview" to { checkHomeReviewWorkflow(this, app) },
             "studioHomeRoutesAndSettings" to { checkStudioHome(this, app) },
             "workflowGuideUsesPageActions" to { checkWorkflowCoach(this, app) },

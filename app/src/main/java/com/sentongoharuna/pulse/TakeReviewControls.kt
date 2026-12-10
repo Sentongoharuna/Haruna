@@ -17,7 +17,7 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 
-internal class TakeReviewControls(private val host: Activity, private val player: Player, uri: Uri, private val label: String) {
+internal class TakeReviewControls(private val host: Activity, private val player: Player, private val uri: Uri, private val label: String) {
     private val prefs = host.duSharedPreferences("take_review_" + MessageDigest.getInstance("SHA-256")
         .digest(uri.toString().toByteArray(Charsets.UTF_8)).joinToString("") { String.format(Locale.ROOT,"%02x",it) }, Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
@@ -177,6 +177,7 @@ internal class TakeReviewControls(private val host: Activity, private val player
             }
         }
         val options=grid(body)
+        options.addView(WorkflowSetup.button(host,"File resolution","review_resolution") { ResolutionReceipt.show(host,uri) })
         options.addView(WorkflowSetup.button(host,"Playback options","review_options") { playbackOptions() })
         options.addView(WorkflowSetup.button(host,"Clear range","review_clear") {
             prefs.edit().remove("in").remove("out").remove("loop").apply(); desk?.dismiss(); open()
