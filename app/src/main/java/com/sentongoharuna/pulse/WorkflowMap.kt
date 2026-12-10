@@ -48,7 +48,7 @@ internal object WorkflowMap {
     fun show(a: Activity, routes: List<WorkflowRoute>, changed: () -> Unit, initialStage: String? = null) {
         val p = WorkflowSetup.prefs(a)
         val body = WorkflowSetup.column(a)
-        val search = EditText(a).apply { hint = "Search workflow cards"; isSingleLine = true; tag = "map_search" }
+        val search = WorkflowSetup.input(a,"Search workflow cards").apply { tag = "map_search" }
         body.addView(search)
         val chart = StageNetwork(a,routes,p)
         body.addView(chart,LinearLayout.LayoutParams(-1,(132 * a.resources.displayMetrics.density).toInt()))

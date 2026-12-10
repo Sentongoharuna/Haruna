@@ -63,7 +63,7 @@ internal object WorkflowSetup {
         val options = listOf("Save current setup…") + names
         DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Operator setups").setItems(options.toTypedArray()) { _, i ->
             if (i == 0) {
-                val input = EditText(a).apply { hint = "Setup name"; isSingleLine = true }
+                val input = input(a,"Setup name")
                 val dialog = DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Save operator setup")
                     .setMessage("Save card and stage controls, camera framing, tool menu choices and widget readings.")
                     .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",null).show()
@@ -95,6 +95,12 @@ internal object WorkflowSetup {
         orientation = LinearLayout.VERTICAL
         val pad = DevelopUgandaFivemods8Theme.spacingPx(10)
         setPaddingRelative(pad,pad,pad,pad)
+    }
+    fun input(a: Activity, label: String) = EditText(a).apply {
+        hint = label
+        isSingleLine = true
+        setTextColor(DevelopUgandaFivemods8Theme.content)
+        setHintTextColor(DevelopUgandaFivemods8Theme.contentDim)
     }
     fun title(a: Activity, caption: String) = TextView(a).apply {
         text = caption
