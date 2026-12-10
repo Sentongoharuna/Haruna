@@ -54,6 +54,10 @@ internal fun checkRecordingResolution(test:Instrumentation,app:Context) {
             var camera:DevelopUgandaCameraActivity?=null
             var player:Activity?=null
             try {
+                click("workspace_workflow_map")
+                ui { (find("map_search") as android.widget.EditText).setText("resolution") }; test.waitForIdleSync()
+                capture("ResolutionMap$layout")
+                close("map_search")
                 val monitor=test.addMonitor(DevelopUgandaAllProCameraActivity::class.java.name,null,false)
                 try { click("home_resolution"); camera=test.waitForMonitorWithTimeout(monitor,6000) as DevelopUgandaCameraActivity }
                 finally { test.removeMonitor(monitor) }
@@ -70,6 +74,7 @@ internal fun checkRecordingResolution(test:Instrumentation,app:Context) {
                 click("resolution_tags");click("resolution_tag_fps")
                 capture("ResolutionTags$layout");click("resolution_tag_fps");close("resolution_tag_fps")
                 close("resolution_auto")
+                capture("ResolutionViewfinder$layout")
                 if(recorded==null) {
                     ui {
                         val mode=cam.viewfinderDials(3).first { it.name=="Capture mode" }
@@ -114,4 +119,38 @@ internal fun checkRecordingResolution(test:Instrumentation,app:Context) {
             app.contentResolver.delete(uri,null,null)
         }
     }
+}
+
+internal fun checkResolutionCameraModes(test:Instrumentation, app:Context) {
+    val prefs=WorkflowSetup.prefs(app)
+    val seen=mutableSetOf<String>()
+    for(mode in DevelopUgandaModeProfiles.all()) {
+        val activity=test.startActivitySync(Intent(app,mode.destination).putExtra(RecordingResolution.OPEN,true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            val until=SystemClock.elapsedRealtime()+12000
+            var summary=""
+            while(!summary.startsWith(mode.displayName) && SystemClock.elapsedRealtime()<until) {
+                test.runOnMainSync {
+                    summary=WindowInspector.getGlobalWindowViews().asReversed().firstNotNullOfOrNull { it.findViewWithTag<TextView>("resolution_summary") }?.text?.toString().orEmpty()
+                }
+                if(!summary.startsWith(mode.displayName)) SystemClock.sleep(100)
+            }
+            check(summary.startsWith(mode.displayName) && !summary.contains("Lens pending")) { "${mode.page} resolution unavailable: $summary" }
+            seen+=mode.page.name
+            val original=prefs.getBoolean("resolution.${mode.page.name}.tag.range",false)
+            var toggled=false
+            test.runOnMainSync {
+                val root=WindowInspector.getGlobalWindowViews().asReversed().first { it.findViewWithTag<View>("resolution_tags")!=null }
+                root.findViewWithTag<View>("resolution_tags").performClick()
+                val dialog=WindowInspector.getGlobalWindowViews().asReversed().first { it.findViewWithTag<View>("resolution_tag_range")!=null }
+                val control=dialog.findViewWithTag<View>("resolution_tag_range")
+                control.performClick()
+                toggled=prefs.getBoolean("resolution.${mode.page.name}.tag.range",false)!=original
+                control.performClick()
+                dialog.findViewById<Button>(android.R.id.button2).performClick()
+            }
+            check(toggled)
+        } finally { test.runOnMainSync { activity.finish() };test.waitForIdleSync() }
+    }
+    check(seen.size==5)
 }

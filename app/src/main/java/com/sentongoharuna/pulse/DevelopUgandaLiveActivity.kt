@@ -2503,12 +2503,34 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
                 }
 
-                camera =
-                    provider.bindToLifecycle(
-                        this,
-                        selector,
-                        session
-                    )
+                camera = try {
+                    provider.bindToLifecycle(this,selector,session)
+                } catch (unsupported: IllegalArgumentException) {
+                    overlayEffect?.close()
+                    overlayEffect=null
+                    var recovered: Camera?=null
+                    val available=selectedCameraInfo?.let {
+                        runCatching { Recorder.getVideoCapabilities(it).getSupportedQualities(DynamicRange.SDR) }.getOrDefault(emptyList())
+                    }.orEmpty()
+                    for(profile in resolution.order(listOf(selectedQuality,Quality.FHD,Quality.HD)+available).filter { it in available }+Quality.HIGHEST) {
+                        provider.unbindAll()
+                        try {
+                            val builder=Recorder.Builder()
+                            if(profile!=Quality.HIGHEST) builder.setQualitySelector(QualitySelector.from(profile))
+                            val next=VideoCapture.withOutput(builder.build())
+                            recovered=provider.bindToLifecycle(this,selector,preview,next)
+                            videoCapture=next; selectedQuality=profile; qualityMeasured=profile!=Quality.HIGHEST
+                            liveActiveFpsLabel="Auto fps"; liveActiveStabilizationLabel="STAB OFF"; liveActiveDynamicRangeLabel="SDR"
+                            break
+                        } catch (_: IllegalArgumentException) { }
+                    }
+                    if(recovered==null) {
+                        videoCapture=null
+                        toast("Video is unavailable for this lens and format")
+                        return@addListener
+                    }
+                    recovered
+                }
 
                 camera
                     ?.cameraInfo

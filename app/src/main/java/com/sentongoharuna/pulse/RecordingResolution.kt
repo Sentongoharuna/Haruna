@@ -98,15 +98,17 @@ internal class RecordingResolution(
             camera.getSupportedFrameRateRanges(session).filter { it.lower==it.upper }.map { it.lower }.distinct().sorted()
         }.getOrDefault(emptyList())
     }
-    private fun chosenQuality() = profiles[wanted] ?: supported(targetRange).firstOrNull { sameSize(size(it),delivered) }
+    private fun chosenQuality() = profiles[wanted] ?: supported(targetRange).firstOrNull { sameSize(size(it),delivered) } ?: supported(targetRange).firstOrNull()
     fun matchingRate(q: Quality, range: DynamicRange) = fps?.takeIf { it in rates(q,range) }
+    fun selectRate(value:Int?) { write("fps",value?.toString() ?: "Auto") }
+    fun selectHdr(value:String) { write("hdr",value) }
     fun selectSize(value: String) { if (!recording() && lens.isNotEmpty()) { write("size",value); rebind() } }
     private fun active() = delivered?.let { dimensions(it) } ?: "Waiting for video"
     private fun tagOn(key: String) = prefs.getBoolean("resolution.${page.name}.tag.$key",key=="size")
     fun button(): Button = WorkflowSetup.button(host,"Resolution","camera_resolution") { show() }.also {
         chip=it; it.isAllCaps=false; refresh()
     }
-    private fun refresh() {
+    private fun refresh(redrawMenu:Boolean=true) {
         val parts=mutableListOf<String>()
         if(tagOn("size")) parts+=delivered?.let { dimensions(it) } ?: "Resolution"
         if(tagOn("fps")) parts+=fpsLabel
@@ -127,9 +129,9 @@ internal class RecordingResolution(
             if(text.toString()!=caption) text=caption
             contentDescription="Recording resolution. $caption"
         }
-        redraw?.invoke()
+        if(redrawMenu) redraw?.invoke()
     }
-    fun tick() { if(tagOn("budget") && SystemClock.elapsedRealtime()-lastBudgetAt>=5000) refresh() }
+    fun tick() { if(tagOn("budget") && SystemClock.elapsedRealtime()-lastBudgetAt>=5000) refresh(false) }
     private fun confirmKey(): String? {
         if(wanted=="Auto" || sameSize(profiles[wanted]?.let(::size),delivered)) return null
         return "$prefix$wanted/$delivered"
@@ -189,6 +191,7 @@ internal class RecordingResolution(
             }
             control("Viewfinder tags","resolution_tags"){ tags() }
             control("Recording budget","resolution_budget"){ ProductionRunSheet.show(host,page) }
+            control("Verify a saved take","resolution_verify",!recording()) { ReviewSource.open(host,page,inspectSize=true) }
             WorkflowSetup.toggle(host,rows,"Remember for this camera and lens","resolution_remember",{remember}) { on ->
                 if(!on) for(k in listOf("size","fps","hdr","fallback","policy")) prefs.getString(prefix+k,null)?.let { temporary[prefix+k]=it }
                 else for((k,v) in temporary.filterKeys { it.startsWith(prefix) }) prefs.edit().putString(k,v).apply()

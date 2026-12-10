@@ -707,6 +707,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Shoot" to workflowSection("Shoot", "Choose a camera")
+        page.addView(routeCard("Recording resolution","Choose the size, fallback, frame rate and range for the active lens.",cyan,
+            DevelopUgandaAllProCameraActivity::class.java, openAction={ RecordingResolution.launch(this) },
+            linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="resolution_shoot_card" })
         DevelopUgandaModeProfiles.all().forEach { profile ->
             page.addView(routeCard(profile) { modeRouteStatus(profile) })
         }
@@ -754,6 +757,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Review" to workflowSection("Review", "Review and color")
+        page.addView(routeCard("Verify take resolution","Compare a saved video's dimensions with its capture settings.",cyan,
+            DevelopUgandaStoryPlayerActivity::class.java, openAction={ ReviewSource.open(this,inspectSize=true) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="resolution_review_card" })
         page.addView(
             routeCard(
                 "Multi-camera review",
@@ -3026,6 +3032,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         detail: String,
         accent: Int,
         destination: Class<out Activity>,
+        openAction: (() -> Unit)? = null,
+        linkedDestinations: Set<String> = emptySet(),
         beforeOpen: (() -> Unit)? = null,
         liveProvider: (() -> String)? = null
     ): View {
@@ -3037,7 +3045,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             isFocusable = true
             contentDescription = "$title. $detail"
         }
-        val route = WorkflowRoute(buildingStage,title,destination.name,liveProvider != null) { shell.performClick() }
+        val route = WorkflowRoute(buildingStage,title,destination.name,liveProvider != null,linkedDestinations) { shell.performClick() }
         val options = WorkflowSetup.prefs(this).all
         fun option(key: String, default: Boolean = true) = WorkflowSetup.effective(options,route.stage,route.id,key,default)
         shell.visibility = if (option("visible")) View.VISIBLE else View.GONE
@@ -3116,7 +3124,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             WorkflowTouch.action(shell)
             lastOpenedCard = shell
             beforeOpen?.invoke()
-            DevelopUgandaV270Guidance.safeOpen(this@DevelopUgandaGeneralHubActivity, destination)
+            if(openAction!=null) openAction() else DevelopUgandaV270Guidance.safeOpen(this@DevelopUgandaGeneralHubActivity, destination)
         }
 
         shell.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {

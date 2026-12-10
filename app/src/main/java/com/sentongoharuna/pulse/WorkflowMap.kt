@@ -16,7 +16,7 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-internal data class WorkflowRoute(val stage: String, val title: String, val target: String, val hasReading: Boolean, val open: () -> Unit) {
+internal data class WorkflowRoute(val stage: String, val title: String, val target: String, val hasReading: Boolean, val linkedDestinations: Set<String> = emptySet(), val open: () -> Unit) {
     val id = "$stage/$target/$title"
 }
 
@@ -153,14 +153,17 @@ internal object WorkflowMap {
 }
 
 /** The six inner points are stages. Each outer point is a real card in that stage.
- * Branches between stages denote a destination Activity used in both. */
+ * Branches connect stages with shared destinations or direct navigation between their cards. */
 private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val prefs: SharedPreferences) : View(c) {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stages = WorkflowSetup.stages
     private val byStage = routes.groupBy { it.stage }
     private val shared = stages.flatMapIndexed { i, stage ->
         val own = byStage[stage].orEmpty().map { it.target }.toSet()
-        stages.drop(i + 1).filter { other -> byStage[other].orEmpty().any { it.target in own } }.map { stage to it }
+        val reachable = own + byStage[stage].orEmpty().flatMap { it.linkedDestinations }
+        stages.drop(i + 1).filter { other ->
+            byStage[other].orEmpty().any { route -> route.target in reachable || route.linkedDestinations.any { it in own } }
+        }.map { stage to it }
     }
     private var active: String? = null
     private var matched = emptySet<String>()

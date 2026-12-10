@@ -827,7 +827,7 @@ recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
     'versionCode = 29798',
     'versionName = "297.98-recording-resolution"',
-    "Run all 89 bounded API 35 device tests",
+    "Run all 90 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
     "00-DOWNLOAD-DU29798-RECORDING-RESOLUTION-APK-",

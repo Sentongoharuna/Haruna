@@ -49,14 +49,27 @@ internal object ResolutionReceipt {
             "${it.page} · Lens ${it.lens}\nRequested ${it.wanted}\nActive at record · ${RecordingResolution.dimensions(it.active)}\n${it.range} · ${it.rate}"
         } ?: "Capture settings were not recorded for this file.").apply { tag="resolution_file_request" }
         box.addView(detail)
+        val sourcePage=request?.let { runCatching { DevelopUgandaCameraPage.valueOf(it.page) }.getOrNull() }
+        sourcePage?.let { page ->
+            box.addView(WorkflowSetup.button(a,"Open ${DevelopUgandaModeProfiles.forPage(page).shortName} resolution","resolution_return_camera") { RecordingResolution.launch(a,page) })
+        }
+        val share=WorkflowSetup.button(a,"Share file details","resolution_share_details") {
+            a.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,primary.text.toString()+"\n"+detail.text),"Share file details"))
+        }.apply { isEnabled=false }; box.addView(share)
         val dialog=WorkflowSetup.sheet(a,"File resolution",box)
         reader.execute {
             val file=inspect(a.applicationContext,uri)
             a.runOnUiThread {
-                if(dialog.isShowing && !a.isDestroyed) primary.text=if(file==null) "File dimensions unavailable" else buildString {
-                    append("Saved · "+RecordingResolution.dimensions(file.display))
-                    append("\nEncoded · "+RecordingResolution.dimensions(file.encoded)+"  ·  ${file.rotation}°\n")
-                    if(request?.target!=null) append(if(RecordingResolution.sameSize(request.target,file.encoded)) "Matches requested resolution" else "Saved size differs from request")
+                if(dialog.isShowing && !a.isDestroyed) {
+                    share.isEnabled=file!=null
+                    primary.text=if(file==null) "File dimensions unavailable" else buildString {
+                        append("Saved · "+RecordingResolution.dimensions(file.display))
+                        append("\nEncoded · "+RecordingResolution.dimensions(file.encoded)+"  ·  ${file.rotation}°")
+                        if(request?.target!=null) {
+                            append(if(RecordingResolution.sameSize(request.target,file.encoded)) "\nMatches requested resolution" else "\nSaved size differs from request")
+                        }
+                    }
                 }
             }
         }

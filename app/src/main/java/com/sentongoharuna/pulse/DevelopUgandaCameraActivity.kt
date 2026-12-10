@@ -3082,6 +3082,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             dial("White balance tint","Fine-tune the green–magenta axis in native Kelvin mode.",if (kr!=null && android.os.Build.VERSION.SDK_INT>=36 && CaptureRequest.COLOR_CORRECTION_COLOR_TINT in keys) (-50..50 step 2).map { it.toString() } else emptyList(),s.tint.toString()) { commitMainSensor { if (s.kelvin==null) s.kelvin=kr?.clamp(5500); s.tint=it.toInt(); s.wbLock=false } }
             val hdr=cam?.let { runCatching { Recorder.getVideoCapabilities(it.cameraInfo).getSupportedQualities(DynamicRange.HLG_10_BIT).isNotEmpty() }.getOrDefault(false) } == true
             dial("Recording profile","Standard dynamic range or supported 10-bit HLG HDR. The recorder selects the associated colour gamut.",if (hdr) listOf("SDR","HLG 10-bit") else listOf("SDR"),if (wantsVideoHdr()) "HLG 10-bit" else "SDR") { beforeTake {
+                resolution.selectHdr(if(it=="SDR") "SDR" else "HLG HDR")
                 val hd=qualityModes[qualityIndex].contains("SOCIAL")
                 v253SetQuality(if (it=="SDR") (if(hd) "SOCIAL FHD" else "MASTER UHD") else (if(hd) "SOCIAL HDR" else "MASTER HDR"))
             } }
@@ -3106,7 +3107,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             dial("Resolution","Requested recording size. Active output: $coreDeliveredProfileLabel.",listOf("Auto")+qualities,resolution.wanted) { beforeTake { resolution.selectSize(it) } }
             action("Resolution options") { resolution.show() }
             val rates=cam?.cameraInfo?.supportedFrameRateRanges.orEmpty().filter { it.lower==it.upper }.map { it.upper }.distinct().sorted()
-            dial("Frame rate","Request a fixed recording frame rate for the next video. The camera may fall back for a particular format.",listOf("Profile")+rates.map { "$it fps" },proFps?.let { "$it fps" } ?: "Profile") { beforeTake { proFps=it.substringBefore(' ').toIntOrNull(); bindCamera() } }
+            dial("Frame rate","Request a fixed recording frame rate for the next video. The camera may fall back for a particular format.",listOf("Profile")+rates.map { "$it fps" },(resolution.fps ?: proFps)?.let { "$it fps" } ?: "Profile") { beforeTake { proFps=it.substringBefore(' ').toIntOrNull(); resolution.selectRate(proFps); bindCamera() } }
             dial("Encoder bitrate","Target in megabits per second. Actual file bitrate varies with content and encoder.",listOf("Profile")+listOf(8,12,16,24,32,45,60,80).map { "$it Mbps" },proMbps?.let { "$it Mbps" } ?: "Profile") { beforeTake { proMbps=it.substringBefore(' ').toIntOrNull(); bindCamera() } }
             val aspects=listOf("Profile","16:9","4:3")
             dial("Capture aspect","Request a recording aspect ratio; available stream sizes depend on the lens.",aspects,when(proAspect) { AspectRatio.RATIO_16_9 -> "16:9"; AspectRatio.RATIO_4_3 -> "4:3"; else -> "Profile" }) { beforeTake { proAspect=when(it) { "16:9" -> AspectRatio.RATIO_16_9; "4:3" -> AspectRatio.RATIO_4_3; else -> null }; bindCamera() } }
@@ -3197,7 +3198,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 } else if (isTikTokCam()) {
                     tikTokSessionFps?.takeIf { it in fpsRanges }
                 } else if (requestedFps > 0) {
-                    fpsRanges.firstOrNull { mainControlsEnabled() && (proFps != null || nightRate.bound) && it.lower == requestedFps && it.upper == requestedFps }
+                    fpsRanges.firstOrNull { (resolution.fps!=null || (mainControlsEnabled() && (proFps != null || nightRate.bound))) && it.lower == requestedFps && it.upper == requestedFps }
                         ?: fpsRanges
                         .filter { it.upper >= requestedFps }
                         .minByOrNull { it.upper - requestedFps }
@@ -13770,7 +13771,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
             if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"
 
-            resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             torchOn = false
             torchButton.text = "LIGHT\nOFF"
 
@@ -13789,6 +13789,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (!viewfinderControlsEnabled() || proSensor.focus == null) v255RestoreAutoFocus()
             }
 
+            resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             statusView.text =
                 if (photoMode) "PHOTO READY" + (deliveredSize?.let { " • ${it.width}×${it.height}" } ?: "") else "STBY • $coreDeliveredProfileLabel"
             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)

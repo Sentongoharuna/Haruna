@@ -291,8 +291,12 @@ class DevelopUgandaStoryPlayerActivity :
         controlsButton.isEnabled = true
         exo.prepare()
         if (startPositionMs > 0L) exo.seekTo(startPositionMs)
-        exo.playWhenReady =
-            true
+        val inspectSize=intent.getBooleanExtra("inspect_file_size",false)
+        exo.playWhenReady = !inspectSize
+        if(inspectSize) {
+            intent.removeExtra("inspect_file_size")
+            ResolutionReceipt.show(this,uri)
+        }
     }
 
     private fun buildReviewTimeline(takeId: String, uri: Uri) {
