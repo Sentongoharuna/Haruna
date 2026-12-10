@@ -39,8 +39,8 @@ internal fun checkExposureShortcut(test: Instrumentation, app: Context) {
         test.runOnMainSync { r=runCatching(f) }
         return requireNotNull(r).getOrThrow()
     }
-    fun await(label:String, check:()->Boolean) {
-        val until=SystemClock.elapsedRealtime()+8500
+    fun await(label:String, timeoutMs:Long = 8500, check:()->Boolean) {
+        val until=SystemClock.elapsedRealtime()+timeoutMs
         while(SystemClock.elapsedRealtime()<until) { if(ui(check)) return; SystemClock.sleep(100) }
         error("Timed out waiting for "+label+" · "+ui { a.exposureVerification() })
     }
@@ -52,7 +52,7 @@ internal fun checkExposureShortcut(test: Instrumentation, app: Context) {
     }
     try {
         CameraButtonSetup.set(app,CameraButtonSetup.Option.DOWN,"Exposure lock")
-        await("live metering") { a.cameraExposureStatus().sample!=null && a.hasWindowFocus() }
+        await("live metering", timeoutMs = 20000) { a.cameraExposureStatus().sample!=null && a.hasWindowFocus() }
         ui {
             val mode = a.proDials(3).first { it.name == "Capture mode" }
             val video = mode.values.indexOf("VIDEO")

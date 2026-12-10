@@ -52,7 +52,6 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val tests = listOf<Pair<String, () -> Unit>>(
             "studioHomeRoutesAndSettings" to { checkStudioHome(this, app) },
             "workflowGuideUsesPageActions" to { checkWorkflowCoach(this, app) },
-            "gradeTimelineClipWithOriginalWipe" to { checkTimelineStudio(this,app) },
             "lutStudioRecipesAndFoldAlignment" to { checkLutStudio(this, app) },
             "cameraToolsOneThroughTwelveOpenAndFade" to { checkNumberedTools(this, app) },
             "recognitionFramesAndNamesInSavedVideo" to { checkRecognitionExport(this, app) },
@@ -136,6 +135,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "timelineRendersTrimSpeedAndMusic" to ::timelineRendersTrimSpeedAndMusic,
             "subjectRecognitionRoutesSupportedTypes" to ::subjectRecognitionRoutesSupportedTypes,
             "directorDisposalRejectsLateFramesSafely" to ::directorDisposalRejectsLateFramesSafely,
+            // Clip grading changes the emulator display and decodes/encodes test footage.
+            "gradeTimelineClipWithOriginalWipe" to { checkTimelineStudio(this,app) },
             // Global font-scale changes can restart Android activities. Keep
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
