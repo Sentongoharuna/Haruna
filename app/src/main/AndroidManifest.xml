@@ -28,6 +28,21 @@
         android:resizeableActivity="true"
         android:supportsRtl="true">
 
+        <receiver android:name=".CameraShortcutsWidget" android:exported="false" android:label="@string/field_camera_widget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_camera" />
+        </receiver>
+
+        <receiver android:name=".ShootReadinessWidget" android:exported="false" android:label="@string/field_readiness_widget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_readiness" />
+        </receiver>
+
+        <receiver android:name=".NextShotWidget" android:exported="false" android:label="@string/field_shot_widget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_widget_shot" />
+        </receiver>
+
         <service
             android:name=".DevelopUgandaDeliveryJobService"
             android:permission="android.permission.BIND_JOB_SERVICE"

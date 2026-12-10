@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="field_camera_widget">Camera shortcuts</string>
+  <string name="field_camera_description">Open Main, Live, TikTok, Status or Interview.</string>
+  <string name="field_readiness_widget">Shoot readiness</string>
+  <string name="field_readiness_description">Check the latest battery, storage, thermal and readiness readings.</string>
+  <string name="field_shot_widget">Next shot</string>
+  <string name="field_shot_description">See the current shot and open the shot plan.</string>
+</resources>

@@ -3120,6 +3120,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             action("Playback speed and crop in editor") { beforeTake { startActivity(Intent(this,DevelopUgandaEditorActivity::class.java)) } }
             note("Capture codec, sampling and sensor window","CameraX negotiates the capture codec and chroma sampling. HLG requests 10-bit. Open-gate, ProRes and RAW video are unavailable in this recorder.")
             dial("Focus peaking and zebras","Preview only. Peaking marks contrast edges. Zebras mark bright areas.",listOf("OFF","PEAK","ZEBRA","PEAK + ZEBRA"),v287AssistModeLabel()) { v287SetAssistMode(it) }
+            action("Focus assistant settings") { FieldFocusAssistant.settings(this) { syncFieldFocusAssistant() } }
             dial("Zebra threshold","Percentage of display luma at which zebra stripes start.",(70..100).map { "$it%" },"$proZebra%") { proZebra=it.removeSuffix("%").toInt(); shotAssistView.zebraThreshold=(255*proZebra/100f).roundToInt() }
             toggle("Focus magnifier","Magnify the preview centre by 2× to inspect focus. The recorded frame stays at the selected zoom.",focusPunchIn) {
                 focusPunchIn=it; previewView.scaleX=if(it) 2f else 1f; previewView.scaleY=previewView.scaleX
@@ -9688,15 +9689,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 true
             )
 
-        v251ProAssistEnabled =
-            prefs.getBoolean(
-                "pro_assist",
-                false
-            )
+        syncFieldFocusAssistant()
+    }
 
-        if (v251ProAssistEnabled) {
-            shotAssistModeIndex =
-                DevelopUgandaShotAssistView.MODE_BOTH
+    private fun syncFieldFocusAssistant() {
+        shotAssistModeIndex = FieldFocusAssistant.mode(this)
+        v251ProAssistEnabled = shotAssistModeIndex != DevelopUgandaShotAssistView.MODE_OFF
+        if (::shotAssistView.isInitialized) {
+            shotAssistView.updateFocusStyle()
+            markStudioFocus(studioFocusAssist)
+        }
+        if (::assistButton.isInitialized) {
+            assistButton.text = "ASSIST ▾" + System.lineSeparator() + shotAssistModeLabels[shotAssistModeIndex]
+            assistButton.isSelected = v251ProAssistEnabled
         }
     }
 
@@ -9706,6 +9711,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             Context.MODE_PRIVATE
         )
             .edit()
+            .putInt("monitor_mode", shotAssistModeIndex)
             .putBoolean(
                 "clean_master",
                 v251CleanMasterRecord
@@ -10471,6 +10477,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     DevelopUgandaShotAssistView.MODE_OFF
         }
 
+        v251ProAssistEnabled = shotAssistModeIndex != DevelopUgandaShotAssistView.MODE_OFF
+        saveV251ProAssistPreferences()
         toast(
             when (
                 shotAssistModeIndex
@@ -15818,6 +15826,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     override fun onResume() {
         super.onResume()
+        syncFieldFocusAssistant()
         cameraActivityResumed = true
         if (!cameraUiReady) return
         resumeCameraRuntime()

@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp" android:background="@drawable/du_field_widget_surface">
+  <TextView android:id="@+id/field_widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/field_camera_widget" android:textStyle="bold" android:textColor="#F1F5FA" android:textSize="16sp" />
+  <TextView android:id="@+id/field_widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="#C5D4E7" android:textSize="13sp" />
+  <LinearLayout android:id="@+id/widget_row_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <TextView android:id="@+id/mode_main" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" />
+    <TextView android:id="@+id/mode_live" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" />
+    <TextView android:id="@+id/mode_tiktok" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/widget_row_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <TextView android:id="@+id/mode_status" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" />
+    <TextView android:id="@+id/mode_interview" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" />
+  </LinearLayout>
+  <LinearLayout android:id="@+id/widget_row_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <TextView android:id="@+id/widget_open" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" />
+    <TextView android:id="@+id/widget_refresh" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" />
+  </LinearLayout>
+</LinearLayout>

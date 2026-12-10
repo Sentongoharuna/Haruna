@@ -69,6 +69,18 @@ class DevelopUgandaShotAssistView(
             textSize = 22f
         }
 
+    @Volatile private var edgeThreshold = FieldFocusAssistant.threshold(context)
+    private var centerGuide = FieldFocusAssistant.center(context)
+
+    fun updateFocusStyle() {
+        edgeThreshold = FieldFocusAssistant.threshold(context)
+        peakPaint.color = FieldFocusAssistant.colour(context)
+        centerGuide = FieldFocusAssistant.center(context)
+        invalidate()
+    }
+
+    init { updateFocusStyle() }
+
     fun setAssistMode(
         mode: Int
     ) {
@@ -236,7 +248,7 @@ class DevelopUgandaShotAssistView(
 
                             if (
                                 contrast >=
-                                    76 &&
+                                    edgeThreshold &&
                                 edge.size <
                                     1600
                             ) {
@@ -305,7 +317,7 @@ class DevelopUgandaShotAssistView(
                     }
                 }
 
-                bitmap.recycle()
+                if (bitmap !== source) bitmap.recycle()
 
                 edgePoints =
                     edge.toFloatArray()
@@ -346,6 +358,10 @@ class DevelopUgandaShotAssistView(
             mode ==
                 MODE_BOTH
         ) {
+            if (centerGuide) {
+                val radius = 12f * resources.displayMetrics.density
+                canvas.drawCircle(width / 2f, height / 2f, radius, peakPaint)
+            }
             val points =
                 edgePoints
 

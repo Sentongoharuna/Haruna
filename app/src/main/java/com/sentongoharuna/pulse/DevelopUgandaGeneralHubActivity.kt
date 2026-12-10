@@ -58,6 +58,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val cards = mutableListOf<CardRefs>()
+    private var workspaceWidgets: FieldWidgets.Workspace? = null
+    private var buildingStage = ""
+    private val pageControls by lazy { WorkflowPageControls(this) { refreshLiveCards(false) } }
     private val sections = mutableListOf<View>()
     private var flowTrack: LinearLayout? = null
     private var lastOpenedCard: View? = null
@@ -144,6 +147,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val live: TextView?,
         val liveProvider: (() -> String)?,
         val liveColor: Int,
+        val stage: String,
+        val description: TextView,
     )
 
     private data class MetricCardRefs(
@@ -276,6 +281,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        workspaceWidgets?.refresh()
+        pageControls.refresh()
         refreshModeSelection?.invoke()
         if (initialAppearance != DevelopUgandaAppearance.snapshot(this)) {
             recreate()
@@ -404,6 +411,13 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(space(12), space(12), space(12), space(24))
             setBackgroundColor(ink)
+        }
+
+        fun workflowSection(stage: String, title: String): TextView {
+            buildingStage = stage
+            val heading = section(page, title)
+            page.addView(pageControls.panel(stage))
+            return heading
         }
 
         val stageLinks = mutableListOf<Pair<String, View>>("Home" to scroll)
@@ -549,6 +563,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                             }.setNegativeButton("Cancel", null).show()
                     }.show()
             })
+            workspaceWidgets = FieldWidgets.Workspace(home).also { workspace.addView(it) }
             workspace.addView(setup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(8) })
             workspace.addView(v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
                 DevelopUgandaResponsiveDeviceLayout.showChooser(home, onChanged = { home.recreate() })
@@ -598,7 +613,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(console)
         })
 
-        stageLinks += "Prepare" to section(page, "Prepare the shoot")
+        stageLinks += "Prepare" to workflowSection("Prepare", "Prepare the shoot")
         page.addView(
             routeCard(
                 "Story planner",
@@ -627,7 +642,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
         )
 
-        stageLinks += "Shoot" to section(page, "Choose a camera")
+        stageLinks += "Shoot" to workflowSection("Shoot", "Choose a camera")
         DevelopUgandaModeProfiles.all().forEach { profile ->
             page.addView(routeCard(profile) { modeRouteStatus(profile) })
         }
@@ -640,7 +655,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ) { DevelopUgandaV277LightingExposure.lightStatus(this) }
         )
 
-        stageLinks += "Direct" to section(page, "Direct and monitor")
+        stageLinks += "Direct" to workflowSection("Direct", "Direct and monitor")
         page.addView(
             routeCard(
                 "Director monitor",
@@ -674,7 +689,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ) { directorSetupStatus(true) }
         )
 
-        stageLinks += "Review" to section(page, "Review and color")
+        stageLinks += "Review" to workflowSection("Review", "Review and color")
         page.addView(
             routeCard(
                 "Multi-camera review",
@@ -719,7 +734,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
         )
 
-        stageLinks += "Deliver" to section(page, "Edit and deliver")
+        stageLinks += "Deliver" to workflowSection("Deliver", "Edit and deliver")
         page.addView(
             routeCard(
                 "Delivery queue",
@@ -745,7 +760,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ) { "DELIVERY ${DevelopUgandaV269StoryDeskStore.socialPreset(this)} • ${DevelopUgandaV269StoryDeskStore.brandMode(this)}" }
         )
 
-        stageLinks += "Advanced" to section(page, "Advanced tools")
+        stageLinks += "Advanced" to workflowSection("Advanced", "Advanced tools")
         page.addView(buildFlowTrack())
         page.addView(buildV280SmartDirector())
         page.addView(buildV279ActiveShootingHome())
@@ -1046,6 +1061,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             DevelopUgandaV28012ProWorkflowConsole.clearManualStage(this)
             refreshV28012ProWorkflowConsole(false)
         }
+        action("reference", "Compare readings") { WorkflowStageInspector.show(this, "Production") }
         action("master", "Master check") {
             DevelopUgandaDialogStyler.PageBuilder(this).setTitle("Master check")
                 .setMessage(DevelopUgandaV28018LiveOperatorIntelligence.masterSummary(DevelopUgandaV28012ProWorkflowConsole.snapshot(this)))
@@ -2963,15 +2979,17 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val arrow = text("›", 17f, white, true).apply { gravity = Gravity.CENTER }
         titleRow.addView(arrow, LinearLayout.LayoutParams(dp(28), dp(28)))
         shell.addView(titleRow)
-        shell.addView(text(detail, 11f, muted, false).apply {
+        val description = text(detail, 11f, muted, false).apply {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, space(3), 0, 0)
-        })
+            visibility = if (pageControls.enabled(buildingStage, "descriptions")) View.VISIBLE else View.GONE
+        }
+        shell.addView(description)
 
         val live = if (liveProvider != null) {
             var initialFault: DevelopUgandaV28012RuntimeGuard.UiFault? = null
-            val initialLive = try { liveProvider() } catch (t: Throwable) {
+            val initialLive = try { if (pageControls.enabled(buildingStage, "readings") && liveCardDataEnabled()) liveProvider() else "" } catch (t: Throwable) {
                 DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "CARD $title", t).also {
                     initialFault = it
                 }
@@ -2980,7 +2998,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             text(initialLive, 7.4f, accent, true).apply {
                 tag = "du_state_value"
                 setPadding(0, space(6), 0, 0)
-                visibility = if (liveCardDataEnabled()) View.VISIBLE else View.GONE
+                visibility = if (liveCardDataEnabled() && pageControls.enabled(buildingStage, "readings")) View.VISIBLE else View.GONE
                 initialFault?.let { fault ->
                     tag = fault
                     setTextColor(muted)
@@ -3010,7 +3028,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             accent,
         )
 
-        val refs = CardRefs(title, shell, arrow, live, liveProvider, accent)
+        val refs = CardRefs(title, shell, arrow, live, liveProvider, accent, buildingStage, description)
         cards.add(refs)
         return shell
     }
@@ -3025,9 +3043,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private fun refreshLiveCards(animated: Boolean) {
         val enabled = liveCardDataEnabled()
         cards.forEach { refs ->
+            refs.description.visibility = if (pageControls.enabled(refs.stage, "descriptions")) View.VISIBLE else View.GONE
+            val show = enabled && pageControls.enabled(refs.stage, "readings")
             val view = refs.live ?: return@forEach
-            view.visibility = if (enabled) View.VISIBLE else View.GONE
-            if (!enabled) return@forEach
+            view.visibility = if (show) View.VISIBLE else View.GONE
+            if (!show) return@forEach
             val provider = refs.liveProvider ?: return@forEach
             val next = try {
                 provider().also {

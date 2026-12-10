@@ -69,6 +69,7 @@ object DevelopUgandaV269StoryDeskStore {
         if (shot !in SHOTS) return
         prefs(context).edit().putString("active_shot", shot).apply()
         addActivity(context, "NEXT SHOT • $shot")
+        FieldWidgets.refreshInstalled(context, FieldWidgetKind.SHOT)
     }
 
     fun isShotDone(context: Context, shot: String): Boolean = prefs(context).getBoolean("shot_${shot.replace('-', '_')}_done", false)
@@ -78,6 +79,7 @@ object DevelopUgandaV269StoryDeskStore {
         prefs(context).edit().putBoolean("shot_${shot.replace('-', '_')}_done", done).apply()
         addActivity(context, if (done) "SHOT COMPLETE • $shot" else "SHOT REOPENED • $shot")
         if (done && activeShot(context) == shot) advanceToNextMissing(context)
+        FieldWidgets.refreshInstalled(context, FieldWidgetKind.SHOT)
     }
 
     private fun advanceToNextMissing(context: Context) {

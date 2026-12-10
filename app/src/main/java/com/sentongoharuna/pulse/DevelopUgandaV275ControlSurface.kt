@@ -372,25 +372,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
             addView(label(detail, 13f, muted, false).apply { setPadding(0, space(2), 0, 0) })
         }
         row.addView(copy, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val tagStyle = StudioCardStyle.badge(this)
-        val pill = androidx.appcompat.widget.SwitchCompat(this).apply {
-            tag = "state_tag_$title"
-            isClickable = false
-            isFocusable = false
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            showText = false
-            switchPadding = space(6)
-            switchMinWidth = dp(36)
-            gravity = Gravity.CENTER
-            minHeight = dp(48)
-            if (tagStyle != StudioCardStyle.Badge.TRACK) {
-                thumbDrawable = null
-                trackDrawable = null
-                switchMinWidth = 0
-                switchPadding = 0
-            }
-            DevelopUgandaFivemods8Theme.applyTypeScale(this, 13f)
-        }
+        val pill = QMainStateTag(this).apply { tag = "state_tag_$title" }
         row.addView(pill, LinearLayout.LayoutParams(-2, -2).apply { marginStart = space(8) })
         row.setAccessibilityDelegate(object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
@@ -403,9 +385,7 @@ abstract class DevelopUgandaV275SettingsBaseActivity : AppCompatActivity() {
         fun sync() {
             val on = state()
             val word = if (on) "On" else "Off"
-            pill.text = if (tagStyle == StudioCardStyle.Badge.SYMBOL) (if (on) "✓  " else "○  ") + word else word
-            pill.isChecked = on
-            pill.setTextColor(if (on) white else muted)
+            pill.show(on, StudioCardStyle.badge(this), StudioCardStyle.motion(this))
             androidx.core.view.ViewCompat.setStateDescription(row, word)
             row.contentDescription = "$title. $detail"
             StudioCardStyle.bind(row, StudioCardStyle.Role.SETTING, gold, on)

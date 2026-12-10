@@ -81,6 +81,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private lateinit var root: FrameLayout
     internal var tabletop: TabletopCameraLayout? = null
         private set
+    private lateinit var focusAssist: DevelopUgandaShotAssistView
     private lateinit var previewView: PreviewView
     private lateinit var livePreviewToneView: View
     private lateinit var liveDirectorOverlayView: DevelopUgandaDirectorOverlayView
@@ -344,6 +345,16 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             }
         }
 
+    private val focusFrame = object : Runnable {
+        override fun run() {
+            if (!::focusAssist.isInitialized || !FieldFocusAssistant.hasPeaking(this@DevelopUgandaLiveActivity)) return
+            if (previewView.previewStreamState.value == PreviewView.StreamState.STREAMING && previewView.isShown) {
+                previewView.bitmap?.let(focusAssist::submitFrame)
+            }
+            uiHandler.postDelayed(this, 650L)
+        }
+    }
+
     private val liveDirectorRunnable =
         object : Runnable {
             override fun run() {
@@ -454,11 +465,18 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::focusAssist.isInitialized) {
+            focusAssist.updateFocusStyle()
+            focusAssist.setAssistMode(if (FieldFocusAssistant.hasPeaking(this)) DevelopUgandaShotAssistView.MODE_PEAK else DevelopUgandaShotAssistView.MODE_OFF)
+        }
+        uiHandler.removeCallbacks(focusFrame)
+        if (FieldFocusAssistant.hasPeaking(this)) uiHandler.post(focusFrame)
         broadcastCameraChrome?.onResume()
         f12CameraShell?.onResume()
     }
 
     override fun onPause() {
+        uiHandler.removeCallbacks(focusFrame)
         if (recording != null) {
             DevelopUgandaV276RecordingSafety.addEvent(this, "INTERRUPTION • LIVE APP BACKGROUND/LOCK • FINALISE CLEAN")
             liveSubTitle.text = "LIVE STUDIO • INTERRUPTED • FINALISING CLEAN"
@@ -705,6 +723,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+        focusAssist = DevelopUgandaShotAssistView(this).apply {
+            isClickable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setAssistMode(if (FieldFocusAssistant.hasPeaking(context)) DevelopUgandaShotAssistView.MODE_PEAK else DevelopUgandaShotAssistView.MODE_OFF)
+        }
+        root.addView(focusAssist, FrameLayout.LayoutParams(-1, -1))
 
         livePreviewToneView =
             View(this).apply {
