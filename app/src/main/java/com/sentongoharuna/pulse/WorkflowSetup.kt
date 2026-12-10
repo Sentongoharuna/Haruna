@@ -55,6 +55,7 @@ internal object WorkflowSetup {
         e.putBoolean("initialized",true).apply()
         FieldWidgets.refreshInstalled(c,FieldWidgetKind.READINESS)
         FieldWidgets.refreshInstalled(c,FieldWidgetKind.SHOT)
+        FieldWidgets.refreshInstalled(c,FieldWidgetKind.BUDGET)
         return true
     }
     fun setups(a: Activity, changed: () -> Unit) {

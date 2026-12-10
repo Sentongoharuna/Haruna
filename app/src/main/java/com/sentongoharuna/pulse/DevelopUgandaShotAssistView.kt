@@ -31,23 +31,20 @@ class DevelopUgandaShotAssistView(
 
     @Volatile var zebraThreshold = 236
 
-    private val worker =
-        Executors.newSingleThreadExecutor()
+    private var worker: java.util.concurrent.ExecutorService? = null
+    private val busy = AtomicBoolean(false)
+    @Volatile private var assistMode = MODE_OFF
 
-    private val busy =
-        AtomicBoolean(false)
-
-    @Volatile
-    private var assistMode =
-        MODE_OFF
-
-    @Volatile
-    private var edgePoints =
-        FloatArray(0)
-
-    @Volatile
-    private var zebraRects =
-        FloatArray(0)
+    private data class Samples(val width: Int, val height: Int, val luma: IntArray, val contrast: IntArray)
+    private var samples: Samples? = null
+    private var dirty = true
+    private var edges = FloatArray(0)
+    private var stripes = FloatArray(0)
+    private var coverage = 0
+    private var lastZebra = -1
+    private var geometryWidth = 0
+    private var geometryHeight = 0
+    private var display = FieldFocusAssistant.display(context)
 
     private val peakPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -107,399 +104,124 @@ class DevelopUgandaShotAssistView(
         edgeThreshold = FieldFocusAssistant.threshold(context)
         peakPaint.color = FieldFocusAssistant.colour(context)
         centerGuide = FieldFocusAssistant.center(context)
+        display = FieldFocusAssistant.display(context)
+        peakPaint.alpha = display.opacity * 255 / 100
+        peakPaint.strokeWidth = display.stroke
+        dirty = true
         invalidate()
     }
 
     init { updateFocusStyle() }
 
-    fun setAssistMode(
-        mode: Int
-    ) {
-        assistMode =
-            mode.coerceIn(
-                MODE_OFF,
-                MODE_BOTH
-            )
-
-        if (
-            assistMode ==
-                MODE_OFF
-        ) {
-            edgePoints =
-                FloatArray(0)
-
-            zebraRects =
-                FloatArray(0)
+    fun setAssistMode(mode: Int) {
+        val next = mode.coerceIn(MODE_OFF,MODE_BOTH)
+        if (next != assistMode) {
+            assistMode = next
+            dirty = true
+            invalidate()
         }
-
-        postInvalidateOnAnimation()
     }
 
-    fun submitFrame(
-        source: Bitmap
-    ) {
-        if (
-            assistMode ==
-                MODE_OFF ||
-            source.width <=
-                0 ||
-            source.height <=
-                0 ||
-            !busy.compareAndSet(
-                false,
-                true
-            )
-        ) {
-            return
-        }
-
-        val modeSnapshot =
-            assistMode
-
-        worker.execute {
+    fun submitFrame(source: Bitmap) {
+        if (assistMode == MODE_OFF || source.isRecycled || !busy.compareAndSet(false,true)) return
+        val service = worker ?: Executors.newSingleThreadExecutor().also { worker = it }
+        service.execute {
             try {
-                val targetWidth =
-                    96
-
-                val targetHeight =
-                    max(
-                        72,
-                        (
-                            source.height *
-                                targetWidth.toFloat() /
-                                source.width.toFloat()
-                            ).roundToInt()
-                    )
-
-                val bitmap =
-                    Bitmap.createScaledBitmap(
-                        source,
-                        targetWidth,
-                        targetHeight,
-                        false
-                    )
-
-                val edge =
-                    ArrayList<Float>(
-                        900
-                    )
-
-                val zebra =
-                    ArrayList<Float>(
-                        500
-                    )
-
-                val sx =
-                    width.toFloat()
-                        .coerceAtLeast(
-                            1f
-                        ) /
-                        targetWidth.toFloat()
-
-                val sy =
-                    height.toFloat()
-                        .coerceAtLeast(
-                            1f
-                        ) /
-                        targetHeight.toFloat()
-
-                fun luma(
-                    pixel: Int
-                ): Int {
-                    val r =
-                        Color.red(
-                            pixel
-                        )
-
-                    val g =
-                        Color.green(
-                            pixel
-                        )
-
-                    val b =
-                        Color.blue(
-                            pixel
-                        )
-
-                    return (
-                        r * 54 +
-                            g * 183 +
-                            b * 19
-                        ) /
-                        256
+                val w = 96
+                val h = max(72,(source.height * w.toFloat() / source.width).roundToInt())
+                val bitmap = Bitmap.createScaledBitmap(source,w,h,false)
+                val luma = IntArray(w*h)
+                try { bitmap.getPixels(luma,0,w,0,0,w,h) }
+                finally { if (bitmap !== source) bitmap.recycle() }
+                for (i in luma.indices) {
+                    val pixel = luma[i]
+                    luma[i] = (Color.red(pixel)*54 + Color.green(pixel)*183 + Color.blue(pixel)*19)/256
                 }
-
-                for (
-                    y in
-                    1 until targetHeight - 1
-                ) {
-                    for (
-                        x in
-                        1 until targetWidth - 1
-                    ) {
-                        val here =
-                            luma(
-                                bitmap.getPixel(
-                                    x,
-                                    y
-                                )
-                            )
-
-                        if (
-                            modeSnapshot ==
-                                MODE_PEAK ||
-                            modeSnapshot ==
-                                MODE_BOTH
-                        ) {
-                            val right =
-                                luma(
-                                    bitmap.getPixel(
-                                        x + 1,
-                                        y
-                                    )
-                                )
-
-                            val down =
-                                luma(
-                                    bitmap.getPixel(
-                                        x,
-                                        y + 1
-                                    )
-                                )
-
-                            val contrast =
-                                abs(
-                                    here -
-                                        right
-                                ) +
-                                    abs(
-                                        here -
-                                            down
-                                    )
-
-                            if (
-                                contrast >=
-                                    edgeThreshold &&
-                                edge.size <
-                                    1600
-                            ) {
-                                edge.add(
-                                    (
-                                        x +
-                                            0.5f
-                                        ) *
-                                        sx
-                                )
-
-                                edge.add(
-                                    (
-                                        y +
-                                            0.5f
-                                        ) *
-                                        sy
-                                )
-                            }
-                        }
-
-                        if (
-                            (
-                                modeSnapshot ==
-                                    MODE_ZEBRA ||
-                                modeSnapshot ==
-                                    MODE_BOTH
-                                ) &&
-                            here >=
-                                zebraThreshold &&
-                            x %
-                                4 ==
-                                0 &&
-                            y %
-                                4 ==
-                                0 &&
-                            zebra.size <
-                                1200
-                        ) {
-                            zebra.add(
-                                x *
-                                    sx
-                            )
-
-                            zebra.add(
-                                y *
-                                    sy
-                            )
-
-                            zebra.add(
-                                (
-                                    x +
-                                        4
-                                    ) *
-                                    sx
-                            )
-
-                            zebra.add(
-                                (
-                                    y +
-                                        4
-                                    ) *
-                                    sy
-                            )
-                        }
+                val contrast = IntArray(luma.size)
+                for (y in 1 until h-1) for (x in 1 until w-1) {
+                    val i = y*w+x
+                    contrast[i] = abs(luma[i]-luma[i+1]) + abs(luma[i]-luma[i+w])
+                }
+                val next = Samples(w,h,luma,contrast)
+                post {
+                    if (worker === service) {
+                        samples = next
+                        dirty = true
+                        postInvalidateOnAnimation()
                     }
                 }
-
-                if (bitmap !== source) bitmap.recycle()
-
-                edgePoints =
-                    edge.toFloatArray()
-
-                zebraRects =
-                    zebra.toFloatArray()
-
-                postInvalidateOnAnimation()
-            } catch (_: Exception) {
-            } finally {
-                busy.set(
-                    false
-                )
-            }
+            } catch (_: IllegalStateException) {
+                // A camera frame may be released while the preview is being replaced.
+            } finally { busy.set(false) }
         }
     }
 
-    override fun onDraw(
-        canvas: Canvas
-    ) {
-        super.onDraw(
-            canvas
-        )
+    private fun rebuild(frame: Samples) {
+        val region = FieldFocusAssistant.region(display.region)
+        val edge = FloatArray(if (assistMode and MODE_PEAK != 0) frame.contrast.size*4 else 0)
+        val zebra = FloatArray(if (assistMode and MODE_ZEBRA != 0) frame.luma.size/2+16 else 0)
+        val sx = width.toFloat()/frame.width
+        val sy = height.toFloat()/frame.height
+        var n = 0
+        var z = 0
+        var inspected = 0
+        for (y in 1 until frame.height-1) for (x in 1 until frame.width-1) {
+            val i = y*frame.width+x
+            if (edge.isNotEmpty() && region.contains((x+.5f)/frame.width,(y+.5f)/frame.height)) {
+                inspected++
+                if (frame.contrast[i] >= edgeThreshold) {
+                    val px = (x+.5f)*sx
+                    val py = (y+.5f)*sy
+                    edge[n++] = px-3f; edge[n++] = py
+                    edge[n++] = px+3f; edge[n++] = py
+                }
+            }
+            if (zebra.isNotEmpty() && x%4 == 0 && y%4 == 0 && frame.luma[i] >= zebraThreshold) {
+                zebra[z++] = x*sx; zebra[z++] = (y+4)*sy
+                zebra[z++] = (x+4)*sx; zebra[z++] = y*sy
+            }
+        }
+        edges = edge.copyOf(n)
+        stripes = zebra.copyOf(z)
+        coverage = if (inspected == 0) 0 else (n/4.0*100/inspected).roundToInt()
+        dirty = false
+        geometryWidth = width; geometryHeight = height; lastZebra = zebraThreshold
+    }
 
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
         drawFraming(canvas)
-        val mode =
-            assistMode
-
-        if (
-            mode ==
-                MODE_OFF
-        ) {
-            return
+        if (assistMode == MODE_OFF) return
+        val frame = samples
+        if (frame != null && (dirty || width != geometryWidth || height != geometryHeight || lastZebra != zebraThreshold)) rebuild(frame)
+        val peak = assistMode and MODE_PEAK != 0
+        if (peak) {
+            val r = FieldFocusAssistant.region(display.region)
+            val area = android.graphics.RectF(r.left*width,r.top*height,r.right*width,r.bottom*height)
+            if (display.boundary && display.region != 0) canvas.drawRect(area,peakPaint)
+            val saved = canvas.save()
+            canvas.clipRect(area)
+            if (display.split) canvas.clipRect(area.centerX(),area.top,area.right,area.bottom)
+            if (frame != null && edges.isNotEmpty()) canvas.drawLines(edges,peakPaint)
+            canvas.restoreToCount(saved)
+            if (display.split) canvas.drawLine(area.centerX(),area.top,area.centerX(),area.bottom,peakPaint)
+            if (centerGuide) canvas.drawCircle(width/2f,height/2f,12f*resources.displayMetrics.density,peakPaint)
         }
-
-        if (
-            mode ==
-                MODE_PEAK ||
-            mode ==
-                MODE_BOTH
-        ) {
-            if (centerGuide) {
-                val radius = 12f * resources.displayMetrics.density
-                canvas.drawCircle(width / 2f, height / 2f, radius, peakPaint)
-            }
-            val points =
-                edgePoints
-
-            var i =
-                0
-
-            while (
-                i +
-                    1 <
-                points.size
-            ) {
-                val x =
-                    points[i]
-
-                val y =
-                    points[
-                        i + 1
-                    ]
-
-                canvas.drawLine(
-                    x -
-                        3f,
-                    y,
-                    x +
-                        3f,
-                    y,
-                    peakPaint
-                )
-
-                i +=
-                    2
-            }
+        if (frame != null && assistMode and MODE_ZEBRA != 0 && stripes.isNotEmpty()) canvas.drawLines(stripes,zebraPaint)
+        val name = when (assistMode) {
+            MODE_PEAK -> "ASSIST • EDGE PEAK"
+            MODE_ZEBRA -> "ASSIST • ZEBRA"
+            else -> "ASSIST • PEAK + ZEBRA"
         }
-
-        if (
-            mode ==
-                MODE_ZEBRA ||
-            mode ==
-                MODE_BOTH
-        ) {
-            val rects =
-                zebraRects
-
-            var i =
-                0
-
-            while (
-                i +
-                    3 <
-                rects.size
-            ) {
-                val left =
-                    rects[i]
-
-                val top =
-                    rects[
-                        i + 1
-                    ]
-
-                val right =
-                    rects[
-                        i + 2
-                    ]
-
-                val bottom =
-                    rects[
-                        i + 3
-                    ]
-
-                canvas.drawLine(
-                    left,
-                    bottom,
-                    right,
-                    top,
-                    zebraPaint
-                )
-
-                i +=
-                    4
-            }
-        }
-
-        canvas.drawText(
-            when (mode) {
-                MODE_PEAK ->
-                    "ASSIST • EDGE PEAK"
-
-                MODE_ZEBRA ->
-                    "ASSIST • ZEBRA"
-
-                else ->
-                    "ASSIST • PEAK + ZEBRA"
-            },
-            22f,
-            height -
-                28f,
-            labelPaint
-        )
+        val label = if (peak && display.density && frame != null) "$name · $coverage% edges" else name
+        canvas.drawText(label,22f,height-28f,labelPaint)
     }
 
     override fun onDetachedFromWindow() {
-        try {
-            worker.shutdownNow()
-        } catch (_: Exception) {
-        }
-
+        worker?.shutdown()
+        worker = null
+        samples = null
+        dirty = true
         super.onDetachedFromWindow()
     }
 }

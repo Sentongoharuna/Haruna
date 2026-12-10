@@ -35,11 +35,13 @@ internal object WorkflowMap {
         if (route.hasReading) option("Show live reading","readings",true)
         option("Show navigation arrow","arrow",true)
         option("Expand description","expanded",false)
+        option("Show tag labels","tagLabels",true)
+        body.addView(WorkflowSetup.button(a,"Edit card tags","route_edit_tags") { WorkflowTags.edit(a,route,changed) })
         val dialog = DevelopUgandaDialogStyler.PageBuilder(a).setTitle(route.title)
             .setView(ScrollView(a).apply { addView(body) }).setNegativeButton("Done",null)
             .setNeutralButton("Use stage defaults") { _,_ ->
                 val e = p.edit()
-                listOf("visible","star","descriptions","readings","arrow","expanded").forEach { e.remove("card.${route.id}.$it") }
+                listOf("visible","star","descriptions","readings","arrow","expanded","tagLabels").forEach { e.remove("card.${route.id}.$it") }
                 e.apply(); changed()
             }.show()
         dialog.setOnDismissListener { changed() }
@@ -56,6 +58,9 @@ internal object WorkflowMap {
         body.addView(HorizontalScrollView(a).apply { addView(stages); isHorizontalScrollBarEnabled = false })
         val filterRow = LinearLayout(a)
         body.addView(HorizontalScrollView(a).apply { addView(filterRow); isHorizontalScrollBarEnabled = false })
+        val tagRow = LinearLayout(a)
+        body.addView(HorizontalScrollView(a).apply { addView(tagRow); isHorizontalScrollBarEnabled = false })
+        val activeTags = mutableSetOf<String>()
         val summary = WorkflowSetup.title(a,"")
         body.addView(summary)
         val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
@@ -68,9 +73,22 @@ internal object WorkflowMap {
         fun flag(r: WorkflowRoute, key: String, default: Boolean) = WorkflowSetup.effective(p,r.stage,r.id,key,default)
         fun render() {
             val query = search.text.toString().trim()
+            val tags = routes.associate { it.id to WorkflowTags.assigned(p,it.id) }
+            val used = tags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+            activeTags.retainAll(used.toSet())
+            tagRow.removeAllViews()
+            tagRow.visibility = if (used.isEmpty()) View.GONE else View.VISIBLE
+            for (tag in used) {
+                val selected = tag in activeTags
+                tagRow.addView(WorkflowSetup.button(a,(if (selected) "✓ " else "") + tag,"map_tag_$tag") {
+                    if (!activeTags.add(tag)) activeTags.remove(tag)
+                    render()
+                }.apply { isSelected = selected; contentDescription = "Filter by $tag" })
+            }
             val matches = routes.filter { r ->
                 (stage == null || stage == r.stage) &&
-                    (query.isEmpty() || r.title.contains(query,true) || r.stage.contains(query,true)) &&
+                    (query.isEmpty() || r.title.contains(query,true) || r.stage.contains(query,true) || tags[r.id].orEmpty().any { it.contains(query,true) }) &&
+                    tags[r.id].orEmpty().containsAll(activeTags) &&
                     when (filter) {
                         "Starred" -> flag(r,"star",false)
                         "Hidden" -> !flag(r,"visible",true)
@@ -88,7 +106,7 @@ internal object WorkflowMap {
                 val label = listOf("All cards","Starred","Hidden")[i]
                 b.isSelected = filter == label; b.text = (if (b.isSelected) "✓ " else "") + label
             }
-            chart.select(stage, matches)
+            chart.select(stage, matches, tags)
             summary.text = when {
                 matches.isEmpty() -> "No matching cards"
                 matches.size == 1 -> "1 card"
@@ -102,7 +120,8 @@ internal object WorkflowMap {
                 }
                 val row = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL }
                 val label = (if (flag(r,"star",false)) "★ " else "") + r.title + (if (flag(r,"visible",true)) "" else " · Hidden")
-                val launch = WorkflowSetup.button(a,label,"map_launch_" + r.id) { dialog.dismiss(); r.open() }
+                val tagText = if (flag(r,"tagLabels",true)) tags[r.id].orEmpty().joinToString(" · ") else ""
+                val launch = WorkflowSetup.button(a,if (tagText.isEmpty()) label else label + "\n" + tagText,"map_launch_" + r.id) { dialog.dismiss(); r.open() }
                 launch.gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 row.addView(launch,LinearLayout.LayoutParams(0,-2,1f))
                 row.addView(WorkflowSetup.button(a,"Options","map_options_" + r.id) {
@@ -141,7 +160,9 @@ private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val 
     }
     private var active: String? = null
     private var matched = emptySet<String>()
-    fun select(stage: String?, matches: List<WorkflowRoute>) {
+    private var tagLinks = emptyMap<String,List<String>>()
+    fun select(stage: String?, matches: List<WorkflowRoute>, tags: Map<String,List<String>>) {
+        tagLinks = tags
         active = stage; matched = matches.map { it.id }.toSet()
         contentDescription = "Workflow connections. " + (stage ?: "All stages") + ". " + matches.size + " matching cards."
         invalidate()
@@ -159,6 +180,7 @@ private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val 
             val a = hub(stages.indexOf(left)); val b = hub(stages.indexOf(right))
             canvas.drawLine(a.x,a.y,b.x,b.y,ink)
         }
+        val linkedPoints = mutableMapOf<String,MutableList<PointF>>()
         for ((i,stage) in stages.withIndex()) {
             val parent = hub(i)
             ink.color = if (stage == active) theme.accent else theme.outline
@@ -167,6 +189,9 @@ private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val 
             for ((n,card) in cards.withIndex()) {
                 val fraction = (n + .5) / cards.size
                 val tip = point(angle(i)+(fraction-.5)*Math.PI*.30,r)
+                if (card.id in matched) for (tag in tagLinks[card.id].orEmpty()) {
+                    linkedPoints.getOrPut(tag) { mutableListOf() }.add(tip)
+                }
                 ink.color = if (card.id in matched) theme.accent else theme.outline
                 ink.alpha = if (card.id in matched) 190 else 65
                 canvas.drawLine(parent.x,parent.y,tip.x,tip.y,ink)
@@ -175,6 +200,11 @@ private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val 
             }
             ink.color = if (stage == active) theme.accent else theme.content
             canvas.drawCircle(parent.x,parent.y,3.5f*density,ink)
+        }
+        for ((tag, points) in linkedPoints) {
+            ink.color = android.graphics.Color.HSVToColor(150,floatArrayOf(Math.floorMod(tag.hashCode(),360).toFloat(), .56f, .96f))
+            for (i in 1 until points.size) canvas.drawLine(points[i-1].x,points[i-1].y,points[i].x,points[i].y,ink)
+            if (points.size > 2) canvas.drawLine(points.last().x,points.last().y,points.first().x,points.first().y,ink)
         }
         ink.color = theme.accent
         canvas.drawCircle(width/2f,height/2f,4.5f*density,ink)

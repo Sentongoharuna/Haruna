@@ -43,6 +43,15 @@ internal fun checkConnectedSetup(test: Instrumentation, app: Context, hub: Activ
         check(options.performClick())
     }
     test.waitForIdleSync()
+    ui { check(window("route_edit_tags").performClick()) }
+    test.waitForIdleSync()
+    val custom = "Location " + layout
+    ui {
+        (window("card_new_tag") as EditText).setText(custom)
+        check(window("card_add_tag").performClick())
+        check(window("tag_choice_$custom").createAccessibilityNodeInfo().isChecked)
+    }
+    done("card_new_tag")
     ui { check(window("route_option_star").performClick()); check(window("route_option_visible").performClick()) }
     done("route_option_star")
     ui {
@@ -57,6 +66,22 @@ internal fun checkConnectedSetup(test: Instrumentation, app: Context, hub: Activ
     ui { check(window("route_option_star").rootView.findViewById<Button>(android.R.id.button3).performClick()) }
     test.waitForIdleSync()
     ui { check(window("map_filter_All cards").performClick()) }
+    ui {
+        check(window("map_tag_$custom").performClick())
+        val results = all(window("map_search").rootView).filterIsInstance<Button>().filter { it.tag?.toString().orEmpty().startsWith("map_launch_") }.toList()
+        check(results.size == 1 && results.first().text.contains(custom))
+    }
+    saveWorkflowScreenshot(test,app,"Tags" + layout)
+    ui {
+        check(window("map_tag_$custom").performClick())
+        val tagged = all(window("map_search").rootView).filterIsInstance<Button>().first { it.tag?.toString().orEmpty().startsWith("map_launch_") && it.text.contains(custom) }
+        val id = tagged.tag.toString().removePrefix("map_launch_")
+        check(window("map_options_$id").performClick())
+        check(window("route_edit_tags").performClick())
+        check(window("tag_choice_$custom").performClick())
+    }
+    done("card_new_tag")
+    done("route_edit_tags")
     saveWorkflowScreenshot(test,app,"WorkflowMap" + layout)
     done("map_search")
 
@@ -87,7 +112,35 @@ internal fun checkConnectedSetup(test: Instrumentation, app: Context, hub: Activ
         ui { CameraFraming.settings(hub,first) {} }
         test.waitForIdleSync()
         saveWorkflowScreenshot(test,app,"CameraFraming" + layout)
+        ui {
+            check(window("framing_dot").performClick())
+            check(window("framing_diagonals").performClick())
+            check(window("framing_golden").performClick())
+            check(CameraFraming.read(app,first).dot && CameraFraming.read(app,first).diagonals && CameraFraming.read(app,first).golden)
+            CameraFraming.copyTo(app,first,listOf(second))
+            check(CameraFraming.read(app,first) == CameraFraming.read(app,second))
+        }
+        saveWorkflowScreenshot(test,app,"FramingStudio" + layout)
         done("framing_enabled")
+        ui { NumberedToolSetup.detail(hub,3) {} }
+        ui {
+            check(window("tools.star.3").performClick())
+            check(window("tools.export.3").performClick())
+            check(prefs.getBoolean("tools.star.3",false) && !prefs.getBoolean("tools.export.3",true))
+        }
+        saveWorkflowScreenshot(test,app,"ToolOptions" + layout)
+        done("tools.star.3")
+        ui { check(root.findViewWithTag<Button>("stage_links_Shoot").performClick()) }
+        ui { check(window("Shoot.cameraLink.INTERVIEW").performClick()) }
+        done("Shoot.cameraLink.INTERVIEW")
+        ui {
+            val link = root.findViewWithTag<Button>("stage_link_Shoot_INTERVIEW")
+            check(link.visibility == View.VISIBLE && link.performClick())
+            check(window("linked_run_sheet").performClick())
+            check((window("run_camera") as TextView).text == DevelopUgandaModeProfiles.interview.displayName)
+        }
+        done("run_camera")
+        done("linked_framing")
     } finally {
         check(WorkflowSetup.recall(app,backup))
         archive.edit().remove(backup).remove(alternate).apply()

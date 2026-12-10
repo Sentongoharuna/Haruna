@@ -150,6 +150,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val stage: String,
         val description: TextView,
         val route: WorkflowRoute,
+        val tagLabel: TextView,
     )
 
     private data class MetricCardRefs(
@@ -1079,6 +1080,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 .setMessage(DevelopUgandaV28019FieldReliability.fullReport(this, DevelopUgandaV28012ProWorkflowConsole.snapshot(this)))
                 .setPositiveButton("Done", null).show()
         }
+        action("run_sheet", "Production run sheet") { ProductionRunSheet.show(this) }
         action("shot_list", "Shot checklist") {
             ProductionConsoleControls.shotList(this) { refreshV28012ProWorkflowConsole(false) }
         }
@@ -3011,6 +3013,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             visibility = if (option("descriptions")) View.VISIBLE else View.GONE
         }
         shell.addView(description)
+        val tagLabel = text("",12f,accent,false)
+        tagLabel.visibility = View.GONE
+        shell.addView(tagLabel)
 
         val live = if (liveProvider != null) {
             var initialFault: DevelopUgandaV28012RuntimeGuard.UiFault? = null
@@ -3053,7 +3058,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             accent,
         )
 
-        val refs = CardRefs(title, shell, arrow, live, liveProvider, accent, buildingStage, description, route)
+        val refs = CardRefs(title, shell, arrow, live, liveProvider, accent, buildingStage, description, route, tagLabel)
         cards.add(refs)
         return shell
     }
@@ -3075,6 +3080,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             refs.description.visibility = if (option("descriptions")) View.VISIBLE else View.GONE
             val lines = if (option("expanded",false)) Int.MAX_VALUE else 2
             if (refs.description.maxLines != lines) refs.description.maxLines = lines
+            val rawTags = if (option("tagLabels")) options[WorkflowTags.key(refs.route.id)] as? String else null
+            if (refs.tagLabel.tag != rawTags) {
+                refs.tagLabel.tag = rawTags
+                refs.tagLabel.text = WorkflowTags.decode(rawTags).joinToString(" · ")
+                refs.tagLabel.visibility = if (refs.tagLabel.text.isEmpty()) View.GONE else View.VISIBLE
+            }
             refs.arrow.visibility = if (option("arrow")) View.VISIBLE else View.GONE
             val show = visible && enabled && option("readings")
             val view = refs.live ?: return@forEach

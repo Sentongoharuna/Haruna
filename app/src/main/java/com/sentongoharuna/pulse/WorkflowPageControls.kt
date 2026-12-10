@@ -64,6 +64,7 @@ internal class WorkflowPageControls(private val activity: Activity, private val 
             }
         pageOption("readings", "Card readings")
         pageOption("descriptions", "Descriptions")
+        pageOption("tagLabels", "Card tag labels")
         when (stage) {
             "Prepare" -> control("shotlist", "Shot checklist", { DevelopUgandaV269StoryDeskStore.shotListEnabled(activity) }) {
                 activity.duSharedPreferences(DevelopUgandaV269StoryDeskStore.PREFS_NAME, Context.MODE_PRIVATE)
@@ -90,6 +91,16 @@ internal class WorkflowPageControls(private val activity: Activity, private val 
             }
         }
         grid.addView(WorkflowSetup.button(activity,"Card options","stage_card_options_$stage",browse))
+        val links = StageCameraLinks(activity,stage)
+        grid.addView(WorkflowSetup.button(activity,"Camera shortcuts","stage_links_$stage",links::edit))
+        grid.addView(links.view)
+        links.refresh()
+        refreshers += links::refresh
+        if (stage == "Prepare" || stage == "Shoot") {
+            grid.addView(WorkflowSetup.button(activity,"Production run sheet","stage_run_sheet_$stage") {
+                ProductionRunSheet.show(activity)
+            })
+        }
         if (stage == "Shoot") {
             grid.addView(WorkflowSetup.button(activity,"Camera framing guides","stage_framing_guides") {
                 CameraFraming.chooseCamera(activity,changed)

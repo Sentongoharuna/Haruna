@@ -18,7 +18,7 @@ internal class CameraToolsMenu(
     private val dismissReadouts: () -> Unit,
 ) {
     private enum class Group(val caption: String, val numbers: Set<Int>) {
-        ALL("All", emptySet()), SCENE("Scene", setOf(1, 2, 3, 10)),
+        ALL("All", emptySet()), STARRED("Starred", emptySet()), SCENE("Scene", setOf(1, 2, 3, 10)),
         TRACKING("Tracking", setOf(4, 5, 6, 7)), CAPTURE("Capture", setOf(8, 9, 11, 12));
         fun includes(number: Int) = this == ALL || number in numbers
     }
@@ -39,11 +39,16 @@ internal class CameraToolsMenu(
     private val layout = ViewTreeObserver.OnGlobalLayoutListener { place() }
     init { camera.onBackPressedDispatcher.addCallback(camera, back) }
 
-    fun recordedTools(group: Int): String? = tools.drop(group * 3).take(3).joinToString("\n") { tool ->
-        val title = tool.title.substringAfter(" • ", tool.title)
-        val value = runCatching { tool.status() }.getOrNull()?.replace('\n', ' ')?.ifBlank { null }
-        if (value == null) title else "$title: $value"
-    }.takeIf { it.isNotBlank() }
+    fun recordedTools(group: Int): String? {
+        val p = WorkflowSetup.prefs(camera)
+        return tools.drop(group * 3).take(3).mapIndexedNotNull { i, tool ->
+            val number = group * 3 + i + 1
+            if (!p.getBoolean("tools.export.$number",true)) return@mapIndexedNotNull null
+            val title = tool.title.substringAfter(" • ", tool.title)
+            val value = runCatching { tool.status() }.getOrNull()?.replace('\n',' ')?.ifBlank { null }
+            if (value == null) title else "$title: $value"
+        }.joinToString("\n").takeIf { it.isNotBlank() }
+    }
 
     fun close() {
         timer?.stop()
@@ -143,6 +148,10 @@ internal class CameraToolsMenu(
                 timer?.stop()
                 NumberedToolSetup.show(camera) { reveal(true) }
             })
+            items.addView(button("Production run sheet","numbered_tools_run_sheet") {
+                close()
+                ProductionRunSheet.show(camera,camera.part10CameraPage())
+            })
             pinnedTool?.let { tool ->
                 val pinned = button("Pinned · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_pinned") {
                     showControls(box, tool.title, tool.controls)
@@ -156,8 +165,9 @@ internal class CameraToolsMenu(
                     showControls(box, tool.title, tool.controls)
                 }.also { items.addView(it, LinearLayout.LayoutParams(-1, -2)) }
             }
+            val emptyGroup = WorkflowSetup.title(camera,"No starred tools in this view").also { items.addView(it) }
             val rows = tools.mapIndexed { index, (title, original, status) ->
-                button(title.removePrefix("Tool ") + if (option("tools.status")) "\n" + status() else "", "numbered_tool_${index + 1}") {
+                button(title.removePrefix("Tool ") + if ((setup["tools.reading." + (index+1)] as? Boolean) ?: option("tools.status")) "\n" + status() else "", "numbered_tool_${index + 1}") {
                     showControls(box, title, original)
                 }.also {
                     items.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
@@ -165,8 +175,10 @@ internal class CameraToolsMenu(
             }
             fun select(next: Group) {
                 group = next
-                rows.forEachIndexed { i, row -> row.visibility = if (shown(i) && group.includes(i + 1)) View.VISIBLE else View.GONE }
-                recent?.visibility = if (group.includes(previous + 1)) View.VISIBLE else View.GONE
+                fun includes(i: Int) = if (group == Group.STARRED) setup["tools.star." + (i+1)] == true else group.includes(i+1)
+                rows.forEachIndexed { i, row -> row.visibility = if (shown(i) && includes(i)) View.VISIBLE else View.GONE }
+                emptyGroup.visibility = if (group == Group.STARRED && rows.none { it.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
+                recent?.visibility = if (includes(previous)) View.VISIBLE else View.GONE
                 for ((i, kind) in Group.entries.withIndex()) {
                     val tab = categories.getChildAt(i) as Button
                     tab.isSelected = kind == group
@@ -231,6 +243,11 @@ internal class CameraToolsMenu(
             showPin(shouldPin)
         }
         navigation.addView(pin, LinearLayout.LayoutParams(-2, -2))
+        val index = tools.indexOfFirst { it.title == title }
+        if (index >= 0) navigation.addView(button("Options","numbered_tool_options") {
+            timer?.stop()
+            NumberedToolSetup.detail(camera,index+1) { reveal(true) }
+        })
         box.addView(navigation)
         box.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
     }

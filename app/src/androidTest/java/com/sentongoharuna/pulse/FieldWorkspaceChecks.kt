@@ -86,6 +86,45 @@ internal fun checkFieldWorkspace(test: Instrumentation, app: Context, hub: Activ
     }
     test.waitForIdleSync()
 
+    val fp = app.duSharedPreferences("develop_uganda_v251_pro_assist",Context.MODE_PRIVATE)
+    val keys = listOf("monitor_mode","pro_assist","focus_threshold","focus_colour","focus_split","focus_density","focus_region")
+    val original = fp.all.filterKeys { it in keys }
+    try {
+        ui {
+            fp.edit().putInt("focus_threshold",1).putInt("focus_colour",2).putInt("focus_region",0)
+                .putBoolean("focus_split",false).putBoolean("focus_density",true).apply()
+            FieldFocusAssistant.setPeak(app,false)
+            check(root.findViewWithTag<Button>("stage_focus_settings").performClick())
+        }
+        test.waitForIdleSync()
+        fun field(tag: String): View = WindowInspector.getGlobalWindowViews().asReversed()
+            .firstNotNullOf { it.findViewWithTag<View>(tag) }
+        await("Focus preview ready") { field("focus_sample").width > 0 }
+        saveWorkflowScreenshot(test,app,"FocusOff" + layout)
+        ui { check(field("focus_enabled").performClick()); check(field("focus_enabled").createAccessibilityNodeInfo().isChecked) }
+        fun greenPixels(): Int {
+            val overlay = field("focus_sample")
+            val image = Bitmap.createBitmap(overlay.width,overlay.height,Bitmap.Config.ARGB_8888)
+            try {
+                overlay.draw(Canvas(image))
+                val pixels = IntArray(image.width*image.height)
+                image.getPixels(pixels,0,image.width,0,0,image.width,image.height)
+                return pixels.count { Color.green(it) > 170 && Color.red(it) < 60 && Color.alpha(it) > 100 }
+            } finally { image.recycle() }
+        }
+        await("Focus preview has green highlights") { greenPixels() > 10 }
+        saveWorkflowScreenshot(test,app,"FocusOn" + layout)
+        ui { check(field("focus_split").performClick()); check(FieldFocusAssistant.display(app).split) }
+        saveWorkflowScreenshot(test,app,"FocusCompare" + layout)
+        ui { check(field("focus_sample").rootView.findViewById<Button>(android.R.id.button2).performClick()) }
+        test.waitForIdleSync()
+    } finally {
+        val e = fp.edit()
+        keys.forEach { e.remove(it) }
+        for ((k,v) in original) when(v) { is Int -> e.putInt(k,v); is Boolean -> e.putBoolean(k,v) }
+        e.apply()
+    }
+
     if (layout == "Phone") {
         val edge = Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
         for (x in 0 until 96) for (y in 0 until 96) edge.setPixel(x,y,if (x % 8 < 4) Color.WHITE else Color.BLACK)

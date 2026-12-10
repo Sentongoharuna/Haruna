@@ -15,7 +15,35 @@ internal object NumberedToolSetup {
         option("tools.resume","Show last-used shortcut",true)
         option("tools.pinned","Show pinned shortcut",true)
         for ((i,title) in titles.withIndex()) option("tools.show.${i+1}","${i+1}  $title",true)
+        body.addView(WorkflowSetup.button(a,"Individual tool options","tools.individual") {
+            DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Choose a tool")
+                .setItems(titles.mapIndexed { i,title -> "${i+1}  $title" }.toTypedArray()) { _,i -> detail(a,i+1) {} }
+                .setNegativeButton("Cancel",null).show()
+        })
         val dialog = WorkflowSetup.sheet(a,"Camera tool menu",body)
         dialog.setOnDismissListener { changed() }
+    }
+
+    fun detail(a: Activity, number: Int, changed: () -> Unit) {
+        val p = WorkflowSetup.prefs(a)
+        val body = WorkflowSetup.column(a)
+        val rows = WorkflowSetup.column(a)
+        body.addView(rows)
+        fun render() {
+            rows.removeAllViews()
+            fun option(field: String, label: String, fallback: Boolean) {
+                val key = "tools.$field.$number"
+                WorkflowSetup.toggle(a,rows,label,key,{ p.getBoolean(key,fallback) }) { p.edit().putBoolean(key,it).apply() }
+            }
+            option("star","Star this tool",false)
+            option("reading","Show its menu reading",p.getBoolean("tools.status",true))
+            option("export","Include in tool metadata when its burn-in group is enabled",true)
+        }
+        render()
+        body.addView(WorkflowSetup.button(a,"Restore tool defaults","tools.defaults.$number") {
+            p.edit().remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").apply()
+            render()
+        })
+        WorkflowSetup.sheet(a,titles[number-1],body).setOnDismissListener { changed() }
     }
 }

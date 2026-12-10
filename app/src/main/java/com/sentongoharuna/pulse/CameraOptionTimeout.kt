@@ -19,9 +19,9 @@ internal class CameraOptionTimeout private constructor(
 ) : View.OnAttachStateChangeListener {
     companion object {
         private val windows = java.util.WeakHashMap<Window, Input>()
-        private val durations = listOf(5,10,20,0)
+        private val durations = listOf(0,5,10,20,30,60,120)
         private fun prefs(c:Context)=c.duSharedPreferences("camera_option_timing",Context.MODE_PRIVATE)
-        fun seconds(c:Context)=prefs(c).getInt("seconds",10).takeIf { it in durations } ?: 10
+        fun seconds(c:Context)=prefs(c).getInt("seconds",0).takeIf { it in durations } ?: 0
         fun setSeconds(c:Context,value:Int) { if(value in durations) prefs(c).edit().putInt("seconds",value).apply() }
         fun caption(c:Context)=seconds(c).let { if(it==0) "Stay open" else "$it seconds" }
         fun duration(c:Context, defaultMs:Long):Long {

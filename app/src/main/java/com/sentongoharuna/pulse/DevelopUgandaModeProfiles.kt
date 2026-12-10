@@ -238,8 +238,10 @@ object DevelopUgandaModeProfiles {
         }
 
     fun rememberSelected(context: Context, page: DevelopUgandaCameraPage) {
-        context.duSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(SELECTED_PAGE, page.name).apply()
+        val prefs = context.duSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString(SELECTED_PAGE,null) == page.name) return
+        prefs.edit().putString(SELECTED_PAGE,page.name).apply()
+        FieldWidgets.refreshInstalled(context,FieldWidgetKind.BUDGET)
     }
 
     fun selected(context: Context): DevelopUgandaModeProfile {
