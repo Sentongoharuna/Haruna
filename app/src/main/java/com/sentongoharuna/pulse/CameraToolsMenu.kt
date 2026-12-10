@@ -100,8 +100,11 @@ internal class CameraToolsMenu(
             clipToOutline = true
         }
         panel = box
+        val setup = WorkflowSetup.prefs(camera).all
+        fun option(key: String) = setup[key] as? Boolean ?: true
+        fun shown(index: Int) = option("tools.show." + (index + 1))
         val pinnedTitle = preferences.getString("pinned_tool", null)
-        val pinnedTool = tools.firstOrNull { it.title == pinnedTitle }
+        val pinnedTool = tools.firstOrNull { it.title == pinnedTitle }?.takeIf { option("tools.pinned") && shown(tools.indexOf(it)) }
         if (!list) {
             val launcher = button("$caption ▾", "numbered_tools_touch") { reveal(true) }
             if (pinnedTool != null) {
@@ -136,6 +139,10 @@ internal class CameraToolsMenu(
                 addView(categories)
             }
             items.addView(rail)
+            items.addView(button("Customize tool menu","numbered_tools_customize") {
+                timer?.stop()
+                NumberedToolSetup.show(camera) { reveal(true) }
+            })
             pinnedTool?.let { tool ->
                 val pinned = button("Pinned · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_pinned") {
                     showControls(box, tool.title, tool.controls)
@@ -144,13 +151,13 @@ internal class CameraToolsMenu(
             }
             val recentTitle = preferences.getString("recent_title", null)
             val previous = tools.indexOfFirst { it.title == recentTitle }
-            val recent = tools.getOrNull(previous)?.takeUnless { it.title == pinnedTitle }?.let { tool ->
+            val recent = tools.getOrNull(previous)?.takeIf { option("tools.resume") && shown(previous) && it != pinnedTool }?.let { tool ->
                 button("Resume · " + tool.title.substringAfter(" • ", tool.title), "numbered_tools_resume") {
                     showControls(box, tool.title, tool.controls)
                 }.also { items.addView(it, LinearLayout.LayoutParams(-1, -2)) }
             }
             val rows = tools.mapIndexed { index, (title, original, status) ->
-                button(title.removePrefix("Tool ") + "\n" + status(), "numbered_tool_${index + 1}") {
+                button(title.removePrefix("Tool ") + if (option("tools.status")) "\n" + status() else "", "numbered_tool_${index + 1}") {
                     showControls(box, title, original)
                 }.also {
                     items.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
@@ -158,7 +165,7 @@ internal class CameraToolsMenu(
             }
             fun select(next: Group) {
                 group = next
-                rows.forEachIndexed { i, row -> row.visibility = if (group.includes(i + 1)) View.VISIBLE else View.GONE }
+                rows.forEachIndexed { i, row -> row.visibility = if (shown(i) && group.includes(i + 1)) View.VISIBLE else View.GONE }
                 recent?.visibility = if (group.includes(previous + 1)) View.VISIBLE else View.GONE
                 for ((i, kind) in Group.entries.withIndex()) {
                     val tab = categories.getChildAt(i) as Button

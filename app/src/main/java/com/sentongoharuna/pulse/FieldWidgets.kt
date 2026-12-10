@@ -70,6 +70,9 @@ internal object FieldWidgets {
             remote.setOnClickPendingIntent(view, PendingIntent.getActivity(c, id, intent, flags))
         }
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
+        val settings = WorkflowSetup.prefs(c)
+        fun enabled(key: String) = settings.getBoolean("widget." + key,true)
+        val stamp = if (enabled("time")) " · $time" else ""
         val detail = when (kind) {
             FieldWidgetKind.CAMERA -> {
                 val buttons = listOf(R.id.mode_main, R.id.mode_live, R.id.mode_tiktok, R.id.mode_status, R.id.mode_interview)
@@ -83,8 +86,11 @@ internal object FieldWidgets {
                     val bat = if (s.battery >= 0) "${s.battery}%" else "unknown"
                     val free = if (s.freeGb >= 0) "${s.freeGb} GB" else "unknown"
                     val ready = if (s.readiness >= 0) "${s.readiness}%" else "unknown"
-                    "Ready $ready · Battery $bat\nFree $free · ${s.thermal} · $time"
-                }.getOrElse { "Readings unavailable · $time" }
+                    val fields = listOf("ready" to "Ready $ready","battery" to "Battery $bat","storage" to "Free $free","thermal" to s.thermal)
+                        .filter { enabled(it.first) }.map { it.second }
+                    fields.chunked(2).joinToString("\n") { it.joinToString(" · ") } +
+                        (if (fields.isEmpty()) stamp.removePrefix(" · ") else stamp)
+                }.getOrElse { "Readings unavailable" + stamp }
             }
             FieldWidgetKind.SHOT -> {
                 open(R.id.widget_open, "Shot planner", DevelopUgandaV269SmartStoryDeskActivity::class.java)
@@ -92,8 +98,8 @@ internal object FieldWidgets {
                 when {
                     !desk.shotListEnabled(c) -> "Shot checklist is off"
                     desk.SHOTS.all { desk.isShotDone(c, it) } -> "Shot plan complete · ${desk.SHOTS.size} of ${desk.SHOTS.size}"
-                    else -> "${desk.activeShot(c)} · ${desk.progress(c)}% complete"
-                } + " · $time"
+                    else -> desk.activeShot(c) + if (enabled("progress")) " · ${desk.progress(c)}% complete" else ""
+                } + stamp
             }
         }
         remote.setViewVisibility(R.id.field_widget_detail, if (detail.isEmpty()) View.GONE else View.VISIBLE)
@@ -171,6 +177,20 @@ internal object FieldWidgets {
                     }
                     StudioCardStyle.bind(choose, StudioCardStyle.Role.WORKSPACE)
                     actions.addView(choose)
+                    actions.addView(WorkflowSetup.button(a,"Widget readings","workspace_widget_fields") {
+                        val panel = WorkflowSetup.column(a)
+                        val settings = WorkflowSetup.prefs(a)
+                        val fields = linkedMapOf("ready" to "Readiness score","battery" to "Battery","storage" to "Free storage",
+                            "thermal" to "Thermal state","progress" to "Shot progress","time" to "Last update time")
+                        for ((id,label) in fields) WorkflowSetup.toggle(a,panel,label,"widget_setting_$id", {
+                            settings.getBoolean("widget." + id,true)
+                        }) { on -> settings.edit().putBoolean("widget." + id,on).apply() }
+                        WorkflowSetup.sheet(a,"Widget readings",panel).setOnDismissListener {
+                            refresh()
+                            refreshInstalled(a,FieldWidgetKind.READINESS)
+                            refreshInstalled(a,FieldWidgetKind.SHOT)
+                        }
+                    })
                     val pin = Button(a).apply {
                         text = "Add to Android home screen"
                         isAllCaps = false

@@ -3120,6 +3120,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             action("Playback speed and crop in editor") { beforeTake { startActivity(Intent(this,DevelopUgandaEditorActivity::class.java)) } }
             note("Capture codec, sampling and sensor window","CameraX negotiates the capture codec and chroma sampling. HLG requests 10-bit. Open-gate, ProRes and RAW video are unavailable in this recorder.")
             dial("Focus peaking and zebras","Preview only. Peaking marks contrast edges. Zebras mark bright areas.",listOf("OFF","PEAK","ZEBRA","PEAK + ZEBRA"),v287AssistModeLabel()) { v287SetAssistMode(it) }
+            action("Camera framing guides") { CameraFraming.settings(this,currentCameraPage()) { shotAssistView.updateFocusStyle() } }
             action("Focus assistant settings") { FieldFocusAssistant.settings(this) { syncFieldFocusAssistant() } }
             dial("Zebra threshold","Percentage of display luma at which zebra stripes start.",(70..100).map { "$it%" },"$proZebra%") { proZebra=it.removeSuffix("%").toInt(); shotAssistView.zebraThreshold=(255*proZebra/100f).roundToInt() }
             toggle("Focus magnifier","Magnify the preview centre by 2× to inspect focus. The recorded frame stays at the selected zoom.",focusPunchIn) {
@@ -4741,6 +4742,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             DevelopUgandaShotAssistView(
                 this
             ).apply {
+                bindFraming(currentCameraPage(),previewView,this@DevelopUgandaCameraActivity)
                 setAssistMode(
                     shotAssistModeIndex
                 )

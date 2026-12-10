@@ -354,6 +354,7 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 test.waitForIdleSync()
                 saveWorkflowScreenshot(test, app, "ProductionConsole$layout")
                 checkFieldWorkspace(test, app, hub, layout)
+                checkConnectedSetup(test, app, hub, layout)
                 ui {
                     if (!wasOpen) toggle.performClick()
                     descendants(root).filterIsInstance<android.widget.ScrollView>().first().scrollTo(0,0)

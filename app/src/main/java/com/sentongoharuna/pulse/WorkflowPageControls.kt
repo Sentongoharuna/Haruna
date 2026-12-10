@@ -11,12 +11,12 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 
 internal class WorkflowPageControls(private val activity: Activity, private val changed: () -> Unit) {
-    private val prefs = activity.duSharedPreferences("du_workflow_page_controls", Context.MODE_PRIVATE)
+    private val prefs = WorkflowSetup.prefs(activity)
     private val refreshers = mutableListOf<() -> Unit>()
     fun enabled(stage: String, option: String) = prefs.getBoolean("$stage.$option", true)
     fun refresh() = refreshers.forEach { it() }
 
-    fun panel(stage: String): View {
+    fun panel(stage: String, browse: () -> Unit): View {
         val theme = DevelopUgandaFivemods8Theme
         val grid = StudioTileGrid(activity, 160, 2)
         fun control(id: String, title: String, state: () -> Boolean, change: () -> Unit) {
@@ -88,6 +88,15 @@ internal class WorkflowPageControls(private val activity: Activity, private val 
             "Review" -> control("vault", "Register new clips", { DevelopUgandaV274MediaVaultStore.autoRegister(activity) }) {
                 DevelopUgandaV274MediaVaultStore.setAutoRegister(activity, !DevelopUgandaV274MediaVaultStore.autoRegister(activity))
             }
+        }
+        grid.addView(WorkflowSetup.button(activity,"Card options","stage_card_options_$stage",browse))
+        if (stage == "Shoot") {
+            grid.addView(WorkflowSetup.button(activity,"Camera framing guides","stage_framing_guides") {
+                CameraFraming.chooseCamera(activity,changed)
+            })
+            grid.addView(WorkflowSetup.button(activity,"Camera tool menu","stage_tool_menu") {
+                NumberedToolSetup.show(activity,changed)
+            })
         }
         val inspect = Button(activity).apply {
             text = stage + " readings"

@@ -149,6 +149,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val liveColor: Int,
         val stage: String,
         val description: TextView,
+        val route: WorkflowRoute,
     )
 
     private data class MetricCardRefs(
@@ -416,7 +417,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         fun workflowSection(stage: String, title: String): TextView {
             buildingStage = stage
             val heading = section(page, title)
-            page.addView(pageControls.panel(stage))
+            page.addView(pageControls.panel(stage) { openWorkflowMap(stage) })
             return heading
         }
 
@@ -563,6 +564,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                             }.setNegativeButton("Cancel", null).show()
                     }.show()
             })
+            setup.addView(tile("Workflow map", R.drawable.studio_settings) { openWorkflowMap() }
+                .apply { tag = "workspace_workflow_map" })
+            setup.addView(tile("Operator setups", R.drawable.studio_edit) {
+                WorkflowSetup.setups(home) { applyWorkflowSetup() }
+            }.apply { tag = "workspace_operator_setups" })
             workspaceWidgets = FieldWidgets.Workspace(home).also { workspace.addView(it) }
             workspace.addView(setup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(8) })
             workspace.addView(v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
@@ -2933,6 +2939,16 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         return view
     }
 
+    private fun applyWorkflowSetup() {
+        workspaceWidgets?.refresh()
+        pageControls.refresh()
+        refreshLiveCards(false)
+    }
+
+    private fun openWorkflowMap(stage: String? = null) {
+        WorkflowMap.show(this,cards.map { it.route }.filter { it.stage in WorkflowSetup.stages },::applyWorkflowSetup,stage)
+    }
+
     private fun routeCard(
         title: String,
         detail: String,
@@ -2949,6 +2965,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             isFocusable = true
             contentDescription = "$title. $detail"
         }
+        val route = WorkflowRoute(buildingStage,title,destination.name,liveProvider != null) { shell.performClick() }
+        val options = WorkflowSetup.prefs(this).all
+        fun option(key: String, default: Boolean = true) = WorkflowSetup.effective(options,route.stage,route.id,key,default)
+        shell.visibility = if (option("visible")) View.VISIBLE else View.GONE
+        shell.setOnLongClickListener { WorkflowMap.card(this,route,::applyWorkflowSetup); true }
+        androidx.core.view.ViewCompat.replaceAccessibilityAction(shell,
+            androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+            "Customize card") { view,_ -> view.performLongClick() }
         DevelopUgandaBroadcastPresentation.styleActionSurface(
             shell,
             DevelopUgandaButtonWeight.SECONDARY,
@@ -2984,13 +3008,13 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, space(3), 0, 0)
-            visibility = if (pageControls.enabled(buildingStage, "descriptions")) View.VISIBLE else View.GONE
+            visibility = if (option("descriptions")) View.VISIBLE else View.GONE
         }
         shell.addView(description)
 
         val live = if (liveProvider != null) {
             var initialFault: DevelopUgandaV28012RuntimeGuard.UiFault? = null
-            val initialLive = try { if (pageControls.enabled(buildingStage, "readings") && liveCardDataEnabled()) liveProvider() else "" } catch (t: Throwable) {
+            val initialLive = try { if (option("readings") && option("visible") && liveCardDataEnabled()) liveProvider() else "" } catch (t: Throwable) {
                 DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "CARD $title", t).also {
                     initialFault = it
                 }
@@ -2999,7 +3023,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             text(initialLive, 7.4f, accent, true).apply {
                 tag = "du_state_value"
                 setPadding(0, space(6), 0, 0)
-                visibility = if (liveCardDataEnabled() && pageControls.enabled(buildingStage, "readings")) View.VISIBLE else View.GONE
+                visibility = if (liveCardDataEnabled() && option("readings") && option("visible")) View.VISIBLE else View.GONE
                 initialFault?.let { fault ->
                     tag = fault
                     setTextColor(muted)
@@ -3029,7 +3053,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             accent,
         )
 
-        val refs = CardRefs(title, shell, arrow, live, liveProvider, accent, buildingStage, description)
+        val refs = CardRefs(title, shell, arrow, live, liveProvider, accent, buildingStage, description, route)
         cards.add(refs)
         return shell
     }
@@ -3043,9 +3067,16 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun refreshLiveCards(animated: Boolean) {
         val enabled = liveCardDataEnabled()
+        val options = WorkflowSetup.prefs(this).all
         cards.forEach { refs ->
-            refs.description.visibility = if (pageControls.enabled(refs.stage, "descriptions")) View.VISIBLE else View.GONE
-            val show = enabled && pageControls.enabled(refs.stage, "readings")
+            fun option(key: String, default: Boolean = true) = WorkflowSetup.effective(options,refs.stage,refs.route.id,key,default)
+            val visible = option("visible")
+            refs.shell.visibility = if (visible) View.VISIBLE else View.GONE
+            refs.description.visibility = if (option("descriptions")) View.VISIBLE else View.GONE
+            val lines = if (option("expanded",false)) Int.MAX_VALUE else 2
+            if (refs.description.maxLines != lines) refs.description.maxLines = lines
+            refs.arrow.visibility = if (option("arrow")) View.VISIBLE else View.GONE
+            val show = visible && enabled && option("readings")
             val view = refs.live ?: return@forEach
             view.visibility = if (show) View.VISIBLE else View.GONE
             if (!show) return@forEach

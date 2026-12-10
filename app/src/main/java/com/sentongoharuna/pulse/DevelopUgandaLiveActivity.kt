@@ -724,6 +724,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             )
         )
         focusAssist = DevelopUgandaShotAssistView(this).apply {
+            bindFraming(DevelopUgandaCameraPage.LIVE,previewView,this@DevelopUgandaLiveActivity)
             isClickable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setAssistMode(if (FieldFocusAssistant.hasPeaking(context)) DevelopUgandaShotAssistView.MODE_PEAK else DevelopUgandaShotAssistView.MODE_OFF)

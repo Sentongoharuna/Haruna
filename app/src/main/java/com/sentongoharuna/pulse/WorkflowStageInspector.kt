@@ -36,9 +36,12 @@ internal object WorkflowStageInspector {
 
     fun show(a: Activity, stage: String) {
         val prefs = a.duSharedPreferences("du_stage_references", Context.MODE_PRIVATE)
-        val refKey = "reference_" + stage
+        val layout = WorkflowSetup.prefs(a)
+        val originalKey = "reference_" + stage
+        var slot = layout.getString("inspector.$stage.slot","A") ?: "A"
+        fun refKey() = if (slot == "B") originalKey + "_B" else originalKey
         val liveKey = "live_" + stage
-        var reference = runCatching { JSONObject(prefs.getString(refKey, null) ?: "") }.getOrNull()
+        var reference = runCatching { JSONObject(prefs.getString(refKey(), null) ?: "") }.getOrNull()
         var current: JSONObject? = null
         var lines = emptyList<Reading>()
         var pending = false
@@ -80,24 +83,31 @@ internal object WorkflowStageInspector {
                 held.optString("mode") == sample.optString("mode")
             ref.text = when {
                 held == null -> "No reference held"
-                comparable -> "Reference A · " + stamp(held)
-                else -> "Reference A · " + held.optString("project") + " · " + held.optString("mode") + " · " + stamp(held)
+                comparable -> "Reference $slot · " + stamp(held)
+                else -> "Reference $slot · " + held.optString("project") + " · " + held.optString("mode") + " · " + stamp(held)
             }
             if (sample == null) { results.text = "Readings unavailable"; return }
             status.text = sample.optString("project") + " · " + sample.optString("mode") + " · " + stamp(sample)
-            results.text = lines.joinToString("\n\n") { r ->
+            val visible = lines.filter { layout.getBoolean("inspector.$stage.metric." + it.label,true) }
+            val rendered = visible.mapNotNull { r ->
                 val previous = if (comparable) held?.optJSONObject("values")?.optJSONObject(r.label) else null
                 val change = when {
                     previous == null -> ""
                     r.number != null && previous.has("n") -> {
                         val delta = r.number - previous.getLong("n")
                         val unit = if (r.unit == "%") " percentage points" else r.unit
-                        if (delta == 0L) " · unchanged" else " · " + (if (delta > 0) "+" else "") + delta + unit + " from A"
+                        if (delta == 0L) " · unchanged" else " · " + (if (delta > 0) "+" else "") + delta + unit + " from $slot"
                     }
                     previous.optString("value") != r.text -> " · was " + previous.optString("value")
                     else -> " · unchanged"
                 }
-                r.label + "   " + r.text + change
+                if (change == " · unchanged" && layout.getBoolean("inspector.$stage.changes",false)) null
+                else r.label + "   " + r.text + change
+            }
+            results.text = when {
+                visible.isEmpty() -> "All readings hidden"
+                rendered.isEmpty() -> "No changes from reference $slot"
+                else -> rendered.joinToString("\n\n")
             }
         }
         val dialog = DevelopUgandaDialogStyler.PageBuilder(a).setTitle("$stage readings")
@@ -123,7 +133,7 @@ internal object WorkflowStageInspector {
                         if (current == null) status.text = "Could not read the current session"
                         draw()
                         handler.removeCallbacks(this)
-                        if (prefs.getBoolean(liveKey,true)) handler.postDelayed(this,5000)
+                        if (prefs.getBoolean(liveKey,true)) handler.postDelayed(this,layout.getInt("inspector.$stage.seconds",5).coerceIn(2,30) * 1000L)
                     }
                 }
             }
@@ -138,10 +148,40 @@ internal object WorkflowStageInspector {
         }
         liveLabel()
         action("Refresh", "stage_inspector_refresh") { handler.removeCallbacks(tick); tick.run() }
-        action("Hold reference A", "stage_inspector_hold") {
-            current?.let { reference = it; prefs.edit().putString(refKey,it.toString()).apply(); draw() }
+        val hold = action("Hold reference $slot", "stage_inspector_hold") {
+            current?.let { reference = it; prefs.edit().putString(refKey(),it.toString()).apply(); draw() }
         }
-        action("Clear A", "stage_inspector_clear") { reference = null; prefs.edit().remove(refKey).apply(); draw() }
+        val clear = action("Clear $slot", "stage_inspector_clear") { reference = null; prefs.edit().remove(refKey()).apply(); draw() }
+        action("Switch A / B", "stage_inspector_slot") {
+            slot = if (slot == "A") "B" else "A"
+            layout.edit().putString("inspector.$stage.slot",slot).apply()
+            reference = runCatching { JSONObject(prefs.getString(refKey(),null) ?: "") }.getOrNull()
+            hold.text = "Hold reference $slot"; clear.text = "Clear $slot"; draw()
+        }
+        action("Reading options", "stage_inspector_options") {
+            val panel = WorkflowSetup.column(a)
+            fun flag(key: String, label: String, default: Boolean) {
+                WorkflowSetup.toggle(a,panel,label,key,{ layout.getBoolean(key,default) }) {
+                    layout.edit().putBoolean(key,it).apply(); draw()
+                }
+            }
+            flag("inspector.$stage.changes","Only changes when a reference matches",false)
+            for (r in lines) flag("inspector.$stage.metric." + r.label,r.label,true)
+            val rate = WorkflowSetup.button(a,"", "inspector_interval") {}
+            fun labelRate() { rate.text = "Refresh interval · " + layout.getInt("inspector.$stage.seconds",5) + " s" }
+            rate.setOnClickListener {
+                val values = listOf(2,5,10,30)
+                DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Refresh interval")
+                    .setSingleChoiceItems(values.map { "$it seconds" }.toTypedArray(),values.indexOf(layout.getInt("inspector.$stage.seconds",5))) { picker,i ->
+                        layout.edit().putInt("inspector.$stage.seconds",values[i]).apply()
+                        picker.dismiss(); labelRate()
+                        handler.removeCallbacks(tick)
+                        if (prefs.getBoolean(liveKey,true)) tick.run()
+                    }.setNegativeButton("Cancel",null).show()
+            }
+            labelRate(); panel.addView(rate)
+            WorkflowSetup.sheet(a,"$stage reading options",panel)
+        }
         action("Copy readings", "stage_inspector_copy") {
             if (current != null) a.getSystemService(ClipboardManager::class.java).setPrimaryClip(
                 ClipData.newPlainText("$stage readings", status.text.toString() + "\n" + results.text + "\n" + ref.text))

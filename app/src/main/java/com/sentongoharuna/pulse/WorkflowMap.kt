@@ -1,0 +1,182 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PointF
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+internal data class WorkflowRoute(val stage: String, val title: String, val target: String, val hasReading: Boolean, val open: () -> Unit) {
+    val id = "$stage/$target/$title"
+}
+
+internal object WorkflowMap {
+    fun card(a: Activity, route: WorkflowRoute, changed: () -> Unit) {
+        val p = WorkflowSetup.prefs(a)
+        val body = WorkflowSetup.column(a)
+        fun option(label: String, key: String, default: Boolean) {
+            WorkflowSetup.toggle(a,body,label,"route_option_$key", {
+                WorkflowSetup.effective(p,route.stage,route.id,key,default)
+            }) { on -> p.edit().putBoolean("card.${route.id}.$key",on).apply(); changed() }
+        }
+        option("Show this card","visible",true)
+        option("Star in workflow map","star",false)
+        option("Show description","descriptions",true)
+        if (route.hasReading) option("Show live reading","readings",true)
+        option("Show navigation arrow","arrow",true)
+        option("Expand description","expanded",false)
+        val dialog = DevelopUgandaDialogStyler.PageBuilder(a).setTitle(route.title)
+            .setView(ScrollView(a).apply { addView(body) }).setNegativeButton("Done",null)
+            .setNeutralButton("Use stage defaults") { _,_ ->
+                val e = p.edit()
+                listOf("visible","star","descriptions","readings","arrow","expanded").forEach { e.remove("card.${route.id}.$it") }
+                e.apply(); changed()
+            }.show()
+        dialog.setOnDismissListener { changed() }
+    }
+
+    fun show(a: Activity, routes: List<WorkflowRoute>, changed: () -> Unit, initialStage: String? = null) {
+        val p = WorkflowSetup.prefs(a)
+        val body = WorkflowSetup.column(a)
+        val search = EditText(a).apply { hint = "Search workflow cards"; isSingleLine = true; tag = "map_search" }
+        body.addView(search)
+        val chart = StageNetwork(a,routes,p)
+        body.addView(chart,LinearLayout.LayoutParams(-1,(132 * a.resources.displayMetrics.density).toInt()))
+        val stages = LinearLayout(a)
+        body.addView(HorizontalScrollView(a).apply { addView(stages); isHorizontalScrollBarEnabled = false })
+        val filterRow = LinearLayout(a)
+        body.addView(HorizontalScrollView(a).apply { addView(filterRow); isHorizontalScrollBarEnabled = false })
+        val summary = WorkflowSetup.title(a,"")
+        body.addView(summary)
+        val list = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(list)
+        val dialog = DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Workflow map")
+            .setView(ScrollView(a).apply { addView(body) }).setNegativeButton("Done",null)
+            .setNeutralButton("Setups",null).create()
+        var stage = initialStage
+        var filter = "All cards"
+        fun flag(r: WorkflowRoute, key: String, default: Boolean) = WorkflowSetup.effective(p,r.stage,r.id,key,default)
+        fun render() {
+            val query = search.text.toString().trim()
+            val matches = routes.filter { r ->
+                (stage == null || stage == r.stage) &&
+                    (query.isEmpty() || r.title.contains(query,true) || r.stage.contains(query,true)) &&
+                    when (filter) {
+                        "Starred" -> flag(r,"star",false)
+                        "Hidden" -> !flag(r,"visible",true)
+                        else -> true
+                    }
+            }
+            for (i in 0 until stages.childCount) {
+                val b = stages.getChildAt(i) as Button
+                val label = (listOf("All stages") + WorkflowSetup.stages)[i]
+                b.isSelected = (stage ?: "All stages") == label
+                b.text = (if (b.isSelected) "✓ " else "") + label
+            }
+            for (i in 0 until filterRow.childCount) {
+                val b = filterRow.getChildAt(i) as Button
+                val label = listOf("All cards","Starred","Hidden")[i]
+                b.isSelected = filter == label; b.text = (if (b.isSelected) "✓ " else "") + label
+            }
+            chart.select(stage, matches)
+            summary.text = when {
+                matches.isEmpty() -> "No matching cards"
+                matches.size == 1 -> "1 card"
+                else -> "${matches.size} cards"
+            }
+            list.removeAllViews()
+            var last = ""
+            for (r in matches) {
+                if (last != r.stage) {
+                    list.addView(WorkflowSetup.title(a,r.stage)); last = r.stage
+                }
+                val row = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL }
+                val label = (if (flag(r,"star",false)) "★ " else "") + r.title + (if (flag(r,"visible",true)) "" else " · Hidden")
+                val launch = WorkflowSetup.button(a,label,"map_launch_" + r.id) { dialog.dismiss(); r.open() }
+                launch.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                row.addView(launch,LinearLayout.LayoutParams(0,-2,1f))
+                row.addView(WorkflowSetup.button(a,"Options","map_options_" + r.id) {
+                    card(a,r) { changed(); render() }
+                }.apply { contentDescription = "Options for " + r.title })
+                list.addView(row)
+            }
+        }
+        for (name in listOf("All stages") + WorkflowSetup.stages) stages.addView(
+            WorkflowSetup.button(a,name,"map_stage_$name") { stage = name.takeUnless { it == "All stages" }; render() })
+        for (name in listOf("All cards","Starred","Hidden")) filterRow.addView(
+            WorkflowSetup.button(a,name,"map_filter_$name") { filter = name; render() })
+        search.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) { render() }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        })
+        body.isFocusableInTouchMode = true
+        body.requestFocus()
+        render()
+        DevelopUgandaDialogStyler.show(dialog)
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        dialog.getButton(-3).setOnClickListener { WorkflowSetup.setups(a) { changed(); render() } }
+    }
+}
+
+/** The six inner points are stages. Each outer point is a real card in that stage.
+ * Branches between stages denote a destination Activity used in both. */
+private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val prefs: SharedPreferences) : View(c) {
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stages = WorkflowSetup.stages
+    private val byStage = routes.groupBy { it.stage }
+    private val shared = stages.flatMapIndexed { i, stage ->
+        val own = byStage[stage].orEmpty().map { it.target }.toSet()
+        stages.drop(i + 1).filter { other -> byStage[other].orEmpty().any { it.target in own } }.map { stage to it }
+    }
+    private var active: String? = null
+    private var matched = emptySet<String>()
+    fun select(stage: String?, matches: List<WorkflowRoute>) {
+        active = stage; matched = matches.map { it.id }.toSet()
+        contentDescription = "Workflow connections. " + (stage ?: "All stages") + ". " + matches.size + " matching cards."
+        invalidate()
+    }
+    override fun onDraw(canvas: Canvas) {
+        val r = min(width / 2f,height / 2f) * .90f
+        fun point(angle: Double, length: Float) = PointF(width / 2f + cos(angle).toFloat()*length,height / 2f + sin(angle).toFloat()*length)
+        fun angle(i: Int) = -Math.PI/2 + i * Math.PI / 3
+        fun hub(i: Int) = point(angle(i),r*.54f)
+        val density = resources.displayMetrics.density
+        ink.strokeWidth = density
+        val theme = DevelopUgandaFivemods8Theme
+        ink.color = theme.outline
+        for ((left,right) in shared) {
+            val a = hub(stages.indexOf(left)); val b = hub(stages.indexOf(right))
+            canvas.drawLine(a.x,a.y,b.x,b.y,ink)
+        }
+        for ((i,stage) in stages.withIndex()) {
+            val parent = hub(i)
+            ink.color = if (stage == active) theme.accent else theme.outline
+            canvas.drawLine(width / 2f,height / 2f,parent.x,parent.y,ink)
+            val cards = byStage[stage].orEmpty()
+            for ((n,card) in cards.withIndex()) {
+                val fraction = (n + .5) / cards.size
+                val tip = point(angle(i)+(fraction-.5)*Math.PI*.30,r)
+                ink.color = if (card.id in matched) theme.accent else theme.outline
+                ink.alpha = if (card.id in matched) 190 else 65
+                canvas.drawLine(parent.x,parent.y,tip.x,tip.y,ink)
+                val starred = WorkflowSetup.effective(prefs,stage,card.id,"star",false)
+                canvas.drawCircle(tip.x,tip.y,if (starred) 3.4f*density else 1.8f*density,ink)
+            }
+            ink.color = if (stage == active) theme.accent else theme.content
+            canvas.drawCircle(parent.x,parent.y,3.5f*density,ink)
+        }
+        ink.color = theme.accent
+        canvas.drawCircle(width/2f,height/2f,4.5f*density,ink)
+    }
+}

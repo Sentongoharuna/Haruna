@@ -96,6 +96,20 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                     if (name == "Fold") check(rect("numbered_tools_panel").width() < host.width / 2)
                 }
                 saveWorkflowScreenshot(test, app, "Clear$name")
+                fun customizeScope(show: Boolean) {
+                    ui { check(find("numbered_tools_customize")!!.performClick()) }
+                    test.waitForIdleSync()
+                    ui {
+                        val row = android.view.inspector.WindowInspector.getGlobalWindowViews().asReversed()
+                            .firstNotNullOf { it.findViewWithTag<View>("tools.show.3") }
+                        check(row.performClick())
+                        check(row.rootView.findViewById<android.widget.Button>(android.R.id.button2).performClick())
+                    }
+                    test.waitForIdleSync()
+                    ui { check(find("numbered_tool_3")!!.isShown == show) }
+                }
+                customizeScope(false)
+                customizeScope(true)
                 ui {
                     check(find("tool_group_TRACKING")!!.performClick())
                     for (i in 1..12) check(find("numbered_tool_$i")!!.isShown == (i in 4..7))
