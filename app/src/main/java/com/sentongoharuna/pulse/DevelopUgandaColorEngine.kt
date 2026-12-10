@@ -404,6 +404,15 @@ object DevelopUgandaColorEngine {
         originalProfiles.first { it.id == "GOLDEN_CITY" }.copy(id = "KAMPALA_LASTLIGHT", label = "Kampala Last Light", family = "FIELD COLLECTION",
             purpose = "Late sun with amber highlights and cooler street shadows", contrast = 1.100f, saturation = 1.090f, blackLift = 0.016f,
             redGain = 1.067f, greenGain = 1.012f, blueGain = 0.953f),
+        originalProfiles.first { it.id == "PRO_RICH_NATURAL" }.copy(id = "MABIRA_CANOPY", label = "Mabira Canopy", family = "FIELD COLLECTION",
+            purpose = "Rich forest greens with restrained reds under dense foliage", contrast = 1.080f, saturation = 0.970f, blackLift = 0.018f,
+            redGain = 0.977f, greenGain = 1.045f, blueGain = 0.982f),
+        originalProfiles.first { it.id == "GOLDEN_CITY" }.copy(id = "OWINO_COPPER", label = "Owino Copper", family = "FIELD COLLECTION",
+            purpose = "Copper mids and warm fabric colours under market stalls", contrast = 1.065f, saturation = 1.135f, blackLift = 0.022f,
+            redGain = 1.057f, greenGain = 1.003f, blueGain = 0.961f),
+        originalProfiles.first { it.id == "MONO_CINEMA" }.copy(id = "BWINDI_GRAPHITE", label = "Bwindi Graphite", family = "FIELD COLLECTION",
+            purpose = "Deep monochrome shadows and bright texture in overcast scenes", contrast = 1.150f, saturation = 0.000f, blackLift = 0.013f,
+            redGain = 1.013f, greenGain = 1.000f, blueGain = 0.987f),
     )
 
     fun menuLabels(): Array<String> =

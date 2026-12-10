@@ -55,14 +55,19 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
     var studio: DevelopUgandaColorStudioActivity? = null
     try {
         test.context.assets.open("tracker-bus.jpg").use { input -> image.outputStream().use { input.copyTo(it) } }
+        val secondImage = File(dir,"paving.jpg")
+        test.context.assets.open("pipe-paving.jpg").use { input -> secondImage.outputStream().use { input.copyTo(it) } }
         val built = CompletableFuture<Unit>()
         if (source.exists()) check(source.delete())
         ui {
-            val photo = EditedMediaItem.Builder(MediaItem.Builder().setUri(Uri.fromFile(image)).setImageDurationMs(1500).build()).setFrameRate(12).build()
+            val frames = listOf(image,secondImage).map { file ->
+                EditedMediaItem.Builder(MediaItem.Builder().setUri(Uri.fromFile(file)).setImageDurationMs(1500).build()).setFrameRate(12).build()
+            }
+            val clip = Composition.Builder(EditedMediaItemSequence.withVideoFrom(frames)).build()
             Transformer.Builder(app).setVideoMimeType(MimeTypes.VIDEO_H264).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) { built.complete(Unit) }
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { built.completeExceptionally(exportException) }
-            }).build().start(photo,source.path)
+            }).build().start(clip,source.path)
         }
         built.get(35,TimeUnit.SECONDS)
         shell("wm density 160"); shell("wm size 850x900"); SystemClock.sleep(450)
@@ -87,7 +92,29 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
             try { IntArray(1000) { i -> bmp.getPixel((view.width*(.25f+(i%40)*.5f/40)).toInt(),(view.height*(.12f+(i/40)*.76f/25)).toInt()) } }
             finally { bmp.recycle() }
         }
+        fun scrub(position: Int) = ui {
+            grade.window.decorView.findViewWithTag<android.widget.SeekBar>("studio_clip_scrubber").progress = position
+        }
         val raw = sample()
+        scrub(850)
+        await("Scrubbing did not display the second shot") { !sample().contentEquals(raw) }
+        scrub(0)
+        await("First shot could not be restored") { sample().contentEquals(raw) }
+        val shelfId = "OWINO_COPPER"
+        val initialFavourite = shelfId in StudioLutRecipes.favourites(app)
+        ui {
+            val root = grade.window.decorView
+            if (!initialFavourite) root.findViewWithTag<View>("studio_favourite_$shelfId").performClick()
+            root.findViewWithTag<View>("studio_show_favourites").performClick()
+            check(root.findViewWithTag<View>("studio_look_$shelfId").isShown)
+            check(DevelopUgandaColorEngine.selectedMenuIndex(app,"TIMELINE_STUDIO") == 1)
+        }
+        saveWorkflowScreenshot(test,app,"FavouriteLooks")
+        ui {
+            val root = grade.window.decorView
+            root.findViewWithTag<View>("studio_show_all").performClick()
+            if (!initialFavourite) root.findViewWithTag<View>("studio_favourite_$shelfId").performClick()
+        }
         ui { grade.window.decorView.findViewWithTag<View>("studio_look_KAMPALA_LASTLIGHT").performClick() }
         await("Graded frame did not change") { !sample().contentEquals(raw) }
         val graded = sample()

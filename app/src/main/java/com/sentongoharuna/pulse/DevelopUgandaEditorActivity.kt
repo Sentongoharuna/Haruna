@@ -249,6 +249,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             .putExtra(DevelopUgandaColorStudioActivity.CLIP_URI,clip.uri.toString())
             .putExtra(DevelopUgandaColorStudioActivity.CLIP_PHOTO,clip.style.photo)
             .putExtra(DevelopUgandaColorStudioActivity.CLIP_TIME,at)
+            .putExtra(DevelopUgandaColorStudioActivity.CLIP_START,clip.trimStartMs)
+            .putExtra(DevelopUgandaColorStudioActivity.CLIP_END,clip.trimEndMs)
             .putExtra(DevelopUgandaColorStudioActivity.IMPORTED_LABEL,clip.style.grade.lutName.takeIf {
                 clip.style.grade.lut.isNotBlank() && clip.style.grade.studioRecipe.isBlank()
             })

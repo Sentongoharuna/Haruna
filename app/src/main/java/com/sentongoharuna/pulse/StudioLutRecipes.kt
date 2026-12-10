@@ -27,6 +27,14 @@ internal object StudioLutRecipes {
             saturation = profile.saturation * (1f + trim(c, scope, profile.id, 2) * .014f))
     }
     private val engine get() = DevelopUgandaColorEngine
+    fun favourites(c: Context): Set<String> = prefs(c).getStringSet("favourites", emptySet()).orEmpty().toSet()
+
+    fun toggleFavourite(c: Context, id: String) {
+        val updated = favourites(c).toMutableSet()
+        if (!updated.add(id)) updated.remove(id)
+        prefs(c).edit().putStringSet("favourites", updated).apply()
+    }
+
     fun names(c: Context) = prefs(c).all.keys.filter { it.startsWith("look/") }.map { it.removePrefix("look/") }.sortedBy { it.lowercase(Locale.ROOT) }
     fun snapshot(c: Context, scope: String, hint: String): JSONObject {
         val selection = engine.resolve(c, scope, hint)

@@ -218,7 +218,8 @@ internal class TakeReplayDesk(
         val saved = data
         val ms = current?.us?.div(1000) ?: seek.progress.toLong()
         val fields = saved?.telemetry?.lastOrNull { it.elapsedMs <= ms }?.fields.orEmpty()
-        val order = listOf(Tag.LOCATION, Tag.GPS_COORDS, Tag.GPS_ACCURACY, Tag.WEATHER,
+        val order = listOf(Tag.ACTION, Tag.SUBJECTS, Tag.OPTICS, Tag.GRADE, Tag.TOOLS_1, Tag.TOOLS_2,
+            Tag.TOOLS_3, Tag.TOOLS_4, Tag.LOCATION, Tag.GPS_COORDS, Tag.GPS_ACCURACY, Tag.WEATHER,
             Tag.COMPASS, Tag.HORIZON, Tag.ALTITUDE, Tag.SPEED_MOTION, Tag.AUDIO, Tag.BATTERY_STORAGE,
             Tag.THERMAL, Tag.NETWORK, Tag.SHOT_GUARD)
         readout.text = buildList {

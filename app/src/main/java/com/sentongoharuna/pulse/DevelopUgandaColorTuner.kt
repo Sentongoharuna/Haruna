@@ -279,6 +279,12 @@ object DevelopUgandaColorTuner {
             listOf(Slot("Deep shade", "#493D43", Role.SHADOW), Slot("Ambient colour", "#715B5C", Role.AMBIENT), Slot("Midtones", "#B48976", Role.MIDTONE), Slot("Highlights", "#E1B59B", Role.HIGHLIGHT), Slot("Accent colour", "#F2E7D6", Role.ACCENT))),
         SceneStyle("KAMPALA_LASTLIGHT", "Kampala Last Light", "FIELD COLLECTION", "Late sun with amber highlights and cooler street shadows",
             listOf(Slot("Deep shade", "#273344", Role.SHADOW), Slot("Ambient colour", "#514A52", Role.AMBIENT), Slot("Midtones", "#A66A52", Role.MIDTONE), Slot("Highlights", "#D9995C", Role.HIGHLIGHT), Slot("Accent colour", "#F5D395", Role.ACCENT))),
+        SceneStyle("MABIRA_CANOPY", "Mabira Canopy", "FIELD COLLECTION", "Rich forest greens with restrained reds under dense foliage",
+            listOf(Slot("Deep shade", "#20332B", Role.SHADOW), Slot("Ambient colour", "#3A5342", Role.AMBIENT), Slot("Midtones", "#6C8463", Role.MIDTONE), Slot("Highlights", "#ADC28B", Role.HIGHLIGHT), Slot("Accent colour", "#DBD4A9", Role.ACCENT))),
+        SceneStyle("OWINO_COPPER", "Owino Copper", "FIELD COLLECTION", "Copper mids and warm fabric colours under market stalls",
+            listOf(Slot("Deep shade", "#332C37", Role.SHADOW), Slot("Ambient colour", "#64424A", Role.AMBIENT), Slot("Midtones", "#A86D55", Role.MIDTONE), Slot("Highlights", "#D79D66", Role.HIGHLIGHT), Slot("Accent colour", "#EACC96", Role.ACCENT))),
+        SceneStyle("BWINDI_GRAPHITE", "Bwindi Graphite", "FIELD COLLECTION", "Deep monochrome shadows and bright texture in overcast scenes",
+            listOf(Slot("Deep shade", "#202528", Role.SHADOW), Slot("Ambient colour", "#3E4347", Role.AMBIENT), Slot("Midtones", "#747A7C", Role.MIDTONE), Slot("Highlights", "#ACB3B4", Role.HIGHLIGHT), Slot("Accent colour", "#DEE2DE", Role.ACCENT))),
     )
 
     private val styleById = styles.associateBy { it.profileId }

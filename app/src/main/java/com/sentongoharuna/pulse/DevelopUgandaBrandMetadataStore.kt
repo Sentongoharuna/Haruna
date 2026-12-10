@@ -65,7 +65,7 @@ object DevelopUgandaBrandMetadataStore {
                     ignoreCase = true
                 )
             ) {
-                "Recorded with develop.uganda • V235"
+                "Recorded with develop.uganda"
             } else {
                 ""
             }

@@ -39,6 +39,8 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         const val CLIP_URI = "studio_clip_uri"
         const val CLIP_TIME = "studio_clip_ms"
         const val IMPORTED_LABEL = "existing_clip_lut"
+        const val CLIP_START = "studio_clip_start_ms"
+        const val CLIP_END = "studio_clip_end_ms"
         const val CLIP_PHOTO = "studio_clip_photo"
         const val RESULT_FILE = "studio_clip_file"
         const val RECIPE = "studio_editable_recipe"
@@ -60,6 +62,14 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     private var split = false
     private var splitAt = .5f
     private var clipFrame = false
+    private var favouritesOnly = false
+    private var frameMs = 0L
+    private val trimStart by lazy { intent.getLongExtra(CLIP_START, 0L).coerceAtLeast(0L) }
+    private val trimLast by lazy { (intent.getLongExtra(CLIP_END, trimStart + 1) - 1).coerceAtLeast(trimStart) }
+    private var frameBar: SeekBar? = null
+    private var frameLabel: TextView? = null
+    private var pendingFrame: Runnable? = null
+    private var decodeJob: Future<*>? = null
     private var replaceImported = false
     private var applying = false
     private val clipUri by lazy { intent.getStringExtra(CLIP_URI)?.let(Uri::parse) }
@@ -95,6 +105,9 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        favouritesOnly = savedInstanceState?.getBoolean("favourites_only") ?: false
+        frameMs = savedInstanceState?.getLong("frame_ms") ?: intent.getLongExtra(CLIP_TIME, trimStart)
+        if (intent.hasExtra(CLIP_END)) frameMs = frameMs.coerceIn(trimStart, trimLast)
         page = savedInstanceState?.getInt("page") ?: 0
         original = savedInstanceState?.getBoolean("original") ?: false
         replaceImported = savedInstanceState?.getBoolean("replace_imported") ?: false
@@ -127,7 +140,9 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         splitButton = button("Split") {
             split = !split; original = false; render()
         }.apply { tag = "studio_split_compare" }
-        actions.addView(compare, weight()); actions.addView(splitButton, weight()); actions.addView(button("Import photo") { picker.launch(arrayOf("image/*")) }, weight())
+        actions.addView(compare, weight()); actions.addView(splitButton, weight()); if (clipUri == null) {
+            actions.addView(button("Import photo") { picker.launch(arrayOf("image/*")) }, weight())
+        }
         monitor.addView(actions)
         wipeBar = SeekBar(this).apply {
             max = 100; progress = (splitAt * 100).roundToInt()
@@ -143,6 +158,9 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         }
         picture.moved = { f -> wipeBar.progress = (f * 100).roundToInt() }
         monitor.addView(wipeBar, LinearLayout.LayoutParams(-1, dp(36)))
+        if (clipUri != null && !intent.getBooleanExtra(CLIP_PHOTO,false) && trimLast > trimStart) {
+            addClipScrubber(monitor)
+        }
         val bench = column()
         tabs = row()
         bench.addView(tabs)
@@ -190,6 +208,8 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     }
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
+        out.putLong("frame_ms",frameMs)
+        out.putBoolean("favourites_only",favouritesOnly)
         out.putBoolean("replace_imported",replaceImported)
         out.putBoolean("split", split); out.putFloat("splitAt", splitAt)
         out.putInt("page", page); out.putBoolean("original", original); out.putString("photo", photo?.toString())
@@ -216,7 +236,19 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
             modes.addView(button(name, selected == i) { choose(i) }, weight())
         }
         controls.addView(modes)
-        val indexed = engine.profiles.withIndex().toList()
+        val favourites = StudioLutRecipes.favourites(this)
+        val filters = row()
+        fun filter(name: String, only: Boolean) {
+            filters.addView(button(name, favouritesOnly == only) {
+                favouritesOnly = only
+                rebuild()
+            }.apply { tag = if (only) "studio_show_favourites" else "studio_show_all" }, weight())
+        }
+        filter("All looks", false)
+        filter("Favourites (${favourites.size})", true)
+        controls.addView(filters)
+        val indexed = engine.profiles.withIndex().filter { !favouritesOnly || it.value.id in favourites }
+        if (indexed.isEmpty()) controls.addView(label("Tap the star beside a look to add it here.", 14, dim))
         for ((group, entries) in indexed.groupBy { if (it.value.family == "FIELD COLLECTION") "Field collection" else "Studio collection" }.toSortedMap()) {
             controls.addView(label(group, 16, accent, true))
             for ((index, profile) in entries) {
@@ -238,6 +270,18 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
                 words.addView(label(style?.bestFor ?: profile.purpose, 12, dim))
                 card.addView(words, weight())
                 if (active) card.addView(label("✓", 17, accent, true))
+                val favourite = profile.id in favourites
+                card.addView(button(if (favourite) "★" else "☆") {
+                    val y = scroll.scrollY
+                    StudioLutRecipes.toggleFavourite(this,profile.id)
+                    rebuild()
+                    scroll.post { scroll.scrollTo(0,y) }
+                }.apply {
+                    tag = "studio_favourite_${profile.id}"
+                    contentDescription = if (favourite) "Remove ${profile.label} from favourites" else "Add ${profile.label} to favourites"
+                    textSize = 20f
+                    setTextColor(if (favourite) accent else dim)
+                }, LinearLayout.LayoutParams(dp(48),dp(48)))
                 controls.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(5) })
             }
         }
@@ -342,16 +386,49 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         }
     }
 
+    private fun displayTime(ms: Long): String =
+        String.format(java.util.Locale.ROOT, "%d:%02d.%03d", ms / 60000, ms / 1000 % 60, ms % 1000)
+
+    private fun addClipScrubber(monitor: LinearLayout) {
+        val span = trimLast - trimStart
+        frameLabel = label("", 13, dim).apply { tag = "studio_frame_time" }
+        monitor.addView(frameLabel)
+        val bar = SeekBar(this).apply {
+            tag = "studio_clip_scrubber"
+            contentDescription = "Preview position within trimmed clip"
+            max = minOf(1000L, span).toInt()
+            progress = ((frameMs - trimStart).toDouble() * max / span).roundToInt()
+        }
+        frameBar = bar
+        monitor.addView(bar, LinearLayout.LayoutParams(-1,dp(40)))
+        frameLabel?.text = "Clip frame   ${displayTime(frameMs - trimStart)} / ${displayTime(span + 1)}"
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: SeekBar, position: Int, fromUser: Boolean) {
+                frameMs = trimStart + span * position / seek.max
+                frameLabel?.text = "Seeking   ${displayTime(frameMs - trimStart)} / ${displayTime(span + 1)}"
+                photoRequest++
+                pendingFrame?.let { seek.removeCallbacks(it) }
+                val load = Runnable { clipUri?.let(::openClip) }
+                pendingFrame = load
+                seek.postDelayed(load, 90)
+            }
+            override fun onStartTrackingTouch(seek: SeekBar) {}
+            override fun onStopTrackingTouch(seek: SeekBar) {}
+        })
+    }
+
     private fun openClip(uri: Uri) {
         val token = ++photoRequest
-        worker.submit {
+        val requestedMs = frameMs
+        decodeJob?.cancel(true)
+        decodeJob = worker.submit {
             val image = runCatching {
                 if (intent.getBooleanExtra(CLIP_PHOTO,false)) decodePhoto(uri,420)
                 else {
                     val reader = android.media.MediaMetadataRetriever()
                     try {
                         reader.setDataSource(this,uri)
-                        val time = intent.getLongExtra(CLIP_TIME,0L).coerceAtLeast(0)*1000
+                        val time = requestedMs.coerceAtLeast(0L) * 1000
                         val option = android.media.MediaMetadataRetriever.OPTION_CLOSEST
                         if (android.os.Build.VERSION.SDK_INT >= 27) requireNotNull(reader.getScaledFrameAtTime(time,option,420,420))
                         else {
@@ -364,9 +441,16 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
                 }
             }.getOrNull()
             runOnUiThread {
-                if (!isDestroyed && token == photoRequest) {
-                    if (image == null) say("Clip frame unavailable. Showing the reference chart.")
-                    else { clipFrame = true; reference = image; render() }
+                if (isDestroyed || token != photoRequest) {
+                    image?.recycle()
+                } else if (image == null) {
+                    frameLabel?.text = "Frame unavailable at ${displayTime(requestedMs - trimStart)}"
+                    say("Could not read this frame")
+                } else {
+                    clipFrame = true
+                    reference = image
+                    frameLabel?.text = "Clip frame   ${displayTime(requestedMs - trimStart)} / ${displayTime(trimLast - trimStart + 1)}"
+                    render()
                 }
             }
         }
@@ -439,6 +523,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     override fun onDestroy() {
         generation++
         posture?.close()
+        pendingFrame?.let { frameBar?.removeCallbacks(it) }
         worker.shutdownNow()
         if (isFinishing) LutCameraFrame.release(intent.getStringExtra(EXTRA_FRAME))
         super.onDestroy()
