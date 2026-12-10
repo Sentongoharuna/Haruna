@@ -126,3 +126,18 @@ internal class StudioTileGrid(context: Context, private val minimumDp: Int, priv
     }
     override fun generateDefaultLayoutParams() = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
 }
+
+/** ScrollView gives its content an unbounded height. Measure each weighted cell at its
+ * final width before extending the shorter cell to meet the bottom of its neighbour. */
+internal class StudioPairRow(context: Context) : LinearLayout(context) {
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        super.onMeasure(widthSpec, heightSpec)
+        val height = (measuredHeight - paddingTop - paddingBottom).coerceAtLeast(0)
+        for (i in 0 until childCount) {
+            val cell = getChildAt(i)
+            if (i == 1 || cell.visibility == GONE || cell.measuredHeight == height) continue
+            cell.measure(MeasureSpec.makeMeasureSpec(cell.measuredWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+        }
+    }
+}

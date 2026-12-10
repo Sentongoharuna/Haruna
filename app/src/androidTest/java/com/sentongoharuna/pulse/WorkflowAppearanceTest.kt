@@ -155,6 +155,18 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                     }
                     val panes = requireNotNull(root.findViewWithTag<android.widget.LinearLayout>("studio_home_panes"))
                     check((panes.orientation == android.widget.LinearLayout.HORIZONTAL) == (layout == "Fold"))
+                    if (layout == "Fold") {
+                        val rows = descendants(root).filterIsInstance<StudioPairRow>()
+                        check(rows.isNotEmpty())
+                        for (row in rows) {
+                            val cards = (0 until row.childCount).map(row::getChildAt).filterIsInstance<ViewGroup>()
+                            if (cards.isEmpty()) continue
+                            check(row.height >= 32 * row.resources.displayMetrics.density &&
+                                cards.all { it.height == row.height && it.width > 0 }) {
+                                "Fold card row collapsed or misaligned: ${cards.map { it.width to it.height }} in ${row.height}"
+                            }
+                        }
+                    }
                     check(grid.childCount == 5 && grid.width > 0)
                     for (i in 0 until 5) {
                         val bounds = android.graphics.Rect()

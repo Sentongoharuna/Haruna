@@ -252,14 +252,14 @@ object DevelopUgandaAdaptivePageLayout {
             val cards = mutableListOf<View>()
             fun flushPair() {
                 if (cards.isEmpty()) return
-                val row = LinearLayout(binding.activity).apply {
+                val row = StudioPairRow(binding.activity).apply {
                     tag = TAG_TWO_PANE
                     isBaselineAligned = false
                     orientation = LinearLayout.HORIZONTAL
                 }
                 fun cell(child: View?) {
                     val v = child ?: View(binding.activity)
-                    row.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                    row.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 }
                 cell(cards.first())
                 row.addView(View(binding.activity), LinearLayout.LayoutParams(dp(12), 0))
