@@ -104,7 +104,9 @@ internal class TimedBrandPanel(
                 else -> listOf(text.replace('\n', ' '))
             }
         }
-        val live = liveFields.filter { it in enabled }.mapNotNull { value(it)?.replace('\n', ' ') }
+        val live = liveFields.filter { it in enabled }.mapNotNull { tag ->
+            value(tag)?.let { tag to it.replace('\n', ' ') }
+        }.sortedBy { (tag, _) -> when (tag) { Tag.ACTION -> 0; Tag.SUBJECTS -> 1; Tag.OPTICS -> 2; else -> 3 } }
         if (header == null && primary.isEmpty() && secondary.isEmpty() && live.isEmpty() && credit.isBlank()) return
 
         val shortEdge = minOf(canvas.width, canvas.height).toFloat()
@@ -142,10 +144,35 @@ internal class TimedBrandPanel(
             draw(footer, y + 24f * scale, 22f)
         }
         if (live.isNotEmpty()) {
-            var liveY = canvas.height * .69f
-            live.forEach { reading ->
-                draw(reading, liveY, 26f, true)
-                liveY += rowHeight
+            val available = canvas.width - 2*left
+            val lines = mutableListOf<Pair<String,Float>>()
+            for ((tag, reading) in live) {
+                val title = tag == Tag.ACTION || tag == Tag.SUBJECTS
+                val size = (if (title) 36f else 30f) * scale
+                paint.textSize = size
+                paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                var text = reading
+                if (title && paint.measureText(text) > available) {
+                    val end = paint.breakText(text,true,available,null)
+                    val split = text.lastIndexOf(' ',end.coerceAtMost(text.lastIndex)).takeIf { it > 0 } ?: end
+                    lines.add(text.take(split).trimEnd() to size)
+                    text = text.drop(split).trimStart()
+                }
+                lines.add(TextUtils.ellipsize(text,paint,available,TextUtils.TruncateAt.END).toString() to size)
+            }
+            val block = lines.sumOf { (it.second * 1.16f).toDouble() }.toFloat()
+            var baseline = minOf(canvas.height * .69f, canvas.height * .89f - block + lines.first().second)
+            for ((text,size) in lines) {
+                paint.textSize = size
+                paint.strokeJoin = Paint.Join.ROUND
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = size * .11f
+                paint.color = Color.rgb(16,25,35)
+                canvas.drawText(text,left,baseline,paint)
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+                canvas.drawText(text,left,baseline,paint)
+                baseline += size * 1.16f
             }
         }
     }

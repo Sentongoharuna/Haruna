@@ -234,6 +234,50 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
     }
 
+    private lateinit var clipGradeButton: Button
+    private var studioClipIndex = -1
+    private var studioClipKey: String? = null
+    private fun clipKey(c: AssemblySelection) = org.json.JSONArray(listOf(c.uri.toString(),c.trimStartMs,c.trimEndMs,c.style.grade.json().toString())).toString()
+    private fun openClipStudio() {
+        val clip = assemblyClips.getOrNull(assemblySelectedIndex) ?: return
+        studioClipIndex = assemblySelectedIndex
+        studioClipKey = clipKey(clip)
+        val at = (player?.currentPosition ?: clip.trimStartMs).coerceIn(clip.trimStartMs,maxOf(clip.trimStartMs,clip.trimEndMs-1))
+        player?.pause()
+        clipStudio.launch(android.content.Intent(this,DevelopUgandaColorStudioActivity::class.java)
+            .putExtra(DevelopUgandaColorStudioActivity.EXTRA_SCOPE,"TIMELINE_STUDIO")
+            .putExtra(DevelopUgandaColorStudioActivity.CLIP_URI,clip.uri.toString())
+            .putExtra(DevelopUgandaColorStudioActivity.CLIP_PHOTO,clip.style.photo)
+            .putExtra(DevelopUgandaColorStudioActivity.CLIP_TIME,at)
+            .putExtra(DevelopUgandaColorStudioActivity.RECIPE,clip.style.grade.studioRecipe))
+    }
+    private val clipStudio = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val index = studioClipIndex
+        val expected = studioClipKey
+        studioClipIndex = -1; studioClipKey = null
+        val data = result.data
+        if (result.resultCode != RESULT_OK || data == null) return@registerForActivityResult
+        val clip = assemblyClips.getOrNull(index)
+        if (clip == null || expected != clipKey(clip)) {
+            toast("The clip changed before the look was applied"); return@registerForActivityResult
+        }
+        val fileName = data.getStringExtra(DevelopUgandaColorStudioActivity.RESULT_FILE)
+        val file = fileName?.takeIf { it.matches(Regex("grade-studio-[0-9a-f]{64}\\.bin")) }?.let { File(filesDir,it) }
+        if (fileName != null && (file == null || !file.isFile)) {
+            toast("The grade file could not be opened"); return@registerForActivityResult
+        }
+        val label = data.getStringExtra(DevelopUgandaColorStudioActivity.RESULT_LABEL).orEmpty()
+        val grade = clip.style.grade.copy(lut=file?.absolutePath.orEmpty(),lutName=if (file == null) "" else label,lutAmount=100,
+            studioRecipe=data.getStringExtra(DevelopUgandaColorStudioActivity.RECIPE).orEmpty())
+        if (grade != clip.style.grade) {
+            checkpoint()
+            assemblyClips[index]=clip.copy(style=clip.style.copy(grade=grade))
+            refreshAssemblyView()
+            if (assemblySelectedIndex == index) previewAssemblyClip()
+        }
+        toast(if (file == null) "Clip LUT cleared" else "Applied $label to this clip")
+    }
+
     private var lutTarget: Pair<Int,AssemblySelection>? = null
     private val lutPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val target=lutTarget
@@ -252,7 +296,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         if(!isDestroyed && !isFinishing) toast(result.exceptionOrNull()?.message ?: "Clip changed during import")
                     } else {
                         checkpoint()
-                        assemblyClips[index]=clip.copy(style=clip.style.copy(grade=clip.style.grade.copy(lut=file.absolutePath,lutName=name,lutAmount=100)))
+                        assemblyClips[index]=clip.copy(style=clip.style.copy(grade=clip.style.grade.copy(lut=file.absolutePath,lutName=name,lutAmount=100,studioRecipe="")))
                         refreshAssemblyView()
                         if(assemblySelectedIndex==index) previewAssemblyClip()
                         toast("LUT applied · $name")
@@ -356,6 +400,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         window.statusBarColor = DevelopUgandaFivemods8Theme.surface
         window.navigationBarColor = DevelopUgandaFivemods8Theme.surface
 
+        studioClipIndex = savedInstanceState?.getInt("studio_clip_index",-1) ?: -1
+        studioClipKey = savedInstanceState?.getString("studio_clip_key")
         editorPage = savedInstanceState?.getInt("studio_editor_page", 0)?.coerceIn(0, 2) ?: 0
         expandedPreview = savedInstanceState?.getBoolean("studio_expanded_preview") ?: false
         buildUi()
@@ -386,6 +432,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putInt("studio_clip_index",studioClipIndex); outState.putString("studio_clip_key",studioClipKey)
         outState.putBoolean("audio_track_selected", audioSelected)
         outState.putInt("studio_editor_page", editorPage)
         outState.putBoolean("studio_expanded_preview", expandedPreview)
@@ -1009,6 +1056,10 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         timelineHeader.addView(action("Add clips", DevelopUgandaFivemods8Theme.accent) {
             assemblyPicker.launch(arrayOf("video/*", "image/*"))
         }, weight())
+        clipGradeButton = action("Grade clip", DevelopUgandaFivemods8Theme.accent, ::openClipStudio).apply {
+            tag = "timeline_grade_clip"; isEnabled = false
+        }
+        timelineHeader.addView(clipGradeButton,weight())
         timelineHeader.addView(action("More tools", DevelopUgandaFivemods8Theme.content) { more = !more; moreVisibility() }, weight())
         timelineHeader.addView(action("Export", DevelopUgandaFivemods8Theme.accent) { exportTimeline() }, weight())
         listOf(contextTools, frameControls, timelineHeader).forEach { root.addView(it) }
@@ -1346,6 +1397,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         contextTools.removeAllViews()
         val index = assemblySelectedIndex
         val clip = assemblyClips.getOrNull(index)
+        if (::clipGradeButton.isInitialized) clipGradeButton.isEnabled = clip != null && !audioSelected
         val visible = clip != null && editorPage == 0
         contextTools.visibility = if (visible) View.VISIBLE else View.GONE
         frameControls.visibility = if (visible) View.VISIBLE else View.GONE

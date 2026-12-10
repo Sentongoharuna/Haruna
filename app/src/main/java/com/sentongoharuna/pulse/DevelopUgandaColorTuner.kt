@@ -271,6 +271,14 @@ object DevelopUgandaColorTuner {
         originals.first { it.profileId == "CINEMA_NATURAL" }.copy(profileId = "NAKASERO_AMBER", displayName = "Nakasero Amber", family = "FIELD COLLECTION", bestFor = "Amber afternoon highlights with deep neutral blacks"),
         originals.first { it.profileId == "MONO_CINEMA" }.copy(profileId = "BW_PRESS", displayName = "Press Silver", family = "FIELD COLLECTION", bestFor = "Crisp monochrome with clean whites for reportage"),
         originals.first { it.profileId == "SOFT_FILM" }.copy(profileId = "FIELD_PRINT", displayName = "Soft Field Print", family = "FIELD COLLECTION", bestFor = "Lifted blacks and faded warm colour for documentary work"),
+        SceneStyle("SIPI_MIST", "Sipi Mist", "FIELD COLLECTION", "Soft greens and lifted blue shadows for mist and foliage",
+            listOf(Slot("Deep shade", "#243532", Role.SHADOW), Slot("Ambient colour", "#435D55", Role.AMBIENT), Slot("Midtones", "#7E9583", Role.MIDTONE), Slot("Highlights", "#ACC4BB", Role.HIGHLIGHT), Slot("Accent colour", "#DCE8DC", Role.ACCENT))),
+        SceneStyle("JINJA_CURRENT", "Jinja Current", "FIELD COLLECTION", "Deep turquoise water with warm sunlit riverbanks",
+            listOf(Slot("Deep shade", "#18303C", Role.SHADOW), Slot("Ambient colour", "#296562", Role.AMBIENT), Slot("Midtones", "#52999A", Role.MIDTONE), Slot("Highlights", "#C88C5E", Role.HIGHLIGHT), Slot("Accent colour", "#E3D3AD", Role.ACCENT))),
+        SceneStyle("KOLOLO_WINDOW", "Kololo Window", "FIELD COLLECTION", "Soft daylight portraits with neutral whites and warm skin",
+            listOf(Slot("Deep shade", "#493D43", Role.SHADOW), Slot("Ambient colour", "#715B5C", Role.AMBIENT), Slot("Midtones", "#B48976", Role.MIDTONE), Slot("Highlights", "#E1B59B", Role.HIGHLIGHT), Slot("Accent colour", "#F2E7D6", Role.ACCENT))),
+        SceneStyle("KAMPALA_LASTLIGHT", "Kampala Last Light", "FIELD COLLECTION", "Late sun with amber highlights and cooler street shadows",
+            listOf(Slot("Deep shade", "#273344", Role.SHADOW), Slot("Ambient colour", "#514A52", Role.AMBIENT), Slot("Midtones", "#A66A52", Role.MIDTONE), Slot("Highlights", "#D9995C", Role.HIGHLIGHT), Slot("Accent colour", "#F5D395", Role.ACCENT))),
     )
 
     private val styleById = styles.associateBy { it.profileId }

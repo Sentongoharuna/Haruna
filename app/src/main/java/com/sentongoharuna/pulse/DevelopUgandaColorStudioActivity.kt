@@ -36,6 +36,12 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_SCOPE = "v230_color_scope"
         const val EXTRA_FRAME = "lut_camera_frame"
+        const val CLIP_URI = "studio_clip_uri"
+        const val CLIP_TIME = "studio_clip_ms"
+        const val CLIP_PHOTO = "studio_clip_photo"
+        const val RESULT_FILE = "studio_clip_file"
+        const val RECIPE = "studio_editable_recipe"
+        const val RESULT_LABEL = "studio_clip_label"
         const val EXTRA_HINT = "v230_color_hint"
     }
     private val scope by lazy { intent.getStringExtra(EXTRA_SCOPE)?.ifBlank { "GLOBAL" } ?: "GLOBAL" }
@@ -47,7 +53,14 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     private val accent = Color.rgb(130, 220, 209)
     private val white = Color.rgb(239, 245, 248)
     private val dim = Color.rgb(175, 195, 209)
-    private lateinit var picture: ImageView
+    private lateinit var picture: LutComparisonView
+    private lateinit var splitButton: Button
+    private lateinit var wipeBar: SeekBar
+    private var split = false
+    private var splitAt = .5f
+    private var clipFrame = false
+    private val clipUri by lazy { intent.getStringExtra(CLIP_URI)?.let(Uri::parse) }
+    private var posture: DevelopUgandaResponsiveDeviceLayout.Observation? = null
     private lateinit var caption: TextView
     private lateinit var compare: Button
     private lateinit var controls: LinearLayout
@@ -81,23 +94,51 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         page = savedInstanceState?.getInt("page") ?: 0
         original = savedInstanceState?.getBoolean("original") ?: false
+        split = savedInstanceState?.getBoolean("split") ?: false
+        splitAt = savedInstanceState?.getFloat("splitAt", .5f) ?: .5f
+        if (clipUri != null && savedInstanceState == null) {
+            val recipe = intent.getStringExtra(RECIPE)
+            if (recipe.isNullOrEmpty()) engine.setSelectedMenuIndex(this,scope,1)
+            else runCatching { StudioLutRecipes.restore(this,scope,org.json.JSONObject(recipe)) }
+                .onFailure { engine.setSelectedMenuIndex(this,scope,1) }
+        }
         reference = LutCameraFrame.read(intent.getStringExtra(EXTRA_FRAME)) ?: colourChart()
         val root = column().apply { setBackgroundColor(ink) }
         val title = row()
         title.addView(label("LUT studio", 25, white, true), weight())
-        title.addView(button("Done") { finish() })
+        if (clipUri != null) {
+            title.addView(button("Cancel") { finish() })
+            title.addView(button("Apply to clip", true) { returnClipGrade() }.apply { tag = "lut_apply_to_clip" })
+        } else title.addView(button("Done") { finish() })
         root.addView(title)
         val body = LinearLayout(this)
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         val monitor = column().apply { background = shape(surface); setPadding(dp(12), dp(8), dp(12), dp(8)) }
         caption = label("", 15, white, true)
         monitor.addView(caption)
-        picture = ImageView(this).apply { tag = "lut_studio_image"; scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(ink) }
+        picture = LutComparisonView(this).apply { tag = "lut_studio_image"; scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(ink) }
         monitor.addView(picture, LinearLayout.LayoutParams(-1, dp(123)))
         val actions = row()
-        compare = button("View original") { original = !original; render() }
-        actions.addView(compare, weight()); actions.addView(button("Import photo") { picker.launch(arrayOf("image/*")) }, weight())
+        compare = button("View original") { split = false; original = !original; render() }
+        splitButton = button("Split") {
+            split = !split; original = false; render()
+        }.apply { tag = "studio_split_compare" }
+        actions.addView(compare, weight()); actions.addView(splitButton, weight()); actions.addView(button("Import photo") { picker.launch(arrayOf("image/*")) }, weight())
         monitor.addView(actions)
+        wipeBar = SeekBar(this).apply {
+            max = 100; progress = (splitAt * 100).roundToInt()
+            tag = "studio_wipe_position"
+            contentDescription = "Original on left, grade on right. Move comparison divider"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, user: Boolean) {
+                    splitAt = value / 100f; picture.fraction = splitAt
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) {}
+                override fun onStopTrackingTouch(bar: SeekBar) {}
+            })
+        }
+        picture.moved = { f -> wipeBar.progress = (f * 100).roundToInt() }
+        monitor.addView(wipeBar, LinearLayout.LayoutParams(-1, dp(36)))
         val bench = column()
         tabs = row()
         bench.addView(tabs)
@@ -105,26 +146,47 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         scroll = ScrollView(this).apply { addView(controls); isFillViewport = true }
         bench.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         body.addView(monitor); body.addView(bench)
-        fun size(wide: Boolean) {
+        var fold: DevelopUgandaResponsiveDeviceLayout.WindowState? = null
+        var previous = ""
+        fun fit() {
+            if (body.width == 0 || body.height == 0) return
+            val state = fold
+            val hinge = state?.foldBounds
+            val at = IntArray(2).also(body::getLocationInWindow)
+            val left = (hinge?.left ?: 0) - at[0]
+            val gap = hinge?.width() ?: 0
+            val divide = state?.foldAxis == DevelopUgandaResponsiveDeviceLayout.FoldAxis.VERTICAL &&
+                left >= dp(224) && body.width - left - gap >= dp(224)
+            val wide = divide || body.width >= dp(600)
+            val signature = "${body.width}/${body.height}/$wide/$divide/$left/$gap"
+            if (previous == signature) return
+            previous = signature
             body.orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            monitor.layoutParams = if (wide) LinearLayout.LayoutParams(0, -2, .46f).apply { marginEnd = dp(12) } else LinearLayout.LayoutParams(-1,-2)
-            bench.layoutParams = if (wide) LinearLayout.LayoutParams(0, -1, .54f) else LinearLayout.LayoutParams(-1, 0, 1f)
-            picture.layoutParams = LinearLayout.LayoutParams(-1, dp(if (wide) 216 else 123))
+            monitor.layoutParams = when {
+                divide -> LinearLayout.LayoutParams(left - dp(4), -2).apply { rightMargin = gap + dp(8) }
+                wide -> LinearLayout.LayoutParams(0, -2, .48f).apply { marginEnd = dp(10) }
+                else -> LinearLayout.LayoutParams(-1,-2)
+            }
+            bench.layoutParams = if (wide) LinearLayout.LayoutParams(0,-1,if (divide) 1f else .52f) else LinearLayout.LayoutParams(-1,0,1f)
+            val previewHeight = if (wide) (body.height*.49f).toInt().coerceIn(dp(96), dp(390))
+                                else (body.height*.20f).toInt().coerceIn(dp(72),dp(178))
+            picture.layoutParams = LinearLayout.LayoutParams(-1,previewHeight)
         }
-        size(resources.configuration.screenWidthDp >= 640)
-        body.addOnLayoutChangeListener { _, l, _, r, _, oldL, _, oldR, _ ->
-            if (r-l > 0 && ((r-l >= dp(640)) != (oldR-oldL >= dp(640)))) size(r-l >= dp(640))
-        }
+        body.orientation = LinearLayout.VERTICAL
+        body.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> fit() }
+        posture = DevelopUgandaResponsiveDeviceLayout.observe(this) { state -> fold = state; body.post { fit() } }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, inset ->
             val bars = inset.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(bars.left + dp(12), bars.top + dp(5), bars.right + dp(12), bars.bottom + dp(5)); inset
         }
         setContentView(root)
         rebuild()
-        savedInstanceState?.getString("photo")?.let { openPhoto(Uri.parse(it)) }
+        val savedPhoto = savedInstanceState?.getString("photo")
+        if (savedPhoto != null) openPhoto(Uri.parse(savedPhoto)) else clipUri?.let(::openClip)
     }
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
+        out.putBoolean("split", split); out.putFloat("splitAt", splitAt)
         out.putInt("page", page); out.putBoolean("original", original); out.putString("photo", photo?.toString())
     }
     private fun selection() = engine.resolve(this, scope, hint)
@@ -156,6 +218,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
                 val style = DevelopUgandaColorTuner.style(profile.id)
                 val active = selected == index + 2
                 val card = row().apply {
+                    tag = "studio_look_${profile.id}"
                     background = shape(surface, if (active) accent else line)
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(9),dp(7),dp(8),dp(7))
@@ -250,6 +313,56 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
             controls.addView(row)
         }
     }
+    private fun returnClipGrade() {
+        val selection = selection()
+        val output = Intent().putExtra(RESULT_LABEL,selection.label)
+        if (!selection.enabled) {
+            setResult(RESULT_OK,output); finish(); return
+        }
+        val button = window.decorView.findViewWithTag<Button>("lut_apply_to_clip")
+        button.isEnabled = false
+        button.text = "Applying…"
+        val cube = requireNotNull(engine.studioCube(this,scope,selection))
+        val recipe = StudioLutRecipes.snapshot(this,scope,hint).toString()
+        worker.submit {
+            val saved = runCatching { storeStudioGrade(this,cube) }
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing) saved.onSuccess {
+                    setResult(RESULT_OK,output.putExtra(RESULT_FILE,it.name).putExtra(RECIPE,recipe)); finish()
+                }.onFailure { say("Could not save the clip grade"); button.isEnabled = true; button.text = "Apply to clip" }
+            }
+        }
+    }
+
+    private fun openClip(uri: Uri) {
+        val token = ++photoRequest
+        worker.submit {
+            val image = runCatching {
+                if (intent.getBooleanExtra(CLIP_PHOTO,false)) decodePhoto(uri,420)
+                else {
+                    val reader = android.media.MediaMetadataRetriever()
+                    try {
+                        reader.setDataSource(this,uri)
+                        val time = intent.getLongExtra(CLIP_TIME,0L).coerceAtLeast(0)*1000
+                        val option = android.media.MediaMetadataRetriever.OPTION_CLOSEST
+                        if (android.os.Build.VERSION.SDK_INT >= 27) requireNotNull(reader.getScaledFrameAtTime(time,option,420,420))
+                        else {
+                            val full = requireNotNull(reader.getFrameAtTime(time,option))
+                            val scale = minOf(1f,420f/maxOf(full.width,full.height))
+                            Bitmap.createScaledBitmap(full,(full.width*scale).roundToInt().coerceAtLeast(1),(full.height*scale).roundToInt().coerceAtLeast(1),true)
+                                .also { if (it !== full) full.recycle() }
+                        }
+                    } finally { reader.release() }
+                }
+            }.getOrNull()
+            runOnUiThread {
+                if (!isDestroyed && token == photoRequest) {
+                    if (image == null) say("Clip frame unavailable. Showing the reference chart.")
+                    else { clipFrame = true; reference = image; render() }
+                }
+            }
+        }
+    }
     private fun openPhoto(uri: Uri) {
         val token = ++photoRequest
         worker.submit {
@@ -268,6 +381,15 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         val bypass = original || !s.enabled
         caption.text = "${if (original) "Original" else s.statusLabel()}   ·   ${if (original || !s.enabled) "0" else s.strength.toString()}%"
         picture.contentDescription = when { photo != null -> "Reference photo"; LutCameraFrame.read(intent.getStringExtra(EXTRA_FRAME)) != null -> "Camera frame"; else -> "Colour reference chart" }
+        picture.source = source
+        picture.split = split && s.enabled
+        picture.fraction = splitAt
+        splitButton.isEnabled = s.enabled
+        splitButton.isSelected = picture.split
+        splitButton.text = if (picture.split) "End split" else "Split"
+        wipeBar.visibility = if (picture.split) View.VISIBLE else View.GONE
+        if (picture.split) caption.text = "Original  |  ${s.label}  ·  ${s.strength}%"
+        if (photo == null && clipFrame) picture.contentDescription = "Selected clip frame"
         compare.text = if (original) "View grade" else "View original"
         if (bypass) { picture.setImageBitmap(source); return }
         job = worker.submit {
@@ -302,6 +424,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     private fun say(s: String) = Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
     override fun onDestroy() {
         generation++
+        posture?.close()
         worker.shutdownNow()
         if (isFinishing) LutCameraFrame.release(intent.getStringExtra(EXTRA_FRAME))
         super.onDestroy()

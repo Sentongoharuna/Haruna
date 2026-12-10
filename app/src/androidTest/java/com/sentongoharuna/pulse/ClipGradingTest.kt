@@ -1,0 +1,117 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.View
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.*
+import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
+    fun <T> ui(block: () -> T): T {
+        var result: Result<T>? = null
+        test.runOnMainSync { result = runCatching(block) }
+        return requireNotNull(result).getOrThrow()
+    }
+    fun await(label: String, check: () -> Boolean) {
+        val end = SystemClock.uptimeMillis()+8000
+        while (!check()) { require(SystemClock.uptimeMillis()<end) { label }; SystemClock.sleep(75) }
+    }
+    fun shell(cmd: String) = ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(cmd)).bufferedReader().use { it.readText() }
+    val density = Regex("""Override density: (\d+)""").find(shell("wm density"))?.groupValues?.get(1)
+    val size = Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
+    val prefs = app.duSharedPreferences("du_editor_custom_output",Context.MODE_PRIVATE)
+    val previous = prefs.getString("timeline_draft",null)
+    val dir = File(app.cacheDir,"clip-grading-test").apply { mkdirs() }
+    val image = File(dir,"street.jpg")
+    val source = File(dir,"street.mp4")
+    val monitor = test.addMonitor(DevelopUgandaColorStudioActivity::class.java.name,null,false)
+    var editor: DevelopUgandaEditorActivity? = null
+    var studio: DevelopUgandaColorStudioActivity? = null
+    try {
+        test.context.assets.open("tracker-bus.jpg").use { input -> image.outputStream().use { input.copyTo(it) } }
+        val built = CompletableFuture<Unit>()
+        if (source.exists()) check(source.delete())
+        ui {
+            val photo = EditedMediaItem.Builder(MediaItem.Builder().setUri(Uri.fromFile(image)).setImageDurationMs(1500).build()).setFrameRate(12).build()
+            Transformer.Builder(app).setVideoMimeType(MimeTypes.VIDEO_H264).addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) { built.complete(Unit) }
+                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { built.completeExceptionally(exportException) }
+            }).build().start(photo,source.path)
+        }
+        built.get(35,TimeUnit.SECONDS)
+        shell("wm density 160"); shell("wm size 850x900"); SystemClock.sleep(450)
+        prefs.edit().remove("timeline_draft").commit()
+        val activity = test.startActivitySync(Intent(app,DevelopUgandaEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("develop_uganda_edit_uri",Uri.fromFile(source).toString())) as DevelopUgandaEditorActivity
+        editor = activity
+        val launch = { ui { activity.window.decorView.findViewWithTag<View>("timeline_grade_clip").performClick() }; Unit }
+        await("Grade button never enabled") { ui { activity.window.decorView.findViewWithTag<View>("timeline_grade_clip").isEnabled } }
+        launch()
+        val grade = requireNotNull(test.waitForMonitorWithTimeout(monitor,7000)) as DevelopUgandaColorStudioActivity
+        studio = grade
+        fun picture() = grade.window.decorView.findViewWithTag<LutComparisonView>("lut_studio_image")
+        await("Clip frame not available") { ui { picture().contentDescription == "Selected clip frame" && picture().drawable != null } }
+        fun sample(): IntArray = ui {
+            val view = picture()
+            val bmp = Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bmp))
+            try { IntArray(1000) { i -> bmp.getPixel((view.width*(.25f+(i%40)*.5f/40)).toInt(),(view.height*(.12f+(i/40)*.76f/25)).toInt()) } }
+            finally { bmp.recycle() }
+        }
+        val raw = sample()
+        ui { grade.window.decorView.findViewWithTag<View>("studio_look_KAMPALA_LASTLIGHT").performClick() }
+        await("Graded frame did not change") { !sample().contentEquals(raw) }
+        val graded = sample()
+        ui { grade.window.decorView.findViewWithTag<View>("studio_split_compare").performClick() }
+        test.waitForIdleSync()
+        val split = sample()
+        fun matches(left: Boolean): Int = split.indices.count { i ->
+            (if (left) i%40<17 else i%40>23) && raw[i]!=graded[i] && split[i] == (if(left) raw[i] else graded[i])
+        }
+        check(matches(true)>40 && matches(false)>40) { "Split did not show original and grade on opposite sides" }
+        saveWorkflowScreenshot(test,app,"ClipGradeSplit")
+        ui {
+            val slider = grade.window.decorView.findViewWithTag<android.widget.SeekBar>("studio_wipe_position")
+            slider.progress = 72
+            check(kotlin.math.abs(picture().fraction-.72f)<.01f)
+            grade.window.decorView.findViewWithTag<View>("lut_apply_to_clip").performClick()
+        }
+        fun stored(): Grade? = runCatching {
+            Grade.read(JSONObject(prefs.getString("timeline_draft",null)!!).getJSONArray("clips").getJSONArray(0).getJSONObject(23))
+        }.getOrNull()
+        await("Confirmed grade not persisted to clip") { stored()?.lutName == "Kampala Last Light" }
+        studio = null
+        val applied = requireNotNull(stored())
+        check(File(applied.lut).length() == 33L*33*33*4)
+        check(JSONObject(applied.studioRecipe).getString("profile") == "KAMPALA_LASTLIGHT")
+        test.waitForIdleSync()
+        saveWorkflowScreenshot(test,app,"GradedTimeline")
+        launch()
+        val reopened = requireNotNull(test.waitForMonitorWithTimeout(monitor,7000)) as DevelopUgandaColorStudioActivity
+        studio = reopened
+        check(ui { reopened.window.decorView.findViewWithTag<View>("studio_look_KAMPALA_LASTLIGHT").isSelected })
+        ui { reopened.window.decorView.findViewWithTag<View>("studio_look_SIPI_MIST").performClick(); reopened.finish() }
+        test.waitForIdleSync()
+        check(stored() == applied) { "Cancel changed the committed grade" }
+    } finally {
+        ui { studio?.finish(); editor?.finish() }; test.waitForIdleSync()
+        prefs.edit().putString("timeline_draft",previous).commit()
+        shell("wm size "+(size ?: "reset")); shell("wm density "+(density ?: "reset"))
+        test.removeMonitor(monitor)
+        dir.deleteRecursively()
+    }
+}

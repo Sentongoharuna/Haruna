@@ -183,6 +183,12 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
             check(subjects.any { it.label == "≈ Crew coach" } && subjects.any { it.label == "PERSON" })
             val sourceUri = Uri.fromFile(source)
             val replay = requireNotNull(TakeReplayArchive.read(app, sourceUri))
+            val decisions = replay.decisions()
+            check(decisions.any { it.ms == 1000L && it.label.contains("Motion selection") })
+            check(decisions.any { it.ms == 0L && it.label.startsWith("Recognition") })
+            val fluctuating = replay.copy(telemetry = replay.telemetry + BrandTelemetryCue(1200L,mapOf(
+                DevelopUgandaBrandMetadataStore.Tag.ACTION to "Action priority · Motion selection · PERSON · 93%")))
+            check(fluctuating.decisions().size == decisions.size)
             check(replay.recognition.cueAt(500_000L)?.mode == ObjectReferenceMemory.MODE)
             check(replay.recognition.cueAt(1_500_000L) == null)
             val bus = subjects.single { it.label == "≈ Crew coach" }

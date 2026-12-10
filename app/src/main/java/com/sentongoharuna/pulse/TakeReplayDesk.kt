@@ -129,6 +129,15 @@ internal class TakeReplayDesk(
                 data = saved
                 seek.max = (duration - 1L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
                 seek.isEnabled = true
+                val decisions = saved?.decisions().orEmpty()
+                if (decisions.isNotEmpty()) {
+                    markers.addView(action("Camera decisions · ${decisions.size}") {
+                        val rows = decisions.map { "${stamp(it.ms)}  ${it.label}" }.toTypedArray()
+                        AlertDialog.Builder(camera).setTitle("Camera decisions").setItems(rows) { _,i ->
+                            seek.progress = decisions[i].ms.coerceIn(0L,seek.max.toLong()).toInt()
+                        }.setNegativeButton("Close",null).show()
+                    }.apply { tag = "replay_camera_decisions" })
+                }
                 saved?.markers.orEmpty().forEachIndexed { i, mark ->
                     markers.addView(action("Answer ${i + 1} · ${stamp(mark.elapsedMs)}") {
                         seek.progress = mark.elapsedMs.coerceIn(0L, seek.max.toLong()).toInt()

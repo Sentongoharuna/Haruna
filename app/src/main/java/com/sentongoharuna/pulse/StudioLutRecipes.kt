@@ -28,17 +28,22 @@ internal object StudioLutRecipes {
     }
     private val engine get() = DevelopUgandaColorEngine
     fun names(c: Context) = prefs(c).all.keys.filter { it.startsWith("look/") }.map { it.removePrefix("look/") }.sortedBy { it.lowercase(Locale.ROOT) }
-    fun save(c: Context, scope: String, hint: String, name: String) {
+    fun snapshot(c: Context, scope: String, hint: String): JSONObject {
         val selection = engine.resolve(c, scope, hint)
         val id = requireNotNull(selection.profile).id
-        val recipe = JSONObject().put("profile", id).put("strength", selection.strength)
+        return JSONObject().put("profile", id).put("strength", selection.strength)
             .put("trim", JSONArray(trims.indices.map { trim(c, scope, id, it) }))
             .put("palette", JSONArray(DevelopUgandaColorTuner.load(c, scope, id).values.toList()))
             .put("mixer", JSONArray(DevelopUgandaEverydayColorMixer.load(c, scope, id).values.toList()))
-        prefs(c).edit().putString("look/$name", recipe.toString()).apply()
+    }
+    fun save(c: Context, scope: String, hint: String, name: String) {
+        prefs(c).edit().putString("look/$name", snapshot(c,scope,hint).toString()).apply()
     }
     fun load(c: Context, scope: String, name: String): Boolean {
         val json = prefs(c).getString("look/$name", null)?.let(::JSONObject) ?: return false
+        return restore(c,scope,json)
+    }
+    fun restore(c: Context, scope: String, json: JSONObject): Boolean {
         val id = json.getString("profile")
         val index = engine.profiles.indexOfFirst { it.id == id }
         if (index < 0) return false

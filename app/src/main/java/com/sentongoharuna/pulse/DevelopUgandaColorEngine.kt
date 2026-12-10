@@ -392,6 +392,18 @@ object DevelopUgandaColorEngine {
         originalProfiles.first { it.id == "SOFT_FILM" }.copy(id = "FIELD_PRINT", label = "Soft Field Print", family = "FIELD COLLECTION",
             purpose = "Lifted blacks and faded warm colour for documentary work", contrast = 0.910f, saturation = 0.730f, blackLift = 0.040f,
             redGain = 1.024f, greenGain = 0.997f, blueGain = 0.986f),
+        originalProfiles.first { it.id == "SOFT_FILM" }.copy(id = "SIPI_MIST", label = "Sipi Mist", family = "FIELD COLLECTION",
+            purpose = "Soft greens and lifted blue shadows for mist and foliage", contrast = 0.910f, saturation = 0.780f, blackLift = 0.038f,
+            redGain = 0.985f, greenGain = 1.033f, blueGain = 1.037f),
+        originalProfiles.first { it.id == "URBAN_TEAL" }.copy(id = "JINJA_CURRENT", label = "Jinja Current", family = "FIELD COLLECTION",
+            purpose = "Deep turquoise water with warm sunlit riverbanks", contrast = 1.120f, saturation = 1.120f, blackLift = 0.007f,
+            redGain = 1.016f, greenGain = 1.023f, blueGain = 1.035f),
+        originalProfiles.first { it.id == "PEOPLE" }.copy(id = "KOLOLO_WINDOW", label = "Kololo Window", family = "FIELD COLLECTION",
+            purpose = "Soft daylight portraits with neutral whites and warm skin", contrast = 1.025f, saturation = 0.890f, blackLift = 0.019f,
+            redGain = 1.039f, greenGain = 1.008f, blueGain = 0.990f),
+        originalProfiles.first { it.id == "GOLDEN_CITY" }.copy(id = "KAMPALA_LASTLIGHT", label = "Kampala Last Light", family = "FIELD COLLECTION",
+            purpose = "Late sun with amber highlights and cooler street shadows", contrast = 1.100f, saturation = 1.090f, blackLift = 0.016f,
+            redGain = 1.067f, greenGain = 1.012f, blueGain = 0.953f),
     )
 
     fun menuLabels(): Array<String> =

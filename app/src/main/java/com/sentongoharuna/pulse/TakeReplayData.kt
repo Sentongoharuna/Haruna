@@ -24,6 +24,31 @@ internal data class TakeReplayData(
     val edits: List<ReplayLabelEdit> = emptyList()
 )
 
+internal data class ReplayDecision(val ms: Long, val label: String)
+
+internal fun TakeReplayData.decisions(): List<ReplayDecision> {
+    val events = mutableListOf<ReplayDecision>()
+    var lastMode: String? = null
+    for (cue in recognition) {
+        if (cue.mode != lastMode && (lastMode != null || cue.mode != "OFF")) {
+            events.add(ReplayDecision(cue.startUs / 1000, "Recognition · ${cue.mode}"))
+        }
+        lastMode = cue.mode
+    }
+    var previous: String? = null
+    for (cue in telemetry) {
+        val reading = cue.fields[Tag.ACTION] ?: continue
+        val confidence = reading.substringAfterLast(" · ")
+        val key = if (confidence.endsWith("%") && confidence.dropLast(1).toIntOrNull() != null)
+            reading.substringBeforeLast(" · ") else reading
+        if (key != previous && (previous != null || !key.endsWith(" · Off"))) {
+            events.add(ReplayDecision(cue.elapsedMs, reading))
+        }
+        previous = key
+    }
+    return events.sortedBy { it.ms }
+}
+
 data class ReplayLabelEdit(val atUs: Long, val category: String, val bounds: RectF, val name: String) {
     companion object {
         const val WINDOW_US = 500_000L

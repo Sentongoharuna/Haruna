@@ -73,7 +73,7 @@ internal class GradeControls(private val context: Context, private val style: Ti
                 when(n) {
                     0 -> sliders("LUT intensity",listOf("Mix %"),listOf(grade.lutAmount),listOf(0..100)) { save(grade.copy(lutAmount=it[0])) }
                     1 -> importLut()
-                    else -> save(grade.copy(lut="",lutName="",lutAmount=100))
+                    else -> save(grade.copy(lut="",lutName="",lutAmount=100,studioRecipe=""))
                 }
             }
             7 -> apply(style.copy(grade=Grade(),filter="Original",strength=100,brightness=0f,contrast=0f))
