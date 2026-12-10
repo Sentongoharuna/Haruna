@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
+import androidx.appcompat.app.AlertDialog
 import androidx.camera.view.PreviewView
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -47,14 +48,14 @@ internal object SpotColour {
             val frame = if (preview.previewStreamState.value == PreviewView.StreamState.STREAMING)
                 runCatching { preview.bitmap?.let(::scaled) }.getOrNull() else null
             panel.frame(frame)
-        }, other = { ReviewSource.open(a, inspectColour = true) })
+        }, other = { ReviewSource.open(a, inspectColour = true) }, restart = { camera(a,page,preview) })
     }
 
     fun file(a: Activity, uri: Uri, timeMs: Long) {
         val at = timeMs.coerceAtLeast(0)
         val panel = Panel(a, "Review", String.format(Locale.US, "Saved take · near %.2f s", at / 1000.0))
         val camera = ResolutionReceipt.read(a,uri)?.page?.let { runCatching { DevelopUgandaCameraPage.valueOf(it) }.getOrNull() }
-        panel.open(other = { launch(a, camera ?: DevelopUgandaModeProfiles.selected(a).page) })
+        panel.open(other = { launch(a, camera ?: DevelopUgandaModeProfiles.selected(a).page) }, restart = { file(a,uri,at) })
         decoder.execute {
             val frame = runCatching {
                 val reader = MediaMetadataRetriever()
@@ -147,7 +148,8 @@ internal object SpotColour {
             line.addView(chip,LinearLayout.LayoutParams((25*d).toInt(),(25*d).toInt()).apply { marginEnd=(8*d).toInt() })
             line.addView(text,LinearLayout.LayoutParams(0,-2,1f)); body.addView(line)
         }
-        fun open(refresh: (() -> Unit)? = null, other: () -> Unit) {
+        fun open(refresh: (() -> Unit)? = null, other: () -> Unit, restart: () -> Unit) {
+            lateinit var dialog: AlertDialog
             body.addView(WorkflowSetup.title(a,source+" · tap a spot"))
             body.addView(picture,LinearLayout.LayoutParams(-1,(164*a.resources.displayMetrics.density).roundToInt()))
             swatchRow(swatch,values); swatchRow(reference,difference)
@@ -166,8 +168,16 @@ internal object SpotColour {
                 }
             }
             body.addView(WorkflowSetup.button(a,if(refresh==null) "Sample camera preview" else "Compare a saved take","spot_other",other))
+            body.addView(WorkflowSetup.button(a,"Restore sampler defaults","spot_reset") {
+                val edit = prefs.edit()
+                prefs.all.keys.filter { it.startsWith(prefix) }.forEach { edit.remove(it) }
+                edit.apply(); dialog.dismiss(); restart()
+            })
             body.addView(WorkflowSetup.title(a,"Samples the displayed analysis frame in 8-bit RGB."))
-            val dialog = WorkflowSetup.sheet(a,"Spot colour",body)
+            dialog = WorkflowSetup.sheet(a,"Spot colour",body)
+            picture.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
+                if (focused && !closed) drawValues()
+            }
             val timer = object : Runnable {
                 override fun run() {
                     if (closed || !picture.isAttachedToWindow) return

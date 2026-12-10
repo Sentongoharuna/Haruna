@@ -95,7 +95,14 @@ internal fun checkSpotWorkflow(test: Instrumentation, app: Context) {
                         check(view.dispatchTouchEvent(e)); e.recycle()
                     }
                 }
-                capture("SpotReview$layout"); click("spot_centre"); click("spot_clear")
+                capture("SpotReview$layout"); click("spot_centre")
+                click("spot_delta")
+                ui { check(!(find("spot_difference") as TextView).text.contains("ΔRGB")) }
+                click("spot_reset")
+                await("restored readouts and retained reference") {
+                    find("spot_pin")?.isEnabled==true && (find("spot_difference") as? TextView)?.text?.contains("ΔRGB")==true
+                }
+                click("spot_clear")
                 check(!prefs.contains("spotColour.reference.A"))
             } finally { ui { player?.finish(); camera?.finish(); hub.finish() }; test.waitForIdleSync() }
         }
