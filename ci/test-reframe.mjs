@@ -1,11 +1,28 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
-const chrome = spawn('google-chrome', ['--headless','--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=9222','--user-data-dir=/tmp/du-reframe-browser','about:blank'],{stdio:'ignore'});
+const profile = mkdtempSync(join(tmpdir(), 'du-reframe-'));
+const chrome = spawn('google-chrome', [
+ '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run',
+ '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--autoplay-policy=no-user-gesture-required',
+ '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
+], { stdio: ['ignore', 'ignore', 'pipe'] });
+let launchError = '';
+chrome.stderr.on('data', chunk => { launchError = (launchError + chunk).slice(-4000); });
+chrome.on('error', error => { launchError = error.message; });
 try {
  let tab;
- for(let i=0;i<60&&!tab;i++){try{tab=(await (await fetch('http://localhost:9222/json/list')).json()).find(t=>t.type==='page')}catch{} if(!tab)await new Promise(r=>setTimeout(r,250))}
- assert(tab,'Chrome did not start');
+ for (let attempt = 0; attempt < 120 && !tab && chrome.exitCode === null; attempt++) {
+   try {
+     const port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\\n')[0];
+     const response = await fetch('http://127.0.0.1:' + port + '/json/list');
+     tab = (await response.json()).find(target => target.type === 'page');
+   } catch { /* Chrome publishes the port and page target asynchronously. */ }
+   if (!tab) await new Promise(resolve => setTimeout(resolve, 250));
+ }
+ assert(tab, 'Chrome did not start: ' + launchError);
  const ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
  let seq=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id)pending.get(m.id)?.(m)};
  async function evalJS(expression){const id=++seq;const result=new Promise(r=>pending.set(id,r));ws.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true,timeout:35000}}));const m=await result;assert(!m.error&&!m.result.exceptionDetails,JSON.stringify(m));return m.result.result.value}
@@ -23,4 +40,7 @@ try {
  const out=document.createElement('video');out.muted=true;const blob=new Blob(chunks,{type:'video/webm'});out.src=URL.createObjectURL(blob);await until(()=>out.readyState>=1);return [out.videoWidth,out.videoHeight,blob.size]
  })()`);
  assert(result[0]===1280&&result[1]===720&&result[2]>1000,JSON.stringify(result));console.log('Spherical import and 720p WebM export passed:',result);ws.close();
-}finally{chrome.kill()}
+} finally {
+ chrome.once('close', () => rmSync(profile, { recursive: true, force: true, maxRetries: 3 }));
+ chrome.kill();
+}

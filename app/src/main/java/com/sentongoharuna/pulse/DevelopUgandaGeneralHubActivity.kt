@@ -973,6 +973,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
         fun button(title: String, action: () -> Unit) = v267ActionButton(title, cyan, action).apply {
             minHeight = dp(48)
+            isSingleLine = false
+            setPaddingRelative(space(8), space(gap), space(8), space(gap))
             textSize = 13f * scale
             StudioCardStyle.bind(this, StudioCardStyle.Role.CONSOLE)
         }
@@ -991,6 +993,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
         val bank = ProductionConsoleBank(this, 142, 4, option("bank"))
         bank.cells.tag = "console_metric_grid"
+        val metricCells = mutableMapOf<String, View>()
         fun metric(key: String, title: String, accent: Int, bounded: Boolean): MetricCardRefs {
             val refs = liveMetricCard(title, accent, bounded)
             val wrap = FrameLayout(this).apply {
@@ -998,7 +1001,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 addView(refs.shell, FrameLayout.LayoutParams(-1, -2))
             }
             refs.value.textSize = refs.value.textSize / resources.displayMetrics.scaledDensity * scale
-            bank.addCell(item(key, title, wrap))
+            metricCells[key] = item(key, title, wrap)
             return refs
         }
         batteryMetric = metric("battery", "Battery", green, true)
@@ -1009,7 +1012,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         clipMetric = metric("clips", "Clips", green, false)
         coverageMetric = metric("coverage", "Coverage", cyan, true)
         storyMetric = metric("story", "Story progress", gold, true)
-        val track = group()
+        ProductionConsoleControls.readingOrder(prefs).forEach { bank.addCell(metricCells.getValue(it)) }\n        val track = group()
         shell.addView(track)
         track.addView(bank)
         val workflow = group()
@@ -1242,10 +1245,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ?: DevelopUgandaModeProfiles.stageForDetailed(this, DevelopUgandaV28012ProWorkflowConsole.stageLabel(active))
         val detailed = prefs.getBoolean("console_stage_details", true)
         modeStages.forEachIndexed { index, stage ->
-            val shellStage = DevelopUgandaV28012ProWorkflowConsole.shellStage(stage)
             val isActive = stage.id == activeModeStage?.id
             val state = if (isActive) (if (manual) "Selected" else "Suggested") else "Open"
-            val summary = DevelopUgandaV28012ProWorkflowConsole.stageSummary(snap, shellStage)
+            val summary = ProductionConsoleControls.stageDetail(this, stage, selectedMode, snap)
             v28012StageChips[stage.id]?.apply {
                 val title = "${index + 1}  ${stage.label}  ·  $state"
                 val value = if (detailed) title + "\n" + summary else title

@@ -35,6 +35,34 @@ internal class ProductionConsoleBank(activity: Activity, private val widthDp: In
 }
 
 internal object ProductionConsoleControls {
+    private val instruments = linkedMapOf(
+        "battery" to "Battery", "storage" to "Free storage", "thermal" to "Thermal",
+        "readiness" to "Readiness", "take" to "Take", "clips" to "Clips",
+        "coverage" to "Coverage", "story" to "Story progress",
+    )
+
+    fun readingOrder(prefs: SharedPreferences): List<String> {
+        val saved = prefs.getString("console_reading_order", "").orEmpty().split(',').filter(instruments::containsKey)
+        return (saved + instruments.keys).distinct()
+    }
+
+    private fun editReadingOrder(activity: Activity, prefs: SharedPreferences, apply: () -> Unit) {
+        val order = readingOrder(prefs)
+        val names = order.mapIndexed { index, id -> "${index + 1}   ${instruments.getValue(id)}" }
+        DevelopUgandaDialogStyler.PageBuilder(activity).setTitle("Choose a reading to move")
+            .setItems(names.toTypedArray()) { _, from ->
+                val moving = instruments.getValue(order[from])
+                DevelopUgandaDialogStyler.PageBuilder(activity).setTitle("Move $moving to position")
+                    .setSingleChoiceItems(names.toTypedArray(), from) { dialog, to ->
+                        val updated = order.toMutableList()
+                        updated.add(to, updated.removeAt(from))
+                        prefs.edit().putString("console_reading_order", updated.joinToString(",")).apply()
+                        dialog.dismiss()
+                        apply()
+                    }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     fun layout(activity: Activity, prefs: SharedPreferences, apply: () -> Unit) {
         data class Choice(val key: String, val label: String, val options: List<String>)
         val choices = listOf(
@@ -46,10 +74,11 @@ internal object ProductionConsoleControls {
             Choice("motion", "Reading transitions", listOf("Use card appearance", "Still")),
         )
         fun index(c: Choice) = prefs.getInt("console_ui_" + c.key, 0).coerceIn(c.options.indices)
-        val items = choices.map { it.label + "  ·  " + it.options[index(it)] } + "Console card appearance"
+        val items = choices.map { it.label + "  ·  " + it.options[index(it)] } + listOf("Reading order", "Console card appearance")
         DevelopUgandaDialogStyler.PageBuilder(activity).setTitle("Console layout and feedback")
             .setItems(items.toTypedArray()) { _, i ->
-                if (i == choices.size) {
+                if (i == choices.size) editReadingOrder(activity, prefs, apply)
+                else if (i > choices.size) {
                     StudioCardSettings.show(activity, StudioCardStyle.Role.CONSOLE, apply)
                 } else {
                     val c = choices[i]
@@ -61,7 +90,7 @@ internal object ProductionConsoleControls {
                         }.setNegativeButton("Cancel", null).show()
                 }
             }.setNeutralButton("Restore layout") { _, _ ->
-                val edit = prefs.edit()
+                val edit = prefs.edit().remove("console_reading_order")
                 choices.forEach { edit.remove("console_ui_" + it.key) }
                 edit.apply()
                 apply()
@@ -87,6 +116,17 @@ internal object ProductionConsoleControls {
                 shots.forEachIndexed { i, shot -> if (initial[i] != selected[i]) desk.setShotDone(activity, shot, selected[i]) }
                 refresh()
             }.show()
+    }
+
+    fun stageDetail(activity: Activity, stage: DevelopUgandaModeStage, mode: DevelopUgandaModeProfile,
+                    snap: DevelopUgandaV28012ProWorkflowConsole.Snapshot): String = when (stage.id) {
+        "STREAM_KEY", "CONNECTION" -> "Stream destination · " + DevelopUgandaSecureStreamConfig.endpointLabel(activity)
+        "FRAME", "SUBJECT_LOCK" -> "Frame ${snap.storyShot} · ${snap.light}"
+        "RECORD", "SEGMENT" -> "Scene ${snap.scene} · Take ${snap.take} · ${snap.outputMode}"
+        "SOUND" -> snap.audio + " · " + snap.audioLock
+        "CAPTIONS", "TRANSCRIPT" -> "Review ${snap.clipCount} saved clips for ${mode.shortName}"
+        "MARKERS" -> "Question markers · Scene ${snap.scene} · Take ${snap.take}"
+        else -> DevelopUgandaV28012ProWorkflowConsole.stageSummary(snap, DevelopUgandaV28012ProWorkflowConsole.shellStage(stage))
     }
 
     data class Destination(val label: String, val screen: Class<out Activity>)

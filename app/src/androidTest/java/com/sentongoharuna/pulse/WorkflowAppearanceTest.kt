@@ -292,6 +292,21 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 val customize = root.findViewWithTag<Button>("console_customize")
                 fun layoutDialog(): android.widget.ListView = WindowInspector.getGlobalWindowViews().asReversed()
                     .flatMap(::descendants).filterIsInstance<android.widget.ListView>().first { it.isShown }
+                val checklist = root.findViewWithTag<Button>("console_shot_list")
+                val shot = DevelopUgandaV269StoryDeskStore.SHOTS.first()
+                val initialShot = DevelopUgandaV269StoryDeskStore.isShotDone(app, shot)
+                repeat(2) { pass ->
+                    ui { check(checklist.performClick()) }
+                    test.waitForIdleSync()
+                    ui {
+                        val list = layoutDialog()
+                        check(list.count == DevelopUgandaV269StoryDeskStore.SHOTS.size)
+                        check(list.performItemClick(list.getChildAt(0), 0, list.getItemIdAtPosition(0)))
+                        check(list.rootView.findViewById<Button>(android.R.id.button1).performClick())
+                        check(DevelopUgandaV269StoryDeskStore.isShotDone(app, shot) == if (pass == 0) !initialShot else initialShot)
+                    }
+                    test.waitForIdleSync()
+                }
                 ui { check(customize.performClick()) }
                 test.waitForIdleSync()
                 ui {
@@ -314,6 +329,16 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                 val detailToggle = root.findViewWithTag<Button>("console_diagnostics_toggle")
                 val wasDetailed = diagnostics.visibility == View.VISIBLE
                 ui {
+                    if (!wasDetailed) detailToggle.performClick()
+                    val scroll = descendants(root).filterIsInstance<android.widget.ScrollView>().first()
+                    val pos = android.graphics.Rect(0, 0, diagnostics.width, 1)
+                    scroll.offsetDescendantRectToMyCoords(detailToggle, pos)
+                    scroll.scrollTo(0, pos.top)
+                }
+                test.waitForIdleSync()
+                saveWorkflowScreenshot(test, app, "FieldConsoleChecks$layout")
+                ui {
+                    if (!wasDetailed) detailToggle.performClick()
                     check(detailToggle.performClick() && (diagnostics.visibility == View.VISIBLE) != wasDetailed)
                     val signal = root.findViewWithTag<Button>("console_signal_delivery")
                     check(signal.text.contains("queued") && signal.hasOnClickListeners())
