@@ -611,6 +611,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             setup.addView(tile("Recording resolution",R.drawable.studio_camera) { RecordingResolution.launch(home) }.apply { tag="home_resolution" })
             homeItems["Recording resolution"]=setup.getChildAt(setup.childCount-1)
+            setup.addView(tile("Spot colour",R.drawable.studio_camera) { SpotColour.launch(home) }.apply { tag="home_spot" })
+            homeItems["Spot colour"]=setup.getChildAt(setup.childCount-1)
             val layoutButton = tile("Home layout",R.drawable.studio_settings) {
                 val box = WorkflowSetup.column(home)
                 for ((name,_) in homeItems) WorkflowSetup.toggle(home,box,name,"home.show.$name",
@@ -707,6 +709,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Shoot" to workflowSection("Shoot", "Choose a camera")
+        page.addView(routeCard("Spot colour","Sample a camera frame and save a reference swatch.",cyan,
+            DevelopUgandaAllProCameraActivity::class.java, openAction={ SpotColour.launch(this) },
+            linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="spot_shoot_card" })
         page.addView(routeCard("Recording resolution","Choose the size, fallback, frame rate and range for the active lens.",cyan,
             DevelopUgandaAllProCameraActivity::class.java, openAction={ RecordingResolution.launch(this) },
             linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="resolution_shoot_card" })
@@ -757,6 +762,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Review" to workflowSection("Review", "Review and color")
+        page.addView(routeCard("Compare spot colour","Measure a spot in a saved take against your reference.",cyan,
+            DevelopUgandaStoryPlayerActivity::class.java, openAction={ ReviewSource.open(this,inspectColour=true) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="spot_review_card" })
         page.addView(routeCard("Verify take resolution","Compare a saved video's dimensions with its capture settings.",cyan,
             DevelopUgandaStoryPlayerActivity::class.java, openAction={ ReviewSource.open(this,inspectSize=true) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="resolution_review_card" })

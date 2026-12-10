@@ -292,7 +292,12 @@ class DevelopUgandaStoryPlayerActivity :
         exo.prepare()
         if (startPositionMs > 0L) exo.seekTo(startPositionMs)
         val inspectSize=intent.getBooleanExtra("inspect_file_size",false)
-        exo.playWhenReady = !inspectSize
+        val inspectColour=intent.getBooleanExtra(SpotColour.OPEN,false)
+        exo.playWhenReady = !inspectSize && !inspectColour
+        if(inspectColour) {
+            intent.removeExtra(SpotColour.OPEN)
+            SpotColour.file(this,uri,startPositionMs)
+        }
         if(inspectSize) {
             intent.removeExtra("inspect_file_size")
             ResolutionReceipt.show(this,uri)

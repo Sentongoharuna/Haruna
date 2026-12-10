@@ -24,7 +24,7 @@ import androidx.appcompat.app.AlertDialog
 @OptIn(ExperimentalCamera2Interop::class)
 internal class RecordingResolution(
     private val host: Activity, private val page: DevelopUgandaCameraPage,
-    private val recording: () -> Boolean, private val rebind: () -> Unit
+    private val recording: () -> Boolean, private val rebind: () -> Unit, private val openSpot: () -> Unit
 ) {
     companion object {
         val profiles = linkedMapOf("4K" to Quality.UHD, "1440p" to Quality.QHD, "1080p" to Quality.FHD, "720p" to Quality.HD)
@@ -191,6 +191,7 @@ internal class RecordingResolution(
             }
             control("Viewfinder tags","resolution_tags"){ tags() }
             control("Recording budget","resolution_budget"){ ProductionRunSheet.show(host,page) }
+            control("Spot colour","resolution_spot") { openSpot() }
             control("Verify a saved take","resolution_verify",!recording()) { ReviewSource.open(host,page,inspectSize=true) }
             WorkflowSetup.toggle(host,rows,"Remember for this camera and lens","resolution_remember",{remember}) { on ->
                 if(!on) for(k in listOf("size","fps","hdr","fallback","policy")) prefs.getString(prefix+k,null)?.let { temporary[prefix+k]=it }

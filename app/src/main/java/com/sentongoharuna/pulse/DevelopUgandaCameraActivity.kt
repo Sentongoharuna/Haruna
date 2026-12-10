@@ -1276,7 +1276,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var activeVideoAspectLabel = "9:16 SOCIAL SAFE"
     // FIX4 core delivery state. These are the capabilities actually selected
     // for the current CameraX session, not promises made by the UI labels.
-    private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) }
+    private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) { SpotColour.camera(this, currentCameraPage(), previewView) } }
     private var coreDeliveredProfileLabel = "DEVICE AUTO"
     private var coreDeliveredBitrateBps = 0
     private var coreFocusGeneration = 0L
@@ -3105,6 +3105,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val available=caps?.getSupportedQualities(if (wantsVideoHdr()) DynamicRange.HLG_10_BIT else DynamicRange.SDR).orEmpty()
             val qualities=RecordingResolution.profiles.filterValues { it in available }.keys.toList()
             dial("Resolution","Requested recording size. Active output: $coreDeliveredProfileLabel.",listOf("Auto")+qualities,resolution.wanted) { beforeTake { resolution.selectSize(it) } }
+            action("Spot colour") { SpotColour.camera(this,currentCameraPage(),previewView) }
             action("Resolution options") { resolution.show() }
             val rates=cam?.cameraInfo?.supportedFrameRateRanges.orEmpty().filter { it.lower==it.upper }.map { it.upper }.distinct().sorted()
             dial("Frame rate","Request a fixed recording frame rate for the next video. The camera may fall back for a particular format.",listOf("Profile")+rates.map { "$it fps" },(resolution.fps ?: proFps)?.let { "$it fps" } ?: "Profile") { beforeTake { proFps=it.substringBefore(' ').toIntOrNull(); resolution.selectRate(proFps); bindCamera() } }
@@ -13790,6 +13791,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
+            SpotColour.openIfRequested(this, currentCameraPage(), previewView)
             statusView.text =
                 if (photoMode) "PHOTO READY" + (deliveredSize?.let { " • ${it.width}×${it.height}" } ?: "") else "STBY • $coreDeliveredProfileLabel"
             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)

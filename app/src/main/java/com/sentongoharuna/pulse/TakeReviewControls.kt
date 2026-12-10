@@ -177,6 +177,10 @@ internal class TakeReviewControls(private val host: Activity, private val player
             }
         }
         val options=grid(body)
+        options.addView(WorkflowSetup.button(host,"Spot colour","review_spot") {
+            player.pause()
+            SpotColour.file(host, uri, player.currentPosition)
+        })
         options.addView(WorkflowSetup.button(host,"File resolution","review_resolution") { ResolutionReceipt.show(host,uri) })
         options.addView(WorkflowSetup.button(host,"Playback options","review_options") { playbackOptions() })
         options.addView(WorkflowSetup.button(host,"Clear range","review_clear") {

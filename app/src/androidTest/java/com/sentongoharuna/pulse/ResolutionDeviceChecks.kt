@@ -150,6 +150,13 @@ internal fun checkResolutionCameraModes(test:Instrumentation, app:Context) {
                 dialog.findViewById<Button>(android.R.id.button2).performClick()
             }
             check(toggled)
+            test.runOnMainSync {
+                val cameraSheet=WindowInspector.getGlobalWindowViews().asReversed().first { it.findViewWithTag<View>("resolution_spot")!=null }
+                check(cameraSheet.findViewWithTag<View>("resolution_spot").performClick())
+                val sampler=WindowInspector.getGlobalWindowViews().asReversed().first { it.findViewWithTag<View>("spot_refresh")!=null }
+                check(sampler.findViewWithTag<View>("spot_refresh").performClick())
+                sampler.findViewById<Button>(android.R.id.button2).performClick()
+            }
         } finally { test.runOnMainSync { activity.finish() };test.waitForIdleSync() }
     }
     check(seen.size==5)
