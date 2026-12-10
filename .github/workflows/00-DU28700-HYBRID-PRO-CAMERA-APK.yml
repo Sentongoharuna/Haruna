@@ -115,6 +115,7 @@ jobs:
             timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; adb logcat -d -s DU_STARTUP AndroidRuntime; adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
             adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt
             adb pull /sdcard/Download/develop.uganda/Telephoto-Check.txt
+            adb pull /sdcard/Movies/develop.uganda/CLIP_STUDIO_VERIFIED.mp4 Timeline-Grade-Test.mp4
             adb pull /sdcard/Movies/develop.uganda/RECOGNITION_TOOL_FIXTURE_BRAND.mp4 Camera-Burn-In-Test.mp4
             adb pull /sdcard/Movies/develop.uganda/RECOGNITION_TOOL_FIXTURE_RECOGNITION.mp4 Recognition-Export-Test.mp4
             adb pull /sdcard/Movies/develop.uganda/PARTICIPANT_CHECK_RECOGNITION.mp4 Participant-Names-Test.mp4
@@ -161,6 +162,7 @@ jobs:
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
+            Timeline-Grade-Test.mp4
             Camera-Burn-In-Test.mp4
             Recognition-Export-Test.mp4
             Moving-Recognition-Test.mp4

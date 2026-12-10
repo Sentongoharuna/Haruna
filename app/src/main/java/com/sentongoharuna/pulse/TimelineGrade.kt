@@ -89,7 +89,7 @@ internal fun storeStudioGrade(context: android.content.Context, cube: Array<Arra
     val text = java.io.StringWriter()
     StudioLutRecipes.writeCube(text,cube)
     val bytes = text.toString().toByteArray(Charsets.UTF_8)
-    val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    val hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(java.util.Locale.ROOT,it) }
     val file = File(context.filesDir,"grade-studio-$hash.bin")
     if (file.length() == GRID * GRID * GRID * 4L) return file
     val staging = File.createTempFile("clip-grade-", ".tmp",context.filesDir)

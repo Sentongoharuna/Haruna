@@ -249,6 +249,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             .putExtra(DevelopUgandaColorStudioActivity.CLIP_URI,clip.uri.toString())
             .putExtra(DevelopUgandaColorStudioActivity.CLIP_PHOTO,clip.style.photo)
             .putExtra(DevelopUgandaColorStudioActivity.CLIP_TIME,at)
+            .putExtra(DevelopUgandaColorStudioActivity.IMPORTED_LABEL,clip.style.grade.lutName.takeIf {
+                clip.style.grade.lut.isNotBlank() && clip.style.grade.studioRecipe.isBlank()
+            })
             .putExtra(DevelopUgandaColorStudioActivity.RECIPE,clip.style.grade.studioRecipe))
     }
     private val clipStudio = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -267,7 +270,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             toast("The grade file could not be opened"); return@registerForActivityResult
         }
         val label = data.getStringExtra(DevelopUgandaColorStudioActivity.RESULT_LABEL).orEmpty()
-        val grade = clip.style.grade.copy(lut=file?.absolutePath.orEmpty(),lutName=if (file == null) "" else label,lutAmount=100,
+        val mix = if (file != null && clip.style.grade.lut.isNotBlank()) clip.style.grade.lutAmount else 100
+        val grade = clip.style.grade.copy(lut=file?.absolutePath.orEmpty(),lutName=if (file == null) "" else label,lutAmount=mix,
             studioRecipe=data.getStringExtra(DevelopUgandaColorStudioActivity.RECIPE).orEmpty())
         if (grade != clip.style.grade) {
             checkpoint()
@@ -1061,7 +1065,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         timelineHeader.addView(clipGradeButton,weight())
         timelineHeader.addView(action("More tools", DevelopUgandaFivemods8Theme.content) { more = !more; moreVisibility() }, weight())
-        timelineHeader.addView(action("Export", DevelopUgandaFivemods8Theme.accent) { exportTimeline() }, weight())
+        timelineHeader.addView(action("Export", DevelopUgandaFivemods8Theme.accent) { exportTimeline() }.apply { tag = "timeline_export_video" }, weight())
         listOf(contextTools, frameControls, timelineHeader).forEach { root.addView(it) }
         // Keep the sequence and its filmstrip above the editing commands.
         listOf(stripScroll, contextTools, frameControls, sequenceSeek, timelineHeader, trackSummary, filmstripView, timelineTools, assemblyView).forEachIndexed { index, view ->

@@ -7,6 +7,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
+import android.media.MediaMetadataRetriever
+import android.provider.MediaStore
+import android.content.ContentUris
+import android.content.ContentValues
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
@@ -35,6 +39,14 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
     val size = Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
     val prefs = app.duSharedPreferences("du_editor_custom_output",Context.MODE_PRIVATE)
     val previous = prefs.getString("timeline_draft",null)
+    val previousFrame = prefs.getString("frame",null)
+    val previousFill = prefs.getBoolean("fill_frame",false)
+    var generated: Uri? = null
+    val media = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+    fun latest(): Uri? = app.contentResolver.query(media,arrayOf("_id"),"relative_path = ?",
+        arrayOf("Movies/develop.uganda/Edited/"),"_id DESC")?.use {
+        if (it.moveToFirst()) ContentUris.withAppendedId(media,it.getLong(0)) else null
+    }
     val dir = File(app.cacheDir,"clip-grading-test").apply { mkdirs() }
     val image = File(dir,"street.jpg")
     val source = File(dir,"street.mp4")
@@ -54,7 +66,7 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
         }
         built.get(35,TimeUnit.SECONDS)
         shell("wm density 160"); shell("wm size 850x900"); SystemClock.sleep(450)
-        prefs.edit().remove("timeline_draft").commit()
+        prefs.edit().remove("timeline_draft").putString("frame","SQUARE").putBoolean("fill_frame",false).commit()
         val activity = test.startActivitySync(Intent(app,DevelopUgandaEditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("develop_uganda_edit_uri",Uri.fromFile(source).toString())) as DevelopUgandaEditorActivity
         editor = activity
@@ -100,6 +112,48 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
         check(JSONObject(applied.studioRecipe).getString("profile") == "KAMPALA_LASTLIGHT")
         test.waitForIdleSync()
         saveWorkflowScreenshot(test,app,"GradedTimeline")
+        val before = latest()
+        ui { activity.window.decorView.findViewWithTag<View>("timeline_export_video").performClick() }
+        val deadline = SystemClock.uptimeMillis()+28000
+        do {
+            generated = latest()?.takeIf { it != before }
+            if (generated == null) SystemClock.sleep(120)
+        } while (generated == null && SystemClock.uptimeMillis()<deadline)
+        val published = requireNotNull(generated) { "Timeline export did not publish the graded clip" }
+        fun frameOf(uri: Uri): Bitmap {
+            val reader = MediaMetadataRetriever()
+            try { reader.setDataSource(app,uri); return requireNotNull(reader.getScaledFrameAtTime(700000,MediaMetadataRetriever.OPTION_CLOSEST,240,240)) }
+            finally { reader.release() }
+        }
+        val input = frameOf(Uri.fromFile(source))
+        val encoded = frameOf(published)
+        val selected = DevelopUgandaColorEngine.resolve(app,"TIMELINE_STUDIO","GENERAL")
+        val expected = StudioLutRecipes.render(input,requireNotNull(DevelopUgandaColorEngine.studioCube(app,"TIMELINE_STUDIO",selected)))
+        try {
+            val scale = minOf(encoded.width.toFloat()/input.width,encoded.height.toFloat()/input.height)
+            val left = (encoded.width-input.width*scale)/2
+            val top = (encoded.height-input.height*scale)/2
+            var originalError=0L; var gradedError=0L
+            fun distance(a: Int,b: Int) = kotlin.math.abs(Color.red(a)-Color.red(b))+
+                kotlin.math.abs(Color.green(a)-Color.green(b))+kotlin.math.abs(Color.blue(a)-Color.blue(b))
+            for (y in 4 until input.height-4 step 2) for (x in 4 until input.width-4 step 2) {
+                val actual = encoded.getPixel((left+x*scale).toInt(),(top+y*scale).toInt())
+                originalError += distance(actual,input.getPixel(x,y))
+                gradedError += distance(actual,expected.getPixel(x,y))
+            }
+            check(gradedError < originalError) { "Decoded clip failed grade comparison: original $originalError, grade $gradedError" }
+        } finally { input.recycle(); encoded.recycle(); expected.recycle() }
+        val fields = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME,"CLIP_STUDIO_VERIFIED.mp4")
+            put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
+            put(MediaStore.MediaColumns.RELATIVE_PATH,"Movies/develop.uganda")
+            put(MediaStore.MediaColumns.IS_PENDING,1)
+        }
+        val evidence = requireNotNull(app.contentResolver.insert(media,fields))
+        requireNotNull(app.contentResolver.openInputStream(published)).use { inputStream ->
+            requireNotNull(app.contentResolver.openOutputStream(evidence)).use { inputStream.copyTo(it) }
+        }
+        check(app.contentResolver.update(evidence,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null)==1)
         launch()
         val reopened = requireNotNull(test.waitForMonitorWithTimeout(monitor,7000)) as DevelopUgandaColorStudioActivity
         studio = reopened
@@ -109,7 +163,8 @@ internal fun checkTimelineStudio(test: Instrumentation, app: Context) {
         check(stored() == applied) { "Cancel changed the committed grade" }
     } finally {
         ui { studio?.finish(); editor?.finish() }; test.waitForIdleSync()
-        prefs.edit().putString("timeline_draft",previous).commit()
+        generated?.let { app.contentResolver.delete(it,null,null) }
+        prefs.edit().putString("timeline_draft",previous).putString("frame",previousFrame).putBoolean("fill_frame",previousFill).commit()
         shell("wm size "+(size ?: "reset")); shell("wm density "+(density ?: "reset"))
         test.removeMonitor(monitor)
         dir.deleteRecursively()

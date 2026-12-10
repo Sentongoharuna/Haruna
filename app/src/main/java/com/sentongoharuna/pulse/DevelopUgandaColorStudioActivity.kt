@@ -38,6 +38,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         const val EXTRA_FRAME = "lut_camera_frame"
         const val CLIP_URI = "studio_clip_uri"
         const val CLIP_TIME = "studio_clip_ms"
+        const val IMPORTED_LABEL = "existing_clip_lut"
         const val CLIP_PHOTO = "studio_clip_photo"
         const val RESULT_FILE = "studio_clip_file"
         const val RECIPE = "studio_editable_recipe"
@@ -59,6 +60,8 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     private var split = false
     private var splitAt = .5f
     private var clipFrame = false
+    private var replaceImported = false
+    private var applying = false
     private val clipUri by lazy { intent.getStringExtra(CLIP_URI)?.let(Uri::parse) }
     private var posture: DevelopUgandaResponsiveDeviceLayout.Observation? = null
     private lateinit var caption: TextView
@@ -94,6 +97,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         page = savedInstanceState?.getInt("page") ?: 0
         original = savedInstanceState?.getBoolean("original") ?: false
+        replaceImported = savedInstanceState?.getBoolean("replace_imported") ?: false
         split = savedInstanceState?.getBoolean("split") ?: false
         splitAt = savedInstanceState?.getFloat("splitAt", .5f) ?: .5f
         if (clipUri != null && savedInstanceState == null) {
@@ -186,6 +190,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     }
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
+        out.putBoolean("replace_imported",replaceImported)
         out.putBoolean("split", split); out.putFloat("splitAt", splitAt)
         out.putInt("page", page); out.putBoolean("original", original); out.putString("photo", photo?.toString())
     }
@@ -238,6 +243,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         }
     }
     private fun choose(index: Int) {
+        replaceImported = true
         val y = scroll.scrollY
         engine.setSelectedMenuIndex(this, scope, index); original = false; rebuild()
         scroll.post { scroll.scrollTo(0, y) }
@@ -307,7 +313,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         if (names.isEmpty()) controls.addView(label("Save a look to use its settings in another camera mode.", 14, dim))
         names.forEach { name ->
             val row = row()
-            row.addView(button(name) { if (StudioLutRecipes.load(this,scope,name)) { page = 1; original = false; rebuild() } }, weight())
+            row.addView(button(name) { if (StudioLutRecipes.load(this,scope,name)) { replaceImported = true; page = 1; original = false; rebuild() } }, weight())
             row.addView(button("Delete") { AlertDialog.Builder(this).setMessage("Delete “$name”?").setNegativeButton("Cancel",null)
                 .setPositiveButton("Delete") { _, _ -> StudioLutRecipes.remove(this,name); rebuild() }.show() })
             controls.addView(row)
@@ -315,11 +321,13 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     }
     private fun returnClipGrade() {
         val selection = selection()
+        if (applying || (!intent.getStringExtra(IMPORTED_LABEL).isNullOrBlank() && !replaceImported)) return
         val output = Intent().putExtra(RESULT_LABEL,selection.label)
         if (!selection.enabled) {
             setResult(RESULT_OK,output); finish(); return
         }
         val button = window.decorView.findViewWithTag<Button>("lut_apply_to_clip")
+        applying = true
         button.isEnabled = false
         button.text = "Applying…"
         val cube = requireNotNull(engine.studioCube(this,scope,selection))
@@ -329,7 +337,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
             runOnUiThread {
                 if (!isDestroyed && !isFinishing) saved.onSuccess {
                     setResult(RESULT_OK,output.putExtra(RESULT_FILE,it.name).putExtra(RECIPE,recipe)); finish()
-                }.onFailure { say("Could not save the clip grade"); button.isEnabled = true; button.text = "Apply to clip" }
+                }.onFailure { applying = false; say("Could not save the clip grade"); button.isEnabled = true; button.text = "Apply to clip" }
             }
         }
     }
@@ -390,6 +398,12 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         wipeBar.visibility = if (picture.split) View.VISIBLE else View.GONE
         if (picture.split) caption.text = "Original  |  ${s.label}  ·  ${s.strength}%"
         if (photo == null && clipFrame) picture.contentDescription = "Selected clip frame"
+        val imported = intent.getStringExtra(IMPORTED_LABEL)
+        if (!imported.isNullOrBlank() && !replaceImported) {
+            caption.text = "Source frame · Choose a look to replace $imported"
+        }
+        if (clipUri != null) window.decorView.findViewWithTag<Button>("lut_apply_to_clip")?.isEnabled =
+            !applying && (imported.isNullOrBlank() || replaceImported)
         compare.text = if (original) "View grade" else "View original"
         if (bypass) { picture.setImageBitmap(source); return }
         job = worker.submit {
