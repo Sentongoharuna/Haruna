@@ -25,14 +25,28 @@ internal class BrandTelemetryTimeline {
     private val cues = mutableListOf<BrandTelemetryCue>()
 
     private var lastSampleMs = -1000L
-    fun start() { cues.clear(); lastSampleMs = -1000L }
+    private var lastFastMs = -200L
+    private var current: Map<Tag, String?> = emptyMap()
 
-    fun sample(elapsedMs: Long, fields: () -> Map<Tag, String?>) {
+    fun start() {
+        cues.clear()
+        current = emptyMap()
+        lastSampleMs = -1000L
+        lastFastMs = -200L
+    }
+
+    fun sample(elapsedMs: Long, fast: (() -> Map<Tag, String?>)? = null, fields: () -> Map<Tag, String?>) {
         val at = elapsedMs.coerceAtLeast(0)
-        if (at - lastSampleMs < 500L) return
-        lastSampleMs = at
-        val data = runCatching(fields).getOrNull() ?: return
-        if (cues.lastOrNull()?.fields != data) cues.add(BrandTelemetryCue(at, data))
+        if (at - lastSampleMs >= 1000L) {
+            val fresh = runCatching(fields).getOrNull() ?: return
+            current = fresh
+            lastSampleMs = at
+        } else if (fast == null || at - lastFastMs < 200L) return
+        if (fast != null) {
+            current = current + runCatching { fast() }.getOrDefault(emptyMap())
+            lastFastMs = at
+        }
+        if (cues.lastOrNull()?.fields != current) cues.add(BrandTelemetryCue(at, current))
     }
 
     fun finish(): List<BrandTelemetryCue> = cues.toList().also { cues.clear() }
@@ -108,7 +122,6 @@ internal class TimedBrandPanel(
             val fitted = TextUtils.ellipsize(text, paint, width, TextUtils.TruncateAt.END).toString()
             canvas.drawText(fitted, left, baseline, paint)
         }
-        paint.clearShadowLayer()
         var y = top
         header?.let { draw(it, y + 36f * scale, 39f, true); y += titleHeight }
         primary.forEachIndexed { i, text ->
@@ -125,7 +138,6 @@ internal class TimedBrandPanel(
             draw(footer, y + 24f * scale, 22f)
         }
         if (live.isNotEmpty()) {
-            paint.setShadowLayer(2.5f * scale, 0f, 1f * scale, Color.BLACK)
             var liveY = canvas.height * .69f
             live.forEach { reading ->
                 draw(reading, liveY, 26f, true)

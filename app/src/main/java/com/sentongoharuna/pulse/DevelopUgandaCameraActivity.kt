@@ -12686,7 +12686,25 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun captureBrandTelemetry(elapsedMs: Long) {
         val enabled = f9ActiveTake?.brandSelection?.enabled.orEmpty()
         if (enabled.isEmpty()) return
-        brandTimeline.sample(elapsedMs) {
+        val priority = DevelopUgandaBrandMetadataStore.Tag.ACTION
+        val recognition = DevelopUgandaBrandMetadataStore.Tag.SUBJECTS
+        val fast: (() -> Map<DevelopUgandaBrandMetadataStore.Tag, String?>)? =
+            if (mainControlsEnabled() && (priority in enabled || recognition in enabled)) {
+                { buildMap {
+                    if (priority in enabled) put(priority, when {
+                        v255SubjectTracking != "ACTION" -> "Action priority · Off"
+                        cleanModeEnabled || !cameraPreviewStreaming || !::directorOverlayView.isInitialized -> "Action priority · Analysis paused"
+                        else -> directorOverlayView.recordedActionPriority()
+                    })
+                    if (recognition in enabled) put(recognition, when {
+                        v255SubjectTracking == "OFF" -> "Recognition · Off"
+                        v255SubjectTracking == "ACTION" -> null
+                        DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) -> "$v255SubjectTracking · ${subjectRecognitionReading().replace('\n', ' ')}"
+                        else -> "Tracking · $v255SubjectTracking"
+                    })
+                } }
+            } else null
+        brandTimeline.sample(elapsedMs, fast) {
             val now = System.currentTimeMillis()
             val freshFix = lastGpsUpdateMs in 1L..now && now - lastGpsUpdateMs <= 30_000L
             fun location(): String? = placeName.takeIf { freshFix && it.isNotBlank() && it != "Locating…" }
@@ -12701,17 +12719,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         f9ActualShutterNs?.takeIf { it > 0 }?.let { "1/${(1_000_000_000.0 / it).roundToInt()} s" }
                     ).joinToString(" · ")
                     DevelopUgandaBrandMetadataStore.Tag.GRADE -> v229ColorResolved().let { "LUT · ${it.statusLabel()} · ${it.strength}%" }
-                    DevelopUgandaBrandMetadataStore.Tag.ACTION -> if (!mainControlsEnabled()) null else when {
-                        v255SubjectTracking != "ACTION" -> "Action priority · Off"
-                        cleanModeEnabled || !cameraPreviewStreaming || !::directorOverlayView.isInitialized -> "Action priority · Analysis paused"
-                        else -> directorOverlayView.recordedActionPriority()
-                    }
-                    DevelopUgandaBrandMetadataStore.Tag.SUBJECTS -> if (!mainControlsEnabled()) null else when {
-                        v255SubjectTracking == "OFF" -> "Recognition · Off"
-                        v255SubjectTracking == "ACTION" -> null
-                        DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) -> "$v255SubjectTracking · ${subjectRecognitionReading().replace('\n', ' ')}"
-                        else -> "Tracking · $v255SubjectTracking"
-                    }
                     DevelopUgandaBrandMetadataStore.Tag.TOOLS_1 -> viewfinderControls?.recordedTools(0)
                     DevelopUgandaBrandMetadataStore.Tag.TOOLS_2 -> viewfinderControls?.recordedTools(1)
                     DevelopUgandaBrandMetadataStore.Tag.TOOLS_3 -> viewfinderControls?.recordedTools(2)

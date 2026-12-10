@@ -94,11 +94,6 @@ object DevelopUgandaLiveGradePanel {
             previewView.implementationMode =
                 PreviewView.ImplementationMode.COMPATIBLE
 
-            DevelopUgandaColorEngine.setMonitorEnabled(
-                activity,
-                true
-            )
-
             buildChip()
             buildCard()
             applyNow()
@@ -687,11 +682,6 @@ object DevelopUgandaLiveGradePanel {
                 return
             }
 
-            DevelopUgandaColorEngine.setMonitorEnabled(
-                activity,
-                true
-            )
-
             DevelopUgandaColorEngine.applyPreviewMonitor(
                 previewView,
                 resolve(),
@@ -826,7 +816,7 @@ object DevelopUgandaLiveGradePanel {
                 }
 
             val trims = profile?.let { p -> StudioLutRecipes.trims.indices.joinToString { StudioLutRecipes.trim(activity, scope(), p.id, it).toString() } }
-            return "${scope()}:${selection.requestedId}:${profile?.id}:${selection.strength}:$scene:$everyday:$trims"
+            return "${scope()}:${selection.requestedId}:${profile?.id}:${selection.strength}:$scene:$everyday:$trims:${DevelopUgandaColorEngine.monitorEnabled(activity)}"
         }
 
         private fun scope(): String =
