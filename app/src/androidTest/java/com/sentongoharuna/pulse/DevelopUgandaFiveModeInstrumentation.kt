@@ -52,6 +52,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val tests = listOf<Pair<String, () -> Unit>>(
             "studioHomeRoutesAndSettings" to { checkStudioHome(this, app) },
             "workflowGuideUsesPageActions" to { checkWorkflowCoach(this, app) },
+            "lutStudioRecipesAndFoldAlignment" to { checkLutStudio(this, app) },
             "cameraToolsOneThroughTwelveOpenAndFade" to { checkNumberedTools(this, app) },
             "recognitionFramesAndNamesInSavedVideo" to { checkRecognitionExport(this, app) },
             "phoneAndUnfoldedControlsDoNotOverlap" to { checkCameraControlSpace(this, app) },

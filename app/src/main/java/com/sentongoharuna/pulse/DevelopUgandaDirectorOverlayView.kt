@@ -317,6 +317,17 @@ class DevelopUgandaDirectorOverlayView(
 
     private fun previouslySeenWithoutBox() = typedTarget != null && detectionBoxes.isEmpty()
 
+    internal fun recordedActionPriority(): String {
+        if (trackingMode != "ACTION") return "Action priority · Off"
+        if (typedAnalysisUnavailable || objectAnalysisFailed) return "Action priority · Detector unavailable"
+        if (!enabled || visibleItemsAt == 0L || SystemClock.uptimeMillis() - visibleItemsAt >= 1200L)
+            return "Action priority · Waiting for analysis"
+        val target = typedTarget?.takeIf { detectionBoxes.isNotEmpty() }
+            ?: return "Action priority · Searching"
+        val method = if (actionTapLock) "Tap lock" else "Motion selection"
+        return "Action priority · $method · ${target.label} · ${(target.score * 100).roundToInt()}%"
+    }
+
     fun subjectRecognitionReading(): String {
         if (!isTypedTracking() || trackingMode == "ACTION") return "SELECT A RECOGNITION MODE"
         if (typedAnalysisUnavailable || objectAnalysisFailed) return "DETECTOR UNAVAILABLE"

@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29187' in gradle and 'versionName = "291.87-visual-review"' in gradle,
+need('versionCode = 29188' in gradle and 'versionName = "291.88-lut-studio"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -818,12 +818,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29187',
-    'versionName = "291.87-visual-review"',
-    "Run all 85 bounded API 35 device tests",
+    'versionCode = 29188',
+    'versionName = "291.88-lut-studio"',
+    "Run all 86 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29187-VISUAL-REVIEW-APK-",
+    "00-DOWNLOAD-DU29188-LUT-STUDIO-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1190,7 +1190,7 @@ need(
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "291.87-visual-review",
+    "release": "291.88-lut-studio",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 2},
     "feature_module_count": len(feature_files),

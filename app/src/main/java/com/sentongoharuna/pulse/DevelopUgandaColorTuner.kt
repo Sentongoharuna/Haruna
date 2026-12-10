@@ -51,7 +51,7 @@ object DevelopUgandaColorTuner {
     private const val PREFS = "develop_uganda_v231_palette_tuner"
     private const val DEFAULT = 100
 
-    val styles = listOf(
+    private val originals = listOf(
         SceneStyle(
             "CINEMA_NATURAL",
             "KAMPALA NATURAL 01",
@@ -260,6 +260,17 @@ object DevelopUgandaColorTuner {
                 Slot("WHITE", "#F1F3F8", Role.ACCENT)
             )
         )
+    )
+
+    val styles = originals + listOf(
+        originals.first { it.profileId == "COOL_CINEMA" }.copy(profileId = "LAKE_DAWN", displayName = "Lake Victoria Dawn", family = "FIELD COLLECTION", bestFor = "Pastel blues, cool shadows and gentle sunrise highlights"),
+        originals.first { it.profileId == "CINEMA_NATURAL" }.copy(profileId = "NTINDA_PORTRAIT", displayName = "Ntinda Portrait", family = "FIELD COLLECTION", bestFor = "Warm skin with restrained saturation and open shadows"),
+        originals.first { it.profileId == "COOL_CINEMA" }.copy(profileId = "ARCADE_STEEL", displayName = "Arcade Steel", family = "FIELD COLLECTION", bestFor = "Cool glass and neutral concrete under mixed light"),
+        originals.first { it.profileId == "GOLDEN_CITY" }.copy(profileId = "KISENYI_MARKET", displayName = "Kisenyi Market", family = "FIELD COLLECTION", bestFor = "Warm produce and rich greens under market awnings"),
+        originals.first { it.profileId == "NIGHT_CINEMA" }.copy(profileId = "ENTEBBE_RAIN", displayName = "Entebbe Rain", family = "FIELD COLLECTION", bestFor = "Muted wet streets with blue-green shadows"),
+        originals.first { it.profileId == "CINEMA_NATURAL" }.copy(profileId = "NAKASERO_AMBER", displayName = "Nakasero Amber", family = "FIELD COLLECTION", bestFor = "Amber afternoon highlights with deep neutral blacks"),
+        originals.first { it.profileId == "MONO_CINEMA" }.copy(profileId = "BW_PRESS", displayName = "Press Silver", family = "FIELD COLLECTION", bestFor = "Crisp monochrome with clean whites for reportage"),
+        originals.first { it.profileId == "SOFT_FILM" }.copy(profileId = "FIELD_PRINT", displayName = "Soft Field Print", family = "FIELD COLLECTION", bestFor = "Lifted blacks and faded warm colour for documentary work"),
     )
 
     private val styleById = styles.associateBy { it.profileId }

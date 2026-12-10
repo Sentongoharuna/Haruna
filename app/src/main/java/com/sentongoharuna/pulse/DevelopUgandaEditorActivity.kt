@@ -419,6 +419,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
         val tabs = LinearLayout(this).apply {
             tag = "editor_workspace_tabs"
+            isBaselineAligned = false
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(DevelopUgandaFivemods8Theme.surfaceRaised)
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
@@ -1035,7 +1037,11 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             for (n in pages.indices) tabs.getChildAt(n)?.isSelected = n == index
         }
         pages.forEachIndexed { n, title -> tabs.addView(action(title, DevelopUgandaFivemods8Theme.accent) { showPage(n) },
-            weight().apply { if (n > 0) marginStart = dp(4) }) }
+            weight().apply { height = dp(48); if (n > 0) marginStart = dp(4) }) }
+        tabs.addView(action("Home", DevelopUgandaFivemods8Theme.content) {
+            startActivity(android.content.Intent(this, DevelopUgandaGeneralHubActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }.apply { tag = "editor_home" }, weight().apply { height = dp(48); marginStart = dp(4) })
         showPage(editorPage)
         root.removeView(tabs)
         val controlsScroll = android.widget.ScrollView(this).apply {
@@ -1123,7 +1129,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         }
         ViewCompat.setOnApplyWindowInsetsListener(workspace) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(dp(12), bars.top + dp(8), dp(12), bars.bottom + dp(8))
+            view.setPadding(bars.left + dp(12), bars.top + dp(8), bars.right + dp(12), bars.bottom + dp(8))
             insets
         }
         val previewBack = object : androidx.activity.OnBackPressedCallback(expandedPreview) {

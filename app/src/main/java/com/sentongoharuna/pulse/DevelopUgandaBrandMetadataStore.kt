@@ -29,7 +29,15 @@ object DevelopUgandaBrandMetadataStore {
         SHOT_GUARD("shot_guard", "Shot Guard Warnings"),
         CAMERA_MODE("camera_mode", "Camera / Quality / Scene / Look"),
         THERMAL("thermal", "Thermal State"),
-        INTEGRITY("integrity", "Integrity / SHA-256 Reference")
+        INTEGRITY("integrity", "Integrity / SHA-256 Reference"),
+        OPTICS("optics", "Live lens / focus / exposure"),
+        GRADE("grade", "Selected camera LUT / strength"),
+        SUBJECTS("subjects", "Subject recognition status"),
+        ACTION("action", "Action Priority decisions"),
+        TOOLS_1("tools_1", "Camera tools 1–3"),
+        TOOLS_2("tools_2", "Camera tools 4–6"),
+        TOOLS_3("tools_3", "Camera tools 7–9"),
+        TOOLS_4("tools_4", "Camera tools 10–12")
     }
 
     data class Snapshot(
@@ -294,8 +302,9 @@ object DevelopUgandaBrandMetadataStore {
 
         val enabled =
             if (
-                storedTags ==
-                    null
+                storedTags == null ||
+                    (prefs.getString(KEY_PRESET, PRESET_FULL_FORENSIC) == PRESET_FULL_FORENSIC &&
+                        storedTags == Tag.entries.takeWhile { it != Tag.OPTICS }.map { it.key }.toSet())
             ) {
                 // Existing V227 users get every existing telemetry category
                 // on first V228 launch, so the update drops nothing by default.

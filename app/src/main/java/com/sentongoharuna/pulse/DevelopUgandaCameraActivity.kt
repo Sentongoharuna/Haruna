@@ -12695,6 +12695,27 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
             enabled.filter { it in timedBrandFields }.associateWith { tag ->
                 when (tag) {
+                    DevelopUgandaBrandMetadataStore.Tag.OPTICS -> listOfNotNull(
+                        currentLensDeckLabel(), camera?.cameraInfo?.zoomState?.value?.let { String.format(Locale.US, "%.1f×", it.zoomRatio) },
+                        v287FocusModeLabel(), f9ActualIso?.let { "ISO $it" },
+                        f9ActualShutterNs?.takeIf { it > 0 }?.let { "1/${(1_000_000_000.0 / it).roundToInt()} s" }
+                    ).joinToString(" · ")
+                    DevelopUgandaBrandMetadataStore.Tag.GRADE -> v229ColorResolved().let { "LUT · ${it.statusLabel()} · ${it.strength}%" }
+                    DevelopUgandaBrandMetadataStore.Tag.ACTION -> if (!mainControlsEnabled()) null else when {
+                        v255SubjectTracking != "ACTION" -> "Action priority · Off"
+                        cleanModeEnabled || !cameraPreviewStreaming || !::directorOverlayView.isInitialized -> "Action priority · Analysis paused"
+                        else -> directorOverlayView.recordedActionPriority()
+                    }
+                    DevelopUgandaBrandMetadataStore.Tag.SUBJECTS -> if (!mainControlsEnabled()) null else when {
+                        v255SubjectTracking == "OFF" -> "Recognition · Off"
+                        v255SubjectTracking == "ACTION" -> null
+                        DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) -> "$v255SubjectTracking · ${subjectRecognitionReading().replace('\n', ' ')}"
+                        else -> "Tracking · $v255SubjectTracking"
+                    }
+                    DevelopUgandaBrandMetadataStore.Tag.TOOLS_1 -> viewfinderControls?.recordedTools(0)
+                    DevelopUgandaBrandMetadataStore.Tag.TOOLS_2 -> viewfinderControls?.recordedTools(1)
+                    DevelopUgandaBrandMetadataStore.Tag.TOOLS_3 -> viewfinderControls?.recordedTools(2)
+                    DevelopUgandaBrandMetadataStore.Tag.TOOLS_4 -> viewfinderControls?.recordedTools(3)
                     DevelopUgandaBrandMetadataStore.Tag.LOCATION -> location()
                     DevelopUgandaBrandMetadataStore.Tag.GPS_COORDS -> coordinates()
                     DevelopUgandaBrandMetadataStore.Tag.GPS_ACCURACY -> accuracy?.takeIf { freshFix }?.let { gnssOverlay() }

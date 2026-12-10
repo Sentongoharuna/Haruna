@@ -131,6 +131,7 @@ class DevelopUgandaNewsroomActivity : AppCompatActivity() {
         )
 
         val nav = LinearLayout(this).apply {
+                isBaselineAligned = false
                 orientation =
                     LinearLayout.HORIZONTAL
                 gravity =
@@ -146,7 +147,7 @@ class DevelopUgandaNewsroomActivity : AppCompatActivity() {
                 )
             }
 
-        nav.addView(navButton("HOME", white) { showHome() }, LinearLayout.LayoutParams(dp(88), dp(56)))
+        nav.addView(navButton("HOME", white) { showHome() }, LinearLayout.LayoutParams(space(88), space(56)))
 
         DevelopUgandaModeProfiles.all().forEach { profile ->
             nav.addView(
@@ -176,6 +177,7 @@ class DevelopUgandaNewsroomActivity : AppCompatActivity() {
         )
 
         val navScroll = HorizontalScrollView(this).apply {
+            isFillViewport = true
             isHorizontalScrollBarEnabled = false
             addView(nav)
         }
@@ -183,7 +185,7 @@ class DevelopUgandaNewsroomActivity : AppCompatActivity() {
             navScroll,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(68)
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
 

@@ -164,8 +164,8 @@ object DevelopUgandaLiveGradePanel {
             }
 
             active = label(
-                "V235 • UGANDA LUT MIXER",
-                9.5f,
+                "Live colour",
+                14f,
                 DevelopUgandaFivemods8Theme.content,
                 true
             ).apply {
@@ -208,6 +208,17 @@ object DevelopUgandaLiveGradePanel {
             )
 
             card.addView(header)
+            card.addView(smallButton("Open LUT editor", DevelopUgandaFivemods8Theme.accent).apply {
+                tag = "camera_open_lut_editor"
+                setOnClickListener {
+                    timer?.stop()
+                    expanded = false
+                    card.visibility = View.GONE
+                    activity.startActivity(android.content.Intent(activity, DevelopUgandaColorStudioActivity::class.java)
+                        .putExtra(DevelopUgandaColorStudioActivity.EXTRA_SCOPE, scope())
+                        .putExtra(DevelopUgandaColorStudioActivity.EXTRA_HINT, hint()))
+                }
+            })
 
             val quick = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -215,7 +226,7 @@ object DevelopUgandaLiveGradePanel {
             }
 
             lookButton =
-                smallButton("LOOK ▾", DevelopUgandaFivemods8Theme.accent).apply {
+                smallButton("Looks ▾", DevelopUgandaFivemods8Theme.accent).apply {
                     setOnClickListener { chooseLook() }
                 }
 
@@ -249,7 +260,7 @@ object DevelopUgandaLiveGradePanel {
                 }
 
             val reset =
-                smallButton("RESET ALL", DevelopUgandaFivemods8Theme.contentDim).apply {
+                smallButton("Reset look", DevelopUgandaFivemods8Theme.contentDim).apply {
                     setOnClickListener { resetCurrent() }
                 }
 
@@ -353,7 +364,7 @@ object DevelopUgandaLiveGradePanel {
 
             scrollBody.addView(
                 label(
-                    "AUTO-SAVED PER LUT • ORIGINAL MP4 stays clean. COLOR_MASTER.mp4 receives the final V235 tuned 17³ LUT.",
+                    "Changes are saved for this camera mode.",
                     7.1f,
                     DevelopUgandaFivemods8Theme.contentDim,
                     true
@@ -417,9 +428,9 @@ object DevelopUgandaLiveGradePanel {
 
             DevelopUgandaNavySheet.show(
                 activity = activity,
-                title = "V235 • UGANDA COLOR LOOK",
+                title = "Camera LUTs",
                 subtitle =
-                    "SELECT LUT • NUMBER = LOOK VERSION • SCROLL-SAFE NAVY SHEET",
+                    "Choose a look for this camera mode",
                 labels = labels,
                 selectedIndex = selected
             ) { which ->
@@ -438,6 +449,7 @@ object DevelopUgandaLiveGradePanel {
             val selection = resolve()
             val profile = selection.profile ?: return
 
+            StudioLutRecipes.reset(activity, scope(), profile.id)
             DevelopUgandaColorTuner.reset(
                 activity,
                 scope(),
@@ -778,7 +790,7 @@ object DevelopUgandaLiveGradePanel {
                 "LUT • ${selection.strength}%\n$name"
 
             lookButton.text =
-                "LOOK ▾\n${name.take(16)}"
+                "Looks ▾\n${name.take(16)}"
         }
 
         private fun signature(): String {
@@ -813,7 +825,8 @@ object DevelopUgandaLiveGradePanel {
                         .joinToString(",")
                 }
 
-            return "${scope()}:${selection.requestedId}:${profile?.id}:${selection.strength}:$scene:$everyday"
+            val trims = profile?.let { p -> StudioLutRecipes.trims.indices.joinToString { StudioLutRecipes.trim(activity, scope(), p.id, it).toString() } }
+            return "${scope()}:${selection.requestedId}:${profile?.id}:${selection.strength}:$scene:$everyday:$trims"
         }
 
         private fun scope(): String =
@@ -834,9 +847,9 @@ object DevelopUgandaLiveGradePanel {
         ): Button =
             Button(activity).apply {
                 text = textValue
-                textSize = 7.1f
+                textSize = 12f
                 isAllCaps = false
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(DevelopUgandaFivemods8Theme.content)
                 CameraPreviewStyle.action(this, stroke, true)
                 setPadding(

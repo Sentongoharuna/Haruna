@@ -15,7 +15,8 @@ import java.util.Locale
 internal val timedBrandFields = setOf(
     Tag.LOCATION, Tag.GPS_COORDS, Tag.GPS_ACCURACY, Tag.ALTITUDE, Tag.COMPASS,
     Tag.SPEED_MOTION, Tag.HORIZON, Tag.WEATHER, Tag.AUDIO, Tag.NETWORK,
-    Tag.SHOT_GUARD, Tag.THERMAL, Tag.BATTERY_STORAGE
+    Tag.SHOT_GUARD, Tag.THERMAL, Tag.BATTERY_STORAGE,
+    Tag.OPTICS, Tag.GRADE, Tag.SUBJECTS, Tag.ACTION, Tag.TOOLS_1, Tag.TOOLS_2, Tag.TOOLS_3, Tag.TOOLS_4
 )
 
 data class BrandTelemetryCue(val elapsedMs: Long, val fields: Map<Tag, String?>)
@@ -23,11 +24,13 @@ data class BrandTelemetryCue(val elapsedMs: Long, val fields: Map<Tag, String?>)
 internal class BrandTelemetryTimeline {
     private val cues = mutableListOf<BrandTelemetryCue>()
 
-    fun start() = cues.clear()
+    private var lastSampleMs = -1000L
+    fun start() { cues.clear(); lastSampleMs = -1000L }
 
     fun sample(elapsedMs: Long, fields: () -> Map<Tag, String?>) {
         val at = elapsedMs.coerceAtLeast(0)
-        if (cues.lastOrNull()?.let { at - it.elapsedMs < 1_000L } == true) return
+        if (at - lastSampleMs < 500L) return
+        lastSampleMs = at
         val data = runCatching(fields).getOrNull() ?: return
         if (cues.lastOrNull()?.fields != data) cues.add(BrandTelemetryCue(at, data))
     }
@@ -48,7 +51,8 @@ internal class TimedBrandPanel(
     private val clock = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US)
     private var lastFrame: Triple<Int, Int, Long>? = null
     private val priorities = listOf(Tag.LOCATION, Tag.GPS_COORDS, Tag.WEATHER, Tag.COMPASS, Tag.HORIZON, Tag.SPEED_MOTION)
-    private val details = Tag.entries.filter { it in enabled && it != Tag.BRAND && it !in priorities }
+    private val liveFields = listOf(Tag.OPTICS, Tag.GRADE, Tag.SUBJECTS, Tag.ACTION)
+    private val details = Tag.entries.filter { it in enabled && it != Tag.BRAND && it !in priorities && it !in liveFields }
         .filter { base[it] != null || cues.any { cue -> cue.fields[it] != null } }
     private val pages = details.chunked(4)
     private val interval = if (pages.isEmpty()) 3_000L else
@@ -82,7 +86,8 @@ internal class TimedBrandPanel(
                 else text.replace('\n', ' ')
             }
         }
-        if (header == null && primary.isEmpty() && secondary.isEmpty() && credit.isBlank()) return
+        val live = liveFields.filter { it in enabled }.mapNotNull { value(it)?.replace('\n', ' ') }
+        if (header == null && primary.isEmpty() && secondary.isEmpty() && live.isEmpty() && credit.isBlank()) return
 
         val shortEdge = minOf(canvas.width, canvas.height).toFloat()
         val scale = shortEdge / 1080f
@@ -103,6 +108,7 @@ internal class TimedBrandPanel(
             val fitted = TextUtils.ellipsize(text, paint, width, TextUtils.TruncateAt.END).toString()
             canvas.drawText(fitted, left, baseline, paint)
         }
+        paint.clearShadowLayer()
         var y = top
         header?.let { draw(it, y + 36f * scale, 39f, true); y += titleHeight }
         primary.forEachIndexed { i, text ->
@@ -117,6 +123,14 @@ internal class TimedBrandPanel(
             val footer = listOfNotNull(credit.takeIf { it.isNotBlank() },
                 if (pages.size > 1) "${page + 1} / ${pages.size}" else null).joinToString("   ·   ")
             draw(footer, y + 24f * scale, 22f)
+        }
+        if (live.isNotEmpty()) {
+            paint.setShadowLayer(2.5f * scale, 0f, 1f * scale, Color.BLACK)
+            var liveY = canvas.height * .69f
+            live.forEach { reading ->
+                draw(reading, liveY, 26f, true)
+                liveY += rowHeight
+            }
         }
     }
 }

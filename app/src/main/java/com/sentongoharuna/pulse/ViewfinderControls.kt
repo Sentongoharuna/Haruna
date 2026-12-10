@@ -209,6 +209,8 @@ internal class ViewfinderControls(
     }
 
     private var numberedTools: CameraToolsMenu? = null
+    fun recordedTools(group: Int): String? = numberedTools?.recordedTools(group)
+
     fun installCameraTools(rows: List<CameraToolRow>) {
         numberedTools?.close()
         numberedTools = CameraToolsMenu(camera, rows, ::exposureBounds, ::hideExposure)

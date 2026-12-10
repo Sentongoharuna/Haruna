@@ -131,7 +131,14 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
             update(1_000_000, RecognitionSetting("OFF", .30f))
         }
         val take = DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("RECOGNITION_TOOL_FIXTURE", "MAIN", 0, "",
-            null, null, null, null, null, null, null, false, recognition = timeline.finish())
+            null, null, null, null, null, null, null, false, recognition = timeline.finish(),
+            brandSelection = DevelopUgandaBrandMetadataStore.snapshot(app).copy(enabled = setOf(
+                DevelopUgandaBrandMetadataStore.Tag.ACTION, DevelopUgandaBrandMetadataStore.Tag.OPTICS)),
+            brandTelemetry = listOf(
+                BrandTelemetryCue(0, mapOf(DevelopUgandaBrandMetadataStore.Tag.OPTICS to "Wide · 1.0× · ISO 400",
+                    DevelopUgandaBrandMetadataStore.Tag.ACTION to "Action priority · Off")),
+                BrandTelemetryCue(1000, mapOf(DevelopUgandaBrandMetadataStore.Tag.OPTICS to "Wide · 2.0× · ISO 640",
+                    DevelopUgandaBrandMetadataStore.Tag.ACTION to "Action priority · Motion selection · PERSON · 89%"))))
         val saved = CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
         test.runOnMainSync {
             DevelopUgandaFivemods9DualOutputExporter(app, { false }) { saved.complete(it) }.enqueue(Uri.fromFile(source), take)
@@ -139,6 +146,22 @@ internal fun checkRecognitionExport(test: Instrumentation, app: Context) {
         val outcome = saved.get(45, TimeUnit.SECONDS)
         check(outcome.brandUri != null && outcome.brandUri != outcome.recognitionUri)
         val uri = requireNotNull(outcome.recognitionUri) { outcome.detail }
+        val brand = requireNotNull(outcome.brandUri)
+        val annotatedEarly = frame(brand, 500000)
+        val annotatedLate = frame(brand, 1500000)
+        val firstBoxes = frame(uri, 500000)
+        val lastBoxes = frame(uri, 1500000)
+        try {
+            fun changedMask(a: Bitmap, b: Bitmap): Set<Int> = buildSet {
+                for (y in (a.height*.62f).toInt() until (a.height*.83f).toInt()) for (x in 0 until a.width) {
+                    val bright = a.getPixel(x,y); val cleanPixel = b.getPixel(x,y)
+                    if (Color.red(bright)>175 && Color.red(bright)-Color.red(cleanPixel)>70) add(y*a.width+x)
+                }
+            }
+            val early = changedMask(annotatedEarly,firstBoxes)
+            val late = changedMask(annotatedLate,lastBoxes)
+            check(early.size > 30 && late.size > 30 && (late-early).size > 15) { "Timed camera readout missing from decoded BRAND frames" }
+        } finally { listOf(annotatedEarly, annotatedLate, firstBoxes, lastBoxes).forEach { it.recycle() } }
         val clean = frame(Uri.fromFile(source), 500000)
         val on = frame(uri, 500000)
         val off = frame(uri, 1500000)

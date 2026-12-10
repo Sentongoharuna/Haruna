@@ -126,7 +126,7 @@ object DevelopUgandaColorEngine {
     private val main = Handler(Looper.getMainLooper())
     private val activeTransformers = mutableSetOf<Transformer>()
 
-    val profiles = listOf(
+    private val originalProfiles = listOf(
         Profile(
             "CINEMA_NATURAL",
             "DU CINEMA NATURAL",
@@ -367,6 +367,33 @@ object DevelopUgandaColorEngine {
         )
     )
 
+    val profiles = originalProfiles + listOf(
+        originalProfiles.first { it.id == "COOL_CINEMA" }.copy(id = "LAKE_DAWN", label = "Lake Victoria Dawn", family = "FIELD COLLECTION",
+            purpose = "Pastel blues, cool shadows and gentle sunrise highlights", contrast = 0.990f, saturation = 0.860f, blackLift = 0.014f,
+            redGain = 0.991f, greenGain = 1.008f, blueGain = 1.029f),
+        originalProfiles.first { it.id == "CINEMA_NATURAL" }.copy(id = "NTINDA_PORTRAIT", label = "Ntinda Portrait", family = "FIELD COLLECTION",
+            purpose = "Warm skin with restrained saturation and open shadows", contrast = 1.020f, saturation = 0.940f, blackLift = 0.020f,
+            redGain = 1.022f, greenGain = 1.001f, blueGain = 0.987f),
+        originalProfiles.first { it.id == "COOL_CINEMA" }.copy(id = "ARCADE_STEEL", label = "Arcade Steel", family = "FIELD COLLECTION",
+            purpose = "Cool glass and neutral concrete under mixed light", contrast = 1.140f, saturation = 0.800f, blackLift = 0.004f,
+            redGain = 0.965f, greenGain = 1.003f, blueGain = 1.042f),
+        originalProfiles.first { it.id == "PRO_RICH_NATURAL" }.copy(id = "KISENYI_MARKET", label = "Kisenyi Market", family = "FIELD COLLECTION",
+            purpose = "Warm produce and rich greens under market awnings", contrast = 1.090f, saturation = 1.200f, blackLift = 0.010f,
+            redGain = 1.031f, greenGain = 1.011f, blueGain = 0.980f),
+        originalProfiles.first { it.id == "NIGHT_CINEMA" }.copy(id = "ENTEBBE_RAIN", label = "Entebbe Rain", family = "FIELD COLLECTION",
+            purpose = "Muted wet streets with blue-green shadows", contrast = 1.030f, saturation = 0.760f, blackLift = 0.027f,
+            redGain = 0.977f, greenGain = 1.012f, blueGain = 1.028f),
+        originalProfiles.first { it.id == "CINEMA_NATURAL" }.copy(id = "NAKASERO_AMBER", label = "Nakasero Amber", family = "FIELD COLLECTION",
+            purpose = "Amber afternoon highlights with deep neutral blacks", contrast = 1.120f, saturation = 1.030f, blackLift = 0.003f,
+            redGain = 1.052f, greenGain = 1.012f, blueGain = 0.958f),
+        originalProfiles.first { it.id == "MONO_CINEMA" }.copy(id = "BW_PRESS", label = "Press Silver", family = "FIELD COLLECTION",
+            purpose = "Crisp monochrome with clean whites for reportage", contrast = 1.190f, saturation = 0.000f, blackLift = 0.004f,
+            redGain = 1.000f, greenGain = 1.000f, blueGain = 1.000f),
+        originalProfiles.first { it.id == "SOFT_FILM" }.copy(id = "FIELD_PRINT", label = "Soft Field Print", family = "FIELD COLLECTION",
+            purpose = "Lifted blacks and faded warm colour for documentary work", contrast = 0.910f, saturation = 0.730f, blackLift = 0.040f,
+            redGain = 1.024f, greenGain = 0.997f, blueGain = 0.986f),
+    )
+
     fun menuLabels(): Array<String> =
         buildList {
             add("AUTO • CAMERA / SCENE")
@@ -463,7 +490,7 @@ object DevelopUgandaColorEngine {
 
         return ResolvedSelection(
             requestedId = requested,
-            profile = profile,
+            profile = StudioLutRecipes.adjusted(context, scope, profile),
             strength = selectedStrength(context, scope, profile),
             autoResolved = requested == ID_AUTO
         )
@@ -1040,6 +1067,12 @@ object DevelopUgandaColorEngine {
                 0f, 0f, 0f, 1f, 0f
             )
         )
+    }
+
+    internal fun studioCube(context: Context, scope: String, selection: ResolvedSelection): Array<Array<IntArray>>? {
+        val profile = selection.profile ?: return null
+        return buildCube(profile, selection.strength, 17, DevelopUgandaColorTuner.load(context, scope, profile.id),
+            DevelopUgandaEverydayColorMixer.load(context, scope, profile.id))
     }
 
     private fun buildCube(

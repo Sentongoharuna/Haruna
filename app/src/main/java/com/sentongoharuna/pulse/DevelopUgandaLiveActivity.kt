@@ -4750,6 +4750,13 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             val live = liveBrandSensors?.snapshot().orEmpty()
             val health = CameraHealthReadout.read(this)
             val dynamic = live + mapOf(
+                DevelopUgandaBrandMetadataStore.Tag.OPTICS to listOfNotNull(
+                    camera?.cameraInfo?.zoomState?.value?.let { String.format(Locale.US, "%.1f×", it.zoomRatio) },
+                    f9LiveActualIso?.let { "ISO $it" }, f9LiveActualShutterNs?.takeIf { it > 0 }?.let {
+                        "1/${(1_000_000_000.0 / it).toLong().coerceAtLeast(1)} s"
+                    }
+                ).joinToString(" · ").takeIf(String::isNotBlank),
+                DevelopUgandaBrandMetadataStore.Tag.GRADE to v229LiveColorResolved().let { "LUT · ${it.statusLabel()} · ${it.strength}%" },
                 DevelopUgandaBrandMetadataStore.Tag.THERMAL to "Thermal ${health.thermal}",
                 DevelopUgandaBrandMetadataStore.Tag.BATTERY_STORAGE to listOfNotNull(
                     health.battery?.let { "Battery $it%" },
