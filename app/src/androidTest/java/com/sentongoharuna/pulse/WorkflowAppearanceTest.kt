@@ -303,9 +303,12 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                         check(list.count == DevelopUgandaV269StoryDeskStore.SHOTS.size)
                         check(list.performItemClick(list.getChildAt(0), 0, list.getItemIdAtPosition(0)))
                         check(list.rootView.findViewById<Button>(android.R.id.button1).performClick())
-                        check(DevelopUgandaV269StoryDeskStore.isShotDone(app, shot) == if (pass == 0) !initialShot else initialShot)
                     }
                     test.waitForIdleSync()
+                    val expected = if (pass == 0) !initialShot else initialShot
+                    check(DevelopUgandaV269StoryDeskStore.isShotDone(app, shot) == expected) {
+                        "Shot checklist did not persist the saved state for $shot"
+                    }
                 }
                 ui { check(customize.performClick()) }
                 test.waitForIdleSync()
