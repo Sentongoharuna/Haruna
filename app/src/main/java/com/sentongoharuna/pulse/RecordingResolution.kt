@@ -79,6 +79,10 @@ internal class RecordingResolution(
     fun bound(size: Size?, range: String, rate: String, bits: Int) {
         delivered=size; rangeLabel=range; fpsLabel=rate; bitrate=bits
         refresh()
+        if (host.intent.getBooleanExtra(CompositionGuides.OPEN,false) && !host.isFinishing) {
+            host.intent.removeExtra(CompositionGuides.OPEN)
+            host.window.decorView.post { if(!host.isFinishing && !host.isDestroyed) CompositionGuides.camera(host,page) }
+        }
         if(host.intent.getBooleanExtra(OPEN,false) && info!=null && !host.isFinishing) {
             host.intent.removeExtra(OPEN); host.window.decorView.post { if(!host.isFinishing && !host.isDestroyed) show() }
         }
@@ -146,7 +150,8 @@ internal class RecordingResolution(
             .setNeutralButton("Settings"){ _,_ -> show() }.setNegativeButton("Cancel",null).show()
         return false
     }
-    fun snapshot() = ResolutionReceipt.Request(wanted,profiles[wanted]?.let(::size),delivered,page.name,lens,rangeLabel,fpsLabel)
+    fun snapshot() = ResolutionReceipt.Request(wanted,profiles[wanted]?.let(::size),delivered,page.name,lens,rangeLabel,fpsLabel,
+        CompositionGuides.cameraStyle(host,page).encode())
     private fun choose(title:String,items:List<String>,value:String,stored:(String)->Unit) {
         DevelopUgandaDialogStyler.PageBuilder(host).setTitle(title)
             .setSingleChoiceItems(items.toTypedArray(),items.indexOf(value)) { dialog,i -> dialog.dismiss(); stored(items[i]); refresh() }
@@ -191,6 +196,7 @@ internal class RecordingResolution(
             }
             control("Viewfinder tags","resolution_tags"){ tags() }
             control("Recording budget","resolution_budget"){ ProductionRunSheet.show(host,page) }
+            control("Composition guides","camera_composition_guides") { CompositionGuides.camera(host,page) }
             control("Spot colour","resolution_spot") { openSpot() }
             control("Verify a saved take","resolution_verify",!recording()) { ReviewSource.open(host,page,inspectSize=true) }
             WorkflowSetup.toggle(host,rows,"Remember for this camera and lens","resolution_remember",{remember}) { on ->

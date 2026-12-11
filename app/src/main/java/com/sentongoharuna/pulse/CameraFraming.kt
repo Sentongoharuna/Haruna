@@ -80,6 +80,7 @@ internal object CameraFraming {
         choice("shade","Outside frame shade",listOf("15%","25%","40%","60%","80%","100%"),{ "${read(a,page).shade}%" }) {
             p.edit().putInt(key(page,"shade"),it.removeSuffix("%").toInt()).apply()
         }
+        body.addView(WorkflowSetup.button(a,"Composition guides","framing_composition") { CompositionGuides.camera(a,page) })
         body.addView(WorkflowSetup.button(a,"Copy guides to cameras…","framing_copy") {
             val others = DevelopUgandaModeProfiles.all().filter { it.page != page }
             val selected = BooleanArray(others.size)

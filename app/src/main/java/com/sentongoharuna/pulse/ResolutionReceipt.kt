@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 internal object ResolutionReceipt {
-    data class Request(val wanted:String,val target:Size?,val active:Size?,val page:String,val lens:String,val range:String,val rate:String)
+    data class Request(val wanted:String,val target:Size?,val active:Size?,val page:String,val lens:String,val range:String,val rate:String,val composition:String?=null)
     data class FileSize(val encoded:Size,val rotation:Int) {
         val display get()=if(rotation==90 || rotation==270) Size(encoded.height,encoded.width) else encoded
     }
@@ -18,6 +18,7 @@ internal object ResolutionReceipt {
     fun save(c:Context,uri:Uri,r:Request) {
         if(uri==Uri.EMPTY) return
         val json=JSONObject().put("wanted",r.wanted).put("page",r.page).put("lens",r.lens).put("range",r.range).put("rate",r.rate)
+        r.composition?.let { json.put("composition",it) }
         r.target?.let { json.put("target",it.toString()) }; r.active?.let { json.put("active",it.toString()) }
         prefs(c).edit().putString(uri.toString(),json.toString()).apply()
     }
@@ -26,7 +27,7 @@ internal object ResolutionReceipt {
         return runCatching {
             val j=JSONObject(raw)
             fun size(key:String)=j.optString(key).takeIf { it.isNotEmpty() }?.let(Size::parseSize)
-            Request(j.getString("wanted"),size("target"),size("active"),j.getString("page"),j.getString("lens"),j.getString("range"),j.getString("rate"))
+            Request(j.getString("wanted"),size("target"),size("active"),j.getString("page"),j.getString("lens"),j.getString("range"),j.getString("rate"),j.optString("composition").takeIf { it.isNotEmpty() })
         }.getOrNull()
     }
     fun inspect(c:Context,uri:Uri):FileSize? = runCatching {

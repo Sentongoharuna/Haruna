@@ -38,6 +38,7 @@ internal object OperatorWorkflow {
         fun entry(id: String,group: String,title: String,open: () -> Unit) { add(OperatorAction(id,group,title,open)) }
         entry("focus","Shoot","Focus assistant") { FieldFocusAssistant.settings(a,changed) }
         entry("shoot.budget","Prepare","Recording budget and take log") { ProductionRunSheet.show(a) }
+        entry("review.composition","Review","Review composition") { ReviewSource.open(a,inspectGuides=true) }
         entry("review.spot","Review","Compare spot colour") { ReviewSource.open(a,inspectColour=true) }
         entry("review.last","Review","Review take") { ReviewSource.open(a) }
         for (mode in DevelopUgandaModeProfiles.all()) {
@@ -51,6 +52,7 @@ internal object OperatorWorkflow {
                 }
             }
             entry("review.${mode.page}","Review","Review "+mode.shortName+" takes") { ReviewSource.open(a,mode.page) }
+            entry("composition.${mode.page}","Cameras","${mode.shortName} composition guides") { CompositionGuides.launch(a,mode.page) }
             entry("spot.${mode.page}","Cameras","${mode.shortName} spot colour") { SpotColour.launch(a,mode.page) }
             entry("resolution.${mode.page}","Cameras","${mode.shortName} recording resolution") { RecordingResolution.launch(a,mode.page) }
             entry("guides.${mode.page}","Cameras","${mode.shortName} framing guides") { CameraFraming.settings(a,mode.page,changed) }

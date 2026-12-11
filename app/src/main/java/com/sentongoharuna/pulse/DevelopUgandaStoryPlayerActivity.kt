@@ -287,13 +287,25 @@ class DevelopUgandaStoryPlayerActivity :
             )
         )
 
-        controls = TakeReviewControls(this, exo, uri, label)
+        var guides = CompositionGuides.reviewStyle(this,uri)
+        val overlay = object : android.view.View(this) {
+            val pen=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(c: android.graphics.Canvas) {
+                CompositionGuides.draw(c,android.graphics.RectF(0f,0f,width.toFloat(),height.toFloat()),guides,resources.displayMetrics.density,pen)
+            }
+        }.apply { tag="review_guides_overlay"; importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        val videoFrame = playerView.findViewById<FrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
+        videoFrame.addView(overlay,FrameLayout.LayoutParams(-1,-1))
+        fun editGuides() { CompositionGuides.review(this,uri) { guides=it; overlay.invalidate() } }
+        controls = TakeReviewControls(this, exo, uri, label, ::editGuides)
         controlsButton.isEnabled = true
         exo.prepare()
         if (startPositionMs > 0L) exo.seekTo(startPositionMs)
         val inspectSize=intent.getBooleanExtra("inspect_file_size",false)
         val inspectColour=intent.getBooleanExtra(SpotColour.OPEN,false)
-        exo.playWhenReady = !inspectSize && !inspectColour
+        val inspectGuides=intent.getBooleanExtra(CompositionGuides.OPEN,false)
+        exo.playWhenReady = !inspectSize && !inspectColour && !inspectGuides
+        if (inspectGuides) { intent.removeExtra(CompositionGuides.OPEN); editGuides() }
         if(inspectColour) {
             intent.removeExtra(SpotColour.OPEN)
             SpotColour.file(this,uri,startPositionMs)

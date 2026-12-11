@@ -611,6 +611,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             setup.addView(tile("Recording resolution",R.drawable.studio_camera) { RecordingResolution.launch(home) }.apply { tag="home_resolution" })
             homeItems["Recording resolution"]=setup.getChildAt(setup.childCount-1)
+            setup.addView(tile("Composition guides",R.drawable.studio_camera) { CompositionGuides.launch(home) }.apply { tag="home_composition" })
+            homeItems["Composition guides"]=setup.getChildAt(setup.childCount-1)
             setup.addView(tile("Spot colour",R.drawable.studio_camera) { SpotColour.launch(home) }.apply { tag="home_spot" })
             homeItems["Spot colour"]=setup.getChildAt(setup.childCount-1)
             val layoutButton = tile("Home layout",R.drawable.studio_settings) {
@@ -709,6 +711,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Shoot" to workflowSection("Shoot", "Choose a camera")
+        page.addView(routeCard("Composition guides","Frame with a spiral, golden triangles, a grid or an interview eyeline.",cyan,
+            DevelopUgandaAllProCameraActivity::class.java,openAction={ CompositionGuides.launch(this) },
+            linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="composition_shoot_card" })
         page.addView(routeCard("Spot colour","Sample a camera frame and save a reference swatch.",cyan,
             DevelopUgandaAllProCameraActivity::class.java, openAction={ SpotColour.launch(this) },
             linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="spot_shoot_card" })
@@ -762,6 +767,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Review" to workflowSection("Review", "Review and color")
+        page.addView(routeCard("Review composition","Check a saved take against its recorded guides.",cyan,
+            DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectGuides=true) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="composition_review_card" })
         page.addView(routeCard("Compare spot colour","Measure a spot in a saved take against your reference.",cyan,
             DevelopUgandaStoryPlayerActivity::class.java, openAction={ ReviewSource.open(this,inspectColour=true) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="spot_review_card" })

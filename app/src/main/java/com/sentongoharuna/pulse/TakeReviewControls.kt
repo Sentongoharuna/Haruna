@@ -17,7 +17,7 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 
-internal class TakeReviewControls(private val host: Activity, private val player: Player, private val uri: Uri, private val label: String) {
+internal class TakeReviewControls(private val host: Activity, private val player: Player, private val uri: Uri, private val label: String, private val inspectGuides: () -> Unit) {
     private val prefs = host.duSharedPreferences("take_review_" + MessageDigest.getInstance("SHA-256")
         .digest(uri.toString().toByteArray(Charsets.UTF_8)).joinToString("") { String.format(Locale.ROOT,"%02x",it) }, Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
@@ -177,6 +177,7 @@ internal class TakeReviewControls(private val host: Activity, private val player
             }
         }
         val options=grid(body)
+        options.addView(WorkflowSetup.button(host,"Composition guides","review_composition") { player.pause(); inspectGuides() })
         options.addView(WorkflowSetup.button(host,"Spot colour","review_spot") {
             player.pause()
             SpotColour.file(host, uri, player.currentPosition)

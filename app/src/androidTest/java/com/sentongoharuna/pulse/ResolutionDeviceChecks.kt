@@ -82,6 +82,7 @@ internal fun checkRecordingResolution(test:Instrumentation,app:Context) {
                         if(video>=0 && mode.index!=video) mode.apply?.invoke(video)
                     }
                     await("stream ready") { cam.recordingFormat() in listOf("SDR","HLG 10-bit","SDR fallback") }
+                    val guideAtRecord=CompositionGuides.cameraStyle(app,DevelopUgandaCameraPage.MAIN)
                     val previous=studio.getString("original",null)
                     ui { cam.pressStudioRecord() }
                     await("record or confirm fallback") {
@@ -92,6 +93,7 @@ internal fun checkRecordingResolution(test:Instrumentation,app:Context) {
                     SystemClock.sleep(1500); ui { cam.pressStudioRecord() }
                     await("saved video and request") { studio.getString("original",null)?.let { it!=previous && ResolutionReceipt.read(app,Uri.parse(it))!=null }==true }
                     recorded=Uri.parse(studio.getString("original",null))
+                    check(CompositionGuides.recorded(app,requireNotNull(recorded))==guideAtRecord)
                     val file=requireNotNull(ResolutionReceipt.inspect(app,requireNotNull(recorded)))
                     check(file.encoded.width>0 && file.encoded.height>0)
                     check(ResolutionReceipt.read(app,requireNotNull(recorded))?.active!=null)
