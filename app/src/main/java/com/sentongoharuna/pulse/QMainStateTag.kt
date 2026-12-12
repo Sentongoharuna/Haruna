@@ -54,7 +54,7 @@ internal class QMainStateTag(context: Context, stage: String = "Home") : LinearL
     fun restyle() { lastOn?.let { show(it,StudioCardStyle.badge(context),false) } }
     fun show(on: Boolean, style: StudioCardStyle.Badge, animate: Boolean) {
         val tactile = style == StudioCardStyle.Badge.TACTILE
-        if (tactile) control.show(on,animate)
+        if (tactile && (lastOn!=on || lastStyle!=style || !animate)) control.show(on,animate)
         if (on == lastOn && style == lastStyle) return
         control.visibility = if (tactile) VISIBLE else GONE
         word.visibility = if (tactile) GONE else VISIBLE

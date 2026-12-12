@@ -14,6 +14,7 @@ import android.widget.*
 private fun GuideChecks.captureDesign(name:String) {
     SystemClock.sleep(440)
     saveWorkflowScreenshot(test,app,"Tactile"+name)
+    android.util.Log.i("DU_DESIGN","Captured "+name)
 }
 internal fun checkTactileSwitches(test:Instrumentation,app:Context)=with(GuideChecks(test,app)) {
     inStudio {
@@ -80,6 +81,7 @@ internal fun checkTactileSwitches(test:Instrumentation,app:Context)=with(GuideCh
 
 internal fun checkTactileDesk(test:Instrumentation,app:Context)=with(GuideChecks(test,app)) {
     inStudio {
+        android.util.Log.i("DU_DESIGN","Opening wide dashboard")
         size("1384x1536")
         ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand("wm density 266")).use { it.readBytes() }
         SystemClock.sleep(500)
@@ -87,6 +89,7 @@ internal fun checkTactileDesk(test:Instrumentation,app:Context)=with(GuideChecks
         try {
             fun reading()=find("monitor_value")?.contentDescription?.toString().orEmpty()
             waitFor("Device snapshot") { reading().contains("Open details") }
+            android.util.Log.i("DU_DESIGN","Wide dashboard visible")
             click("monitor_next")
             val held=ui { reading() }
             click("monitor_prev")
@@ -105,6 +108,7 @@ internal fun checkTactileDesk(test:Instrumentation,app:Context)=with(GuideChecks
             check(!WorkflowSetup.prefs(app).getBoolean("widget.queue",true))
             captureDesign("Widgets")
             close("widget.queue")
+            android.util.Log.i("DU_DESIGN","Opening path")
             click("home_shot_path")
             click("path_tab_composition")
             click("path_jump_5")

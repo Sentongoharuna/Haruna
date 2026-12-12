@@ -118,11 +118,13 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
-            timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb logcat -d -s DU_STARTUP AndroidRuntime; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
+            adb shell setprop debug.hwui.renderer skiagl
+            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb logcat -d -s DU_STARTUP AndroidRuntime; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
             adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt
             adb pull /sdcard/Download/develop.uganda/Telephoto-Check.txt
             adb shell 'cp /sdcard/Movies/develop.uganda/DU_Clarity_*.mp4 /sdcard/Download/Clarity-Export-Test.mp4'
@@ -180,6 +182,7 @@ jobs:
             Aperture-Check.txt
             Highlight-Protect-Check.txt
             Workflow-*.png
+            device-monitor.log
             LightScope-Motion.zip
             LightScope-Field.zip
             LightScope-Tracks.zip

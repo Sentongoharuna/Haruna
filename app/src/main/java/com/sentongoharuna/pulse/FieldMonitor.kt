@@ -171,7 +171,10 @@ internal class FieldMonitor(private val a:Activity):LinearLayout(a) {
             face.animate().translationY(0f).alpha(1f).setDuration(200).start()
         }
     }
+    private var loaded=false
     fun reload() {
+        if(loaded && busy)return
+        loaded=true
         held=false
         auto=prefs.getBoolean("monitor.auto",true) &&
             (a.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled!=true)

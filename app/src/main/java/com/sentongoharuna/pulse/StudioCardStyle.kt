@@ -101,14 +101,16 @@ internal object StudioCardStyle {
         val ripple = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 30)), face, InsetDrawable(mask, stroke))
         // A shallow, inset highlight keeps the shared one-dp perimeter and an unshaded finder.
         if (raised && Color.alpha(fill) > 200) {
-            val relief = android.graphics.drawable.StateListDrawable()
-            fun edge(top: Int, bottom: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(top,Color.TRANSPARENT,bottom)).apply { cornerRadius = mask.cornerRadius }
-            relief.addState(intArrayOf(android.R.attr.state_pressed),edge(0x60000000,0x12ffffff))
-            relief.addState(intArrayOf(android.R.attr.state_selected),edge(0x36fff4df,0x55000000))
-            relief.addState(intArrayOf(),edge(0x1bffffff,0x44000000))
-            val layer = ripple.addLayer(relief)
-            ripple.setLayerInset(layer,stroke,stroke,stroke,stroke)
+            // Thin light and dark lips use solid strokes. No per-button shader buffers.
+            val lip = GradientDrawable().apply {
+                cornerRadius = mask.cornerRadius
+                setColor(Color.TRANSPARENT)
+                setStroke((view.resources.displayMetrics.density*.8f).toInt().coerceAtLeast(1),
+                    ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed),intArrayOf(android.R.attr.state_selected),intArrayOf()),
+                        intArrayOf(0x74000000,0x48ffcd9c,0x1dffffff)))
+            }
+            val layer = ripple.addLayer(lip)
+            ripple.setLayerInset(layer,stroke,stroke,stroke,stroke+1)
         }
         return ripple
     }

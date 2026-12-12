@@ -16,6 +16,7 @@ internal object WidgetStudio {
     val fields=linkedMapOf("ready" to "Readiness","battery" to "Battery","storage" to "Free storage",
         "progress" to "Shot progress","clips" to "Takes","queue" to "Delivery queue")
     fun show(a:Activity,changed:()->Unit) {
+        val raisedBefore=SwitchDesign.raised(a)
         val p=WorkflowSetup.prefs(a)
         val style=StudioCardStyle.prefs(a)
         val d=a.resources.displayMetrics.density
@@ -178,11 +179,12 @@ internal object WidgetStudio {
         }
         render(0)
         WorkflowSetup.sheet(a,"Widgets & switches",root).setOnDismissListener {
+            if(raisedBefore!=SwitchDesign.raised(a))refreshSurfaces(a.window.decorView)
             changed()
             FieldWidgetKind.entries.filter { it!=FieldWidgetKind.CAMERA }.forEach { FieldWidgets.refreshInstalled(a,it) }
         }
     }
-    fun refreshSurfaces(view:View) {
+    private fun refreshSurfaces(view:View) {
         if(view is QMainStateTag) { view.restyle();return }
         StudioCardStyle.refresh(view)
         if(view is ViewGroup)for(i in 0 until view.childCount)refreshSurfaces(view.getChildAt(i))

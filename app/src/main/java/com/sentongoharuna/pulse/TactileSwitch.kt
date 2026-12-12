@@ -52,6 +52,8 @@ internal object SwitchDesign {
 /** A passive face. Click, checked state and accessibility stay on the enclosing switch.
  * Horizontal drags use the same performClick path as taps, including trigger safeguards. */
 internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
+    // Rasterize only the small moving mechanism. No off-screen layer for the panel.
+    init { setLayerType(LAYER_TYPE_SOFTWARE,null) }
     private val d=resources.displayMetrics.density
     private val ink=Paint(Paint.ANTI_ALIAS_FLAG)
     private val font=Typeface.create("sans-serif-medium",Typeface.NORMAL)

@@ -612,8 +612,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             workspaceWidgets = FieldWidgets.Workspace(home).also { widgetRow.addView(it) }
             val design=WorkflowSetup.button(home,"Widgets & switches","home_widget_studio") {
                 WidgetStudio.show(home) {
-                    WidgetStudio.refreshSurfaces(home.window.decorView)
-                    applyWorkflowSetup()
+                    session.sync()
+                    pageControls.refresh()
+                    readings.reload()
+                    workspaceWidgets?.refresh()
                 }
             }.apply {
                 minHeight=dp(48)
