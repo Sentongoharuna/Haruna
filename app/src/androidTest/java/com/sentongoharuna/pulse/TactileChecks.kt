@@ -114,16 +114,14 @@ internal fun checkTactileDesk(test:Instrumentation,app:Context)=with(GuideChecks
             check(WorkflowSetup.prefs(app).getBoolean("path.MAIN.composition.edit",false))
             captureDesign("Route")
             close("path_jump_5")
-            // Capture gestures on the CI emulator when the Android screen encoder is available.
-            val record=test.uiAutomation.executeShellCommand("screenrecord --size 720x800 --time-limit 14 /sdcard/Download/DU-Widgets.mp4")
-            try {
-                SystemClock.sleep(1600)
-                for(id in listOf("monitor_next","desk_switch_frame_check","desk_switch_composition","desk_switch_resolution","monitor_play","home_widget_studio","try_Home","try_Shoot","try_Direct","try_Deliver","design_tab_2")) {
-                    click(id);SystemClock.sleep(810)
-                }
-                SystemClock.sleep(2800)
-                close("widget.queue")
-            } finally { record.close() }
+            click("home_widget_studio")
+            for(step in SwitchDesign.stages) {
+                val key="try_"+step
+                val original=ui { find(key)!!.createAccessibilityNodeInfo().isChecked }
+                click(key)
+                check(ui { find(key)!!.createAccessibilityNodeInfo().isChecked!=original })
+            }
+            close("try_Home")
         } finally { finish(a) }
     }
 }
