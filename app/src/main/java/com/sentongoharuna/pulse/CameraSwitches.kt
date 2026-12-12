@@ -52,7 +52,7 @@ internal class CameraSwitches(private val c:Context, val page:DevelopUgandaCamer
             clarity("location","Show inspection box",{it.location}) { copy(location=it) },
             clarity("refresh","Refresh live sample every 2 seconds",{it.refresh}) { copy(refresh=it) }
         )),
-        Group("resolution","Recording resolution","Prefer 4K in Auto",Color.rgb(109,199,255),listOf(
+        Group("resolution","Recording resolution","Prefer Ultra HD in Auto",Color.rgb(109,199,255),listOf(
             clarity("uhd","Prefer 4K in Auto",{it.uhd}) { copy(uhd=it) },
             clarity("richer","Higher master bitrate",{it.richer}) { copy(richer=it) },
             clarity("fast","Add 10 bitrate points above 40 fps",{it.motionRate}) { copy(motionRate=it) },

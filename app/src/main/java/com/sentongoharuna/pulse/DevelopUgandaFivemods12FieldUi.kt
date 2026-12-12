@@ -662,11 +662,18 @@ object DevelopUgandaFivemods12HomeShell {
             }
         }
         card.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {
+            private var stopWatching:(()->Unit)?=null
+            private fun refreshNow() {
                 main.removeCallbacks(refresh)
                 main.post(refresh)
             }
+            override fun onViewAttachedToWindow(v: View) {
+                stopWatching=DevelopUgandaModeProfiles.observeSelection(activity,::refreshNow)
+                refreshNow()
+            }
             override fun onViewDetachedFromWindow(v: View) {
+                stopWatching?.invoke()
+                stopWatching=null
                 main.removeCallbacks(refresh)
             }
         })

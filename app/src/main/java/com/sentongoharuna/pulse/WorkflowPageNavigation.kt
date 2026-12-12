@@ -42,6 +42,7 @@ internal object WorkflowPageNavigation {
                 button.isSelected = i == index
                 markers[i].visibility = if (i == index) View.VISIBLE else View.INVISIBLE
             }
+            if (rail.width == 0 || row.childCount <= index) return
             val slot = row.getChildAt(index)
             if (rail.width > 0 && (slot.left < rail.scrollX || slot.right > rail.scrollX + rail.width)) {
                 rail.scrollTo(slot.left - (rail.width - slot.width) / 2, 0)
@@ -115,6 +116,29 @@ internal object WorkflowPageNavigation {
             setOnClickListener {
                 WorkflowTouch.action(this)
                 openDirectory(context, sections.map { it.first }, current) { index -> buttons[index].performClick() }
+            }
+        }
+        // On a portrait phone give all seven stages and the directory their own cells.
+        // A scroll rail remains available in short landscape windows and other pages.
+        val config=context.resources.configuration
+        if (context is DevelopUgandaGeneralHubActivity && sections.size==7 &&
+            config.screenWidthDp < 760 && config.screenHeightDp >= 520) {
+            return StudioTileGrid(context,74,4).apply {
+                tag="studio_phone_stages"
+                val pad=theme.spacingUnitPx/2
+                setPadding(pad,0,pad,0)
+                setBackgroundColor(theme.surface)
+                for (i in buttons.indices) {
+                    val cell=row.getChildAt(0)
+                    row.removeViewAt(0)
+                    buttons[i].minWidth=0
+                    buttons[i].minimumWidth=0
+                    addView(cell)
+                }
+                directory.minWidth=0
+                directory.minimumWidth=0
+                directory.text="Sections"
+                addView(directory)
             }
         }
         return LinearLayout(context).apply {

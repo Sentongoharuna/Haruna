@@ -65,6 +65,15 @@ internal fun checkStudioDashboard(test:Instrumentation,app:Context,fold:Boolean)
                 check(panes.getChildAt(0).width>0 && panes.getChildAt(1).width>0)
                 if(fold) check(panes.getChildAt(0).right<=panes.getChildAt(1).left)
             }
+            if (!fold) ui {
+                val grid=requireNotNull(find("studio_phone_stages") as? StudioTileGrid)
+                check(grid.childCount==8)
+                for(i in 0 until grid.childCount) {
+                    val cell=grid.getChildAt(i)
+                    val rect=android.graphics.Rect()
+                    check(cell.getLocalVisibleRect(rect) && rect.width()==cell.width && cell.width>0)
+                }
+            }
             studioShot("Home"+name)
             val main=DevelopUgandaCameraPage.MAIN
             for(group in CameraSwitches(app,main).groups) {
@@ -79,6 +88,12 @@ internal fun checkStudioDashboard(test:Instrumentation,app:Context,fold:Boolean)
             if(fold) {
                 for(page in DevelopUgandaCameraPage.values().drop(1)) {
                     click("home_mode_"+page.name)
+                    ui {
+                        val status=requireNotNull(find("f12_home_status_footer") as? android.widget.TextView)
+                        check(status.text.startsWith(DevelopUgandaModeProfiles.forPage(page).shortName+" · ")) {
+                            "Stale field status after switching to $page: "+status.text
+                        }
+                    }
                     click("desk_switch_composition")
                     check(CompositionGuides.cameraStyle(app,page).enabled && !CompositionGuides.cameraStyle(app,main).enabled)
                     studioShot(page.name)
@@ -137,6 +152,24 @@ internal fun checkStudioDirectory(test:Instrumentation,app:Context)=with(GuideCh
             close("tools.defaults.11")
             close("directory_Capture")
         } finally { finish(a) }
+        // Exercise the actual camera menu path in both states. This tests the request
+        // for head-focus assistance, independent of whether a face is in view.
+        val key=StudioToolActions.key(7)
+        for(direct in listOf(false,true)) {
+            WorkflowSetup.prefs(app).edit().putBoolean(key,direct).apply()
+            val camera=start(DevelopUgandaAllProCameraActivity::class.java) {
+                putExtra("du_open_tool_number",7)
+            } as DevelopUgandaCameraActivity
+            try {
+                if(direct) {
+                    waitFor("Head focus quick action") { camera.headFocusStatus()!="OFF" }
+                    ui { check(find("numbered_tool_back")?.isShown!=true) }
+                } else {
+                    waitFor("Head focus controls") { find("numbered_tool_back")?.isShown==true }
+                    ui { check(camera.headFocusStatus()=="OFF") }
+                }
+            } finally { finish(camera) }
+        }
     }
 }
 

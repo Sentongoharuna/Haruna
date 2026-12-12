@@ -244,6 +244,16 @@ object DevelopUgandaModeProfiles {
         FieldWidgets.refreshInstalled(context,FieldWidgetKind.BUDGET)
     }
 
+    /** Hold the returned cancellation callback for the lifetime of the observing view. */
+    internal fun observeSelection(context:Context, changed:()->Unit):()->Unit {
+        val prefs=context.duSharedPreferences(PREFS,Context.MODE_PRIVATE)
+        val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == SELECTED_PAGE || key == null) changed()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     fun selected(context: Context): DevelopUgandaModeProfile {
         val saved = context.duSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(SELECTED_PAGE, null)
