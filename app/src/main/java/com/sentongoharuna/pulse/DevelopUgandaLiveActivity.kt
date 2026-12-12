@@ -2379,6 +2379,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
                 }
 
+                var liveRequestedBits=resolution.captureRate(liveTargetBitrate(),selectedQuality,liveRequestedFps())
                 val recorder =
                     Recorder.Builder()
                         .setQualitySelector(
@@ -2399,7 +2400,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                             AspectRatio.RATIO_16_9
                         )
                         .setTargetVideoEncodingBitRate(
-                            liveTargetBitrate()
+                            liveRequestedBits
                         )
                         .build()
 
@@ -2529,6 +2530,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                             if(profile!=Quality.HIGHEST) builder.setQualitySelector(QualitySelector.from(profile))
                             val next=VideoCapture.withOutput(builder.build())
                             recovered=provider.bindToLifecycle(this,selector,preview,next)
+                            liveRequestedBits=0
                             videoCapture=next; selectedQuality=profile; qualityMeasured=profile!=Quality.HIGHEST
                             liveActiveFpsLabel="Auto fps"; liveActiveStabilizationLabel="STAB OFF"; liveActiveDynamicRangeLabel="SDR"
                             break
@@ -2561,7 +2563,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                 if (!direct) watchLiveStart(generation)
-                resolution.bound(videoCapture?.resolutionInfo?.resolution,liveActiveDynamicRangeLabel,liveActiveFpsLabel,liveTargetBitrate())
+                resolution.bound(videoCapture?.resolutionInfo?.resolution,liveActiveDynamicRangeLabel,liveActiveFpsLabel,liveRequestedBits)
                 SpotColour.openIfRequested(this, DevelopUgandaCameraPage.LIVE, previewView)
                 quality =
                     selectedQuality

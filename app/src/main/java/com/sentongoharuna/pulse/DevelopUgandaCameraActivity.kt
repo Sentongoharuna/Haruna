@@ -13537,7 +13537,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
         }
 
-        coreDeliveredBitrateBps = coreBitrateFor(selectedQuality)
+        coreDeliveredBitrateBps = resolution.captureRate(coreBitrateFor(selectedQuality),selectedQuality,requestedVideoFps(),
+            (mainControlsEnabled() && proMbps!=null) || v257BitrateModeState=="SAFE")
         val deliveredQualityLabel = coreQualityLabel(selectedQuality)
         coreDeliveredProfileLabel = when {
             preferredQualities.firstOrNull() == selectedQuality ->
@@ -13675,6 +13676,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             } catch (_: Exception) {
                 if (nightRate.bound) { nightRate.clear(); toast("30 fps unavailable for this format") }
                 tikTokSessionFps = null
+                coreDeliveredBitrateBps = 0
                 VideoCapture.withOutput(Recorder.Builder().build()).also {
                     coreDeliveredProfileLabel = "DEVICE AUTO"
                     activeVideoFpsLabel = "AUTO FPS"
@@ -13755,6 +13757,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             val attempt = VideoCapture.withOutput(builder.build())
                             bound = p.bindToLifecycle(this, selector, preview, attempt)
                             videoCapture = attempt
+                            coreDeliveredBitrateBps = 0
                             coreDeliveredProfileLabel = "DEVICE AUTO"
                             activeVideoFpsLabel = "AUTO FPS"
                             activeVideoStabilizationLabel = "STAB OFF"
@@ -21647,15 +21650,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     qualityIndex
                 ]
             ) {
-                // FHD Pro Clear Video: the tested clip was 720p/12 Mbps.
-                // Prefer a clean, broadly compatible FHD master.  4K remains
-                // a real fallback when the selected camera exposes it.
+                // UHD master presets prefer a supported UHD stream. An explicit lens resolution still wins.
                 "MASTER UHD",
                 "UHD 60",
                 "MASTER HDR" ->
                     listOf(
-                        Quality.FHD,
                         Quality.UHD,
+                        Quality.QHD,
+                        Quality.FHD,
                         Quality.HD
                     )
 

@@ -611,6 +611,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             setup.addView(tile("Recording resolution",R.drawable.studio_camera) { RecordingResolution.launch(home) }.apply { tag="home_resolution" })
             homeItems["Recording resolution"]=setup.getChildAt(setup.childCount-1)
+            setup.addView(tile("Clarity",R.drawable.studio_camera) { Clarity.launch(home) }.apply { tag="home_clarity" })
+            homeItems["Clarity"]=setup.getChildAt(setup.childCount-1)
             setup.addView(tile("Shot match",R.drawable.studio_camera) { ShotMatch.launch(home) }.apply { tag="home_shot_match" })
             homeItems["Shot match"]=setup.getChildAt(setup.childCount-1)
             setup.addView(tile("Frame check",R.drawable.studio_camera) { FrameCheck.launch(home) }.apply { tag="home_frame_check" })
@@ -686,6 +688,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         })
 
         stageLinks += "Prepare" to workflowSection("Prepare", "Prepare the shoot")
+        page.addView(routeCard("Clarity settings","Choose higher bitrate masters independently for each camera.",cyan,
+            DevelopUgandaCameraHealthActivity::class.java,openAction={ Clarity.prepare(this) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="clarity_prepare_card" })
         page.addView(routeCard("Shot match reference","Choose a take and send a still to a camera before filming.",cyan,
             DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectMatch=true) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="match_prepare_card" })
@@ -718,6 +723,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Shoot" to workflowSection("Shoot", "Choose a camera")
+        page.addView(routeCard("Clarity","Inspect fine detail, tune the filter and choose 4K priority.",cyan,
+            DevelopUgandaAllProCameraActivity::class.java,openAction={ Clarity.launch(this) },
+            linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="clarity_shoot_card" })
         page.addView(routeCard("Shot match","Match the current view to a pinned still with a split, blend or difference view.",cyan,
             DevelopUgandaAllProCameraActivity::class.java,openAction={ ShotMatch.launch(this) },
             linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="match_shoot_card" })
@@ -746,6 +754,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Direct" to workflowSection("Direct", "Direct and monitor")
+        page.addView(routeCard("Clarity comparison","Choose which cameras show both sides of the detail preview.",cyan,
+            LocalDirectorMonitor::class.java,openAction={ Clarity.prepare(this,true) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="clarity_direct_card" })
         page.addView(routeCard("Shot match guides","Choose the cameras that display an alignment guide.",cyan,
             LocalDirectorMonitor::class.java,openAction={ ShotMatch.direct(this) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="match_direct_card" })
@@ -783,6 +794,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Review" to workflowSection("Review", "Review and color")
+        page.addView(routeCard("Review clarity","Inspect a take, read its bitrate and save an enhanced SDR copy.",cyan,
+            DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectClarity=true) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="clarity_review_card" })
         page.addView(routeCard("Review shot match","Compare two moments or match a take with the current camera reference.",cyan,
             DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectMatch=true) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="match_review_card" })

@@ -48,8 +48,9 @@ internal object SpotColour {
         })
     }
 
-    private fun scaled(frame: Bitmap): Bitmap {
-        val scale = minOf(1f, EDGE.toFloat() / maxOf(frame.width, frame.height))
+    private fun scaled(frame: Bitmap): Bitmap = scaleTo(frame,EDGE)
+    private fun scaleTo(frame: Bitmap, limit:Int): Bitmap {
+        val scale = minOf(1f, limit.toFloat() / maxOf(frame.width, frame.height))
         if (scale == 1f) return frame
         return Bitmap.createScaledBitmap(frame, maxOf(1,(frame.width*scale).roundToInt()),
             maxOf(1,(frame.height*scale).roundToInt()), true).also { if (it !== frame) frame.recycle() }
@@ -72,7 +73,7 @@ internal object SpotColour {
     }
 
     @androidx.annotation.OptIn(androidx.camera.view.TransformExperimental::class)
-    fun liveFrame(preview: PreviewView, trimBorders: Boolean = false): Bitmap? {
+    fun liveFrame(preview: PreviewView, trimBorders: Boolean = false, limit:Int=EDGE): Bitmap? {
         if (!preview.isAttachedToWindow || preview.width<=0 || preview.height<=0) return null
         if (!hasFrame(preview)) return null
         return runCatching {
@@ -86,7 +87,7 @@ internal object SpotColour {
             val y = (box.top*bmp.height/preview.height).roundToInt().coerceIn(0,bmp.height-1)
             val end = (box.right*bmp.width/preview.width).roundToInt().coerceIn(x+1,bmp.width)
             val base = (box.bottom*bmp.height/preview.height).roundToInt().coerceIn(y+1,bmp.height)
-            scaled(Bitmap.createBitmap(bmp,x,y,end-x,base-y))
+            scaleTo(Bitmap.createBitmap(bmp,x,y,end-x,base-y),limit)
         }.getOrNull()
     }
 
@@ -108,7 +109,7 @@ internal object SpotColour {
         readMoment(a,uri,at) { image,_ -> deliver(image) }
     }
 
-    fun readMoment(a:Activity,uri:Uri,requested:Long,deliver:(Bitmap?,Long)->Unit) {
+    fun readMoment(a:Activity,uri:Uri,requested:Long,limit:Int=EDGE,deliver:(Bitmap?,Long)->Unit) {
         decoder.execute {
             var at=requested.coerceAtLeast(0L)
             val frame = runCatching {
@@ -118,8 +119,8 @@ internal object SpotColour {
                     val duration=reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                     if(duration!=null && duration>0L) at=minOf(at,duration-1)
                     if (Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(at * 1000,
-                        MediaMetadataRetriever.OPTION_CLOSEST, EDGE, EDGE)
-                    else reader.getFrameAtTime(at * 1000, MediaMetadataRetriever.OPTION_CLOSEST)?.let(::scaled)
+                        MediaMetadataRetriever.OPTION_CLOSEST, limit, limit)
+                    else reader.getFrameAtTime(at * 1000, MediaMetadataRetriever.OPTION_CLOSEST)?.let { scaleTo(it,limit) }
                 } finally { reader.release() }
             }.getOrNull()
             a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) deliver(frame,at) }

@@ -69,7 +69,18 @@ internal class RecordingResolution(
     private val fields = linkedMapOf("size" to "Active resolution","fps" to "Frame rate","range" to "Dynamic range","budget" to "Recording minutes")
     fun requestedHdr(inherited: Boolean) = when(read("hdr","Camera default")) { "HLG HDR" -> true; "SDR" -> false; else -> inherited }
     private val targetRange get() = if(requestedHdr(nativeHdr)) DynamicRange.HLG_10_BIT else DynamicRange.SDR
-    fun order(standard: List<Quality>) = ordered(wanted,fallback,standard)
+    fun order(standard: List<Quality>):List<Quality> {
+        val priorities=if(wanted=="Auto" && Clarity.cameraStyle(host,page).uhd)
+            (listOf(Quality.UHD,Quality.QHD)+standard).distinct() else standard
+        return ordered(wanted,fallback,priorities)
+    }
+    fun captureRate(base:Int,quality:Quality,hz:Int,manual:Boolean=false)=
+        ClarityImage.target(base,quality,hz,Clarity.cameraStyle(host,page),manual)
+    private fun showClarity(first:android.graphics.Bitmap?=null) {
+        val label=if(delivered==null) "Preview · video rate unavailable" else active()+" · "+
+            if(bitrate>0) String.format(java.util.Locale.US,"%.1f Mbps target",bitrate/1e6) else "Device rate"
+        Clarity.camera(host,page,preview(),first,label,recording,rebind)
+    }
     fun attach(camera: CameraInfo?, inheritedHdr: Boolean) {
         val next=runCatching { camera?.let { Camera2CameraInfo.from(it).cameraId } }.getOrNull().orEmpty()
         if(camera !== info || lens!=next) { ratesCache.clear(); sizes.clear() }
@@ -79,6 +90,10 @@ internal class RecordingResolution(
     fun bound(size: Size?, range: String, rate: String, bits: Int) {
         delivered=size; rangeLabel=range; fpsLabel=rate; bitrate=bits
         refresh()
+        if (host.intent.getBooleanExtra(Clarity.OPEN,false) && !host.isFinishing) {
+            host.intent.removeExtra(Clarity.OPEN)
+            FrameCheck.openWhenReady(host,page,preview()) { showClarity(it) }
+        }
         if (host.intent.getBooleanExtra(ShotMatch.OPEN,false) && !host.isFinishing) {
             host.intent.removeExtra(ShotMatch.OPEN)
             val view=preview()
@@ -161,7 +176,7 @@ internal class RecordingResolution(
     }
     fun snapshot() = ResolutionReceipt.Request(wanted,profiles[wanted]?.let(::size),delivered,page.name,lens,rangeLabel,fpsLabel,
         CompositionGuides.cameraStyle(host,page).encode(),FrameCheck.cameraStyle(host,page).encode(),
-        ShotMatch.cameraStyle(host,page).encode())
+        ShotMatch.cameraStyle(host,page).encode(),Clarity.cameraStyle(host,page).encode(),bitrate)
     private fun choose(title:String,items:List<String>,value:String,stored:(String)->Unit) {
         DevelopUgandaDialogStyler.PageBuilder(host).setTitle(title)
             .setSingleChoiceItems(items.toTypedArray(),items.indexOf(value)) { dialog,i -> dialog.dismiss(); stored(items[i]); refresh() }
@@ -207,6 +222,7 @@ internal class RecordingResolution(
             control("Viewfinder tags","resolution_tags"){ tags() }
             control("Recording budget","resolution_budget"){ ProductionRunSheet.show(host,page) }
             control("Composition guides","camera_composition_guides") { CompositionGuides.camera(host,page) }
+            control("Clarity","camera_clarity") { showClarity() }
             control("Shot match","camera_shot_match") { ShotMatch.camera(host,page,preview()) }
             control("Frame check","camera_frame_check") { FrameCheck.camera(host,page,preview()) }
             control("Spot colour","resolution_spot") { SpotColour.camera(host,page,preview()) }

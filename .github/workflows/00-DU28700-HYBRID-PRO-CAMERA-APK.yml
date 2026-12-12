@@ -1,5 +1,5 @@
-name: 00 - DU 298.02 SHOT MATCH APK
-# Builds V298.02 from the committed Android project.
+name: 00 - DU 298.03 CLARITY APK
+# Builds V298.03 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29802' app/build.gradle.kts
-          grep -F 'versionName = "298.02-shot-match"' app/build.gradle.kts
+          grep -F 'versionCode = 29803' app/build.gradle.kts
+          grep -F 'versionName = "298.03-clarity"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -89,7 +89,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29802-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29803-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -100,7 +100,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29802-SHOT-MATCH-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29803-CLARITY-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -111,7 +111,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 107 bounded API 35 device tests
+      - name: Run all 115 bounded API 35 device tests
         timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -125,6 +125,8 @@ jobs:
             timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon :app:connectedDebugAndroidTest --stacktrace || { adb pull /sdcard/Pictures/develop.uganda/. . || true; adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; adb logcat -d -s DU_STARTUP AndroidRuntime; adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }
             adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt
             adb pull /sdcard/Download/develop.uganda/Telephoto-Check.txt
+            adb shell 'cp /sdcard/Movies/develop.uganda/DU_Clarity_*.mp4 /sdcard/Download/Clarity-Export-Test.mp4'
+            adb pull /sdcard/Download/Clarity-Export-Test.mp4 Clarity-Export-Test.mp4
             adb pull /sdcard/Movies/develop.uganda/CLIP_STUDIO_VERIFIED.mp4 Timeline-Grade-Test.mp4
             adb pull /sdcard/Movies/develop.uganda/RECOGNITION_TOOL_FIXTURE_BRAND.mp4 Camera-Burn-In-Test.mp4
             adb pull /sdcard/Movies/develop.uganda/RECOGNITION_TOOL_FIXTURE_RECOGNITION.mp4 Recognition-Export-Test.mp4
@@ -134,7 +136,7 @@ jobs:
             adb pull /sdcard/Download/develop.uganda/Zoom-Burst-Check.txt
             adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
-            for page in MatchHomePhone MatchHomeFold MatchCameraPhone MatchCameraFold MatchReviewPhone MatchReviewFold MatchOffPhone MatchOffFold MatchMAIN MatchLIVE MatchTIKTOK MatchSTATUS MatchINTERVIEW MatchDirectPhone MatchDirectFold FrameHomePhone FrameHomeFold FrameCameraPhone FrameCameraFold FrameReviewPhone FrameReviewFold FrameOffPhone FrameOffFold FrameMAIN FrameLIVE FrameTIKTOK FrameSTATUS FrameINTERVIEW CompositionHomePhone CompositionHomeFold CompositionSettingsPhone CompositionSettingsFold CompositionOnPhone CompositionOnFold CompositionOffPhone CompositionOffFold CompositionReviewPhone CompositionReviewFold CompositionMAIN CompositionLIVE CompositionTIKTOK CompositionSTATUS CompositionINTERVIEW SpotMapPhone SpotMapFold SpotCameraPhone SpotCameraFold SpotReviewPhone SpotReviewFold ResolutionMapPhone ResolutionMapFold ResolutionViewfinderPhone ResolutionViewfinderFold ResolutionPhone ResolutionFold ResolutionTagsPhone ResolutionTagsFold FileResolutionPhone FileResolutionFold SequencePhone SequenceFold StepSetupPhone StepSetupFold ActionPickerPhone ActionPickerFold ReviewDeskPhone ReviewDeskFold ReviewMarkersPhone ReviewMarkersFold FocusOffPhone FocusOffFold FocusOnPhone FocusOnFold FocusComparePhone FocusCompareFold TagsPhone TagsFold ToolOptionsPhone ToolOptionsFold FramingStudioPhone FramingStudioFold RunSheetPhone RunSheetFold TakeLogPhone TakeLogFold WorkflowMapPhone WorkflowMapFold CameraFramingPhone CameraFramingFold WorkspaceWidgetsPhone WorkspaceWidgetsFold StageReferencePhone StageReferenceFold FieldConsoleChecksPhone FieldConsoleChecksFold QMainTags ConsoleOverviewPhone ConsoleOverviewFold ModeChooserPhone ModeChooserFold ProductionConsolePhone ProductionConsoleFold FavouriteLooks ClipGradeSplit GradedTimeline LutStudioPhone LutStudioFold LutAdjust TimelineHomeFold QuickPinPhone QuickPinFold GalleryWipePhone GalleryWipeFold HomeSections SettingsSections PinnedToolPhone PinnedToolFold ExpandedEditor HomePhone HomeFold FieldDetails CaptureToolsPhone CaptureToolsFold GalleryComparePhone GalleryCompareFold StudioSettings SettingsNoMatches Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback NightViewCompact NightViewWide NightViewScope NightViewReview LightScopeCompact LightScopeWide LightScopeComparison LightScopeHistory LightScopeTrails LightScopeWideSurface LightScopeFieldLive LightScopeFieldWide LightScopeTracksLive LightScopeTracksWide LightScopeReliefLive LightScopeReliefWide StudioPhotoA StudioPhotoB StudioMatches StudioPoints StudioBuilt StudioSplit StudioLink StudioOrbit StudioPairCheck StudioCameraA MotionLive; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
+            for page in ClarityHomePhone ClarityHomeFold ClarityPreparePhone ClarityPrepareFold ClarityCameraPhone ClarityCameraFold ClarityReviewPhone ClarityReviewFold ClarityOffPhone ClarityOffFold ClarityMAIN ClarityLIVE ClarityTIKTOK ClaritySTATUS ClarityINTERVIEW ClaritySaved MatchHomePhone MatchHomeFold MatchCameraPhone MatchCameraFold MatchReviewPhone MatchReviewFold MatchOffPhone MatchOffFold MatchMAIN MatchLIVE MatchTIKTOK MatchSTATUS MatchINTERVIEW MatchDirectPhone MatchDirectFold FrameHomePhone FrameHomeFold FrameCameraPhone FrameCameraFold FrameReviewPhone FrameReviewFold FrameOffPhone FrameOffFold FrameMAIN FrameLIVE FrameTIKTOK FrameSTATUS FrameINTERVIEW CompositionHomePhone CompositionHomeFold CompositionSettingsPhone CompositionSettingsFold CompositionOnPhone CompositionOnFold CompositionOffPhone CompositionOffFold CompositionReviewPhone CompositionReviewFold CompositionMAIN CompositionLIVE CompositionTIKTOK CompositionSTATUS CompositionINTERVIEW SpotMapPhone SpotMapFold SpotCameraPhone SpotCameraFold SpotReviewPhone SpotReviewFold ResolutionMapPhone ResolutionMapFold ResolutionViewfinderPhone ResolutionViewfinderFold ResolutionPhone ResolutionFold ResolutionTagsPhone ResolutionTagsFold FileResolutionPhone FileResolutionFold SequencePhone SequenceFold StepSetupPhone StepSetupFold ActionPickerPhone ActionPickerFold ReviewDeskPhone ReviewDeskFold ReviewMarkersPhone ReviewMarkersFold FocusOffPhone FocusOffFold FocusOnPhone FocusOnFold FocusComparePhone FocusCompareFold TagsPhone TagsFold ToolOptionsPhone ToolOptionsFold FramingStudioPhone FramingStudioFold RunSheetPhone RunSheetFold TakeLogPhone TakeLogFold WorkflowMapPhone WorkflowMapFold CameraFramingPhone CameraFramingFold WorkspaceWidgetsPhone WorkspaceWidgetsFold StageReferencePhone StageReferenceFold FieldConsoleChecksPhone FieldConsoleChecksFold QMainTags ConsoleOverviewPhone ConsoleOverviewFold ModeChooserPhone ModeChooserFold ProductionConsolePhone ProductionConsoleFold FavouriteLooks ClipGradeSplit GradedTimeline LutStudioPhone LutStudioFold LutAdjust TimelineHomeFold QuickPinPhone QuickPinFold GalleryWipePhone GalleryWipeFold HomeSections SettingsSections PinnedToolPhone PinnedToolFold ExpandedEditor HomePhone HomeFold FieldDetails CaptureToolsPhone CaptureToolsFold GalleryComparePhone GalleryCompareFold StudioSettings SettingsNoMatches Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback NightViewCompact NightViewWide NightViewScope NightViewReview LightScopeCompact LightScopeWide LightScopeComparison LightScopeHistory LightScopeTrails LightScopeWideSurface LightScopeFieldLive LightScopeFieldWide LightScopeTracksLive LightScopeTracksWide LightScopeReliefLive LightScopeReliefWide StudioPhotoA StudioPhotoB StudioMatches StudioPoints StudioBuilt StudioSplit StudioLink StudioOrbit StudioPairCheck StudioCameraA MotionLive; do adb pull "/sdcard/Pictures/develop.uganda/Workflow-${page}.png"; done
             bash ci/collect-camera-archives.sh
             adb pull /sdcard/Pictures/develop.uganda/Editor-Tracks.png
             adb pull /sdcard/Pictures/develop.uganda/Tabletop-Interview.png
@@ -163,11 +165,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29802-SHOT-MATCH-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29803-CLARITY-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Telephoto-Check.txt
             Timeline-Grade-Test.mp4
+            Clarity-Export-Test.mp4
             Camera-Burn-In-Test.mp4
             Recognition-Export-Test.mp4
             Moving-Recognition-Test.mp4
@@ -196,7 +199,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29802-SHOT-MATCH-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29803-CLARITY-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

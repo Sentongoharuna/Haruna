@@ -177,6 +177,10 @@ internal class TakeReviewControls(private val host: Activity, private val player
             }
         }
         val options=grid(body)
+        options.addView(WorkflowSetup.button(host,"Clarity","review_clarity") {
+            player.pause()
+            Clarity.review(host,uri,player.currentPosition)
+        })
         options.addView(WorkflowSetup.button(host,"Shot match","review_shot_match") {
             player.pause()
             ShotMatch.review(host,uri,player.currentPosition)

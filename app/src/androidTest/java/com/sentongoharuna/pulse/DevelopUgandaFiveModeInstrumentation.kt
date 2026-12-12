@@ -50,6 +50,14 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "claritySharpnessNoiseAndBitrate" to { checkClarityMath() },
+            "clarityOnMainCamera" to { checkClarityCamera(this,app,DevelopUgandaCameraPage.MAIN) },
+            "clarityOnLiveCamera" to { checkClarityCamera(this,app,DevelopUgandaCameraPage.LIVE) },
+            "clarityOnTiktokCamera" to { checkClarityCamera(this,app,DevelopUgandaCameraPage.TIKTOK) },
+            "clarityOnStatusCamera" to { checkClarityCamera(this,app,DevelopUgandaCameraPage.STATUS) },
+            "clarityOnInterviewCamera" to { checkClarityCamera(this,app,DevelopUgandaCameraPage.INTERVIEW) },
+            "clarityHomeToReviewOnPhoneAndFold" to { checkClarityWorkflow(this,app) },
+            "clarityRenderAndVerifyAudioVideo" to { checkClarityExport(this,app) },
             "shotMatchPixelMath" to { checkMatchMath() },
             "shotMatchOnMainCamera" to { checkMatchCamera(this,app,DevelopUgandaCameraPage.MAIN) },
             "shotMatchOnLiveCamera" to { checkMatchCamera(this,app,DevelopUgandaCameraPage.LIVE) },
