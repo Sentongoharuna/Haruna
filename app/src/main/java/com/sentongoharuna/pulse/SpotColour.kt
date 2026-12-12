@@ -59,9 +59,7 @@ internal object SpotColour {
         openCamera(a,page,preview,liveFrame(preview))
     }
 
-    @androidx.annotation.OptIn(androidx.camera.view.TransformExperimental::class)
-    fun liveFrame(preview: PreviewView, trimBorders: Boolean = false): Bitmap? {
-        if (!preview.isAttachedToWindow || preview.width<=0 || preview.height<=0) return null
+    fun hasFrame(preview: PreviewView): Boolean {
         fun texture(v: View): TextureView? {
             if (v is TextureView) return v
             if (v is ViewGroup) for (i in 0 until v.childCount) texture(v.getChildAt(i))?.let { return it }
@@ -69,9 +67,14 @@ internal object SpotColour {
         }
         // PreviewView still supplies the transformed pixels. A delivered texture can
         // become readable before the stream-state callback is dispatched.
-        val delivered = preview.previewStreamState.value == PreviewView.StreamState.STREAMING ||
+        return preview.previewStreamState.value == PreviewView.StreamState.STREAMING ||
             (texture(preview)?.surfaceTexture?.timestamp ?: 0L)>0L
-        if (!delivered) return null
+    }
+
+    @androidx.annotation.OptIn(androidx.camera.view.TransformExperimental::class)
+    fun liveFrame(preview: PreviewView, trimBorders: Boolean = false): Bitmap? {
+        if (!preview.isAttachedToWindow || preview.width<=0 || preview.height<=0) return null
+        if (!hasFrame(preview)) return null
         return runCatching {
             val bmp = preview.bitmap ?: return@runCatching null
             if (!trimBorders) return@runCatching scaled(bmp)

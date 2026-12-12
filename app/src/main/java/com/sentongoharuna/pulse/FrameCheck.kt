@@ -39,7 +39,8 @@ internal object FrameCheck {
             override fun run() {
                 if (a.isDestroyed || a.isFinishing) return
                 val first=SpotColour.liveFrame(preview,true)
-                if (first!=null || android.os.SystemClock.uptimeMillis()-start>=4000L) {
+                val timeout=if (page==DevelopUgandaCameraPage.LIVE) 8500L else 4000L
+                if (first!=null || android.os.SystemClock.uptimeMillis()-start>=timeout) {
                     camera(a,page,preview,first)
                 } else preview.postDelayed(this,180L)
             }
@@ -88,7 +89,7 @@ internal object FrameCheck {
         fun display(image: Bitmap?) {
             if (closed || a.isDestroyed || a.isFinishing) return
             if (image==null) {
-                state.text=if(sample.frame==null) "Waiting for a frame…" else "Last sample · refresh unavailable"
+                state.text=if(sample.frame==null) "$source · Waiting for camera…" else "Last sample · refresh unavailable"
                 return
             }
             sample.frame=image

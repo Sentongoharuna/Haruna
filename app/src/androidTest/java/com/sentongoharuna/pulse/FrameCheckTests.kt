@@ -23,7 +23,7 @@ private fun GuideChecks.sampleReady(area:String) {
     }
 }
 
-internal fun checkFrameCameras(test:Instrumentation,app:Context) = with(GuideChecks(test,app)) {
+internal fun checkFrameCamera(test:Instrumentation,app:Context,page:DevelopUgandaCameraPage) = with(GuideChecks(test,app)) {
     val pattern=Bitmap.createBitmap(10,10,Bitmap.Config.ARGB_8888)
     pattern.eraseColor(Color.rgb(255,32,0))
     pattern.setPixel(0,0,Color.BLUE)
@@ -36,7 +36,8 @@ internal fun checkFrameCameras(test:Instrumentation,app:Context) = with(GuideChe
     pattern.recycle()
     isolated {
         size("1080x1920")
-        for(mode in DevelopUgandaModeProfiles.all()) {
+        val mode=DevelopUgandaModeProfiles.forPage(page)
+        run {
             check(FrameCheck.cameraStyle(app,mode.page)==FrameSettings())
             val a=start(mode.destination) { putExtra(FrameCheck.OPEN,true) }
             try {
@@ -57,9 +58,12 @@ internal fun checkFrameCameras(test:Instrumentation,app:Context) = with(GuideChe
                 captureFrame(mode.page.name)
                 close("frame_zones")
                 waitFor("safe zone on "+mode.page.name) { pixels(cameraOverlay(a.window.decorView),true)>20 }
-            } finally { finish(a) }
+            } finally {
+                finish(a)
+                waitFor("camera released") { a.isDestroyed }
+            }
         }
-        check(DevelopUgandaModeProfiles.all().map { FrameCheck.cameraStyle(app,it.page) }.distinct().size==5)
+        check(DevelopUgandaModeProfiles.all().filter { it.page!=page }.all { FrameCheck.cameraStyle(app,it.page)==FrameSettings() })
     }
 }
 

@@ -827,7 +827,7 @@ recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
     'versionCode = 29801',
     'versionName = "298.01-frame-check"',
-    "Run all 96 bounded API 35 device tests",
+    "Run all 100 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
     "00-DOWNLOAD-DU29801-FRAME-CHECK-APK-",

@@ -2205,7 +2205,21 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindCamera() {
+    private fun bindCamera() = bindLiveSession(false)
+
+    // A successful CameraX bind is not a guarantee the preview GL surface has delivered a frame.
+    // Try one direct preview on a stalled session. Never replace a recording or a newer bind.
+    private fun watchLiveStart(generation: Long) {
+        uiHandler.postDelayed({
+            if (generation != liveBindGeneration || recording != null || isFinishing || isDestroyed ||
+                !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ||
+                !previewView.isShown || SpotColour.liveFrame(previewView,true)!=null) return@postDelayed
+            toast("Restarting Live with direct preview")
+            bindLiveSession(true)
+        },5000L)
+    }
+
+    private fun bindLiveSession(direct: Boolean) {
         if (isFinishing || isDestroyed || recording != null) return
         val generation = ++liveBindGeneration
         applyLiveThermalSafeProfileIfNeeded()
@@ -2412,7 +2426,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 videoCapture =
                     videoBuilder.build()
 
-                overlayEffect =
+                overlayEffect = if (direct) null else
                     OverlayEffect(
                         CameraEffect.PREVIEW,
                         0,
@@ -2430,17 +2444,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         }
                     }
 
-                var session =
-                    SessionConfig.Builder(
-                        preview,
-                        videoCapture!!
-                    )
-                        .addEffect(
-                            overlayEffect!!
-                        )
-                        .build()
+                var session = SessionConfig.Builder(preview,videoCapture!!).apply {
+                    overlayEffect?.let { addEffect(it) }
+                }.build()
 
-                if (selectedCameraInfo != null) {
+                if (direct) liveActiveFpsLabel="Auto fps"
+                if (!direct && selectedCameraInfo != null) {
                     val requestedFps =
                         liveRequestedFps()
 
@@ -2504,7 +2513,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 }
 
                 camera = try {
-                    provider.bindToLifecycle(this,selector,session)
+                    if (direct) provider.bindToLifecycle(this,selector,preview,videoCapture!!)
+                    else provider.bindToLifecycle(this,selector,session)
                 } catch (unsupported: IllegalArgumentException) {
                     overlayEffect?.close()
                     overlayEffect=null
@@ -2550,6 +2560,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         }
                     }
 
+                if (!direct) watchLiveStart(generation)
                 resolution.bound(videoCapture?.resolutionInfo?.resolution,liveActiveDynamicRangeLabel,liveActiveFpsLabel,liveTargetBitrate())
                 SpotColour.openIfRequested(this, DevelopUgandaCameraPage.LIVE, previewView)
                 quality =
@@ -6452,6 +6463,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 picked ==
                     0
 
+            if (graphicsEnabled && overlayEffect==null && recording==null) bindCamera()
             markLivePresetCustom()
 
             graphicsButton.text =
@@ -6937,6 +6949,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             liveEffectIndex =
                 picked
 
+            if (picked!=0 && overlayEffect==null && recording==null) bindCamera()
             markLivePresetCustom()
 
             liveEffectButton.text =
