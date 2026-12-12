@@ -78,8 +78,8 @@ internal fun checkClarityCamera(test:Instrumentation,app:Context,p:DevelopUganda
             shot(p.name)
             click("clarity_enabled")
             waitFor("unfiltered camera sample") {
-                val pane=find("clarity_loupe") as ClarityLoupe
-                !pane.style.enabled && pane.result?.changed==0
+                val pane = find("clarity_loupe") as? ClarityLoupe ?: return@waitFor false
+                return@waitFor !pane.style.enabled && pane.result?.changed == 0
             }
             click("clarity_reset")
             check(Clarity.cameraStyle(app,p)==ClarityStyle())
