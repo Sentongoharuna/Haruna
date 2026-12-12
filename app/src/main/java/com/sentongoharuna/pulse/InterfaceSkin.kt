@@ -1,0 +1,89 @@
+package com.sentongoharuna.pulse
+
+import android.content.Context
+import android.graphics.*
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import org.json.JSONObject
+import java.util.Locale
+
+/** A draft is private to its editor. Only Apply replaces the shared rendering settings. */
+internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
+    enum class Finish(val label:String,val swatches:String,val rounding:Int,val knob:String) {
+        PLAN("Blueprint","071922 112E39 F4FCFF 61E5D2 497580 146057",13,"Black"),
+        COPPER("Copper","131519 26282E FFF9EF FFA66A 71615B A1401A",16,"Brass"),
+        PEARL("Pearl","121B25 253341 F5FAFF 71F9E8 728493 195B79",21,"Silver"),
+        NIGHT("Night","090C1E 181E39 F5F5FF C6B4FF 575F88 553F92",10,"Black"),
+        FIELD("Field","080D13 111F2A FFFFFF FFCE69 8CA8BD 165977",7,"Silver"),
+        LEGACY("Studio blue","0C1A2B 1C3047 FFFFFF FF75A4 506880 9D3F1A",18,"Black");
+        val colors=swatches.split(" ").map { Color.parseColor("#"+it) }
+    }
+    val finish get()=Finish.entries.firstOrNull { it.name==spec.optString("finish") } ?: Finish.PLAN
+    fun string(key:String,fallback:String)=spec.optString(key,fallback)
+    fun flag(key:String,fallback:Boolean=true)=spec.optBoolean(key,fallback)
+    fun n(key:String,default:Int,min:Int,max:Int)=spec.optInt(key,default).coerceIn(min,max)
+    fun color(index:Int):Int=spec.optInt("tone.$index",finish.colors[index]) or Color.BLACK
+    val page get()=color(0)
+    val panel get()=color(1)
+    val ink get()=color(2)
+    val accent get()=color(3)
+    val border get()=color(4)
+    val primary get()=color(5)
+    val knob get()=string("knob",finish.knob)
+    val grid get()=flag("grid",finish==Finish.PLAN)
+    val corners get()=n("radius",finish.rounding,0,26)
+    val thick get()=n("weight",1,1,3)
+    val spacing get()=n("gap",8,6,12)
+    val size get()=n("fontScale",100,100,126)
+    val iconSize get()=n("icons",21,16,28)
+    val depth get()=n("relief",2,0,3)
+    val type get()=string("family","System")
+    val tintIcons get()=string("iconTone","Colour")
+    val tab get()=string("tabs","Key")
+    val tools get()=string("order","").split(",").filter { it.isNotBlank() }.distinct()
+    val layout get()=string("columns","Adaptive")
+    fun stage(name:String):Int=spec.optInt("stage.$name",accent) or Color.BLACK
+    fun mode(page:DevelopUgandaCameraPage,fallback:Int):Int=if(spec.has("lens."+page.name)) spec.optInt("lens."+page.name,fallback) or Color.BLACK else fallback
+    fun colourFor(part:DevelopUgandaAppearance.Surface,muted:Boolean,base:Int,manual:Boolean):Int {
+        if(manual && !spec.has("finish") && !spec.has("tone."+part.ordinal))return base
+        return if(muted) ColorUtils.blendARGB(ink,panel,if(flag("contrast",false)) .04f else .22f) else color(part.ordinal)
+    }
+    fun font(bold:Boolean):Typeface {
+        val family=when(type) {
+            "Instrument" -> "sans-serif-condensed"
+            "Monospace" -> "monospace"
+            "Serif" -> "serif"
+            else -> if(flag("medium",false)) "sans-serif-medium" else "sans-serif"
+        }
+        return Typeface.create(family,if(bold)Typeface.BOLD else Typeface.NORMAL)
+    }
+    fun applyType(view:TextView) {
+        if(type!="System" || flag("medium",false))view.typeface=font(view.typeface?.isBold==true)
+        if(spec.has("tracking"))view.letterSpacing=n("tracking",0,0,6)/100f
+    }
+    fun contrast()=minOf(ColorUtils.calculateContrast(ink,page),ColorUtils.calculateContrast(ink,panel),
+        ColorUtils.calculateContrast(ink,primary),ColorUtils.calculateContrast(accent,panel),ColorUtils.calculateContrast(accent,page))
+    fun code(value:Int)=String.format(Locale.US,"#%06X",value and 0xffffff)
+    fun pick(style:Finish) {
+        spec.put("finish",style.name)
+        for(i in 0..5)spec.remove("tone.$i")
+        for(key in listOf("radius","knob","grid"))spec.remove(key)
+    }
+    fun copy()=InterfaceSkin(JSONObject(spec.toString()))
+    companion object {
+        fun read(raw:String?)=runCatching { InterfaceSkin(JSONObject(raw ?: "{}")) }.getOrElse { InterfaceSkin() }
+        fun storage(c:Context)=c.duSharedPreferences("du_interface_studio",Context.MODE_PRIVATE)
+        @Volatile private var cached:InterfaceSkin?=null
+        fun active(c:Context):InterfaceSkin=cached ?: synchronized(this) {
+            cached ?: read(storage(c).getString("current",null)).also { cached=it }
+        }
+        @Synchronized fun install(c:Context,look:InterfaceSkin) {
+            val next=look.copy()
+            val old=active(c)
+            storage(c).edit().putString("undo",old.spec.toString()).putString("current",next.spec.toString()).apply()
+            cached=next
+        }
+        @Synchronized fun restoreCache() { cached=null }
+        fun custom(c:Context)=storage(c).getString("current",null)
+    }
+}

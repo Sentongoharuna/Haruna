@@ -50,6 +50,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "interfaceStudioPhoneAndSavedLooks" to { checkInterface(this,app,false) },
+            "interfaceStudioFoldAndCameraDials" to { checkInterface(this,app,true) },
             "tactileSwitchesAndGestureCancellation" to { checkTactileSwitches(this,app) },
             "tactileDashboardReadingsAndSteps" to { checkTactileDesk(this,app) },
             "tactileReadinessRemoteViews" to { checkReadingWidget(this,app) },

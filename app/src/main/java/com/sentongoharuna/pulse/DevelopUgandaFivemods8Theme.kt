@@ -38,13 +38,15 @@ object DevelopUgandaFivemods8Theme {
     fun color(@ColorRes resourceId: Int): Int =
         applicationContext.getColor(resourceId)
 
+    internal val interfaceSkin get() = InterfaceSkin.active(applicationContext)
     @get:ColorInt val surface: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.PAGE)
     @get:ColorInt val surfaceRaised: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.CARD)
     @get:ColorInt val content: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.TEXT)
     @get:ColorInt val contentDim: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.TEXT, muted = true)
     @get:ColorInt val accent: Int get() = appearanceColor(DevelopUgandaAppearance.Surface.ACCENT)
     private fun appearanceColor(surface: DevelopUgandaAppearance.Surface, muted: Boolean = false): Int =
-        color(DevelopUgandaAppearance.resource(applicationContext, surface, muted))
+        interfaceSkin.colourFor(surface,muted,color(DevelopUgandaAppearance.resource(applicationContext, surface, muted)),
+            DevelopUgandaAppearance.enabled(applicationContext,surface))
 
     @get:ColorInt val modeMain: Int get() = color(R.color.du_mode_main)
     @get:ColorInt val modeLive: Int get() = color(R.color.du_mode_live)
@@ -58,14 +60,16 @@ object DevelopUgandaFivemods8Theme {
     @get:ColorInt val transparent: Int get() = color(R.color.du_transparent)
 
     fun modeAccent(page: DevelopUgandaCameraPage, fallback: Int): Int =
-        DevelopUgandaAppearance.modeChoice(applicationContext, page)?.let { color(it.resource) } ?: fallback
+        DevelopUgandaAppearance.modeChoice(applicationContext, page)?.let { color(it.resource) } ?: interfaceSkin.mode(page,fallback)
 
     val spacingUnitPx: Int
         get() = (applicationContext.resources.getDimensionPixelSize(R.dimen.du_spacing_unit) *
-            DevelopUgandaAppearance.spacing(applicationContext).scale + 0.5f).toInt().coerceAtLeast(1)
+            DevelopUgandaAppearance.spacing(applicationContext).scale * interfaceSkin.spacing/8f + 0.5f).toInt().coerceAtLeast(1)
     val touchMinimumPx: Int get() = applicationContext.resources.getDimensionPixelSize(R.dimen.du_touch_minimum)
     val radiusPx: Int
-        get() = DevelopUgandaAppearance.corners(applicationContext).radiusDp?.let { dp ->
+        get() = if(interfaceSkin.spec.has("radius") || DevelopUgandaAppearance.corners(applicationContext)==DevelopUgandaAppearance.Corners.SOFT)
+            (interfaceSkin.corners*applicationContext.resources.displayMetrics.density+.5f).toInt()
+        else DevelopUgandaAppearance.corners(applicationContext).radiusDp?.let { dp ->
             (dp * applicationContext.resources.displayMetrics.density + 0.5f).toInt()
         } ?: applicationContext.resources.getDimensionPixelSize(R.dimen.du_radius)
     val motionDurationMs: Long
@@ -87,7 +91,9 @@ object DevelopUgandaFivemods8Theme {
 
     fun applyTypeScale(view: TextView, requestedSp: Float) {
         view.setTextAppearance(typeStyleFor(requestedSp))
-        val scale = DevelopUgandaAppearance.textSize(applicationContext).scale
+        val skin=interfaceSkin
+        skin.applyType(view)
+        val scale = maxOf(DevelopUgandaAppearance.textSize(applicationContext).scale,skin.size/100f)
         if (scale != 1f) {
             view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, view.textSize * scale)
         }

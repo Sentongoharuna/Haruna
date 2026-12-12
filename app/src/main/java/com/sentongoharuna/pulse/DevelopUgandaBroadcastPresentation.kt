@@ -212,7 +212,13 @@ object DevelopUgandaBroadcastPresentation {
             val states = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_pressed), rounded(ColorUtils.blendARGB(fill, accent, .22f), accent))
                 addState(intArrayOf(android.R.attr.state_focused), rounded(fill, accent))
-                addState(intArrayOf(android.R.attr.state_selected), rounded(ColorUtils.blendARGB(fill, accent, .24f), accent))
+                val skin=InterfaceSkin.active(view.context)
+                val mark=skin.stage(view.text.toString())
+                addState(intArrayOf(android.R.attr.state_selected), when(skin.tab) {
+                    "Underline" -> rounded(fill,colors.transparent)
+                    "Outline" -> rounded(fill,mark)
+                    else -> rounded(ColorUtils.blendARGB(fill,mark,.24f),mark)
+                })
                 addState(intArrayOf(), rounded(fill, colors.transparent))
             }
             RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 56)), states, null)

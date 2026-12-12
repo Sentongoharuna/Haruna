@@ -168,6 +168,7 @@ internal class StudioSwitchboard(private val a:Activity) {
         setOnClickListener { WorkflowTouch.action(it); this@StudioSwitchboard.current.show(a) { sync() } }
         WorkflowTouch.bind(this,WorkflowTouch.Group.CARDS)
     }
+    val rack:ClarityRack=ClarityRack(a) { sync() }
     private val refreshers=mutableListOf<(Boolean)->Unit>()
     val header=WorkflowSetup.title(a,"").apply {
         tag="desk_header"
@@ -178,7 +179,9 @@ internal class StudioSwitchboard(private val a:Activity) {
     fun sync(animate:Boolean=false) {
         val bank=current
         dial.update(bank.page)
-        val label=studioName(bank.page)+" camera tools"
+        rack.sync()
+        val label=studioName(bank.page)+" camera tools"+if(InterfaceSkin.active(a).flag("count"))
+            "   ·   "+bank.groups.count { it.options.first().read() }+"/"+bank.groups.size+" on" else ""
         header.text=label
         header.contentDescription=label
         refreshers.forEach { it(animate) }
@@ -190,7 +193,7 @@ internal class StudioSwitchboard(private val a:Activity) {
             tag="desk_row_"+group.key
             minimumHeight=px(56)
         }
-        WorkflowMenuStyle.label(button,group.title,group.caption)
+        WorkflowMenuStyle.label(button,group.title,if(InterfaceSkin.active(a).flag("captions"))group.caption else "")
         button.studioMark(group.key,group.color)
         button.setPaddingRelative(px(10),px(7),px(3),px(7))
         button.minHeight=px(52)

@@ -163,6 +163,7 @@ internal fun checkReadingWidget(test:Instrumentation,app:Context)=with(GuideChec
                     val before=flipper.displayedChild
                     check(requireNotNull(flipper.currentView).findViewById<View>(R.id.reading_ahead).performClick())
                     check(flipper.displayedChild!=before && !flipper.isFlipping)
+                    check(widget.findViewById<TextView>(R.id.field_widget_title).text.contains("Held"))
                     check(requireNotNull(flipper.currentView).findViewById<View>(R.id.reading_back).performClick())
                     check(flipper.displayedChild==before)
                     widget.requestRectangleOnScreen(android.graphics.Rect(0,0,widget.width,widget.height),true)

@@ -62,13 +62,17 @@ internal class StudioHomePanes(context: Context) : LinearLayout(context) {
     private var split: Boolean? = null
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         val density = resources.displayMetrics.density
-        val wide = MeasureSpec.getSize(widthSpec) / density >= 620 * maxOf(1f, resources.configuration.fontScale)
+        val skin=InterfaceSkin.active(context)
+        val wide = skin.layout!="Stacked" && MeasureSpec.getSize(widthSpec) / density >= 620 * maxOf(1f, resources.configuration.fontScale,skin.size/100f)
         if (wide != split) {
             split = wide
             orientation = if (wide) HORIZONTAL else VERTICAL
             for (i in 0 until childCount) {
                 getChildAt(i).layoutParams = LayoutParams(if (wide) 0 else LayoutParams.MATCH_PARENT,
-                    LayoutParams.WRAP_CONTENT, if (wide) 1f else 0f).apply {
+                    LayoutParams.WRAP_CONTENT, if (wide) {
+                        val share=skin.n("split",50,44,56)
+                        (if(i==0) share else 100-share)/50f
+                    } else 0f).apply {
                     if (i > 0 && wide) marginStart = (18 * density).roundToInt()
                     if (i > 0 && !wide) topMargin = (8 * density).roundToInt()
                 }
@@ -79,9 +83,12 @@ internal class StudioHomePanes(context: Context) : LinearLayout(context) {
 }
 
 internal fun android.widget.TextView.studioIcon(resource: Int, above: Boolean = false) {
+    val skin=InterfaceSkin.active(context)
+    if(skin.tintIcons=="Labels") { setCompoundDrawablesRelative(null,null,null,null);return }
     val icon = androidx.core.content.ContextCompat.getDrawable(context, resource)?.mutate() ?: return
-    icon.setTint(DevelopUgandaFivemods8Theme.content)
-    icon.setBounds(0, 0, icon.intrinsicWidth, icon.intrinsicHeight)
+    icon.setTint(if(skin.tintIcons=="Accent")skin.accent else DevelopUgandaFivemods8Theme.content)
+    val size=(resources.displayMetrics.density*skin.iconSize).roundToInt()
+    icon.setBounds(0,0,size,size)
     compoundDrawablePadding = (5 * resources.displayMetrics.density).roundToInt()
     if (above) setCompoundDrawablesRelative(null, icon, null, null)
     else setCompoundDrawablesRelative(icon, null, null, null)

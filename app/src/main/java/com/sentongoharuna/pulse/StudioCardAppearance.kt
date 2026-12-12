@@ -46,7 +46,8 @@ internal object StudioCardAppearance {
                 runCatching { Color.parseColor(name) }.getOrNull() else null
         }
         val density = context.resources.displayMetrics.density
-        val width = value(Part.WIDTH).substringBefore(' ').toIntOrNull()?.coerceIn(1, 4) ?: 1
+        val width = if(saved[key(null,Part.WIDTH)]==null && (role==null || saved[key(role,Part.WIDTH)]==null))
+            InterfaceSkin.active(context).thick else value(Part.WIDTH).substringBefore(' ').toIntOrNull()?.coerceIn(1, 4) ?: 1
         val radius = value(Part.CORNERS)
         return Face(color(Part.COLOR) ?: DevelopUgandaFivemods8Theme.outline,
             (width * density).toInt().coerceAtLeast(1), value(Part.PATTERN),

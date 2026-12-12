@@ -1,0 +1,361 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.content.DialogInterface
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.view.*
+import android.widget.*
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** One editable draft. The app stays as it was until the operator chooses Apply. */
+internal class InterfaceStudio(private val a:Activity,private val applyChange:()->Unit) {
+    private val d=a.resources.displayMetrics.density
+    private fun px(i:Int)=(d*i).roundToInt()
+    private val saved=InterfaceSkin.storage(a)
+    private var skin=InterfaceSkin.active(a).copy()
+    private val theme=DevelopUgandaFivemods8Theme
+    private val root=WorkflowSetup.column(a)
+    private val content=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL }
+    private val scroll=ScrollView(a).apply { addView(content) }
+    private val tabs=StudioTileGrid(a,81,3)
+    private val status=WorkflowSetup.title(a,"").apply {
+        setPadding(px(2),px(5),px(2),px(6))
+        accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private val preview=Sample()
+    private val categories=listOf("Looks","Type","Controls","Home","Stages","Saved")
+    private val channels=listOf("Page","Card","Text","Accent","Outline","Primary action")
+    private val groups=CameraSwitches(a,DevelopUgandaCameraPage.MAIN).groups
+    private var currentTab=0
+    private lateinit var dialog:androidx.appcompat.app.AlertDialog
+    private inner class Sample:View(a) {
+        private val p=Paint(Paint.ANTI_ALIAS_FLAG)
+        init { tag="ui_sample";importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES }
+        override fun onDraw(c:Canvas) {
+            val w=width/d
+            c.save();c.scale(d,d)
+            fun box(x:Float,y:Float,right:Float,b:Float,r:Float,fill:Int) {
+                p.style=Paint.Style.FILL;p.color=fill;c.drawRoundRect(x,y,right,b,r,r,p)
+            }
+            val radius=skin.corners.toFloat().coerceAtMost(20f)
+            box(0f,0f,w,95f,radius,skin.page)
+            p.color=ColorUtils.setAlphaComponent(skin.accent,29);p.strokeWidth=.7f
+            if(skin.grid) {
+                val side=skin.n("pitch",16,10,28).toFloat()
+                var x=12f
+                while(x<w-10) { c.drawLine(x,6f,x,89f,p);x+=side }
+                var y=12f
+                while(y<90) {c.drawLine(7f,y,w-7,y,p);y+=side}
+            }
+            val gap=skin.spacing.toFloat()
+            box(gap,10f,w-gap,85f,radius,skin.panel)
+            p.style=Paint.Style.STROKE;p.strokeWidth=skin.thick.toFloat();p.color=skin.border
+            c.drawRoundRect(gap,10f,w-gap,85f,radius,radius,p)
+            val left=gap+12
+            val split=w*.60f
+            fun text(s:String,x:Float,y:Float,limit:Float,size:Float,ink:Int,bold:Boolean) {
+                p.style=Paint.Style.FILL;p.typeface=skin.font(bold);p.color=ink
+                p.letterSpacing=skin.n("tracking",0,0,6)/100f
+                p.textSize=size*skin.size/100f
+                val natural=p.measureText(s)
+                if(natural>limit)p.textSize*=(limit/natural).coerceAtLeast(.32f)
+                c.drawText(s,x,y,p)
+            }
+            text("01   /   "+skin.finish.label.uppercase(Locale.US),left,29f,split-left-4f,10f,skin.accent,true)
+            text("Main camera",left,53f,split-left-6f,17f,skin.ink,true)
+            text("Clarity    ·    3× loupe",left,72f,split-left-6f,11f,ColorUtils.blendARGB(skin.ink,skin.panel,.18f),false)
+            val end=w-gap-10f
+            if(skin.depth>0)box(split,28f,end,69f+skin.depth,radius,Color.BLACK)
+            box(split,27f,end,68f,radius,skin.primary)
+            p.style=Paint.Style.STROKE;p.strokeWidth=1f;p.color=skin.accent
+            c.drawRoundRect(split,27f,end,68f,radius,radius,p)
+            text("Open",split+(end-split)*.19f,52f,(end-split)*.58f,14f,skin.ink,false)
+            c.restore()
+        }
+    }
+    private fun update() {
+        preview.invalidate()
+        val ratio=skin.contrast()
+        preview.contentDescription=skin.finish.label+" preview, "+skin.size+"% text"
+        status.text=String.format(Locale.US,"%s   ·   %.1f:1   ·   %s",skin.finish.label,ratio,
+            if(ratio>=4.5)"Text contrast OK" else "Increase contrast to 4.5")
+        status.setTextColor(if(ratio>=4.5)theme.contentDim else Color.rgb(255,163,128))
+        if(::dialog.isInitialized)dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.isEnabled=ratio>=4.5
+    }
+    private fun note(text:String) {
+        content.addView(WorkflowSetup.title(a,text).apply {
+            setTextColor(theme.contentDim)
+            setPadding(px(4),px(9),px(4),px(9))
+        })
+    }
+    private fun action(title:String,key:String,fn:()->Unit):Button {
+        val b=WorkflowSetup.button(a,title,"ui_"+key,fn)
+        b.minHeight=px(48)
+        b.setPaddingRelative(px(10),px(6),px(10),px(6))
+        return b
+    }
+    private fun add(v:View) {
+        content.addView(v,LinearLayout.LayoutParams(-1,-2).apply { topMargin=px(5) })
+    }
+    private fun choices(title:String,key:String,options:List<String>,fallback:String) {
+        val b=action(title,key) {}
+        fun sync() {
+            WorkflowMenuStyle.label(b,title,skin.string(key,fallback)+"   ▾")
+            b.contentDescription=title+", "+skin.string(key,fallback)
+        }
+        b.setOnClickListener {
+            WorkflowTouch.action(it)
+            DevelopUgandaDialogStyler.PageBuilder(a).setTitle(title)
+                .setSingleChoiceItems(options.toTypedArray(),options.indexOf(skin.string(key,fallback))) { sheet,i ->
+                    skin.spec.put(key,options[i]);sync();update();sheet.dismiss()
+                }.setNegativeButton("Cancel",null).show()
+        }
+        sync();add(b)
+    }
+    private fun control(key:String,title:String,default:Boolean=true) {
+        WorkflowSetup.toggle(a,content,title,"ui_"+key,{skin.flag(key,default)}) {
+            skin.spec.put(key,it);update()
+        }
+    }
+    private fun slider(key:String,label:String,min:Int,max:Int,value:Int,unit:String="") {
+        val title=WorkflowSetup.title(a,"").apply { setPadding(px(5),px(6),0,0) }
+        val bar=SeekBar(a).apply {
+            tag="ui_"+key
+            contentDescription=label
+            this.max=max-min
+            progress=value-min
+            minimumHeight=px(48)
+            progressTintList=android.content.res.ColorStateList.valueOf(theme.accent)
+            thumbTintList=progressTintList
+        }
+        fun show(n:Int) {
+            title.text="$label   ·   $n$unit"
+            ViewCompat.setStateDescription(bar,"$n$unit")
+        }
+        show(value)
+        bar.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(v:SeekBar,pos:Int,user:Boolean) {
+                skin.spec.put(key,pos+min);show(pos+min);update()
+            }
+            override fun onStartTrackingTouch(v:SeekBar) {}
+            override fun onStopTrackingTouch(v:SeekBar) { WorkflowTouch.action(v) }
+        })
+        content.addView(title);content.addView(bar,LinearLayout.LayoutParams(-1,px(48)))
+    }
+    private fun hue(title:String,key:String,initial:Int,done:()->Unit) {
+        val body=WorkflowSetup.column(a)
+        val input=WorkflowSetup.input(a,"#RRGGBB").apply {
+            tag="ui_color_input";setText(skin.code(initial));selectAll()
+            contentDescription=title+" hexadecimal colour"
+        }
+        body.addView(input)
+        val picker=StudioTileGrid(a,51,6)
+        val samples=listOf("72E3DB","FAB474","F2F6FF","93C9FF","C0ACFF","FF99AB","0C1623","21323C","394955","1E575A","84451D","663677")
+        for(hex in samples) {
+            val circle=View(a).apply {
+                contentDescription="#"+hex;tag="swatch_"+hex
+                isFocusable=true;minimumHeight=px(48)
+                background=GradientDrawable().apply {
+                    setColor(Color.parseColor("#"+hex));cornerRadius=px(12).toFloat()
+                    setStroke(px(1),theme.outline)
+                }
+                setOnClickListener { input.setText("#"+hex);WorkflowTouch.action(it) }
+            }
+            picker.addView(circle)
+        }
+        body.addView(picker)
+        val popup=DevelopUgandaDialogStyler.PageBuilder(a).setTitle(title).setView(ScrollView(a).apply { addView(body) })
+            .setNeutralButton("Inherit") { _,_ -> skin.spec.remove(key);done() }
+            .setNegativeButton("Cancel",null).setPositiveButton("Use colour",null).show()
+        popup.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val raw=input.text.toString().trim().removePrefix("#")
+            if(!Regex("[A-Fa-f0-9]{6}").matches(raw)) {input.error="Enter six hexadecimal digits";return@setOnClickListener}
+            val tone=Color.parseColor("#"+raw)
+            if((key.startsWith("stage.") || key.startsWith("lens.")) && ColorUtils.calculateContrast(tone,skin.panel)<3) {
+                input.error="Use a brighter colour for this control";return@setOnClickListener
+            }
+            skin.spec.put(key,tone)
+            popup.dismiss();done()
+        }
+    }
+    private fun colourItem(title:String,key:String,value:Int):Button {
+        val b=action(title,key){ hue(title,key,value) { draw(currentTab,false) } }
+        WorkflowMenuStyle.label(b,title,skin.code(value))
+        b.compoundDrawablePadding=px(7)
+        b.setCompoundDrawablesRelative(GradientDrawable().apply {
+            shape=GradientDrawable.OVAL;setColor(value);setStroke(px(1),theme.outline)
+            setBounds(0,0,px(20),px(20))
+        },null,null,null)
+        return b
+    }
+    private fun looks() {
+        val grid=StudioTileGrid(a,134,2)
+        for(pack in InterfaceSkin.Finish.entries) {
+            val b=action(pack.label,"look_"+pack.name) {
+                skin.pick(pack);draw(0,false)
+            }
+            b.isSelected=skin.finish==pack
+            b.contentDescription=pack.label+" colour scheme"
+            b.gravity=Gravity.CENTER_VERTICAL or Gravity.START
+            b.compoundDrawablePadding=px(7)
+            b.setCompoundDrawablesRelative(GradientDrawable().apply {
+                setColor(pack.colors[1]);setStroke(px(3),pack.colors[3]);cornerRadius=px(6).toFloat()
+                setBounds(0,0,px(23),px(23))
+            },null,null,null)
+            grid.addView(b)
+        }
+        add(grid)
+        note("Choose a starting look or set each colour below. Your camera output stays unchanged.")
+        val swatches=StudioTileGrid(a,143,3)
+        channels.forEachIndexed { i,name -> swatches.addView(colourItem(name,"tone.$i",skin.color(i))) }
+        add(swatches)
+        control("contrast","Brighter secondary text",false)
+        control("grid","Blueprint grid on camera dial",skin.grid)
+        slider("pitch","Grid spacing",10,28,skin.n("pitch",16,10,28)," dp")
+    }
+    private fun typography() {
+        choices("Typeface","family",listOf("System","Instrument","Serif","Monospace"),"System")
+        slider("fontScale","Text scale",100,126,skin.size,"%")
+        slider("tracking","Letter spacing",0,6,skin.n("tracking",0,0,6),"%")
+        control("medium","Medium-weight system text",false)
+        choices("Icon colours","iconTone",listOf("Colour","Accent","White","Labels"),"Colour")
+        slider("icons","Icon size",16,28,skin.iconSize," dp")
+        slider("gap","Spacing unit",6,12,skin.spacing," dp")
+        note("The phone’s text scale also applies. Wide text may move controls to a new row.")
+    }
+    private fun controls() {
+        choices("Knob finish","knob",listOf("Black","Brass","Silver"),skin.knob)
+        choices("Switch track","track",listOf("Standard","Aqua","Copper","Violet"),"Standard")
+        choices("Stage tabs","tabs",listOf("Key","Underline","Outline"),"Key")
+        slider("radius","Corner radius",0,26,skin.corners," dp")
+        slider("weight","Border thickness",1,3,skin.thick," dp")
+        slider("relief","Raised edge depth",0,3,skin.depth)
+        slider("ripple","Touch highlight",0,90,skin.n("ripple",32,0,90))
+        slider("travel","Dial drag range",90,260,skin.n("travel",150,90,260)," dp")
+        note("Individual card settings and the blue and amber accessibility option take priority. Use Widgets & switches for gestures and haptics.")
+    }
+    private fun home() {
+        choices("Unfolded layout","columns",listOf("Adaptive","Stacked"),"Adaptive")
+        slider("split","First pane width",44,56,skin.n("split",50,44,56),"%")
+        control("toolsFirst","Camera tools first",false)
+        control("knobs","Show Clarity and bitrate dials")
+        control("reverseKnobs","Reverse dial order",false)
+        control("count","Show enabled tool count")
+        control("hint","Show tool instructions")
+        control("captions","Show tool descriptions")
+        note("Reorder the Home tools. Each camera keeps its own settings.")
+        val order=groups.sortedBy { skin.tools.indexOf(it.key).let { n->if(n<0)100 else n } }
+        order.forEachIndexed { i,group ->
+            val row=LinearLayout(a).apply { gravity=Gravity.CENTER_VERTICAL }
+            row.addView(WorkflowSetup.title(a,group.title),LinearLayout.LayoutParams(0,-2,1f))
+            for(direction in listOf(-1,1)) {
+                val dest=i+direction
+                val up=direction<0
+                val b=action(if(up)"↑" else "↓",group.key+if(up)"_up" else "_down") {
+                    val copy=order.toMutableList()
+                    java.util.Collections.swap(copy,i,dest)
+                    skin.spec.put("order",copy.joinToString(",") { it.key })
+                    draw(currentTab,false)
+                }
+                b.contentDescription="Move "+group.title+if(up)" up" else " down"
+                b.isEnabled=dest in order.indices
+                b.alpha=if(b.isEnabled)1f else .35f
+                row.addView(b,LinearLayout.LayoutParams(px(54),px(48)).apply { marginStart=px(4) })
+            }
+            add(row)
+        }
+    }
+    private fun stages() {
+        note("Set tab and shot path colours. Each camera below has its own dial and shortcut colour.")
+        val grid=StudioTileGrid(a,129,3)
+        for(stage in SwitchDesign.stages)grid.addView(colourItem(stage,"stage.$stage",skin.stage(stage)))
+        add(grid)
+        note("Camera accents")
+        val cameras=StudioTileGrid(a,129,3)
+        for(mode in DevelopUgandaModeProfiles.all()) {
+            val page=mode.page
+            cameras.addView(colourItem(studioName(page),"lens."+page.name,skin.mode(page,studioBaseTint(page))))
+        }
+        add(cameras)
+        note("Choose Inherit inside a colour picker to follow the shared palette again.")
+    }
+    private fun slots() {
+        note("Each slot saves this panel’s draft, including camera accents and tool order. Saving a slot leaves the current interface in place.")
+        for(slot in 1..3) {
+            val key="slot.$slot"
+            val raw=saved.getString(key,null)
+            val title=saved.getString("$key.name",null) ?: "Look $slot"
+            val pair=StudioTileGrid(a,122,2)
+            val load=action(if(raw==null)"Empty slot $slot" else "Load $title","load_$slot") {
+                skin=InterfaceSkin.read(raw);draw(0)
+            }
+            load.isEnabled=raw!=null;load.alpha=if(raw==null).55f else 1f
+            pair.addView(load)
+            pair.addView(action(if(raw==null)"Save here" else "Replace","save_$slot") {
+                val body=WorkflowSetup.column(a)
+                val name=WorkflowSetup.input(a,"Look name").apply { tag="look_name";setText(title);selectAll() }
+                body.addView(name)
+                DevelopUgandaDialogStyler.PageBuilder(a).setTitle(if(raw==null)"Save draft" else "Replace $title?")
+                    .setView(body).setNegativeButton("Cancel",null).setPositiveButton("Save") { _,_ ->
+                        saved.edit().putString(key,skin.spec.toString()).putString("$key.name",name.text.toString().trim().take(32).ifEmpty { "Look $slot" }).apply()
+                        draw(5,false)
+                    }.show()
+            })
+            add(pair)
+        }
+        val undo=saved.getString("undo",null)
+        add(action("Load previous interface","undo") {skin=InterfaceSkin.read(undo);draw(0)}.apply {isEnabled=undo!=null})
+        add(action("Restore Blueprint defaults","reset") {skin=InterfaceSkin();draw(0)})
+        note("Apply activates the preview. Cancel discards changes to the active interface.")
+    }
+    private fun draw(index:Int,top:Boolean=true) {
+        currentTab=index
+        val y=if(top)0 else scroll.scrollY
+        content.removeAllViews()
+        for(i in categories.indices)tabs.getChildAt(i).isSelected=index==i
+        when(index) {
+            0 -> looks()
+            1 -> typography()
+            2 -> controls()
+            3 -> home()
+            4 -> stages()
+            else -> slots()
+        }
+        update()
+        scroll.post { scroll.scrollTo(0,y) }
+    }
+    fun show() {
+        categories.forEachIndexed { i,name ->
+            tabs.addView(action(name,"tab_$i") { draw(i) }.apply {
+                minWidth=0;minimumWidth=0;setPadding(0,px(4),0,px(4))
+            })
+        }
+        val config=a.resources.configuration
+        val compact=config.screenHeightDp<570 || config.fontScale>1.22f
+        val fixed=if(compact) LinearLayout(a).apply { orientation=LinearLayout.VERTICAL } else root
+        fixed.addView(preview,LinearLayout.LayoutParams(-1,px(95)))
+        fixed.addView(status)
+        fixed.addView(tabs)
+        if(compact) {
+            scroll.removeView(content);fixed.addView(content);scroll.addView(fixed)
+        }
+        root.addView(scroll,LinearLayout.LayoutParams(-1,-2))
+        draw(0)
+        dialog=DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Interface Studio").setView(root)
+            .setNegativeButton("Cancel",null).setPositiveButton("Apply",null).show()
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).apply {
+            tag="ui_apply"
+            setOnClickListener {
+                if(skin.contrast()<4.5)return@setOnClickListener
+                InterfaceSkin.install(a,skin)
+                dialog.dismiss()
+                applyChange()
+            }
+        }
+        update()
+    }
+}

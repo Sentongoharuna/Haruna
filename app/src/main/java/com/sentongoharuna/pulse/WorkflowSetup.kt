@@ -102,6 +102,21 @@ internal object WorkflowSetup {
         isSingleLine = true
         setTextColor(DevelopUgandaFivemods8Theme.content)
         setHintTextColor(DevelopUgandaFivemods8Theme.contentDim)
+        val skin=InterfaceSkin.active(a)
+        val d=resources.displayMetrics.density
+        minHeight=(48*d+.5f).toInt()
+        setPadding((12*d).toInt(),(7*d).toInt(),(12*d).toInt(),(7*d).toInt())
+        fun inset(focus:Boolean)=android.graphics.drawable.GradientDrawable().apply {
+            setColor(DevelopUgandaFivemods8Theme.surface)
+            cornerRadius=skin.corners*d
+            setStroke(((if(focus)2 else skin.thick)*d+.5f).toInt(),if(focus)skin.accent else skin.border)
+        }
+        backgroundTintList=null
+        background=android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused),inset(true))
+            addState(intArrayOf(),inset(false))
+        }
+        DevelopUgandaFivemods8Theme.applyTypeScale(this,15f)
     }
     fun title(a: Activity, caption: String) = TextView(a).apply {
         text = caption

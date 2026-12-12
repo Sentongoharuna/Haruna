@@ -228,11 +228,16 @@ internal object FieldWidgets {
                                 flipper.inAnimation=null
                                 flipper.outAnimation=null
                             }
-                            if(reader)flipper.stopFlipping()
+                            val heading=view.findViewById<android.widget.TextView>(R.id.field_widget_title)
+                            fun showHeld() {
+                                heading.text=heading.text.toString().replace(" ·  Auto"," ·  Held")
+                                refreshKey.text="Resume"
+                            }
+                            if(reader) { flipper.stopFlipping();showHeld() }
                             fun hold(step:Int) {
                                 flipper.stopFlipping()
                                 flipper.displayedChild=(flipper.displayedChild+step+flipper.childCount)%flipper.childCount
-                                refreshKey.text="Resume"
+                                showHeld()
                             }
                             for(i in 0 until flipper.childCount) {
                                 val child=flipper.getChildAt(i)

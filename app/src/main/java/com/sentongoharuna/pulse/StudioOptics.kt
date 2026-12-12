@@ -13,7 +13,8 @@ private val lensColors = intArrayOf(
     Color.rgb(91,224,255), Color.rgb(255,117,131), Color.rgb(197,160,255),
     Color.rgb(77,234,179), Color.rgb(255,199,106)
 )
-internal fun studioTint(page:DevelopUgandaCameraPage) = lensColors[page.ordinal]
+internal fun studioBaseTint(page:DevelopUgandaCameraPage) = lensColors[page.ordinal]
+internal fun studioTint(page:DevelopUgandaCameraPage) = DevelopUgandaFivemods8Theme.modeAccent(page,lensColors[page.ordinal])
 internal fun studioName(page:DevelopUgandaCameraPage) = when(page) {
     DevelopUgandaCameraPage.TIKTOK -> "TikTok"
     else -> page.name.lowercase(java.util.Locale.US).replaceFirstChar { it.uppercase() }
@@ -24,7 +25,8 @@ internal class StudioOptics(context:Context): View(context) {
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private val shape=Path()
     private val d=resources.displayMetrics.density
-    private val base=Color.rgb(7,20,39)
+    private val style=InterfaceSkin.active(context)
+    private val base=ColorUtils.blendARGB(style.page,Color.BLACK,.19f)
     private var current=DevelopUgandaModeProfiles.selected(context).page
     private var setup=Clarity.cameraStyle(context,current)
     private var tint=studioTint(current)
@@ -72,6 +74,27 @@ internal class StudioOptics(context:Context): View(context) {
         pen.style=Paint.Style.FILL
         pen.color=base
         canvas.drawRoundRect(0f,0f,w,h,16*d,16*d,pen)
+        if(style.grid) {
+            canvas.save()
+            canvas.clipRect(9*d,8*d,w-9*d,h-8*d)
+            pen.strokeWidth=.65f*d
+            pen.color=ColorUtils.setAlphaComponent(tint,23)
+            val gap=style.n("pitch",16,10,28)*d
+            var gx=10*d
+            while(gx<w) {canvas.drawLine(gx,0f,gx,h,pen);gx+=gap}
+            var gy=9*d
+            while(gy<h) {canvas.drawLine(0f,gy,w,gy,pen);gy+=gap}
+            pen.color=ColorUtils.setAlphaComponent(tint,150)
+            pen.strokeWidth=1.2f*d
+            for(i in 0..3) {
+                val right=i%2==1; val bottom=i>1
+                val x=if(right)w-10*d else 10*d
+                val y=if(bottom)h-9*d else 9*d
+                canvas.drawLine(x,y,x+(if(right)-7 else 7)*d,y,pen)
+                canvas.drawLine(x,y,x,y+(if(bottom)-7 else 7)*d,pen)
+            }
+            canvas.restore()
+        }
         fun label(value:String,sp:Float,y:Float,ink:Int,font:Typeface) {
             pen.typeface=font; pen.color=ink
             pen.textSize=sp*d*resources.configuration.fontScale.coerceIn(.9f,1.45f)
@@ -81,7 +104,7 @@ internal class StudioOptics(context:Context): View(context) {
             canvas.drawText(value,14*d,h*y,pen)
         }
         label("CAMERA   0"+(current.ordinal+1)+" / 05",11f,.197f,tint,Typeface.MONOSPACE)
-        label(studioName(current),28f,.472f,Color.WHITE,Typeface.DEFAULT_BOLD)
+        label(studioName(current),28f,.472f,style.ink,style.font(true))
         label(detail,13f,.69f,Color.rgb(225,239,255),medium)
         label(rate,12f,.864f,Color.rgb(178,205,228),Typeface.DEFAULT)
         canvas.save()
@@ -174,8 +197,11 @@ internal class StudioMark(private val kind:String,private val tint:Int):Drawable
 }
 internal fun TextView.studioMark(key:String,tint:Int,above:Boolean=false) {
     val d=resources.displayMetrics.density
-    val size=(d*(if(above) 20 else 21)).roundToInt()
-    val icon=StudioMark(key,tint).apply { setBounds(0,0,size,size) }
+    val skin=InterfaceSkin.active(context)
+    if(skin.tintIcons=="Labels") { setCompoundDrawablesRelative(null,null,null,null);return }
+    val size=(d*(skin.iconSize-if(above)1 else 0)).roundToInt()
+    val ink=when(skin.tintIcons) { "White" -> skin.ink; "Accent" -> skin.accent; else -> tint }
+    val icon=StudioMark(key,ink).apply { setBounds(0,0,size,size) }
     compoundDrawablePadding=((if(above) 4 else 9)*d).roundToInt()
     if(above) setCompoundDrawablesRelative(null,icon,null,null)
     else setCompoundDrawablesRelative(icon,null,null,null)

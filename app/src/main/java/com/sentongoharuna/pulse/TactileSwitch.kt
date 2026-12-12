@@ -73,7 +73,8 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
     private val well=metal(0xff030509.toInt(),0xff11151c.toInt(),0xff43474c.toInt())
     private val ring=metal(0xffe5e7e6.toInt(),0xff6c6f70.toInt(),0xff050608.toInt(),0xff25292e.toInt())
     private val brass=metal(0xffffdfa5.toInt(),0xffcc7a45.toInt(),0xff55280f.toInt(),0xffd79253.toInt())
-    private val cap=GradientDrawable(TOP_BOTTOM,intArrayOf(0xff66676a.toInt(),0xff26272a.toInt(),0xff0a0b0f.toInt()))
+    private val design=InterfaceSkin.active(c)
+    private val cap=if(design.knob=="Silver") GradientDrawable(TOP_BOTTOM,intArrayOf(0xffffffff.toInt(),0xffbdc8d1.toInt(),0xff61717e.toInt())) else GradientDrawable(TOP_BOTTOM,intArrayOf(0xff66676a.toInt(),0xff26272a.toInt(),0xff0a0b0f.toInt()))
     private val gloss=GradientDrawable(TOP_BOTTOM,intArrayOf(0x38ffffff,0x00ffffff,0x24000000))
     private val recess=GradientDrawable(TOP_BOTTOM,intArrayOf(0x84000000.toInt(),0x00000000,0x38000000))
     private fun layer(c:Canvas,g:GradientDrawable,x:Float,y:Float,r:Float,b:Float,radius:Float) {
@@ -86,6 +87,11 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
         val contrast=p.getBoolean("switch.alt",false)
         live=if(contrast) Color.rgb(0,105,173) else Color.rgb(5,143,62)
         idle=if(contrast) Color.rgb(150,74,8) else Color.rgb(207,35,42)
+        if(!contrast)when(design.string("track","Standard")) {
+            "Aqua" -> { live=Color.rgb(0,108,109);idle=Color.rgb(131,57,42) }
+            "Copper" -> { live=Color.rgb(165,68,17);idle=Color.rgb(63,68,84) }
+            "Violet" -> { live=Color.rgb(96,66,176);idle=Color.rgb(79,64,78) }
+        }
         leftWhenOn=SwitchDesign.travelLeft(context)
         face=SwitchDesign.face(context,stage)
         val size=p.getInt("switch.size",88).coerceIn(72,92)
@@ -201,7 +207,7 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
             val radius=when(face) { SwitchFace.GUARD -> 4f;SwitchFace.ROCKER -> 8f;else -> 18f }
             ink.color=0x66000000
             canvas.drawRoundRect(x-19.8f,2.8f,x+19.8f,41f,radius+2f,radius+2f,ink)
-            layer(canvas,if(face==SwitchFace.BRASS)brass else ring,x-18f,3f,x+18f,39f,radius)
+            layer(canvas,if(face==SwitchFace.BRASS || design.knob=="Brass")brass else ring,x-18f,3f,x+18f,39f,radius)
             val r=if(face==SwitchFace.BRASS) 15f else 16.5f
             layer(canvas,cap,x-r,21f-r,x+r,21f+r,radius)
             ink.style=Paint.Style.STROKE

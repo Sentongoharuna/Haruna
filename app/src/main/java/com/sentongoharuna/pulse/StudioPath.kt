@@ -49,7 +49,7 @@ internal object StudioPath {
                     override fun onDraw(canvas:Canvas) {
                         val x=width*.5f
                         val y=height*.5f
-                        ink.color=g.color
+                        ink.color=InterfaceSkin.active(a).stage(label)
                         ink.strokeWidth=1.6f*d
                         ink.alpha=118
                         if(number>1) canvas.drawLine(x,0f,x,y-10*d,ink)
@@ -75,10 +75,10 @@ internal object StudioPath {
                 }.apply {
                     contentDescription="Go to $label options"
                     setPadding(0,0,0,0)
-                    setTextColor(WidgetStudio.copper)
+                    setTextColor(InterfaceSkin.active(a).stage(label))
                     minHeight=px(48)
                     isSelected=p.getInt(prefix+"stage",1)==number
-                    StudioCardStyle.bind(this,StudioCardStyle.Role.ROUTE,WidgetStudio.copper)
+                    StudioCardStyle.bind(this,StudioCardStyle.Role.ROUTE,InterfaceSkin.active(a).stage(label))
                 }
                 stops+=jump
                 rail.addView(jump,LinearLayout.LayoutParams(0,-2,1f).apply { if(number>1)marginStart=px(4) })

@@ -74,14 +74,15 @@ internal object StudioCardStyle {
                            disabled: Int = baseFill, pressedBlend: Float = .22f,
                            role: Role? = null): android.graphics.drawable.Drawable {
         val style = StudioCardAppearance.resolve(view.context, role)
-        val raised = role!=null && Color.alpha(baseFill)>200 && SwitchDesign.raised(view.context)
+        val skin=InterfaceSkin.active(view.context)
+        val raised = skin.depth>0 && role!=null && Color.alpha(baseFill)>200 && SwitchDesign.raised(view.context)
         val primary = raised && view.tag=="du_primary_action" && role==Role.CAMERA && style.fill==null
         val fill = style.fill ?: when {
-            primary -> Color.rgb(157,63,26)
-            raised -> ColorUtils.blendARGB(baseFill, Color.rgb(30,31,36), .49f)
+            primary -> skin.primary
+            raised -> ColorUtils.blendARGB(baseFill,skin.page,skin.depth*.11f)
             else -> baseFill
         }
-        val selected = if(primary)fill else ColorUtils.blendARGB(fill, accent, style.selection)
+        val selected = if(primary)fill else ColorUtils.blendARGB(fill, accent, (style.selection+.045f).coerceAtMost(.35f))
         val face = CardDrawable().apply {
             style.applyTo(this)
             setColor(ColorStateList(
@@ -98,7 +99,7 @@ internal object StudioCardStyle {
             setColor(Color.WHITE)
             cornerRadius = (style.radius - stroke).coerceAtLeast(0f)
         }
-        val ripple = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 30)), face, InsetDrawable(mask, stroke))
+        val ripple = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, skin.n("ripple",32,0,90))), face, InsetDrawable(mask, stroke))
         // A shallow, inset highlight keeps the shared one-dp perimeter and an unshaded finder.
         if (raised && Color.alpha(fill) > 200) {
             // Thin light and dark lips use solid strokes. No per-button shader buffers.
@@ -107,10 +108,10 @@ internal object StudioCardStyle {
                 setColor(Color.TRANSPARENT)
                 setStroke((view.resources.displayMetrics.density*.8f).toInt().coerceAtLeast(1),
                     ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed),intArrayOf(android.R.attr.state_selected),intArrayOf()),
-                        intArrayOf(0x74000000,0x48ffcd9c,0x1dffffff)))
+                        intArrayOf(0x74000000,ColorUtils.setAlphaComponent(accent,130),ColorUtils.setAlphaComponent(Color.WHITE,skin.depth*15))))
             }
             val layer = ripple.addLayer(lip)
-            ripple.setLayerInset(layer,stroke,stroke,stroke,stroke+1)
+            ripple.setLayerInset(layer,stroke,stroke,stroke,stroke+skin.depth-1)
         }
         return ripple
     }

@@ -40,7 +40,7 @@ internal object WorkflowPageNavigation {
             current = index
             buttons.forEachIndexed { i, button ->
                 button.isSelected = i == index
-                markers[i].visibility = if (i == index) View.VISIBLE else View.INVISIBLE
+                markers[i].visibility = if (i == index && InterfaceSkin.active(context).tab!="Outline") View.VISIBLE else View.INVISIBLE
             }
             if (rail.width == 0 || row.childCount <= index) return
             val slot = row.getChildAt(index)
@@ -89,7 +89,7 @@ internal object WorkflowPageNavigation {
                 }
             }
             val marker = View(context).apply {
-                setBackgroundColor(theme.accent)
+                setBackgroundColor(InterfaceSkin.active(context).stage(title))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
             buttons += button

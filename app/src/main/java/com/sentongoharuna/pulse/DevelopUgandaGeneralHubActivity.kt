@@ -441,6 +441,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }
         val hero = panelBlock().apply {
             tag = "studio_home_card"
+            val skin=InterfaceSkin.active(context)
+            val compactTitle=resources.configuration.screenWidthDp<520
             val titleRow = LinearLayout(this@DevelopUgandaGeneralHubActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -448,6 +450,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             titleRow.addView(
                 text("Develop Uganda", 21f, white, true).apply {
                     tag = "du_page_title"
+                    androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,12,21,1,android.util.TypedValue.COMPLEX_UNIT_SP)
                     maxLines = 1
                     isSingleLine = true
                 },
@@ -464,11 +467,26 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 }
             }
             val session = StudioSwitchboard(this@DevelopUgandaGeneralHubActivity)
+            fun customize() {
+                InterfaceStudio(this@DevelopUgandaGeneralHubActivity) { this@DevelopUgandaGeneralHubActivity.recreate() }.show()
+            }
+            titleRow.addView(WorkflowSetup.button(this@DevelopUgandaGeneralHubActivity,if(compactTitle)"UI" else "Interface Studio","home_interface") {
+                customize()
+            }.apply {
+                contentDescription="Interface Studio"
+                setTextColor(skin.accent)
+                minWidth=0
+                minimumWidth=0
+                setPaddingRelative(dp(6),0,dp(6),0)
+                if(!compactTitle)studioMark("settings",skin.accent)
+            },LinearLayout.LayoutParams(if(compactTitle)dp(48) else -2,dp(48)).apply { marginEnd=dp(5) })
             titleRow.addView(WorkflowSetup.button(this@DevelopUgandaGeneralHubActivity,"Shot path","home_shot_path") {
                 StudioPath.show(this@DevelopUgandaGeneralHubActivity,session.current) { session.sync() }
             }.apply {
-                studioMark("workflow",studioTint(DevelopUgandaCameraPage.MAIN))
-                setPaddingRelative(dp(10),dp(5),dp(10),dp(5))
+                if(!compactTitle)studioMark("workflow",studioTint(DevelopUgandaCameraPage.MAIN))
+                minWidth=dp(48)
+                minimumWidth=dp(48)
+                setPaddingRelative(dp(7),dp(5),dp(7),dp(5))
             },LinearLayout.LayoutParams(-2,dp(48)).apply { marginEnd=dp(5) })
             titleRow.addView(help, LinearLayout.LayoutParams(dp(48), dp(48)))
             addView(titleRow,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
@@ -647,7 +665,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             shortcuts.addView(WorkflowSetup.button(home,"12 tools","desk_tools") {
                 StudioToolActions.directory(home)
             }.apply { studioMark("tools",studioTint(DevelopUgandaCameraPage.INTERVIEW)); minHeight=dp(48) })
-            for (group in session.current.groups) {
+            for (group in session.current.groups.sortedBy { skin.tools.indexOf(it.key).let { n -> if(n<0)100 else n } }) {
                 val action=tile(group.title,R.drawable.studio_camera) { session.current.openTool(home,group.key) }
                 action.tag="home_"+group.key
                 val row=session.row(group,action)
@@ -655,13 +673,16 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 workspace.addView(row)
             }
             workspace.addView(shortcuts,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(7) })
-            workspace.addView(text("Tap a tool to open it. Hold for settings or slide its switch.",12f,muted,false).apply {
+            if(skin.flag("knobs"))workspace.addView(session.rack,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+            if(skin.flag("hint"))workspace.addView(text("Hold a tool for settings. Slide its switch to change it." +
+                if(skin.flag("knobs")) " Drag a dial sideways or tap for exact values." else "",12f,muted,false).apply {
                 setPadding(dp(4),dp(8),0,dp(4))
             })
             homeItems["Camera dial"]=session.dial
             homeItems["All switches"]=shortcuts.getChildAt(0)
             homeItems["12 tools"]=shortcuts.getChildAt(1)
             homeItems["Shot path"]=titleRow.findViewWithTag<View>("home_shot_path")
+            homeActions["home.interface"]=OperatorAction("home.interface","Home","Interface Studio") { customize() }
             homeActions["home.desk"]=OperatorAction("home.desk","Home","Camera switches") { session.current.show(home) { session.sync() } }
             homeActions["home.path"]=OperatorAction("home.path","Home","Shot path") { StudioPath.show(home,session.current) { session.sync() } }
             homeActions["home.tools"]=OperatorAction("home.tools","Home","12 Main camera tools") { StudioToolActions.directory(home) }
@@ -681,6 +702,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 })
             }.apply { tag="home_layout_options" }
             setup.addView(layoutButton)
+            if(compactTitle)setup.addView(tile("Interface Studio",R.drawable.studio_settings) { customize() }.apply { tag="studio_customise" })
             refreshHomeLayout?.invoke()
             val display=v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
                 DevelopUgandaResponsiveDeviceLayout.showChooser(home, onChanged = { home.recreate() })
@@ -688,8 +710,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             setup.addView(display)
             addView(StudioHomePanes(home).apply {
                 tag = "studio_home_panes"
-                addView(capture)
-                addView(workspace)
+                if(skin.flag("toolsFirst",false)) { addView(workspace);addView(capture) }
+                else { addView(capture);addView(workspace) }
             })
             addView(heading("Studio settings").apply { setPadding(dp(3),dp(12),0,dp(8)) })
             addView(setup)
