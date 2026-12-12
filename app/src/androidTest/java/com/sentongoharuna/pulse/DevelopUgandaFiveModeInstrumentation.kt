@@ -50,6 +50,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "tactileSwitchesAndGestureCancellation" to { checkTactileSwitches(this,app) },
+            "tactileDashboardReadingsAndSteps" to { checkTactileDesk(this,app) },
+            "tactileReadinessRemoteViews" to { checkReadingWidget(this,app) },
             "studioClarityNoiseGuardsAndScreenOnlyMarks" to { checkNewDetailMath() },
             "studioSwitchesPersistPerCamera" to { checkStudioOptions(this,app) },
             "studioDashboardOnUnfoldedPhone" to { checkStudioDashboard(this,app,true) },
@@ -1358,6 +1361,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             require(findViews(tag, TextView::class.java).any { it.text.toString().endsWith(word) })
             val indicator = findViews(tag, androidx.appcompat.widget.SwitchCompat::class.java).single()
             require(indicator.isChecked == expected)
+            require((tag.control.visibility == View.VISIBLE) == (StudioCardStyle.badge(activity) == StudioCardStyle.Badge.TACTILE))
             require((indicator.visibility == View.VISIBLE) == (StudioCardStyle.badge(activity) == StudioCardStyle.Badge.TRACK))
         }
         var checked: Result<Unit>? = null
@@ -1371,7 +1375,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         require(toggle.performClick())
                         verifyBadge(initial)
                     }
-                    preferences.edit().putString("badge", StudioCardStyle.Badge.TRACK.name).apply()
+                    preferences.edit().putString("badge", StudioCardStyle.Badge.TACTILE.name).apply()
                     if (activity.v254AudioMeterEnabled()) { toggle.performClick(); toggle.performClick() } else toggle.performClick()
                     verifyBadge(true)
                 }

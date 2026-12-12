@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <TextView android:id="@+id/reading_back" android:layout_width="48dp" android:layout_height="48dp"
+        android:gravity="center" android:text="‹" android:textSize="28sp" android:textColor="#FFAE79" />
+    <TextView android:id="@+id/reading_metric" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:gravity="center" android:minHeight="48dp" android:textSize="15sp"
+        android:textColor="#78EEBC" android:fontFamily="sans-serif-medium" />
+    <TextView android:id="@+id/reading_ahead" android:layout_width="48dp" android:layout_height="48dp"
+        android:gravity="center" android:text="›" android:textSize="28sp" android:textColor="#FFAE79" />
+</LinearLayout>

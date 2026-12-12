@@ -225,6 +225,7 @@ internal class StudioSwitchboard(private val a:Activity) {
             opt.write(!opt.read())
             sync(true)
         }
+        badge.attachTo(target)
         WorkflowTouch.bind(target,WorkflowTouch.Group.SETTINGS)
         refreshers.add(::refresh)
         refresh(false)

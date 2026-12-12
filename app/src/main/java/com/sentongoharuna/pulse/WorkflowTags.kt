@@ -39,7 +39,7 @@ internal object WorkflowTags {
         fun render() {
             rows.removeAllViews()
             for (name in known(p)) {
-                WorkflowSetup.toggle(a,rows,name,"tag_choice_$name",{ name in assigned(p,route.id) }) { setTag(name,it) }
+                WorkflowSetup.toggleFor(a,rows,name,"tag_choice_$name",route.stage,{ name in assigned(p,route.id) }) { setTag(name,it) }
             }
         }
         val input = WorkflowSetup.input(a,"New tag").apply { tag = "card_new_tag" }

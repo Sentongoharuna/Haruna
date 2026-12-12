@@ -33,6 +33,21 @@ class RecordingBudgetWidget : FieldWidgetProvider(FieldWidgetKind.BUDGET)
 class NextShotWidget : FieldWidgetProvider(FieldWidgetKind.SHOT)
 
 abstract class FieldWidgetProvider(private val kind: FieldWidgetKind) : AppWidgetProvider() {
+    override fun onReceive(context:Context,intent:Intent) {
+        if(kind==FieldWidgetKind.READINESS && intent.action==context.packageName+".widget.hold") {
+            val id=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID)
+            val manager=AppWidgetManager.getInstance(context)
+            if(id==AppWidgetManager.INVALID_APPWIDGET_ID || manager.getAppWidgetInfo(id)?.provider!=ComponentName(context,kind.provider))return
+            val key=intent.getStringExtra("reading") ?: return
+            val pending=goAsync()
+            FieldWidgets.worker.execute {
+                try { manager.updateAppWidget(id,FieldWidgets.views(context,kind,id,key)) }
+                finally { pending?.finish() }
+            }
+            return
+        }
+        super.onReceive(context,intent)
+    }
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         if (ids.isEmpty()) return
         val pending = goAsync()
@@ -58,9 +73,13 @@ internal object FieldWidgets {
             .setComponent(provider).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
     }
 
-    fun views(c: Context, kind: FieldWidgetKind, id: Int): RemoteViews {
+    fun views(c: Context, kind: FieldWidgetKind, id: Int, hold:String?=null): RemoteViews {
         val remote = RemoteViews(c.packageName, R.layout.du_field_widget)
         val camera = kind == FieldWidgetKind.CAMERA
+        var scrolling=false
+        var pinned=false
+        remote.removeAllViews(R.id.widget_pages)
+        remote.setViewVisibility(R.id.widget_pages,View.GONE)
         remote.setTextViewText(R.id.field_widget_title, c.getString(kind.title))
         remote.setViewVisibility(R.id.widget_row_0, if (camera) View.VISIBLE else View.GONE)
         remote.setViewVisibility(R.id.widget_row_1, if (camera) View.VISIBLE else View.GONE)
@@ -90,8 +109,43 @@ internal object FieldWidgets {
                     val free = if (s.freeGb >= 0) "${s.freeGb} GB" else "unknown"
                     val ready = if (s.readiness >= 0) "${s.readiness}%" else "unknown"
                     val fields = listOf("ready" to "Ready $ready","battery" to "Battery $bat","storage" to "Free $free","thermal" to s.thermal)
-                        .filter { enabled(it.first) }.map { it.second }
-                    fields.chunked(2).joinToString("\n") { it.joinToString(" · ") } +
+                         .filter { enabled(it.first) }
+                    val cards=fields.map { it.first }
+                    val rotate=settings.getBoolean("monitor.launcher",true)
+                    val exploration=c.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled==true
+                    if(fields.size>1 && rotate) {
+                        scrolling=true
+                        pinned=(hold!=null && hold in cards) || (exploration && id!=AppWidgetManager.INVALID_APPWIDGET_ID)
+                        remote.setViewVisibility(R.id.widget_pages,View.VISIBLE)
+                        if(Build.VERSION.SDK_INT>=31)remote.setInt(R.id.widget_pages,"setFlipInterval",SwitchDesign.rotate(c)*1000)
+                        val first=cards.indexOf(hold.orEmpty()).coerceAtLeast(0)
+                        for(i in fields.indices) {
+                            if(pinned && i!=first)continue
+                            val item=RemoteViews(c.packageName,R.layout.du_widget_reading)
+                            val field=fields[i]
+                            item.setTextViewText(R.id.reading_metric,field.second)
+                            item.setTextColor(R.id.reading_metric,when(field.first) {
+                                "battery" -> if(s.battery in 0..19) android.graphics.Color.rgb(255,117,118) else android.graphics.Color.rgb(123,216,255)
+                                "storage" -> WidgetStudio.copper
+                                else -> android.graphics.Color.rgb(119,231,178)
+                            })
+                            fun arrow(view:Int,delta:Int,name:String) {
+                                item.setContentDescription(view,name)
+                                if(id==AppWidgetManager.INVALID_APPWIDGET_ID)return
+                                val key=fields[(i+delta+fields.size)%fields.size].first
+                                val intent=Intent(c,kind.provider).setAction(c.packageName+".widget.hold")
+                                    .setData(android.net.Uri.parse("du-reading://widget/$id/$key"))
+                                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("reading",key)
+                                item.setOnClickPendingIntent(view,PendingIntent.getBroadcast(c,id,intent,flags))
+                            }
+                            arrow(R.id.reading_back,-1,"Previous reading")
+                            arrow(R.id.reading_ahead,1,"Next reading")
+                            remote.addView(R.id.widget_pages,item)
+                        }
+                        val label=if(pinned)"Held" else "Auto"
+                        remote.setTextViewText(R.id.field_widget_title,c.getString(kind.title)+"  ·  "+label+stamp)
+                    }
+                    fields.chunked(2).joinToString("\n") { row->row.joinToString(" · ") { it.second } } +
                         (if (fields.isEmpty()) stamp.removePrefix(" · ") else stamp)
                 }.getOrElse { "Readings unavailable" + stamp }
             }
@@ -112,9 +166,9 @@ internal object FieldWidgets {
                 } + stamp
             }
         }
-        remote.setViewVisibility(R.id.field_widget_detail, if (detail.isEmpty()) View.GONE else View.VISIBLE)
+        remote.setViewVisibility(R.id.field_widget_detail, if (detail.isEmpty() || scrolling) View.GONE else View.VISIBLE)
         remote.setTextViewText(R.id.field_widget_detail, detail)
-        remote.setTextViewText(R.id.widget_refresh, "Refresh")
+        remote.setTextViewText(R.id.widget_refresh, if(pinned)"Resume" else "Refresh")
         if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
             val intent = Intent(c, kind.provider).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id))
@@ -165,7 +219,28 @@ internal object FieldWidgets {
                         if (!prefs.getBoolean("show_" + kind.name, true)) continue
                         val view = remote.apply(a, cardsGrid)
                         view.tag = "workspace_widget_" + kind.name
-                        view.findViewById<View>(R.id.widget_refresh).setOnClickListener { refresh(); refreshInstalled(a, kind) }
+                        val flipper=view.findViewById<android.widget.ViewFlipper>(R.id.widget_pages)
+                        val refreshKey=view.findViewById<android.widget.TextView>(R.id.widget_refresh)
+                        if(flipper.visibility==VISIBLE) {
+                            flipper.flipInterval=SwitchDesign.rotate(a)*1000
+                            val reader=a.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled==true
+                            if(reader || !StudioCardStyle.motion(a)) {
+                                flipper.inAnimation=null
+                                flipper.outAnimation=null
+                            }
+                            if(reader)flipper.stopFlipping()
+                            fun hold(step:Int) {
+                                flipper.stopFlipping()
+                                flipper.displayedChild=(flipper.displayedChild+step+flipper.childCount)%flipper.childCount
+                                refreshKey.text="Resume"
+                            }
+                            for(i in 0 until flipper.childCount) {
+                                val child=flipper.getChildAt(i)
+                                child.findViewById<View>(R.id.reading_back).setOnClickListener { hold(-1) }
+                                child.findViewById<View>(R.id.reading_ahead).setOnClickListener { hold(1) }
+                            }
+                        }
+                        refreshKey.setOnClickListener { refresh(); refreshInstalled(a, kind) }
                         cardsGrid.addView(view)
                     }
                     val choose = Button(a).apply {

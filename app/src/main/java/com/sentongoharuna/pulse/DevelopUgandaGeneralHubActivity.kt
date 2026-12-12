@@ -64,6 +64,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         val catalog = OperatorWorkflow.actions(this,cards.map { it.route },homeActions.values.toList(),::applyWorkflowSetup)
         OperatorWorkflow.show(this,catalog) {}
     }
+    private var monitor:FieldMonitor?=null
     private var workspaceWidgets: FieldWidgets.Workspace? = null
     private var buildingStage = ""
     private val pageControls by lazy { WorkflowPageControls(this) { refreshLiveCards(false) } }
@@ -289,6 +290,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        monitor?.reload()
         workspaceWidgets?.refresh()
         pageControls.refresh()
         refreshModeSelection?.invoke()
@@ -521,7 +523,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 val modeName = if (selected.page == DevelopUgandaCameraPage.TIKTOK) "TikTok" else selected.shortName.lowercase(Locale.US)
                 openCamera.text = "Open $modeName camera"
                 openCamera.contentDescription = "Open ${selected.displayName}"
-                openCamera.studioMark(selected.page.name,studioTint(selected.page))
+                openCamera.studioMark(selected.page.name,white)
                 StudioCardStyle.bind(openCamera,StudioCardStyle.Role.CAMERA,studioTint(selected.page),true)
                 session.sync()
             }
@@ -541,6 +543,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
             })
             capture.addView(launches)
+            val readings=FieldMonitor(home)
+            monitor=readings
+            capture.addView(readings,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
             homeActions["home.open_camera"]=OperatorAction("home.open_camera","Home","Open selected camera"){ v267OpenSelectedMode() }
             homeActions["home.qmain"]=OperatorAction("home.qmain","Home","Q Main"){ launches.findViewWithTag<View>("home_qcam").performClick() }
             val mediaRoutes = listOf("Gallery" to GalleryActivity::class.java, "Editor" to DevelopUgandaEditorActivity::class.java,
@@ -603,9 +608,22 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             setup.addView(tile("Operator setups", R.drawable.studio_edit) {
                 WorkflowSetup.setups(home) { applyWorkflowSetup() }
             }.apply { tag = "workspace_operator_setups" })
-            workspaceWidgets = FieldWidgets.Workspace(home).also { capture.addView(it) }
+            val widgetRow=StudioTileGrid(home,128,2)
+            workspaceWidgets = FieldWidgets.Workspace(home).also { widgetRow.addView(it) }
+            val design=WorkflowSetup.button(home,"Widgets & switches","home_widget_studio") {
+                WidgetStudio.show(home) {
+                    WidgetStudio.refreshSurfaces(home.window.decorView)
+                    applyWorkflowSetup()
+                }
+            }.apply {
+                minHeight=dp(48)
+                setTextColor(WidgetStudio.copper)
+            }
+            widgetRow.addView(design)
+            capture.addView(widgetRow)
+            homeActions["home.widget_studio"]=OperatorAction("home.widget_studio","Home","Widgets & switches") { design.performClick() }
             val homeItems = linkedMapOf<String,View>(
-                "Camera guidance" to purpose,
+                "Live readings" to readings, "Camera guidance" to purpose,
                 "Camera mode buttons" to modeRow, "Open camera" to openCamera,
                 "Q Main shortcut" to launches.findViewWithTag<View>("home_qcam"),
                 "Media shortcuts" to grid, "My workflow" to workflowActions.getChildAt(0),
@@ -635,7 +653,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 workspace.addView(row)
             }
             workspace.addView(shortcuts,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(7) })
-            workspace.addView(text("Tap a tool to open it. Hold for settings.",12f,muted,false).apply {
+            workspace.addView(text("Tap a tool to open it. Hold for settings or slide its switch.",12f,muted,false).apply {
                 setPadding(dp(4),dp(8),0,dp(4))
             })
             homeItems["Camera dial"]=session.dial
@@ -3106,6 +3124,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private fun applyWorkflowSetup() {
         refreshHomeLayout?.invoke()
         refreshModeSelection?.invoke()
+        monitor?.reload()
         workspaceWidgets?.refresh()
         pageControls.refresh()
         refreshLiveCards(false)

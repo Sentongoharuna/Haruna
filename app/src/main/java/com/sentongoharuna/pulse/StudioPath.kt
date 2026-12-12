@@ -29,6 +29,14 @@ internal object StudioPath {
             chain.removeAllViews()
             tabs.forEachIndexed { i,t -> t.isSelected=bank.groups[i]==g }
             val prefix="path.$page.${g.key}."
+            val rail=LinearLayout(a).apply { gravity=Gravity.CENTER }
+            val stops=mutableListOf<Button>()
+            fun select(number:Int) {
+                p.edit().putInt(prefix+"stage",number).apply()
+                stops.forEachIndexed { index,b -> b.isSelected=index+1==number }
+            }
+            chain.addView(rail,LinearLayout.LayoutParams(-1,-2).apply { topMargin=px(8) })
+
             fun flag(id:String,label:String,default:Boolean)=CameraSwitches.Option(id,label,
                 { p.getBoolean(prefix+id,default) }, { p.edit().putBoolean(prefix+id,it).apply() })
             val launch=flag("launch","Open this tool on entry",false)
@@ -59,7 +67,21 @@ internal object StudioPath {
                 val content=LinearLayout(a).apply {
                     orientation=LinearLayout.VERTICAL;setPadding(0,px(5),0,px(5))
                 }
-                val route=WorkflowSetup.button(a,label,"path_open_$number",action)
+                val route=WorkflowSetup.button(a,label,"path_open_$number") { select(number);action() }
+                val jump=WorkflowSetup.button(a,number.toString().padStart(2,'0'),"path_jump_$number") {
+                    select(number)
+                    row.requestRectangleOnScreen(android.graphics.Rect(0,0,row.width,row.height),false)
+                    route.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+                }.apply {
+                    contentDescription="Go to $label options"
+                    setPadding(0,0,0,0)
+                    setTextColor(WidgetStudio.copper)
+                    minHeight=px(48)
+                    isSelected=p.getInt(prefix+"stage",1)==number
+                    StudioCardStyle.bind(this,StudioCardStyle.Role.ROUTE,WidgetStudio.copper)
+                }
+                stops+=jump
+                rail.addView(jump,LinearLayout.LayoutParams(0,-2,1f).apply { if(number>1)marginStart=px(4) })
                 fun sync() {
                     WorkflowMenuStyle.label(route,label,subtitle())
                     route.contentDescription=label+" · "+subtitle()
@@ -67,6 +89,7 @@ internal object StudioPath {
                 sync()
                 content.addView(route)
                 WorkflowSetup.toggle(a,content,option.label,"path_switch_$number",option.read) {
+                    select(number)
                     option.write(it)
                     sync()
                     changed()

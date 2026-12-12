@@ -2725,7 +2725,8 @@ object DevelopUgandaV242QualityMatchPro {
                 background = StudioCardStyle.surface(context, DevelopUgandaFivemods8Theme.transparent)
             }
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
-            val tag = QMainStateTag(activity).apply { this.tag = "qmain_state_$title" }
+            val tag = QMainStateTag(activity,"Shoot").apply { this.tag = "qmain_state_$title" }
+            tag.attachTo(row)
             row.addView(tag, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
             row.setAccessibilityDelegate(object : View.AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
@@ -2791,7 +2792,7 @@ object DevelopUgandaV242QualityMatchPro {
                 typeface = Typeface.DEFAULT_BOLD
                 maxLines = 2
             }
-            val badge = QMainStateTag(activity)
+            val badge = QMainStateTag(activity,"Shoot")
             val statusSlot = FrameLayout(activity).apply {
                 addView(statusView, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
                 addView(badge, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))

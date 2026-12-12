@@ -9,7 +9,7 @@ import android.os.SystemClock
 import android.widget.LinearLayout
 import androidx.camera.video.Quality
 
-private fun GuideChecks.inStudio(body:()->Unit) {
+internal fun GuideChecks.inStudio(body:()->Unit) {
     val backup="studio-instrumentation-"+java.util.UUID.randomUUID()
     WorkflowSetup.save(app,backup)
     try { isolated(body) } finally {

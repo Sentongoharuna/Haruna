@@ -14,7 +14,7 @@ import androidx.core.graphics.ColorUtils
 internal object StudioCardStyle {
     enum class Entry(val label: String) { RISE("Rise"), SLIDE("Slide"), FADE("Fade"), STILL("Still") }
     enum class Words(val label: String) { SLIDE("Slide"), FADE("Fade"), STATIC("Static") }
-    enum class Badge(val label: String) { TRACK("Switch and word"), SYMBOL("Symbol and word"), WORD("Word only") }
+    enum class Badge(val label: String) { TACTILE("Tactile by stage"), TRACK("Switch and word"), SYMBOL("Symbol and word"), WORD("Word only") }
     enum class Role(val label: String, val entry: Entry) {
         ROUTE("Navigation", Entry.SLIDE), SETTING("Settings", Entry.FADE),
         READOUT("Readouts", Entry.RISE), LOOK("LUT looks", Entry.FADE),
@@ -26,7 +26,7 @@ internal object StudioCardStyle {
         prefs(c).getString(key, null)?.let { saved -> enumValues<E>().firstOrNull { it.name == saved } } ?: default
     fun entry(c: Context, role: Role) = read(c, "entry_${role.name}", read(c, "entry_ALL", role.entry))
     fun words(c: Context) = read(c, "words", Words.SLIDE)
-    fun badge(c: Context) = read(c, "badge", Badge.TRACK)
+    fun badge(c: Context) = read(c, "badge", Badge.TACTILE)
     fun interval(c: Context) = prefs(c).getInt("seconds", 7).coerceIn(4, 15)
     fun motion(c: Context) = DevelopUgandaBroadcastPresentation.motionLevel(c) != DevelopUgandaMotionLevel.OFF &&
         DevelopUgandaMotionPreferences.animationAllowed(c) && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
@@ -74,8 +74,14 @@ internal object StudioCardStyle {
                            disabled: Int = baseFill, pressedBlend: Float = .22f,
                            role: Role? = null): android.graphics.drawable.Drawable {
         val style = StudioCardAppearance.resolve(view.context, role)
-        val fill = style.fill ?: baseFill
-        val selected = ColorUtils.blendARGB(fill, accent, style.selection)
+        val raised = role!=null && Color.alpha(baseFill)>200 && SwitchDesign.raised(view.context)
+        val primary = raised && view.tag=="du_primary_action" && role==Role.CAMERA && style.fill==null
+        val fill = style.fill ?: when {
+            primary -> Color.rgb(157,63,26)
+            raised -> ColorUtils.blendARGB(baseFill, Color.rgb(30,31,36), .49f)
+            else -> baseFill
+        }
+        val selected = if(primary)fill else ColorUtils.blendARGB(fill, accent, style.selection)
         val face = CardDrawable().apply {
             style.applyTo(this)
             setColor(ColorStateList(
@@ -92,7 +98,19 @@ internal object StudioCardStyle {
             setColor(Color.WHITE)
             cornerRadius = (style.radius - stroke).coerceAtLeast(0f)
         }
-        return RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 30)), face, InsetDrawable(mask, stroke))
+        val ripple = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 30)), face, InsetDrawable(mask, stroke))
+        // A shallow, inset highlight keeps the shared one-dp perimeter and an unshaded finder.
+        if (raised && Color.alpha(fill) > 200) {
+            val relief = android.graphics.drawable.StateListDrawable()
+            fun edge(top: Int, bottom: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(top,Color.TRANSPARENT,bottom)).apply { cornerRadius = mask.cornerRadius }
+            relief.addState(intArrayOf(android.R.attr.state_pressed),edge(0x60000000,0x12ffffff))
+            relief.addState(intArrayOf(android.R.attr.state_selected),edge(0x36fff4df,0x55000000))
+            relief.addState(intArrayOf(),edge(0x1bffffff,0x44000000))
+            val layer = ripple.addLayer(relief)
+            ripple.setLayerInset(layer,stroke,stroke,stroke,stroke)
+        }
+        return ripple
     }
 
     fun refresh(view: View) {

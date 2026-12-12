@@ -25,7 +25,7 @@ internal object WorkflowMap {
         val p = WorkflowSetup.prefs(a)
         val body = WorkflowSetup.column(a)
         fun option(label: String, key: String, default: Boolean) {
-            WorkflowSetup.toggle(a,body,label,"route_option_$key", {
+            WorkflowSetup.toggleFor(a,body,label,"route_option_$key",route.stage, {
                 WorkflowSetup.effective(p,route.stage,route.id,key,default)
             }) { on -> p.edit().putBoolean("card.${route.id}.$key",on).apply(); changed() }
         }

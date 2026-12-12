@@ -116,6 +116,9 @@ internal object WorkflowSetup {
         StudioCardStyle.bind(this, StudioCardStyle.Role.SETTING)
     }
     fun toggle(a: Activity, host: LinearLayout, title: String, id: String, read: () -> Boolean, write: (Boolean) -> Unit) {
+        toggleFor(a,host,title,id,SwitchDesign.stage(id),read,write)
+    }
+    fun toggleFor(a: Activity, host: LinearLayout, title: String, id: String, stage: String, read: () -> Boolean, write: (Boolean) -> Unit) {
         val row = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             val pad = DevelopUgandaFivemods8Theme.spacingPx(8)
@@ -123,7 +126,8 @@ internal object WorkflowSetup {
             minimumHeight = (48 * resources.displayMetrics.density).toInt()
             tag = id; contentDescription = title; isFocusable = true; isClickable = true
         }
-        val badge = QMainStateTag(a)
+        val badge = QMainStateTag(a,stage)
+        badge.attachTo(row)
         row.addView(WorkflowSetup.title(a,title), LinearLayout.LayoutParams(0,-2,1f))
         row.addView(badge)
         fun sync(animate: Boolean) {

@@ -13,7 +13,7 @@ import androidx.core.graphics.ColorUtils
 import kotlin.math.roundToInt
 
 /** One visible state for a Q Main setting. The enclosing row owns input and accessibility. */
-internal class QMainStateTag(context: Context) : LinearLayout(context) {
+internal class QMainStateTag(context: Context, stage: String = "Home") : LinearLayout(context) {
     private fun dp(value: Int) = (resources.displayMetrics.density * value).roundToInt()
     private val theme = DevelopUgandaFivemods8Theme
     private val mint = context.getColor(R.color.du_custom_mint)
@@ -35,6 +35,8 @@ internal class QMainStateTag(context: Context) : LinearLayout(context) {
         thumbTintList = ColorStateList(states, intArrayOf(mint, theme.contentDim))
         trackTintList = ColorStateList(states, intArrayOf(ColorUtils.blendARGB(theme.surfaceRaised, mint, .50f), theme.outline))
     }
+    val control = TactileSwitch(context,stage)
+    fun attachTo(row: android.view.View) = control.attachTo(row)
     private var lastOn: Boolean? = null
     private var lastStyle: StudioCardStyle.Badge? = null
 
@@ -46,10 +48,18 @@ internal class QMainStateTag(context: Context) : LinearLayout(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addView(indicator, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(5) })
         addView(word)
+        addView(control, LayoutParams(-2,-2))
     }
 
+    fun restyle() { lastOn?.let { show(it,StudioCardStyle.badge(context),false) } }
     fun show(on: Boolean, style: StudioCardStyle.Badge, animate: Boolean) {
+        val tactile = style == StudioCardStyle.Badge.TACTILE
+        if (tactile) control.show(on,animate)
         if (on == lastOn && style == lastStyle) return
+        control.visibility = if (tactile) VISIBLE else GONE
+        word.visibility = if (tactile) GONE else VISIBLE
+        val inset = if (tactile) 0 else dp(9)
+        setPaddingRelative(inset,dp(2),inset,dp(2))
         val animated = animate && lastOn != null && isShown
         indicator.visibility = if (style == StudioCardStyle.Badge.TRACK) VISIBLE else GONE
         indicator.isChecked = on
@@ -57,7 +67,7 @@ internal class QMainStateTag(context: Context) : LinearLayout(context) {
         val label = if (on) "On" else "Off"
         word.text = if (style == StudioCardStyle.Badge.SYMBOL) (if (on) "✓  " else "○  ") + label else label
         word.setTextColor(if (on) mint else theme.contentDim)
-        background = GradientDrawable().apply {
+        background = if(tactile) null else GradientDrawable().apply {
             cornerRadius = dp(32).toFloat()
             setColor(if (on) ColorUtils.blendARGB(theme.surface, mint, .12f) else theme.surface)
             setStroke(dp(1).coerceAtLeast(1), if (on) ColorUtils.blendARGB(theme.outline, mint, .50f) else theme.outline)

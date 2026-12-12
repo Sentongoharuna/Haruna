@@ -18,7 +18,7 @@ internal class WorkflowPageControls(private val activity: Activity, private val 
 
     fun panel(stage: String, browse: () -> Unit): View {
         val theme = DevelopUgandaFivemods8Theme
-        val grid = StudioTileGrid(activity, 160, 2)
+        val grid = StudioTileGrid(activity, 196, 2)
         fun control(id: String, title: String, state: () -> Boolean, change: () -> Unit) {
             val row = LinearLayout(activity).apply {
                 tag = "stage_setting_${stage}_$id"
@@ -31,7 +31,8 @@ internal class WorkflowPageControls(private val activity: Activity, private val 
                 contentDescription = title
             }
             val name = TextView(activity).apply { text = title; setTextColor(theme.content); theme.applyTypeScale(this, 12f) }
-            val value = QMainStateTag(activity)
+            val value = QMainStateTag(activity,stage)
+            value.attachTo(row)
             row.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(value)
             fun sync(animate: Boolean) {
