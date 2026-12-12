@@ -24,7 +24,7 @@ import androidx.appcompat.app.AlertDialog
 @OptIn(ExperimentalCamera2Interop::class)
 internal class RecordingResolution(
     private val host: Activity, private val page: DevelopUgandaCameraPage,
-    private val recording: () -> Boolean, private val rebind: () -> Unit, private val openSpot: () -> Unit
+    private val recording: () -> Boolean, private val rebind: () -> Unit, private val preview: () -> androidx.camera.view.PreviewView
 ) {
     companion object {
         val profiles = linkedMapOf("4K" to Quality.UHD, "1440p" to Quality.QHD, "1080p" to Quality.FHD, "720p" to Quality.HD)
@@ -79,6 +79,10 @@ internal class RecordingResolution(
     fun bound(size: Size?, range: String, rate: String, bits: Int) {
         delivered=size; rangeLabel=range; fpsLabel=rate; bitrate=bits
         refresh()
+        if (host.intent.getBooleanExtra(FrameCheck.OPEN,false) && !host.isFinishing) {
+            host.intent.removeExtra(FrameCheck.OPEN)
+            host.window.decorView.post { if (!host.isFinishing && !host.isDestroyed) FrameCheck.openWhenReady(host,page,preview()) }
+        }
         if (host.intent.getBooleanExtra(CompositionGuides.OPEN,false) && !host.isFinishing) {
             host.intent.removeExtra(CompositionGuides.OPEN)
             host.window.decorView.post { if(!host.isFinishing && !host.isDestroyed) CompositionGuides.camera(host,page) }
@@ -151,7 +155,7 @@ internal class RecordingResolution(
         return false
     }
     fun snapshot() = ResolutionReceipt.Request(wanted,profiles[wanted]?.let(::size),delivered,page.name,lens,rangeLabel,fpsLabel,
-        CompositionGuides.cameraStyle(host,page).encode())
+        CompositionGuides.cameraStyle(host,page).encode(),FrameCheck.cameraStyle(host,page).encode())
     private fun choose(title:String,items:List<String>,value:String,stored:(String)->Unit) {
         DevelopUgandaDialogStyler.PageBuilder(host).setTitle(title)
             .setSingleChoiceItems(items.toTypedArray(),items.indexOf(value)) { dialog,i -> dialog.dismiss(); stored(items[i]); refresh() }
@@ -197,7 +201,8 @@ internal class RecordingResolution(
             control("Viewfinder tags","resolution_tags"){ tags() }
             control("Recording budget","resolution_budget"){ ProductionRunSheet.show(host,page) }
             control("Composition guides","camera_composition_guides") { CompositionGuides.camera(host,page) }
-            control("Spot colour","resolution_spot") { openSpot() }
+            control("Frame check","camera_frame_check") { FrameCheck.camera(host,page,preview()) }
+            control("Spot colour","resolution_spot") { SpotColour.camera(host,page,preview()) }
             control("Verify a saved take","resolution_verify",!recording()) { ReviewSource.open(host,page,inspectSize=true) }
             WorkflowSetup.toggle(host,rows,"Remember for this camera and lens","resolution_remember",{remember}) { on ->
                 if(!on) for(k in listOf("size","fps","hdr","fallback","policy")) prefs.getString(prefix+k,null)?.let { temporary[prefix+k]=it }

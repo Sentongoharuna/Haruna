@@ -59,7 +59,8 @@ internal object SpotColour {
         openCamera(a,page,preview,liveFrame(preview))
     }
 
-    private fun liveFrame(preview: PreviewView): Bitmap? {
+    @androidx.annotation.OptIn(androidx.camera.view.TransformExperimental::class)
+    fun liveFrame(preview: PreviewView, trimBorders: Boolean = false): Bitmap? {
         if (!preview.isAttachedToWindow || preview.width<=0 || preview.height<=0) return null
         fun texture(v: View): TextureView? {
             if (v is TextureView) return v
@@ -70,7 +71,20 @@ internal object SpotColour {
         // become readable before the stream-state callback is dispatched.
         val delivered = preview.previewStreamState.value == PreviewView.StreamState.STREAMING ||
             (texture(preview)?.surfaceTexture?.timestamp ?: 0L)>0L
-        return if (delivered) runCatching { preview.bitmap?.let(::scaled) }.getOrNull() else null
+        if (!delivered) return null
+        return runCatching {
+            val bmp = preview.bitmap ?: return@runCatching null
+            if (!trimBorders) return@runCatching scaled(bmp)
+            val transform = preview.outputTransform ?: return@runCatching null
+            val box = RectF(-1f,-1f,1f,1f)
+            transform.matrix.mapRect(box)
+            if (!box.intersect(0f,0f,preview.width.toFloat(),preview.height.toFloat())) return@runCatching null
+            val x = (box.left*bmp.width/preview.width).roundToInt().coerceIn(0,bmp.width-1)
+            val y = (box.top*bmp.height/preview.height).roundToInt().coerceIn(0,bmp.height-1)
+            val end = (box.right*bmp.width/preview.width).roundToInt().coerceIn(x+1,bmp.width)
+            val base = (box.bottom*bmp.height/preview.height).roundToInt().coerceIn(y+1,bmp.height)
+            scaled(Bitmap.createBitmap(bmp,x,y,end-x,base-y))
+        }.getOrNull()
     }
 
     private fun openCamera(a: Activity, page: DevelopUgandaCameraPage, preview: PreviewView, initial: Bitmap?) {
@@ -84,6 +98,10 @@ internal object SpotColour {
         val panel = Panel(a, "Review", String.format(Locale.US, "Saved take · near %.2f s", at / 1000.0))
         val camera = ResolutionReceipt.read(a,uri)?.page?.let { runCatching { DevelopUgandaCameraPage.valueOf(it) }.getOrNull() }
         panel.open(other = { launch(a, camera ?: DevelopUgandaModeProfiles.selected(a).page) }, restart = { file(a,uri,at) })
+        readFrame(a,uri,at,panel::frame)
+    }
+
+    fun readFrame(a: Activity, uri: Uri, at: Long, deliver: (Bitmap?) -> Unit) {
         decoder.execute {
             val frame = runCatching {
                 val reader = MediaMetadataRetriever()
@@ -94,7 +112,7 @@ internal object SpotColour {
                     else reader.getFrameAtTime(at * 1000, MediaMetadataRetriever.OPTION_CLOSEST)?.let(::scaled)
                 } finally { reader.release() }
             }.getOrNull()
-            a.runOnUiThread { panel.frame(frame) }
+            a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) deliver(frame) }
         }
     }
 

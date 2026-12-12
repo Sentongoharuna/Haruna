@@ -72,10 +72,16 @@ class DevelopUgandaShotAssistView(
     private var guidePage: DevelopUgandaCameraPage? = null
     private var guidePreview: androidx.camera.view.PreviewView? = null
     private var framing: CameraFraming.Guide? = null
+    private var frameCheck = FrameSettings()
+    private val framePen = Paint(Paint.ANTI_ALIAS_FLAG)
     private var composition = CompositionStyle()
     private val compositionPen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val compositionChanges = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         guidePage?.let { page ->
+            if (key == null || key == FrameCheck.key(page)) {
+                frameCheck = FrameCheck.cameraStyle(context,page)
+                invalidate()
+            }
             if (key == null || key == CompositionGuides.key(page)) {
                 composition = CompositionGuides.cameraStyle(context,page)
                 invalidate()
@@ -85,6 +91,7 @@ class DevelopUgandaShotAssistView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         guidePage?.let { composition = CompositionGuides.cameraStyle(context,it) }
+        guidePage?.let { frameCheck = FrameCheck.cameraStyle(context,it) }
         WorkflowSetup.prefs(context).registerOnSharedPreferenceChangeListener(compositionChanges)
     }
     private val guidePen = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -93,6 +100,7 @@ class DevelopUgandaShotAssistView(
 
     fun bindFraming(page: DevelopUgandaCameraPage, preview: androidx.camera.view.PreviewView, owner: androidx.lifecycle.LifecycleOwner) {
         composition = CompositionGuides.cameraStyle(context,page)
+        frameCheck = FrameCheck.cameraStyle(context,page)
         guidePage = page
         guidePreview = preview
         framing = CameraFraming.read(context,page)
@@ -104,7 +112,7 @@ class DevelopUgandaShotAssistView(
     @androidx.annotation.OptIn(androidx.camera.view.TransformExperimental::class)
     private fun drawFraming(canvas: Canvas) {
         val guide = framing
-        if (guide?.enabled != true && !composition.enabled) return
+        if (guide?.enabled != true && !composition.enabled && !frameCheck.zones) return
         val preview = guidePreview ?: return
         val transform = preview.outputTransform ?: return
         val bounds = android.graphics.RectF(-1f,-1f,1f,1f)
@@ -115,6 +123,7 @@ class DevelopUgandaShotAssistView(
         bounds.offset((previewLocation[0]-overlayLocation[0]).toFloat(), (previewLocation[1]-overlayLocation[1]).toFloat())
         guide?.let { CameraFraming.draw(canvas,bounds,it,resources.displayMetrics.density,guidePen) }
         CompositionGuides.draw(canvas,bounds,composition,resources.displayMetrics.density,compositionPen)
+        FrameAnalysis.guides(canvas,bounds,frameCheck,resources.displayMetrics.density,framePen)
     }
 
     fun updateFocusStyle() {

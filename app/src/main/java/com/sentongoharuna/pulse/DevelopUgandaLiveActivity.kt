@@ -234,7 +234,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         )
 
     private var liveQualityIndex = 0
-    private val resolution by lazy { RecordingResolution(this,DevelopUgandaCameraPage.LIVE,{recording!=null},::bindCamera) { SpotColour.camera(this, DevelopUgandaCameraPage.LIVE, previewView) } }
+    private val resolution by lazy { RecordingResolution(this,DevelopUgandaCameraPage.LIVE,{recording!=null},::bindCamera) { previewView } }
     private var liveActiveFpsLabel = "AUTO FPS"
     private var liveActiveStabilizationLabel = "STAB AUTO"
     private var liveActiveDynamicRangeLabel = "SDR"

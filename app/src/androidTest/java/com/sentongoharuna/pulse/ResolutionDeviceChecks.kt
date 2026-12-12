@@ -94,6 +94,7 @@ internal fun checkRecordingResolution(test:Instrumentation,app:Context) {
                     await("saved video and request") { studio.getString("original",null)?.let { it!=previous && ResolutionReceipt.read(app,Uri.parse(it))!=null }==true }
                     recorded=Uri.parse(studio.getString("original",null))
                     check(CompositionGuides.recorded(app,requireNotNull(recorded))==guideAtRecord)
+                    check(FrameCheck.recorded(app,requireNotNull(recorded))==FrameCheck.cameraStyle(app,DevelopUgandaCameraPage.MAIN))
                     val file=requireNotNull(ResolutionReceipt.inspect(app,requireNotNull(recorded)))
                     check(file.encoded.width>0 && file.encoded.height>0)
                     check(ResolutionReceipt.read(app,requireNotNull(recorded))?.active!=null)

@@ -17,7 +17,7 @@ import android.widget.Button
 import android.widget.EditText
 import java.io.File
 
-private class GuideChecks(val test:Instrumentation,val app:Context) {
+internal class GuideChecks(val test:Instrumentation,val app:Context) {
     private fun shell(cmd:String)=ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(cmd)).bufferedReader().use { it.readText() }
     fun <T> ui(body:()->T):T {
         var result:Result<T>?=null
@@ -48,11 +48,12 @@ private class GuideChecks(val test:Instrumentation,val app:Context) {
     fun start(cls:Class<*>,extras:Intent.()->Unit={}):Activity =
         test.startActivitySync(Intent(app,cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply(extras))
     fun finish(a:Activity?) { ui { a?.finish() }; test.waitForIdleSync() }
-    fun pixels(view:View?):Int {
+    fun pixels(view:View?,mint:Boolean=false):Int {
         if(view==null || view.width<=0 || view.height<=0 || !view.isShown) return 0
         val bmp=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(bmp); canvas.scale(256f/view.width,256f/view.height); view.draw(canvas)
         val values=IntArray(256*256); bmp.getPixels(values,0,256,0,0,256,256); bmp.recycle()
+        if (mint) return values.count { Color.alpha(it)>10 && Color.green(it)>215 && Color.blue(it)>165 && Color.red(it)<120 }
         return values.count { Color.alpha(it)>12 && Color.red(it)>220 && Color.green(it) in 172..222 && Color.blue(it)<86 }
     }
     fun cameraOverlay(v:View):View? {
@@ -64,7 +65,7 @@ private class GuideChecks(val test:Instrumentation,val app:Context) {
         val oldSize=Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
         val oldDensity=Regex("""Override density: (\d+)""").find(shell("wm density"))?.groupValues?.get(1)
         val prefs=WorkflowSetup.prefs(app)
-        val keys=DevelopUgandaModeProfiles.all().map { CompositionGuides.key(it.page) }
+        val keys=DevelopUgandaModeProfiles.all().flatMap { listOf(CompositionGuides.key(it.page),FrameCheck.key(it.page)) }
         val original=keys.associateWith { prefs.getString(it,null) }
         val selected=DevelopUgandaModeProfiles.selected(app).page
         val coach=app.duSharedPreferences(DevelopUgandaV270Guidance.PREFS_NAME,Context.MODE_PRIVATE)

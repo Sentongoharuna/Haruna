@@ -611,6 +611,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             setup.addView(tile("Recording resolution",R.drawable.studio_camera) { RecordingResolution.launch(home) }.apply { tag="home_resolution" })
             homeItems["Recording resolution"]=setup.getChildAt(setup.childCount-1)
+            setup.addView(tile("Frame check",R.drawable.studio_camera) { FrameCheck.launch(home) }.apply { tag="home_frame_check" })
+            homeItems["Frame check"]=setup.getChildAt(setup.childCount-1)
             setup.addView(tile("Composition guides",R.drawable.studio_camera) { CompositionGuides.launch(home) }.apply { tag="home_composition" })
             homeItems["Composition guides"]=setup.getChildAt(setup.childCount-1)
             setup.addView(tile("Spot colour",R.drawable.studio_camera) { SpotColour.launch(home) }.apply { tag="home_spot" })
@@ -711,6 +713,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Shoot" to workflowSection("Shoot", "Choose a camera")
+        page.addView(routeCard("Frame check","Check RGB clipping and leave room for captions and buttons.",cyan,
+            DevelopUgandaAllProCameraActivity::class.java,openAction={ FrameCheck.launch(this) },
+            linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="frame_shoot_card" })
         page.addView(routeCard("Composition guides","Frame with a spiral, golden triangles, a grid or an interview eyeline.",cyan,
             DevelopUgandaAllProCameraActivity::class.java,openAction={ CompositionGuides.launch(this) },
             linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="composition_shoot_card" })
@@ -767,6 +772,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Review" to workflowSection("Review", "Review and color")
+        page.addView(routeCard("Review frame check","Inspect the saved frame with its original safe zones or your own adjustments.",cyan,
+            DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectFrame=true) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="frame_review_card" })
         page.addView(routeCard("Review composition","Check a saved take against its recorded guides.",cyan,
             DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectGuides=true) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="composition_review_card" })

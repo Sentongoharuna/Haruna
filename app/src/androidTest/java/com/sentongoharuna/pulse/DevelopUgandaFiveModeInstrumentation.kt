@@ -50,6 +50,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "frameCheckOnFiveCameras" to { checkFrameCameras(this,app) },
+            "frameCheckHomeToReviewOnPhoneAndFold" to { checkFrameWorkflow(this,app) },
             "compositionGuidesOnFiveCameras" to { checkCompositionCameras(this,app) },
             "compositionHomeToReviewOnPhoneAndFold" to { checkCompositionWorkflow(this,app) },
             "spotColourSamplingAndClipping" to { checkSpotSampling() },

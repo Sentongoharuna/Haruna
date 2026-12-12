@@ -1276,7 +1276,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var activeVideoAspectLabel = "9:16 SOCIAL SAFE"
     // FIX4 core delivery state. These are the capabilities actually selected
     // for the current CameraX session, not promises made by the UI labels.
-    private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) { SpotColour.camera(this, currentCameraPage(), previewView) } }
+    private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) { previewView } }
     private var coreDeliveredProfileLabel = "DEVICE AUTO"
     private var coreDeliveredBitrateBps = 0
     private var coreFocusGeneration = 0L
