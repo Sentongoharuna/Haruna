@@ -201,6 +201,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     }
                     sendTestStatus(STATUS_OK, name, tests.size, null)
                 } catch (failure: Throwable) {
+                    android.util.Log.e("DU_DESIGN","Test failed "+name,failure)
                     sendTestStatus(STATUS_FAILURE, name, tests.size, failure)
                     finish(
                         Activity.RESULT_CANCELED,

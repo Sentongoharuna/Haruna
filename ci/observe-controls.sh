@@ -11,8 +11,9 @@ for attempt in $(seq 1 55); do
   ps -e -o rss,comm --sort=-rss | head -n 7
   timeout 4s adb get-state || break
   for name in SwitchesPhone Motion Contrast Hold SwitchesFold Widgets Route Workspace; do
+    grep -q "Captured $name" device-monitor.log || continue
     file="Workflow-Tactile${name}.png"
-    if [[ ! -s "$file" ]] && timeout 3s adb shell test -s "/sdcard/Pictures/develop.uganda/$file"; then
+    if [[ ! -s "$file" ]]; then
       timeout 8s adb pull "/sdcard/Pictures/develop.uganda/$file" "$file.tmp" && mv "$file.tmp" "$file"
     fi
   done

@@ -59,7 +59,10 @@ internal object WidgetStudio {
             page.addView(slider,LinearLayout.LayoutParams(-1,px(48)))
         }
         fun option(key:String,label:String,initial:Boolean=true)=WorkflowSetup.toggle(a,page,label,key,
-            {p.getBoolean(key,initial)}) { p.edit().putBoolean(key,it).apply() }
+            {p.getBoolean(key,initial)}) { on ->
+            p.edit().putBoolean(key,on).apply()
+            if(key=="switch.alt" || key=="switch.left" || key=="switch.raised")refreshSurfaces(page)
+        }
         val states=BooleanArray(SwitchDesign.stages.size) { it%2==0 }
         fun preview(index:Int,stage:String) {
             val row=LinearLayout(a).apply {

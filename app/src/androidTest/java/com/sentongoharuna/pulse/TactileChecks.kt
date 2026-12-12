@@ -132,12 +132,17 @@ internal fun checkTactileDesk(test:Instrumentation,app:Context)=with(GuideChecks
 
 internal fun checkReadingWidget(test:Instrumentation,app:Context)=with(GuideChecks(test,app)) {
     inStudio {
+        size("1080x1920")
+        SystemClock.sleep(450)
+        android.util.Log.i("DU_DESIGN","Starting readiness checks")
         val a=start(DevelopUgandaGeneralHubActivity::class.java)
         try {
+            waitFor("Widget host") { (find("workspace_widgets_toggle")?.width ?: 0)>0 }
+            android.util.Log.i("DU_DESIGN","Binding readiness views")
             val all=FieldWidgets.views(app,FieldWidgetKind.READINESS,58)
             val single=FieldWidgets.views(app,FieldWidgetKind.READINESS,58,"battery")
             ui {
-                val host=FrameLayout(a)
+                val host=android.appwidget.AppWidgetHostView(a)
                 val pages=all.apply(a,host).findViewById<ViewFlipper>(R.id.widget_pages)
                 check(pages.childCount==4)
                 check(pages.getChildAt(0).findViewById<View>(R.id.reading_ahead).hasOnClickListeners())
@@ -146,6 +151,7 @@ internal fun checkReadingWidget(test:Instrumentation,app:Context)=with(GuideChec
                 check(value.childCount==1 && value.findViewById<TextView>(R.id.reading_metric).text.startsWith("Battery"))
                 check(held.findViewById<TextView>(R.id.widget_refresh).text=="Resume")
             }
+            android.util.Log.i("DU_DESIGN","Verified launcher pages")
             val toggle="workspace_widgets_toggle"
             val wasOpen=ui { (find(toggle) as Button).text.startsWith("Hide") }
             if(!wasOpen)click(toggle)
