@@ -17,6 +17,8 @@ internal class StageCameraLinks(private val a: Activity, private val stage: Stri
                 a.startActivity(Intent(a,mode.destination))
             })
             body.addView(WorkflowSetup.button(a,"Focus assistant","linked_focus") { FieldFocusAssistant.settings(a) {} })
+            body.addView(WorkflowSetup.button(a,"Camera switches","linked_switches") { CameraSwitches(a,mode.page).show(a) })
+            body.addView(WorkflowSetup.button(a,"Shot path","linked_path") { StudioPath.show(a,CameraSwitches(a,mode.page)) {} })
             body.addView(WorkflowSetup.button(a,"Clarity","linked_clarity") { Clarity.launch(a,mode.page) })
             body.addView(WorkflowSetup.button(a,"Shot match","linked_shot_match") { ShotMatch.launch(a,mode.page) })
             body.addView(WorkflowSetup.button(a,"Frame check","linked_frame_check") { FrameCheck.launch(a,mode.page) })

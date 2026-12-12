@@ -87,7 +87,7 @@ internal class CameraToolsMenu(
             if (bounds()==null) return false
             reveal(true)
             val box=panel ?: return false
-            showControls(box,tool.title,tool.controls)
+            activate(box,number,tool)
             return true
         }
         if(open()) return
@@ -184,8 +184,12 @@ internal class CameraToolsMenu(
             val emptyGroup = WorkflowSetup.title(camera,"No starred tools in this view").also { items.addView(it) }
             val rows = tools.mapIndexed { index, (title, original, status) ->
                 button(title.removePrefix("Tool ") + if ((setup["tools.reading." + (index+1)] as? Boolean) ?: option("tools.status")) "\n" + status() else "", "numbered_tool_${index + 1}") {
-                    showControls(box, title, original)
+                    activate(box,index+1,tools[index])
                 }.also {
+                    if (setup[StudioToolActions.key(index+1)] == true) {
+                        it.text=it.text.toString().substringBefore('\n')+"\n↗ "+StudioToolActions.captions[index]
+                        it.setOnLongClickListener { showControls(box,title,original); true }
+                    }
                     items.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
                 }
             }
@@ -221,6 +225,12 @@ internal class CameraToolsMenu(
         place()
         timer = CameraOptionTimeout.watch(box, camera.window, waitForWindowFocus = false, close = ::close)
         back.isEnabled = list
+    }
+
+    private fun activate(box:LinearLayout,n:Int,row:CameraToolRow) {
+        if (StudioToolActions.execute(camera,n,row,::close)) {
+            preferences.edit().putString("recent_title",row.title).apply()
+        } else showControls(box,row.title,row.controls)
     }
 
     private fun showControls(box: LinearLayout, title: String, original: LinearLayout) {

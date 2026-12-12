@@ -56,8 +56,8 @@ internal object WorkflowMap {
         val body = WorkflowSetup.column(a)
         val search = WorkflowSetup.input(a,"Search workflow cards").apply { tag = "map_search" }
         body.addView(search)
-        val chart = StageNetwork(a,routes,p)
-        body.addView(chart,LinearLayout.LayoutParams(-1,(132 * a.resources.displayMetrics.density).toInt()))
+        val chart = StageNetwork(a,routes,p).apply { tag="studio_path_network" }
+        body.addView(chart,LinearLayout.LayoutParams(-1,(212 * a.resources.displayMetrics.density).toInt()))
         val stages = LinearLayout(a)
         body.addView(HorizontalScrollView(a).apply { addView(stages); isHorizontalScrollBarEnabled = false })
         val filterRow = LinearLayout(a)
@@ -134,6 +134,10 @@ internal object WorkflowMap {
                 list.addView(row)
             }
         }
+        chart.pick={ picked ->
+            stage=if(picked==stage || picked=="All") null else picked
+            render()
+        }
         for (name in listOf("All stages") + WorkflowSetup.stages) stages.addView(
             WorkflowSetup.button(a,name,"map_stage_$name") { stage = name.takeUnless { it == "All stages" }; render() })
         for (name in listOf("All cards","Starred","Hidden")) filterRow.addView(
@@ -165,6 +169,26 @@ private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val 
             byStage[other].orEmpty().any { route -> route.target in reachable || route.linkedDestinations.any { it in own } }
         }.map { stage to it }
     }
+    var pick:(String?)->Unit = {}
+    private val buttons=mutableMapOf<String,android.graphics.RectF>()
+    private var pressedStage:String?=null
+    override fun onTouchEvent(e:android.view.MotionEvent):Boolean {
+        val hit=buttons.entries.firstOrNull { it.value.contains(e.x,e.y) }?.key
+        when(e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { pressedStage=hit;return hit!=null }
+            android.view.MotionEvent.ACTION_UP -> {
+                if(hit!=null && hit==pressedStage) performClick()
+                pressedStage=null
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> pressedStage=null
+        }
+        return true
+    }
+    override fun performClick():Boolean {
+        super.performClick()
+        pick(pressedStage)
+        return true
+    }
     private var active: String? = null
     private var matched = emptySet<String>()
     private var tagLinks = emptyMap<String,List<String>>()
@@ -175,7 +199,9 @@ private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val 
         invalidate()
     }
     override fun onDraw(canvas: Canvas) {
-        val r = min(width / 2f,height / 2f) * .90f
+        val r = min(width / 2f,height / 2f) * .66f
+        buttons.clear()
+        ink.style=Paint.Style.FILL
         fun point(angle: Double, length: Float) = PointF(width / 2f + cos(angle).toFloat()*length,height / 2f + sin(angle).toFloat()*length)
         fun angle(i: Int) = -Math.PI/2 + i * Math.PI / 3
         fun hub(i: Int) = point(angle(i),r*.54f)
@@ -215,5 +241,42 @@ private class StageNetwork(c: Context, routes: List<WorkflowRoute>, private val 
         }
         ink.color = theme.accent
         canvas.drawCircle(width/2f,height/2f,4.5f*density,ink)
+        ink.textAlign=Paint.Align.CENTER
+        ink.typeface=android.graphics.Typeface.create("sans-serif-medium",0)
+        val names=stages+listOf("All")
+        for ((i,title) in names.withIndex()) {
+            val node=if(i==6) PointF(width*.5f,height*.5f) else PointF(
+                width*.5f+cos(angle(i)).toFloat()*width*.39f,
+                height*.5f+sin(angle(i)).toFloat()*height*.39f)
+            val w=if(i==6) min(26*density,width*.09f) else min(46*density,width*.158f)
+            val h=19*density
+            val rect=android.graphics.RectF(node.x-w,node.y-h,node.x+w,node.y+h)
+            val selected=if(i==6) active==null else active==title
+            val hue=if(i==6) theme.content else studioTint(DevelopUgandaCameraPage.values()[i%5])
+            if(i<6) {
+                val from=hub(i)
+                ink.color=hue
+                ink.strokeWidth=1.15f*density
+                canvas.drawLine(from.x,from.y,node.x,node.y,ink)
+            }
+            ink.style=Paint.Style.FILL
+            ink.color=if(selected) androidx.core.graphics.ColorUtils.blendARGB(theme.surface,hue,.22f) else theme.surface
+            canvas.drawRoundRect(rect,h*.60f,h*.60f,ink)
+            ink.style=Paint.Style.STROKE
+            ink.strokeWidth=if(selected) 2*density else density
+            ink.color=if(selected) hue else theme.outline
+            canvas.drawRoundRect(rect,h*.60f,h*.60f,ink)
+            ink.style=Paint.Style.FILL
+            ink.color=hue
+            ink.textSize=12*density
+            if(ink.measureText(title)>w*1.78f) ink.textSize*=w*1.78f/ink.measureText(title)
+            canvas.drawText(title,node.x,node.y-1.5f*density,ink)
+            ink.textSize=10*density
+            ink.color=theme.contentDim
+            val count=if(i==6) matched.size else byStage[title].orEmpty().count { it.id in matched }
+            canvas.drawText(count.toString(),node.x,node.y+11*density,ink)
+            rect.inset(0f,-5*density)
+            buttons[title]=rect
+        }
     }
 }

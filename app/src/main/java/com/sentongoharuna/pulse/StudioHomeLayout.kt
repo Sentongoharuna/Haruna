@@ -68,7 +68,7 @@ internal class StudioHomePanes(context: Context) : LinearLayout(context) {
             orientation = if (wide) HORIZONTAL else VERTICAL
             for (i in 0 until childCount) {
                 getChildAt(i).layoutParams = LayoutParams(if (wide) 0 else LayoutParams.MATCH_PARENT,
-                    if (wide) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT, if (wide) 1f else 0f).apply {
+                    LayoutParams.WRAP_CONTENT, if (wide) 1f else 0f).apply {
                     if (i > 0 && wide) marginStart = (18 * density).roundToInt()
                     if (i > 0 && !wide) topMargin = (8 * density).roundToInt()
                 }

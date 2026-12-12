@@ -461,8 +461,15 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     DevelopUgandaV270Guidance.showWorkflow(this@DevelopUgandaGeneralHubActivity)
                 }
             }
-            titleRow.addView(help, LinearLayout.LayoutParams(dp(42), dp(42)))
-            addView(titleRow)
+            val session = StudioSwitchboard(this@DevelopUgandaGeneralHubActivity)
+            titleRow.addView(WorkflowSetup.button(this@DevelopUgandaGeneralHubActivity,"Shot path","home_shot_path") {
+                StudioPath.show(this@DevelopUgandaGeneralHubActivity,session.current) { session.sync() }
+            }.apply {
+                studioMark("workflow",studioTint(DevelopUgandaCameraPage.MAIN))
+                setPaddingRelative(dp(10),dp(5),dp(10),dp(5))
+            },LinearLayout.LayoutParams(-2,dp(48)).apply { marginEnd=dp(5) })
+            titleRow.addView(help, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(titleRow,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
 
             val home = this@DevelopUgandaGeneralHubActivity
             val profiles = DevelopUgandaModeProfiles.all()
@@ -472,13 +479,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 setPadding(0, dp(4), 0, dp(6))
             }
-            for (pane in listOf(capture, workspace)) {
-                pane.setPadding(space(10), space(8), space(10), space(10))
-            }
-            StudioCardStyle.bind(capture, StudioCardStyle.Role.CAMERA)
-            StudioCardStyle.bind(workspace, StudioCardStyle.Role.WORKSPACE)
-            capture.addView(heading("Camera mode"))
-            workspace.addView(heading("Workspace"))
+            capture.addView(session.dial,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
+            workspace.addView(session.header)
             val modeRow = StudioModeGrid(home).apply { tag = "studio_mode_grid" }
             val purpose = StudioCardCaption(home).apply {
                 tag = "workspace_mode_caption"
@@ -502,6 +504,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     button.tag = "home_mode_${mode.page.name}"
                     StudioCardStyle.bind(button, StudioCardStyle.Role.CAMERA, mode.chromeAccentColor)
                     button.isSingleLine = true
+                    button.studioMark(mode.page.name,studioTint(mode.page),true)
+                    button.minHeight=dp(58)
+                    button.setPaddingRelative(dp(5),dp(8),dp(5),dp(8))
                     modeRow.addView(button)
                 }
             }
@@ -516,6 +521,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 val modeName = if (selected.page == DevelopUgandaCameraPage.TIKTOK) "TikTok" else selected.shortName.lowercase(Locale.US)
                 openCamera.text = "Open $modeName camera"
                 openCamera.contentDescription = "Open ${selected.displayName}"
+                openCamera.studioMark(selected.page.name,studioTint(selected.page))
+                StudioCardStyle.bind(openCamera,StudioCardStyle.Role.CAMERA,studioTint(selected.page),true)
+                session.sync()
             }
             refreshModeSelection?.invoke()
             capture.addView(modeRow)
@@ -560,13 +568,16 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 }
             }
             drawPins()
-            workspace.addView(grid)
+            capture.addView(heading("Workspace").apply { setPadding(dp(3),dp(10),0,dp(6)) })
+            capture.addView(grid)
             for ((title,target) in mediaRoutes) homeActions["home."+title] = OperatorAction("home."+title,"Workspace",title){ v267Open(target) }
             val workflowActions = StudioTileGrid(home,114,2)
             workflowActions.addView(WorkflowSetup.button(home,"My workflow","home_my_workflow",::showOperatorWorkflow))
             workflowActions.addView(WorkflowSetup.button(home,"Review take","home_review_take") { ReviewSource.open(home) })
-            workspace.addView(workflowActions)
-            val setup = StudioTileGrid(home, 114, 2)
+            (workflowActions.getChildAt(0) as Button).studioMark("workflow",studioTint(DevelopUgandaCameraPage.TIKTOK))
+            (workflowActions.getChildAt(1) as Button).studioMark("review",studioTint(DevelopUgandaCameraPage.STATUS))
+            capture.addView(workflowActions,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
+            val setup = StudioTileGrid(home, 135, 4)
             setup.addView(tile("Camera settings", R.drawable.studio_camera) { v267Open(DevelopUgandaV275CameraSettingsActivity::class.java) })
             setup.addView(tile("Workflow settings", R.drawable.studio_settings) { v267Open(DevelopUgandaV275WorkflowSettingsActivity::class.java) })
             setup.addView(tile("Card appearance", R.drawable.studio_settings) {
@@ -592,7 +603,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             setup.addView(tile("Operator setups", R.drawable.studio_edit) {
                 WorkflowSetup.setups(home) { applyWorkflowSetup() }
             }.apply { tag = "workspace_operator_setups" })
-            workspaceWidgets = FieldWidgets.Workspace(home).also { workspace.addView(it) }
+            workspaceWidgets = FieldWidgets.Workspace(home).also { capture.addView(it) }
             val homeItems = linkedMapOf<String,View>(
                 "Camera guidance" to purpose,
                 "Camera mode buttons" to modeRow, "Open camera" to openCamera,
@@ -609,18 +620,32 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 for ((name,item) in homeItems) item.visibility =
                     if (operator.getBoolean("home.show.$name",true)) View.VISIBLE else View.GONE
             }
-            setup.addView(tile("Recording resolution",R.drawable.studio_camera) { RecordingResolution.launch(home) }.apply { tag="home_resolution" })
-            homeItems["Recording resolution"]=setup.getChildAt(setup.childCount-1)
-            setup.addView(tile("Clarity",R.drawable.studio_camera) { Clarity.launch(home) }.apply { tag="home_clarity" })
-            homeItems["Clarity"]=setup.getChildAt(setup.childCount-1)
-            setup.addView(tile("Shot match",R.drawable.studio_camera) { ShotMatch.launch(home) }.apply { tag="home_shot_match" })
-            homeItems["Shot match"]=setup.getChildAt(setup.childCount-1)
-            setup.addView(tile("Frame check",R.drawable.studio_camera) { FrameCheck.launch(home) }.apply { tag="home_frame_check" })
-            homeItems["Frame check"]=setup.getChildAt(setup.childCount-1)
-            setup.addView(tile("Composition guides",R.drawable.studio_camera) { CompositionGuides.launch(home) }.apply { tag="home_composition" })
-            homeItems["Composition guides"]=setup.getChildAt(setup.childCount-1)
-            setup.addView(tile("Spot colour",R.drawable.studio_camera) { SpotColour.launch(home) }.apply { tag="home_spot" })
-            homeItems["Spot colour"]=setup.getChildAt(setup.childCount-1)
+            val shortcuts = StudioTileGrid(home,115,2)
+            shortcuts.addView(WorkflowSetup.button(home,"All switches","desk_settings") {
+                session.current.show(home) { session.sync() }
+            }.apply { studioMark("settings",studioTint(DevelopUgandaCameraPage.MAIN)); minHeight=dp(48) })
+            shortcuts.addView(WorkflowSetup.button(home,"12 tools","desk_tools") {
+                StudioToolActions.directory(home)
+            }.apply { studioMark("tools",studioTint(DevelopUgandaCameraPage.INTERVIEW)); minHeight=dp(48) })
+            for (group in session.current.groups) {
+                val action=tile(group.title,R.drawable.studio_camera) { session.current.openTool(home,group.key) }
+                action.tag="home_"+group.key
+                val row=session.row(group,action)
+                homeItems[group.title]=row
+                workspace.addView(row)
+            }
+            workspace.addView(shortcuts,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(7) })
+            workspace.addView(text("Tap a tool to open it. Hold for settings.",12f,muted,false).apply {
+                setPadding(dp(4),dp(8),0,dp(4))
+            })
+            homeItems["Camera dial"]=session.dial
+            homeItems["All switches"]=shortcuts.getChildAt(0)
+            homeItems["12 tools"]=shortcuts.getChildAt(1)
+            homeItems["Shot path"]=titleRow.findViewWithTag<View>("home_shot_path")
+            homeActions["home.desk"]=OperatorAction("home.desk","Home","Camera switches") { session.current.show(home) { session.sync() } }
+            homeActions["home.path"]=OperatorAction("home.path","Home","Shot path") { StudioPath.show(home,session.current) { session.sync() } }
+            homeActions["home.tools"]=OperatorAction("home.tools","Home","12 Main camera tools") { StudioToolActions.directory(home) }
+            session.sync()
             val layoutButton = tile("Home layout",R.drawable.studio_settings) {
                 val box = WorkflowSetup.column(home)
                 for ((name,_) in homeItems) WorkflowSetup.toggle(home,box,name,"home.show.$name",
@@ -637,15 +662,17 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }.apply { tag="home_layout_options" }
             setup.addView(layoutButton)
             refreshHomeLayout?.invoke()
-            workspace.addView(setup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(8) })
-            workspace.addView(v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
+            val display=v267ActionButton("Display · ${DevelopUgandaResponsiveDeviceLayout.summary(home)}", muted) {
                 DevelopUgandaResponsiveDeviceLayout.showChooser(home, onChanged = { home.recreate() })
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            }.apply { minHeight=dp(48) }
+            setup.addView(display)
             addView(StudioHomePanes(home).apply {
                 tag = "studio_home_panes"
                 addView(capture)
                 addView(workspace)
             })
+            addView(heading("Studio settings").apply { setPadding(dp(3),dp(12),0,dp(8)) })
+            addView(setup)
             workspaceWidgets?.let { addView(it.panel) }
             DevelopUgandaV28012RuntimeGuard.lastCrashSummary(this@DevelopUgandaGeneralHubActivity)?.let { crash ->
                 addView(text(crash, 7.2f, red, true).apply {
@@ -688,6 +715,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         })
 
         stageLinks += "Prepare" to workflowSection("Prepare", "Prepare the shoot")
+        page.addView(routeCard("Camera switches","Set inspection, capture, guides, matching and colour by camera.",cyan,
+            DevelopUgandaCameraHealthActivity::class.java,openAction={
+                CameraSwitches(this,DevelopUgandaModeProfiles.selected(this).page).show(this) { refreshModeSelection?.invoke() }
+            },linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="desk_prepare_card" })
         page.addView(routeCard("Clarity settings","Choose higher bitrate masters independently for each camera.",cyan,
             DevelopUgandaCameraHealthActivity::class.java,openAction={ Clarity.prepare(this) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="clarity_prepare_card" })
@@ -754,6 +785,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Direct" to workflowSection("Direct", "Direct and monitor")
+        page.addView(routeCard("Shot path","Open the selected camera’s settings, shoot, compare, review and deliver.",cyan,
+            LocalDirectorMonitor::class.java,openAction={
+                StudioPath.show(this,CameraSwitches(this,DevelopUgandaModeProfiles.selected(this).page)) { refreshModeSelection?.invoke() }
+            },linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="desk_direct_card" })
         page.addView(routeCard("Clarity comparison","Choose which cameras show both sides of the detail preview.",cyan,
             LocalDirectorMonitor::class.java,openAction={ Clarity.prepare(this,true) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="clarity_direct_card" })
@@ -3070,6 +3105,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     private fun applyWorkflowSetup() {
         refreshHomeLayout?.invoke()
+        refreshModeSelection?.invoke()
         workspaceWidgets?.refresh()
         pageControls.refresh()
         refreshLiveCards(false)

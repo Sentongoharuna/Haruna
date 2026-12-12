@@ -35,6 +35,9 @@ internal object NumberedToolSetup {
                 val key = "tools.$field.$number"
                 WorkflowSetup.toggle(a,rows,label,key,{ p.getBoolean(key,fallback) }) { p.edit().putBoolean(key,it).apply() }
             }
+            option("show","Show in camera tool menu",true)
+            rows.addView(WorkflowSetup.title(a,"Quick action when tapped · hold the menu item for controls"))
+            StudioToolActions.toggle(a,rows,number)
             option("star","Star this tool",false)
             option("reading","Show its menu reading",p.getBoolean("tools.status",true))
             option("export","Include in tool metadata when its burn-in group is enabled",true)
@@ -45,7 +48,7 @@ internal object NumberedToolSetup {
             android.widget.Toast.makeText(a,"Step added to My workflow",android.widget.Toast.LENGTH_SHORT).show()
         })
         body.addView(WorkflowSetup.button(a,"Restore tool defaults","tools.defaults.$number") {
-            p.edit().remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").apply()
+            p.edit().remove("tools.show.$number").remove(StudioToolActions.key(number)).remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").apply()
             render()
         })
         WorkflowSetup.sheet(a,titles[number-1],body).setOnDismissListener { changed() }

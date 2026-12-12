@@ -18,6 +18,14 @@ internal class ClarityLoupe(c:Context):View(c) {
     private val d=resources.displayMetrics.density
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val area=RectF()
+    private val detailBox=RectF()
+    internal var split=.5f
+        private set
+    private var dragging=false
+    private fun shift(x:Float) {
+        split=((x-detailBox.left)/detailBox.width()).coerceIn(.04f,.96f)
+        invalidate()
+    }
     init {
         tag="clarity_loupe"
         contentDescription="Tap the left frame to inspect detail. Original on the left, filtered on the right."
@@ -31,6 +39,8 @@ internal class ClarityLoupe(c:Context):View(c) {
         val left=right-size
         val top=(h-size)*.5f+4*d
         val zoomBox=RectF(left,top,right,top+size)
+        detailBox.set(zoomBox)
+        val seam=left+size*split
         val imageBox=RectF(4*d,4*d,left-6*d,h+4*d)
         area.set(CameraFraming.frame(imageBox,image.width.toFloat()/image.height))
         pen.color=Color.WHITE
@@ -51,12 +61,18 @@ internal class ClarityLoupe(c:Context):View(c) {
         canvas.drawBitmap(sample.adjusted,null,zoomBox,pen)
         if(style.applies && style.compare) {
             val save=canvas.save()
-            canvas.clipRect(left,top,zoomBox.centerX(),zoomBox.bottom)
+            canvas.clipRect(left,top,seam,zoomBox.bottom)
             canvas.drawBitmap(sample.original,null,zoomBox,pen)
             canvas.restoreToCount(save)
             pen.color=Color.rgb(82,243,209)
             pen.strokeWidth=d
-            canvas.drawLine(zoomBox.centerX(),top,zoomBox.centerX(),zoomBox.bottom,pen)
+            canvas.drawLine(seam,top,seam,zoomBox.bottom,pen)
+            canvas.drawRoundRect(seam-2*d,zoomBox.centerY()-10*d,seam+2*d,zoomBox.centerY()+10*d,2*d,2*d,pen)
+        }
+        sample.monitor?.let {
+            pen.color=Color.WHITE
+            pen.isFilterBitmap=false
+            canvas.drawBitmap(it,null,zoomBox,pen)
         }
         pen.textAlign=Paint.Align.CENTER
         pen.textSize=minOf(12*d,imageBox.width()/8,size/10)
@@ -73,13 +89,16 @@ internal class ClarityLoupe(c:Context):View(c) {
         if(area.isEmpty) return false
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if(!area.contains(e.x,e.y)) return false
+                dragging=style.applies && style.compare && detailBox.contains(e.x,e.y)
+                if(dragging) shift(e.x) else if(!area.contains(e.x,e.y)) return false
                 parent.requestDisallowInterceptTouchEvent(true)
             }
-            MotionEvent.ACTION_CANCEL -> { parent.requestDisallowInterceptTouchEvent(false); return true }
+            MotionEvent.ACTION_MOVE -> if(dragging) shift(e.x)
+            MotionEvent.ACTION_CANCEL -> { dragging=false; parent.requestDisallowInterceptTouchEvent(false); return true }
             MotionEvent.ACTION_UP -> {
                 parent.requestDisallowInterceptTouchEvent(false)
                 performClick()
+                if(dragging) { shift(e.x); dragging=false; return true }
                 move((100*(e.x-area.left)/area.width()).roundToInt().coerceIn(0,100),
                     (100*(e.y-area.top)/area.height()).roundToInt().coerceIn(0,100))
             }

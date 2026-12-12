@@ -1,0 +1,109 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.Toast
+import kotlin.math.roundToInt
+
+/** A branch for each camera and inspector, with the actual destination alongside its routing option. */
+internal object StudioPath {
+    fun show(a:Activity,bank:CameraSwitches,changed:()->Unit) {
+        val page=bank.page
+        val p=WorkflowSetup.prefs(a)
+        val slot="path.tool.$page"
+        val d=a.resources.displayMetrics.density
+        fun px(n:Int)=(d*n).roundToInt()
+        val body=WorkflowSetup.column(a)
+        val chooser=StudioTileGrid(a,125,3)
+        body.addView(chooser)
+        val chain=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL }
+        body.addView(chain)
+        val tabs=mutableListOf<Button>()
+        fun render(g:CameraSwitches.Group) {
+            chain.removeAllViews()
+            tabs.forEachIndexed { i,t -> t.isSelected=bank.groups[i]==g }
+            val prefix="path.$page.${g.key}."
+            fun flag(id:String,label:String,default:Boolean)=CameraSwitches.Option(id,label,
+                { p.getBoolean(prefix+id,default) }, { p.edit().putBoolean(prefix+id,it).apply() })
+            val launch=flag("launch","Open this tool on entry",false)
+            val restrict=flag("restrict","Only this camera’s takes",true)
+            val edit=flag("edit","Open Editor before delivery",false)
+            fun step(number:Int,label:String,option:CameraSwitches.Option,subtitle:()->String,action:()->Unit) {
+                val row=LinearLayout(a).apply { gravity=Gravity.CENTER_VERTICAL }
+                val mark=object:View(a){
+                    val ink=Paint(Paint.ANTI_ALIAS_FLAG)
+                    override fun onDraw(canvas:Canvas) {
+                        val x=width*.5f
+                        val y=height*.5f
+                        ink.color=g.color
+                        ink.strokeWidth=1.6f*d
+                        ink.alpha=118
+                        if(number>1) canvas.drawLine(x,0f,x,y-10*d,ink)
+                        if(number<5) canvas.drawLine(x,y+10*d,x,height.toFloat(),ink)
+                        ink.alpha=255
+                        ink.style=Paint.Style.STROKE
+                        canvas.drawCircle(x,y,10*d,ink)
+                        ink.style=Paint.Style.FILL
+                        ink.textAlign=Paint.Align.CENTER
+                        ink.textSize=12*d
+                        canvas.drawText(number.toString(),x,y+4*d,ink)
+                    }
+                }
+                row.addView(mark,LinearLayout.LayoutParams(px(32),-1))
+                val content=LinearLayout(a).apply {
+                    orientation=LinearLayout.VERTICAL;setPadding(0,px(5),0,px(5))
+                }
+                val route=WorkflowSetup.button(a,label,"path_open_$number",action)
+                fun sync() {
+                    WorkflowMenuStyle.label(route,label,subtitle())
+                    route.contentDescription=label+" · "+subtitle()
+                }
+                sync()
+                content.addView(route)
+                WorkflowSetup.toggle(a,content,option.label,"path_switch_$number",option.read) {
+                    option.write(it)
+                    sync()
+                    changed()
+                }
+                row.addView(content,LinearLayout.LayoutParams(0,-2,1f))
+                chain.addView(row)
+            }
+            step(1,"Prepare",g.options.first(),{g.title+" settings"}) {
+                bank.show(a,g.key) { render(g);changed() }
+            }
+            step(2,"Shoot",launch,{if(launch.read()) g.title else studioName(page)+" camera"}) {
+                DevelopUgandaModeProfiles.rememberSelected(a,page)
+                if(launch.read()) bank.openTool(a,g.key)
+                else a.startActivity(Intent(a,DevelopUgandaModeProfiles.forPage(page).destination))
+            }
+            step(3,"Direct",g.options[1],{"Inspect with "+g.title}) { bank.openTool(a,g.key) }
+            step(4,"Review",restrict,{if(restrict.read()) studioName(page)+" videos" else "All videos"}) {
+                bank.review(a,g.key,if(restrict.read()) page else null)
+            }
+            step(5,"Deliver",edit,{if(edit.read()) "Editor" else "Delivery queue"}) {
+                if(edit.read()) a.startActivity(Intent(a,DevelopUgandaEditorActivity::class.java))
+                else a.startActivity(Intent(a,DevelopUgandaDeliveryQueueActivity::class.java))
+            }
+        }
+        for(group in bank.groups) {
+            val b=WorkflowSetup.button(a,group.title,"path_tab_"+group.key) {
+                p.edit().putString(slot,group.key).apply()
+                render(group)
+            }
+            tabs.add(b)
+            chooser.addView(b)
+        }
+        render(bank.groups.firstOrNull { it.key==p.getString(slot,null) } ?: bank.groups.first())
+        body.addView(WorkflowSetup.button(a,"Add this camera’s path to My workflow","path_add") {
+            OperatorWorkflow.add(a,"path.$page")
+            Toast.makeText(a,"Shot path added",Toast.LENGTH_SHORT).show()
+        })
+        WorkflowSetup.sheet(a,studioName(page)+" shot path",body)
+    }
+}

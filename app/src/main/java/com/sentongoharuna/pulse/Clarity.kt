@@ -188,12 +188,19 @@ internal object Clarity {
             rows.removeAllViews()
             toggle("enabled","Clarity filter",{style.enabled}) { style.copy(enabled=it) }
             toggle("compare","Compare original and clarity",{style.compare}) { style.copy(compare=it) }
+            toggle("peak","Highlight sharp edges in mint",{style.peaking}) { style.copy(peaking=it) }
+            toggle("zebra","Stripe highlights at 95% luma",{style.zebra}) { style.copy(zebra=it) }
             if(live && !recording()) {
                 toggle("richer","Higher master bitrate",{style.richer}) { style.copy(richer=it) }
+                toggle("motion_rate","Extra 10 bitrate points above 40 fps with higher bitrate",{style.motionRate}) { style.copy(motionRate=it) }
                 toggle("uhd","Prefer 4K in Auto",{style.uhd}) { style.copy(uhd=it) }
             }
             toggle("sharpen","Sharpen fine detail",{style.sharpen}) { style.copy(sharpen=it) }
             toggle("smooth","Smooth flat areas",{style.smooth}) { style.copy(smooth=it) }
+            toggle("diagonals","Include diagonal detail",{style.diagonals}) { style.copy(diagonals=it) }
+            toggle("noise_guard","Avoid sharpening isolated noise",{style.noiseGuard}) { style.copy(noiseGuard=it) }
+            toggle("texture","Boost fine textures",{style.texture}) { style.copy(texture=it) }
+            choice("balance","Edge balance · dark − / light +",(-50..50 step 10).toList(),"%",{style.balance}) { style.copy(balance=it) }
             toggle("halo","Limit edge halos",{style.halo}) { style.copy(halo=it) }
             toggle("protect","Protect deep shadows and whites",{style.protect}) { style.copy(protect=it) }
             toggle("location","Show inspection box",{style.location}) { style.copy(location=it) }
@@ -227,6 +234,7 @@ internal object Clarity {
             if(preview!=null) action("Refresh","refresh_now") { accept(SpotColour.liveFrame(preview,true,1440)) }
             else action("Centre","centre") { update(style.copy(x=50,y=50)) }
             box.addView(actions)
+            box.addView(WorkflowSetup.title(host,"Drag the split to compare. Edge and highlight marks stay on screen only."))
             if(!live) {
                 box.addView(saveButton)
                 box.addView(report)

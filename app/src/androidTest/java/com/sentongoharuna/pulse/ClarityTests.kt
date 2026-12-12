@@ -138,6 +138,15 @@ internal fun checkClarityWorkflow(test:Instrumentation,app:Context) = with(Guide
                             (find("clarity_summary") as TextView).text.contains("384")
                     }
                     shot("Review"+layout)
+                    click("clarity_peak")
+                    click("clarity_zebra")
+                    waitFor("screen-only clarity marks") {
+                        val loupe=find("clarity_loupe") as ClarityLoupe
+                        loupe.style.peaking && loupe.style.zebra && loupe.result?.monitor!=null
+                    }
+                    shot("Monitor"+layout)
+                    click("clarity_peak")
+                    click("clarity_zebra")
                     click("clarity_enabled")
                     waitFor("original only") { !(find("clarity_loupe") as ClarityLoupe).style.enabled }
                     check(!Clarity.reviewStyle(app,uri).enabled)

@@ -606,6 +606,7 @@ object DevelopUgandaV242QualityMatchPro {
                             DevelopUgandaBroadcastPresentation.workflowAction(this)
                             WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                             text = "Open 360° video"
+                            tag = "studio_open_sphere"
                             setOnClickListener {
                                 SphericalReframeDialog().show(activity.supportFragmentManager, "du_spherical_reframe")
                             }
@@ -621,6 +622,7 @@ object DevelopUgandaV242QualityMatchPro {
                             DevelopUgandaBroadcastPresentation.workflowAction(this)
                             WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)
                             text = "Build 3D scene from video"
+                            tag = "studio_open_scene"
                             setOnClickListener {
                                 SpatialSceneDialog().show(activity.supportFragmentManager, "du_spatial_scene")
                             }
@@ -631,7 +633,7 @@ object DevelopUgandaV242QualityMatchPro {
                         { activity.irisSummary() },
                         "Check the active lens aperture and compare supported stops."
                     ) { box, refreshHeader ->
-                        box.addView(v253MiniAction("USE ON CAMERA") { setDrawer(false); showIrisBar() })
+                        box.addView(v253MiniAction("USE ON CAMERA") { setDrawer(false); showIrisBar() }.apply { tag = "studio_open_iris" })
                         val readout = v253LiveValue(activity.irisReading())
                         box.addView(readout)
                         val guide = v253LiveValue("")
@@ -744,7 +746,7 @@ object DevelopUgandaV242QualityMatchPro {
                     v253CameraTool("Tool 12 • Metalens Color Fringe Correction", { "COLOR ALIGN" },
                         "Reduce colored outlines near the edges of a still image by aligning red and blue with green.",
                         "Freeze a camera frame or open a photo. Try Auto, fine-tune the red and blue sliders, compare the original, then save a corrected PNG.") { box, _ ->
-                        box.addView(v253MiniAction("OPEN FRINGE CORRECTION") { FringeDialog().show(activity.supportFragmentManager, "du_metalens_fringe") })
+                        box.addView(v253MiniAction("OPEN FRINGE CORRECTION") { FringeDialog().show(activity.supportFragmentManager, "du_metalens_fringe") }.apply { tag = "studio_open_fringe" })
                     }
                 ))
             }

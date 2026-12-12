@@ -14,7 +14,9 @@ internal data class ClarityStyle(
     val halo:Boolean=true, val protect:Boolean=true, val compare:Boolean=true,
     val refresh:Boolean=false, val location:Boolean=true, val strength:Int=65,
     val radius:Int=1, val threshold:Int=6, val smoothing:Int=30, val zoom:Int=3,
-    val x:Int=50, val y:Int=50
+    val x:Int=50, val y:Int=50,
+    val diagonals:Boolean=true, val noiseGuard:Boolean=true, val texture:Boolean=false,
+    val balance:Int=0, val peaking:Boolean=false, val zebra:Boolean=false, val motionRate:Boolean=false
 ) {
     fun encode()=JSONObject().apply {
         put("richer",richer)
@@ -35,16 +37,23 @@ internal data class ClarityStyle(
         put("zoom",zoom)
         put("x",x)
         put("y",y)
+        put("diagonals",diagonals)
+        put("noiseGuard",noiseGuard)
+        put("texture",texture)
+        put("balance",balance)
+        put("peaking",peaking)
+        put("zebra",zebra)
+        put("motionRate",motionRate)
     }.toString()
-    fun captureChanged(other:ClarityStyle)=richer!=other.richer || uhd!=other.uhd || boost!=other.boost
+    fun captureChanged(other:ClarityStyle)=richer!=other.richer || uhd!=other.uhd || boost!=other.boost || motionRate!=other.motionRate
     val applies get()=enabled && ((sharpen && strength>0) || (smooth && smoothing>0))
     fun preset(index:Int):ClarityStyle {
-        val base=copy(enabled=true,sharpen=true,halo=true,protect=true,smooth=true,radius=1)
+        val base=copy(enabled=true,sharpen=true,halo=true,protect=true,smooth=true,radius=1,diagonals=true,noiseGuard=true,texture=false,balance=0)
         return when(index) {
-            1 -> base.copy(strength=95,threshold=4,smoothing=15)
+            1 -> base.copy(strength=95,threshold=4,smoothing=15,texture=true,balance=-20)
             2 -> base.copy(strength=38,threshold=10,smoothing=46)
             3 -> base.copy(strength=40,threshold=16,smoothing=72,radius=2)
-            4 -> base.copy(strength=85,threshold=8,smoothing=25,radius=2)
+            4 -> base.copy(strength=85,threshold=8,smoothing=25,radius=2,texture=true,balance=-10)
             else -> base.copy(strength=65,threshold=6,smoothing=30)
         }
     }
@@ -59,7 +68,9 @@ internal data class ClarityStyle(
                 ClarityStyle(flag("richer"),flag("uhd",false),n("boost",20,60),flag("enabled"),
                     flag("sharpen"),flag("smooth"),flag("halo"),flag("protect"),flag("compare"),
                     flag("refresh",false),flag("location"),n("strength",65,150),n("radius",1,4,1),
-                    n("threshold",6,40),n("smoothing",30),n("zoom",3,8,1),n("x",50),n("y",50))
+                    n("threshold",6,40),n("smoothing",30),n("zoom",3,8,1),n("x",50),n("y",50),
+                    flag("diagonals"),flag("noiseGuard"),flag("texture",false),
+                    n("balance",0,50,-50),flag("peaking",false),flag("zebra",false),flag("motionRate",false))
             }.getOrNull()
         }
     }
@@ -78,7 +89,8 @@ internal object ClarityImage {
             Quality.SD -> 4
             else -> return base
         }
-        return maxOf(base,(maxOf(base,floor*1_000_000).toLong()*(100+s.boost)/100).coerceAtMost(150_000_000L).toInt())
+        val extra = if (fast && s.motionRate) 10 else 0
+        return maxOf(base,(maxOf(base,floor*1_000_000).toLong()*(100+s.boost+extra)/100).coerceAtMost(150_000_000L).toInt())
     }
     fun region(w:Int,h:Int,s:ClarityStyle):Rect {
         val edge=maxOf(1,minOf(w,h)/s.zoom)
@@ -86,11 +98,11 @@ internal object ClarityImage {
         val y=(h*s.y/100-edge/2).coerceIn(0,h-edge)
         return Rect(x,y,x+edge,y+edge)
     }
-    data class Sample(val original:Bitmap,val adjusted:Bitmap,val crop:Rect,val changed:Int)
+    data class Sample(val original:Bitmap,val adjusted:Bitmap,val crop:Rect,val changed:Int,val monitor:Bitmap?=null)
     fun sample(source:Bitmap,s:ClarityStyle):Sample {
         val r=region(source.width,source.height,s)
         val raw=Bitmap.createBitmap(source,r.left,r.top,r.width(),r.height())
-        if(!s.applies) return Sample(raw,raw,r,0)
+        if(!s.applies && !s.peaking && !s.zebra) return Sample(raw,raw,r,0)
         val w=raw.width
         val h=raw.height
         val rgb=IntArray(w*h)
@@ -101,6 +113,7 @@ internal object ClarityImage {
         }
         val gain=if(s.sharpen) s.strength*.01f else 0f
         val clean=if(s.smooth) s.smoothing*.01f else 0f
+        val monitor=if(s.peaking || s.zebra) IntArray(rgb.size) else null
         var changed=0
         for(y in 0 until h) {
             val top=maxOf(0,y-s.radius)*w
@@ -112,13 +125,34 @@ internal object ClarityImage {
                 val right=luma[y*w+minOf(w-1,x+s.radius)]
                 val up=luma[top+x]
                 val down=luma[bottom+x]
-                val lo=minOf(minOf(left,right),minOf(up,down))
-                val hi=maxOf(maxOf(left,right),maxOf(up,down))
-                val detail=mid-(left+right+up+down)*.25f
-                val edge=((hi-lo+abs(detail)-s.threshold)/18f).coerceIn(0f,1f)
+                var lo=minOf(minOf(left,right),minOf(up,down))
+                var hi=maxOf(maxOf(left,right),maxOf(up,down))
+                var mean=(left+right+up+down)*.25f
+                if(s.diagonals) {
+                    val x0=maxOf(0,x-s.radius)
+                    val x1=minOf(w-1,x+s.radius)
+                    val a=luma[top+x0]; val b=luma[top+x1]
+                    val c=luma[bottom+x0]; val d=luma[bottom+x1]
+                    lo=minOf(lo,minOf(a,b),minOf(c,d))
+                    hi=maxOf(hi,maxOf(a,b),maxOf(c,d))
+                    mean=(2f*mean+(a+b+c+d)*.25f)/3f
+                }
+                val span=hi-lo
+                // Monitoring marks are a separate bitmap and never part of a saved copy.
+                if(monitor!=null) monitor[i]=when {
+                    s.zebra && mid>=242f && (x+y)%10<5 -> Color.argb(224,255,104,57)
+                    s.peaking && maxOf(abs(right-left),abs(up-down))>36f -> Color.argb(209,41,255,209)
+                    else -> 0
+                }
+                if(!s.applies) continue
+                val detail=mid-mean
+                val isolated=s.noiseGuard && abs(detail)>s.threshold && span<abs(detail)*.35f
+                val edge=if(isolated) 0f else ((span+abs(detail)-s.threshold)/18f).coerceIn(0f,1f)
                 val guard=if(s.protect) (minOf(mid,255-mid)/32f).coerceIn(0f,1f) else 1f
-                val limit=if(s.halo) maxOf(1f,12f-(hi-lo)*.085f) else 48f
-                val offset=(detail*(edge*gain-(1f-edge)*clean)*guard).coerceIn(-limit,limit).roundToInt()
+                val limit=if(s.halo) maxOf(1f,12f-span*.085f) else 48f
+                val fine=if(s.texture) 1f+.45f*(1f-span/72f).coerceIn(0f,1f) else 1f
+                val weight=1f+(if(detail<0f) -s.balance else s.balance)*.01f
+                val offset=(detail*(edge*gain*fine*weight-(1f-edge)*clean)*guard).coerceIn(-limit,limit).roundToInt()
                 if(offset==0) continue
                 val c=rgb[i]
                 rgb[i]=Color.rgb((Color.red(c)+offset).coerceIn(0,255),(Color.green(c)+offset).coerceIn(0,255),
@@ -126,6 +160,7 @@ internal object ClarityImage {
                 if(rgb[i]!=c) changed++
             }
         }
-        return Sample(raw,Bitmap.createBitmap(rgb,w,h,Bitmap.Config.ARGB_8888),r,changed)
+        return Sample(raw,Bitmap.createBitmap(rgb,w,h,Bitmap.Config.ARGB_8888),r,changed,
+            monitor?.let { Bitmap.createBitmap(it,w,h,Bitmap.Config.ARGB_8888) })
     }
 }

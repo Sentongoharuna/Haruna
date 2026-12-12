@@ -58,6 +58,8 @@ internal object OperatorWorkflow {
                 }
             }
             entry("review.${mode.page}","Review","Review "+mode.shortName+" takes") { ReviewSource.open(a,mode.page) }
+            entry("desk.${mode.page}","Cameras","${mode.shortName} switches") { CameraSwitches(a,mode.page).show(a,changed=changed) }
+            entry("path.${mode.page}","Cameras","${mode.shortName} shot path") { StudioPath.show(a,CameraSwitches(a,mode.page),changed) }
             entry("clarity.${mode.page}","Cameras","${mode.shortName} clarity") { Clarity.launch(a,mode.page) }
             entry("match.${mode.page}","Cameras","${mode.shortName} shot match") { ShotMatch.launch(a,mode.page) }
             entry("frame.${mode.page}","Cameras","${mode.shortName} frame check") { FrameCheck.launch(a,mode.page) }

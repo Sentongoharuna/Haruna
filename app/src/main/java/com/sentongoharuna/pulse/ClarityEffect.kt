@@ -17,6 +17,7 @@ internal class ClarityEffect(val style:ClarityStyle):GlEffect {
             """precision highp float;
                uniform sampler2D frame;
                uniform float dx,dy,gain,clean,threshold,protect,halos;
+               uniform float diagonals,noiseGuard,textureGain,balance;
                varying vec2 uv;
                const vec3 weights=vec3(.2126,.7152,.0722);
                float light(vec2 p){ return dot(texture2D(frame,clamp(p,0.,1.)).rgb,weights)*255.; }
@@ -25,12 +26,23 @@ internal class ClarityEffect(val style:ClarityStyle):GlEffect {
                    float mid=dot(c.rgb,weights)*255.;
                    float l=light(uv-vec2(dx,0.)), r=light(uv+vec2(dx,0.));
                    float t=light(uv-vec2(0.,dy)), b=light(uv+vec2(0.,dy));
-                   float span=max(max(l,r),max(t,b))-min(min(l,r),min(t,b));
-                   float detail=mid-(l+r+t+b)*.25;
+                   float lo=min(min(l,r),min(t,b)), hi=max(max(l,r),max(t,b));
+                   float mean=(l+r+t+b)*.25;
+                   if(diagonals>.5){
+                       float a=light(uv-vec2(dx,dy)), e=light(uv+vec2(dx,dy));
+                       float f=light(uv+vec2(-dx,dy)), g=light(uv+vec2(dx,-dy));
+                       lo=min(lo,min(min(a,e),min(f,g)));
+                       hi=max(hi,max(max(a,e),max(f,g)));
+                       mean=(2.*mean+(a+e+f+g)*.25)/3.;
+                   }
+                   float span=hi-lo, detail=mid-mean;
                    float edge=clamp((span+abs(detail)-threshold)/18.,0.,1.);
+                   if(noiseGuard>.5 && abs(detail)>threshold && span<abs(detail)*.35) edge=0.;
+                   float fine=1.+textureGain*clamp(1.-span/72.,0.,1.);
+                   float weight=1.+(detail<0.?-balance:balance);
                    float guard=mix(1.,clamp(min(mid,255.-mid)/32.,0.,1.),protect);
                    float cap=mix(48.,max(1.,12.-span*.085),halos);
-                   float offset=clamp(detail*(edge*gain-(1.-edge)*clean)*guard,-cap,cap);
+                   float offset=clamp(detail*(edge*gain*fine*weight-(1.-edge)*clean)*guard,-cap,cap);
                    gl_FragColor=vec4(clamp(c.rgb+offset/255.,0.,1.),c.a);
                }"""
         )
@@ -52,6 +64,10 @@ internal class ClarityEffect(val style:ClarityStyle):GlEffect {
             gl.setFloatUniform("threshold",style.threshold.toFloat())
             gl.setFloatUniform("protect",if(style.protect) 1f else 0f)
             gl.setFloatUniform("halos",if(style.halo) 1f else 0f)
+            gl.setFloatUniform("diagonals",if(style.diagonals) 1f else 0f)
+            gl.setFloatUniform("noiseGuard",if(style.noiseGuard) 1f else 0f)
+            gl.setFloatUniform("textureGain",if(style.texture) .45f else 0f)
+            gl.setFloatUniform("balance",style.balance*.01f)
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
         }

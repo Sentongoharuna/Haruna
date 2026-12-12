@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29803' in gradle and 'versionName = "298.03-clarity"' in gradle,
+need('versionCode = 29804' in gradle and 'versionName = "298.04-studio"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -825,12 +825,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29803',
-    'versionName = "298.03-clarity"',
-    "Run all 115 bounded API 35 device tests",
+    'versionCode = 29804',
+    'versionName = "298.04-studio"',
+    "Run all 120 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29803-CLARITY-APK-",
+    "00-DOWNLOAD-DU29804-STUDIO-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1194,10 +1194,21 @@ need(
     "global font-scale device test must remain last",
 )
 
+need(test_inventory.count('" to ') == 120, "Studio device-test roster incomplete")
+for file, tokens in {
+    "CameraSwitches.kt": ("Clarity.cameraStyle", "FrameCheck.cameraStyle", "ShotMatch.cameraStyle", "CompositionGuides.cameraStyle", "spotColour.", "desk_switch_"),
+    "StudioPath.kt": ("bank.openTool", "bank.review", "DevelopUgandaDeliveryQueueActivity", "path_switch_"),
+    "CameraToolsMenu.kt": ("StudioToolActions.execute", "showControls"),
+    "ClarityEffect.kt": ("noiseGuard","textureGain","diagonals","balance"),
+    "ClarityImage.kt": ("noiseGuard","s.texture","s.diagonals","s.balance","s.motionRate"),
+}.items():
+    source=read(file)
+    for needle in tokens:
+        need(needle in source, f"Studio integration missing in {file}: {needle}")
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.03-clarity",
+    "release": "298.04-studio",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

@@ -50,6 +50,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "studioClarityNoiseGuardsAndScreenOnlyMarks" to { checkNewDetailMath() },
+            "studioSwitchesPersistPerCamera" to { checkStudioOptions(this,app) },
+            "studioDashboardOnUnfoldedPhone" to { checkStudioDashboard(this,app,true) },
+            "studioDashboardOnCompactPhone" to { checkStudioDashboard(this,app,false) },
+            "studioTwelveQuickActions" to { checkStudioDirectory(this,app) },
             "claritySharpnessNoiseAndBitrate" to { checkClarityMath() },
             "clarityOnMainCamera" to { checkClarityCamera(this,app,DevelopUgandaCameraPage.MAIN) },
             "clarityOnLiveCamera" to { checkClarityCamera(this,app,DevelopUgandaCameraPage.LIVE) },
