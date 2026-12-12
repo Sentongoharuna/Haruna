@@ -199,6 +199,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
                 skin.pick(pack);draw(0,false)
             }
             b.isSelected=skin.finish==pack
+            if(b.isSelected)b.setTextColor(theme.accent)
             b.contentDescription=pack.label+" colour scheme"
             b.gravity=Gravity.CENTER_VERTICAL or Gravity.START
             b.compoundDrawablePadding=px(7)
@@ -213,6 +214,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         val swatches=StudioTileGrid(a,143,3)
         channels.forEachIndexed { i,name -> swatches.addView(colourItem(name,"tone.$i",skin.color(i))) }
         add(swatches)
+        control("keepOverrides","Keep existing page and camera colour overrides")
         control("contrast","Brighter secondary text",false)
         control("grid","Blueprint grid on camera dial",skin.grid)
         slider("pitch","Grid spacing",10,28,skin.n("pitch",16,10,28)," dp")

@@ -60,7 +60,8 @@ object DevelopUgandaFivemods8Theme {
     @get:ColorInt val transparent: Int get() = color(R.color.du_transparent)
 
     fun modeAccent(page: DevelopUgandaCameraPage, fallback: Int): Int =
-        DevelopUgandaAppearance.modeChoice(applicationContext, page)?.let { color(it.resource) } ?: interfaceSkin.mode(page,fallback)
+        if(interfaceSkin.flag("keepOverrides")) DevelopUgandaAppearance.modeChoice(applicationContext,page)?.let { color(it.resource) }
+            ?: interfaceSkin.mode(page,fallback) else interfaceSkin.mode(page,fallback)
 
     val spacingUnitPx: Int
         get() = (applicationContext.resources.getDimensionPixelSize(R.dimen.du_spacing_unit) *

@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.*
+import android.view.MotionEvent
 
 internal fun checkInterface(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)) {
     inStudio {
@@ -36,6 +37,16 @@ internal fun checkInterface(test:Instrumentation,app:Context,fold:Boolean)=with(
                 ui { check(find("ui_apply")?.isEnabled==true) }
                 if(!fold) {
                     shot("Looks")
+                    click("ui_tone.2")
+                    click("swatch_21323C")
+                    ui {
+                        val input=requireNotNull(find("ui_color_input"))
+                        check(input.rootView.findViewById<Button>(android.R.id.button1).performClick())
+                    }
+                    test.waitForIdleSync()
+                    ui { check(find("ui_apply")?.isEnabled==false) { "Low contrast must block Apply" } }
+                    click("ui_look_COPPER")
+                    ui { check(find("ui_apply")?.isEnabled==true) }
                     click("ui_tab_1")
                     ui { (find("ui_fontScale") as SeekBar).progress=7 }
                     shot("Type")
@@ -80,6 +91,29 @@ internal fun checkInterface(test:Instrumentation,app:Context,fold:Boolean)=with(
                 check(Clarity.cameraStyle(app,main).smoothing==30)
                 click("knob_rate");click("rack_minus");close("rack_value")
                 check(Clarity.cameraStyle(app,live).boost==20)
+                if(fold)for(mode in DevelopUgandaModeProfiles.all()) {
+                    click("home_mode_"+mode.page.name)
+                    fun drag(cancel:Boolean) {
+                        ui {
+                            val knob=requireNotNull(find("knob_rate"))
+                            val t=SystemClock.uptimeMillis()
+                            fun send(action:Int,frac:Float) {
+                                val e=MotionEvent.obtain(t,t+(100*frac).toLong(),action,frac*knob.width,.5f*knob.height,0)
+                                try { knob.dispatchTouchEvent(e) } finally { e.recycle() }
+                            }
+                            send(MotionEvent.ACTION_DOWN,.2f)
+                            send(MotionEvent.ACTION_MOVE,.75f)
+                            send(if(cancel)MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP,.8f)
+                        }
+                    }
+                    val before=DevelopUgandaModeProfiles.all().associate { it.page to Clarity.cameraStyle(app,it.page) }
+                    drag(true)
+                    check(Clarity.cameraStyle(app,mode.page)==before.getValue(mode.page))
+                    drag(false)
+                    val changed=Clarity.cameraStyle(app,mode.page)
+                    check(changed.boost>before.getValue(mode.page).boost && changed.boost<=60)
+                    for((other,original) in before)if(other!=mode.page)check(Clarity.cameraStyle(app,other)==original)
+                }
             } finally {finish(b)}
         } finally {
             store.edit().apply { for((k,v) in old)putString(k,v) }.commit()

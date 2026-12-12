@@ -10,7 +10,7 @@ import java.util.Locale
 /** A draft is private to its editor. Only Apply replaces the shared rendering settings. */
 internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
     enum class Finish(val label:String,val swatches:String,val rounding:Int,val knob:String) {
-        PLAN("Blueprint","071922 112E39 F4FCFF 61E5D2 497580 146057",13,"Black"),
+        PLAN("Blueprint","071922 112E39 F4FCFF 61E5D2 497580 146057",18,"Black"),
         COPPER("Copper","131519 26282E FFF9EF FFA66A 71615B A1401A",16,"Brass"),
         PEARL("Pearl","121B25 253341 F5FAFF 71F9E8 728493 195B79",21,"Silver"),
         NIGHT("Night","090C1E 181E39 F5F5FF C6B4FF 575F88 553F92",10,"Black"),
@@ -45,7 +45,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
     fun stage(name:String):Int=spec.optInt("stage.$name",accent) or Color.BLACK
     fun mode(page:DevelopUgandaCameraPage,fallback:Int):Int=if(spec.has("lens."+page.name)) spec.optInt("lens."+page.name,fallback) or Color.BLACK else fallback
     fun colourFor(part:DevelopUgandaAppearance.Surface,muted:Boolean,base:Int,manual:Boolean):Int {
-        if(manual && !spec.has("finish") && !spec.has("tone."+part.ordinal))return base
+        if(manual && flag("keepOverrides"))return base
         return if(muted) ColorUtils.blendARGB(ink,panel,if(flag("contrast",false)) .04f else .22f) else color(part.ordinal)
     }
     fun font(bold:Boolean):Typeface {
