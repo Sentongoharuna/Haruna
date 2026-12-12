@@ -105,17 +105,24 @@ internal object SpotColour {
     }
 
     fun readFrame(a: Activity, uri: Uri, at: Long, deliver: (Bitmap?) -> Unit) {
+        readMoment(a,uri,at) { image,_ -> deliver(image) }
+    }
+
+    fun readMoment(a:Activity,uri:Uri,requested:Long,deliver:(Bitmap?,Long)->Unit) {
         decoder.execute {
+            var at=requested.coerceAtLeast(0L)
             val frame = runCatching {
                 val reader = MediaMetadataRetriever()
                 try {
                     reader.setDataSource(a.applicationContext, uri)
+                    val duration=reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                    if(duration!=null && duration>0L) at=minOf(at,duration-1)
                     if (Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(at * 1000,
                         MediaMetadataRetriever.OPTION_CLOSEST, EDGE, EDGE)
                     else reader.getFrameAtTime(at * 1000, MediaMetadataRetriever.OPTION_CLOSEST)?.let(::scaled)
                 } finally { reader.release() }
             }.getOrNull()
-            a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) deliver(frame) }
+            a.runOnUiThread { if (!a.isFinishing && !a.isDestroyed) deliver(frame,at) }
         }
     }
 

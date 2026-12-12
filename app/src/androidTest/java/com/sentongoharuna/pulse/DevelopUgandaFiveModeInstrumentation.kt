@@ -50,6 +50,13 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "shotMatchPixelMath" to { checkMatchMath() },
+            "shotMatchOnMainCamera" to { checkMatchCamera(this,app,DevelopUgandaCameraPage.MAIN) },
+            "shotMatchOnLiveCamera" to { checkMatchCamera(this,app,DevelopUgandaCameraPage.LIVE) },
+            "shotMatchOnTiktokCamera" to { checkMatchCamera(this,app,DevelopUgandaCameraPage.TIKTOK) },
+            "shotMatchOnStatusCamera" to { checkMatchCamera(this,app,DevelopUgandaCameraPage.STATUS) },
+            "shotMatchOnInterviewCamera" to { checkMatchCamera(this,app,DevelopUgandaCameraPage.INTERVIEW) },
+            "shotMatchHomeToReviewOnPhoneAndFold" to { checkMatchWorkflow(this,app) },
             "frameCheckOnMainCamera" to { checkFrameCamera(this,app,DevelopUgandaCameraPage.MAIN) },
             "frameCheckOnLiveCamera" to { checkFrameCamera(this,app,DevelopUgandaCameraPage.LIVE) },
             "frameCheckOnTiktokCamera" to { checkFrameCamera(this,app,DevelopUgandaCameraPage.TIKTOK) },

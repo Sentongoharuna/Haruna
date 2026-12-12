@@ -79,6 +79,11 @@ internal class RecordingResolution(
     fun bound(size: Size?, range: String, rate: String, bits: Int) {
         delivered=size; rangeLabel=range; fpsLabel=rate; bitrate=bits
         refresh()
+        if (host.intent.getBooleanExtra(ShotMatch.OPEN,false) && !host.isFinishing) {
+            host.intent.removeExtra(ShotMatch.OPEN)
+            val view=preview()
+            FrameCheck.openWhenReady(host,page,view) { ShotMatch.camera(host,page,view,it) }
+        }
         if (host.intent.getBooleanExtra(FrameCheck.OPEN,false) && !host.isFinishing) {
             host.intent.removeExtra(FrameCheck.OPEN)
             host.window.decorView.post { if (!host.isFinishing && !host.isDestroyed) FrameCheck.openWhenReady(host,page,preview()) }
@@ -155,7 +160,8 @@ internal class RecordingResolution(
         return false
     }
     fun snapshot() = ResolutionReceipt.Request(wanted,profiles[wanted]?.let(::size),delivered,page.name,lens,rangeLabel,fpsLabel,
-        CompositionGuides.cameraStyle(host,page).encode(),FrameCheck.cameraStyle(host,page).encode())
+        CompositionGuides.cameraStyle(host,page).encode(),FrameCheck.cameraStyle(host,page).encode(),
+        ShotMatch.cameraStyle(host,page).encode())
     private fun choose(title:String,items:List<String>,value:String,stored:(String)->Unit) {
         DevelopUgandaDialogStyler.PageBuilder(host).setTitle(title)
             .setSingleChoiceItems(items.toTypedArray(),items.indexOf(value)) { dialog,i -> dialog.dismiss(); stored(items[i]); refresh() }
@@ -201,6 +207,7 @@ internal class RecordingResolution(
             control("Viewfinder tags","resolution_tags"){ tags() }
             control("Recording budget","resolution_budget"){ ProductionRunSheet.show(host,page) }
             control("Composition guides","camera_composition_guides") { CompositionGuides.camera(host,page) }
+            control("Shot match","camera_shot_match") { ShotMatch.camera(host,page,preview()) }
             control("Frame check","camera_frame_check") { FrameCheck.camera(host,page,preview()) }
             control("Spot colour","resolution_spot") { SpotColour.camera(host,page,preview()) }
             control("Verify a saved take","resolution_verify",!recording()) { ReviewSource.open(host,page,inspectSize=true) }

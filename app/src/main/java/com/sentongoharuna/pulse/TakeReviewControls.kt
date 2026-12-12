@@ -177,6 +177,10 @@ internal class TakeReviewControls(private val host: Activity, private val player
             }
         }
         val options=grid(body)
+        options.addView(WorkflowSetup.button(host,"Shot match","review_shot_match") {
+            player.pause()
+            ShotMatch.review(host,uri,player.currentPosition)
+        })
         options.addView(WorkflowSetup.button(host,"Frame check","review_frame_check") { player.pause(); inspectFrame() })
         options.addView(WorkflowSetup.button(host,"Composition guides","review_composition") { player.pause(); inspectGuides() })
         options.addView(WorkflowSetup.button(host,"Spot colour","review_spot") {

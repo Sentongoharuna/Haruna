@@ -65,7 +65,7 @@ internal class GuideChecks(val test:Instrumentation,val app:Context) {
         val oldSize=Regex("""Override size: (\d+x\d+)""").find(shell("wm size"))?.groupValues?.get(1)
         val oldDensity=Regex("""Override density: (\d+)""").find(shell("wm density"))?.groupValues?.get(1)
         val prefs=WorkflowSetup.prefs(app)
-        val keys=DevelopUgandaModeProfiles.all().flatMap { listOf(CompositionGuides.key(it.page),FrameCheck.key(it.page)) }
+        val keys=DevelopUgandaModeProfiles.all().flatMap { listOf(CompositionGuides.key(it.page),FrameCheck.key(it.page),ShotMatch.key(it.page)) }
         val original=keys.associateWith { prefs.getString(it,null) }
         val selected=DevelopUgandaModeProfiles.selected(app).page
         val coach=app.duSharedPreferences(DevelopUgandaV270Guidance.PREFS_NAME,Context.MODE_PRIVATE)

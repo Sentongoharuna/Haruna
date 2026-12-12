@@ -308,7 +308,9 @@ class DevelopUgandaStoryPlayerActivity :
         val inspectColour=intent.getBooleanExtra(SpotColour.OPEN,false)
         val inspectGuides=intent.getBooleanExtra(CompositionGuides.OPEN,false)
         val inspectFrame=intent.getBooleanExtra(FrameCheck.OPEN,false)
-        exo.playWhenReady = !inspectSize && !inspectColour && !inspectGuides && !inspectFrame
+        val inspectMatch=intent.getBooleanExtra(ShotMatch.OPEN,false)
+        exo.playWhenReady = !inspectSize && !inspectColour && !inspectGuides && !inspectFrame && !inspectMatch
+        if (inspectMatch) { intent.removeExtra(ShotMatch.OPEN); ShotMatch.review(this,uri,startPositionMs) }
         if (inspectFrame) { intent.removeExtra(FrameCheck.OPEN); editFrame(startPositionMs) }
         if (inspectGuides) { intent.removeExtra(CompositionGuides.OPEN); editGuides() }
         if(inspectColour) {

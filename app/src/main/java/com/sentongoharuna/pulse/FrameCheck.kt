@@ -33,7 +33,8 @@ internal object FrameCheck {
         a.startActivity(Intent(a,DevelopUgandaModeProfiles.forPage(page).destination).putExtra(OPEN,true))
     }
 
-    fun openWhenReady(a: Activity,page: DevelopUgandaCameraPage,preview: PreviewView) {
+    fun openWhenReady(a: Activity,page: DevelopUgandaCameraPage,preview: PreviewView,
+                      open:(Bitmap?)->Unit = { camera(a,page,preview,it) }) {
         val start=android.os.SystemClock.uptimeMillis()
         preview.post(object:Runnable {
             override fun run() {
@@ -41,7 +42,7 @@ internal object FrameCheck {
                 val first=SpotColour.liveFrame(preview,true)
                 val timeout=if (page==DevelopUgandaCameraPage.LIVE) 8500L else 4000L
                 if (first!=null || android.os.SystemClock.uptimeMillis()-start>=timeout) {
-                    camera(a,page,preview,first)
+                    open(first)
                 } else preview.postDelayed(this,180L)
             }
         })

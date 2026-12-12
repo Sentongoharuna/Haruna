@@ -611,6 +611,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             setup.addView(tile("Recording resolution",R.drawable.studio_camera) { RecordingResolution.launch(home) }.apply { tag="home_resolution" })
             homeItems["Recording resolution"]=setup.getChildAt(setup.childCount-1)
+            setup.addView(tile("Shot match",R.drawable.studio_camera) { ShotMatch.launch(home) }.apply { tag="home_shot_match" })
+            homeItems["Shot match"]=setup.getChildAt(setup.childCount-1)
             setup.addView(tile("Frame check",R.drawable.studio_camera) { FrameCheck.launch(home) }.apply { tag="home_frame_check" })
             homeItems["Frame check"]=setup.getChildAt(setup.childCount-1)
             setup.addView(tile("Composition guides",R.drawable.studio_camera) { CompositionGuides.launch(home) }.apply { tag="home_composition" })
@@ -684,6 +686,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         })
 
         stageLinks += "Prepare" to workflowSection("Prepare", "Prepare the shoot")
+        page.addView(routeCard("Shot match reference","Choose a take and send a still to a camera before filming.",cyan,
+            DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectMatch=true) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="match_prepare_card" })
         page.addView(
             routeCard(
                 "Story planner",
@@ -713,6 +718,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Shoot" to workflowSection("Shoot", "Choose a camera")
+        page.addView(routeCard("Shot match","Match the current view to a pinned still with a split, blend or difference view.",cyan,
+            DevelopUgandaAllProCameraActivity::class.java,openAction={ ShotMatch.launch(this) },
+            linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="match_shoot_card" })
         page.addView(routeCard("Frame check","Check RGB clipping and leave room for captions and buttons.",cyan,
             DevelopUgandaAllProCameraActivity::class.java,openAction={ FrameCheck.launch(this) },
             linkedDestinations=setOf(DevelopUgandaStoryPlayerActivity::class.java.name)).apply { tag="frame_shoot_card" })
@@ -738,6 +746,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Direct" to workflowSection("Direct", "Direct and monitor")
+        page.addView(routeCard("Shot match guides","Choose the cameras that display an alignment guide.",cyan,
+            LocalDirectorMonitor::class.java,openAction={ ShotMatch.direct(this) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="match_direct_card" })
         page.addView(
             routeCard(
                 "Director monitor",
@@ -772,6 +783,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         )
 
         stageLinks += "Review" to workflowSection("Review", "Review and color")
+        page.addView(routeCard("Review shot match","Compare two moments or match a take with the current camera reference.",cyan,
+            DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectMatch=true) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="match_review_card" })
         page.addView(routeCard("Review frame check","Inspect the saved frame with its original safe zones or your own adjustments.",cyan,
             DevelopUgandaStoryPlayerActivity::class.java,openAction={ ReviewSource.open(this,inspectFrame=true) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="frame_review_card" })

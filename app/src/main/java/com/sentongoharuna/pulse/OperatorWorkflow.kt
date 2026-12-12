@@ -38,6 +38,8 @@ internal object OperatorWorkflow {
         fun entry(id: String,group: String,title: String,open: () -> Unit) { add(OperatorAction(id,group,title,open)) }
         entry("focus","Shoot","Focus assistant") { FieldFocusAssistant.settings(a,changed) }
         entry("shoot.budget","Prepare","Recording budget and take log") { ProductionRunSheet.show(a) }
+        entry("review.match","Review","Review shot match") { ReviewSource.open(a,inspectMatch=true) }
+        entry("direct.match","Direct","Shot match guides") { ShotMatch.direct(a) }
         entry("review.frame","Review","Review frame check") { ReviewSource.open(a,inspectFrame=true) }
         entry("review.composition","Review","Review composition") { ReviewSource.open(a,inspectGuides=true) }
         entry("review.spot","Review","Compare spot colour") { ReviewSource.open(a,inspectColour=true) }
@@ -53,6 +55,7 @@ internal object OperatorWorkflow {
                 }
             }
             entry("review.${mode.page}","Review","Review "+mode.shortName+" takes") { ReviewSource.open(a,mode.page) }
+            entry("match.${mode.page}","Cameras","${mode.shortName} shot match") { ShotMatch.launch(a,mode.page) }
             entry("frame.${mode.page}","Cameras","${mode.shortName} frame check") { FrameCheck.launch(a,mode.page) }
             entry("composition.${mode.page}","Cameras","${mode.shortName} composition guides") { CompositionGuides.launch(a,mode.page) }
             entry("spot.${mode.page}","Cameras","${mode.shortName} spot colour") { SpotColour.launch(a,mode.page) }
