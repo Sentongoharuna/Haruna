@@ -14,8 +14,8 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29808
-        versionName = "298.08-photo-video"
+        versionCode = 29810
+        versionName = "298.10-device-probe"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -59,6 +59,7 @@ dependencies {
     implementation("androidx.camera:camera-video:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("androidx.camera:camera-effects:$camerax")
+    implementation("androidx.camera:camera-extensions:$camerax")
     implementation("com.google.android.gms:play-services-location:21.4.0")
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("androidx.exifinterface:exifinterface:1.4.2")

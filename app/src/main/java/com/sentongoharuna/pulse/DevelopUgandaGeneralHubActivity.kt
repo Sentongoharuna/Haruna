@@ -589,6 +589,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             homeActions["home.video"]=OperatorAction("home.video","Home","Video quality"){movieChoice.performClick()}
             capture.addView(photoTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
             homeActions["home.photo"]=OperatorAction("home.photo","Home","Photo quality") { photoChoice.performClick() }
+            val report=WorkflowSetup.button(home,"Camera report","home_camera_report"){ CameraReportActivity.open(home) }
+                .apply { minHeight=dp(48);studioMark("resolution",skin.accent) }
+            capture.addView(report,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
+            homeActions["home.camera_report"]=OperatorAction("home.camera_report","Home","Camera report"){report.performClick()}
             val readings=FieldMonitor(home)
             monitor=readings
             capture.addView(readings,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })

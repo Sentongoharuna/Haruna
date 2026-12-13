@@ -180,6 +180,9 @@ class DevelopUgandaCameraHealthActivity :
         val inputs = row()
         heatValue = metric(inputs, "Thermal")
         micValue = metric(inputs, "Microphone")
+        root.addView(WorkflowSetup.button(this,"Camera report","health_camera_report") {
+            CameraReportActivity.open(this)
+        },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(6) })
         val refresh =
             Button(
                 this
