@@ -93,9 +93,10 @@ internal class CaptureController(
             val result=cam.cameraControl.startFocusAndMetering(request)
             ownsAf=true
             result.addListener({
-                if(serial==token && !ended) {
+                fun resolve(success:Boolean){
+                    if(serial!=token || ended)return
                     if(!valid()) finish("Camera changed")
-                    else if(runCatching {result.get().isFocusSuccessful}.getOrDefault(false))shoot()
+                    else if(success)shoot()
                     else if(!retry) {
                         // Retry at the same subject once. Never unlock AE or AWB,
                         // move the focus point or capture an unconfirmed scan.
@@ -108,6 +109,9 @@ internal class CaptureController(
                         },300)
                     } else finish("Focus missed · tap the subject and retry")
                 }
+                if(serial==token && !ended && runCatching {result.get().isFocusSuccessful}.getOrDefault(false))
+                    SubjectFocus.settle(host.exposureEngine(),{serial==token && !ended && valid()},::resolve)
+                else resolve(false)
             },main)
             handler.postDelayed({if(serial==token && !ended)finish("Focus timed out · tap to retry")},5500)
         }.onFailure {finish("Could not confirm focus")}

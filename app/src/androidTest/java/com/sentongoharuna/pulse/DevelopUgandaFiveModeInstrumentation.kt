@@ -54,6 +54,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "probeCameraCharacteristicsAndSharedFile" to {probeMetadataChecks(this,app)},
             "probeHomePhoneAndRescan" to {checkProbeUi(this,app,false)},
             "probeHealthFoldAndRescan" to {checkProbeUi(this,app,true)},
+            "twoDistinctFocusResultsAndMotion" to {verifySubjectFocus()},
             "shootModeWidgetPhone" to {checkModeHome(this,app,false)},
             "shootModeWidgetFold" to {checkModeHome(this,app,true)},
             "shootModePhotos" to {checkShooting(this,app,true)},

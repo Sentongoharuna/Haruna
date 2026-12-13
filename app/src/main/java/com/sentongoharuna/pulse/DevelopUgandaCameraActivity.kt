@@ -17104,7 +17104,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
                 proPhotoStatus="Holding focus";statusView.text=proPhotoStatus
                 val focusTicket=coreFocusGeneration
-                photoScan.hold(cam,subjectPoint(),{active() && focusTicket==coreFocusGeneration}){ok,owned->
+                photoScan.hold(cam,subjectPoint(),exposureControl,{active() && focusTicket==coreFocusGeneration}){ok,owned->
                     fun complete(){
                         if(owned && camera===cam && focusTicket==coreFocusGeneration)
                             runCatching{cam.cameraControl.cancelFocusAndMetering()}

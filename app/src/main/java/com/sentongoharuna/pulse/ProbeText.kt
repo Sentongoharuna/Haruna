@@ -148,7 +148,7 @@ internal object ProbeText {
         }
     }
     fun export(inventory:CameraInventory)=buildString {
-        appendLine("DEVELOP UGANDA   /   CAMERA REPORT   /   V298.13")
+        appendLine("DEVELOP UGANDA   /   CAMERA REPORT   /   V298.15")
         appendLine(device())
         appendLine(date(inventory.measuredAt))
         appendLine(scope)

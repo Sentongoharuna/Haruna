@@ -192,7 +192,10 @@ internal fun checkShooting(test:Instrumentation,app:Context,photos:Boolean)=with
                     val report=VideoReport.inspect(app,requireNotNull(VideoReport.lastUri(app,p)),30)
                     check(report.seconds>=2 && report.decoded==3 && report.audio)
                     val readings=VideoReport.details(app,p).orEmpty()
-                    check("AF callbacks" in readings)
+                    check("AF callbacks" in readings && "Measured shutter" in readings && "Measured ISO" in readings)
+                    check(!readings.contains("\nSDR") || readings.contains("Bright areas"))
+                    result.appendLine(readings.lineSequence().filter{it.startsWith("Measured ") || it.startsWith("Bright areas") ||
+                        it.startsWith("Lens moving") || it.startsWith("Focus setting")}.joinToString("\n"))
                     result.appendLine(readings.lineSequence().filter{it.startsWith("Noise reduction ") || it.startsWith("AF callbacks") || it.startsWith("Slower than")}.joinToString("\n"))
                     result.appendLine(m.title+"  ·  "+report.short.replace("\n","  ·  ")+"  ·  audio and 3 samples decoded")
                 }

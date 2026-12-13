@@ -18,12 +18,14 @@ internal data class ExposureFrame(
     val wbMode:Int?, val awb:Int?, val whiteLocked:Boolean?, val af:Int?, val ev:Int?, val iso:Int?,
     val shutter:Long?, val period:Long?, val requestLock:Boolean?, val requestWhite:Boolean?,
     val requestMode:Int?, val requestEv:Int?, val requestIso:Int?, val requestShutter:Long?,
-    val requestPeriod:Long?, val at:Long = SystemClock.elapsedRealtime()
+    val requestPeriod:Long?, val at:Long = SystemClock.elapsedRealtime(),
+    val afMode:Int?=null, val diopters:Float?=null, val lensState:Int?=null, val noise:Int?=null,
+    val edge:Int?=null, val noiseRequest:Int?=null, val edgeRequest:Int?=null
 ) {
     val aeHeld get() = locked==true || ae==F.CONTROL_AE_STATE_LOCKED
     val wbHeld get() = whiteLocked==true || awb==F.CONTROL_AWB_STATE_LOCKED
     val manual get() = mode==R.CONTROL_AE_MODE_OFF
-    val focus get() = when(af) {
+    val focus get() = if(afMode==F.CONTROL_AF_MODE_OFF)"AF off" else if(lensState==F.LENS_STATE_MOVING)"Lens moving" else when(af) {
         F.CONTROL_AF_STATE_FOCUSED_LOCKED -> "AF locked"
         F.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED -> "AF missed"
         F.CONTROL_AF_STATE_PASSIVE_FOCUSED -> "AF focused"
@@ -39,7 +41,10 @@ internal data class ExposureFrame(
             f[F.CONTROL_AWB_STATE],f[F.CONTROL_AWB_LOCK],f[F.CONTROL_AF_STATE],f[F.CONTROL_AE_EXPOSURE_COMPENSATION],
             f[F.SENSOR_SENSITIVITY],f[F.SENSOR_EXPOSURE_TIME],f[F.SENSOR_FRAME_DURATION],
             r[R.CONTROL_AE_LOCK],r[R.CONTROL_AWB_LOCK],r[R.CONTROL_AE_MODE],r[R.CONTROL_AE_EXPOSURE_COMPENSATION],
-            r[R.SENSOR_SENSITIVITY],r[R.SENSOR_EXPOSURE_TIME],r[R.SENSOR_FRAME_DURATION])
+            r[R.SENSOR_SENSITIVITY],r[R.SENSOR_EXPOSURE_TIME],r[R.SENSOR_FRAME_DURATION],
+            afMode=f[F.CONTROL_AF_MODE],diopters=f[F.LENS_FOCUS_DISTANCE],lensState=f[F.LENS_STATE],
+            noise=f[F.NOISE_REDUCTION_MODE],edge=f[F.EDGE_MODE],
+            noiseRequest=r[R.NOISE_REDUCTION_MODE],edgeRequest=r[R.EDGE_MODE])
     }
 }
 
@@ -62,8 +67,9 @@ internal class ExposureTrace(context:Context, private val take:String, private v
                     ?.sortedByDescending {it.lastModified()}?.drop(4)?.forEach {it.delete()}
                 check(directory.usableSpace>2_000_000L)
                 stream=file.bufferedWriter()
+                stream!!.appendLine("# ${context.packageName},build=298.15-detail")
                 stream!!.appendLine("# ${Build.MANUFACTURER} ${Build.MODEL},camera=$cameraId,take=$take")
-                stream!!.appendLine("elapsed_ms,frame,sensor_ns,physical_id,ae_mode,ae_state,ae_lock,awb_mode,awb_state,awb_lock,af_state,ev_index,iso,exposure_ns,frame_duration_ns,requested_ae_lock,requested_awb_lock,requested_ae_mode,requested_ev,requested_iso,requested_exposure_ns,requested_frame_duration_ns,operator_edits,segment")
+                stream!!.appendLine("elapsed_ms,frame,sensor_ns,physical_id,ae_mode,ae_state,ae_lock,awb_mode,awb_state,awb_lock,af_state,ev_index,iso,exposure_ns,frame_duration_ns,requested_ae_lock,requested_awb_lock,requested_ae_mode,requested_ev,requested_iso,requested_exposure_ns,requested_frame_duration_ns,operator_edits,segment,af_mode,lens_focus_distance,lens_state,noise_reduction,edge,requested_noise_reduction,requested_edge")
             }.onFailure(::fail)
         }
     }
@@ -80,7 +86,8 @@ internal class ExposureTrace(context:Context, private val take:String, private v
                 val out=stream ?: return@execute
                 with(f) {
                     out.appendLine(listOf(at-start,n,time,lens,mode,ae,locked,wbMode,awb,whiteLocked,af,ev,iso,shutter,
-                        period,requestLock,requestWhite,requestMode,requestEv,requestIso,requestShutter,requestPeriod,edits,segment)
+                        period,requestLock,requestWhite,requestMode,requestEv,requestIso,requestShutter,requestPeriod,edits,segment,
+                        afMode,diopters,lensState,noise,edge,noiseRequest,edgeRequest)
                         .joinToString(","){ it?.toString().orEmpty() })
                 }
                 if(++count%90==0) {

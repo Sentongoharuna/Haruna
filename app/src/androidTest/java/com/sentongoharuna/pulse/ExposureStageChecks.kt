@@ -123,6 +123,9 @@ private fun verifyTrace(app:Context,name:String,segmented:Boolean) {
     val csv=requireNotNull(ExposureTrace.latest).readText()
     writeCameraEvidence(app,"$name.csv",csv.toByteArray())
     val rows=csv.lineSequence().filter{it.firstOrNull()?.isDigit()==true}.map{it.split(',')}.toList()
+    val header=csv.lineSequence().first{it.startsWith("elapsed_ms,")}.split(',')
+    check(header.takeLast(7)==listOf("af_mode","lens_focus_distance","lens_state","noise_reduction","edge","requested_noise_reduction","requested_edge"))
+    check(rows.all{it.size==header.size})
     val files=csv.lines().filter{it.startsWith("# segment=")}
     check(if(segmented) files.size>=4 else files.size==1) {files.toString()}
     check(files.sumOf{it.substringAfter("duration_ns=").toLong()}>=60_000_000_000L)

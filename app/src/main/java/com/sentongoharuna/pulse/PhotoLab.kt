@@ -44,7 +44,7 @@ internal class PhotoFocus {
     fun update(af:Int?,ae:Int?) {last=State(SystemClock.elapsedRealtime(),af,ae)}
     /** Single-frame Standard uses its existing file writer after a confirmed AF-only trigger.
      * A rejected scan must never silently substitute a new subject or an infinity setting. */
-    fun hold(cam:androidx.camera.core.Camera, point:androidx.camera.core.MeteringPoint?,
+    fun hold(cam:androidx.camera.core.Camera, point:androidx.camera.core.MeteringPoint?,controller:ExposureController,
         active:()->Boolean, result:(Boolean,Boolean)->Unit){
         val action=point?.let{androidx.camera.core.FocusMeteringAction.Builder(it,androidx.camera.core.FocusMeteringAction.FLAG_AF).disableAutoCancel().build()}
         val info=androidx.camera.camera2.interop.Camera2CameraInfo.from(cam.cameraInfo)
@@ -63,13 +63,19 @@ internal class PhotoFocus {
             val token=++attempt
             val shot=runCatching{cam.cameraControl.startFocusAndMetering(action)}.getOrElse {finish(false);return}
             shot.addListener({
-                if(!finished && attempt==token){
+                fun resolve(success:Boolean){
+                    if(finished || attempt!=token)return
                     if(!active())finish(false)
-                    else if(runCatching{shot.get().isFocusSuccessful}.getOrDefault(false))finish(true)
+                    else if(success)finish(true)
                     else if(token==1){
                         runCatching{cam.cameraControl.cancelFocusAndMetering()}
                         handler.postDelayed({scan()},300L)
                     }else finish(false)
+                }
+                if(!finished && attempt==token){
+                    if(active() && runCatching{shot.get().isFocusSuccessful}.getOrDefault(false))
+                        SubjectFocus.settle(controller,{!finished && attempt==token && active()},::resolve)
+                    else resolve(false)
                 }
             },java.util.concurrent.Executor{handler.post(it)})
         }

@@ -92,6 +92,7 @@ internal object VideoReport {
             val sec=duration/1e6
             val mbps=if(known)fmt(bytes*8.0/duration)+" Mbps" else num(f,MediaFormat.KEY_BIT_RATE)?.let { Footage.rate(it)+" declared" } ?: "rate unknown"
             var decoded=0
+            val highlights=mutableListOf<String>()
             val retriever=MediaMetadataRetriever()
             try {
                 retriever.setDataSource(c,uri)
@@ -99,7 +100,15 @@ internal object VideoReport {
                     runCatching {
                         val b=if(Build.VERSION.SDK_INT>=27)retriever.getScaledFrameAtTime(t,MediaMetadataRetriever.OPTION_CLOSEST,320,180)
                             else retriever.getFrameAtTime(t,MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        if(b!=null){decoded++;b.recycle()}
+                        if(b!=null){
+                            decoded++
+                            try {
+                                if(color.startsWith("SDR")) {
+                                    val scan=HighlightMap().measure(b,98)
+                                    highlights.add(scan.percent(scan.bright))
+                                }
+                            } finally {b.recycle()}
+                        }
                     }
                 }
             } catch(_:Exception){} finally {runCatching {retriever.release()}}
@@ -123,6 +132,10 @@ internal object VideoReport {
                 appendLine("Repeated timestamps  ·  "+data.duplicates)
                 appendLine("Timing basis  ·  "+(if(target>0)"requested "+target+" fps" else "median interval "+fmt(data.period/1000)+" ms"))
                 appendLine("Playback samples decoded  ·  "+decoded+" / 3")
+                if(highlights.size==3) {
+                    appendLine("Bright areas  ·  "+highlights.joinToString(" / "))
+                    appendLine("Display luma ≥98% in three SDR samples, start / middle / end. Sensor clipping cannot be inferred.")
+                }
                 appendLine("5 min at 4K  ·  "+if(minimum>=2160 && max(w,h)>=3840 && sec>=300)"duration and size reached" else "duration or size below target")
                 appendLine()
                 append("Timing uses all video sample timestamps. Pauses, variable frame rates and slow shutters can leave gaps. Check playback for sound and motion.")

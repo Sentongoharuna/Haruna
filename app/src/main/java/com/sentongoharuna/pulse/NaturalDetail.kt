@@ -47,7 +47,8 @@ internal class NaturalDetail(
         fun nrName(n:Int?)=when(n){null->"device";0->"off";1->"fast";2->"high quality";3->"minimal";4->"ZSL";else->n.toString()}
         fun edgeName(n:Int?)=when(n){null->"device";0->"off";1->"fast";2->"high quality";3->"ZSL";else->n.toString()}
         fun image(r:F):String{
-            val af=if(r[F.CONTROL_AF_MODE]==F.CONTROL_AF_MODE_OFF)"AF off" else when(r[F.CONTROL_AF_STATE]){
+            val af=if(r[F.CONTROL_AF_MODE]==F.CONTROL_AF_MODE_OFF)"AF off"
+            else if(r[F.LENS_STATE]==F.LENS_STATE_MOVING)"Lens moving at capture" else when(r[F.CONTROL_AF_STATE]){
                 F.CONTROL_AF_STATE_ACTIVE_SCAN,F.CONTROL_AF_STATE_PASSIVE_SCAN->"AF scanning"
                 F.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED,F.CONTROL_AF_STATE_PASSIVE_UNFOCUSED->"AF unconfirmed"
                 F.CONTROL_AF_STATE_PASSIVE_FOCUSED,F.CONTROL_AF_STATE_FOCUSED_LOCKED->"AF focused"
@@ -71,6 +72,14 @@ internal class DetailReadings {
     private var missed=0
     private var slow=0
     private var known=0
+    private var minIso=Int.MAX_VALUE
+    private var maxIso=0
+    private var shortest=Long.MAX_VALUE
+    private var longest=0L
+    private var movingLens=0
+    private var knownLens=0
+    private var closeDistance:Float?=null
+    private var farDistance:Float?=null
     private var lastTone:Int?=null
     private var lastNr:Int?=null
     private var lastEdge:Int?=null
@@ -78,7 +87,16 @@ internal class DetailReadings {
     @Volatile var hint=""
         private set
     fun frame(r:F){
-        val state=when(r[F.CONTROL_AF_STATE]){
+        val moving=r[F.LENS_STATE]?.let { knownLens++; it==F.LENS_STATE_MOVING }==true
+        if(moving)movingLens++
+        r[F.LENS_FOCUS_DISTANCE]?.takeIf { it.isFinite() && it>=0f }?.let {
+            closeDistance=maxOf(it,closeDistance ?: it)
+            farDistance=minOf(it,farDistance ?: it)
+        }
+        r[F.SENSOR_SENSITIVITY]?.takeIf {it>0}?.let {minIso=minOf(minIso,it);maxIso=maxOf(maxIso,it)}
+        val state=if(r[F.CONTROL_AF_MODE]==F.CONTROL_AF_MODE_OFF)"AF off" else if(moving) {
+            scanning++;"Lens moving"
+        } else when(r[F.CONTROL_AF_STATE]){
             F.CONTROL_AF_STATE_ACTIVE_SCAN,F.CONTROL_AF_STATE_PASSIVE_SCAN->{scanning++;"AF seeking"}
             F.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED,F.CONTROL_AF_STATE_PASSIVE_UNFOCUSED->{missed++;"Check focus"}
             F.CONTROL_AF_STATE_PASSIVE_FOCUSED,F.CONTROL_AF_STATE_FOCUSED_LOCKED->{focused++;"AF focused"}
@@ -86,7 +104,10 @@ internal class DetailReadings {
         }
         val ns=r[F.SENSOR_EXPOSURE_TIME]
         val risk=ns!=null && ns>16_666_667L
-        if(ns!=null)known++
+        if(ns!=null && ns>0){
+            known++
+            shortest=minOf(shortest,ns);longest=maxOf(longest,ns)
+        }
         if(risk)slow++
         if(count++%8==0){
             hint=state+"  ·  "+NaturalDetail.exposure(r[F.SENSOR_SENSITIVITY],ns)+if(risk)"  ·  Motion risk" else ""
@@ -99,5 +120,9 @@ internal class DetailReadings {
         "Tone map  ·  "+when(lastTone){F.TONEMAP_MODE_CONTRAST_CURVE->"custom curve";null->"unknown";else->"device mode "+lastTone},
         "AF callbacks  ·  $focused focused  /  $scanning scanning  /  $missed unfocused",
         "Slower than 1/60 s  ·  $slow of $known shutter readings",
+        if(known>0)String.format(Locale.US,"Measured shutter  ·  %.2f to %.2f ms",shortest/1e6,longest/1e6) else "Shutter unavailable",
+        if(maxIso>0)"Measured ISO  ·  $minIso to $maxIso" else "ISO unavailable",
+        if(knownLens>0)"Lens moving  ·  $movingLens of $knownLens readings" else "Lens movement unavailable",
+        if(farDistance!=null)String.format(Locale.US,"Focus setting  ·  %.2f to %.2f lens units",farDistance,closeDistance) else "Focus distance unavailable",
         "A slow shutter can blur movement. AF readings cannot verify which subject was in focus.").joinToString("\n")
 }
