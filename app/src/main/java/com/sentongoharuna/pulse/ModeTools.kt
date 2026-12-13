@@ -33,6 +33,7 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
         .filterKeys {R.CONTROL_AWB_MODE in keys && c?.get(C.CONTROL_AWB_AVAILABLE_MODES)?.contains(it)==true}
     private val wb get()=p.getInt(prefix+"wb",R.CONTROL_AWB_MODE_AUTO)
     private val temp get()=p.getInt(prefix+"K",0)
+    val manualFocus get()=focusLimit!=null && p.getFloat(prefix+"focus",-1f)>=0f
     val fixed get()=temp>0 && kelvin!=null || wb in balances && wb!=R.CONTROL_AWB_MODE_AUTO
     fun flag(key:String)=p.getBoolean(prefix+key,false)
     fun manual(l:ExposureCapabilities?,period:Long):SensorSetting? {

@@ -594,7 +594,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun stillId()=camera?.cameraInfo?.let {DevelopUgandaLensIntelligence.cameraIdOf(it)}
     private val photoScan=PhotoFocus()
     private val modeConsole by lazy {ModeConsole(this,currentCameraPage(),{captureModes[captureModeIndex]=="PHOTO"},{camera},
-        {recording!=null || proPhotosPending || statusSegmentRestartPending || exposureControl.filming || operatorLocked},
+        {recording!=null || proPhotosPending || statusSegmentRestartPending || crashSafeRestartPending || exposureControl.filming || operatorLocked},
         ::releaseCameraForModeSwitch,::bindCamera)}
     private fun stillPage()=if(mainControlsEnabled() && intent.getStringExtra(PhotoLab.EXTRA)==DevelopUgandaCameraPage.LIVE.name)
         DevelopUgandaCameraPage.LIVE else currentCameraPage()
@@ -20006,6 +20006,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun v255RestoreAutoFocus() {
+        if(exposureControl.tools?.manualFocus==true)return
         val cam = camera ?: return
         try {
             val info = Camera2CameraInfo.from(cam.cameraInfo)

@@ -538,7 +538,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     /** Release Live while idle before opening another camera mode. */
     private val modeConsole by lazy {ModeConsole(this,DevelopUgandaCameraPage.LIVE,{false},{camera},
-        {recording!=null || exposureControl.filming},::releaseLiveCameraForModeSwitch,::bindCamera)}
+        {recording!=null || countdownRunning || exposureControl.filming},::releaseLiveCameraForModeSwitch,::bindCamera)}
     private fun releaseLiveCameraForModeSwitch() {
         if (recording != null) return
         liveBindGeneration++

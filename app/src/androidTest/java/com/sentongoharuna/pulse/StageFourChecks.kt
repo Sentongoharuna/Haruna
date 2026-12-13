@@ -22,8 +22,12 @@ internal fun checkModeHome(test:Instrumentation,app:Context,fold:Boolean)=with(G
             SystemClock.sleep(500)
         }
         val page=DevelopUgandaCameraPage.MAIN
+        fun device(command:String)=ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(command)).bufferedReader().use{it.readText()}.trim()
+        val scale=device("settings get global animator_duration_scale")
         val hub=start(DevelopUgandaGeneralHubActivity::class.java)
         try{
+            device("settings put global animator_duration_scale 1")
+            waitFor("Enable Android motion for the widget test"){android.animation.ValueAnimator.areAnimatorsEnabled()}
             waitFor("Mode list on Home"){find("home_v3_modes")!=null}
             m4Shot("Home"+kind)
             click("home_v3_modes")
@@ -64,6 +68,16 @@ internal fun checkModeHome(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 }
                 m4Shot("Widget"+j+kind)
             }
+            if(fold){
+                click("m4_compare")
+                waitFor("All widget previews"){
+                    (1..3).all {requireNotNull(find("m4_compare_"+it)).findViewById<ViewFlipper>(R.id.mw_flip)?.childCount?.let{n->n>1}==true}
+                }
+                m4Shot("GalleryFold")
+                val output=device("screenrecord --time-limit 11 --size 864x960 --bit-rate 2400000 /sdcard/Download/DU-Mode-Faces.mp4")
+                if(output.isNotEmpty())android.util.Log.i("DU_DESIGN",output.take(200))
+                close("m4_compare_3")
+            }
             click("m4_face_tab_true")
             click("m4_face_reset")
             click("m4_face_rotate")
@@ -71,7 +85,11 @@ internal fun checkModeHome(test:Instrumentation,app:Context,fold:Boolean)=with(G
             check(WorkflowSetup.prefs(app).getBoolean("mode4.home.rotate",true))
             click("m4_face_reset")
             close("m4_face_size")
-        }finally{finish(hub)}
+        }finally{
+            if(scale=="null" || scale.isEmpty())device("settings delete global animator_duration_scale")
+            else device("settings put global animator_duration_scale "+scale)
+            finish(hub)
+        }
     }
 }
 

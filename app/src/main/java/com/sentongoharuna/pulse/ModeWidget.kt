@@ -21,7 +21,13 @@ class ModeWidget:AppWidgetProvider(){
             try{
                 val m=AppWidgetManager.getInstance(c)
                 for(id in ids)if(m.getAppWidgetInfo(id)?.provider==ComponentName(c,ModeWidget::class.java)){
-                    runCatching{m.updateAppWidget(id,ModeFaces.views(c,id,false,0,step))}
+                    runCatching{
+                    if(step!=0 && ModeFaces.moves(c,false)){
+                        val delta=RemoteViews(c.packageName,R.layout.du_mode_widget)
+                        if(step>0)delta.showNext(R.id.mw_flip) else delta.showPrevious(R.id.mw_flip)
+                        m.partiallyUpdateAppWidget(id,delta)
+                    }else m.updateAppWidget(id,ModeFaces.views(c,id,false,0,step))
+                }
                         .onFailure {android.util.Log.w("DU_Mode","Update unavailable",it)}
                 }
             }finally{done?.finish()}
@@ -70,6 +76,11 @@ internal object ModeFaces {
             }
         }
     }
+    fun moves(c:Context,here:Boolean):Boolean{
+        val reader=c.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled==true
+        return !reader && (Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled()) &&
+            WorkflowSetup.prefs(c).getBoolean(key(here)+"rotate",true)
+    }
     fun fit(w:Int,h:Int,pick:Int):Int{
         val max=if(w<185 || h<120)1 else if(h<245 || w<225)2 else 3
         return if(pick==0)max else minOf(max,pick.coerceIn(1,3))
@@ -91,8 +102,13 @@ internal object ModeFaces {
         val labels=listOf("Main","Live","TikTok","Status","Interview")
         val name=labels[camera.ordinal]
         val file=VideoReport.recent(c,camera)?.replace("\n","   /   ")
-        val action=ShootMode.entries[index("one",ShootMode.entries.size)]
-        val other=ShootMode.entries[index("two",ShootMode.entries.size,ShootMode.VIDEO.ordinal)]
+        fun pick(id:String,default:ShootMode):ShootMode{
+            val chosen=ShootMode.entries[index(id,ShootMode.entries.size,default.ordinal)]
+            val known=CameraDeviceProbe.latest
+            return if(known!=null && known.lenses.none{MotionFormats.available(it,chosen)})default else chosen
+        }
+        val action=pick("one",ShootMode.PHOTO)
+        val other=pick("two",ShootMode.VIDEO)
         val remote=RemoteViews(c.packageName,R.layout.du_mode_widget)
         fun visible(v:Int,value:Boolean)=remote.setViewVisibility(v,if(value)View.VISIBLE else View.GONE)
         fun text(v:Int,value:String){remote.setTextViewText(v,value)}
@@ -123,7 +139,7 @@ internal object ModeFaces {
         if(recording)lines+=Reading("REC",labels[requireNotNull(live).page.ordinal],critical)
         if(on("space") && gb!=null)lines+=Reading(gb,"GB FREE",if(free!=null && free<512_000_000L)critical else tint)
         if(on("power") && battery!=null)lines+=Reading("$battery%","BATTERY",if(battery<15)critical else 0xff99cdff.toInt())
-        if(on("power") && thermal!=null)lines+=Reading(listOf("Cool","Warm","Warm","Hot")[thermal.coerceIn(0,3)],"THERMAL",if(thermal>1)critical else tint)
+        if(on("power") && thermal!=null)lines+=Reading(listOf("Normal","Light","Warm","Hot")[thermal.coerceIn(0,3)],"THERMAL",if(thermal>1)critical else tint)
         if(on("take") && file!=null){
             val fps=Regex("([0-9.]+) fps").find(file)?.groupValues?.get(1)
             if(fps!=null)lines+=Reading(fps,"LAST FPS",0xffffc279.toInt())
@@ -142,6 +158,7 @@ internal object ModeFaces {
         visible(R.id.mw_chrono,recording)
         remote.setChronometer(R.id.mw_chrono,since,null,recording)
         visible(R.id.mw_light,on("blink") && motion)
+        remote.setInt(R.id.mw_on,"setBackgroundResource",if(recording)R.drawable.mw_dot_rec else R.drawable.mw_dot_on)
         visible(R.id.mw_update,!small)
         remote.removeAllViews(R.id.mw_flip)
         for(i in 0 until (if(on("rotate") && motion)lines.size else 1)){
@@ -204,14 +221,49 @@ internal object ModeFaces {
                 box.addView(v,FrameLayout.LayoutParams(minOf((width*d).toInt(),(a.resources.displayMetrics.widthPixels-44*d).toInt()),(height*d).toInt(),android.view.Gravity.CENTER))
                 val flip=v.findViewById<ViewFlipper>(R.id.mw_flip)
                 fun bind(id:Int,fn:()->Unit)=v.findViewById<View>(id).setOnClickListener{WorkflowTouch.action(it);fn()}
-                bind(R.id.mw_ahead){flip.showNext()}
-                bind(R.id.mw_back){flip.showPrevious()}
+                fun step(delta:Int){
+                    if(flip.childCount>1){
+                        if(delta>0)flip.showNext() else flip.showPrevious()
+                    }else {
+                        val offset="m4.offset."+if(here)"-4" else "-5"
+                        settings.edit().putInt(offset,settings.getInt(offset,0)+delta).apply()
+                        place(a,box,here,overrideSize,showOnly)
+                    }
+                }
+                bind(R.id.mw_ahead){step(1)}
+                bind(R.id.mw_back){step(-1)}
                 bind(R.id.mw_update){place(a,box,here,overrideSize,showOnly)}
                 if(showOnly)for(id in listOf(R.id.mw_first,R.id.mw_second,R.id.mw_modes,R.id.mw_clip,R.id.mw_title,R.id.mw_flip)){
                     bind(id){flip.showNext()}
                 }
             }
         }
+    }
+    private fun gallery(a:Activity,here:Boolean){
+        val root=WorkflowSetup.column(a)
+        val group=LinearLayout(a)
+        val d=a.resources.displayMetrics.density
+        val wide=a.resources.configuration.screenWidthDp>=735
+        group.orientation=if(wide)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        group.gravity=android.view.Gravity.CENTER
+        fun card(size:Int)=FrameLayout(a).apply{
+            tag="m4_compare_"+size
+            setPadding(0,(6*d).toInt(),0,(6*d).toInt())
+            place(a,this,here,size,true)
+        }
+        val compact=WorkflowSetup.column(a)
+        compact.gravity=android.view.Gravity.CENTER_HORIZONTAL
+        compact.addView(card(2))
+        compact.addView(card(1))
+        fun add(view:View){
+            if(wide)group.addView(view,LinearLayout.LayoutParams(0,-2,1f))
+            else group.addView(view,LinearLayout.LayoutParams(-1,-2))
+        }
+        add(card(3));add(compact)
+        root.addView(group,LinearLayout.LayoutParams(-1,-2))
+        root.addView(WorkflowSetup.title(a,"Expanded   /   Wide   /   Compact"))
+        root.addView(WorkflowSetup.title(a,"Tap the numbers to page through the readings. The Android launcher selects a face when you resize the widget."))
+        WorkflowSetup.sheet(a,"Mode monitor   /   Live preview",root)
     }
     fun setup(a:Activity,initial:Boolean,changed:()->Unit){
         val s=WorkflowSetup.prefs(a)
@@ -234,11 +286,28 @@ internal object ModeFaces {
                     s.edit().putInt(k+id,(n+1)%list.size).apply();save()
                 })
             }
+            grid.addView(WorkflowSetup.button(a,"All sizes","m4_compare"){gallery(a,here)})
+            if(!here && Build.VERSION.SDK_INT>=26 && a.getSystemService(AppWidgetManager::class.java).isRequestPinAppWidgetSupported){
+                grid.addView(WorkflowSetup.button(a,"Add widget","m4_pin"){
+                    val submitted=runCatching{a.getSystemService(AppWidgetManager::class.java).requestPinAppWidget(
+                        ComponentName(a,ModeWidget::class.java),null,null)}.getOrDefault(false)
+                    if(!submitted)Toast.makeText(a,"Add DU Mode Monitor from the launcher’s widget list.",Toast.LENGTH_LONG).show()
+                })
+            }
             cycle("size","Face",sizes)
             cycle("tone","Light",tones)
             cycle("camera","Camera",listOf("Main","Live","TikTok","Status","Interview"))
-            cycle("one","Left",ShootMode.entries.map {it.title})
-            cycle("two","Right",ShootMode.entries.map {it.title},ShootMode.VIDEO.ordinal)
+            fun shortcut(id:String,title:String,default:ShootMode){
+                val inv=CameraDeviceProbe.latest
+                val modes=ShootMode.entries.filter {mode->if(inv==null)!mode.motion else inv.lenses.any{MotionFormats.available(it,mode)}}
+                if(modes.isEmpty())return
+                val saved=ShootMode.entries[s.getInt(k+id,default.ordinal).coerceIn(0,ShootMode.entries.lastIndex)]
+                val pick=modes.indexOf(saved).takeIf{it>=0} ?:modes.indexOf(default).coerceAtLeast(0)
+                grid.addView(WorkflowSetup.button(a,title+"  ·  "+modes[pick].title,"m4_face_"+id){
+                    s.edit().putInt(k+id,modes[(pick+1)%modes.size].ordinal).apply();save()
+                })
+            }
+            shortcut("one","Left",ShootMode.PHOTO);shortcut("two","Right",ShootMode.VIDEO)
             grid.addView(WorkflowSetup.button(a,"Reset face","m4_face_reset"){
                 val e=s.edit()
                 for(id in s.all.keys.filter {it.startsWith(k)})e.remove(id)
@@ -250,6 +319,8 @@ internal object ModeFaces {
             }
         }
         render()
-        WorkflowSetup.sheet(a,"Mode monitor",col)
+        val dialog=WorkflowSetup.sheet(a,"Mode monitor",col)
+        if(CameraDeviceProbe.latest==null && a.checkSelfPermission(android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            PhotoControls.probe(a){if(dialog.isShowing && it!=null)render()}
     }
 }

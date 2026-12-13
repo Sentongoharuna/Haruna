@@ -18,6 +18,7 @@ internal object ModeManager {
     const val MODE="du_shoot4"
     const val PAGE="du_face4"
     const val LENS="du_lens4"
+    private val switching=java.util.WeakHashMap<Activity,Boolean>()
     private val worker=Executors.newSingleThreadExecutor()
     fun explicit(c:Context)=ShootMode.named((c as? Activity)?.intent?.getStringExtra(MODE))
     fun suffix(c:Context)=explicit(c)?.takeIf{it.pro}?.let {"."+it.name} ?: ""
@@ -60,9 +61,11 @@ internal object ModeManager {
             Toast.makeText(a,"Finish this take before changing modes",Toast.LENGTH_SHORT).show()
             return
         }
+        if(switching.put(a,true)==true)return
         val next=intent(a,p,m,lens)
         release()
         Handler(Looper.getMainLooper()).postDelayed({
+            switching.remove(a)
             if(a.isFinishing || a.isDestroyed || busy())return@postDelayed
             runCatching {a.startActivity(next);a.finish()}
                 .onFailure {Toast.makeText(a.applicationContext,"Unable to open "+m.title,Toast.LENGTH_LONG).show()}
