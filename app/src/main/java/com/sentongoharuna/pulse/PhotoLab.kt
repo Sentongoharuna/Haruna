@@ -42,6 +42,40 @@ internal class PhotoFocus {
     private data class State(val time:Long,val af:Int?,val ae:Int?)
     @Volatile private var last:State?=null
     fun update(af:Int?,ae:Int?) {last=State(SystemClock.elapsedRealtime(),af,ae)}
+    /** Single-frame Standard uses its existing file writer after a confirmed AF-only trigger.
+     * A rejected scan must never silently substitute a new subject or an infinity setting. */
+    fun hold(cam:androidx.camera.core.Camera, point:androidx.camera.core.MeteringPoint?,
+        active:()->Boolean, result:(Boolean,Boolean)->Unit){
+        val action=point?.let{androidx.camera.core.FocusMeteringAction.Builder(it,androidx.camera.core.FocusMeteringAction.FLAG_AF).disableAutoCancel().build()}
+        val info=androidx.camera.camera2.interop.Camera2CameraInfo.from(cam.cameraInfo)
+        val fixed=info.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)==0f
+        if(fixed || action==null || !cam.cameraInfo.isFocusMeteringSupported(action)){result(true,false);return}
+        val handler=android.os.Handler(android.os.Looper.getMainLooper())
+        var finished=false
+        var attempt=0
+        fun finish(ok:Boolean){
+            if(finished)return
+            finished=true
+            result(ok,true)
+        }
+        fun scan(){
+            if(finished || !active()){finish(false);return}
+            val token=++attempt
+            val shot=runCatching{cam.cameraControl.startFocusAndMetering(action)}.getOrElse {finish(false);return}
+            shot.addListener({
+                if(!finished && attempt==token){
+                    if(!active())finish(false)
+                    else if(runCatching{shot.get().isFocusSuccessful}.getOrDefault(false))finish(true)
+                    else if(token==1){
+                        runCatching{cam.cameraControl.cancelFocusAndMetering()}
+                        handler.postDelayed({scan()},300L)
+                    }else finish(false)
+                }
+            },java.util.concurrent.Executor{handler.post(it)})
+        }
+        handler.postDelayed({finish(false)},6500L)
+        scan()
+    }
     fun scanning(since:Long,now:Long):Boolean {
         val s=last ?: return false
         if(s.time<since || now-s.time !in 0L..400L)return false

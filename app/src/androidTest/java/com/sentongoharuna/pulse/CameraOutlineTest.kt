@@ -27,6 +27,11 @@ internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
         requireNotNull(result).getOrThrow()
     }
     try {
+        // The startup shell is intentionally replaced by setContentView after first draw.
+        // Attach the controlled light pattern to the final window or its views become detached.
+        GuideChecks(test,app).waitFor("Camera deck before testing outlines") {
+            camera.window.decorView.findViewWithTag<View>("fivemods_8_icon_strip")?.isShown==true
+        }
         lateinit var scene: FrameLayout
         lateinit var preview: PreviewView
         lateinit var left: Button
@@ -80,6 +85,7 @@ internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
                 image.recycle()
                 return dark
             }
+            check(preview.isAttachedToWindow && first.isShown && last.isShown)
             feed(235, 18)
             check(CameraControlInk.edge(first) == ControlOutline.DARK && CameraControlInk.edge(last) == ControlOutline.LIGHT) {
                 "Preview ${preview.width}×${preview.height}, first ${first.width}px ${CameraControlInk.edge(first)}, last ${last.width}px ${CameraControlInk.edge(last)}"

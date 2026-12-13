@@ -147,10 +147,32 @@ internal fun checkShooting(test:Instrumentation,app:Context,photos:Boolean)=with
                     SystemClock.sleep(1000)
                     m4Shot("Preview"+m.name)
                 }
+                if(!photos && m==ShootMode.VIDEO){
+                    if(ui{a.exposureControl.canMeterPoint()}){
+                        ui{a.exposureControl.meterPoint()}
+                        waitFor("Subject exposure locked again"){a.exposureControl.held && a.exposureControl.fresh?.aeHeld==true}
+                        result.appendLine("Re-metered the centre and confirmed AE hold")
+                    }else result.appendLine("Subject region unavailable")
+                }
                 if(photos){
                     val old=PhotoLab.last(app,p)
                     SystemClock.sleep(900)
                     click("gi4_professional_record_tally")
+                    waitFor("Focus or JPEG "+m.title){!a.photoInProgress() &&
+                        (PhotoLab.last(app,p)!=old || a.mainPhotoStatus().startsWith("Focus missed"))}
+                    if(PhotoLab.last(app,p)==old){
+                        check(ui{a.lastMainPhotos().isEmpty() && a.mainPhotoStatus().startsWith("Focus missed")})
+                        result.appendLine("AF declined the virtual target. No file saved. Test operator retried with manual infinity.")
+                        ui{
+                            val dial=a.proDials(1).first{it.name=="Manual focus distance"}
+                            val index=dial.values.indexOf("Infinity")
+                            check(index>=0)
+                            requireNotNull(dial.apply).invoke(index)
+                        }
+                        waitFor("Manual focus selected"){a.proDials(1).first{it.name=="Manual focus distance"}.let{it.values[it.index]=="Infinity"}}
+                        SystemClock.sleep(900)
+                        click("gi4_professional_record_tally")
+                    }
                     waitFor("Saved JPEG "+m.title){PhotoLab.last(app,p)!=old && !a.photoInProgress()}
                     val uri=requireNotNull(PhotoLab.last(app,p))
                     result.appendLine(PhotoLab.info(app,p) ?: "No camera reading")
@@ -209,8 +231,10 @@ internal fun checkMotion(test:Instrumentation,app:Context)=with(GuideChecks(test
                 waitFor("Motion file published"){VideoReport.lastUri(app,p)!=before && VideoReport.details(app,p)!=null}
                 val sampled=VideoReport.inspect(app,requireNotNull(VideoReport.lastUri(app,p)),30)
                 check(sampled.decoded==3 && !sampled.audio && sampled.samples>10)
-                if(m==ShootMode.LAPSE)check(elapsed/sampled.seconds in 2.9..5.9){"Time ratio $elapsed / "+sampled.seconds}
-                else check(sampled.seconds>elapsed*2)
+                if(m==ShootMode.LAPSE){
+                    check(elapsed/sampled.seconds in 2.9..5.9){"Time ratio $elapsed / "+sampled.seconds}
+                    check(sampled.samples/sampled.seconds in 15.0..36.0){"Hyperlapse playback rate "+sampled.samples/sampled.seconds}
+                }else check(sampled.seconds>elapsed*2)
                 report.appendLine(String.format(Locale.US,"%s  ·  %.2f s elapsed  ·  %.2f s movie  ·  %d frames",m.title,elapsed,sampled.seconds,sampled.samples))
                 report.appendLine(VideoReport.details(app,p))
             }finally{finish(a)}

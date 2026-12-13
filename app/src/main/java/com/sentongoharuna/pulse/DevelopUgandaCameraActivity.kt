@@ -17096,21 +17096,27 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     uiHandler.postDelayed({ ready(start) },50)
                     return
                 }
-                // Do not silently accept a reported AF miss or an unfinished scan.
-                val af=exposureControl.fresh?.af
-                if(plan.waitFocus && exposureControl.tools?.manualFocus!=true && detailOverrides()?.focus==null &&
-                    !v255FocusPullOn && af in listOf(android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_ACTIVE_SCAN,
-                        android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
-                        android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED,
-                        android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED)){
-                    if(now-start<1800){uiHandler.postDelayed({ready(start)},60);return}
-                    proPhotosPending=false
-                    proPhotoStatus="Focus unconfirmed · tap the subject to retry"
-                    statusView.text=proPhotoStatus;toast(proPhotoStatus)
+                if(plan.triple){takeZoomBurst(owner,ticket,plan);return}
+                if(!plan.waitFocus || exposureControl.tools?.manualFocus==true || detailOverrides()?.focus!=null ||
+                    v255FocusPullOn || (focusLockActive && focusSuccessful==true)){
+                    takeSinglePhoto { if(ticket==proPhotoTicket)proPhotosPending=false }
                     return
                 }
-                if(plan.triple)takeZoomBurst(owner,ticket,plan)
-                else takeSinglePhoto { if(ticket==proPhotoTicket)proPhotosPending=false }
+                proPhotoStatus="Holding focus";statusView.text=proPhotoStatus
+                val focusTicket=coreFocusGeneration
+                photoScan.hold(cam,subjectPoint(),{active() && focusTicket==coreFocusGeneration}){ok,owned->
+                    fun complete(){
+                        if(owned && camera===cam && focusTicket==coreFocusGeneration)
+                            runCatching{cam.cameraControl.cancelFocusAndMetering()}
+                        if(ticket==proPhotoTicket)proPhotosPending=false
+                    }
+                    if(!active()){complete()}
+                    else if(!ok){
+                        complete()
+                        proPhotoStatus="Focus missed · tap the subject to retry"
+                        statusView.text=proPhotoStatus;toast(proPhotoStatus)
+                    }else takeSinglePhoto {complete()}
+                }
             }
             uiHandler.postDelayed({ready(SystemClock.elapsedRealtime())},delay)
             return

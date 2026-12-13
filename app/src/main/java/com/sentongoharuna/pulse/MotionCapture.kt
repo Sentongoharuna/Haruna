@@ -199,7 +199,7 @@ internal class MotionCapture(
         val s=requireNotNull(session)
         val f=requireNotNull(current)
         val c=requireNotNull(lens.characteristics)
-        val request=camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply{
+        val builder=camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply{
             addTarget(requireNotNull(preview))
             if(movie)addTarget(requireNotNull(target))
             set(R.CONTROL_AE_TARGET_FPS_RANGE,f.rate)
@@ -207,16 +207,28 @@ internal class MotionCapture(
                 if(locked)set(R.CONTROL_AE_LOCK,true)
                 if(c[C.CONTROL_AWB_LOCK_AVAILABLE]==true && meterFrames>=8)set(R.CONTROL_AWB_LOCK,true)
                 val keys=c.availableCaptureRequestKeys.orEmpty()
+                if(R.EDGE_MODE in keys && c[C.EDGE_AVAILABLE_EDGE_MODES]?.contains(R.EDGE_MODE_OFF)==true)
+                    set(R.EDGE_MODE,R.EDGE_MODE_OFF)
+                if(R.NOISE_REDUCTION_MODE in keys)NaturalDetail.pick(c[C.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES] ?:intArrayOf(),true)?.let {
+                    set(R.NOISE_REDUCTION_MODE,it)
+                }
                 val eis=stabilise && VideoEngine.supports(lens,3) && R.CONTROL_VIDEO_STABILIZATION_MODE in keys
                 val ois=stabilise && !eis && VideoEngine.supports(lens,2) && R.LENS_OPTICAL_STABILIZATION_MODE in keys
                 if(R.CONTROL_VIDEO_STABILIZATION_MODE in keys)set(R.CONTROL_VIDEO_STABILIZATION_MODE,if(eis)R.CONTROL_VIDEO_STABILIZATION_MODE_ON else R.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
                 if(R.LENS_OPTICAL_STABILIZATION_MODE in keys)set(R.LENS_OPTICAL_STABILIZATION_MODE,if(ois)R.LENS_OPTICAL_STABILIZATION_MODE_ON else R.LENS_OPTICAL_STABILIZATION_MODE_OFF)
                 steady=when{eis->"EIS requested";ois->"OIS requested";stabilise->"No stabilisation";else->"Stabilisation off"}
             }
-        }.build()
+        }
+        val request=builder.build()
         if(slow){
             val hs=s as CameraConstrainedHighSpeedCaptureSession
             hs.setRepeatingBurst(hs.createHighSpeedRequestList(request),callback,worker)
+        }else if(movie && multiplier>1){
+            // Surface input can retime every frame instead of sampling. Keep preview at
+            // sensor cadence but send only every Nth request to the recording surface.
+            builder.removeTarget(requireNotNull(target))
+            val viewOnly=builder.build()
+            s.setRepeatingBurst(List(multiplier){if(it==0)request else viewOnly},callback,worker)
         }else s.setRepeatingRequest(request,callback,worker)
     }
     private fun space()=runCatching {(app.getExternalFilesDir(null) ?:app.filesDir).usableSpace}.getOrDefault(-1)

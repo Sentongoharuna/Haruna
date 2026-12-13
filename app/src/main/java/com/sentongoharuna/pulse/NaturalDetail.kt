@@ -47,7 +47,7 @@ internal class NaturalDetail(
         fun nrName(n:Int?)=when(n){null->"device";0->"off";1->"fast";2->"high quality";3->"minimal";4->"ZSL";else->n.toString()}
         fun edgeName(n:Int?)=when(n){null->"device";0->"off";1->"fast";2->"high quality";3->"ZSL";else->n.toString()}
         fun image(r:F):String{
-            val af=when(r[F.CONTROL_AF_STATE]){
+            val af=if(r[F.CONTROL_AF_MODE]==F.CONTROL_AF_MODE_OFF)"AF off" else when(r[F.CONTROL_AF_STATE]){
                 F.CONTROL_AF_STATE_ACTIVE_SCAN,F.CONTROL_AF_STATE_PASSIVE_SCAN->"AF scanning"
                 F.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED,F.CONTROL_AF_STATE_PASSIVE_UNFOCUSED->"AF unconfirmed"
                 F.CONTROL_AF_STATE_PASSIVE_FOCUSED,F.CONTROL_AF_STATE_FOCUSED_LOCKED->"AF focused"

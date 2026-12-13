@@ -58,6 +58,13 @@ internal class ShootingDial(
     private val tools=key("Set","m4_controls"){controls()}
     init{
         orientation=VERTICAL;tag="m4_console";gravity=Gravity.CENTER_HORIZONTAL
+        // One translucent backing for the entire dial, preserving the clear individual controls.
+        background=GradientDrawable().apply{
+            cornerRadius=dp(16).toFloat()
+            setColor(0xb8081520.toInt())
+            setStroke(dp(1).coerceAtLeast(1),0x777d9fb5)
+        }
+        setPadding(dp(4),dp(2),dp(4),dp(2))
         val bar=LinearLayout(host).apply{gravity=Gravity.CENTER;orientation=HORIZONTAL}
         dial.apply {
             tag="m4_wheel";isFocusable=true;isClickable=true
