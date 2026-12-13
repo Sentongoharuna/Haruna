@@ -105,10 +105,10 @@ internal object ZoomBurst {
         return used
     }
 
-    private fun publish(context: Context, name: String, file: File): Uri {
+    fun publish(context: Context, name: String, file: File): Uri {
         val resolver = context.contentResolver
         val fields = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, name); put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg")
+            put(MediaStore.Images.Media.DISPLAY_NAME, name); put(MediaStore.Images.Media.MIME_TYPE,if(name.endsWith(".dng"))"image/x-adobe-dng" else "image/jpeg")
             if (Build.VERSION.SDK_INT >= 29) {
                 put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/develop.uganda"); put(MediaStore.Images.Media.IS_PENDING,1)
             }
@@ -146,6 +146,7 @@ internal object ZoomBurst {
     }
 
     data class Detail(val saved:Saved,val selected:Int,val count:Int)
+    fun detailScore(file:File)=detail(file).first.sharpness
     private fun detail(file:File):Pair<Shot,Int> {
         val o=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true}
         android.graphics.BitmapFactory.decodeFile(file.path,o)

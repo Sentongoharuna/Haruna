@@ -73,6 +73,12 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             box(split,27f,end,68f,radius,skin.primary)
             p.style=Paint.Style.STROKE;p.strokeWidth=1f;p.color=skin.accent
             c.drawRoundRect(split,27f,end,68f,radius,radius,p)
+            if(Relief.coat(skin)!="Original" && skin.depth>0){
+                GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,Relief.colors(skin)).apply {
+                    cornerRadius=radius;setBounds(split.toInt()+1,28,end.toInt()-1,67);draw(c)
+                }
+            }
+            if(Relief.legend(skin)!="Plain")text("Open",split+(end-split)*.19f,if(Relief.legend(skin)=="Raised")53f else 51f,(end-split)*.58f,14f,Color.BLACK,false)
             text("Open",split+(end-split)*.19f,52f,(end-split)*.58f,14f,skin.ink,false)
             c.restore()
         }
@@ -230,6 +236,9 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         note("The phone’s text scale also applies. Wide text may move controls to a new row.")
     }
     private fun controls() {
+        choices("3D button surface","keyFinish",listOf("Original","Graphite","Titanium","Brass"),"Original")
+        choices("3D labels","keyLegend",listOf("Plain","Raised","Engraved"),"Plain")
+        control("photoDials","Show 3D photo dials",false)
         choices("Knob finish","knob",listOf("Black","Brass","Silver"),skin.knob)
         choices("Switch track","track",listOf("Standard","Aqua","Copper","Violet"),"Standard")
         choices("Stage tabs","tabs",listOf("Key","Underline","Outline"),"Key")

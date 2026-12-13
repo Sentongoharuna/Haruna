@@ -222,7 +222,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29811' in gradle and 'versionName = "298.11-exposure"' in gradle,
+need('versionCode = 29812' in gradle and 'versionName = "298.12-photo"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -776,7 +776,11 @@ need("lightWarningStabilizeMs = 2_000L" in camera and
 instrument_source = "\n".join(
     path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.kt")
 )
-need(instrument_source.count("setShadowLayer(") == 4 and
+# A user-selected offset on workspace labels is kept out of both camera finders.
+need(read("PhotoControls.kt").count("setShadowLayer(")==1 and
+     "CameraPreviewStyle.cameraContext(v.context))return" in read("PhotoControls.kt") and
+     'legend(s)!="Plain"' in read("PhotoControls.kt"), "optional workspace relief must exclude camera previews")
+need(instrument_source.count("setShadowLayer(") == 5 and
      read("CameraPreviewStyle.kt").count("paint.setShadowLayer(radius, 0f, 0f, Color.BLACK)") == 1 and
      instrument_source.count("setShadowLayer(0f") == 3,
      "only the neutral glyph edge may add preview contrast")
@@ -821,12 +825,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29811',
-    'versionName = "298.11-exposure"',
-    "Run all 148 bounded API 35 device tests",
+    'versionCode = 29812',
+    'versionName = "298.12-photo"',
+    "Run all 152 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29811-EXPOSURE-APK-",
+    "00-DOWNLOAD-DU29812-PHOTO-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1190,11 +1194,14 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 148, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 152, "Studio device-test roster incomplete")
 for file, tokens in {
     "CameraDeviceProbe.kt": ("physicalCameraIds", "getCameraCharacteristics", "getHighSpeedVideoFpsRangesFor", "isExtensionAvailable", "getCameraExtensionCharacteristics", "REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES"),
     "CameraReportActivity.kt": ("ProbeText.export","Dispatchers.IO","CreateDocument","FLAG_GRANT_READ_URI_PERMISSION"),
     "Footage.kt": ("FinderPlan","setResolutionSelector","masterRate","sampleTime","footage_uhd"),
+    "StackingPipeline.kt": ("BitmapRegionDecoder","external fun band","du_photo","TAG_ORIENTATION"),
+    "CaptureController.kt": ("capture.takePicture", "FLAG_AF", "StackingPipeline.combine", "DngCreator"),
+    "PhotoControls.kt": ("class PhotoDial", "still_engine_", "still_raw"),
     "PhotoLab.kt": ("PhotoPlan","photo_high","photo_focus","photo_clean","BitmapRegionDecoder","PhotoFocus"),
     "NativeBlend.kt": ("allowed(", "fun mix(", "refine(", "TAG_ORIENTATION"),
     "ZoomBurst.kt": ("saveDetail(","NativeBlend.blend","edgeScore"),
@@ -1221,7 +1228,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.11-exposure",
+    "release": "298.12-photo",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

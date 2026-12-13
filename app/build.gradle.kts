@@ -6,28 +6,36 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val stageOneBuild = providers.gradleProperty("duStage1").orNull == "true"
+val stageTwoBuild = providers.gradleProperty("duStage2").orNull == "true"
 
 android {
     namespace = "com.sentongoharuna.pulse"
     compileSdk = 36
+    ndkVersion = "28.2.13676358"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     defaultConfig {
         applicationId = "com.sentongoharuna.pulse"
         manifestPlaceholders["duLauncherName"] = "develop.uganda"
         minSdk = 24
+        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29811
-        versionName = "298.11-exposure"
+        versionCode = 29812
+        versionName = "298.12-photo"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
     buildTypes {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
-            if (stageOneBuild) {
-                applicationIdSuffix = ".stage1"
-                manifestPlaceholders["duLauncherName"] = "DU Exposure Check"
+            if (stageTwoBuild) {
+                applicationIdSuffix = ".stage2"
+                manifestPlaceholders["duLauncherName"] = "DU Photo Check"
             }
         }
         release {

@@ -113,6 +113,7 @@ internal object StudioCardStyle {
             val layer = ripple.addLayer(lip)
             ripple.setLayerInset(layer,stroke,stroke,stroke,stroke+skin.depth-1)
         }
+        if(Color.alpha(fill)>200) Relief.decorate(view,skin,role,mask.cornerRadius,stroke,ripple)
         return ripple
     }
 

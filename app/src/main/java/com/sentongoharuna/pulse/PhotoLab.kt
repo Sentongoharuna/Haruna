@@ -68,6 +68,14 @@ internal object PhotoLab {
         val main=WorkflowSetup.column(a)
         var plan=PhotoPlan.read(a,page)
         val start=plan
+        val priorEngine=PhotoSettings.read(a,page)
+        var activeEngine=priorEngine
+        val engine=WorkflowSetup.button(a,"","photo_engine"){}
+        fun engineTitle(){
+            activeEngine=PhotoSettings.read(a,page)
+            engine.text="Photo engine    /    "+activeEngine.title+"    ·    "+PhotoSettings.looks[activeEngine.look]+if(activeEngine.raw)"   + DNG" else ""
+        }
+        engineTitle()
         val header=WorkflowSetup.title(a,"").apply {
             setTextColor(skin.accent);setTypeface(typeface,Typeface.BOLD)
             tag="photo_head";gravity=Gravity.CENTER;minHeight=a.dpPhoto(34)
@@ -76,6 +84,14 @@ internal object PhotoLab {
         val switches=LinearLayout(a).apply {orientation=LinearLayout.VERTICAL}
         val tip=WorkflowSetup.title(a,"").apply { setPadding(0,a.dpPhoto(8),0,a.dpPhoto(8)) }
         fun update() {
+            if(activeEngine.enabled) {
+                header.text=activeEngine.title+"   /   Full size   /   "+(if(activeEngine.raw)"RAW + JPEG" else "JPEG")
+                tip.text="The selected engine takes priority. Choose a standard recipe below to return to normal capture."
+                for(i in 0 until grid.childCount)grid.getChildAt(i).isSelected=false
+                switches.visibility=View.GONE
+                return
+            }
+            switches.visibility=View.VISIBLE
             val frames=if(plan.triple)"3 FRAMES" else "1 FRAME"
             header.text=frames+"    /    "+(if(plan.high)"HIGH RES" else "STANDARD")+"    /    JPEG"
             tip.text=PhotoPlan.notes[plan.recipe]
@@ -89,9 +105,11 @@ internal object PhotoLab {
             WorkflowSetup.toggleFor(a,switches,"Skip photo overlays","photo_clean","Direct",{plan.clean}) {save(plan.copy(clean=it))}
         }
         for((i,label) in PhotoPlan.names.withIndex())grid.addView(WorkflowSetup.button(a,label,"photo_style_$i"){
+            PhotoSettings().save(a,page);engineTitle()
             save(PhotoPlan.preset(i,plan.clean));rebuild()
         }.apply {minHeight=a.dpPhoto(50); studioMark(listOf("clarity","frame_check","spot","Shoot")[i],skin.stage(WorkflowSetup.stages[i]))})
-        main.addView(header);main.addView(grid);main.addView(tip);main.addView(switches)
+        engine.setOnClickListener { PhotoControls.show(a,page){engineTitle();update();if(!inside)changed()} }
+        main.addView(engine);main.addView(header);main.addView(grid);main.addView(tip);main.addView(switches)
         val history=previous(a)
         val uri=last(a,page)
         val blend=history.getString("$page.blend",null)?.let(Uri::parse)
@@ -102,15 +120,15 @@ internal object PhotoLab {
         }
         main.addView(WorkflowSetup.title(a,"Settings save as you tap. High resolution depends on the lens and may slow capture. Focus waits up to 850 ms while the camera is searching. Flash, RAW and other sequences use their own capture modes."))
         if(page==DevelopUgandaCameraPage.LIVE) main.addView(WorkflowSetup.title(a,"Live photos use the Main still camera with these settings. Streaming is separate.").apply {setTextColor(skin.accent)})
-        main.addView(WorkflowSetup.button(a,"Restore previous settings","photo_restore") {save(start);rebuild()})
+        main.addView(WorkflowSetup.button(a,"Restore previous settings","photo_restore") {priorEngine.save(a,page);engineTitle();save(start);rebuild()})
         rebuild();update()
         val dialog=WorkflowSetup.sheet(a,studioName(page)+"   /   Photo quality",main)
-        if(inside)dialog.setOnDismissListener { if(start!=plan)changed() }
+        if(inside)dialog.setOnDismissListener { if(start!=plan || activeEngine!=priorEngine)changed() }
         else dialog.getButton(-2).let { button->
             button.text="Done"
             val open=WorkflowSetup.button(a,"Open photo camera","photo_open"){dialog.dismiss();launch(a,page)}
             open.minHeight=a.dpPhoto(48);open.studioMark(page.name,skin.accent)
-            main.addView(open,4)
+            main.addView(open,2)
         }
     }
     data class Sample(val image:Bitmap,val info:String)

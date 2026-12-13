@@ -68,7 +68,7 @@ internal class LookFiles(private val host:DevelopUgandaGeneralHubActivity) {
     companion object {
         private const val limit=16384
         private val names=("finish family medium tracking fontScale icons iconTone gap grid pitch contrast knob track tabs radius weight relief "+
-            "ripple travel columns split toolsFirst knobs reverseKnobs count hint captions order keepOverrides rail stepTool stepLines nodes spectrum").split(" ").toSet()
+            "keyFinish keyLegend photoDials ripple travel columns split toolsFirst knobs reverseKnobs count hint captions order keepOverrides rail stepTool stepLines nodes spectrum").split(" ").toSet()
         private val channels=(0..5).map { "tone.$it" }+SwitchDesign.stages.map { "stage.$it" }+
             DevelopUgandaCameraPage.entries.map { "lens."+it.name }
         fun encode(skin:InterfaceSkin):String {

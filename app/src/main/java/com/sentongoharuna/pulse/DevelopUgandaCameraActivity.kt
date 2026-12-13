@@ -589,6 +589,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
     }
 
+    private var boundPhoto=PhotoSettings()
+    private var lastProbeAttempt=false
+    internal fun stillId()=camera?.cameraInfo?.let {DevelopUgandaLensIntelligence.cameraIdOf(it)}
     private val photoScan=PhotoFocus()
     private fun stillPage()=if(mainControlsEnabled() && intent.getStringExtra(PhotoLab.EXTRA)==DevelopUgandaCameraPage.LIVE.name)
         DevelopUgandaCameraPage.LIVE else currentCameraPage()
@@ -13207,7 +13210,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 null
         }
 
-        val selector =
+        val plainSelector =
             DevelopUgandaLensIntelligence.selectorFor(
                 p,
                 selectedCameraDeviceId,
@@ -13216,11 +13219,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         val selectedCameraInfo =
             try {
-                p.getCameraInfo(selector)
+                p.getCameraInfo(plainSelector)
             } catch (_: Exception) {
                 null
             }
 
+        val stillRequested=captureModes[captureModeIndex]=="PHOTO"
+        val chosen=if(stillRequested) PhotoSettings.read(this,stillPage()) else PhotoSettings()
+        if(chosen.vendor && CameraDeviceProbe.latest==null && !lastProbeAttempt) {
+            lastProbeAttempt=true
+            statusView.text="Checking manufacturer modes"
+            PhotoControls.probe(this){bindCamera()}
+            return
+        }
+        val vendorSelector=if(chosen.vendor) StillCapabilities.vendorSelector(selectedCameraInfo,chosen.engine) else null
+        boundPhoto=when {
+            chosen.vendor && vendorSelector==null -> {toast("Vendor mode unavailable here · standard JPEG");PhotoSettings()}
+            chosen.raw && !StillCapabilities.raw(selectedCameraInfo) -> {toast("RAW pair unavailable on this lens · JPEG only");chosen.copy(raw=false)}
+            else -> chosen
+        }
+        var selector=vendorSelector ?: plainSelector
         // Resolve the UI's FORMAT / HDR / stabilization choices against the
         // camera's actual CameraX capabilities before opening an encoder.
         resolution.attach(selectedCameraInfo,legacyWantsVideoHdr())
@@ -13343,8 +13361,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val formats=selectedCameraInfo?.let { runCatching { ImageCapture.getImageCaptureCapabilities(it).supportedOutputFormats }.getOrNull() }.orEmpty()
             if (mainControlsEnabled() && proPhotoFormat !in formats) proPhotoFormat=ImageCapture.OUTPUT_FORMAT_JPEG
             imageCapture = stillBuilder()
-                .setOutputFormat(if(mainControlsEnabled()) proPhotoFormat else ImageCapture.OUTPUT_FORMAT_JPEG)
-                .setResolutionSelector(jpegSelector(photoTuning.high && (!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG)))
+                .setOutputFormat(when {
+                    boundPhoto.raw -> ImageCapture.OUTPUT_FORMAT_RAW_JPEG
+                    boundPhoto.enabled -> ImageCapture.OUTPUT_FORMAT_JPEG
+                    mainControlsEnabled() -> proPhotoFormat
+                    else -> ImageCapture.OUTPUT_FORMAT_JPEG
+                })
+                .setResolutionSelector(jpegSelector(boundPhoto.enabled || (photoTuning.high && (!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG))))
                 .setCaptureMode(
                     ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
                 )
@@ -13431,7 +13454,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // The recorded-frame effect becomes active only when REC starts and can destabilize
         // the encoder/surface pipeline on some devices. Photo overlay remains available.
         var session =
-            if (photoMode && (photoTuning.clean || (mainControlsEnabled() && (proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG || v271OutputMaster()==DevelopUgandaV271LiveCoach.MODE_CLEAN)))) {
+            if (photoMode && (boundPhoto.enabled || photoTuning.clean || (mainControlsEnabled() && (proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG || v271OutputMaster()==DevelopUgandaV271LiveCoach.MODE_CLEAN)))) {
                 SessionConfig.Builder(preview,imageCapture!!).build()
             } else if (photoMode) {
                 overlayEffect = OverlayEffect(
@@ -13473,9 +13496,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     p.bindToLifecycle(this, selector, session)
                 } catch (unsupported: IllegalArgumentException) {
                     p.unbindAll()
-                    val jpeg=!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG
+                    if(boundPhoto.vendor) {
+                        selector=plainSelector
+                        boundPhoto=PhotoSettings()
+                        toast("Manufacturer mode declined · standard JPEG")
+                    } else if(boundPhoto.raw) {
+                        boundPhoto=boundPhoto.copy(raw=false)
+                        toast("Camera declined RAW + JPEG · JPEG only")
+                    }
+                    val jpeg=boundPhoto.enabled || !mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG
                     var regular:androidx.camera.core.Camera?=null
-                    if(photoTuning.high && jpeg) {
+                    if((photoTuning.high || boundPhoto.enabled) && jpeg) {
                         imageCapture=stillBuilder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                             .setJpegQuality(100).setResolutionSelector(jpegSelector(false)).build()
                         val retry=SessionConfig.Builder(preview,imageCapture!!)
@@ -13525,8 +13556,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
             }
             proCameraData()
-            camera?.let {exposureControl.bind(it,requestedVideoFps())}
-            if (mainControlsEnabled() && photoMode && camera?.cameraInfo?.hasFlashUnit()==true) imageCapture?.flashMode=proFlash
+            if(!boundPhoto.vendor)camera?.let {exposureControl.bind(it,requestedVideoFps())}
+            if (!boundPhoto.enabled && mainControlsEnabled() && photoMode && camera?.cameraInfo?.hasFlashUnit()==true) imageCapture?.flashMode=proFlash
             val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
             if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"
 
@@ -13540,7 +13571,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             applyScenePreset()
             // Apply the current manual/auto, white-balance and supported FPS
             // request only after CameraX has bound a real camera session.
-            if (!photoMode || (viewfinderControlsEnabled() && proSensorTouched)) {
+            if (!photoMode || (!boundPhoto.vendor && viewfinderControlsEnabled() && proSensorTouched)) {
                 v244ApplyCamera2Controls()
                 v246ApplyCinemaImageEngine()
                 v247ApplyAdaptiveDetail()
@@ -13551,7 +13582,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             SpotColour.openIfRequested(this, currentCameraPage(), previewView)
             statusView.text =
-                if (photoMode) "PHOTO READY" + (deliveredSize?.let { " • ${it.width}×${it.height}" } ?: "") else "STBY • $coreDeliveredProfileLabel"
+                if (photoMode) (if(boundPhoto.enabled)boundPhoto.title+" · "+PhotoSettings.looks[boundPhoto.look]+(if(boundPhoto.raw)" + DNG" else "") else "PHOTO READY") + (deliveredSize?.let { " • ${it.width}×${it.height}" } ?: "") else "STBY • $coreDeliveredProfileLabel"
             statusView.setTextColor(DevelopUgandaFivemods8Theme.record)
             recordButton.text =
                 if (photoMode) "● PHOTO" else "● RECORD"
@@ -17124,6 +17155,63 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val ticket = ++proPhotoTicket
         val main=mainControlsEnabled()
         val plan=photoPlan()
+        val setup=boundPhoto
+        if(setup.enabled) {
+            proSavedPhotos.clear()
+            proPhotosPending=true
+            zoomBurstCapturing=true
+            fun active()=ticket==proPhotoTicket && cameraActivityResumed && imageCapture===owner && camera===cam && !isDestroyed && !isFinishing
+            fun finishAcquisition() {
+                if(ticket!=proPhotoTicket)return
+                zoomBurstCapturing=false
+                if(bindAfterZoomBurst){bindAfterZoomBurst=false;uiHandler.post {bindCamera()}}
+            }
+            fun progress(s:String){proPhotoStatus=s;if(active())statusView.text=s}
+            fun start() {
+                if(!active()){
+                    if(ticket==proPhotoTicket){proPhotosPending=false;finishAcquisition()}
+                    return
+                }
+                val frame=freshIrisFrame()
+                val lockOwned=focusLockActive && focusSuccessful==true
+                val count=setup.count(frame?.iso,frame?.exposure)
+                CaptureController(this,cam,owner,previewView,setup,stillPage(),count,proMeterX,proMeterY,
+                    lockOwned || (viewfinderControlsEnabled() && proSensor.focus!=null),
+                    ::active,{freshIrisFrame()?.physicalId},::captureLensRequest,captureLensTracker::finish,
+                    ::progress,::finishAcquisition) {saved,message->
+                    if(ticket==proPhotoTicket && !isDestroyed) {
+                        proPhotosPending=false
+                        proSavedPhotos.addAll(saved)
+                        saved.firstOrNull()?.let {rememberOriginal(it,false)}
+                        progress(message)
+                        if(cameraActivityResumed)toast(message)
+                    }
+                }.begin()
+            }
+            val delay=if(main)proTimer*1000L else 0L
+            if(delay>0)progress("Photo in $proTimer seconds")
+            uiHandler.postDelayed({
+                if(setup.stacked && active()) {
+                    val startTime=SystemClock.elapsedRealtime()
+                    fun stable() {
+                        if(!active()){start();return}
+                        val e=exposureControl
+                        val sample=e.fresh
+                        val held=sample!=null && (e.manual || e.limits?.ae!=true || sample.aeHeld || sample.manual) &&
+                            (e.fixedWhite || e.limits?.wb!=true || sample.wbHeld)
+                        if(held){start();return}
+                        if(SystemClock.elapsedRealtime()-startTime>5000) {
+                            proPhotosPending=false;finishAcquisition()
+                            progress("Exposure hold unconfirmed · use Re-meter or Standard");toast(proPhotoStatus)
+                        } else uiHandler.postDelayed({stable()},70)
+                    }
+                    progress("Confirming exposure")
+                    if(!exposureControl.wantAe || !exposureControl.wantWb)exposureControl.choose(true)
+                    stable()
+                }else start()
+            },delay)
+            return
+        }
         val standard=!main || (proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG && proSeries=="Standard" &&
             proBurst==1 && proFlash==ImageCapture.FLASH_MODE_OFF)
         if(standard && (plan.triple || plan.waitFocus)) {

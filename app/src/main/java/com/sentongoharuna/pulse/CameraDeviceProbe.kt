@@ -140,6 +140,7 @@ internal object CameraDeviceProbe {
             }.onFailure { ready.completeExceptionally(it) }
         }
         val (provider,extensions)=ready.get(18,TimeUnit.SECONDS)
+        StillCapabilities.extensions=extensions
         Log.i(tag,"CameraX extensions ready")
         provider.availableCameraInfos.mapNotNull { info ->
             val id=DevelopUgandaLensIntelligence.cameraIdOf(info) ?: return@mapNotNull null
