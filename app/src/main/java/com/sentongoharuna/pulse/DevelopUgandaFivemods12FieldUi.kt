@@ -205,8 +205,19 @@ object DevelopUgandaFivemods12CameraShell {
                 val meter=(activity as? DevelopUgandaCameraActivity)?.cameraExposureStatus()
                 row.visibility=if(engine!=null) View.VISIBLE else View.GONE
                 if(engine!=null) {
-                    val label=engine.badge()+"   ›"
-                    row.bind(meter?.copy(lock=label,detail=false) ?: ExposureReadout(label,null,false,false,false))
+                    val label=engine.badge()
+                    val reading=meter?.copy(lock=label,detail=false) ?: ExposureReadout(label,null,false,false,false)
+                    if(row.resources.configuration.fontScale>=1.3f) {
+                        // Keep AE and focus visible on a single line at large text sizes.
+                        // The panel and accessibility service still receive the full readout.
+                        val focus=engine.fresh?.focus ?: "AF —"
+                        val ae=label.substringBefore("   ·").replace("AE auto only","AE auto")
+                        val compact=ae+" · "+focus+if(reading.warning) " !" else ""
+                        row.bind(reading.copy(lock=compact,sample=null))
+                        row.contentDescription=reading.label+". Open exposure controls"
+                    } else {
+                        row.bind(reading.copy(lock=label+"   ›"))
+                    }
                 }
             }
             val animate = DevelopUgandaBroadcastPresentation.motionLevel(activity) != DevelopUgandaMotionLevel.OFF
@@ -511,7 +522,10 @@ object DevelopUgandaFivemods12CameraShell {
             typeface = Typeface.MONOSPACE
             gravity = Gravity.CENTER_VERTICAL
             isSingleLine = true
-            setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            if (largeSystemText) {
+                setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if(maximumAccessibilityText) 8f else 10f)
+            } else setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             panel.addView(this, LinearLayout.LayoutParams(-1, dp(30)))
         } else null
         listOfNotNull(badge, state, mode, format, codec, timecode, storage, battery, audio, device, exposure).forEach { label ->
