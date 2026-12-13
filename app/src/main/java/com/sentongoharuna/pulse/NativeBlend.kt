@@ -95,7 +95,7 @@ internal object NativeBlend {
         val rt=Runtime.getRuntime()
         if(!allowed(opt.outWidth,opt.outHeight,rt.maxMemory()-rt.totalMemory()+rt.freeMemory()))return 1
         val exif=ExifInterface(base)
-        val out=BitmapFactory.decodeFile(base.path,BitmapFactory.Options().apply { isMutable=true }) ?: return 1
+        val out=BitmapFactory.decodeFile(base.path,BitmapFactory.Options().apply { inMutable=true }) ?: return 1
         try {
             var used=1
             for(c in others) {
