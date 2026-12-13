@@ -2161,8 +2161,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var proCharacteristics: CameraCharacteristics? = null
     private var proSensor = MainSensorControls()
     internal fun detailOverrides()=proSensor.takeIf {viewfinderControlsEnabled() && proSensorTouched}
+    private var hasFocusTap=false
+    private fun focusArea():Float {
+        val size=if(viewfinderControlsEnabled()) proSensor.meterSize else .15f
+        // A selected small target gets a more precise AF region while retaining
+        // the operator's explicit meter size and the broad centre default.
+        return if(hasFocusTap && size==.15f && !proSensorTouched).085f else size
+    }
     internal fun subjectPoint()=if(!::previewView.isInitialized || previewView.width<1 || previewView.height<1)null
-        else previewView.meteringPointFactory.createPoint(proMeterX*previewView.width,proMeterY*previewView.height,.16f)
+        else previewView.meteringPointFactory.createPoint(proMeterX*previewView.width,proMeterY*previewView.height,focusArea())
     private var proSensorTouched = false
     private var proRequestNumber = 0L
     private var proRequestStatus = ""
@@ -11628,11 +11635,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val px = x.coerceIn(0f, previewView.width.toFloat())
         val py = y.coerceIn(0f, previewView.height.toFloat())
         proMeterX=px/previewView.width; proMeterY=py/previewView.height
+        hasFocusTap=true
+        if(exposureControl.tools?.manualFocus==true || detailOverrides()?.focus!=null || v255FocusPullOn){
+            toast("Manual focus is active · tap saved for metering")
+            return
+        }
         val token = coreFocusGeneration + 1L
         coreFocusGeneration = token
 
         try {
-            val point = previewView.meteringPointFactory.createPoint(px, py, if (viewfinderControlsEnabled()) proSensor.meterSize else 0.15f)
+            val point = previewView.meteringPointFactory.createPoint(px, py, focusArea())
             val afProbe = FocusMeteringAction.Builder(
                 point,
                 FocusMeteringAction.FLAG_AF
@@ -11641,7 +11653,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 point,
                 FocusMeteringAction.FLAG_AE
             ).build()
-            val supportsAf = cam.cameraInfo.isFocusMeteringSupported(afProbe)
+            val fixed=runCatching { Camera2CameraInfo.from(cam.cameraInfo)
+                .getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)==0f }.getOrDefault(false)
+            val supportsAf = !fixed && cam.cameraInfo.isFocusMeteringSupported(afProbe)
             val supportsAe = exposureControl.autoPreview && cam.cameraInfo.isFocusMeteringSupported(aeProbe)
             val flags =
                 (if (supportsAf) FocusMeteringAction.FLAG_AF else 0) or
@@ -11681,45 +11695,46 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
 
                 val result = runCatching { future.get() }
-                focusSuccessful =
-                    if (supportsAf) {
-                        result.getOrNull()?.isFocusSuccessful
-                    } else {
-                        null
-                    }
-                val confirmed =
-                    result.isSuccess &&
-                        (!supportsAf || focusSuccessful == true)
-                focusLockActive = hold && confirmed
+                fun present(ok:Boolean) {
+                    if(coreFocusGeneration!=token || camera!==cam || isFinishing || isDestroyed)return
+                    focusSuccessful=if(supportsAf)ok else null
+                    val confirmed=result.isSuccess && (!supportsAf || ok)
+                    focusLockActive=hold && confirmed
 
-                if (::focusReticleView.isInitialized) {
-                    focusReticleView.text =
-                        when {
-                            !confirmed -> "TAP TO RETRY"
-                            !supportsAf && hold -> "METER LOCK"
-                            !supportsAf -> "METER SET"
-                            hold -> "AF LOCK"
-                            else -> "FOCUS OK"
+                    if (::focusReticleView.isInitialized) {
+                        focusReticleView.text =
+                            when {
+                                !confirmed -> "TAP TO RETRY"
+                                !supportsAf && hold -> "METER LOCK"
+                                !supportsAf -> "METER SET"
+                                hold -> "AF LOCK"
+                                else -> "FOCUS OK"
+                            }
+                        focusReticleView.setTextColor(
+                            if (confirmed) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.warning
+                        )
+                        if (!focusLockActive) {
+                            uiHandler.postDelayed(hideFocusReticleRunnable, 1200L)
                         }
-                    focusReticleView.setTextColor(
-                        if (confirmed) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.accent
-                    )
-                    if (!focusLockActive) {
-                        uiHandler.postDelayed(hideFocusReticleRunnable, 1200L)
                     }
-                }
 
-                if (hold && isTikTokCam() && supportsAe && result.isSuccess) {
-                    focusLockActive = true
-                    exposureControl.choose(true,remeter=true)
-                } else if (!confirmed) {
-                    runCatching { cam.cameraControl.cancelFocusAndMetering() }
-                    toast("Subject focus not confirmed")
-                } else if (hold) {
-                    toast(if (supportsAf && supportsAe) "AF + METER LOCK" else if(supportsAf) "AF LOCK" else "METER LOCK")
+                    if (hold && isTikTokCam() && supportsAe && confirmed) {
+                        focusLockActive = true
+                        exposureControl.choose(true,remeter=true)
+                    } else if (!confirmed) {
+                        runCatching { cam.cameraControl.cancelFocusAndMetering() }
+                        toast("Subject focus not confirmed")
+                    } else if (hold) {
+                        toast(if (supportsAf && supportsAe) "AF + METER LOCK" else if(supportsAf) "AF LOCK" else "METER LOCK")
+                    }
+                    updateShotQualityGuard()
+                    refreshHud()
                 }
-                updateShotQualityGuard()
-                refreshHud()
+                if(supportsAf && result.getOrNull()?.isFocusSuccessful==true) {
+                    SubjectFocus.settle(exposureControl,{
+                        coreFocusGeneration==token && camera===cam && !isFinishing && !isDestroyed
+                    },::present)
+                } else present(false)
             }, ContextCompat.getMainExecutor(this))
         } catch (_: Exception) {
             focusLockActive = false
@@ -13410,7 +13425,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
             }
             proCameraData()
-            proMeterX=.5f;proMeterY=.5f
+            proMeterX=.5f;proMeterY=.5f;hasFocusTap=false
             if(!boundPhoto.vendor)camera?.let {exposureControl.bind(it,requestedVideoFps(),photoMode)}
             if (!boundPhoto.enabled && mainControlsEnabled() && photoMode && camera?.cameraInfo?.hasFlashUnit()==true) imageCapture?.flashMode=proFlash
             val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution

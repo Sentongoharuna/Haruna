@@ -1,0 +1,45 @@
+package com.sentongoharuna.pulse
+
+import android.content.Context
+import kotlin.math.ceil
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+/** Limits apply to one metered exposure only. Never lengthen an already short
+ * shutter to reach a nominal preset, or change ISO in response to a later frame. */
+internal enum class MotionExposure(val title:String,val limitNs:Long) {
+    BALANCED("Balanced",Long.MAX_VALUE),
+    MOTION("Motion",10_000_000L),
+    ACTION("Fast Action",4_000_000L);
+
+    fun available(c:ExposureCapabilities?):Boolean = this==BALANCED ||
+        (c?.manual==true && c.shutter!!.lower<=limitNs)
+    fun describe()=when(this){
+        BALANCED->"Use the metered shutter"
+        MOTION->"Aim for 1/100 s or faster"
+        ACTION->"Aim for 1/250 s or faster"
+    }
+    fun plan(c:ExposureCapabilities,iso:Int,ns:Long,period:Long,evShift:Double=0.0):SensorSetting? {
+        if(!available(c) || !c.manual || period<=0 || iso<1 || ns<1 || !evShift.isFinite())return null
+        val range=requireNotNull(c.iso)
+        val times=requireNotNull(c.shutter)
+        val longest=minOf(period,requireNotNull(c.maxFrame),times.upper)
+        if(longest<times.lower)return null
+        val energy=iso.toDouble()*ns*2.0.pow(evShift.coerceIn(-12.0,12.0))
+        // Avoid underexposing dark subjects when the lens runs out of gain.
+        val low=ceil(energy/range.upper).toLong().coerceIn(times.lower,longest)
+        val high=(energy/range.lower).toLong().coerceIn(low,longest)
+        val time=minOf(limitNs,ns).coerceIn(low,high)
+        return SensorSetting.fit(c,(energy/time).roundToInt(),time,period)
+    }
+    companion object {
+        private fun key(page:DevelopUgandaCameraPage,mode:ShootMode,lens:String)="detail5.$page.$mode.$lens."
+        fun read(c:Context,page:DevelopUgandaCameraPage,mode:ShootMode,lens:String):MotionExposure{
+            val name=WorkflowSetup.prefs(c).getString(key(page,mode,lens)+"motion",null)
+            return entries.firstOrNull{it.name==name} ?: BALANCED
+        }
+        fun save(c:Context,page:DevelopUgandaCameraPage,mode:ShootMode,lens:String,value:MotionExposure){
+            WorkflowSetup.prefs(c).edit().putString(key(page,mode,lens)+"motion",value.name).apply()
+        }
+    }
+}

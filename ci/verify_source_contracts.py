@@ -827,7 +827,7 @@ recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
     'versionCode = 29815',
     'versionName = "298.15-detail"',
-    "Run all 162 bounded API 35 device tests",
+    "Run all 165 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
     "00-DOWNLOAD-DU29815-DETAIL-APK-",
@@ -1194,7 +1194,7 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 162, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 165, "Studio device-test roster incomplete")
 for file, tokens in {
     "CameraDeviceProbe.kt": ("physicalCameraIds", "getCameraCharacteristics", "getHighSpeedVideoFpsRangesFor", "isExtensionAvailable", "getCameraExtensionCharacteristics", "REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES"),
     "CameraReportActivity.kt": ("ProbeText.export","Dispatchers.IO","CreateDocument","FLAG_GRANT_READ_URI_PERMISSION"),

@@ -99,6 +99,52 @@ internal class ExposureController(
         private set
     private var explicit:SensorSetting?=null
     private var fallback:SensorSetting?=null
+    private var mode=ShootMode.VIDEO
+    var motion=MotionExposure.BALANCED
+        private set
+    private data class Baseline(val iso:Int,val time:Long,val ev:Int)
+    private var base:Baseline?=null
+    private var shutterPlan:SensorSetting?=null
+    private val fixedSensor get()=explicit ?: shutterPlan ?: fallback
+    val motionReady get()=cam!=null && !manual && !filming && !pending && limits?.manual==true
+    fun setMotion(value:MotionExposure):Boolean {
+        if(!motionReady || !value.available(limits))return false
+        MotionExposure.save(activity,cameraPage,mode,cameraId,value)
+        if(motion==value)return true
+        motion=value
+        // Reuse the last measured subject. Switching between presets must
+        // never multiply ISO or a highlight adjustment a second time.
+        if(held && wantAe && base!=null && limits?.ae==true && motion!=MotionExposure.BALANCED){
+            val previous=shutterPlan
+            makePlan()
+            submit(previous!=null && shutterPlan==null)
+        } else if(wantAe)choose(true,remeter=true)
+        return true
+    }
+    private fun makePlan(){
+        shutterPlan=null
+        val c=limits ?:return
+        val shot=base ?:return
+        if(manual || motion==MotionExposure.BALANCED || !wantAe)return
+        shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step)
+    }
+    fun motionReading():String{
+        if(manual)return "Manual ISO and shutter take priority"
+        if(!motion.available(limits))return "Manual sensor unavailable"
+        if(motion==MotionExposure.BALANCED)return motion.title+"  ·  "+motion.describe()
+        val f=fresh
+        val planned=shutterPlan
+        val status=when{
+            !wantAe->"Auto preview · lock to apply"
+            !held->"Metering"
+            planned==null->"No sensor pair · regular hold"
+            f==null || !f.manual || !matchesRequest()->"Waiting for sensor"
+            f.shutter==null->"Shutter unknown"
+            f.shutter>motion.limitNs*1.03->"Target missed · add light"
+            else->"Target met"
+        }
+        return motion.title+"  ·  "+status
+    }
     private var period=33_333_333L
     val framePeriod get()=period
     private var stable=0
@@ -127,7 +173,7 @@ internal class ExposureController(
         revision++
         pending=false
         tools=null;detail=null;cam=null;frame=null;limits=null;held=false;stable=0
-        explicit=null;fallback=null;manual=false;fixedWhite=false
+        explicit=null;fallback=null;shutterPlan=null;base=null;manual=false;fixedWhite=false
         warning=""
     }
     fun callback(existing:CameraCaptureSession.CaptureCallback):CameraCaptureSession.CaptureCallback {
@@ -148,7 +194,9 @@ internal class ExposureController(
         val info=Camera2CameraInfo.from(camera.cameraInfo)
         cameraId=info.cameraId
         limits=runCatching{ExposureCapabilities.read(info)}.getOrNull()
-        detail=runCatching{NaturalDetail(activity,info,cameraPage,ModeManager.current(activity,still))}.getOrNull()
+        mode=ModeManager.current(activity,still)
+        motion=MotionExposure.read(activity,cameraPage,mode,cameraId).takeIf { it.available(limits) } ?:MotionExposure.BALANCED
+        detail=runCatching{NaturalDetail(activity,info,cameraPage,mode)}.getOrNull()
         period=1_000_000_000L / (fps.takeIf{it>0} ?: 30)
         val selected=ModeManager.explicit(activity)
         tools=if(selected?.pro==true)CameraDeviceProbe.latest?.lens(cameraId)?.let {ModeTools(activity,cameraPage,selected,it)} else null
@@ -163,7 +211,7 @@ internal class ExposureController(
         submit()
     }
     private fun resetMeter(){
-        held=false;stable=0;fallback=null;warning=""
+        held=false;stable=0;fallback=null;base=null;shutterPlan=null;warning=""
         after=SystemClock.elapsedRealtime()
     }
 
@@ -183,7 +231,7 @@ internal class ExposureController(
     fun overlay(b:CaptureRequestOptions.Builder) {
         detail?.overlay(b)
         val c=limits ?: return
-        val fixed=explicit ?: fallback
+        val fixed=fixedSensor
         tools?.overlay(b)
         fixed?.apply(b)
         if(c.ae) b.setCaptureRequestOption(R.CONTROL_AE_LOCK,fixed==null && wantAe && held)
@@ -210,7 +258,7 @@ internal class ExposureController(
     private fun matchesRequest():Boolean {
         val f=fresh ?: return false
         val c=limits ?: return false
-        val setting=explicit ?: fallback
+        val setting=fixedSensor
         val exposure=if(setting!=null) f.requestMode==R.CONTROL_AE_MODE_OFF && f.requestIso==setting.iso &&
             f.requestShutter==setting.shutter && f.requestPeriod==setting.period
             else (!c.ae || f.requestLock==(held && wantAe)) && (c.ev==null || f.requestEv==ev)
@@ -236,8 +284,11 @@ internal class ExposureController(
         stable=if((aeReady || (f.ae==null && steady)) && (wbReady || f.awb==null)) stable+1 else 0
         if(stable<3 && (f.at-after<2500 || !steady)) return
         if(stable<3) warning="Held steady readings · metering state incomplete"
-        if(!c.ae && wantAe && !manual && f.iso!=null && f.shutter!=null)
-            fallback=SensorSetting.fit(c,f.iso,f.shutter,f.period ?: period)
+        if(wantAe && !manual && f.iso!=null && f.shutter!=null){
+            base=Baseline(f.iso,f.shutter,ev)
+            makePlan()
+            if(!c.ae)fallback=SensorSetting.fit(c,f.iso,f.shutter,f.period ?: period)
+        }
         held=true
         submit()
     }
@@ -274,10 +325,17 @@ internal class ExposureController(
         if(remeter && manual) { tell("Select automatic exposure to meter again");return }
         val exitManual=manual && !lock
         wantAe=lock;wantWb=white
-        val restore=exitManual || fallback!=null
+        val restore=exitManual || fallback!=null || shutterPlan!=null
         if(exitManual) { tools?.save(null);manual=false;explicit=null;setProgram?.invoke(null) }
         resetMeter()
-        if(!remeter && (lock || white) && !restore && fresh!=null && (c.ae || manual)) held=true
+        val f=fresh
+        if(!remeter && (lock || white) && !restore && f!=null && (c.ae || manual)){
+            if(lock && !manual && f.iso!=null && f.shutter!=null && !f.manual){
+                base=Baseline(f.iso,f.shutter,ev)
+                makePlan()
+            }
+            held=true
+        }
         submit(restore)
     }
     fun whiteBalance(lock:Boolean) {
@@ -288,7 +346,7 @@ internal class ExposureController(
     fun manual(setting:SensorSetting) {
         if(filming || pending || limits?.manual!=true) return
         tools?.save(setting)
-        manual=true;explicit=setting;fallback=null
+        manual=true;explicit=setting;fallback=null;shutterPlan=null;base=null
         wantAe=true;wantWb=true;held=true
         setProgram?.invoke(setting)
         submit()
@@ -297,7 +355,12 @@ internal class ExposureController(
     fun setEv(index:Int):Boolean {
         val range=limits?.ev ?: return false
         if(!canSetEv || !range.contains(index) || cam==null) return false
-        if(index!=ev) { edits++;tools?.ev(index);ev=index;changeEv(index);submit() }
+        if(index!=ev) {
+            edits++;tools?.ev(index);ev=index;changeEv(index)
+            if(shutterPlan!=null)makePlan()
+            else if(!manual)base=null
+            submit()
+        }
         return true
     }
 
@@ -313,7 +376,7 @@ internal class ExposureController(
             val f=fresh ?: return false
             val c=limits ?: return false
             if(!held || !matchesRequest()) return false
-            val aeReady=if(explicit!=null || fallback!=null) f.manual else !c.ae || f.aeHeld
+            val aeReady=if(fixedSensor!=null) f.manual else !c.ae || f.aeHeld
             return aeReady && (!c.wb || fixedWhite || f.wbHeld)
         }
         if(ready()) return true
@@ -365,6 +428,7 @@ internal class ExposureController(
         val f=fresh ?: return "AE —   ·   AF —"
         val c=limits ?: return "AE unavailable"
         val ae=when {
+            f.manual && shutterPlan!=null -> motion.title+" held"
             f.manual -> if(fallback!=null) "ISO held" else "Manual"
             f.aeHeld -> "AE locked"
             !c.ae && !c.manual -> "AE auto only"
@@ -392,6 +456,7 @@ internal class ExposureController(
             warning.isNotEmpty() -> warning
             else -> ""
         }
-        return badge()+"\n"+iso+"   ·   "+speed+value+if(note.isEmpty()) "" else "\n"+note
+        val preset=if(motion!=MotionExposure.BALANCED)"\n"+motionReading() else ""
+        return badge()+preset+"\n"+iso+"   ·   "+speed+value+if(note.isEmpty()) "" else "\n"+note
     }
 }

@@ -86,7 +86,8 @@ internal class CaptureController(
         runCatching {
             val distance=Camera2CameraInfo.from(cam.cameraInfo).getCameraCharacteristic(C.LENS_INFO_MINIMUM_FOCUS_DISTANCE)
             if(distance==0f){shoot();return}
-            val point=preview.meteringPointFactory.createPoint(focusX*preview.width,focusY*preview.height)
+            val point=(host as? DevelopUgandaCameraActivity)?.subjectPoint()
+                ?:preview.meteringPointFactory.createPoint(focusX*preview.width,focusY*preview.height)
             val request=FocusMeteringAction.Builder(point,FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
             if(!cam.cameraInfo.isFocusMeteringSupported(request)){warn+=" · device focus";shoot();return}
             notice(if(retry)"Retrying focus" else "Holding focus")
