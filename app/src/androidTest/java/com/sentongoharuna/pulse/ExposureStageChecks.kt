@@ -1,13 +1,10 @@
 package com.sentongoharuna.pulse
 
 import android.app.Instrumentation
-import android.content.ContentValues
 import android.content.Context
 import android.hardware.camera2.CaptureRequest
-import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.provider.MediaStore
 import android.util.Range
 import android.view.View
 import android.widget.SeekBar
@@ -107,29 +104,46 @@ internal fun checkExposureTake(test:Instrumentation,app:Context)=with(GuideCheck
             SystemClock.sleep(350)
             saveWorkflowScreenshot(test,app,"HoldRecording")
             click("exposure_done")
-            SystemClock.sleep((62500L-(SystemClock.elapsedRealtime()-start)).coerceAtLeast(0))
+            awaitExposureDuration(a.exposureControl,start)
             ui {check(a.studioRecording());a.pressStudioRecord()}
-            waitFor("Recording and log finalized"){!a.studioRecording() && ExposureTrace.latest!=null && prefs.getString("original",null)?.let{it!=old}==true}
-            val csv=requireNotNull(ExposureTrace.latest).readText()
-            writeCameraEvidence(app,"Stage1-Exposure.csv",csv.toByteArray())
-            val rows=csv.lineSequence().filter{it.firstOrNull()?.isDigit()==true}.map{it.split(',')}.toList()
-            check(rows.size>60 && rows.last()[0].toLong()-rows.first()[0].toLong()>=60_000L)
-            check(rows.all{it[15]=="true" && it[16]=="true" && it[18]==rows.first()[18] && it[22]=="0"}){"Exposure request changed while recording"}
-            check("omitted=0,record_error=false" in csv)
-            val uri=Uri.parse(requireNotNull(prefs.getString("original",null)))
-            val resolver=app.contentResolver
-            val fields=ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME,"Stage1-Take.mp4")
-                put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
-                put(MediaStore.MediaColumns.RELATIVE_PATH,"Download/develop.uganda/")
-                put(MediaStore.MediaColumns.IS_PENDING,1)
-            }
-            val dest=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,fields))
-            requireNotNull(resolver.openInputStream(uri)).use { input ->
-                requireNotNull(resolver.openOutputStream(dest)).use {out->check(input.copyTo(out)>0)}
-            }
-            fields.clear();fields.put(MediaStore.MediaColumns.IS_PENDING,0)
-            check(resolver.update(dest,fields,null,null)==1)
+            waitFor("All protected segments finalized"){!a.studioRecording() && ExposureTrace.latest!=null && prefs.getString("original",null)?.let{it!=old}==true}
+            verifyTrace(app,"Stage1-Exposure",true)
+        } finally {finish(a)}
+    }
+}
+
+private fun GuideChecks.awaitExposureDuration(engine:ExposureController,start:Long) {
+    while(!ui {engine.recordedNs>=63_000_000_000L && !engine.betweenSegments}) {
+        check(SystemClock.elapsedRealtime()-start<99_000){"Recorder reported ${ui{engine.recordedNs}} ns"}
+        SystemClock.sleep(250)
+    }
+}
+
+private fun verifyTrace(app:Context,name:String,segmented:Boolean) {
+    val csv=requireNotNull(ExposureTrace.latest).readText()
+    writeCameraEvidence(app,"$name.csv",csv.toByteArray())
+    val rows=csv.lineSequence().filter{it.firstOrNull()?.isDigit()==true}.map{it.split(',')}.toList()
+    val files=csv.lines().filter{it.startsWith("# segment=")}
+    check(if(segmented) files.size>=4 else files.size==1) {files.toString()}
+    check(files.sumOf{it.substringAfter("duration_ns=").toLong()}>=60_000_000_000L)
+    check(rows.size>60 && rows.last()[0].toLong()-rows.first()[0].toLong()>=60_000L)
+    check(rows.all{it[15]=="true" && it[16]=="true" && it[18]==rows.first()[18] && it[22]=="0"}){"Exposure request changed during take"}
+    check(rows.all{(it[6]=="true" || it[5]=="3") && (it[9]=="true" || it[8]=="3")}){"Lock readback missing"}
+    for(index in listOf(11,12,13)) check(rows.first()[index].isNotEmpty() && rows.all{it[index]==rows.first()[index]}){"Exposure varied in column $index"}
+    check("omitted=0,record_error=false" in csv)
+}
+
+internal fun checkContinuousExposure(test:Instrumentation,app:Context)=with(GuideChecks(test,app)){
+    inStudio {
+        val a=start(DevelopUgandaLiveActivity::class.java) as DevelopUgandaLiveActivity
+        try {
+            waitFor("Live camera locks"){a.exposureControl.fresh?.let{it.aeHeld && it.wbHeld}==true}
+            ui {a.toggleRecording()}
+            waitFor("Local Live recorder active"){a.exposureControl.recordedNs>0}
+            awaitExposureDuration(a.exposureControl,SystemClock.elapsedRealtime())
+            ui {a.toggleRecording()}
+            waitFor("Single-file log finalized"){!a.exposureControl.filming && ExposureTrace.latest!=null}
+            verifyTrace(app,"Stage1-Continuous",false)
         } finally {finish(a)}
     }
 }

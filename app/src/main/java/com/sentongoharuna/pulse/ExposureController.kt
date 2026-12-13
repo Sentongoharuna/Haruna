@@ -98,6 +98,13 @@ internal class ExposureController(
     private var edits=0
     private var pending=false
     private var trace:ExposureTrace?=null
+    private var segmentNumber=0
+    private var segmentName=""
+    private var completedNs=0L
+    var recordedNs=0L
+        private set
+    val betweenSegments get()=trace!=null && segmentName.isEmpty()
+    private val rejected="Camera declined the exposure request"
     @Volatile private var generation=0L
     val filming get()=busy() || trace!=null
     val autoPreview get()= !filming && !pending && !wantAe && !manual && !wantWb
@@ -106,6 +113,7 @@ internal class ExposureController(
     fun tell(s:String) {Toast.makeText(activity,s,Toast.LENGTH_SHORT).show()}
 
     fun detach() {
+        if(trace!=null) end()
         generation++
         revision++
         pending=false
@@ -163,12 +171,13 @@ internal class ExposureController(
     }
     private fun submit(program:Boolean=false) {
         val camera=cam ?: return
+        if(warning==rejected) warning=""
         val token=++revision
         val b=CaptureRequestOptions.Builder()
         if(program) b.setCaptureRequestOption(R.CONTROL_AE_MODE,R.CONTROL_AE_MODE_ON)
         overlay(b)
         fun declined() {
-            if(revision==token) warning="Camera declined the exposure request"
+            if(revision==token) warning=rejected
         }
         val future=runCatching {Camera2CameraControl.from(camera.cameraControl).addCaptureRequestOptions(b.build())}
             .getOrElse {declined();return}
@@ -191,7 +200,8 @@ internal class ExposureController(
         val previous=frame
         if(previous?.time!=null && f.time!=null && f.time<=previous.time) return
         frame=f
-        trace?.append(f,edits)
+        if(warning==rejected && matchesRequest()) warning=""
+        trace?.append(f,edits,if(segmentName.isBlank()) 0 else segmentNumber)
         if(filming || held || (!wantAe && !wantWb)) return
         val c=limits ?: return
         if(f.at<after || !matchesRequest() || (!manual && (f.manual || f.aeHeld)) || (!fixedWhite && f.wbHeld)) {
@@ -220,7 +230,7 @@ internal class ExposureController(
         val restore=exitManual || fallback!=null
         if(exitManual) { manual=false;explicit=null;setProgram?.invoke(null) }
         resetMeter()
-        if(!remeter && (lock || white) && !restore && fresh!=null) held=true
+        if(!remeter && (lock || white) && !restore && fresh!=null && (c.ae || manual)) held=true
         submit(restore)
     }
     fun whiteBalance(lock:Boolean) {
@@ -251,18 +261,25 @@ internal class ExposureController(
             wantAe=true;wantWb=true
             submit()
         }
-        fun ready()=held && matchesRequest()
+        fun ready():Boolean {
+            val f=fresh ?: return false
+            val c=limits ?: return false
+            if(!held || !matchesRequest()) return false
+            val aeReady=if(explicit!=null || fallback!=null) f.manual else !c.ae || f.aeHeld
+            return aeReady && (!c.wb || fixedWhite || f.wbHeld)
+        }
         if(ready()) return true
         val ticket=generation
         val until=SystemClock.elapsedRealtime()+5000
         pending=true
         fun awaitHold() {
             if(ticket!=generation) return
-            if(activity.isFinishing || activity.isDestroyed || filming) {pending=false;return}
+            if(activity.isFinishing || activity.isDestroyed || busy()) {pending=false;return}
             if(ready()) {pending=false;start();return}
             if(SystemClock.elapsedRealtime()>=until) {
                 pending=false
-                tell("Hold unavailable · check exposure and tap Re-meter")
+                if(betweenSegments) end()
+                tell("Hold unconfirmed · check exposure and tap Re-meter")
                 return
             }
             handler.postDelayed({awaitHold()},60L)
@@ -271,12 +288,27 @@ internal class ExposureController(
         return false
     }
 
-    fun begin(name:String) {
-        edits=0
-        trace=ExposureTrace(activity.applicationContext,name,cameraId)
+    // A protected take may contain several MP4s. Keep one clock and mark restart
+    // intervals as segment 0 so those samples are never counted as encoded frames.
+    fun begin(name:String,root:String=name) {
+        if(trace==null) {
+            edits=0;segmentNumber=0;completedNs=0L;recordedNs=0L
+            trace=ExposureTrace(activity.applicationContext,root,cameraId)
+        }
+        segmentNumber++
+        segmentName=name
     }
-    fun end(duration:Long=0,failed:Boolean=true) {
-        trace?.close(duration,failed)
+    fun progress(ns:Long) {recordedNs=completedNs+ns}
+    fun end(duration:Long=0,failed:Boolean=true,continuing:Boolean=false) {
+        val log=trace ?: return
+        if(segmentName.isNotEmpty()) {
+            log.segment(segmentNumber,segmentName,duration)
+            completedNs+=duration
+            recordedNs=completedNs
+            segmentName=""
+        }
+        if(!failed && continuing) return
+        log.close(completedNs,failed)
         trace=null
     }
     fun badge():String {
@@ -305,6 +337,7 @@ internal class ExposureController(
         val speed=f.shutter?.let{String.format(Locale.US,"%.2f ms",it/1e6)} ?: "Shutter —"
         val value=f.ev?.takeIf { !f.manual && limits?.ev!=null }?.let{String.format(Locale.US,"   ·   %+.2f EV",it*(limits?.step ?: 0.0))}.orEmpty()
         val note=when {
+            filming && held && !f.manual && limits?.ae==true && !f.aeHeld -> "Exposure lock lost"
             trace?.error==true -> "Log interrupted · check storage"
             warning.isNotEmpty() -> warning
             else -> ""

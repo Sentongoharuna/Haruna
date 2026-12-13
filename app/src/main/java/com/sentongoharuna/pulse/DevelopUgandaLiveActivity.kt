@@ -4858,7 +4858,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     internal fun lutStudioRecording() = recording != null
 
-    private fun toggleRecording() {
+    internal fun toggleRecording() {
         if (
             recording != null
         ) {
@@ -5059,6 +5059,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                     is VideoRecordEvent.Status -> {
+                        exposureControl.progress(event.recordingStats.recordedDurationNanos)
                         captureLiveBrandTelemetry(event.recordingStats.recordedDurationNanos / 1_000_000L)
                         tabletop?.levels(event.recordingStats.audioStats)
                         DevelopUgandaV276RecordingSafety.onRecordingStatus(

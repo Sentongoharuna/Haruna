@@ -32,7 +32,7 @@ internal object ExposurePanel {
         fun dp(v:Int)=(v*a.resources.displayMetrics.density).roundToInt()
         val body=LinearLayout(a).apply {
             orientation=LinearLayout.VERTICAL
-            setPadding(dp(18),dp(16),dp(18),dp(14))
+            setPadding(dp(18),dp(16),dp(18),dp(40))
             setBackgroundColor(0xff0d1824.toInt())
         }
         val scroll=ScrollView(a).apply {addView(body)}

@@ -58,6 +58,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "exposurePreviewAndManualPhone" to {checkExposureLayout(this,app,false)},
             "exposurePreviewAndManualFold" to {checkExposureLayout(this,app,true)},
             "exposureHoldsForOneMinute" to {checkExposureTake(this,app)},
+            "exposureContinuousLocalVideo" to {checkContinuousExposure(this,app)},
             "finderSizesAndMasterEncodingRates" to {checkFootageMath()},
             "finderAndVideoOnPhone" to {checkFootageMenu(this,app,false)},
             "finderAndVideoOnFold" to {checkFootageMenu(this,app,true)},
@@ -213,7 +214,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 try {
                     val future = executor.submit { body() }
                     try {
-                        if(name=="exposureHoldsForOneMinute") future.get(120L, TimeUnit.SECONDS)
+                        if(name=="exposureHoldsForOneMinute" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)
                         else future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     } catch (timeout: TimeoutException) {
                         future.cancel(true)

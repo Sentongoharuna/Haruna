@@ -6463,7 +6463,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 preview = previewView,
                 page = currentCameraPage(),
                 isRecording = { recording != null },
-                recordingDurationMs = { v255RecordedDurationNs / 1_000_000L },
+                recordingDurationMs = { exposureControl.recordedNs / 1_000_000L },
                 audioAmplitude = { if (recording != null) audioAmplitude else null },
                 restartSession = ::bindCamera,
                 openCameraSettings = {
@@ -13173,7 +13173,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         // Never tear down an active CameraX recording because a UI preference,
         // telemetry refresh, or lens event arrives while the user is shooting.
-        if (recording != null) return
+        if (recording != null || exposureControl.betweenSegments) return
         if (viewfinderControls?.measuringHighlights != true && viewfinderControls?.showingAperture != true && viewfinderControls?.showingNight != true)
             viewfinderControls?.hideExposure()
         exposureControl.detach()
@@ -15688,6 +15688,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         zoomBurstCapturing=false; bindAfterZoomBurst=false
         proRestoreSeries?.invoke(); proRestoreSeries=null
         cameraActivityResumed = false
+        if(exposureControl.betweenSegments) { cancelCrashSafeContinuation();cancelStatusSegmentation();exposureControl.end() }
         motionEventsView?.reset()
         uiHandler.removeCallbacks(directorRunnable)
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
@@ -16733,7 +16734,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
-                            exposureControl.begin(diagnosticName)
+                            exposureControl.begin(diagnosticName,protectedTake.takeId)
                             f12ProtectionStopRequested = false
                             crashSafeSegmentStopRequested = false
                             v255RecordedDurationNs = 0L
@@ -16806,6 +16807,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                         is VideoRecordEvent.Status -> {
+                            exposureControl.progress(event.recordingStats.recordedDurationNanos)
                             v255RecordedDurationNs =
                                 event.recordingStats.recordedDurationNanos
                             v255RecordedBytes =
@@ -16897,7 +16899,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                         is VideoRecordEvent.Finalize -> {
-                            exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError())
+                            exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError(),
+                                crashSafeRestartPending && cameraActivityResumed && !releaseAfterRecordingFinalizes)
                             if (isStatusCamera()) {
                                 uiHandler.removeCallbacks(statusSegmentStopRunnable)
                             }
@@ -17106,6 +17109,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 releaseAfterRecordingFinalizes = false
                 releaseIdleCameraOwnership(clearProvider = true)
             }
+            exposureControl.end()
             recorderCoreFailure("START", failure)
             recordButton.text = "● RECORD"
             recordButton.isEnabled = true

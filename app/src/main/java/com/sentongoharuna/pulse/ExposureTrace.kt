@@ -26,7 +26,7 @@ internal data class ExposureFrame(
     val focus get() = when(af) {
         F.CONTROL_AF_STATE_FOCUSED_LOCKED -> "AF locked"
         F.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED -> "AF missed"
-        F.CONTROL_AF_STATE_PASSIVE_FOCUSED -> "AF sharp"
+        F.CONTROL_AF_STATE_PASSIVE_FOCUSED -> "AF focused"
         F.CONTROL_AF_STATE_ACTIVE_SCAN, F.CONTROL_AF_STATE_PASSIVE_SCAN -> "AF seeking"
         F.CONTROL_AF_STATE_PASSIVE_UNFOCUSED -> "AF soft"
         else -> "AF —"
@@ -63,7 +63,7 @@ internal class ExposureTrace(context:Context, private val take:String, private v
                 check(directory.usableSpace>2_000_000L)
                 stream=file.bufferedWriter()
                 stream!!.appendLine("# ${Build.MANUFACTURER} ${Build.MODEL},camera=$cameraId,take=$take")
-                stream!!.appendLine("elapsed_ms,frame,sensor_ns,physical_id,ae_mode,ae_state,ae_lock,awb_mode,awb_state,awb_lock,af_state,ev_index,iso,exposure_ns,frame_duration_ns,requested_ae_lock,requested_awb_lock,requested_ae_mode,requested_ev,requested_iso,requested_exposure_ns,requested_frame_duration_ns,operator_edits")
+                stream!!.appendLine("elapsed_ms,frame,sensor_ns,physical_id,ae_mode,ae_state,ae_lock,awb_mode,awb_state,awb_lock,af_state,ev_index,iso,exposure_ns,frame_duration_ns,requested_ae_lock,requested_awb_lock,requested_ae_mode,requested_ev,requested_iso,requested_exposure_ns,requested_frame_duration_ns,operator_edits,segment")
             }.onFailure(::fail)
         }
     }
@@ -72,15 +72,15 @@ internal class ExposureTrace(context:Context, private val take:String, private v
         Log.w("DU_Exposure","Incomplete exposure log",t)
         runCatching { stream?.close() };stream=null
     }
-    fun append(f:ExposureFrame, edits:Int) {
-        if(error) return
+    fun append(f:ExposureFrame, edits:Int,segment:Int) {
+        if(error || f.at<start) return
         if(queue.incrementAndGet()>300) { queue.decrementAndGet(); dropped.incrementAndGet();return }
         io.execute {
             try {
                 val out=stream ?: return@execute
                 with(f) {
                     out.appendLine(listOf(at-start,n,time,lens,mode,ae,locked,wbMode,awb,whiteLocked,af,ev,iso,shutter,
-                        period,requestLock,requestWhite,requestMode,requestEv,requestIso,requestShutter,requestPeriod,edits)
+                        period,requestLock,requestWhite,requestMode,requestEv,requestIso,requestShutter,requestPeriod,edits,segment)
                         .joinToString(","){ it?.toString().orEmpty() })
                 }
                 if(++count%90==0) {
@@ -88,6 +88,14 @@ internal class ExposureTrace(context:Context, private val take:String, private v
                     check(directory.usableSpace>1_000_000L)
                 }
             } catch(t:Exception) {fail(t)} finally { queue.decrementAndGet() }
+        }
+    }
+    fun segment(index:Int,name:String,ns:Long) {
+        io.execute {
+            runCatching {
+                stream?.appendLine("# segment=$index,file=$name.mp4,duration_ns=$ns")
+                stream?.flush()
+            }.onFailure(::fail)
         }
     }
     fun close(durationNs:Long,failed:Boolean) {
