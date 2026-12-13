@@ -67,6 +67,7 @@ internal object ExposurePanel {
             if(!e.manual) button(control,"Re-meter","remeter"){change{e.choose(true,remeter=true)}}
         }
         if(e.canMeterPoint())button(row(),"Re-meter last tap  ·  centre if untouched","point"){change{e.meterPoint()}}
+        if(e.steadyAvailable)button(row(),"Steady capture   ·   "+e.motion.title,"steady"){SteadyPanel.show(a,e)}
         if(!e.filming)button(row(),"Subject detail   ·   "+e.motion.title,"detail"){DetailPanel.show(a,e)}
         caption(when {
             !c.ae && !c.manual -> "This lens cannot hold exposure. Brightness may change."

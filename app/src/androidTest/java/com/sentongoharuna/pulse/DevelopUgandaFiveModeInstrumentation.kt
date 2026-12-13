@@ -35,9 +35,11 @@ import java.util.concurrent.atomic.AtomicInteger
 class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private val app: Context get() = targetContext
     private var current = 0
+    private var steadyOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        steadyOnly = arguments?.getString("duCheck") == "steady6"
         // A bare Instrumentation does not call onStart by itself. Starting here
         // is what makes connectedDebugAndroidTest execute this bounded suite.
         start()
@@ -55,6 +57,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "probeHomePhoneAndRescan" to {checkProbeUi(this,app,false)},
             "probeHealthFoldAndRescan" to {checkProbeUi(this,app,true)},
             "twoDistinctFocusResultsAndMotion" to {verifySubjectFocus()},
+            "steadyCaptureBounds" to {steadyCaptureChecks()},
             "motionExposureBounds" to {checkMotionLimits()},
             "subjectDetailPhone" to {checkDetailPanel(this,app,false)},
             "subjectDetailFold" to {checkDetailPanel(this,app,true)},
@@ -219,7 +222,14 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // this disruptive configuration test last so no later camera test
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
-        )
+        ).let { roster ->
+            if (!steadyOnly) roster else {
+                val quick = setOf("probePhysicalParentsAndUnknownReadings", "probeCameraCharacteristicsAndSharedFile",
+                    "twoDistinctFocusResultsAndMotion", "steadyCaptureBounds", "motionExposureBounds",
+                    "subjectDetailPhone", "subjectDetailFold", "ordinaryPagesShareOneInstrumentChrome")
+                roster.filter {it.first in quick}.also {check(it.size==quick.size)}
+            }
+        }
         grantRuntimePermissions()
         val executor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "du-device-test-body").apply { isDaemon = true }

@@ -11636,6 +11636,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val py = y.coerceIn(0f, previewView.height.toFloat())
         proMeterX=px/previewView.width; proMeterY=py/previewView.height
         hasFocusTap=true
+        if(exposureControl.pinned){
+            toast("Release focus in Steady capture to select a new target")
+            return
+        }
         if(exposureControl.tools?.manualFocus==true || detailOverrides()?.focus!=null || v255FocusPullOn){
             toast("Manual focus is active · tap saved for metering")
             return
@@ -11774,6 +11778,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun focusAssistLabel(): String {
+        if(exposureControl.pinned)return if(exposureControl.focus.confirmed(exposureControl.fresh))"FOCUS HELD" else "CHECK FOCUS"
         return if (focusLockActive) {
             "AF+METER LOCK"
         } else {
@@ -12541,6 +12546,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun interviewSwitchFocus() {
+        if(exposureControl.pinned)return
         val cam = camera ?: return
         val token = ++interviewRackToken
         val control = Camera2CameraControl.from(cam.cameraControl)
@@ -12579,6 +12585,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun interviewMeterFace(x: Float, y: Float) {
+        if(exposureControl.pinned)return
         val cam = camera ?: return
         val now = SystemClock.elapsedRealtime()
         if (interviewLensOwner !== cam) {
@@ -18646,6 +18653,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun v262RemoteFocus(nx: Float, ny: Float): String {
+        if(exposureControl.pinned)return "RELEASE STEADY FOCUS FIRST"
         val cam = camera ?: return "CAMERA NOT READY"
         if (!::previewView.isInitialized || previewView.width <= 0 || previewView.height <= 0) return "PREVIEW NOT READY"
         return try {
@@ -19491,6 +19499,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             "TAP OBJECT", "AUTO OBJECT", "PERSON", "VEHICLE", "ACTION", "ANIMAL", "BIRD", "AIRCRAFT", "AUTO TYPE", "CONSTRUCTION", ParticipantRoster.MODE, ObjectReferenceMemory.MODE -> if (currentCameraPage() == DevelopUgandaCameraPage.MAIN) value.trim().uppercase(Locale.US) else "OFF"
             else -> "OFF"
         }
+        if(mode!="OFF" && exposureControl.pinned){
+            return "Release focus in Steady capture before tracking".also {toast(it)}
+        }
         if (mode != "OFF" && v255FocusPullOn) {
             val message = "TURN OFF FOCUS PULL BEFORE SUBJECT TRACKING"
             toast(message)
@@ -19825,6 +19836,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun v255FocusPullEnabled(): Boolean = v255FocusPullOn
 
     internal fun v255ToggleFocusPull(): String {
+        if(exposureControl.pinned)return "Release focus in Steady capture before A/B".also {toast(it)}
         if (v255FocusPullOn && recording != null) {
             val message = "STOP RECORDING BEFORE DISABLING MANUAL FOCUS PULL"
             toast(message)
@@ -19873,7 +19885,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun v255RestoreAutoFocus() {
-        if(exposureControl.tools?.manualFocus==true)return
+        if(exposureControl.pinned || exposureControl.tools?.manualFocus==true)return
         val cam = camera ?: return
         try {
             val control=Camera2CameraControl.from(cam.cameraControl)

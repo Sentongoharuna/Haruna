@@ -9,6 +9,7 @@ import kotlin.math.roundToInt
  * shutter to reach a nominal preset, or change ISO in response to a later frame. */
 internal enum class MotionExposure(val title:String,val limitNs:Long) {
     BALANCED("Balanced",Long.MAX_VALUE),
+    INDOOR("Indoor",20_000_000L),
     MOTION("Motion",10_000_000L),
     ACTION("Fast Action",4_000_000L);
 
@@ -16,10 +17,11 @@ internal enum class MotionExposure(val title:String,val limitNs:Long) {
         (c?.manual==true && c.shutter!!.lower<=limitNs)
     fun describe()=when(this){
         BALANCED->"Use the metered shutter"
+        INDOOR->"Aim for 1/50 s or faster"
         MOTION->"Aim for 1/100 s or faster"
         ACTION->"Aim for 1/250 s or faster"
     }
-    fun plan(c:ExposureCapabilities,iso:Int,ns:Long,period:Long,evShift:Double=0.0):SensorSetting? {
+    fun plan(c:ExposureCapabilities,iso:Int,ns:Long,period:Long,evShift:Double=0.0,gain:GainBudget=GainBudget.FULL):SensorSetting? {
         if(!available(c) || !c.manual || period<=0 || iso<1 || ns<1 || !evShift.isFinite())return null
         val range=requireNotNull(c.iso)
         val times=requireNotNull(c.shutter)
@@ -27,7 +29,10 @@ internal enum class MotionExposure(val title:String,val limitNs:Long) {
         if(longest<times.lower)return null
         val energy=iso.toDouble()*ns*2.0.pow(evShift.coerceIn(-12.0,12.0))
         // Avoid underexposing dark subjects when the lens runs out of gain.
-        val low=ceil(energy/range.upper).toLong().coerceIn(times.lower,longest)
+        // Preserve exposure and the frame period if both aims cannot be met.
+        // Only relax the gain budget when even a full frame needs more light.
+        val ceiling=gain.ceiling(iso,range)
+        val low=ceil(energy/ceiling).toLong().coerceIn(times.lower,longest)
         val high=(energy/range.lower).toLong().coerceIn(low,longest)
         val time=minOf(limitNs,ns).coerceIn(low,high)
         return SensorSetting.fit(c,(energy/time).roundToInt(),time,period)

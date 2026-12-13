@@ -51,7 +51,9 @@ internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.conte
             val e=ui{cam.exposureControl}
             waitFor("Manual sensor and initial lock"){cam.hasWindowFocus() && e.fresh?.aeHeld==true && e.motionReady && e.tools!=null}
             check(ui{e.motion}==MotionExposure.BALANCED)
-            click("m4_controls");click("d5_open")
+            click("m4_controls")
+            steadyPanelChecks(e,kind)
+            click("d5_open")
             waitFor("Preview sampled"){(find("d5_meter") as? android.widget.TextView)?.text?.contains("RGB")==true}
             val base=ui{e.ev}
             if(ui{e.canSetEv && base>requireNotNull(e.limits?.ev).lower}){
@@ -79,7 +81,10 @@ internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.conte
                 val old=VideoReport.lastUri(app,p)
                 ui{cam.pressStudioRecord()}
                 waitFor("Fast Action recording"){cam.studioRecording() && e.recordedNs>0L}
-                ui{check(!e.setMotion(MotionExposure.BALANCED))}
+                ui{
+                    check(!e.setMotion(MotionExposure.BALANCED))
+                    check(!e.setGain(GainBudget.TWO) && !e.setFilter(true) && !e.holdFocus())
+                }
                 android.os.SystemClock.sleep(3600)
                 ui{cam.pressStudioRecord()}
                 waitFor("Fast Action saved"){!cam.studioRecording() && VideoReport.lastUri(app,p)!=old &&

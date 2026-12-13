@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val stageFiveBuild = providers.gradleProperty("duStage5").orNull == "true"
+val stageSixBuild = providers.gradleProperty("duStage6").orNull == "true"
 
 android {
     namespace = "com.sentongoharuna.pulse"
@@ -25,17 +25,17 @@ android {
         minSdk = 24
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29815
-        versionName = "298.15-detail"
+        versionCode = 29816
+        versionName = "298.16-steady"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
     buildTypes {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
-            if (stageFiveBuild) {
-                applicationIdSuffix = ".stage5"
-                manifestPlaceholders["duLauncherName"] = "DU Detail Check"
+            if (stageSixBuild) {
+                applicationIdSuffix = ".stage6"
+                manifestPlaceholders["duLauncherName"] = "DU Steady 6"
             }
         }
         release {

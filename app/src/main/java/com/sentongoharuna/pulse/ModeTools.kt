@@ -146,6 +146,7 @@ internal object ModePanel {
         val raw=mode.still && mode.expert && StillCapabilities.raw(camera?.cameraInfo)
         var changes=false
         fun button(title:String,tag:String,action:()->Unit){root.addView(WorkflowSetup.button(a,title,"m4_"+tag,action))}
+        if(e?.limits!=null && !mode.still)button("Steady capture   ·   "+e.motion.title,"steady"){SteadyPanel.show(a,e)}
         if(e?.limits!=null)root.addView(WorkflowSetup.button(a,"Subject detail   ·   "+e.motion.title,"d5_open"){DetailPanel.show(a,e)})
         if(mode.pro){
             val caption=if(e?.limits?.manual==true)"Exposure   /   ISO, shutter and EV" else "Exposure   /   Locks and EV"

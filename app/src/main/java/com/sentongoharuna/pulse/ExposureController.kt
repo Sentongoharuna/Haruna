@@ -106,6 +106,62 @@ internal class ExposureController(
     private var base:Baseline?=null
     private var shutterPlan:SensorSetting?=null
     private val fixedSensor get()=explicit ?: shutterPlan ?: fallback
+    var focus=StillFocus(null)
+        private set
+    val pinned get()=focus.held!=null
+    private val main get()=activity as? DevelopUgandaCameraActivity
+    val otherFocus get()=tools?.manualFocus==true || main?.detailOverrides()?.focus!=null ||
+        main?.v255FocusPullEnabled()==true || (main?.v255SubjectTrackingMode() ?: "OFF")!="OFF"
+    val steadyAvailable get()=cam!=null && !mode.still && !filming && !pending
+    val canPin get()=steadyAvailable && !otherFocus && focus.candidate!=null && fresh?.let {
+        SystemClock.elapsedRealtime()-it.at in 0L..400L
+    }==true
+    fun holdFocus():Boolean {
+        if(!canPin || !focus.take(fresh ?:return false))return false
+        submit()
+        return true
+    }
+    fun resumeFocus():Boolean {
+        val camera=cam ?:return false
+        if(!steadyAvailable || !pinned)return false
+        val control=Camera2CameraControl.from(camera.cameraControl)
+        val saved=androidx.camera.core.impl.MutableOptionsBundle.from(control.getCaptureRequestOptions())
+        // Release only the two entries we own. Retain tone curves, locked
+        // exposure, white balance, stabilisation and app-specific controls.
+        for(key in listOf(R.CONTROL_AF_MODE,R.LENS_FOCUS_DISTANCE))
+            saved.listOptions().firstOrNull {it.token==key}?.let { saved.removeOption(it) }
+        focus.release()
+        val options=CaptureRequestOptions.Builder.from(saved)
+        overlay(options)
+        val ticket=++revision
+        val future=control.setCaptureRequestOptions(options.build())
+        camera.cameraControl.cancelFocusAndMetering()
+        future.addListener({
+            if(ticket==revision && runCatching {future.get()}.isFailure)tell("Check autofocus before recording")
+        },ContextCompat.getMainExecutor(activity))
+        return true
+    }
+    private val gainKey get()="steady6.$cameraPage.$mode.$cameraId.gain"
+    var gain=GainBudget.FULL
+        private set
+    val budgetLimit get()=base?.let {shot->limits?.iso?.let{gain.ceiling(shot.iso,it)}}
+    val planned get()=shutterPlan
+    fun setGain(value:GainBudget):Boolean{
+        if(!steadyAvailable || !motionReady)return false
+        gain=value
+        val edit=WorkflowSetup.prefs(activity).edit()
+        if(value==GainBudget.FULL)edit.remove(gainKey) else edit.putString(gainKey,value.name)
+        edit.apply()
+        if(shutterPlan!=null){makePlan();submit()}
+        return true
+    }
+    fun setFilter(enabled:Boolean):Boolean{
+        val filter=detail ?:return false
+        if(!steadyAvailable || !filter.fastAvailable)return false
+        filter.fast(enabled)
+        submit()
+        return true
+    }
     val motionReady get()=cam!=null && !manual && !filming && !pending && limits?.manual==true
     fun setMotion(value:MotionExposure):Boolean {
         if(!motionReady || !value.available(limits))return false
@@ -126,7 +182,7 @@ internal class ExposureController(
         val c=limits ?:return
         val shot=base ?:return
         if(manual || motion==MotionExposure.BALANCED || !wantAe)return
-        shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step)
+        shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step,gain)
     }
     fun motionReading():String{
         if(manual)return "Manual ISO and shutter take priority"
@@ -140,6 +196,8 @@ internal class ExposureController(
             planned==null->"No sensor pair · regular hold"
             f==null || !f.manual || !matchesRequest()->"Waiting for sensor"
             f.shutter==null->"Shutter unknown"
+            f.shutter>motion.limitNs*1.03 && gain!=GainBudget.FULL &&
+                planned.iso>=(budgetLimit ?: Int.MAX_VALUE)->"ISO limit · slower shutter"
             f.shutter>motion.limitNs*1.03->"Target missed · add light"
             else->"Target met"
         }
@@ -172,6 +230,7 @@ internal class ExposureController(
         generation++
         revision++
         pending=false
+        focus=StillFocus(null)
         tools=null;detail=null;cam=null;frame=null;limits=null;held=false;stable=0
         explicit=null;fallback=null;shutterPlan=null;base=null;manual=false;fixedWhite=false
         warning=""
@@ -195,6 +254,9 @@ internal class ExposureController(
         cameraId=info.cameraId
         limits=runCatching{ExposureCapabilities.read(info)}.getOrNull()
         mode=ModeManager.current(activity,still)
+        focus=runCatching{StillFocus.read(info)}.getOrElse{StillFocus(null)}
+        val savedGain=WorkflowSetup.prefs(activity).getString(gainKey,null)
+        gain=GainBudget.entries.firstOrNull{!mode.still && it.name==savedGain} ?:GainBudget.FULL
         motion=MotionExposure.read(activity,cameraPage,mode,cameraId).takeIf { it.available(limits) } ?:MotionExposure.BALANCED
         detail=runCatching{NaturalDetail(activity,info,cameraPage,mode)}.getOrNull()
         period=1_000_000_000L / (fps.takeIf{it>0} ?: 30)
@@ -233,6 +295,8 @@ internal class ExposureController(
         val c=limits ?: return
         val fixed=fixedSensor
         tools?.overlay(b)
+        if(otherFocus && pinned)focus.release()
+        focus.overlay(b)
         fixed?.apply(b)
         if(c.ae) b.setCaptureRequestOption(R.CONTROL_AE_LOCK,fixed==null && wantAe && held)
         if(c.wb) b.setCaptureRequestOption(R.CONTROL_AWB_LOCK,!fixedWhite && wantWb && held)
@@ -269,6 +333,12 @@ internal class ExposureController(
         val previous=frame
         if(previous?.time!=null && f.time!=null && f.time<=previous.time) return
         frame=f
+        // A logical camera can hand over to a different physical lens without a rebind.
+        if(steadyAvailable && focus.changedLens(f)){
+            resumeFocus()
+            tell("Lens changed · focus hold released")
+        }
+        if(!mode.still)focus.observe(f)
         if(warning==rejected && matchesRequest()) warning=""
         trace?.append(f,edits,if(segmentName.isBlank()) 0 else segmentNumber)
         if(filming || held || (!wantAe && !wantWb)) return
@@ -376,6 +446,7 @@ internal class ExposureController(
             val f=fresh ?: return false
             val c=limits ?: return false
             if(!held || !matchesRequest()) return false
+            if(pinned && !focus.confirmed(f))return false
             val aeReady=if(fixedSensor!=null) f.manual else !c.ae || f.aeHeld
             return aeReady && (!c.wb || fixedWhite || f.wbHeld)
         }
@@ -390,7 +461,8 @@ internal class ExposureController(
             if(SystemClock.elapsedRealtime()>=until) {
                 pending=false
                 if(betweenSegments) end()
-                tell("Hold unconfirmed · check exposure and tap Re-meter")
+                tell(if(pinned && !focus.confirmed(fresh))"Focus hold unconfirmed · release it in Steady capture"
+                    else "Hold unconfirmed · check exposure and tap Re-meter")
                 return
             }
             handler.postDelayed({awaitHold()},60L)
@@ -443,7 +515,8 @@ internal class ExposureController(
             held && wantWb -> "WB sent"
             else -> "WB auto"
         }
-        return "$ae   ·   ${f.focus}   ·   $wb"
+        val status=if(!pinned)f.focus else if(focus.confirmed(f))"Focus held" else "Check focus hold"
+        return "$ae   ·   $status   ·   $wb"
     }
     fun readings():String {
         val f=fresh ?: return "Waiting for camera readings"

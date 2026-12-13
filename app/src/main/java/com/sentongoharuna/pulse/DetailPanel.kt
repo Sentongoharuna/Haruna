@@ -38,6 +38,7 @@ internal object DetailPanel {
                 setStroke(dp(1),0xff58798d.toInt())
             }
         }
+        if(e.steadyAvailable)body.addView(WorkflowSetup.button(a,"Steady capture   /   Focus and grain","d5_steady"){SteadyPanel.show(a,e)})
         val keys=linkedMapOf<MotionExposure,Button>()
         if(caps.manual){
             title("Motion  /  Select before recording")

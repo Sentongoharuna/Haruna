@@ -222,7 +222,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29815' in gradle and 'versionName = "298.15-detail"' in gradle,
+need('versionCode = 29816' in gradle and 'versionName = "298.16-steady"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -825,12 +825,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29815',
-    'versionName = "298.15-detail"',
-    "Run all 165 bounded API 35 device tests",
+    'versionCode = 29816',
+    'versionName = "298.16-steady"',
+    "Run all 166 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29815-DETAIL-APK-",
+    "00-DOWNLOAD-DU29816-STEADY-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1194,7 +1194,7 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 165, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 166, "Studio device-test roster incomplete")
 for file, tokens in {
     "CameraDeviceProbe.kt": ("physicalCameraIds", "getCameraCharacteristics", "getHighSpeedVideoFpsRangesFor", "isExtensionAvailable", "getCameraExtensionCharacteristics", "REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES"),
     "CameraReportActivity.kt": ("ProbeText.export","Dispatchers.IO","CreateDocument","FLAG_GRANT_READ_URI_PERMISSION"),
@@ -1228,7 +1228,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.15-detail",
+    "release": "298.16-steady",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

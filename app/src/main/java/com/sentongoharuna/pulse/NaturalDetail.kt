@@ -25,7 +25,11 @@ internal class NaturalDetail(
     private val lowLight=(a as? DevelopUgandaCameraActivity)?.v247DetailProfile()=="LOW LIGHT"
     private val defaultFine=!still && !lowLight
     val fine get()=prefs.getBoolean(key,defaultFine)
-    val noise get()=pick(nr,fine)
+    private val normal get()=pick(nr,fine)
+    val fastAvailable get()=R.NOISE_REDUCTION_MODE_FAST in nr && manual?.noise==null && normal!=null
+    val fastFilter get()=fastAvailable && prefs.getBoolean("$key.fast6",false)
+    fun fast(enabled:Boolean){prefs.edit().putBoolean("$key.fast6",enabled).apply()}
+    val noise get()=if(fastFilter) R.NOISE_REDUCTION_MODE_FAST else normal
     val eligible=noise!=null && pick(nr,true)!=null && pick(nr,false)!=null && pick(nr,true)!=pick(nr,false)
     private val boundary=listOf(R.EDGE_MODE_OFF,R.EDGE_MODE_FAST).firstOrNull{it in edge}
     private val manual get()=(a as? DevelopUgandaCameraActivity)?.detailOverrides()

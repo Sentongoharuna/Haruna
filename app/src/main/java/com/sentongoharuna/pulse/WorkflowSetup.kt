@@ -126,6 +126,10 @@ internal object WorkflowSetup {
         DevelopUgandaFivemods8Theme.applyTypeScale(this,14f)
     }
     fun button(a: Activity, label: String, id: String, action: () -> Unit) = Button(a).apply {
+        // Home can rebuild its actions after the initial page styling pass.
+        stateListAnimator = null
+        elevation = 0f
+        translationZ = 0f
         text = label; tag = id; isAllCaps = false
         setTextColor(DevelopUgandaFivemods8Theme.content)
         DevelopUgandaFivemods8Theme.applyTypeScale(this,13f)
