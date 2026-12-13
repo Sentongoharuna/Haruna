@@ -77,13 +77,13 @@ internal object CaptureFinish {
         box.addView(demo,LinearLayout.LayoutParams(-1,(66*a.resources.displayMetrics.density).toInt()))
         val rows=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
         box.addView(rows)
+        fun redraw(v:View){
+            v.invalidate()
+            if(v is ViewGroup)for(i in 0 until v.childCount)redraw(v.getChildAt(i))
+        }
         fun refresh() {
             rows.removeAllViews();demo.invalidate()
-            a.window.decorView.findViewWithTag<View>("gi4_professional_record_tally")?.invalidate()
-            a.window.decorView.findViewWithTag<View>("gi4_record_control_area")?.let {g->
-                (g as? ViewGroup)?.getChildAt(0)?.invalidate()
-            }
-            a.window.decorView.findViewWithTag<View>("live_shutter")?.invalidate()
+            redraw(a.window.decorView)
             for((field,names) in listOf("size" to sizes,"finish" to rims)){
                 rows.addView(WorkflowSetup.title(a,if(field=="size")"Shutter size" else "Rim finish"))
                 val grid=StudioTileGrid(a,86,3)
@@ -97,13 +97,17 @@ internal object CaptureFinish {
             WorkflowSetup.toggleFor(a,rows,"Show mode names below icons","shutter_names","Prepare",
                 {p.getBoolean("shutter.names",true)}){on->
                 p.edit().putBoolean("shutter.names",on).apply()
-                fun redraw(v:View){v.invalidate();if(v is ViewGroup)for(i in 0 until v.childCount)redraw(v.getChildAt(i))}
+                redraw(a.window.decorView)
+            }
+            WorkflowSetup.toggleFor(a,rows,"Dark labels over bright scenes","shutter_contrast","Direct",
+                {p.getBoolean("shutter.contrast",true)}){on->
+                p.edit().putBoolean("shutter.contrast",on).apply()
                 redraw(a.window.decorView)
             }
         }
         refresh()
         box.addView(WorkflowSetup.button(a,"Restore camera controls","shutter_restore"){
-            p.edit().remove("shutter.size").remove("shutter.finish").remove("shutter.names").apply();refresh()
+            p.edit().remove("shutter.size").remove("shutter.finish").remove("shutter.names").remove("shutter.contrast").apply();refresh()
             a.window.decorView.invalidate()
         })
         WorkflowSetup.sheet(a,"Shutter and icons",box)
@@ -161,7 +165,7 @@ internal class CaptureDesk(private val a:Activity, private val page:DevelopUgand
     var mode=TakeMode.VIDEO
         private set
     private fun style(b:Button){
-        b.isAllCaps=false;b.maxLines=2;b.setPadding(dp(4),0,dp(4),0)
+        b.isAllCaps=false;b.maxLines=2;b.ellipsize=android.text.TextUtils.TruncateAt.END;b.setPadding(dp(4),0,dp(4),0)
         b.minWidth=0;b.minimumWidth=0;b.minimumHeight=dp(48);b.minHeight=dp(48)
         b.textSize=13f;b.stateListAnimator=null;b.elevation=0f
         b.setTag(com.sentongoharuna.pulse.R.id.du_camera_clear_edge,b.background)
@@ -185,7 +189,11 @@ internal class CaptureDesk(private val a:Activity, private val page:DevelopUgand
             options.addView(scroll,LinearLayout.LayoutParams(-2,-2).apply{gravity=Gravity.CENTER_HORIZONTAL})
             fun quick(text:String,key:String,click:()->Unit){
                 val b=WorkflowSetup.button(a,text,"du_quick_$key",click)
-                style(b);b.setPadding(dp(12),0,dp(12),0);buttons.addView(b)
+                style(b)
+                b.minWidth=dp(48)
+                b.setPadding(dp(if(next.tier==2)4 else 9),0,dp(if(next.tier==2)4 else 9),0)
+                b.contentDescription=text
+                buttons.addView(b)
             }
             quick("ISO","iso"){adjust(0,"ISO / gain")}
             quick("Shutter","shutter"){adjust(0,"Shutter speed")}

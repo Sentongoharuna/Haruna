@@ -2239,6 +2239,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 if (generation != liveBindGeneration || isFinishing || isDestroyed || recording != null) return@addListener
                 // The GL effect and its frame callbacks belong to this preview session.
                 closePreviewEffect()
+                keeper.start(null)
                 liveCameraProvider = provider
                 provider.unbindAll()
 

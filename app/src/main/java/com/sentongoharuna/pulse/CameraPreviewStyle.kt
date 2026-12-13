@@ -60,7 +60,13 @@ internal object CameraPreviewStyle {
             val display = previous?.getTransformation(source, view) ?: source
             if (display.isNullOrEmpty()) return display
             // Render icons and text in one pass.
-            return SpannableString(display)
+            return SpannableString(display).apply {
+                setSpan(object:CharacterStyle(){
+                    override fun updateDrawState(paint: TextPaint) {
+                        paint.color=CameraControlInk.ink(label,paint.color)
+                    }
+                },0,length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
         }
 
         override fun onFocusChanged(view: View?, source: CharSequence?, focused: Boolean, direction: Int, oldBounds: Rect?) {
@@ -78,7 +84,10 @@ internal object CameraPreviewStyle {
     fun readable(view: TextView) {
         when (view.tag) {
             "camera_mode_settings", "v287_main_q_button", "develop_uganda_v235_live_grade_panel",
-            "numbered_tools_touch", "du.live.coach" -> protectPreviewLabel(view)
+            "numbered_tools_touch", "du.live.coach" -> {
+                CameraControlInk.registerLabel(view)
+                protectPreviewLabel(view)
+            }
         }
         regularLabel(view)
         if (view.currentTextColor != Color.WHITE || view.textColors.isStateful) {

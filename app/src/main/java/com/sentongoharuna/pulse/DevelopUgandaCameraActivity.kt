@@ -23709,7 +23709,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 invalidate()
             }
 
-        init { CameraControlInk.register(this) }
+        init { CameraControlInk.registerLabel(this) }
         private val readySignal = ContextCompat.getColor(context, R.color.du_signal_ready)
         private val density = resources.displayMetrics.density
         private val scaledDensity = resources.displayMetrics.scaledDensity
@@ -23751,7 +23751,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     isPhoto -> "PHOTO"
                     else -> "REC"
                 }
-            label.color = Color.WHITE
+            label.color = CameraControlInk.ink(this,Color.WHITE)
             canvas.drawText(word, cx, height - 1.5f * density, label)
             contentDescription =
                 when {
@@ -23849,6 +23849,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private class ReportRecordStateView(
         context: Context
     ) : View(context) {
+        init { CameraControlInk.registerLabel(this) }
+
         private val track =
             Paint(
                 Paint.ANTI_ALIAS_FLAG
@@ -23905,6 +23907,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             )
 
             if (!capacityEnabled) return
+            label.color = CameraControlInk.ink(this, Color.WHITE)
 
             val density = resources.displayMetrics.density
             val centreX = width / 2f

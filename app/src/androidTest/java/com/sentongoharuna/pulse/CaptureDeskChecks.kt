@@ -40,6 +40,9 @@ internal fun checkToolJobs(test:Instrumentation,app:Context)=with(GuideChecks(te
             val p=WorkflowSetup.prefs(app)
             click("home_shutter")
             click("shutter_size0");click("shutter_finish1")
+            click("shutter_contrast")
+            check(!p.getBoolean("shutter.contrast",true))
+            click("shutter_contrast")
             check(p.getInt("shutter.size",-1)==0 && p.getInt("shutter.finish",-1)==1)
             SystemClock.sleep(460);saveWorkflowScreenshot(test,app,"ShutterStyle")
             click("shutter_restore");check(!p.contains("shutter.size"))
@@ -76,7 +79,12 @@ internal fun checkCaptureDesk(test:Instrumentation,app:Context,fold:Boolean)=wit
         val a=start(DevelopUgandaAllProCameraActivity::class.java){putExtra(Footage.VIDEO,true)}
         try {
             waitFor("camera control strip") {find("du_modes")?.isShown==true && (find("du_modes")?.width?:0)>0}
-            SystemClock.sleep(2300)
+            waitFor("first exposure reading") {
+                val label=find("du_light")?.contentDescription.toString()
+                label.contains("Exposure held") || label.contains("Manual exposure") ||
+                    label.contains("Automatic exposure") || label.contains("Lock ")
+            }
+            SystemClock.sleep(900)
             pic("Capture")
             click("du_light")
             val held=p.getBoolean("exposure.keep.$page",true)

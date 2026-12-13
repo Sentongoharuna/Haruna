@@ -40,6 +40,7 @@ internal class ExposureKeeper(private val host:Activity, private val page:Develo
     private var manualLast=false
     private var badge:Button?=null
     private var detail:TextView?=null
+    private var updatePanel:(()->Unit)?=null
     private val density=host.resources.displayMetrics.density
     private fun label(value:String) {
         state=value
@@ -52,7 +53,7 @@ internal class ExposureKeeper(private val host:Activity, private val page:Develo
         }
         val b=badge
         if(b!=null && b.text.toString()!="☀  $title")b.text="☀  $title"
-        b?.contentDescription="Brightness • $state"
+        if(b!=null && b.contentDescription!="Brightness • $state")b.contentDescription="Brightness • $state"
         detail?.text=listOf(state,measured,feedback).filter(String::isNotBlank).joinToString("\n")
     }
     fun button():Button=WorkflowSetup.button(host,"☀  Meter","du_light") { panel() }.also {
@@ -64,6 +65,7 @@ internal class ExposureKeeper(private val host:Activity, private val page:Develo
         val info=cam?.let { runCatching {Camera2CameraInfo.from(it.cameraInfo)}.getOrNull() }
         lens=info?.cameraId.orEmpty()
         supported=runCatching {info?.getCameraCharacteristic(C.CONTROL_AE_LOCK_AVAILABLE)==true}.getOrDefault(false)
+        updatePanel?.invoke()
         label(when{cam==null->"Starting";manual()->"Manual exposure";!fixed->"Automatic exposure";!supported->"Lock unsupported";else->"Metering once"})
     }
     private fun setLock(on:Boolean) {
@@ -156,16 +158,26 @@ internal class ExposureKeeper(private val host:Activity, private val page:Develo
         WorkflowSetup.toggleFor(host,box,"Hold exposure after metering","du_light_fixed","Shoot",{fixed}) {change(it)}
         box.addView(WorkflowSetup.title(host,"On holds the first settled reading where supported. Meter again after a light change. Off follows the scene."))
         val meter=WorkflowSetup.button(host,"Meter again","du_remeter") {change(fixed)}
-        meter.isEnabled=supported&&!manual()
         box.addView(meter)
-        val e=getCamera()?.cameraInfo?.exposureState
-        if(e?.isExposureCompensationSupported==true && !manual()){
-            val grid=StudioTileGrid(host,78,3)
-            listOf("− EV","0 EV","+ EV").forEachIndexed{i,text->
-                grid.addView(WorkflowSetup.button(host,text,"du_ev_$i"){adjust(if(i==1)null else i-1)})
-            }
-            box.addView(grid)
-        } else box.addView(WorkflowSetup.title(host,if(manual())"Adjust ISO and shutter speed in Pro controls." else "EV adjustment unavailable on this lens."))
+        val correction=LinearLayout(host).apply{orientation=LinearLayout.VERTICAL}
+        box.addView(correction)
+        updatePanel={
+            meter.isEnabled=supported&&!manual()
+            correction.removeAllViews()
+            val e=owner?.cameraInfo?.exposureState
+            if(e?.isExposureCompensationSupported==true && !manual()){
+                val grid=StudioTileGrid(host,78,3)
+                listOf("− EV","0 EV","+ EV").forEachIndexed{i,text->
+                    grid.addView(WorkflowSetup.button(host,text,"du_ev_$i"){adjust(if(i==1)null else i-1)})
+                }
+                correction.addView(grid)
+            } else correction.addView(WorkflowSetup.title(host,when{
+                owner==null->"Waiting for the lens"
+                manual()->"Adjust ISO and shutter speed in Pro controls."
+                else->"EV adjustment unavailable on this lens."
+            }))
+        }
+        updatePanel?.invoke()
         val p=WorkflowSetup.prefs(host)
         val screen=WorkflowSetup.title(host,"")
         val slider=SeekBar(host).apply {tag="du_screen_amount";max=90;progress=screenValue(host)-10;minimumHeight=(48*density).toInt();contentDescription="Screen brightness"}
@@ -184,7 +196,7 @@ internal class ExposureKeeper(private val host:Activity, private val page:Develo
             override fun onProgressChanged(s:SeekBar,i:Int,user:Boolean){if(user){p.edit().putInt(AMOUNT,i+10).apply();update()}}
         })
         box.addView(WorkflowSetup.title(host,"Only this camera window changes. Photos and recordings keep their exposure."))
-        WorkflowSetup.sheet(host,"Brightness",box).setOnDismissListener { if(detail===t)detail=null }
+        WorkflowSetup.sheet(host,"Brightness",box).setOnDismissListener { if(detail===t){detail=null;updatePanel=null} }
     }
     companion object {
         const val SCREEN="screen.constant"

@@ -48,6 +48,7 @@ internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
                 for (button in listOf(left, right)) {
                     button.text = "Settings"
                     DevelopUgandaBroadcastPresentation.workflowAction(button)
+                    CameraPreviewStyle.protectPreviewLabel(button)
                     button.setOnClickListener { clicks++ }
                     addView(button, LinearLayout.LayoutParams(0, -2, 1f))
                 }
@@ -98,6 +99,12 @@ internal fun checkCameraOutlines(test: Instrumentation, app: Context) {
             })
             check(size == listOf(left.left, left.top, left.width, left.height, first.width, last.left))
             check(left.performClick() && clicks == 1)
+            CameraControlInk.registerLabel(left)
+            feed(235,18)
+            val darkForeground=renderedEdge(left)
+            feed(18,235)
+            check(darkForeground>renderedEdge(left)+4) { "Live label ink did not adapt to the bright scene" }
+            check(left.shadowRadius==0f && left.currentTextColor==Color.WHITE)
             frame.recycle()
         }
     } finally {

@@ -34,6 +34,18 @@ internal object CameraControlInk {
         targets.putIfAbsent(view, ControlOutline.DARK)
     }
 
+    private val labels=WeakHashMap<View,Boolean>()
+    fun registerLabel(view:View) {
+        labels[view]=true
+        targets.putIfAbsent(view,ControlOutline.LIGHT)
+    }
+    fun ink(view:View,default:Int):Int {
+        if(labels[view]!=true || edge(view)!=ControlOutline.DARK ||
+            !WorkflowSetup.prefs(view.context).getBoolean("shutter.contrast",true)) return default
+        return if(view is ExposureFeedbackRow && default!=Color.WHITE) 0xff742700.toInt() else 0xff081319.toInt()
+    }
+    fun neutral(view:View)=if(labels[view]==true) ControlOutline.LIGHT else ControlOutline.DARK
+
     fun reloadStrength(context: Context) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             val app = context.applicationContext
@@ -104,7 +116,7 @@ internal class CameraOutlineSampler(private val preview: PreviewView) : Runnable
         reset()
     }
 
-    private fun reset() = CameraControlInk.applyTo(preview.rootView) { _, _ -> ControlOutline.DARK }
+    private fun reset() = CameraControlInk.applyTo(preview.rootView) { view, _ -> CameraControlInk.neutral(view) }
 
     override fun run() {
         if (!running) return
@@ -150,7 +162,7 @@ internal class CameraOutlineSampler(private val preview: PreviewView) : Runnable
         if (!sourceMatrix.invert(inverse)) return
         frame.getPixels(pixels, 0, grid.width, 0, 0, frame.width, frame.height)
         CameraControlInk.applyTo(preview.rootView) { view, previous ->
-            if (!view.getGlobalVisibleRect(region) || !region.intersect(visible)) return@applyTo ControlOutline.DARK
+            if (!view.getGlobalVisibleRect(region) || !region.intersect(visible)) return@applyTo CameraControlInk.neutral(view)
             var count = 0
             for (row in 1..3) for (col in 1..3) {
                 point[0] = region.left + region.width() * col / 4f
@@ -162,7 +174,7 @@ internal class CameraOutlineSampler(private val preview: PreviewView) : Runnable
                 val rgb = pixels[(y * grid.height).toInt() * grid.width + (x * grid.width).toInt()]
                 lumas[count++] = (54*Color.red(rgb) + 183*Color.green(rgb) + 19*Color.blue(rgb)) shr 8
             }
-            if (count == 0) ControlOutline.DARK else {
+            if (count == 0) CameraControlInk.neutral(view) else {
                 java.util.Arrays.sort(lumas, 0, count)
                 previous.forLuma(lumas[count/2])
             }

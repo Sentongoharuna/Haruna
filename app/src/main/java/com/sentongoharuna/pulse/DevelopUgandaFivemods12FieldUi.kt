@@ -509,6 +509,7 @@ object DevelopUgandaFivemods12CameraShell {
         } else null
         listOfNotNull(badge, state, mode, format, codec, timecode, storage, battery, audio, device, exposure).forEach { label ->
             CameraPreviewStyle.readable(label)
+            CameraControlInk.registerLabel(label)
             CameraPreviewStyle.protectPreviewLabel(label)
         }
         root.addView(
