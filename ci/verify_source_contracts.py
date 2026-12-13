@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29807' in gradle and 'versionName = "298.07-shotdesk"' in gradle,
+need('versionCode = 29808' in gradle and 'versionName = "298.08-photo"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -825,12 +825,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29807',
-    'versionName = "298.07-shotdesk"',
-    "Run all 131 bounded API 35 device tests",
+    'versionCode = 29808',
+    'versionName = "298.08-photo"',
+    "Run all 136 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29807-SHOTDESK-APK-",
+    "00-DOWNLOAD-DU29808-PHOTO-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1194,8 +1194,11 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 131, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 136, "Studio device-test roster incomplete")
 for file, tokens in {
+    "PhotoLab.kt": ("PhotoPlan","photo_high","photo_focus","photo_clean","BitmapRegionDecoder","PhotoFocus"),
+    "NativeBlend.kt": ("allowed(", "fun mix(", "refine(", "TAG_ORIENTATION"),
+    "ZoomBurst.kt": ("saveDetail(","NativeBlend.blend","edgeScore"),
     "ShotDesk.kt": ("class ShotPlan", "fun mark(", "fun assign(", "ShotRail", "plan_toggle", "bank.review"),
     "SwitchFinder.kt": ("setHomeFlag", "doAfterTextChanged", "finder_option_", "option.read()"),
     "LookFiles.kt": ("OpenDocument", "CreateDocument", "look.contrast()", "duLook"),
@@ -1219,7 +1222,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.07-shotdesk",
+    "release": "298.08-photo",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

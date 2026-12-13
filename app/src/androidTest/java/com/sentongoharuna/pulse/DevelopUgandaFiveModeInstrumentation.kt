@@ -50,6 +50,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "photoFocusMotionRejectionAndMemory" to { checkFocusAndMotion() },
+            "nativeAlignedJpegPreservesOriginalAndReducesError" to { checkNativeStack(this,app) },
+            "photoQualityPerCameraPhone" to {checkPhotoPlans(this,app,false)},
+            "photoQualityPerCameraFold" to {checkPhotoPlans(this,app,true)},
+            "photoShortcutSelectsOneOfThreeJpegs" to {checkPhotoShutter(this,app)},
             "shadowColourIsolationAndPortableLooks" to { checkShadowCleanupAndFiles() },
             "shotDeskStagesOnPhone" to { checkShotPlan(this,app,false) },
             "shotDeskStagesOnFold" to { checkShotPlan(this,app,true) },

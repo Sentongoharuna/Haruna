@@ -144,4 +144,56 @@ internal object ZoomBurst {
             runCatching { context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use { it.moveToFirst() } == true }.getOrDefault(false)
         }
     }
+
+    data class Detail(val saved:Saved,val selected:Int,val count:Int)
+    private fun detail(file:File):Pair<Shot,Int> {
+        val o=android.graphics.BitmapFactory.Options().apply {inJustDecodeBounds=true}
+        android.graphics.BitmapFactory.decodeFile(file.path,o)
+        require(o.outMimeType=="image/jpeg" && min(o.outWidth,o.outHeight)>8)
+        o.inJustDecodeBounds=false;o.inSampleSize=1
+        while(max(o.outWidth,o.outHeight)/o.inSampleSize>768)o.inSampleSize*=2
+        val image=requireNotNull(android.graphics.BitmapFactory.decodeFile(file.path,o))
+        try {
+            val w=image.width;val h=image.height
+            val p=pixels(image)
+            for(i in p.indices)p[i]=luma(p[i])
+            return Shot(file,Grid(w,h,p),edgeScore(p,w,h)) to o.inSampleSize
+        } finally { image.recycle() }
+    }
+    /** Coherent edges score higher than single-pixel noise. Ignore outer graphics. */
+    fun edgeScore(p:IntArray,w:Int,h:Int):Double {
+        var score=0.0
+        var count=0
+        val marginX=max(2,w/10);val marginY=max(2,h/8)
+        for(y in marginY until h-marginY)for(x in marginX until w-marginX) {
+            val i=y*w+x
+            val dx=abs(2*(p[i+1]-p[i-1])+p[i+w+1]-p[i+w-1]+p[i-w+1]-p[i-w-1])/4
+            val dy=abs(2*(p[i+w]-p[i-w])+p[i+w+1]-p[i-w+1]+p[i+w-1]-p[i-w-1])/4
+            val g=(max(dx,dy)-14).coerceIn(0,150)
+            val weight=if(abs(x-w/2)<w/4 && abs(y-h/2)<h/4)2 else 1
+            score+=weight*g*g
+            count+=weight
+        }
+        return score/max(1,count)
+    }
+    fun saveDetail(context:Context,files:List<File>,requests:Map<File,CaptureLens.Shot>,name:String,merge:Boolean):Detail {
+        val shots=files.mapNotNull {runCatching { detail(it) }.getOrNull()}
+        val (base,scale)=shots.maxByOrNull { it.first.sharpness } ?: error("No readable frames")
+        val winner=files.indexOf(base.file)+1
+        val original=publish(context,name+".jpg",base.file)
+        val out=File(base.file.parentFile,"night.jpg")
+        val used=if(!merge || base.sharpness<1.0)1 else runCatching {
+            val candidates=shots.mapNotNull { (other,step)->
+                if(other===base || step!=scale || other.sharpness<base.sharpness*.65)null else
+                match(base.grid,other.grid)?.let {NativeBlend.Candidate(other.file,it.x*scale,it.y*scale,scale)}
+            }
+            NativeBlend.blend(base.file,candidates,out)
+        }.getOrDefault(1)
+        val combined=if(used>1)runCatching { publish(context,name+"_Stack.jpg",out) }.getOrNull() else null
+        requests[base.file]?.let { shot -> runCatching {
+            CaptureLens.save(context,original,name+".jpg",shot)
+            if(combined!=null)CaptureLens.save(context,combined,name+"_Stack.jpg",shot,used)
+        } }
+        return Detail(Saved(original,combined,if(combined==null)1 else used),winner,shots.size)
+    }
 }

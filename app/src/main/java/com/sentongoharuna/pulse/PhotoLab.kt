@@ -1,0 +1,178 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.*
+import android.hardware.camera2.CaptureResult
+import android.net.Uri
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import androidx.exifinterface.media.ExifInterface
+import java.util.Locale
+import kotlin.math.*
+
+internal data class PhotoPlan(val recipe:Int=0,val high:Boolean=true,val waitFocus:Boolean=true,val clean:Boolean=false) {
+    val name get()=names[recipe]
+    val triple get()=recipe==1||recipe==2
+    val stack get()=recipe==2
+    fun save(c:Context,p:DevelopUgandaCameraPage) {
+        val k="photo.$p."
+        WorkflowSetup.prefs(c).edit().putInt(k+"mode",recipe).putBoolean(k+"high",high)
+            .putBoolean(k+"focus",waitFocus).putBoolean(k+"clean",clean).apply()
+    }
+    companion object {
+        val names=listOf("Fine detail","Best of 3","Low light","Quick")
+        val notes=listOf("One photo for buildings, print and faces. Use 1× when you can. Tap your subject to focus.",
+            "Hold for three shots. Save the original with the strongest edges. The other two are discarded.",
+            "Brace the phone. Keep the sharpest original and add a separate blend when alignment and memory allow.",
+            "One photo without waiting for a focus scan. Camera processing can still take time.")
+        fun preset(index:Int,clean:Boolean)=PhotoPlan(index,index==0,index!=3,clean)
+        fun read(c:Context,p:DevelopUgandaCameraPage):PhotoPlan {
+            val k="photo.$p."
+            val s=WorkflowSetup.prefs(c)
+            return PhotoPlan(s.getInt(k+"mode",0).coerceIn(0,3),s.getBoolean(k+"high",true),s.getBoolean(k+"focus",true),s.getBoolean(k+"clean",false))
+        }
+    }
+}
+
+internal class PhotoFocus {
+    private data class State(val time:Long,val af:Int?,val ae:Int?)
+    @Volatile private var last:State?=null
+    fun update(af:Int?,ae:Int?) {last=State(SystemClock.elapsedRealtime(),af,ae)}
+    fun scanning(since:Long,now:Long):Boolean {
+        val s=last ?: return false
+        if(s.time<since || now-s.time !in 0L..400L)return false
+        return s.af==CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN || s.af==CaptureResult.CONTROL_AF_STATE_ACTIVE_SCAN ||
+            s.ae==CaptureResult.CONTROL_AE_STATE_SEARCHING || s.ae==CaptureResult.CONTROL_AE_STATE_PRECAPTURE
+    }
+}
+
+internal object PhotoLab {
+    const val EXTRA="du_photo_profile"
+    fun launch(a:Activity,p:DevelopUgandaCameraPage) {
+        val dest=DevelopUgandaModeProfiles.forPage(if(p==DevelopUgandaCameraPage.LIVE)DevelopUgandaCameraPage.MAIN else p).destination
+        a.startActivity(Intent(a,dest).putExtra(EXTRA,p.name))
+    }
+    private fun previous(c:Context)=c.duSharedPreferences("du_photo_inspector",Context.MODE_PRIVATE)
+    fun remember(c:Context,p:DevelopUgandaCameraPage,original:Uri,blend:Uri?,line:String) {
+        previous(c).edit().putString("$p.uri",original.toString()).putString("$p.blend",blend?.toString())
+            .putString("$p.info",line).apply()
+    }
+    fun last(c:Context,p:DevelopUgandaCameraPage)=previous(c).getString("$p.uri",null)?.let(Uri::parse)
+    private fun Activity.dpPhoto(value:Int)=(resources.displayMetrics.density*value+.5f).toInt()
+    fun show(a:Activity,page:DevelopUgandaCameraPage,inside:Boolean=false,changed:()->Unit) {
+        val skin=InterfaceSkin.active(a)
+        val main=WorkflowSetup.column(a)
+        var plan=PhotoPlan.read(a,page)
+        val start=plan
+        val header=WorkflowSetup.title(a,"").apply {
+            setTextColor(skin.accent);setTypeface(typeface,Typeface.BOLD)
+            tag="photo_head";gravity=Gravity.CENTER;minHeight=a.dpPhoto(34)
+        }
+        val grid=StudioTileGrid(a,121,4)
+        val switches=LinearLayout(a).apply {orientation=LinearLayout.VERTICAL}
+        val tip=WorkflowSetup.title(a,"").apply { setPadding(0,a.dpPhoto(8),0,a.dpPhoto(8)) }
+        fun update() {
+            val frames=if(plan.triple)"3 FRAMES" else "1 FRAME"
+            header.text=frames+"    /    "+(if(plan.high)"HIGH RES" else "STANDARD")+"    /    JPEG"
+            tip.text=PhotoPlan.notes[plan.recipe]
+            for(i in 0 until grid.childCount)grid.getChildAt(i).isSelected=plan.recipe==i
+        }
+        fun save(next:PhotoPlan) {plan=next;plan.save(a,page);update();if(!inside)changed()}
+        fun rebuild() {
+            switches.removeAllViews()
+            WorkflowSetup.toggleFor(a,switches,"Allow higher resolution","photo_high","Prepare",{plan.high}) {save(plan.copy(high=it))}
+            WorkflowSetup.toggleFor(a,switches,"Wait for focus & exposure","photo_focus","Shoot",{plan.waitFocus}) {save(plan.copy(waitFocus=it))}
+            WorkflowSetup.toggleFor(a,switches,"Skip photo overlays","photo_clean","Direct",{plan.clean}) {save(plan.copy(clean=it))}
+        }
+        for((i,label) in PhotoPlan.names.withIndex())grid.addView(WorkflowSetup.button(a,label,"photo_style_$i"){
+            save(PhotoPlan.preset(i,plan.clean));rebuild()
+        }.apply {minHeight=a.dpPhoto(50); studioMark(listOf("clarity","frame_check","spot","Shoot")[i],skin.stage(WorkflowSetup.stages[i]))})
+        main.addView(header);main.addView(grid);main.addView(tip);main.addView(switches)
+        val history=previous(a)
+        val uri=last(a,page)
+        val blend=history.getString("$page.blend",null)?.let(Uri::parse)
+        if(uri!=null) {
+            main.addView(WorkflowSetup.button(a,"Inspect last photo at 1×","photo_review") {
+                inspect(a,uri,blend,history.getString("$page.info",null).orEmpty())
+            }.apply {minHeight=a.dpPhoto(48);studioMark("review",skin.accent)})
+        }
+        main.addView(WorkflowSetup.title(a,"Settings save as you tap. High resolution depends on the lens and may slow capture. Focus waits up to 850 ms while the camera is searching. Flash, RAW and other sequences use their own capture modes."))
+        if(page==DevelopUgandaCameraPage.LIVE) main.addView(WorkflowSetup.title(a,"Live photos use the Main still camera with these settings. Streaming is separate.").apply {setTextColor(skin.accent)})
+        main.addView(WorkflowSetup.button(a,"Restore previous settings","photo_restore") {save(start);rebuild()})
+        rebuild();update()
+        val dialog=WorkflowSetup.sheet(a,studioName(page)+"   /   Photo quality",main)
+        if(inside)dialog.setOnDismissListener { if(start!=plan)changed() }
+        else dialog.getButton(-2).let { button->
+            button.text="Done"
+            val open=WorkflowSetup.button(a,"Open photo camera","photo_open"){dialog.dismiss();launch(a,page)}
+            open.minHeight=a.dpPhoto(48);open.studioMark(page.name,skin.accent)
+            main.addView(open,4)
+        }
+    }
+    data class Sample(val image:Bitmap,val info:String)
+    @Suppress("DEPRECATION")
+    fun sample(c:Context,uri:Uri,side:Int):Sample {
+        val resolver=c.contentResolver
+        val exif=resolver.openInputStream(uri)!!.use {ExifInterface(it)}
+        val decoder=resolver.openInputStream(uri)!!.use { requireNotNull(BitmapRegionDecoder.newInstance(it,false)) }
+        val w=decoder.width;val h=decoder.height
+        val size=minOf(w,h,side.coerceIn(64,1200))
+        val x=(w-size)/2;val y=(h-size)/2
+        val raw=try {requireNotNull(decoder.decodeRegion(Rect(x,y,x+size,y+size),BitmapFactory.Options()))}
+            finally {decoder.recycle()}
+        val rotation=Matrix().apply {
+            if(exif.isFlipped)postScale(-1f,1f)
+            postRotate(exif.rotationDegrees.toFloat())
+        }
+        val img=Bitmap.createBitmap(raw,0,0,size,size,rotation,false)
+        if(img!==raw)raw.recycle()
+        val iso=exif.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,0)
+        val time=exif.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME,0.0)
+        val info=buildString {
+            append(String.format(Locale.US,"%d × %d  ·  %.1f MP",w,h,w.toDouble()*h/1000000))
+            if(iso>0)append("  ·  ISO $iso")
+            if(time>0 && time<1)append("  ·  1/"+(1.0/time).roundToInt()+" s")
+            if(time>=1)append("  ·  "+time+" s")
+        }
+        return Sample(img,info)
+    }
+    fun inspect(a:Activity,uri:Uri,blend:Uri?,summary:String) {
+        val body=WorkflowSetup.column(a)
+        val photo=ImageView(a).apply {scaleType=ImageView.ScaleType.CENTER;tag="photo_crop";setBackgroundColor(Color.BLACK)}
+        val info=WorkflowSetup.title(a,"").apply {tag="photo_info";setTextColor(InterfaceSkin.active(a).accent)}
+        body.addView(info)
+        body.addView(photo,LinearLayout.LayoutParams(-1,a.dpPhoto(226)))
+        val choices=StudioTileGrid(a,107,2)
+        if(blend!=null)body.addView(choices)
+        body.addView(WorkflowSetup.title(a,"Centre crop   ·   One image pixel per screen pixel\n"+summary))
+        val dlg=WorkflowSetup.sheet(a,"Inspect detail",body)
+        var revision=0
+        fun load(target:Uri,index:Int) {
+            val id=++revision
+            for(i in 0 until choices.childCount)choices.getChildAt(i).isSelected=i==index
+            info.text="Reading photo…";photo.setImageDrawable(null)
+            photo.post {
+                val side=minOf(photo.width,photo.height)
+                Thread({
+                    val s=runCatching {sample(a.applicationContext,target,side)}.getOrNull()
+                    a.runOnUiThread {
+                        if(id==revision && dlg.isShowing && !a.isDestroyed) {
+                            info.text=s?.info ?: "This photo is no longer available."
+                            photo.contentDescription=info.text
+                            s?.image?.let { it.density=a.resources.displayMetrics.densityDpi;photo.setImageBitmap(it) }
+                        }else s?.image?.recycle()
+                    }
+                },"DU-photo-crop").start()
+            }
+        }
+        if(blend!=null) {
+            choices.addView(WorkflowSetup.button(a,"Original","photo_original") {load(uri,0)})
+            choices.addView(WorkflowSetup.button(a,"Blend","photo_blend") {load(blend,1)})
+        }
+        load(uri,0)
+    }
+}

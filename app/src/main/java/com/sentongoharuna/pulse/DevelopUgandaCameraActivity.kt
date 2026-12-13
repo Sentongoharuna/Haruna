@@ -590,6 +590,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
     }
 
+    private val photoScan=PhotoFocus()
+    private fun stillPage()=if(mainControlsEnabled() && intent.getStringExtra(PhotoLab.EXTRA)==DevelopUgandaCameraPage.LIVE.name)
+        DevelopUgandaCameraPage.LIVE else currentCameraPage()
+    private fun photoPlan()=PhotoPlan.read(this,stillPage())
     private fun stillBuilder()=ImageCapture.Builder().also { builder ->
         if(mainControlsEnabled()) androidx.camera.camera2.interop.Camera2Interop.Extender(builder).setSessionCaptureCallback(stillLensCallback)
     }
@@ -611,6 +615,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     zoomObservation = zoom?.let { it to lens }
                     if (lens != null && zoom != null && zoom in .995f..1.005f) zoomBase = lens
                 }
+                if(!isStill)photoScan.update(result[android.hardware.camera2.CaptureResult.CONTROL_AF_STATE],
+                    result[android.hardware.camera2.CaptureResult.CONTROL_AE_STATE])
                 val previousFrame = irisFrame
                 irisFrame = IrisFrame(session.device.id, physical, result.get(android.hardware.camera2.CaptureResult.LENS_APERTURE),
                     request.get(CaptureRequest.LENS_APERTURE), result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY),
@@ -2003,6 +2009,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (!isAdditiveCameraPage()) {
             applyV242MasterQualityOnce()
         }
+        if(intent.hasExtra(PhotoLab.EXTRA))captureModeIndex=captureModes.indexOf("PHOTO")
         recordingWarningsSeen.clear()
 
         reportId = newReportId()
@@ -3105,6 +3112,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val available=caps?.getSupportedQualities(if (wantsVideoHdr()) DynamicRange.HLG_10_BIT else DynamicRange.SDR).orEmpty()
             val qualities=RecordingResolution.profiles.filterValues { it in available }.keys.toList()
             dial("Resolution","Requested recording size. Active output: $coreDeliveredProfileLabel.",listOf("Auto")+qualities,resolution.wanted) { beforeTake { resolution.selectSize(it) } }
+            action("Photo quality") { beforeTake {
+                PhotoLab.show(this,stillPage(),true) {
+                    if(recording==null && !proPhotosPending && captureModes[captureModeIndex]=="PHOTO")bindCamera()
+                }
+            } }
             action("Spot colour") { SpotColour.camera(this,currentCameraPage(),previewView) }
             action("Resolution options") { resolution.show() }
             val rates=cam?.cameraInfo?.supportedFrameRateRanges.orEmpty().filter { it.lower==it.upper }.map { it.upper }.distinct().sorted()
@@ -13597,14 +13609,18 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         videoCapture = null
         imageCapture = null
 
+        val photoTuning=if(photoMode)photoPlan() else PhotoPlan()
+        fun jpegSelector(high:Boolean)=androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+            .setAllowedResolutionMode(if(high)androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE
+                else androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_CAPTURE_RATE_OVER_HIGHER_RESOLUTION)
+            .setResolutionStrategy(androidx.camera.core.resolutionselector.ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+            .build()
         if (photoMode) {
             val formats=selectedCameraInfo?.let { runCatching { ImageCapture.getImageCaptureCapabilities(it).supportedOutputFormats }.getOrNull() }.orEmpty()
             if (mainControlsEnabled() && proPhotoFormat !in formats) proPhotoFormat=ImageCapture.OUTPUT_FORMAT_JPEG
             imageCapture = stillBuilder()
                 .setOutputFormat(if(mainControlsEnabled()) proPhotoFormat else ImageCapture.OUTPUT_FORMAT_JPEG)
-                .setResolutionSelector(androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
-                    .setResolutionStrategy(androidx.camera.core.resolutionselector.ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
-                    .build())
+                .setResolutionSelector(jpegSelector(photoTuning.high && (!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG)))
                 .setCaptureMode(
                     ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
                 )
@@ -13691,7 +13707,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // The recorded-frame effect becomes active only when REC starts and can destabilize
         // the encoder/surface pipeline on some devices. Photo overlay remains available.
         var session =
-            if (photoMode && mainControlsEnabled() && (proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG || v271OutputMaster()==DevelopUgandaV271LiveCoach.MODE_CLEAN)) {
+            if (photoMode && (photoTuning.clean || (mainControlsEnabled() && (proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG || v271OutputMaster()==DevelopUgandaV271LiveCoach.MODE_CLEAN)))) {
                 SessionConfig.Builder(preview,imageCapture!!).build()
             } else if (photoMode) {
                 overlayEffect = OverlayEffect(
@@ -13733,12 +13749,26 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     p.bindToLifecycle(this, selector, session)
                 } catch (unsupported: IllegalArgumentException) {
                     p.unbindAll()
-                    overlayEffect?.close()
-                    overlayEffect = null
-                    if (mainControlsEnabled()) proPhotoFormat=ImageCapture.OUTPUT_FORMAT_JPEG
-                    imageCapture = stillBuilder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build()
-                    p.bindToLifecycle(this, selector, preview, imageCapture!!).also {
-                        toast("Device photo mode • image overlay unavailable")
+                    val jpeg=!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG
+                    var regular:androidx.camera.core.Camera?=null
+                    if(photoTuning.high && jpeg) {
+                        imageCapture=stillBuilder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                            .setJpegQuality(100).setResolutionSelector(jpegSelector(false)).build()
+                        val retry=SessionConfig.Builder(preview,imageCapture!!)
+                        overlayEffect?.let { retry.addEffect(it) }
+                        try {
+                            regular=p.bindToLifecycle(this,selector,retry.build())
+                            toast("High resolution unavailable • standard photo size")
+                        } catch (_:IllegalArgumentException) {p.unbindAll()}
+                    }
+                    regular ?: run {
+                        overlayEffect?.close()
+                        overlayEffect = null
+                        if (mainControlsEnabled()) proPhotoFormat=ImageCapture.OUTPUT_FORMAT_JPEG
+                        imageCapture = stillBuilder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setJpegQuality(100).build()
+                        p.bindToLifecycle(this, selector, preview, imageCapture!!).also {
+                            toast("Device photo mode • image overlay unavailable")
+                        }
                     }
                 }
             } else {
@@ -17362,11 +17392,41 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun takePhoto() {
-        if (!mainControlsEnabled()) { takeSinglePhoto(); return }
         if (proPhotosPending) { toast("Photo sequence in progress"); return }
         val owner = imageCapture ?: return
-        val ticket = ++proPhotoTicket
         val cam = camera ?: return
+        val ticket = ++proPhotoTicket
+        val main=mainControlsEnabled()
+        val plan=photoPlan()
+        val standard=!main || (proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG && proSeries=="Standard" &&
+            proBurst==1 && proFlash==ImageCapture.FLASH_MODE_OFF)
+        if(standard && (plan.triple || plan.waitFocus)) {
+            proPhotosPending=true
+            proSavedPhotos.clear()
+            fun active()=ticket==proPhotoTicket && cameraActivityResumed && imageCapture===owner &&
+                camera===cam && !isFinishing && !isDestroyed
+            val delay=if(main)proTimer*1000L else 0L
+            if(delay>0)toast("Photo in $proTimer seconds")
+            fun ready(start:Long) {
+                if(!active()) {
+                    if(ticket==proPhotoTicket) proPhotosPending=false
+                    return
+                }
+                val now=SystemClock.elapsedRealtime()
+                if(plan.waitFocus && !focusLockActive && (!viewfinderControlsEnabled() || proSensor.focus==null) &&
+                    photoScan.scanning(proBindAt,now) && now-start<850) {
+                    proPhotoStatus="Waiting for focus and exposure"
+                    statusView.text=proPhotoStatus
+                    uiHandler.postDelayed({ ready(start) },50)
+                    return
+                }
+                if(plan.triple)takeZoomBurst(owner,ticket,plan)
+                else takeSinglePhoto { if(ticket==proPhotoTicket)proPhotosPending=false }
+            }
+            uiHandler.postDelayed({ready(SystemClock.elapsedRealtime())},delay)
+            return
+        }
+        if (!main) { takeSinglePhoto(); return }
         if (proSeries == ZoomBurst.mode && proPhotoFormat == ImageCapture.OUTPUT_FORMAT_JPEG) {
             takeZoomBurst(owner, ticket)
             return
@@ -17440,9 +17500,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         uiHandler.postDelayed({ next(1) }, proTimer*1000L)
     }
 
-    private fun takeZoomBurst(owner: ImageCapture, ticket: Long) {
+    private fun takeZoomBurst(owner: ImageCapture, ticket: Long, plan:PhotoPlan?=null) {
+        val mode=stillPage()
+        val name=DevelopUgandaFivemods12Identity.forPage(mode).code+"_DEVELOP_UGANDA_"+newReportId()+"_"+System.currentTimeMillis()
+        val label=plan?.name ?: "Zoom burst"
         val directory = File(cacheDir,"zoom-burst-" + java.util.UUID.randomUUID())
-        if (!directory.mkdirs()) { toast("Cannot prepare photo storage"); return }
+        if (!directory.mkdirs()) { proPhotosPending=false;toast("Cannot prepare photo storage"); return }
         val frames = mutableListOf<File>()
         val lensRequests = mutableMapOf<File,CaptureLens.Shot>()
         val context = applicationContext
@@ -17462,17 +17525,27 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (ticket==proPhotoTicket) { proPhotosPending=false; proPhotoStatus="No photo captured · $reason"; if (studioRefreshable()) toast(proPhotoStatus) }
                 return
             }
-            proPhotoStatus = "Aligning zoom burst"
+            proPhotoStatus = if(plan==null)"Aligning zoom burst" else "Selecting sharpest frame"
+            if(active())statusView.text=proPhotoStatus
             Thread({
-                val result = try { runCatching { ZoomBurst.save(context,frames,lensRequests) } } finally { directory.deleteRecursively() }
+                var summary=""
+                val result = try { runCatching {
+                    if(plan==null)ZoomBurst.save(context,frames,lensRequests) else {
+                        val pick=ZoomBurst.saveDetail(context,frames,lensRequests,name,plan.stack)
+                        summary="Kept frame "+pick.selected+" of "+frames.size+
+                            (if(pick.saved.combined!=null)" · "+pick.saved.used+" frames blended" else if(plan.stack)" · original only" else "")
+                        PhotoLab.remember(context,mode,pick.saved.original,pick.saved.combined,summary)
+                        pick.saved
+                    }
+                } } finally { directory.deleteRecursively() }
                 runOnUiThread {
                     if (ticket != proPhotoTicket || isDestroyed) return@runOnUiThread
                     proPhotosPending = false
                     result.onSuccess { pair ->
                         proSavedPhotos.add(pair.original); pair.combined?.let(proSavedPhotos::add)
                         rememberOriginal(pair.original,false)
-                        proPhotoStatus = if (pair.combined==null) "Original saved · no reliable match" else "Original + ${pair.used}-frame combined photo saved"
-                    }.onFailure { proPhotoStatus="Could not save zoom burst: ${it.message}"; android.util.Log.e("DU_MAIN_PHOTO",proPhotoStatus,it) }
+                        proPhotoStatus = if(plan!=null)summary else if (pair.combined==null) "Original saved · no reliable match" else "Original + ${pair.used}-frame combined photo saved"
+                    }.onFailure { proPhotoStatus="Could not save $label: ${it.message}"; android.util.Log.e("DU_MAIN_PHOTO",proPhotoStatus,it) }
                     statusView.text = proPhotoStatus; toast(proPhotoStatus)
                 }
             }, "Zoom-burst-save").start()
@@ -17483,7 +17556,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 camera?.cameraInfo?.zoomState?.value?.zoomRatio != startZoom) { finish("camera changed"); return }
             val file = File(directory,"frame-${frames.size}.jpg")
             val ticketLens=captureLensRequest()
-            proPhotoStatus = "Zoom burst · ${frames.size+1} of 3"
+            proPhotoStatus = "$label · ${frames.size+1} of 3"
             statusView.text = proPhotoStatus
             try {
                 owner.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(),ContextCompat.getMainExecutor(this),
@@ -17497,7 +17570,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     })
             } catch (error: RuntimeException) { finish(error.message ?: "camera unavailable") }
         }
-        if (proTimer > 0) uiHandler.postDelayed({ capture() }, proTimer*1000L) else capture()
+        if (plan==null && proTimer > 0) uiHandler.postDelayed({ capture() }, proTimer*1000L) else capture()
     }
 
     private fun takeSinglePhoto(complete: (Boolean) -> Unit = {}) {
@@ -17546,6 +17619,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             if (name!=null) CaptureLens.save(this@DevelopUgandaCameraActivity,uri,name,captureLensTracker.finish(shotLens))
                         }
                         rememberOriginal(uri,false)
+                        if(format==ImageCapture.OUTPUT_FORMAT_JPEG)
+                            PhotoLab.remember(applicationContext,stillPage(),uri,null,"Original JPEG")
                     }
                     if (mainControlsEnabled()) result.savedUri?.let { uri ->
                         proSavedPhotos.add(uri)
