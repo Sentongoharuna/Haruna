@@ -46,8 +46,8 @@ internal object ClarityExport {
             c.runOnUiThread { if(!c.isDestroyed && !c.isFinishing) done(meta) }
         }
     }
-    fun publish(c:Context,file:File):Uri {
-        val name="DU_Clarity_${System.currentTimeMillis()}.mp4"
+    fun publish(c:Context,file:File,prefix:String="DU_Clarity"):Uri {
+        val name="${prefix}_${System.currentTimeMillis()}.mp4"
         if(Build.VERSION.SDK_INT<29) {
             val target=File(c.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: c.filesDir,name)
             try { file.copyTo(target); return Uri.fromFile(target) }
@@ -71,7 +71,7 @@ internal object ClarityExport {
         }
     }
 
-    class Task(val host:Activity,val uri:Uri,val settings:ClarityStyle,val done:(Result<Uri>)->Unit) {
+    class Task(val host:Activity,val uri:Uri,val settings:ClarityStyle,val light:MixedLook?=null,val done:(Result<Uri>)->Unit) {
         private var transformer:Transformer?=null
         private var file:File?=null
         @Volatile private var cancelled=false
@@ -93,12 +93,14 @@ internal object ClarityExport {
             read(host,uri) { meta ->
                 if(cancelled) return@read
                 try {
-                    require(settings.applies) { "Enable a filter before saving" }
+                    require(settings.applies || light?.graded==true) { "Enable a filter before saving" }
                     requireNotNull(meta) { "Video details unavailable" }
                     val tmp=File.createTempFile("clarity-", ".mp4",host.cacheDir)
                     file=tmp
+                    val effects=mutableListOf<androidx.media3.common.Effect>(ClarityEffect(settings))
+                    if(light?.graded==true)effects.add(MixedEffect(light))
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
-                        Effects(emptyList(),listOf(ClarityEffect(settings)))).build()
+                        Effects(emptyList(),effects)).build()
                     val sequence=if(meta.audio) EditedMediaItemSequence.withAudioAndVideoFrom(listOf(item))
                         else EditedMediaItemSequence.withVideoFrom(listOf(item))
                     val composition=Composition.Builder(sequence)
@@ -120,7 +122,10 @@ internal object ClarityExport {
                                         check(saved.w==meta.w && saved.h==meta.h) { "Encoder changed the dimensions" }
                                         check(!meta.audio || saved.audio) { "Audio track missing" }
                                         check(saved.duration>0) { "Empty output" }
-                                        publish(host.applicationContext,tmp)
+                                        if(light!=null && meta.duration>0){
+                                            check(kotlin.math.abs(saved.duration-meta.duration)<=maxOf(300L,meta.duration/100)){ "Copy duration changed" }
+                                        }
+                                        publish(host.applicationContext,tmp,if(light==null)"DU_Clarity" else "DU_MixedLight")
                                     }
                                     tmp.delete()
                                     host.runOnUiThread {

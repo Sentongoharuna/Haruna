@@ -98,6 +98,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         if(f!=null && cam!=null)runCatching {
             val b=CaptureRequestOptions.Builder()
             f.applyStab(b)
+            host.exposureEngine()?.mixed?.optical(b)
             Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(b.build())
         }
         WorkflowSetup.prefs(app).edit().putString("master3.signal."+page.name,

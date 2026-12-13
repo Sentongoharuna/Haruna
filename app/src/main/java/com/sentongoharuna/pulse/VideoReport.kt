@@ -169,6 +169,9 @@ internal object VideoReport {
     fun show(a:Activity,page:DevelopUgandaCameraPage){
         val box=WorkflowSetup.column(a)
         box.addView(WorkflowSetup.title(a,details(a,page) ?: recent(a,page) ?: "Record a video with this camera to see measured results."))
+        lastUri(a,page)?.let {take->
+            box.addView(WorkflowSetup.button(a,"Mixed light   /   Save a copy","v3_mixed"){MixedPanel.review(a,take,500)})
+        }
         if(lastUri(a,page)!=null){
             val row=StudioTileGrid(a,118,2)
             row.addView(WorkflowSetup.button(a,"Play original","v3_play"){send(a,page,true)})

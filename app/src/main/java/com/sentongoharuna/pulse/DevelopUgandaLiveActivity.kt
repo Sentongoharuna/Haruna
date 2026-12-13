@@ -287,6 +287,10 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     @Volatile private var f9LiveActualIso: Int? = null
     @Volatile private var f9LiveActualShutterNs: Long? = null
     internal val exposureControl:ExposureController by lazy { ExposureController(this,{recording!=null}) }
+    internal fun restoreStabilisation(b:androidx.camera.camera2.interop.CaptureRequestOptions.Builder){
+        masterVideo.format?.applyStab(b)
+    }
+    internal fun mixedSdr()=liveActiveDynamicRangeLabel=="SDR"
     internal fun hasSdrMaster()=masterVideo.format?.hdr==false
     internal fun detailPreview()=previewView
     private val masterVideo by lazy { VideoRecorder(this,DevelopUgandaCameraPage.LIVE) }

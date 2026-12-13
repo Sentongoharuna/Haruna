@@ -39,7 +39,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
-        steadyOnly = arguments?.getString("duCheck") == "steady6"
+        steadyOnly = arguments?.getString("duCheck") == "mixed7"
         // A bare Instrumentation does not call onStart by itself. Starting here
         // is what makes connectedDebugAndroidTest execute this bounded suite.
         start()
@@ -57,6 +57,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "probeHomePhoneAndRescan" to {checkProbeUi(this,app,false)},
             "probeHealthFoldAndRescan" to {checkProbeUi(this,app,true)},
             "twoDistinctFocusResultsAndMotion" to {verifySubjectFocus()},
+            "mixedLightBounds" to {mixedLightChecks()},
+            "mixedLightReview" to {mixedLightReview(this,app)},
             "steadyCaptureBounds" to {steadyCaptureChecks()},
             "motionExposureBounds" to {checkMotionLimits()},
             "subjectDetailPhone" to {checkDetailPanel(this,app,false)},
@@ -225,7 +227,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         ).let { roster ->
             if (!steadyOnly) roster else {
                 val quick = setOf("probePhysicalParentsAndUnknownReadings", "probeCameraCharacteristicsAndSharedFile",
-                    "twoDistinctFocusResultsAndMotion", "steadyCaptureBounds", "motionExposureBounds",
+                    "mixedLightBounds", "mixedLightReview", "twoDistinctFocusResultsAndMotion", "steadyCaptureBounds", "motionExposureBounds",
                     "subjectDetailPhone", "subjectDetailFold", "ordinaryPagesShareOneInstrumentChrome")
                 roster.filter {it.first in quick}.also {check(it.size==quick.size)}
             }

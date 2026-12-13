@@ -43,7 +43,7 @@ private fun GuideChecks.shot(name:String) {
     SystemClock.sleep(350)
     saveWorkflowScreenshot(test,app,"Clarity"+name)
 }
-private fun GuideChecks.withChart(body:(Uri)->Unit) {
+internal fun GuideChecks.withChart(body:(Uri)->Unit) {
     val movie=File.createTempFile("clarity-source-",".mp4",app.cacheDir)
     val uri=Uri.fromFile(movie)
     try {

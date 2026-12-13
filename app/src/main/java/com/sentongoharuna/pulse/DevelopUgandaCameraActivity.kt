@@ -1288,6 +1288,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var activeVideoAspectLabel = "9:16 SOCIAL SAFE"
     // FIX4 core delivery state. These are the capabilities actually selected
     // for the current CameraX session, not promises made by the UI labels.
+    internal fun restoreStabilisation(b:androidx.camera.camera2.interop.CaptureRequestOptions.Builder){
+        masterVideo.format?.applyStab(b)
+    }
+    internal fun mixedSdr()=activeVideoDynamicRangeLabel=="SDR"
     internal fun hasSdrMaster()=masterVideo.format?.hdr==false
     private val masterVideo by lazy { VideoRecorder(this,currentCameraPage()) }
     private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) { previewView } }

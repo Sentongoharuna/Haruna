@@ -52,6 +52,7 @@ internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.conte
             waitFor("Manual sensor and initial lock"){cam.hasWindowFocus() && e.fresh?.aeHeld==true && e.motionReady && e.tools!=null}
             check(ui{e.motion}==MotionExposure.BALANCED)
             click("m4_controls")
+            mixedPanelChecks(e,kind)
             steadyPanelChecks(e,kind)
             click("d5_open")
             waitFor("Preview sampled"){(find("d5_meter") as? android.widget.TextView)?.text?.contains("RGB")==true}
@@ -82,6 +83,7 @@ internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.conte
                 ui{cam.pressStudioRecord()}
                 waitFor("Fast Action recording"){cam.studioRecording() && e.recordedNs>0L}
                 ui{
+                    check(!e.setMixed(MixedLook.room))
                     check(!e.setMotion(MotionExposure.BALANCED))
                     check(!e.setGain(GainBudget.TWO) && !e.setFilter(true) && !e.holdFocus())
                 }

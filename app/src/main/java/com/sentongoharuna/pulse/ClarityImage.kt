@@ -105,8 +105,8 @@ internal object ClarityImage {
         return Rect(x,y,x+edge,y+edge)
     }
     data class Sample(val original:Bitmap,val adjusted:Bitmap,val crop:Rect,val changed:Int,val monitor:Bitmap?=null)
-    fun sample(source:Bitmap,s:ClarityStyle):Sample {
-        val r=region(source.width,source.height,s)
+    fun sample(source:Bitmap,s:ClarityStyle,full:Boolean=false):Sample {
+        val r=if(full) Rect(0,0,source.width,source.height) else region(source.width,source.height,s)
         val raw=Bitmap.createBitmap(source,r.left,r.top,r.width(),r.height())
         if(!s.applies && !s.peaking && !s.zebra) return Sample(raw,raw,r,0)
         val w=raw.width

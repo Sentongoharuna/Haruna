@@ -238,6 +238,7 @@ internal object Clarity {
             box.addView(actions)
             box.addView(WorkflowSetup.title(host,"Drag the split to compare. Edge and highlight marks stay on screen only."))
             if(!live) {
+                uri?.let { source->box.addView(WorkflowSetup.button(host,"Mixed light   /   Save a copy","clarity_mixed"){MixedPanel.review(host,source,time)}) }
                 box.addView(saveButton)
                 box.addView(report)
                 openButton.visibility=View.GONE

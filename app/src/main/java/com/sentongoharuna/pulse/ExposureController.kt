@@ -106,6 +106,46 @@ internal class ExposureController(
     private var base:Baseline?=null
     private var shutterPlan:SensorSetting?=null
     private val fixedSensor get()=explicit ?: shutterPlan ?: fallback
+    var mixed:MixedLens?=null
+        private set
+
+    /** Keep the same session and exposure pair while changing only image processing. */
+    fun setMixed(value:MixedLook):Boolean{
+        val camera=cam ?:return false
+        val lens=mixed ?:return false
+        if(!steadyAvailable)return false
+        val old=lens.look
+        if(value==old)return true
+        val control=Camera2CameraControl.from(camera.cameraControl)
+        val current=control.getCaptureRequestOptions()
+        val saved=androidx.camera.core.impl.MutableOptionsBundle.from(current)
+        val was=lens.effective(old)
+        val next=lens.effective(value)
+        fun remove(k:R.Key<*>) {
+            saved.listOptions().firstOrNull{it.token==k}?.let{saved.removeOption(it)}
+        }
+        if(was.graded && !next.graded){remove(R.TONEMAP_MODE);remove(R.TONEMAP_CURVE)}
+        if(was.optical && !next.optical){remove(R.LENS_OPTICAL_STABILIZATION_MODE);remove(R.CONTROL_VIDEO_STABILIZATION_MODE)}
+        val b=CaptureRequestOptions.Builder.from(saved)
+        if(was.optical && !next.optical){
+            (activity as? DevelopUgandaCameraActivity)?.restoreStabilisation(b)
+            (activity as? DevelopUgandaLiveActivity)?.restoreStabilisation(b)
+        }
+        val token=++revision
+        lens.set(value)
+        val request=runCatching {
+            overlay(b)
+            control.setCaptureRequestOptions(b.build())
+        }.getOrElse {lens.set(old);return false}
+        request.addListener({
+            if(token==revision && mixed===lens && runCatching{request.get()}.isFailure && !filming){
+                lens.set(old)
+                runCatching {control.setCaptureRequestOptions(current)}
+                tell("Camera declined the change · previous settings restored")
+            }
+        },ContextCompat.getMainExecutor(activity))
+        return true
+    }
     var focus=StillFocus(null)
         private set
     val pinned get()=focus.held!=null
@@ -231,6 +271,7 @@ internal class ExposureController(
         revision++
         pending=false
         focus=StillFocus(null)
+        mixed=null
         tools=null;detail=null;cam=null;frame=null;limits=null;held=false;stable=0
         explicit=null;fallback=null;shutterPlan=null;base=null;manual=false;fixedWhite=false
         warning=""
@@ -259,6 +300,7 @@ internal class ExposureController(
         gain=GainBudget.entries.firstOrNull{!mode.still && it.name==savedGain} ?:GainBudget.FULL
         motion=MotionExposure.read(activity,cameraPage,mode,cameraId).takeIf { it.available(limits) } ?:MotionExposure.BALANCED
         detail=runCatching{NaturalDetail(activity,info,cameraPage,mode)}.getOrNull()
+        mixed=if(mode.still)null else runCatching{MixedLens(activity,this,info,cameraPage,mode)}.getOrNull()
         period=1_000_000_000L / (fps.takeIf{it>0} ?: 30)
         val selected=ModeManager.explicit(activity)
         tools=if(selected?.pro==true)CameraDeviceProbe.latest?.lens(cameraId)?.let {ModeTools(activity,cameraPage,selected,it)} else null
@@ -295,6 +337,7 @@ internal class ExposureController(
         val c=limits ?: return
         val fixed=fixedSensor
         tools?.overlay(b)
+        mixed?.overlay(b)
         if(otherFocus && pinned)focus.release()
         focus.overlay(b)
         fixed?.apply(b)
