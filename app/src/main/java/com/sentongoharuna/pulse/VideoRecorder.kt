@@ -153,16 +153,20 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         val bars=((db+60)/6).toInt()
         val audio=if(!stats.audioStats.hasAudio())"No audio" else "Mic  "+"▰".repeat(bars)+"▱".repeat(10-bars)+"  "+(if(amp>0)db.roundToInt().toString()+" dBFS" else "quiet")
         val gap=if(target==0)"Auto fps" else "Est. drops "+gaps
+        live[page]=now to String.format(Locale.US,"REC  %02d:%02d  ·  %.1f fps  ·  %.1f Mbps\n",sec.toInt()/60,sec.toInt()%60,actualFps,mbps)+gap+"   /   "+audio
         banner?.let {v->
             v.setTextColor(if(low || hot)0xffffc17c.toInt() else 0xffa7f8df.toInt())
             v.text=String.format(Locale.US,"%02d:%02d   %.1f fps   %.1f Mbps   %s\n",sec.toInt()/60,sec.toInt()%60,actualFps,mbps,gap)+audio+
                 (if(low)"\nLow storage" else "")+(if(hot)"\nPhone warming" else "")+
                 if(route?.label?.startsWith("Rerouted")==true)"\nInput changed" else ""
-            v.bringToFront()
+            (v.parent as? FrameLayout)?.let { parent->
+                if(parent.getChildAt(parent.childCount-1)!==v) v.bringToFront()
+            }
         }
     }
     @Synchronized fun finish(event:VideoRecordEvent.Finalize){
         running=false
+        live.remove(page)
         banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null
         if(!plan.on || event.hasError())return
         val body=buildString {
@@ -177,5 +181,9 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         }
         VideoReport.queue(app,page,event.outputResults.outputUri,target,body)
     }
-    companion object {private val storage=Executors.newSingleThreadExecutor()}
+    companion object {
+        private val storage=Executors.newSingleThreadExecutor()
+        private val live=java.util.concurrent.ConcurrentHashMap<DevelopUgandaCameraPage,Pair<Long,String>>()
+        fun reading(page:DevelopUgandaCameraPage)=live[page]?.takeIf {SystemClock.elapsedRealtime()-it.first<2200}?.second
+    }
 }

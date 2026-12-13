@@ -79,6 +79,11 @@ internal object VideoDesk {
             val ids=listOf(-1)+inputs.map{it.id}
             val mic=listOf("System")+inputs.map { (if(it.type==AudioDeviceInfo.TYPE_BUILTIN_MIC)"Phone" else it.productName.toString().take(18))+" #"+it.id }
             cycle("Mic","mic",mic,ids.indexOf(m.input)){save(m.copy(on=true,input=ids[it]))}
+            val priorities=MoviePlan.priorities.indices.filter {it!=1 || allowHdr}
+            val prior=priorities.indexOf(m.priority).coerceAtLeast(0)
+            options.addView(WorkflowSetup.button(a,"Auto priority    /    "+MoviePlan.priorities[priorities[prior]],"v3_priority"){
+                save(m.copy(on=true,priority=priorities[(prior+1)%priorities.size]))
+            }.apply{minHeight=(48*resources.displayMetrics.density).toInt()})
             flag("3D video dials","dials","Prepare",m.dials){m.copy(dials=it)}
             flag("Live levels and frame gaps","meter","Direct",m.monitor){m.copy(monitor=it)}
             if(p!=DevelopUgandaCameraPage.STATUS && p!=DevelopUgandaCameraPage.LIVE)
@@ -122,10 +127,19 @@ internal class HomeVideo(private val a:Activity,private val update:()->Unit):Lin
     private val headline=WorkflowSetup.title(a,"").apply {setTypeface(typeface,1);textSize=14f}
     private val last=WorkflowSetup.title(a,"").apply {textSize=12f;setPadding(dp(3),dp(6),0,dp(5))}
     private val keys=StudioTileGrid(a,112,2)
+    private val dials=LinearLayout(a).apply {gravity=Gravity.CENTER;tag="home_v3_dials"}
+    val parts=linkedMapOf<String,View>("Live video readings" to label,"3D video dials" to dials,"Last video review" to last)
+    private var showSpace="Checking storage"
+    private var activeReading:String?=null
     private var pulse=0L
     private val tick=object:Runnable{
         override fun run(){
             if(!isAttachedToWindow)return
+            val current=VideoRecorder.reading(p)
+            if(current!=activeReading || current!=null){
+                activeReading=current
+                label.text=current ?: showSpace
+            }
             val stamp=++pulse
             val app=a.applicationContext
             val page=p
@@ -138,12 +152,14 @@ internal class HomeVideo(private val a:Activity,private val update:()->Unit):Lin
                 val saved=VideoReport.recent(app,page)
                 post {
                     if(isAttachedToWindow && page==p && pulse==stamp){
-                        label.text=text
-                        last.text=if(saved==null)"Review   /   Record a take to check its file" else "Last take   /   "+saved
+                        showSpace=text
+                        label.text=VideoRecorder.reading(p) ?: text
+                        last.text=if(saved==null)"Review   /   No Video master clip yet" else "Last take   /   "+saved
+                        last.contentDescription=last.text.toString()+". Open file report"
                     }
                 }
             }
-            postDelayed(this,3500L)
+            postDelayed(this,if(current==null)2500L else 700L)
         }
     }
     init{
@@ -159,15 +175,46 @@ internal class HomeVideo(private val a:Activity,private val update:()->Unit):Lin
         title.addView(col,LayoutParams(0,-2,1f))
         title.addView(WorkflowSetup.button(a,"Path","v3_path"){path()}.apply {minWidth=0;minimumWidth=0},LayoutParams(dp(68),dp(48)))
         addView(title)
+        addView(dials)
+        last.apply {
+            tag="home_v3_last"
+            minHeight=dp(48);gravity=Gravity.CENTER_VERTICAL
+            setTextColor(skin.ink);setOnClickListener {WorkflowTouch.action(it);VideoReport.show(a,p)}
+            isFocusable=true
+        }
         addView(last)
         addView(keys,LayoutParams(-1,-2,1f))
     }
-    override fun onAttachedToWindow(){super.onAttachedToWindow();refresh()}
+    override fun onAttachedToWindow(){
+        super.onAttachedToWindow()
+        refresh()
+        if(CameraDeviceProbe.latest==null && androidx.core.content.ContextCompat.checkSelfPermission(a,android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+            PhotoControls.probe(a){if(isAttachedToWindow && it!=null)refresh()}
+    }
     override fun onDetachedFromWindow(){removeCallbacks(tick);pulse++;super.onDetachedFromWindow()}
     fun refresh(){
         p=DevelopUgandaModeProfiles.selected(a).page
         val m=MoviePlan.read(a,p)
         headline.text=studioName(p)+"   /   "+if(m.on)MoviePlan.rates[m.rate]+" · "+MoviePlan.speeds[m.fps]+" fps" else "Camera profile"
+        for((title,v) in parts) v.visibility=if(prefs.getBoolean("home.show."+title,true))View.VISIBLE else View.GONE
+        dials.removeAllViews()
+        fun dial(title:String,id:String,choices:List<String>,value:Int,edit:(Int)->MoviePlan){
+            val item=PhotoDial(a,title,choices){index->
+                edit(index).copy(on=true).save(a,p);update()
+            }
+            item.tag="home_v3_dial_"+id
+            item.display(value.coerceIn(choices.indices))
+            dials.addView(item,LayoutParams(0,-2,1f))
+        }
+        dial("Bitrate","rate",MoviePlan.rates,m.rate){m.copy(rate=it)}
+        val lenses=CameraDeviceProbe.latest?.lenses.orEmpty().filter {it.publicId}
+        val speeds=lenses.flatMap {it.regularFps.orEmpty()}.map {it.upper}.toSet()
+        val allowed=MoviePlan.speeds.indices.filter {it==0 || MoviePlan.speeds[it].toInt() in speeds}
+        if(allowed.size>1)dial("FPS","fps",allowed.map{MoviePlan.speeds[it]},allowed.indexOf(m.fps)){m.copy(fps=allowed[it])}
+        else dial("Codec","codec",listOf("HEVC","H.264"),m.codec){m.copy(codec=it,range=if(it==1)1 else 0)}
+        val dynamic=m.codec==0 && lenses.any {VideoEngine.canHdr(it)}
+        if(dynamic)dial("Range","hdr",MoviePlan.ranges,m.range){m.copy(range=it)}
+        else dial("Audio","audio",MoviePlan.aac,m.audio){m.copy(audio=it)}
         keys.removeAllViews()
         fun key(title:String,name:String,icon:String,color:Int,action:()->Unit){
             keys.addView(WorkflowSetup.button(a,title,"home_v3_"+name,action).apply {
@@ -176,7 +223,20 @@ internal class HomeVideo(private val a:Activity,private val update:()->Unit):Lin
         }
         key("Video master","setup","resolution",skin.accent){VideoDesk.show(a,p){update()}}
         key("File report","review","review",skin.stage("Review")){VideoReport.show(a,p)}
-        key("Active sizes","sizes","resolution",skin.stage("Prepare")){RecordingResolution.launch(a,p)}
+        key("Display","display","settings",skin.stage("Prepare")){
+            val panel=WorkflowSetup.column(a)
+            for((title,item) in parts)WorkflowSetup.toggle(a,panel,title,"v3_part_"+item.tag,{item.visibility==View.VISIBLE}){show->
+                prefs.edit().putBoolean("home.show."+title,show).apply()
+                item.visibility=if(show)View.VISIBLE else View.GONE
+            }
+            panel.addView(WorkflowSetup.button(a,"Show all three","v3_show_all"){
+                val edit=prefs.edit()
+                for((title,item) in parts){edit.remove("home.show."+title);item.visibility=View.VISIBLE}
+                edit.apply()
+                panel.rootView.findViewById<Button>(android.R.id.button2)?.performClick()
+            })
+            WorkflowSetup.sheet(a,"Video desk   /   Home",panel)
+        }
         key("Photo desk","widget","settings",skin.stage("Direct")){PhotoWidget.customise(a,true){update()}}
         removeCallbacks(tick)
         if(isAttachedToWindow)tick.run()

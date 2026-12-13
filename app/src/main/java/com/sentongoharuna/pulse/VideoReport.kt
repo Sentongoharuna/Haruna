@@ -57,7 +57,18 @@ internal object VideoReport {
             val profile=runCatching {
                 val source=if(uri.scheme=="content")FFmpegKitConfig.getSafParameterForRead(c,uri) else requireNotNull(uri.path)
                 FFprobeKit.getMediaInformation(source).mediaInformation?.streams?.firstOrNull {it.type=="video"}
-                    ?.allProperties?.optString("profile")?.takeIf {it.isNotBlank()}
+                    ?.allProperties?.optString("profile")?.takeIf {it.isNotBlank() && it!="null"}?.let { value->
+                        // FFprobe can supply an AVProfile number instead of the name.
+                        when(codec to value) {
+                            "H.264" to "578" -> "Constrained Baseline (578)"
+                            "H.264" to "66" -> "Baseline (66)"
+                            "H.264" to "77" -> "Main (77)"
+                            "H.264" to "100" -> "High (100)"
+                            "HEVC" to "1" -> "Main (1)"
+                            "HEVC" to "2" -> "Main 10 (2)"
+                            else -> value
+                        }
+                    }
             }.getOrNull() ?: num(f,MediaFormat.KEY_PROFILE)?.let{"profile code "+it} ?: "profile unknown"
             val color=HdrRecordingFile.inspect(c,uri)
             media.selectTrack(index)

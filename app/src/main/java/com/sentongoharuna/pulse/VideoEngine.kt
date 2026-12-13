@@ -21,9 +21,10 @@ import java.util.concurrent.Executors
 internal data class MoviePlan(
     val on:Boolean=false, val rate:Int=1, val fps:Int=0, val range:Int=0, val steady:Int=0,
     val codec:Int=0, val input:Int=-1, val clean:Boolean=true, val monitor:Boolean=true,
-    val dials:Boolean=true, val continuous:Boolean=true, val audio:Int=1
+    val dials:Boolean=true, val continuous:Boolean=true, val audio:Int=1, val priority:Int=0
 ) {
     companion object {
+        val priorities=listOf("4K first","HDR first","FPS first")
         val rates=listOf("Efficient","High","Maximum")
         val speeds=listOf("Auto","24","30","60")
         val ranges=listOf("Auto","SDR","HLG10")
@@ -32,14 +33,14 @@ internal data class MoviePlan(
         val aac=listOf("128","192","256")
         fun read(c:Context,p:DevelopUgandaCameraPage):MoviePlan {
             val values=WorkflowSetup.prefs(c).getString("master3."+p.name,null)?.split(",")?.mapNotNull {it.toIntOrNull()} ?: return MoviePlan()
-            if(values.size!=12)return MoviePlan()
+            if(values.size !in 12..13)return MoviePlan()
             return MoviePlan(values[0]==1,values[1].coerceIn(0,2),values[2].coerceIn(0,3),values[3].coerceIn(0,2),
-                values[4].coerceIn(0,4),values[5].coerceIn(0,1),values[6],values[7]==1,values[8]==1,values[9]==1,values[10]==1,values[11].coerceIn(0,2))
+                values[4].coerceIn(0,4),values[5].coerceIn(0,1),values[6],values[7]==1,values[8]==1,values[9]==1,values[10]==1,values[11].coerceIn(0,2),values.getOrNull(12)?.coerceIn(0,2) ?: 0)
         }
     }
     fun save(c:Context,p:DevelopUgandaCameraPage){
         fun bit(b:Boolean)=if(b)1 else 0
-        WorkflowSetup.prefs(c).edit().putString("master3."+p.name,listOf(bit(on),rate,fps,range,steady,codec,input,bit(clean),bit(monitor),bit(dials),bit(continuous),audio).joinToString(",")).apply()
+        WorkflowSetup.prefs(c).edit().putString("master3."+p.name,listOf(bit(on),rate,fps,range,steady,codec,input,bit(clean),bit(monitor),bit(dials),bit(continuous),audio,priority).joinToString(",")).apply()
     }
 }
 
@@ -149,12 +150,17 @@ internal object VideoEngine {
                         options.add(MasterFormat(q,size,rate,ten,mime,bits,stab,lens.id,R.LENS_OPTICAL_STABILIZATION_MODE in keys,R.CONTROL_VIDEO_STABILIZATION_MODE in keys))
                         break
                     }
-                    if(options.lastOrNull()?.let{it.mime==mime && it.hdr==ten && (requested==null || requested==it.hz)}==true)break
+                    if(options.lastOrNull()?.let{it.mime==mime && it.hdr==ten && (if(requested!=null)requested==it.hz else plan.priority!=2 || it.hz==60)}==true)break
                 }
             }
         }
-        return options.maxWithOrNull(compareBy<MasterFormat>({it.quality==preferred},{plan.range==2 && it.hdr},
-            {it.hz==requested},{it.size.width.toLong()*it.size.height},{it.hz},{it.hdr},{it.mime==HEVC}))
+        return choose(options,plan,preferred,requested)
+    }
+    fun choose(options:List<MasterFormat>,plan:MoviePlan,preferred:Quality?,requested:Int?):MasterFormat? {
+        return options.maxWithOrNull(compareBy<MasterFormat>({it.quality==preferred},
+            {(plan.range==2 || (plan.range==0 && plan.priority==1)) && it.hdr},
+            {it.hz==requested},{if(plan.priority==2)it.hz else 0},
+            {it.size.width.toLong()*it.size.height},{it.hz},{it.hdr},{it.mime==HEVC}))
     }
     /** Prepare supported combinations off the UI thread. Session binding still happens on main. */
     fun compute(host:Activity,info:CameraInfo,plan:MoviePlan,q:Quality?,hz:Int?,finder:FinderPlan,done:(MasterFormat?)->Unit){

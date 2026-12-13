@@ -574,6 +574,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             refreshModeSelection?.invoke()
             capture.addView(modeRow)
+            val deskOnRight=resources.configuration.screenWidthDp>=620 && skin.layout!="Stacked"
+            if(!deskOnRight) capture.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
+            else workspace.addView(videoDesk,0,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(6)})
             capture.addView(purpose)
             val launches = StudioTileGrid(home, 114, 2)
             openCamera.minHeight = dp(48)
@@ -706,6 +709,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 val item = setup.getChildAt(i) as? Button ?: continue
                 homeItems[item.text.toString()] = item
             }
+            homeItems.putAll(videoDesk.parts)
             val operator = WorkflowSetup.prefs(home)
             refreshHomeLayout = {
                 for ((name,item) in homeItems) item.visibility =
@@ -727,7 +731,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             workspace.addView(shortcuts,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(7) })
             if(skin.flag("knobs"))workspace.addView(session.rack,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
-            workspace.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(8)})
             if(skin.flag("hint"))workspace.addView(text("Hold a tool for settings. Slide its switch to change it." +
                 if(skin.flag("knobs")) " Drag a dial sideways or tap for exact values." else "",12f,muted,false).apply {
                 setPadding(dp(4),dp(8),0,dp(4))

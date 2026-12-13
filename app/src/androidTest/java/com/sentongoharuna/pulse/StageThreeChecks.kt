@@ -19,6 +19,13 @@ internal fun videoTimeChecks(){
     check(VideoEngine.bitrate(2160,60,1,1,120000000)==110000000)
     check(VideoEngine.bitrate(2160,60,2,1,136000000)==136000000)
     check(VideoEngine.bitrate(2160,60,1,1,84000000)==84000000)
+    val uhd=MasterFormat(androidx.camera.video.Quality.UHD,android.util.Size(3840,2160),60,false,"video/hevc",110000000,2,"0",true,true)
+    val hdr=uhd.copy(hz=30,hdr=true)
+    val fast=uhd.copy(quality=androidx.camera.video.Quality.FHD,size=android.util.Size(1920,1080))
+    val list=listOf(uhd,hdr,fast)
+    check(VideoEngine.choose(list,MoviePlan(),null,null)==uhd)
+    check(VideoEngine.choose(list,MoviePlan(priority=1),null,null)==hdr)
+    check(VideoEngine.choose(listOf(hdr,fast),MoviePlan(priority=2),null,null)==fast)
     check(!VideoEngine.canHdr(null) && !VideoEngine.supports(null,2))
 }
 
@@ -46,6 +53,18 @@ internal fun videoHomeCheck(test:Instrumentation,app:Context,fold:Boolean)=with(
                 check(title.layout.getEllipsisCount(0)==0)
             }
             shot("Home")
+            click("home_v3_dial_rate")
+            check(MoviePlan.read(app,page).on && MoviePlan.read(app,page).rate==2)
+            MoviePlan().save(app,page)
+            click("home_v3_display")
+            for(tag in listOf("v3_reading","home_v3_dials","home_v3_last")){
+                click("v3_part_"+tag)
+                ui{check(find(tag)?.visibility==View.GONE)}
+                click("v3_part_"+tag)
+                ui{check(find(tag)?.visibility==View.VISIBLE)}
+            }
+            shot("Display")
+            close("v3_show_all")
             for(p in DevelopUgandaCameraPage.entries){
                 click("home_mode_"+p.name)
                 click("home_video_path")
@@ -119,5 +138,18 @@ internal fun videoLongCheck(test:Instrumentation,app:Context)=with(GuideChecks(t
             saveWorkflowScreenshot(test,app,"Stage3Report")
             close("v3_play")
         }finally{finish(a)}
+        val hub=start(DevelopUgandaGeneralHubActivity::class.java)
+        try{
+            waitFor("Latest clip on Home"){(find("home_v3_last") as? TextView)?.text?.contains("Mbps")==true}
+            ui {
+                val card=requireNotNull(find("home_video_desk"))
+                card.requestRectangleOnScreen(android.graphics.Rect(0,0,card.width,card.height),true)
+            }
+            SystemClock.sleep(400)
+            saveWorkflowScreenshot(test,app,"Stage3LastTake")
+            click("home_v3_last")
+            waitFor("Last take opens"){find("v3_play")!=null}
+            close("v3_play")
+        }finally{finish(hub)}
     }
 }
