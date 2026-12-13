@@ -32,7 +32,7 @@ internal data class MoviePlan(
         val codecs=listOf("HEVC first","H.264")
         val aac=listOf("128","192","256")
         fun read(c:Context,p:DevelopUgandaCameraPage):MoviePlan {
-            val values=WorkflowSetup.prefs(c).getString("master3."+p.name,null)?.split(",")?.mapNotNull {it.toIntOrNull()} ?: return MoviePlan()
+            val values=WorkflowSetup.prefs(c).getString("master3."+p.name+ModeManager.suffix(c),null)?.split(",")?.mapNotNull {it.toIntOrNull()} ?: return MoviePlan(on=ModeManager.explicit(c)?.pro==true)
             if(values.size !in 12..13)return MoviePlan()
             return MoviePlan(values[0]==1,values[1].coerceIn(0,2),values[2].coerceIn(0,3),values[3].coerceIn(0,2),
                 values[4].coerceIn(0,4),values[5].coerceIn(0,1),values[6],values[7]==1,values[8]==1,values[9]==1,values[10]==1,values[11].coerceIn(0,2),values.getOrNull(12)?.coerceIn(0,2) ?: 0)
@@ -40,7 +40,7 @@ internal data class MoviePlan(
     }
     fun save(c:Context,p:DevelopUgandaCameraPage){
         fun bit(b:Boolean)=if(b)1 else 0
-        WorkflowSetup.prefs(c).edit().putString("master3."+p.name,listOf(bit(on),rate,fps,range,steady,codec,input,bit(clean),bit(monitor),bit(dials),bit(continuous),audio,priority).joinToString(",")).apply()
+        WorkflowSetup.prefs(c).edit().putString("master3."+p.name+ModeManager.suffix(c),listOf(bit(on),rate,fps,range,steady,codec,input,bit(clean),bit(monitor),bit(dials),bit(continuous),audio,priority).joinToString(",")).apply()
     }
 }
 

@@ -41,7 +41,7 @@ internal class RecordingResolution(
     private val prefs = WorkflowSetup.prefs(host)
     private var info: CameraInfo? = null
     private var lens = ""
-    private val prefix get() = "resolution.${page.name}.$lens."
+    private val prefix get() = "resolution.${page.name}.$lens"+ModeManager.suffix(host)+"."
     private val memoryKey get() = "resolution.${page.name}.remember"
     private val remember get() = prefs.getBoolean(memoryKey,true)
     private val temporary = mutableMapOf<String,String>()

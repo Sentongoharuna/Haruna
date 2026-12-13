@@ -537,6 +537,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     /** Release Live while idle before opening another camera mode. */
+    private val modeConsole by lazy {ModeConsole(this,DevelopUgandaCameraPage.LIVE,{false},{camera},
+        {recording!=null || exposureControl.filming},::releaseLiveCameraForModeSwitch,::bindCamera)}
     private fun releaseLiveCameraForModeSwitch() {
         if (recording != null) return
         liveBindGeneration++
@@ -1624,7 +1626,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             )
         )
 
-        liveDeck.addView(resolution.button(), LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.CENTER_HORIZONTAL })
+        modeConsole.attach(liveDeck,root,previewView,resolution.button())
         liveDeck.addView(
             recordArea,
             LinearLayout.LayoutParams(
@@ -2562,7 +2564,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     recovered
                 }
 
-                camera?.let {exposureControl.bind(it,liveRequestedFps())}
+                camera?.let {exposureControl.bind(it,liveRequestedFps());modeConsole.ready()}
 
                 if (!direct) watchLiveStart(generation)
                 masterVideo.bound(camera,videoCapture?.resolutionInfo?.resolution)

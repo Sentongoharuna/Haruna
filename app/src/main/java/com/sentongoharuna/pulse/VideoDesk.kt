@@ -238,6 +238,8 @@ internal class HomeVideo(private val a:Activity,private val update:()->Unit):Lin
             WorkflowSetup.sheet(a,"Video desk   /   Home",panel)
         }
         key("Photo desk","widget","settings",skin.stage("Direct")){PhotoWidget.customise(a,true){update()}}
+        key("Modes","modes","resolution",skin.accent){ModeManager.table(a,p)}
+        key("Mode widget","face","settings",skin.stage("Direct")){ModeFaces.setup(a,true){update()}}
         removeCallbacks(tick)
         if(isAttachedToWindow)tick.run()
     }

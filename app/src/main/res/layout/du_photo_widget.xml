@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/still_widget_card"
-    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
-    android:background="@drawable/du_field_widget_surface" android:padding="7dp">
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical"
+    android:background="@drawable/mw_surface" android:padding="7dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
         <TextView android:id="@+id/still_widget_title" android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1" android:textColor="#BDF6EF" android:textSize="13sp" android:textStyle="bold"

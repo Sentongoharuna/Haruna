@@ -52,7 +52,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     @Volatile private var actualFps=0.0
     private var samples=0
     fun prepare(info:CameraInfo?,resolution:RecordingResolution,enabled:Boolean,proHz:Int?,again:()->Unit):Boolean{
-        plan=if(enabled)MoviePlan.read(app,page) else MoviePlan()
+        plan=if(enabled)MoviePlan.read(host,page) else MoviePlan()
         format=null;route=null;notice=""
         if(!plan.on || info==null){
             ++token;inFlight=null

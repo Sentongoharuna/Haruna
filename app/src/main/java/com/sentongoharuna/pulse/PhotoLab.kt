@@ -19,7 +19,7 @@ internal data class PhotoPlan(val recipe:Int=0,val high:Boolean=true,val waitFoc
     val triple get()=recipe==1||recipe==2
     val stack get()=recipe==2
     fun save(c:Context,p:DevelopUgandaCameraPage) {
-        val k="photo.$p."
+        val k="photo.$p"+ModeManager.suffix(c)+"."
         WorkflowSetup.prefs(c).edit().putInt(k+"mode",recipe).putBoolean(k+"high",high)
             .putBoolean(k+"focus",waitFocus).putBoolean(k+"clean",clean).apply()
     }
@@ -31,7 +31,7 @@ internal data class PhotoPlan(val recipe:Int=0,val high:Boolean=true,val waitFoc
             "One photo without waiting for a focus scan. Camera processing can still take time.")
         fun preset(index:Int,clean:Boolean)=PhotoPlan(index,index==0,index!=3,clean)
         fun read(c:Context,p:DevelopUgandaCameraPage):PhotoPlan {
-            val k="photo.$p."
+            val k="photo.$p"+ModeManager.suffix(c)+"."
             val s=WorkflowSetup.prefs(c)
             return PhotoPlan(s.getInt(k+"mode",0).coerceIn(0,3),s.getBoolean(k+"high",true),s.getBoolean(k+"focus",true),s.getBoolean(k+"clean",false))
         }

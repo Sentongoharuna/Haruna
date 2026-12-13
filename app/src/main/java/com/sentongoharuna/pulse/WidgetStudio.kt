@@ -163,6 +163,9 @@ internal object WidgetStudio {
                     }
                 }
                 else -> {
+                    page.addView(WorkflowSetup.button(a,"Customise mode monitor","widget_mode_options"){
+                        ModeFaces.setup(a,false){changed()}
+                    })
                     page.addView(WorkflowSetup.button(a,"Customise Photo desk","widget_photo_options") {
                         PhotoWidget.customise(a,false){changed()}
                     })

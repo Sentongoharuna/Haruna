@@ -24,7 +24,7 @@ internal data class PhotoSettings(val engine:Int=0,val frames:Int=0,val look:Int
         else -> 6
     }
     fun save(c:Context,p:DevelopUgandaCameraPage) {
-        WorkflowSetup.prefs(c).edit().putString("still2.$p",listOf(engine,frames,look,if(raw)1 else 0).joinToString(",")).apply()
+        WorkflowSetup.prefs(c).edit().putString("still2.$p"+ModeManager.suffix(c),listOf(engine,frames,look,if(raw)1 else 0).joinToString(",")).apply()
         PhotoWidget.refresh(c)
         if(p==DevelopUgandaCameraPage.MAIN && WorkflowSetup.prefs(c).getBoolean("widget.photo",false))
             FieldWidgets.worker.execute {FieldWidgets.refreshInstalled(c.applicationContext,FieldWidgetKind.CAMERA)}
@@ -33,7 +33,7 @@ internal data class PhotoSettings(val engine:Int=0,val frames:Int=0,val look:Int
         val engines=listOf("Standard","DU Stack","Night","HDR")
         val looks=listOf("Natural","Vivid","Neutral")
         fun read(c:Context,p:DevelopUgandaCameraPage):PhotoSettings {
-            val v=WorkflowSetup.prefs(c).getString("still2.$p",null)?.split(",")?.mapNotNull {it.toIntOrNull()}
+            val v=WorkflowSetup.prefs(c).getString("still2.$p"+ModeManager.suffix(c),null)?.split(",")?.mapNotNull {it.toIntOrNull()}
             if(v==null || v.size!=4)return PhotoSettings()
             return PhotoSettings(v[0].coerceIn(0,3),if(v[1] in 6..12)v[1] else 0,v[2].coerceIn(0,2),v[3]==1 && v[0]<2)
         }

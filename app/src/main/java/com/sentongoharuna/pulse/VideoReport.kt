@@ -141,6 +141,7 @@ internal object VideoReport {
                 val short=result?.short ?: "File details unavailable"
                 prefs(app).edit().putString(key+".summary",short)
                     .putString(key+".text",(result?.body ?: short)+"\n\n"+signal).apply()
+                ModeFaces.refresh(app)
             }
         }
     }

@@ -227,6 +227,9 @@ internal object FieldWidgets {
                     panel.removeAllViews()
                     val cardsGrid = StudioTileGrid(a, 215, 3)
                     val actions = StudioTileGrid(a, 156, 2)
+                    val face=android.widget.FrameLayout(a)
+                    panel.addView(face,LayoutParams(-1,-2))
+                    ModeFaces.place(a,face,true)
                     panel.addView(cardsGrid)
                     panel.addView(actions, LayoutParams(-1,-2).apply { topMargin = DevelopUgandaFivemods8Theme.spacingUnitPx })
                     for ((kind, remote) in cards) {

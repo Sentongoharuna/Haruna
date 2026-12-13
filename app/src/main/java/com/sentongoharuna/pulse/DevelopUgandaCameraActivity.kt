@@ -593,6 +593,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var lastProbeAttempt=false
     internal fun stillId()=camera?.cameraInfo?.let {DevelopUgandaLensIntelligence.cameraIdOf(it)}
     private val photoScan=PhotoFocus()
+    private val modeConsole by lazy {ModeConsole(this,currentCameraPage(),{captureModes[captureModeIndex]=="PHOTO"},{camera},
+        {recording!=null || proPhotosPending || statusSegmentRestartPending || exposureControl.filming || operatorLocked},
+        ::releaseCameraForModeSwitch,::bindCamera)}
     private fun stillPage()=if(mainControlsEnabled() && intent.getStringExtra(PhotoLab.EXTRA)==DevelopUgandaCameraPage.LIVE.name)
         DevelopUgandaCameraPage.LIVE else currentCameraPage()
     private fun photoPlan()=PhotoPlan.read(this,stillPage())
@@ -5940,7 +5943,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 bottomDeck.addView(it, LinearLayout.LayoutParams(-1, -2))
             }
         }
-        bottomDeck.addView(resolution.button(),LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.CENTER_HORIZONTAL })
+        if(mainControlsEnabled() || isAdditiveCameraPage())modeConsole.attach(bottomDeck,root,previewView,resolution.button())
+        else bottomDeck.addView(resolution.button(),LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.CENTER_HORIZONTAL })
         bottomDeck.addView(actionRow)
         if (isInterviewCamera()) {
             interviewMarkerButton = deckButton("Mark answer", Color.WHITE).apply {
@@ -13603,6 +13607,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             if(!photoMode)masterVideo.bound(camera,deliveredSize)
+            if(mainControlsEnabled() || isAdditiveCameraPage())modeConsole.ready()
             resolution.signal(preview.resolutionInfo?.resolution,deliveredSize,coreDeliveredBitrateBps,photoMode)
             resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             SpotColour.openIfRequested(this, currentCameraPage(), previewView)

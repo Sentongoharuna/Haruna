@@ -54,6 +54,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "probeCameraCharacteristicsAndSharedFile" to {probeMetadataChecks(this,app)},
             "probeHomePhoneAndRescan" to {checkProbeUi(this,app,false)},
             "probeHealthFoldAndRescan" to {checkProbeUi(this,app,true)},
+            "shootModeWidgetPhone" to {checkModeHome(this,app,false)},
+            "shootModeWidgetFold" to {checkModeHome(this,app,true)},
+            "shootModePhotos" to {checkShooting(this,app,true)},
+            "shootModeVideos" to {checkShooting(this,app,false)},
+            "shootModeMotion" to {checkMotion(this,app)},
             "videoTimingAndCeilings" to {videoTimeChecks()},
             "videoHomePhone" to {videoHomeCheck(this,app,false)},
             "videoHomeFold" to {videoHomeCheck(this,app,true)},
@@ -222,7 +227,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 try {
                     val future = executor.submit { body() }
                     try {
-                        if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
+                        if(name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
+                        else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
                         else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureHoldsForOneMinute" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)
                         else future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     } catch (timeout: TimeoutException) {

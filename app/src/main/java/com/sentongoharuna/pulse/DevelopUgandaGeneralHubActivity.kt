@@ -235,6 +235,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }.getOrDefault(false)
         try {
             setContentView(present(buildHome()))
+            ModeFaces.handle(this)
         } catch (t: Throwable) {
             android.util.Log.e("DU_STARTUP", "Unable to build the studio home", t)
             runCatching { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "GENERAL HUB BUILD", t) }

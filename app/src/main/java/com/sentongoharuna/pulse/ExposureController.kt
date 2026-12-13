@@ -69,7 +69,14 @@ internal class ExposureController(
 ) {
     private val handler=Handler(Looper.getMainLooper())
     private var cam:Camera?=null
+    var tools:ModeTools?=null
+        private set
     private var cameraId=""
+    private val cameraPage get()=ModeManager.identity(activity,when(activity){
+        is DevelopUgandaLiveActivity -> DevelopUgandaCameraPage.LIVE
+        is DevelopUgandaCameraActivity -> activity.part10CameraPage()
+        else->DevelopUgandaCameraPage.MAIN
+    })
     var limits:ExposureCapabilities?=null
         private set
     var frame:ExposureFrame?=null
@@ -117,7 +124,7 @@ internal class ExposureController(
         generation++
         revision++
         pending=false
-        cam=null;frame=null;limits=null;held=false;stable=0
+        tools=null;cam=null;frame=null;limits=null;held=false;stable=0
         explicit=null;fallback=null;manual=false;fixedWhite=false
         warning=""
     }
@@ -140,7 +147,14 @@ internal class ExposureController(
         cameraId=info.cameraId
         limits=runCatching{ExposureCapabilities.read(info)}.getOrNull()
         period=1_000_000_000L / (fps.takeIf{it>0} ?: 30)
-        ev=limits?.ev?.clamp(ev) ?: 0
+        val selected=ModeManager.explicit(activity)
+        tools=if(selected?.pro==true)CameraDeviceProbe.latest?.lens(cameraId)?.let {ModeTools(activity,cameraPage,selected,it)} else null
+        tools?.let {
+            explicit=it.manual(limits,period)
+            manual=explicit!=null
+            fixedWhite=it.fixed
+        }
+        ev=limits?.ev?.clamp(tools?.ev() ?: ev) ?: 0
         wantAe=true;wantWb=true
         resetMeter()
         submit()
@@ -155,15 +169,18 @@ internal class ExposureController(
         period=1_000_000_000L / fps.coerceAtLeast(1)
         val next=if(manualIso!=null && manualNs!=null)
             limits?.let{SensorSetting.fit(it,manualIso,manualNs,period,photo)} else null
-        if((next!=null)!=manual || (fixedWhite && !preset)) resetMeter()
-        manual=next!=null
-        fixedWhite=preset
-        explicit=next
+        val chosen=tools?.manual(limits,period) ?: next
+        val white=tools?.fixed==true || preset
+        if((chosen!=null)!=manual || (fixedWhite && !white)) resetMeter()
+        manual=chosen!=null
+        fixedWhite=white
+        explicit=chosen
         overlay(b)
     }
     fun overlay(b:CaptureRequestOptions.Builder) {
         val c=limits ?: return
         val fixed=explicit ?: fallback
+        tools?.overlay(b)
         fixed?.apply(b)
         if(c.ae) b.setCaptureRequestOption(R.CONTROL_AE_LOCK,fixed==null && wantAe && held)
         if(c.wb) b.setCaptureRequestOption(R.CONTROL_AWB_LOCK,!fixedWhite && wantWb && held)
@@ -228,7 +245,7 @@ internal class ExposureController(
         val exitManual=manual && !lock
         wantAe=lock;wantWb=white
         val restore=exitManual || fallback!=null
-        if(exitManual) { manual=false;explicit=null;setProgram?.invoke(null) }
+        if(exitManual) { tools?.save(null);manual=false;explicit=null;setProgram?.invoke(null) }
         resetMeter()
         if(!remeter && (lock || white) && !restore && fresh!=null && (c.ae || manual)) held=true
         submit(restore)
@@ -240,6 +257,7 @@ internal class ExposureController(
     }
     fun manual(setting:SensorSetting) {
         if(filming || pending || limits?.manual!=true) return
+        tools?.save(setting)
         manual=true;explicit=setting;fallback=null
         wantAe=true;wantWb=true;held=true
         setProgram?.invoke(setting)
@@ -249,7 +267,7 @@ internal class ExposureController(
     fun setEv(index:Int):Boolean {
         val range=limits?.ev ?: return false
         if(!canSetEv || !range.contains(index) || cam==null) return false
-        if(index!=ev) { edits++;ev=index;changeEv(index);submit() }
+        if(index!=ev) { edits++;tools?.ev(index);ev=index;changeEv(index);submit() }
         return true
     }
 
@@ -294,7 +312,7 @@ internal class ExposureController(
         if(trace==null) {
             edits=0;segmentNumber=0;completedNs=0L;recordedNs=0L
             trace=ExposureTrace(activity.applicationContext,root,cameraId)
-            PhotoWidget.recording(activity,true)
+            PhotoWidget.recording(activity,true);ModeFaces.recording(activity,cameraPage,true)
         }
         segmentNumber++
         segmentName=name
@@ -310,7 +328,7 @@ internal class ExposureController(
         }
         if(!failed && continuing) return
         log.close(completedNs,failed)
-        PhotoWidget.recording(activity,false)
+        PhotoWidget.recording(activity,false);ModeFaces.recording(activity,cameraPage,false)
         trace=null
     }
     fun badge():String {
