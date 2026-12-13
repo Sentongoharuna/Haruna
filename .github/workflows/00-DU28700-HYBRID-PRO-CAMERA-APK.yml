@@ -127,11 +127,12 @@ jobs:
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell setprop debug.hwui.renderer skiagl
             bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 25m gradle --no-daemon -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb logcat -d -s DU_STARTUP AndroidRuntime; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
-            adb exec-out run-as com.sentongoharuna.pulse cat files/Camera-run.mp4 > Camera-run.mp4
-            adb exec-out run-as com.sentongoharuna.pulse cat files/Photo-results.txt > Photo-results.txt
-            adb exec-out run-as com.sentongoharuna.pulse cat files/Original.jpg > Photo-Original.jpg
-            adb exec-out run-as com.sentongoharuna.pulse cat files/Stack.jpg > Photo-Stack.jpg
-            adb exec-out run-as com.sentongoharuna.pulse cat files/Camera.jpg > Photo-Camera.jpg
+            adb pull /sdcard/Download/develop.uganda/Camera-run.mp4.b64.txt Camera-run.mp4.b64.txt
+            adb pull /sdcard/Download/develop.uganda/Photo-noise.txt.b64.txt Photo-noise.txt.b64.txt
+            adb pull /sdcard/Download/develop.uganda/Photo-capture.txt.b64.txt Photo-capture.txt.b64.txt
+            adb pull /sdcard/Download/develop.uganda/Photo-Original.jpg.b64.txt Photo-Original.jpg.b64.txt
+            adb pull /sdcard/Download/develop.uganda/Photo-Stack.jpg.b64.txt Photo-Stack.jpg.b64.txt
+            adb pull /sdcard/Download/develop.uganda/Photo-Camera.jpg.b64.txt Photo-Camera.jpg.b64.txt
             adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt
             adb pull /sdcard/Download/develop.uganda/Telephoto-Check.txt
             adb shell 'cp /sdcard/Movies/develop.uganda/DU_Clarity_*.mp4 /sdcard/Download/Clarity-Export-Test.mp4'
@@ -153,6 +154,22 @@ jobs:
             adb pull /sdcard/Pictures/develop.uganda/TikTok-Camera-Controls.png
             adb pull /sdcard/Pictures/develop.uganda/Main-Camera-Controls.png
             adb pull /sdcard/Movies/develop.uganda/INTERVIEW_GRAPH_FIXTURE_BRAND.mp4 Interview-Graph-Export-Test.mp4
+
+      - name: Validate recorded clip and original camera files after emulator cleanup
+        run: |
+          set -euo pipefail
+          for file in Camera-run.mp4 Photo-noise.txt Photo-capture.txt Photo-Original.jpg Photo-Stack.jpg Photo-Camera.jpg; do
+            base64 --decode "$file.b64.txt" > "$file"
+          done
+          cat Photo-noise.txt Photo-capture.txt > Photo-results.txt
+          grep -F 'RMS error after' Photo-results.txt
+          grep -F 'Android emulator camera' Photo-results.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ('Photo-Original.jpg','Photo-Stack.jpg','Photo-Camera.jpg'):
+              assert Path(name).read_bytes()[:2] == bytes([255,216]), name
+          assert Path('Camera-run.mp4').read_bytes()[4:8] == b'ftyp'
+          PY
 
       - name: Check that both Light Scope modes produced distinct screenshots
         run: |

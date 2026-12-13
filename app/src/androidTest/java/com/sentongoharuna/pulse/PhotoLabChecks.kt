@@ -6,8 +6,29 @@ import android.graphics.*
 import android.hardware.camera2.CaptureResult
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.widget.TextView
 import java.io.File
+
+// Test app storage is removed when connectedDebugAndroidTest finishes. Use the same
+// Downloads channel as the recording receipt so no extra storage grant is required.
+internal fun writeCameraEvidence(app:Context, name:String, data:ByteArray) {
+    check(data.isNotEmpty())
+    val resolver=app.contentResolver
+    val fields=android.content.ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.b64.txt")
+        put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+        put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/develop.uganda/")
+        put(MediaStore.MediaColumns.IS_PENDING, 1)
+    }
+    val uri=requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, fields))
+    val body=android.util.Base64.encode(data,android.util.Base64.NO_WRAP)
+    requireNotNull(resolver.openOutputStream(uri)).use { it.write(body) }
+    fields.clear()
+    fields.put(MediaStore.MediaColumns.IS_PENDING,0)
+    check(resolver.update(uri,fields,null,null)==1)
+    check(requireNotNull(resolver.openInputStream(uri)).use { it.readBytes() }.contentEquals(body))
+}
 
 private fun GuideChecks.photoScreen(name:String) {
     test.waitForIdleSync();SystemClock.sleep(420);saveWorkflowScreenshot(test,app,"Photo"+name)
@@ -114,9 +135,10 @@ internal fun checkNativeStack(test:Instrumentation,app:Context)=with(GuideChecks
         }
         val old=rms(before);val new=rms(after)
         check(new<old*.92) {"Noise error $old → $new"}
-        File(app.filesDir,"Original.jpg").writeBytes(before)
-        File(app.filesDir,"Stack.jpg").writeBytes(after)
-        File(app.filesDir,"Photo-results.txt").writeText("Translated grayscale test pattern\nSize $w x $h\nOriginal byte match confirmed\nKept frame ${pair.selected} of 3\nFrames blended ${pair.saved.used}\nRMS error before $old\nRMS error after $new\n")
+        writeCameraEvidence(app,"Photo-Original.jpg",before)
+        writeCameraEvidence(app,"Photo-Stack.jpg",after)
+        val stats="Translated grayscale test pattern\nSize $w x $h\nOriginal byte match confirmed\nKept frame ${pair.selected} of 3\nFrames blended ${pair.saved.used}\nRMS error before $old\nRMS error after $new\n"
+        writeCameraEvidence(app,"Photo-noise.txt",stats.toByteArray())
         val a=start(DevelopUgandaGeneralHubActivity::class.java)
         try {
             ui {PhotoLab.inspect(a,pair.saved.original,second,"Alignment test  ·  synthetic texture  /  "+pair.saved.used+" frames")}
@@ -148,8 +170,9 @@ internal fun checkPhotoShutter(test:Instrumentation,app:Context)=with(GuideCheck
             val result=PhotoLab.sample(app,saved.single(),128)
             check(result.image.width==128)
             val data=app.contentResolver.openInputStream(saved.single())!!.use {it.readBytes()}
-            File(app.filesDir,"Camera.jpg").writeBytes(data)
-            File(app.filesDir,"Photo-results.txt").appendText("Android emulator camera\n"+ui {a.mainPhotoStatus()}+"\n"+result.info+"\n")
+            writeCameraEvidence(app,"Photo-Camera.jpg",data)
+            val stats="Android emulator camera\n"+ui {a.mainPhotoStatus()}+"\n"+result.info+"\n"
+            writeCameraEvidence(app,"Photo-capture.txt",stats.toByteArray())
             photoScreen("Shutter")
         } finally {finish(a)}
         val hub=start(DevelopUgandaGeneralHubActivity::class.java)

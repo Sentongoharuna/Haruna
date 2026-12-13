@@ -94,7 +94,7 @@ internal fun checkHdrRecording(runner: Instrumentation, app: Context, assets: Co
         report.add(requireNotNull(Footage.latest(app,DevelopUgandaCameraPage.MAIN)))
         report.add(measured)
         requireNotNull(resolver.openInputStream(actual)).use {input->
-            java.io.File(app.filesDir,"Camera-run.mp4").outputStream().use { dest->input.copyTo(dest) }
+            writeCameraEvidence(app,"Camera-run.mp4",input.readBytes())
         }
         val saved = HdrRecordingFile.inspect(app, actual)
         check(saved != HdrRecordingFile.unavailable && saved.contains("-bit") && saved == a.lastSavedFormat()) { "Finalized clip: $saved" }
