@@ -132,24 +132,29 @@ internal fun checkGallery(runner: Instrumentation, app: Context, tests: Context)
         try {
             for ((layout, size) in listOf("Phone" to "360x780", "Fold" to "900x1020")) {
                 shell("wm size $size")
+                // A size override is asynchronous. A previous portrait layout can satisfy
+                // the orientation predicate before onConfigurationChanged replaces its bitmaps.
+                // Verify the new layout and swap in the same UI transaction.
+                val targetWidth=size.substringBefore('x').toInt()
                 await("comparison panes on $layout") {
+                    if(root.width!=targetWidth || root.isLayoutRequested)return@await false
                     val panes = root.findViewWithTag<LinearLayout>("gallery_compare_panes") ?: return@await false
+                    if(panes.childCount!=2 || !panes.isShown || panes.isLayoutRequested)return@await false
                     val first = panes.getChildAt(0)
                     val last = panes.getChildAt(1)
                     val across = panes.orientation == LinearLayout.HORIZONTAL
                     val filled = if (across) first.right <= last.left && last.right == panes.width
                                  else first.bottom <= last.top && last.bottom == panes.height
                     val help = root.findViewWithTag<View>("du.live.coach")
-                    panes.width == root.findViewWithTag<View>("gallery_media").width &&
-                        (across == (layout == "Fold")) && filled && help?.parent is LinearLayout &&
-                        frame("Selected") != null && frame("Reference") != null
-                }
-                ui {
-                    val panes = tagged("compare_panes") as LinearLayout
-                    val before = panes.getChildAt(0)
-                    val referenceImage = frame("Reference")
-                    check(tagged("compare_swap").performClick() && panes.getChildAt(1) === before)
-                    check(frame("Reference") === referenceImage && frame("Selected") != null)
+                    if(panes.width!=root.findViewWithTag<View>("gallery_media").width ||
+                        across!=(layout=="Fold") || !filled || help?.parent !is LinearLayout)return@await false
+                    val referenceImage=frame("Reference") ?:return@await false
+                    val selectedImage=frame("Selected") ?:return@await false
+                    check(tagged("compare_swap").performClick() && panes.getChildAt(1) === first)
+                    check(frame("Reference") === referenceImage && frame("Selected") === selectedImage){
+                        "Swap replaced a comparison bitmap on $layout"
+                    }
+                    true
                 }
                 saveWorkflowScreenshot(runner, app, "GalleryCompare$layout")
                 ui { check(tagged("wipe").performClick()) }

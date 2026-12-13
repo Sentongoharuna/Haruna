@@ -17115,7 +17115,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         complete()
                         proPhotoStatus="Focus missed · tap the subject to retry"
                         statusView.text=proPhotoStatus;toast(proPhotoStatus)
-                    }else takeSinglePhoto {complete()}
+                    }else {
+                        val evidence=if(owned)"AF scan confirmed" else "No AF target control"
+                        takeSinglePhoto(evidence) {complete()}
+                    }
                 }
             }
             uiHandler.postDelayed({ready(SystemClock.elapsedRealtime())},delay)
@@ -17268,7 +17271,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (plan==null && proTimer > 0) uiHandler.postDelayed({ capture() }, proTimer*1000L) else capture()
     }
 
-    private fun takeSinglePhoto(complete: (Boolean) -> Unit = {}) {
+    private fun takeSinglePhoto(focusCheck:String?=null,complete: (Boolean) -> Unit = {}) {
         val capture = imageCapture ?: run {
             complete(false)
             toast("Photo camera is still starting")
@@ -17316,7 +17319,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         rememberOriginal(uri,false)
                         if(format==ImageCapture.OUTPUT_FORMAT_JPEG)
                             PhotoLab.remember(applicationContext,stillPage(),uri,null,"Original JPEG"+
-                                (shotLens?.let {captureLensTracker.finish(it).detail}?.let {"\n"+it} ?: ""))
+                                (focusCheck?.let{"\nBefore shutter  ·  "+it} ?: "")+
+                                (shotLens?.let {captureLensTracker.finish(it).detail}?.let {"\nAt shutter  ·  "+it} ?: ""))
                     }
                     if (mainControlsEnabled()) result.savedUri?.let { uri ->
                         proSavedPhotos.add(uri)
@@ -17324,12 +17328,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     }
                     if (failed || --outstanding>0) return
                     complete(true)
-                    statusView.text = "PHOTO SAVED"
+                    val checkFocus=shotLens?.let{captureLensTracker.finish(it).detail}?.startsWith("AF unconfirmed")==true
+                    statusView.text = if(checkFocus)"SAVED  ·  CHECK FOCUS" else "PHOTO SAVED"
                     statusView.setTextColor(
                         DevelopUgandaFivemods8Theme.accent
                     )
                     toast(
-                        "Photo saved • develop.uganda"
+                        if(checkFocus)"Photo saved · focus unconfirmed. Check the original at 100%." else "Photo saved • develop.uganda"
                     )
 
                     uiHandler.postDelayed({

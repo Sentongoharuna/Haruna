@@ -48,7 +48,7 @@ internal class PhotoFocus {
         active:()->Boolean, result:(Boolean,Boolean)->Unit){
         val action=point?.let{androidx.camera.core.FocusMeteringAction.Builder(it,androidx.camera.core.FocusMeteringAction.FLAG_AF).disableAutoCancel().build()}
         val info=androidx.camera.camera2.interop.Camera2CameraInfo.from(cam.cameraInfo)
-        val fixed=info.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)==0f
+        val fixed=runCatching{info.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)}.getOrNull()==0f
         if(fixed || action==null || !cam.cameraInfo.isFocusMeteringSupported(action)){result(true,false);return}
         val handler=android.os.Handler(android.os.Looper.getMainLooper())
         var finished=false
