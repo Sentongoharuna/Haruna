@@ -522,6 +522,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 PhotoLab.launch(home,DevelopUgandaModeProfiles.selected(home).page)
             }.apply {minHeight=dp(48);studioMark("MAIN",skin.stage("Prepare"))}
             photoTools.addView(photoChoice);photoTools.addView(still)
+            val movieTools=StudioTileGrid(home,112,2).apply {tag="movie_shortcuts"}
+            val movieChoice=WorkflowSetup.button(home,"Video quality","home_movie_quality") {
+                Footage.panel(home,DevelopUgandaModeProfiles.selected(home).page) {refreshModeSelection?.invoke()}
+            }.apply {minHeight=dp(48);studioMark("resolution",skin.stage("Shoot"))}
+            val movie=WorkflowSetup.button(home,"Open video","home_open_movie") {
+                Footage.open(home,DevelopUgandaModeProfiles.selected(home).page)
+            }.apply {minHeight=dp(48);studioMark("review",skin.stage("Deliver"))}
+            movieTools.addView(movieChoice);movieTools.addView(movie)
             val choices = profiles.map { mode ->
                 val name = when (mode.page) {
                     DevelopUgandaCameraPage.TIKTOK -> "TikTok"
@@ -546,6 +554,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     button.isSelected = profiles[index].page == selected.page
                 }
                 val recipe=PhotoPlan.read(home,selected.page)
+                val lines=FinderPlan.read(home,selected.page).lines
+                movie.contentDescription="Open video with "+(if(lines==0)"device preview" else lines.toString()+"p preview requested")
                 photoChoice.text="Photo quality"
                 still.text="Photo  ·  "+recipe.name
                 still.contentDescription="Open photo camera. "+recipe.name
@@ -575,6 +585,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
             })
             capture.addView(launches)
+            capture.addView(movieTools,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(5)})
+            homeActions["home.video"]=OperatorAction("home.video","Home","Video quality"){movieChoice.performClick()}
             capture.addView(photoTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
             homeActions["home.photo"]=OperatorAction("home.photo","Home","Photo quality") { photoChoice.performClick() }
             val readings=FieldMonitor(home)
@@ -667,7 +679,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             capture.addView(widgetRow)
             homeActions["home.widget_studio"]=OperatorAction("home.widget_studio","Home","Widgets & switches") { design.performClick() }
             val homeItems = linkedMapOf<String,View>(
-                "Photo shortcuts" to photoTools,
+                "Video shortcuts" to movieTools,"Photo shortcuts" to photoTools,
                 "Live readings" to readings, "Camera guidance" to purpose,
                 "Camera mode buttons" to modeRow, "Open camera" to openCamera,
                 "Q Main shortcut" to launches.findViewWithTag<View>("home_qcam"),

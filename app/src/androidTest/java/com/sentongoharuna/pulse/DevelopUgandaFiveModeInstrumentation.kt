@@ -50,6 +50,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "finderSizesAndMasterEncodingRates" to {checkFootageMath()},
+            "finderAndVideoOnPhone" to {checkFootageMenu(this,app,false)},
+            "finderAndVideoOnFold" to {checkFootageMenu(this,app,true)},
             "photoFocusMotionRejectionAndMemory" to { checkFocusAndMotion() },
             "nativeAlignedJpegPreservesOriginalAndReducesError" to { checkNativeStack(this,app) },
             "photoQualityPerCameraPhone" to {checkPhotoPlans(this,app,false)},

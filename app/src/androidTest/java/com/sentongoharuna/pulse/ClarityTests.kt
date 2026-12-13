@@ -114,10 +114,12 @@ internal fun checkClarityWorkflow(test:Instrumentation,app:Context) = with(Guide
                     try { click("home_clarity"); cam=requireNotNull(test.waitForMonitorWithTimeout(monitor,8000)) }
                     finally { test.removeMonitor(monitor) }
                     readyClarity()
+                    check(Clarity.cameraStyle(app,main).uhd)
+                    click("clarity_uhd")
+                    check(!Clarity.cameraStyle(app,main).uhd)
                     click("clarity_uhd")
                     check(Clarity.cameraStyle(app,main).uhd)
                     shot("Camera"+layout)
-                    click("clarity_uhd")
                     click("clarity_protect")
                     val style=Clarity.cameraStyle(app,main)
                     close("clarity_enabled")

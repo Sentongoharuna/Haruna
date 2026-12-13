@@ -9,7 +9,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal data class ClarityStyle(
-    val richer:Boolean=true, val uhd:Boolean=false, val boost:Int=20,
+    val richer:Boolean=true, val uhd:Boolean=true, val boost:Int=20,
     val enabled:Boolean=true, val sharpen:Boolean=true, val smooth:Boolean=true,
     val halo:Boolean=true, val protect:Boolean=true, val compare:Boolean=true,
     val refresh:Boolean=false, val location:Boolean=true, val strength:Int=65,

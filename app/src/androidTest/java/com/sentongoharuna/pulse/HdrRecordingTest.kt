@@ -79,7 +79,9 @@ internal fun checkHdrRecording(runner: Instrumentation, app: Context, assets: Co
         val shutter = ui { requireNotNull(root.findViewWithTag<View>("gi4_professional_record_tally")) }
         ui { check(shutter.performClick()) }
         await("live Main recording") { a.studioRecording() }
-        SystemClock.sleep(2000)
+        SystemClock.sleep(1500)
+        saveWorkflowScreenshot(runner,app,"VideoRecording")
+        SystemClock.sleep(1700)
         ui { check(shutter.performClick()) }
         await("verified finalized file") {
             !a.studioRecording() && prefs.getString("original",null)?.let { it != oldUri } == true &&
@@ -87,6 +89,13 @@ internal fun checkHdrRecording(runner: Instrumentation, app: Context, assets: Co
         }
         val actual = Uri.parse(prefs.getString("original",null)!!)
         files.add(actual)
+        val measured=Footage.measure(app,actual)
+        check(measured.contains("fps") && measured.contains("Mbps")) {measured}
+        report.add(requireNotNull(Footage.latest(app,DevelopUgandaCameraPage.MAIN)))
+        report.add(measured)
+        requireNotNull(resolver.openInputStream(actual)).use {input->
+            java.io.File(app.filesDir,"Camera-run.mp4").outputStream().use { dest->input.copyTo(dest) }
+        }
         val saved = HdrRecordingFile.inspect(app, actual)
         check(saved != HdrRecordingFile.unavailable && saved.contains("-bit") && saved == a.lastSavedFormat()) { "Finalized clip: $saved" }
         ui { a.reviewLastFormat() }

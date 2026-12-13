@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29808' in gradle and 'versionName = "298.08-photo"' in gradle,
+need('versionCode = 29808' in gradle and 'versionName = "298.08-photo-video"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -826,8 +826,8 @@ need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflo
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
     'versionCode = 29808',
-    'versionName = "298.08-photo"',
-    "Run all 136 bounded API 35 device tests",
+    'versionName = "298.08-photo-video"',
+    "Run all 139 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
     "00-DOWNLOAD-DU29808-PHOTO-APK-",
@@ -1194,8 +1194,9 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 136, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 139, "Studio device-test roster incomplete")
 for file, tokens in {
+    "Footage.kt": ("FinderPlan","setResolutionSelector","masterRate","sampleTime","footage_uhd"),
     "PhotoLab.kt": ("PhotoPlan","photo_high","photo_focus","photo_clean","BitmapRegionDecoder","PhotoFocus"),
     "NativeBlend.kt": ("allowed(", "fun mix(", "refine(", "TAG_ORIENTATION"),
     "ZoomBurst.kt": ("saveDetail(","NativeBlend.blend","edgeScore"),
@@ -1222,7 +1223,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.08-photo",
+    "release": "298.08-photo-video",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

@@ -2010,6 +2010,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             applyV242MasterQualityOnce()
         }
         if(intent.hasExtra(PhotoLab.EXTRA))captureModeIndex=captureModes.indexOf("PHOTO")
+        else if(intent.getBooleanExtra(Footage.VIDEO,false) || intent.hasExtra(RecordingResolution.OPEN))captureModeIndex=captureModes.indexOf("VIDEO")
         recordingWarningsSeen.clear()
 
         reportId = newReportId()
@@ -3112,6 +3113,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val available=caps?.getSupportedQualities(if (wantsVideoHdr()) DynamicRange.HLG_10_BIT else DynamicRange.SDR).orEmpty()
             val qualities=RecordingResolution.profiles.filterValues { it in available }.keys.toList()
             dial("Resolution","Requested recording size. Active output: $coreDeliveredProfileLabel.",listOf("Auto")+qualities,resolution.wanted) { beforeTake { resolution.selectSize(it) } }
+            action("Video quality") { beforeTake {
+                Footage.panel(this,currentCameraPage(),rebind={if(!proPhotosPending && recording==null)bindCamera()})
+            } }
             action("Photo quality") { beforeTake {
                 PhotoLab.show(this,stillPage(),true) {
                     if(recording==null && !proPhotosPending && captureModes[captureModeIndex]=="PHOTO")bindCamera()
@@ -6830,7 +6834,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
   }
 
         previewView.scaleType =
-  PreviewView.ScaleType.FILL_CENTER
+  FinderPlan.read(this,currentCameraPage()).scale()
 
         guidesView.layoutParams =
   FrameLayout.LayoutParams(
@@ -13580,7 +13584,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         val surfaceGeneration = ++hdrSurfaceGeneration
         previewRange = null
-        val previewBuilder = Preview.Builder()
+        val finder=FinderPlan.read(this,currentCameraPage())
+        val fourThree=captureModes[captureModeIndex]=="PHOTO" || (mainControlsEnabled() && proAspect==AspectRatio.RATIO_4_3)
+        previewView.scaleType=finder.scale()
+        val previewBuilder = finder.configure(Preview.Builder(),fourThree)
         f9AttachCaptureTelemetry(previewBuilder)
         val preview = previewBuilder
             .build()
@@ -13823,6 +13830,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (!viewfinderControlsEnabled() || proSensor.focus == null) v255RestoreAutoFocus()
             }
 
+            resolution.signal(preview.resolutionInfo?.resolution,deliveredSize,coreDeliveredBitrateBps,photoMode)
             resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             SpotColour.openIfRequested(this, currentCameraPage(), previewView)
             statusView.text =

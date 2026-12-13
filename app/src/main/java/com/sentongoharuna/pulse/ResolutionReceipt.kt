@@ -67,12 +67,15 @@ internal object ResolutionReceipt {
         val dialog=WorkflowSetup.sheet(a,"File resolution",box)
         reader.execute {
             val file=inspect(a.applicationContext,uri)
+            val metrics=if(file!=null) Footage.measure(a.applicationContext,uri) else ""
             a.runOnUiThread {
                 if(dialog.isShowing && !a.isDestroyed) {
                     share.isEnabled=file!=null
                     primary.text=if(file==null) "File dimensions unavailable" else buildString {
                         append("Saved · "+RecordingResolution.dimensions(file.display))
                         append("\nEncoded · "+RecordingResolution.dimensions(file.encoded)+"  ·  ${file.rotation}°")
+                        if(metrics.isNotBlank())append("\n"+metrics)
+                        if(request!=null && request.encoderTarget>0)append("\nEncoder target  ·  "+Footage.rate(request.encoderTarget))
                         if(request?.target!=null) {
                             append(if(RecordingResolution.sameSize(request.target,file.encoded)) "\nMatches requested resolution" else "\nSaved size differs from request")
                         }

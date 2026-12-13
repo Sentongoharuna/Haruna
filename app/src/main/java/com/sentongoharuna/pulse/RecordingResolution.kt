@@ -69,13 +69,18 @@ internal class RecordingResolution(
     private val fields = linkedMapOf("size" to "Active resolution","fps" to "Frame rate","range" to "Dynamic range","budget" to "Recording minutes")
     fun requestedHdr(inherited: Boolean) = when(read("hdr","Camera default")) { "HLG HDR" -> true; "SDR" -> false; else -> inherited }
     private val targetRange get() = if(requestedHdr(nativeHdr)) DynamicRange.HLG_10_BIT else DynamicRange.SDR
+    private var viewSize:Size?=null
+    fun signal(screen:Size?,output:Size?,bits:Int,photo:Boolean){
+        viewSize=screen
+        Footage.bound(host,page,screen,output,bits,photo)
+    }
     fun order(standard: List<Quality>):List<Quality> {
-        val priorities=if(wanted=="Auto" && Clarity.cameraStyle(host,page).uhd)
+        val priorities=if(wanted=="Auto" && standard.firstOrNull()!=Quality.HD && Clarity.cameraStyle(host,page).uhd)
             (listOf(Quality.UHD,Quality.QHD)+standard).distinct() else standard
         return ordered(wanted,fallback,priorities)
     }
     fun captureRate(base:Int,quality:Quality,hz:Int,manual:Boolean=false)=
-        ClarityImage.target(base,quality,hz,Clarity.cameraStyle(host,page),manual)
+        Footage.masterRate(base,quality,hz,Clarity.cameraStyle(host,page),manual)
     private fun showClarity(first:android.graphics.Bitmap?=null) {
         val label=if(delivered==null) "Preview · video rate unavailable" else active()+" · "+
             if(bitrate>0) String.format(java.util.Locale.US,"%.1f Mbps target",bitrate/1e6) else "Device rate"
@@ -84,7 +89,7 @@ internal class RecordingResolution(
     fun attach(camera: CameraInfo?, inheritedHdr: Boolean) {
         val next=runCatching { camera?.let { Camera2CameraInfo.from(it).cameraId } }.getOrNull().orEmpty()
         if(camera !== info || lens!=next) { ratesCache.clear(); sizes.clear() }
-        info=camera; lens=next; nativeHdr=inheritedHdr; delivered=null; decision=null
+        info=camera; lens=next; nativeHdr=inheritedHdr; delivered=null; viewSize=null;bitrate=0; decision=null
         refresh()
     }
     fun bound(size: Size?, range: String, rate: String, bits: Int) {
@@ -122,7 +127,8 @@ internal class RecordingResolution(
         val camera=info ?: return@getOrPut emptyList()
         runCatching {
             val capture=VideoCapture.Builder(Recorder.Builder().setQualitySelector(QualitySelector.from(q)).build()).setDynamicRange(range).build()
-            val session=SessionConfig.Builder(Preview.Builder().build(),capture).build()
+            val finder=FinderPlan.read(host,page)
+            val session=SessionConfig.Builder(finder.configure(Preview.Builder(),false).build(),capture).build()
             camera.getSupportedFrameRateRanges(session).filter { it.lower==it.upper }.map { it.lower }.distinct().sorted()
         }.getOrDefault(emptyList())
     }
@@ -203,6 +209,11 @@ internal class RecordingResolution(
             val mode=DevelopUgandaModeProfiles.forPage(page).displayName
             val editable=lens.isNotEmpty() && !recording()
             details.text="$mode · Lens ${lens.ifBlank { "pending" }}\nRequested $wanted  ·  Active ${active()}\n$rangeLabel  ·  $fpsLabel"
+            details.append("\nPreview "+dimensions(viewSize)+"  ·  "+Footage.rate(bitrate)+" target")
+            control("Video quality","resolution_footage",editable) {
+                Footage.panel(host,page,rebind={if(!recording()){ ratesCache.clear();rebind() }})
+            }
+            control("Open video","resolution_video_back",!recording()) {menu?.dismiss()}
             val avail=supported(targetRange)
             val hdrMode=read("hdr","Camera default")
             control("Dynamic range\n$hdrMode","resolution_hdr",editable) {

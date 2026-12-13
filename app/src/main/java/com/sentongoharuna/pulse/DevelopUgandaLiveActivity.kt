@@ -1732,11 +1732,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             params
 
         previewView.scaleType =
-            if (halfPreviewMode) {
-                PreviewView.ScaleType.FIT_CENTER
-            } else {
-                PreviewView.ScaleType.FILL_CENTER
-            }
+            FinderPlan.read(this,DevelopUgandaCameraPage.LIVE).scale(halfPreviewMode)
 
         viewModeButton.text =
             "VIEW ▾\n" +
@@ -2272,7 +2268,9 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 liveActiveDynamicRangeLabel =
                     "SDR"
 
-                val previewBuilder = Preview.Builder()
+                val finder=FinderPlan.read(this,DevelopUgandaCameraPage.LIVE)
+                previewView.scaleType=finder.scale(halfPreviewMode)
+                val previewBuilder = finder.configure(Preview.Builder(),false)
                 f9AttachLiveCaptureTelemetry(previewBuilder)
                 val preview =
                     previewBuilder
@@ -2563,6 +2561,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                 if (!direct) watchLiveStart(generation)
+                resolution.signal(preview.resolutionInfo?.resolution,videoCapture?.resolutionInfo?.resolution,liveRequestedBits,false)
                 resolution.bound(videoCapture?.resolutionInfo?.resolution,liveActiveDynamicRangeLabel,liveActiveFpsLabel,liveRequestedBits)
                 SpotColour.openIfRequested(this, DevelopUgandaCameraPage.LIVE, previewView)
                 quality =
