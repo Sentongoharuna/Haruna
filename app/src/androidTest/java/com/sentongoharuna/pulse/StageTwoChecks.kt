@@ -40,6 +40,9 @@ internal fun duoNativeChecks(app:Context) {
             val result=StackingPipeline.combine(app,files.first(),files.drop(1),resultFile,0)
             check(original.contentEquals(files.first().readBytes()))
             check(result.contributors==n && result.width==w && result.height==h && result.coverage>30)
+            val reference=IntArray(41*64)
+            var changed=0
+            var maxDrift=0
             fun error(file:File):Double{
                 val data=BitmapFactory.decodeFile(file.path)
                 check(data.width==w && data.height==h)
@@ -47,13 +50,30 @@ internal fun duoNativeChecks(app:Context) {
                 var total=0.0;var ct=0
                 for(y in 40 until h-40)for(x in 40 until w-40){
                     val value=Color.green(pixels[y*w+x])
-                    if(x in 300..340 && y in 215..278) check(value<base+90)
+                    // A bright printed stripe crosses this exact patch at x=330. The reference
+                    // itself can exceed the old absolute threshold. Compare to its decoded pixel,
+                    // allowing only the known shadow curve and a second JPEG encoding.
+                    if(x in 300..340 && y in 215..278) {
+                        val index=(y-215)*41+(x-300)
+                        if(file==files.first())reference[index]=value
+                        else {
+                            val t=reference[index]/255.0
+                            val expected=reference[index]+(12*t*(1-t)*(1-t)).roundToInt()
+                            val drift=abs(value-expected)
+                            maxDrift=maxOf(maxDrift,drift)
+                            changed+=drift
+                        }
+                    }
                     val delta=value-scene(x,y)
                     total+=delta*delta;ct++
                 }
                 return sqrt(total/ct)
             }
             val a=error(files.first());val b=error(resultFile)
+            check(maxDrift<=10 && changed.toDouble()/reference.size<2.0) {
+                "$label motion patch changed · peak $maxDrift · total $changed"
+            }
+            report.appendLine("$label occlusion · peak $maxDrift · mean "+changed.toDouble()/reference.size)
             check(b<a){"$label noise $a -> $b"}
             report.appendLine("$label · $result · RMSE $a -> $b")
             writeCameraEvidence(app,"Stage2-"+label+"-Original.jpg",original)
