@@ -234,7 +234,8 @@ internal object MixedPanel {
             if(!active() || e==null)return
             if(e.mixed!==lens){dialog.dismiss();return}
             val frame=e.fresh
-            sensor.text=NaturalDetail.exposure(frame?.iso,frame?.shutter)+"\n"+lens?.reading(frame)
+            val lock=when{frame?.aeHeld==true->"AE locked";frame?.manual==true->"Manual";else->"Auto"}
+            sensor.text=NaturalDetail.exposure(frame?.iso,frame?.shutter)+"   ·   "+lock+"\n"+lens?.reading(frame)
             val view=when(a){
                 is DevelopUgandaCameraActivity->a.studioPreview()
                 is DevelopUgandaLiveActivity->a.detailPreview()

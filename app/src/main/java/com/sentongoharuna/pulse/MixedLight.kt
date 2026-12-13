@@ -109,6 +109,7 @@ internal class MixedLens(
             if(colour)v.warmth else 0,if(colour)v.tint else 0,
             v.clean && e.detail?.fastAvailable==true,v.optical && opticalAvailable)
     }
+    var previousMode:Int?=null
     private var last:MixedLook?=null
     private var curve:TonemapCurve?=null
     fun set(v:MixedLook){look=v;v.save(host,key)}
@@ -137,7 +138,8 @@ internal class MixedLens(
         val tone=when {
             !v.graded->reason ?: "Camera tone"
             f.tone==F.TONEMAP_MODE_CONTRAST_CURVE->"Curve active"
-            else->"Curve unconfirmed"
+            f.requestedTone==R.TONEMAP_MODE_CONTRAST_CURVE->"Curve requested · verify in Review"
+            else->"Curve pending"
         }
         val stab=when{
             f.eis==F.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION->"Preview stabilised"

@@ -51,11 +51,16 @@ internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String){
     }
     val expected=ui{lens.effective(if(supported)MixedLook.room else MixedLook(clean=true))}
     click("mix_apply")
-    waitFor("Tone request with exposure held"){
+    fun evidence()=ui{
+        "frame="+e.fresh+" EV="+e.ev+" expected="+expected+" current="+lens.look+
+            " status="+(find("mix_report") as? TextView)?.text
+    }
+    try {waitFor("Tone request with exposure held"){
         e.ev==base && e.fresh?.aeHeld==true && lens.look==expected &&
             (!expected.graded || e.fresh?.requestedTone==CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE) &&
             (!expected.clean || e.fresh?.noiseRequest==CaptureRequest.NOISE_REDUCTION_MODE_FAST)
-    }
+    }}catch(ex:IllegalStateException){error(ex.message+" "+evidence())}
+    android.util.Log.i("DU_DESIGN","Mixed light verified on "+kind+" "+evidence())
     val id=ui{requireNotNull(e.tools).lens.id}
     val key=MixedLook.key(DevelopUgandaCameraPage.MAIN,ShootMode.PRO_VIDEO,id)
     check(MixedLook.read(app,key)==expected)

@@ -124,9 +124,23 @@ internal class ExposureController(
         fun remove(k:R.Key<*>) {
             saved.listOptions().firstOrNull{it.token==k}?.let{saved.removeOption(it)}
         }
-        if(was.graded && !next.graded){remove(R.TONEMAP_MODE);remove(R.TONEMAP_CURVE)}
-        if(was.optical && !next.optical){remove(R.LENS_OPTICAL_STABILIZATION_MODE);remove(R.CONTROL_VIDEO_STABILIZATION_MODE)}
+        // Camera2CameraControl returns the existing entries with override priority.
+        // Replace the owned keys atomically so an older HQ mode cannot mask the new curve.
+        if(was.graded || next.graded){
+            if(!was.graded)lens.previousMode=current.getCaptureRequestOption(R.TONEMAP_MODE)
+            remove(R.TONEMAP_MODE)
+            remove(R.TONEMAP_CURVE)
+        }
+        if(was.clean || next.clean)remove(R.NOISE_REDUCTION_MODE)
+        if(was.optical || next.optical){
+            remove(R.LENS_OPTICAL_STABILIZATION_MODE)
+            remove(R.CONTROL_VIDEO_STABILIZATION_MODE)
+        }
         val b=CaptureRequestOptions.Builder.from(saved)
+        if(was.graded && !next.graded){
+            lens.previousMode?.takeIf { it==R.TONEMAP_MODE_FAST || it==R.TONEMAP_MODE_HIGH_QUALITY }
+                ?.let { b.setCaptureRequestOption(R.TONEMAP_MODE,it) }
+        }
         if(was.optical && !next.optical){
             (activity as? DevelopUgandaCameraActivity)?.restoreStabilisation(b)
             (activity as? DevelopUgandaLiveActivity)?.restoreStabilisation(b)
@@ -135,7 +149,10 @@ internal class ExposureController(
         lens.set(value)
         val request=runCatching {
             overlay(b)
-            control.setCaptureRequestOptions(b.build())
+            val options=b.build()
+            if(next.graded)check(options.getCaptureRequestOption(R.TONEMAP_MODE)==R.TONEMAP_MODE_CONTRAST_CURVE)
+            if(next.clean)check(options.getCaptureRequestOption(R.NOISE_REDUCTION_MODE)==R.NOISE_REDUCTION_MODE_FAST)
+            control.setCaptureRequestOptions(options)
         }.getOrElse {lens.set(old);return false}
         request.addListener({
             if(token==revision && mixed===lens && runCatching{request.get()}.isFailure && !filming){
