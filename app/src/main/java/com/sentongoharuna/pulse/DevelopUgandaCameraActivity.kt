@@ -585,7 +585,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             override fun onCaptureCompleted(session:android.hardware.camera2.CameraCaptureSession, request:CaptureRequest, result:android.hardware.camera2.TotalCaptureResult) {
                 if(request[CaptureRequest.CONTROL_CAPTURE_INTENT]!=CaptureRequest.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return
                 val physical=if(Build.VERSION.SDK_INT>=29) result[android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID] else null
-                captureLensTracker.result(session.device.id,result.frameNumber,result[android.hardware.camera2.CaptureResult.SENSOR_TIMESTAMP],physical)
+                captureLensTracker.result(session.device.id,result.frameNumber,result[android.hardware.camera2.CaptureResult.SENSOR_TIMESTAMP],physical,NaturalDetail.image(result))
             }
     }
 
@@ -1288,6 +1288,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var activeVideoAspectLabel = "9:16 SOCIAL SAFE"
     // FIX4 core delivery state. These are the capabilities actually selected
     // for the current CameraX session, not promises made by the UI labels.
+    internal fun hasSdrMaster()=masterVideo.format?.hdr==false
     private val masterVideo by lazy { VideoRecorder(this,currentCameraPage()) }
     private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) { previewView } }
     private var coreDeliveredProfileLabel = "DEVICE AUTO"
@@ -2159,6 +2160,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var proLensId: String? = null
     private var proCharacteristics: CameraCharacteristics? = null
     private var proSensor = MainSensorControls()
+    internal fun detailOverrides()=proSensor.takeIf {viewfinderControlsEnabled() && proSensorTouched}
+    internal fun subjectPoint()=if(!::previewView.isInitialized || previewView.width<1 || previewView.height<1)null
+        else previewView.meteringPointFactory.createPoint(proMeterX*previewView.width,proMeterY*previewView.height,.16f)
     private var proSensorTouched = false
     private var proRequestNumber = 0L
     private var proRequestStatus = ""
@@ -3177,35 +3181,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 finalWb
             )
 
-            // Keep focus responsive while shooting.  This is hardware-gated
-            // and deliberately leaves a manual focus pull in control.
-            val afModes =
-                info.getCameraCharacteristic(
-                    CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES
-                ) ?: intArrayOf()
-
-            if (!v255FocusPullOn) {
-                val continuousAf =
-                    when {
-                        afModes.contains(
-                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
-                        ) ->
-                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
-
-                        afModes.contains(
-                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
-                        ) ->
-                            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
-
-                        else ->
-                            null
-                    }
-
-                if (continuousAf != null) {
-                    builder.setCaptureRequestOption(
-                        CaptureRequest.CONTROL_AF_MODE,
-                        continuousAf
-                    )
+            // Let CameraX select continuous picture/video AF for its active template.
+            // A forced continuous request also masks the AF trigger on a subject tap.
+            if(v255FocusPullOn) {
+                val current=Camera2CameraControl.from(cam.cameraControl).getCaptureRequestOptions()
+                current.getCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE)?.let {distance->
+                    builder.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_OFF)
+                    builder.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE,distance)
                 }
             }
 
@@ -3462,20 +3444,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val builder =
                 CaptureRequestOptions.Builder()
 
-            val noiseModes =
-                info.getCameraCharacteristic(
-                    CameraCharacteristics
-                        .NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES
-                )
-                    ?: intArrayOf()
-
-            val edgeModes =
-                info.getCameraCharacteristic(
-                    CameraCharacteristics
-                        .EDGE_AVAILABLE_EDGE_MODES
-                )
-                    ?: intArrayOf()
-
             val aberrationModes =
                 info.getCameraCharacteristic(
                     CameraCharacteristics
@@ -3507,51 +3475,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val colorCorrectionModes =
                 v246AvailableColorCorrectionModes(info)
 
-            var detailLabel =
-                "ISP"
-
-            if (
-                noiseModes.contains(
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_HIGH_QUALITY
-                )
-            ) {
-                builder.setCaptureRequestOption(
-                    CaptureRequest.NOISE_REDUCTION_MODE,
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_HIGH_QUALITY
-                )
-                detailLabel =
-                    "NR HQ"
-            } else if (
-                noiseModes.contains(
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_FAST
-                )
-            ) {
-                builder.setCaptureRequestOption(
-                    CaptureRequest.NOISE_REDUCTION_MODE,
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_FAST
-                )
-                detailLabel =
-                    "NR FAST"
-            }
-
-            if (
-                edgeModes.contains(
-                    CaptureRequest
-                        .EDGE_MODE_HIGH_QUALITY
-                )
-            ) {
-                builder.setCaptureRequestOption(
-                    CaptureRequest.EDGE_MODE,
-                    CaptureRequest
-                        .EDGE_MODE_HIGH_QUALITY
-                )
-                detailLabel +=
-                    " • EDGE HQ"
-            }
+            val detail=exposureControl.detail
+            var detailLabel=if(detail==null)"ISP" else detail.noiseLabel+" • "+detail.edgeLabel
 
             if (
                 aberrationModes.contains(
@@ -3679,12 +3604,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun v247DetailProfile(): String = v254Text("detail_profile", "AUTO")
 
     internal fun v247SetDetailProfile(profile: String): String {
-        if (recording != null) return "STOP RECORDING BEFORE CHANGING IMAGE DETAIL"
+        if (recording != null || exposureControl.filming) return "STOP RECORDING BEFORE CHANGING IMAGE DETAIL"
         if (!cameraPreviewStreaming || captureModes[captureModeIndex] == "PHOTO") {
             return "OPEN A LIVE VIDEO PREVIEW TO CHANGE IMAGE DETAIL"
         }
         require(profile in setOf("AUTO", "TEXTURE", "LOW LIGHT", "MOTION"))
         v254PutText("detail_profile", profile)
+        exposureControl.detail?.choose(profile!="LOW LIGHT")
         v247AdaptiveDetailEnabled = true
         return v247ApplyAdaptiveDetail(applyHighlightProtection = false)
     }
@@ -3823,112 +3749,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val builder =
                 CaptureRequestOptions.Builder()
 
-            val noiseModes =
-                info.getCameraCharacteristic(
-                    CameraCharacteristics
-                        .NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES
-                )
-                    ?: intArrayOf()
-
-            val edgeModes =
-                info.getCameraCharacteristic(
-                    CameraCharacteristics
-                        .EDGE_AVAILABLE_EDGE_MODES
-                )
-                    ?: intArrayOf()
-
             val profile = v247DetailProfile()
             val lowLight = profile == "LOW LIGHT" || (profile == "AUTO" && v247IsLowLightScene())
             val motion = profile == "MOTION" || (profile == "AUTO" && cameraShakeScore >= 0.35f)
 
-            var noiseLabel =
-                "NR ISP"
-
-            if (
-                lowLight &&
-                !motion &&
-                noiseModes.contains(
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_HIGH_QUALITY
-                )
-            ) {
-                builder.setCaptureRequestOption(
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE,
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_HIGH_QUALITY
-                )
-
-                noiseLabel =
-                    "NR HQ"
-            } else if (
-                !lowLight &&
-                !motion &&
-                noiseModes.contains(
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_MINIMAL
-                )
-            ) {
-                builder.setCaptureRequestOption(
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE,
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_MINIMAL
-                )
-
-                noiseLabel =
-                    "NR MIN"
-            } else if (
-                noiseModes.contains(
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_FAST
-                )
-            ) {
-                builder.setCaptureRequestOption(
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE,
-                    CaptureRequest
-                        .NOISE_REDUCTION_MODE_FAST
-                )
-
-                noiseLabel =
-                    "NR FAST"
-            }
-
-            var edgeLabel =
-                "EDGE ISP"
-
-            if (
-                !lowLight &&
-                !motion &&
-                edgeModes.contains(
-                    CaptureRequest
-                        .EDGE_MODE_HIGH_QUALITY
-                )
-            ) {
-                builder.setCaptureRequestOption(
-                    CaptureRequest.EDGE_MODE,
-                    CaptureRequest
-                        .EDGE_MODE_HIGH_QUALITY
-                )
-
-                edgeLabel =
-                    "EDGE HQ"
-            } else if (
-                edgeModes.contains(
-                    CaptureRequest
-                        .EDGE_MODE_FAST
-                )
-            ) {
-                builder.setCaptureRequestOption(
-                    CaptureRequest.EDGE_MODE,
-                    CaptureRequest
-                        .EDGE_MODE_FAST
-                )
-
-                edgeLabel =
-                    "EDGE NAT"
-            }
+            val noiseLabel=exposureControl.detail?.noiseLabel ?: "NR device"
+            val edgeLabel=exposureControl.detail?.edgeLabel ?: "Edge device"
 
             val aberrationModes =
                 info.getCameraCharacteristic(
@@ -11801,7 +11627,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         val px = x.coerceIn(0f, previewView.width.toFloat())
         val py = y.coerceIn(0f, previewView.height.toFloat())
-        if (viewfinderControlsEnabled()) { proMeterX=px/previewView.width; proMeterY=py/previewView.height }
+        proMeterX=px/previewView.width; proMeterY=py/previewView.height
         val token = coreFocusGeneration + 1L
         coreFocusGeneration = token
 
@@ -13584,7 +13410,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
             }
             proCameraData()
-            if(!boundPhoto.vendor)camera?.let {exposureControl.bind(it,requestedVideoFps())}
+            proMeterX=.5f;proMeterY=.5f
+            if(!boundPhoto.vendor)camera?.let {exposureControl.bind(it,requestedVideoFps(),photoMode)}
             if (!boundPhoto.enabled && mainControlsEnabled() && photoMode && camera?.cameraInfo?.hasFlashUnit()==true) imageCapture?.flashMode=proFlash
             val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
             if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"
@@ -17211,7 +17038,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val lockOwned=focusLockActive && focusSuccessful==true
                 val count=setup.count(frame?.iso,frame?.exposure)
                 CaptureController(this,cam,owner,previewView,setup,stillPage(),count,proMeterX,proMeterY,
-                    lockOwned || (viewfinderControlsEnabled() && proSensor.focus!=null),
+                    lockOwned || exposureControl.tools?.manualFocus==true || (viewfinderControlsEnabled() && proSensor.focus!=null),
                     ::active,{freshIrisFrame()?.physicalId},::captureLensRequest,captureLensTracker::finish,
                     ::progress,::finishAcquisition) {saved,message->
                     if(ticket==proPhotoTicket && !isDestroyed) {
@@ -17267,6 +17094,19 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     proPhotoStatus="Waiting for focus and exposure"
                     statusView.text=proPhotoStatus
                     uiHandler.postDelayed({ ready(start) },50)
+                    return
+                }
+                // Do not silently accept a reported AF miss or an unfinished scan.
+                val af=exposureControl.fresh?.af
+                if(plan.waitFocus && exposureControl.tools?.manualFocus!=true && detailOverrides()?.focus==null &&
+                    !v255FocusPullOn && af in listOf(android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_ACTIVE_SCAN,
+                        android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+                        android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_UNFOCUSED,
+                        android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED)){
+                    if(now-start<1800){uiHandler.postDelayed({ready(start)},60);return}
+                    proPhotosPending=false
+                    proPhotoStatus="Focus unconfirmed · tap the subject to retry"
+                    statusView.text=proPhotoStatus;toast(proPhotoStatus)
                     return
                 }
                 if(plan.triple)takeZoomBurst(owner,ticket,plan)
@@ -17469,7 +17309,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
                         rememberOriginal(uri,false)
                         if(format==ImageCapture.OUTPUT_FORMAT_JPEG)
-                            PhotoLab.remember(applicationContext,stillPage(),uri,null,"Original JPEG")
+                            PhotoLab.remember(applicationContext,stillPage(),uri,null,"Original JPEG"+
+                                (shotLens?.let {captureLensTracker.finish(it).detail}?.let {"\n"+it} ?: ""))
                     }
                     if (mainControlsEnabled()) result.savedUri?.let { uri ->
                         proSavedPhotos.add(uri)
@@ -20009,21 +19850,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if(exposureControl.tools?.manualFocus==true)return
         val cam = camera ?: return
         try {
-            val info = Camera2CameraInfo.from(cam.cameraInfo)
-            val afModes = info.getCameraCharacteristic(
-                CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES
-            ) ?: intArrayOf()
-            val mode = when {
-                afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) ->
-                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
-                afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE) ->
-                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
-                else -> return
-            }
-            val builder = CaptureRequestOptions.Builder()
-            builder.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, mode)
-            val options = builder.build()
-            Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(options)
+            val control=Camera2CameraControl.from(cam.cameraControl)
+            val cfg=androidx.camera.core.impl.MutableOptionsBundle.from(control.getCaptureRequestOptions())
+            for(key in listOf(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.LENS_FOCUS_DISTANCE))
+                cfg.listOptions().firstOrNull {it.token==key}?.let {cfg.removeOption(it)}
+            control.setCaptureRequestOptions(CaptureRequestOptions.Builder.from(cfg).build())
             cam.cameraControl.cancelFocusAndMetering()
         } catch (_: Exception) {
         }

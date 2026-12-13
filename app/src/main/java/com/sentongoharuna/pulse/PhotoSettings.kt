@@ -66,7 +66,7 @@ internal object StillCapabilities {
     }.getOrDefault(false)
 
     /** Temporary photo-only overrides. Never force a sharpening kernel. */
-    fun quality(info:CameraInfo,b:CaptureRequestOptions.Builder):CaptureRequestOptions {
+    fun quality(info:CameraInfo,b:CaptureRequestOptions.Builder,detail:NaturalDetail?=null):CaptureRequestOptions {
         val i=Camera2CameraInfo.from(info)
         val known=CameraDeviceProbe.latest?.lens(i.cameraId)?.characteristics
         fun request(key:R.Key<Int>,options:C.Key<IntArray>,vararg preferred:Int) {
@@ -81,6 +81,7 @@ internal object StillCapabilities {
         request(R.SHADING_MODE,C.SHADING_AVAILABLE_MODES,R.SHADING_MODE_HIGH_QUALITY,R.SHADING_MODE_FAST)
         request(R.STATISTICS_LENS_SHADING_MAP_MODE,C.STATISTICS_INFO_AVAILABLE_LENS_SHADING_MAP_MODES,R.STATISTICS_LENS_SHADING_MAP_MODE_ON)
         request(R.HOT_PIXEL_MODE,C.HOT_PIXEL_AVAILABLE_HOT_PIXEL_MODES,R.HOT_PIXEL_MODE_HIGH_QUALITY)
+        detail?.overlay(b)
         return b.build()
     }
 }

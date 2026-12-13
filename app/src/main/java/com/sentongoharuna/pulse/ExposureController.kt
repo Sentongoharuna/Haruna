@@ -71,6 +71,8 @@ internal class ExposureController(
     private var cam:Camera?=null
     var tools:ModeTools?=null
         private set
+    var detail:NaturalDetail?=null
+        private set
     private var cameraId=""
     private val cameraPage get()=ModeManager.identity(activity,when(activity){
         is DevelopUgandaLiveActivity -> DevelopUgandaCameraPage.LIVE
@@ -124,7 +126,7 @@ internal class ExposureController(
         generation++
         revision++
         pending=false
-        tools=null;cam=null;frame=null;limits=null;held=false;stable=0
+        tools=null;detail=null;cam=null;frame=null;limits=null;held=false;stable=0
         explicit=null;fallback=null;manual=false;fixedWhite=false
         warning=""
     }
@@ -141,11 +143,12 @@ internal class ExposureController(
             }
         }
     }
-    fun bind(camera:Camera,fps:Int) {
+    fun bind(camera:Camera,fps:Int,still:Boolean=false) {
         cam=camera
         val info=Camera2CameraInfo.from(camera.cameraInfo)
         cameraId=info.cameraId
         limits=runCatching{ExposureCapabilities.read(info)}.getOrNull()
+        detail=runCatching{NaturalDetail(activity,info,cameraPage,ModeManager.current(activity,still))}.getOrNull()
         period=1_000_000_000L / (fps.takeIf{it>0} ?: 30)
         val selected=ModeManager.explicit(activity)
         tools=if(selected?.pro==true)CameraDeviceProbe.latest?.lens(cameraId)?.let {ModeTools(activity,cameraPage,selected,it)} else null
@@ -178,6 +181,7 @@ internal class ExposureController(
         overlay(b)
     }
     fun overlay(b:CaptureRequestOptions.Builder) {
+        detail?.overlay(b)
         val c=limits ?: return
         val fixed=explicit ?: fallback
         tools?.overlay(b)
@@ -238,6 +242,32 @@ internal class ExposureController(
         submit()
     }
 
+    private fun subjectRequest():androidx.camera.core.FocusMeteringAction? {
+        if(filming || pending || manual || limits?.ae!=true)return null
+        val host=activity as? DevelopUgandaCameraActivity ?:return null
+        val point=host.subjectPoint() ?:return null
+        val camera=cam ?:return null
+        val metering=androidx.camera.core.FocusMeteringAction.FLAG_AE
+        val request=androidx.camera.core.FocusMeteringAction.Builder(point,metering)
+            .setAutoCancelDuration(6,java.util.concurrent.TimeUnit.SECONDS).build()
+        return request.takeIf{camera.cameraInfo.isFocusMeteringSupported(it)}
+    }
+    fun canMeterPoint()=runCatching{subjectRequest()!=null}.getOrDefault(false)
+    fun meterPoint(){
+        val camera=cam ?:return
+        val request=subjectRequest() ?:return tell("Subject metering unavailable")
+        runCatching{
+            val ticket=generation
+            val future=camera.cameraControl.startFocusAndMetering(request)
+            choose(true,remeter=true)
+            // Ignore results already in flight before CameraX applied the new region.
+            after=SystemClock.elapsedRealtime()+250
+            future.addListener({
+                if(ticket==generation && runCatching{future.get()}.isFailure)tell("Subject region not confirmed · check exposure")
+            },ContextCompat.getMainExecutor(activity))
+            tell("Metering subject · check the lock before recording")
+        }.onFailure{tell("Subject metering unavailable")}
+    }
     fun choose(lock:Boolean,white:Boolean=lock,remeter:Boolean=false) {
         if(filming || pending) { tell("Exposure stays fixed during recording");return }
         val c=limits ?: return

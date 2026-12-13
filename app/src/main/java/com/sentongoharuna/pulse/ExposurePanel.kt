@@ -66,6 +66,7 @@ internal object ExposurePanel {
             button(control,"Locked","locked"){change{e.choose(true)}}
             if(!e.manual) button(control,"Re-meter","remeter"){change{e.choose(true,remeter=true)}}
         }
+        if(e.canMeterPoint())button(row(),"Re-meter last tap  ·  centre if untouched","point"){change{e.meterPoint()}}
         caption(when {
             !c.ae && !c.manual -> "This lens cannot hold exposure. Brightness may change."
             !c.wb && !e.fixedWhite -> "This lens cannot lock automatic white balance."

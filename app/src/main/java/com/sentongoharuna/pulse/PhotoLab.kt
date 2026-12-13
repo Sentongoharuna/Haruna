@@ -62,6 +62,7 @@ internal object PhotoLab {
             .putString("$p.info",line).apply()
         PhotoWidget.refresh(c)
     }
+    fun info(c:Context,p:DevelopUgandaCameraPage)=previous(c).getString("$p.info",null)
     fun last(c:Context,p:DevelopUgandaCameraPage)=previous(c).getString("$p.uri",null)?.let(Uri::parse)
     private fun Activity.dpPhoto(value:Int)=(resources.displayMetrics.density*value+.5f).toInt()
     fun show(a:Activity,page:DevelopUgandaCameraPage,inside:Boolean=false,changed:()->Unit) {

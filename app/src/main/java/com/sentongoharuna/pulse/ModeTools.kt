@@ -46,6 +46,14 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
     fun save(s:SensorSetting?){
         p.edit().putInt(prefix+"iso",s?.iso ?:0).putLong(prefix+"ns",s?.shutter ?:0L).apply()
     }
+    private val curvePoints=(c?.get(C.TONEMAP_MAX_CURVE_POINTS) ?:0).coerceIn(0,64)
+    private val canFlatten=mode==ShootMode.EXPERT_VIDEO && curvePoints>=16 && R.TONEMAP_MODE in keys && R.TONEMAP_CURVE in keys &&
+        c?.get(C.TONEMAP_AVAILABLE_TONE_MAP_MODES)?.contains(R.TONEMAP_MODE_CONTRAST_CURVE)==true
+    private val sdr=canFlatten && MoviePlan.read(a,page).range==1 && when(a){
+        is DevelopUgandaCameraActivity->a.hasSdrMaster()
+        is DevelopUgandaLiveActivity->a.hasSdrMaster()
+        else->false
+    }
     fun overlay(b:CaptureRequestOptions.Builder){
         val sensor=c ?:return
         val setting=MainSensorControls()
@@ -53,6 +61,18 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
         else if(wb in balances && p.contains(prefix+"wb"))setting.awb=wb
         if(focusLimit!=null)setting.focus=p.getFloat(prefix+"focus",-1f).takeIf {it>=0}?.coerceAtMost(focusLimit)
         setting.apply(b,sensor,30,mode.still)
+        if(sdr && flag("flat")){
+            // A shared, monotonic SDR curve. Give the shadow end more sampling points.
+            val points=FloatArray(curvePoints*2)
+            for(i in 0 until curvePoints){
+                val t=i.toDouble()/(curvePoints-1)
+                points[2*i]=t.pow(2.2).toFloat()
+                points[2*i+1]=(.035+.93*t).toFloat()
+            }
+            val curve=android.hardware.camera2.params.TonemapCurve(points,points,points)
+            b.setCaptureRequestOption(R.TONEMAP_MODE,R.TONEMAP_MODE_CONTRAST_CURVE)
+            b.setCaptureRequestOption(R.TONEMAP_CURVE,curve)
+        }
     }
     fun addPanel(root:LinearLayout,refresh:()->Unit){
         fun slider(title:String,key:String,limit:Int,value:Int,text:(Int)->String,write:(Int)->Unit){
@@ -95,6 +115,10 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
             root.addView(btn)
             root.addView(WorkflowSetup.title(a,"Native Kelvin control unavailable. These are the lens’s white balance presets."))
         }
+        if(sdr){
+            WorkflowSetup.toggle(a,root,"Flat SDR","m4_flat",{flag("flat")}){v->p.edit().putBoolean(prefix+"flat",v).apply()}
+            root.addView(WorkflowSetup.title(a,"Optional lower contrast for grading. Keeps SDR capture and does not add sensor range."))
+        }else if(canFlatten)root.addView(WorkflowSetup.title(a,"Choose SDR in Video master and reopen Set to enable Flat."))
         for((id,title) in listOf("hist" to "Histogram","zebra" to "Zebras","peak" to "Focus peaking","grid" to "Grid","level" to "Level")){
             if(id=="level" && a.getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_ACCELEROMETER)==null)continue
             WorkflowSetup.toggle(a,root,title,"m4_"+id,{flag(id)}){v->
@@ -127,6 +151,18 @@ internal object ModePanel {
             button(caption,"exposure"){if(e!=null)ExposurePanel.show(a,e)}
             if(kit!=null)kit.addPanel(root,assist)
             else root.addView(WorkflowSetup.title(a,"Sensor controls need an active standard camera session."))
+        }
+        e?.detail?.let {profile->
+            val reading=e.fresh
+            root.addView(WorkflowSetup.title(a,"Subject detail   /   "+(reading?.focus ?: "Reading camera")+"\n"+
+                NaturalDetail.exposure(reading?.iso,reading?.shutter)))
+            if(profile.eligible){
+                WorkflowSetup.toggle(a,root,"Fine texture","m4_texture",{profile.fine}){on->
+                    profile.choose(on);changes=true
+                }
+                root.addView(WorkflowSetup.title(a,"On uses lighter noise reduction where possible. Expect more grain. Off favours noise control. Manual sensor choices take priority."))
+            }
+            if(!mode.pro)button("Exposure and re-meter","exposure"){ExposurePanel.show(a,e)}
         }
         if(mode.still){
             if(raw){

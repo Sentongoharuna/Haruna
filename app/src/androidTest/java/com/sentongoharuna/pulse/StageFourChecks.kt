@@ -34,8 +34,19 @@ internal fun checkModeHome(test:Instrumentation,app:Context,fold:Boolean)=with(G
             waitFor("Lens table"){find("m4_open_LAPSE")!=null}
             val inv=requireNotNull(CameraDeviceProbe.latest)
             if(inv.lenses.none{!it.fast.isNullOrEmpty()})check(ui{find("m4_open_SLOW")?.isEnabled==false})
+            waitFor("Mode rows fully displayed"){
+                val row=find("m4_open_PHOTO") ?:return@waitFor false
+                val shown=android.graphics.Rect()
+                row.getGlobalVisibleRect(shown) && shown.height()==row.height && row.height>0
+            }
             m4Shot("Table"+kind)
+            val dest=DevelopUgandaModeProfiles.forPage(page).destination
+            ui{ModeManager.accepted(hub,page,ShootMode.PRO_PHOTO)}
+            click("m4_resume")
+            check(ui{ModeManager.startup(hub,dest)?.getStringExtra(ModeManager.MODE)}==ShootMode.PRO_PHOTO.name)
             click("m4_show_PRO_PHOTO")
+            check(ui{ModeManager.startup(hub,dest)}==null)
+            click("m4_resume")
             check(!WorkflowSetup.prefs(app).getBoolean("strip4.$page.PRO_PHOTO",true))
             click("m4_reset")
             close("m4_open_PHOTO")
@@ -73,6 +84,13 @@ internal fun checkModeHome(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 waitFor("All widget previews"){
                     (1..3).all {requireNotNull(find("m4_compare_"+it)).findViewById<ViewFlipper>(R.id.mw_flip)?.childCount?.let{n->n>1}==true}
                 }
+                waitFor("All sizes fit on the unfolded preview"){
+                    (1..3).all { n->
+                        val child=requireNotNull(find("m4_compare_"+n)).findViewById<View>(R.id.mw_root)
+                        val shown=android.graphics.Rect()
+                        child.getGlobalVisibleRect(shown) && shown.width()>=child.width-1 && shown.height()>=child.height-1
+                    }
+                }
                 m4Shot("GalleryFold")
                 val output=device("screenrecord --time-limit 11 --size 864x960 --bit-rate 2400000 /sdcard/Download/DU-Mode-Faces.mp4")
                 if(output.isNotEmpty())android.util.Log.i("DU_DESIGN",output.take(200))
@@ -98,6 +116,9 @@ internal fun checkShooting(test:Instrumentation,app:Context,photos:Boolean)=with
         size("1080x1920")
         val p=DevelopUgandaCameraPage.MAIN
         val result=StringBuilder()
+        check(NaturalDetail.pick(intArrayOf(1,2,3),true)==3)
+        check(NaturalDetail.pick(intArrayOf(1,2,3),false)==2)
+        check(NaturalDetail.pick(intArrayOf(),true)==null)
         if(!photos)MoviePlan(on=true,range=1).save(app,p)
         for(m in ShootMode.entries.filter{it.still==photos && !it.motion}){
             val i=ModeManager.intent(app,p,m)
@@ -105,6 +126,8 @@ internal fun checkShooting(test:Instrumentation,app:Context,photos:Boolean)=with
             try{
                 waitFor(m.title+" preview"){a.hasWindowFocus() && (if(photos)a.mainPhotoReady() else a.exposureControl.fresh?.requestLock==true)}
                 check(ModeManager.explicit(a)==m)
+                val profile=requireNotNull(a.exposureControl.detail)
+                result.appendLine(m.title+"  ·  Requested "+profile.noiseLabel+" / "+profile.edgeLabel)
                 if(m.pro)waitFor("Lens-specific controls"){a.exposureControl.tools!=null}
                 if(!m.pro || m==ShootMode.EXPERT_VIDEO){
                     click("m4_wheel")
@@ -130,6 +153,7 @@ internal fun checkShooting(test:Instrumentation,app:Context,photos:Boolean)=with
                     click("gi4_professional_record_tally")
                     waitFor("Saved JPEG "+m.title){PhotoLab.last(app,p)!=old && !a.photoInProgress()}
                     val uri=requireNotNull(PhotoLab.last(app,p))
+                    result.appendLine(PhotoLab.info(app,p) ?: "No camera reading")
                     val o=BitmapFactory.Options().apply{inJustDecodeBounds=true}
                     app.contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,o)}
                     check(o.outWidth>0 && o.outHeight>0)
@@ -145,6 +169,9 @@ internal fun checkShooting(test:Instrumentation,app:Context,photos:Boolean)=with
                     waitFor(m.title+" saved"){!a.studioRecording() && VideoReport.lastUri(app,p)!=old && VideoReport.details(app,p)!=null}
                     val report=VideoReport.inspect(app,requireNotNull(VideoReport.lastUri(app,p)),30)
                     check(report.seconds>=2 && report.decoded==3 && report.audio)
+                    val readings=VideoReport.details(app,p).orEmpty()
+                    check("AF callbacks" in readings)
+                    result.appendLine(readings.lineSequence().filter{it.startsWith("Noise reduction ") || it.startsWith("AF callbacks") || it.startsWith("Slower than")}.joinToString("\n"))
                     result.appendLine(m.title+"  ·  "+report.short.replace("\n","  ·  ")+"  ·  audio and 3 samples decoded")
                 }
             }finally{finish(a)}

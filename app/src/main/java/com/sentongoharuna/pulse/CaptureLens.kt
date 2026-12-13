@@ -12,10 +12,11 @@ import kotlin.math.abs
 /** Match only the physical focal length written in this photo against the capturing camera's optics. */
 internal object CaptureLens {
     data class Optic(val id: String, val mm: Float, val relative: Float?)
-    data class Shot(val requested: Float, val optics: List<Optic>, val physical: String?=null, val ambiguous:Boolean=false)
+    data class Shot(val requested: Float, val optics: List<Optic>, val physical: String?=null, val ambiguous:Boolean=false,val detail:String?=null)
     class Ticket(val logical: String,val requested: Shot) {
         internal val started=mutableMapOf<Long,Long>()
         internal val completed=mutableMapOf<Long,String?>()
+        internal val details=mutableMapOf<Long,String>()
         internal var closed: Shot?=null
     }
     /** Only single-shot starts and results from this shutter window can supply a physical lens ID. */
@@ -25,16 +26,20 @@ internal object CaptureLens {
         @Synchronized fun start(logical:String,frame:Long,stamp:Long) {
             current?.takeIf { it.logical==logical }?.started?.set(frame,stamp)
         }
-        @Synchronized fun result(logical:String,frame:Long,stamp:Long?,id:String?) {
+        @Synchronized fun result(logical:String,frame:Long,stamp:Long?,id:String?,detail:String?=null) {
             val t=current ?: return
-            if(t.logical==logical && stamp!=null && t.started[frame]==stamp) t.completed[frame]=id
+            if(t.logical==logical && stamp!=null && t.started[frame]==stamp){
+                t.completed[frame]=id
+                if(detail!=null)t.details[frame]=detail
+            }
         }
         @Synchronized fun finish(t:Ticket):Shot {
             t.closed?.let { return it }
             val id=if(current===t && t.started.isNotEmpty() && t.started.keys==t.completed.keys)
                 t.completed.values.distinct().singleOrNull() else null
+            val detail=if(current===t && t.started.keys==t.details.keys)t.details.values.distinct().singleOrNull() else null
             if(current===t) current=null
-            return t.requested.copy(physical=id,ambiguous=t.completed.values.filterNotNull().distinct().size>1).also { t.closed=it }
+            return t.requested.copy(physical=id,detail=detail,ambiguous=t.completed.values.filterNotNull().distinct().size>1).also { t.closed=it }
         }
         @Synchronized fun reset() { current=null }
     }

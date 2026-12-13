@@ -287,6 +287,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     @Volatile private var f9LiveActualIso: Int? = null
     @Volatile private var f9LiveActualShutterNs: Long? = null
     internal val exposureControl:ExposureController by lazy { ExposureController(this,{recording!=null}) }
+    internal fun hasSdrMaster()=masterVideo.format?.hdr==false
     private val masterVideo by lazy { VideoRecorder(this,DevelopUgandaCameraPage.LIVE) }
     private val f9LiveCaptureCallback =
         object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {

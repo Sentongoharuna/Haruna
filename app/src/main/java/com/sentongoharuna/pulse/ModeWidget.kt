@@ -158,7 +158,7 @@ internal object ModeFaces {
         visible(R.id.mw_chrono,recording)
         remote.setChronometer(R.id.mw_chrono,since,null,recording)
         visible(R.id.mw_light,on("blink") && motion)
-        remote.setInt(R.id.mw_on,"setBackgroundResource",if(recording)R.drawable.mw_dot_rec else R.drawable.mw_dot_on)
+        remote.setImageViewResource(R.id.mw_on,if(recording)R.drawable.mw_dot_rec else R.drawable.mw_dot_on)
         visible(R.id.mw_update,!small)
         remote.removeAllViews(R.id.mw_flip)
         for(i in 0 until (if(on("rotate") && motion)lines.size else 1)){
@@ -207,6 +207,8 @@ internal object ModeFaces {
         val width=listOf(0,120,310,330)[layout]
         val height=listOf(0,124,149,286)[layout]
         val d=a.resources.displayMetrics.density
+        // Page geometry is measured before worker results arrive. Keep the whole face visible.
+        box.minimumHeight=(height*d).toInt()+box.paddingTop+box.paddingBottom
         val ticket=Any()
         box.tag=box.tag ?: "m4_face_host"
         box.setTag(R.id.mw_root,ticket)
@@ -215,10 +217,26 @@ internal object ModeFaces {
             val face=views(app,if(here)-4 else -5,here,layout)
             main.post {
                 if(a.isFinishing || a.isDestroyed || box.getTag(R.id.mw_root)!==ticket)return@post
-                val v=face.apply(a,box)
+                val v=runCatching{face.apply(app,box)}.getOrElse {failure->
+                    android.util.Log.w("DU_Mode","Face unavailable",failure)
+                    box.removeAllViews()
+                    box.addView(WorkflowSetup.button(a,"Open shooting modes","m4_fallback"){
+                        ModeManager.table(a,DevelopUgandaModeProfiles.selected(a).page)
+                    })
+                    return@post
+                }
                 v.tag="m4_face_"+layout
                 box.removeAllViews()
-                box.addView(v,FrameLayout.LayoutParams(minOf((width*d).toInt(),(a.resources.displayMetrics.widthPixels-44*d).toInt()),(height*d).toInt(),android.view.Gravity.CENTER))
+                val limit=if(overrideSize>0 && a.resources.configuration.screenWidthDp>=735)242 else width
+                val safe=minOf((minOf(width,limit)*d).toInt(),(a.resources.displayMetrics.widthPixels-48*d).toInt())
+                box.addView(v,FrameLayout.LayoutParams(safe,(height*d).toInt(),android.view.Gravity.CENTER))
+                box.addOnLayoutChangeListener(object:View.OnLayoutChangeListener {
+                    override fun onLayoutChange(target:View,l:Int,t:Int,r:Int,b:Int,ol:Int,ot:Int,or:Int,ob:Int){
+                        if(v.parent!==box || box.getTag(R.id.mw_root)!==ticket){box.removeOnLayoutChangeListener(this);return}
+                        val exact=minOf(safe,r-l-box.paddingLeft-box.paddingRight)
+                        if(exact>0 && v.layoutParams.width!=exact) v.post {if(v.parent===box)v.layoutParams=v.layoutParams.apply{this.width=exact}}
+                    }
+                })
                 val flip=v.findViewById<ViewFlipper>(R.id.mw_flip)
                 fun bind(id:Int,fn:()->Unit)=v.findViewById<View>(id).setOnClickListener{WorkflowTouch.action(it);fn()}
                 fun step(delta:Int){

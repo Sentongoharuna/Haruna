@@ -75,7 +75,7 @@ internal class CaptureController(
                     opts.listOptions().firstOrNull {it.token==key}?.let {opts.removeOption(it)}
                 }
             }
-            val f=ctrl.setCaptureRequestOptions(StillCapabilities.quality(cam.cameraInfo,CaptureRequestOptions.Builder.from(opts)))
+            val f=ctrl.setCaptureRequestOptions(StillCapabilities.quality(cam.cameraInfo,CaptureRequestOptions.Builder.from(opts),host.exposureEngine()?.detail))
             f.addListener({proceed(runCatching {f.get()}.isSuccess)},main)
             handler.postDelayed({proceed(false)},2200)
         }.onFailure {proceed(false)}
@@ -205,7 +205,7 @@ internal class CaptureController(
                     CaptureLens.save(app,original,name+"_Original.jpg",shot)
                     combined?.let {CaptureLens.save(app,it,name+"_Stack.jpg",shot,used)}
                 }}
-                PhotoLab.remember(app,page,original,combined,summary)
+                PhotoLab.remember(app,page,original,combined,summary+(lenses[best]?.detail?.let{"\nOriginal  ·  "+it} ?: ""))
                 summary
             }catch(e:Throwable){e.message ?: "Could not save photo"}finally{root.deleteRecursively()}
             main.execute {done(uris,message)}

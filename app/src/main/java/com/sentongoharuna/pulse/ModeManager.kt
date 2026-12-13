@@ -56,6 +56,17 @@ internal object ModeManager {
     fun accepted(a:Activity,p:DevelopUgandaCameraPage,m:ShootMode){
         WorkflowSetup.prefs(a).edit().putString("last4.$p",m.name).apply()
     }
+    // Applies only to generic camera launches. Dedicated widgets and shortcuts keep their own modes.
+    fun startup(a:Activity,destination:Class<out Activity>):Intent?{
+        val page=DevelopUgandaModeProfiles.all().firstOrNull{it.destination==destination}?.page ?:return null
+        val prefs=WorkflowSetup.prefs(a)
+        if(!prefs.getBoolean("resume4.$page",false))return null
+        val mode=ShootMode.named(prefs.getString("last4.$page",null)) ?:return null
+        if(!allowed(a,page,mode))return null
+        val inv=CameraDeviceProbe.latest
+        if(inv!=null && inv.lenses.none{MotionFormats.available(it,mode)})return null
+        return intent(a,page,mode)
+    }
     fun switch(a:Activity,p:DevelopUgandaCameraPage,m:ShootMode,lens:String?,busy:()->Boolean,release:()->Unit){
         if(busy() || a.isFinishing || a.isDestroyed){
             Toast.makeText(a,"Finish this take before changing modes",Toast.LENGTH_SHORT).show()
@@ -72,9 +83,15 @@ internal object ModeManager {
         },550)
     }
     fun table(a:Activity,p:DevelopUgandaCameraPage){
-        val root=WorkflowSetup.column(a)
+        // Reserve the scrolling area before asynchronous lens and encoder enumeration.
+        val root=WorkflowSetup.column(a).apply{
+            minimumHeight=(a.resources.displayMetrics.heightPixels*.76f).toInt()
+        }
         val head=WorkflowSetup.title(a,"Checking the camera report…")
         root.addView(head)
+        val launch=WorkflowSetup.prefs(a)
+        WorkflowSetup.toggle(a,root,"Remember last mode for this camera","m4_resume",
+            {launch.getBoolean("resume4.$p",false)}){launch.edit().putBoolean("resume4.$p",it).apply()}
         val entries=WorkflowSetup.column(a)
         root.addView(entries)
         val dlg=WorkflowSetup.sheet(a,DevelopUgandaModeProfiles.forPage(p).shortName+"   /   Shooting modes",root)

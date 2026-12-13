@@ -46,6 +46,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     @Volatile private var frames=0
     @Volatile private var readOis:Int?=null
     @Volatile private var readEis:Int?=null
+    private var detail=DetailReadings()
     private var previous=0L
     @Volatile private var target=0
     private var start=0L
@@ -105,6 +106,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     }
     @Synchronized fun frame(result:CR){
         if(!running)return
+        detail.frame(result)
         readOis=result[CR.LENS_OPTICAL_STABILIZATION_MODE];readEis=result[CR.CONTROL_VIDEO_STABILIZATION_MODE]
         val now=result[CR.SENSOR_TIMESTAMP] ?: return
         if(previous>0 && now>previous && target>0){
@@ -119,6 +121,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     @Synchronized fun begin(root:FrameLayout) {
         if(!plan.on)return
         previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
+        detail=DetailReadings()
         readOis=null;readEis=null;target=format?.hz ?: 0;running=true
         if(!plan.monitor)return
         val d=host.resources.displayMetrics.density
@@ -158,6 +161,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             v.setTextColor(if(low || hot)0xffffc17c.toInt() else 0xffa7f8df.toInt())
             v.text=String.format(Locale.US,"%02d:%02d   %.1f fps   %.1f Mbps   %s\n",sec.toInt()/60,sec.toInt()%60,actualFps,mbps,gap)+audio+
                 (if(low)"\nLow storage" else "")+(if(hot)"\nPhone warming" else "")+
+                (if(detail.hint.isNotEmpty())"\n"+detail.hint else "")+
                 if(route?.label?.startsWith("Rerouted")==true)"\nInput changed" else ""
             (v.parent as? FrameLayout)?.let { parent->
                 if(parent.getChildAt(parent.childCount-1)!==v) v.bringToFront()
@@ -174,6 +178,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             appendLine(format?.text ?: "Device profile")
             if(notice.isNotBlank())appendLine(notice)
             appendLine(route?.label ?: "System input")
+            appendLine(detail.report())
             appendLine("Camera callbacks  ·  "+frames)
             if(target>0)appendLine("Estimated camera gaps  ·  "+gaps)
             fun mode(v:Int?)=when(v){null->"unknown";0->"off";1->"on";2->"preview";else->v.toString()}

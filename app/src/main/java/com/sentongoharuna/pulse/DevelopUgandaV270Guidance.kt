@@ -135,11 +135,14 @@ object DevelopUgandaV270Guidance {
 
     fun safeOpen(activity: Activity, destination: Class<out Activity>): Boolean {
         DevelopUgandaV28012RuntimeGuard.install(activity)
-        DevelopUgandaV28012RuntimeGuard.markRoute(activity, destination)
-        val intent = Intent(activity, destination)
+        val intent = ModeManager.startup(activity,destination) ?: Intent(activity,destination)
+        val route=if(intent.component?.className==MotionActivity::class.java.name)MotionActivity::class.java
+            else if(intent.component?.className==DevelopUgandaAllProCameraActivity::class.java.name)DevelopUgandaAllProCameraActivity::class.java
+            else destination
+        DevelopUgandaV28012RuntimeGuard.markRoute(activity, route)
         if (actionGuardEnabled(activity)) {
             try {
-                activity.packageManager.getActivityInfo(ComponentName(activity, destination), 0)
+                activity.packageManager.getActivityInfo(ComponentName(activity, route), 0)
             } catch (_: PackageManager.NameNotFoundException) {
                 DevelopUgandaV28012RuntimeGuard.clearPendingRoute(activity)
                 Toast.makeText(activity, "THIS ACTION IS NOT AVAILABLE IN THIS BUILD", Toast.LENGTH_LONG).show()
