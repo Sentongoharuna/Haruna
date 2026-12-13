@@ -1,5 +1,5 @@
 """End-to-end checks for the offline comparison tool. Use the Android run 327 camera files."""
-import json, sys, shutil, hashlib
+import json, sys, shutil, hashlib, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -24,7 +24,13 @@ with sync_playwright() as api:
         page.goto(page_file.as_uri())
         q=page.locator
         def wait(expression):
-            page.wait_for_function(expression)
+            # Poll from the test driver, preserving the offline page's strict CSP.
+            deadline=time.monotonic()+12
+            while time.monotonic()<deadline:
+                if page.evaluate(expression):
+                    return
+                page.wait_for_timeout(40)
+            raise AssertionError(expression)
         def no_overflow():
             assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), 'Layout overflows screen'
         try:
