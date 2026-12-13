@@ -6,12 +6,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val stageZeroBuild = providers.gradleProperty("duStage0").orNull == "true"
+
 android {
     namespace = "com.sentongoharuna.pulse"
     compileSdk = 36
 
     defaultConfig {
         applicationId = "com.sentongoharuna.pulse"
+        manifestPlaceholders["duLauncherName"] = "develop.uganda"
         minSdk = 24
         targetSdk = 36
         versionCode = 29810
@@ -20,6 +23,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep the test APK, its private files and its FileProvider separate from the user's camera.
+            if (stageZeroBuild) {
+                applicationIdSuffix = ".stage0"
+                manifestPlaceholders["duLauncherName"] = "DU Camera Check"
+            }
+        }
         release {
             isMinifyEnabled = false
         }

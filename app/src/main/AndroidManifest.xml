@@ -23,7 +23,7 @@
     <application
         android:name=".DevelopUgandaFivemods8Application"
         android:theme="@style/AppTheme"
-        android:label="develop.uganda"
+        android:label="${duLauncherName}"
         android:allowBackup="true"
         android:resizeableActivity="true"
         android:supportsRtl="true">

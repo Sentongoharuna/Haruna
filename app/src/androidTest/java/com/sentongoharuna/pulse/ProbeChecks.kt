@@ -69,7 +69,7 @@ private fun compareProbeMetadata(app:Context,actual:CameraInventory) {
     val uri=ProbeFile.prepare(app,text)
     check(uri.scheme=="content" && uri.authority==app.packageName+".camera.report")
     check(requireNotNull(app.contentResolver.openInputStream(uri)).bufferedReader().use{it.readText()}==text)
-    for(key in listOf("Hardware level","RAW_SENSOR","YUV_420_888","JPEG","HEIC","Frame rates","HLG10","HDR10",
+    for(key in listOf("Hardware level","RAW_SENSOR","YUV_420_888","JPEG","HEIC","FRAME RATES","Normal AE maximum","High-speed maximum","HLG10","HDR10",
         "Optical (OIS)","Video (EIS)","Exposure time","Focus distance","CameraX","Camera2 vendor","ISO","AE lock","AWB lock"))
         check(key in text) { "Report missing $key" }
     writeCameraEvidence(app,"Stage0-Emulator.txt",text.toByteArray())
