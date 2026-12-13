@@ -169,7 +169,8 @@ class SpatialSceneDialog : DialogFragment() {
             }
         }, "Output")
         val html = ctx.assets.open("spatial_scene.html").bufferedReader().use { it.readText() }
-        val content = if (corner) html.replace("<body>", "<body data-corner>") else html
+        val content = if (corner) html.replace("<body>", "<body data-corner>") else if (StudioToolActions.option(ctx,10))
+            html.replace("""<option value=".92">Strict""","""<option value=".92" selected>Strict""") else html
         view.loadDataWithBaseURL("https://scene.invalid/", WorkflowToolPage.style(ctx, content), "text/html", "UTF-8", null)
         return if (corner) {
             Dialog(ctx, android.R.style.Theme_Material_NoActionBar).apply {

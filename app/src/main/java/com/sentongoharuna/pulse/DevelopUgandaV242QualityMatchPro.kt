@@ -3111,7 +3111,7 @@ object DevelopUgandaV242QualityMatchPro {
                 val current = activity.irisLensKey()
                 val stops = activity.irisStops()
                 val adjustable = stops.size > 1 && activity.irisWritable()
-                val ev = !adjustable && activity.irisEvState() != null
+                val ev = !adjustable && !StudioToolActions.option(activity,11) && activity.irisEvState() != null
                 val kind = if (adjustable) "IRIS" else if (ev) "EXPOSURE EV" else "READ ONLY"
                 status.text = kind + " · " + (if (ev) activity.irisEvReading() else activity.irisReading())
                 if (lens == current && mode == kind) return

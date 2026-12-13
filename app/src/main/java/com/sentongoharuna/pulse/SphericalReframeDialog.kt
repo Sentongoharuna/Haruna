@@ -37,6 +37,7 @@ class SphericalReframeDialog : DialogFragment() {
         val ctx = requireContext()
         val view = WebView(ctx)
         browser = view
+        view.keepScreenOn = StudioToolActions.option(ctx,9)
         view.settings.javaScriptEnabled = true
         view.settings.blockNetworkLoads = true
         view.settings.allowFileAccess = false

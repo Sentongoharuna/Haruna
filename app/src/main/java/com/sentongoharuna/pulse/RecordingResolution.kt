@@ -133,6 +133,7 @@ internal class RecordingResolution(
         }.getOrDefault(emptyList())
     }
     private fun chosenQuality() = profiles[wanted] ?: supported(targetRange).firstOrNull { sameSize(size(it),delivered) } ?: supported(targetRange).firstOrNull()
+    fun supports60(q:Quality,range:DynamicRange) = 60 in rates(q,range)
     fun matchingRate(q: Quality, range: DynamicRange) = fps?.takeIf { it in rates(q,range) }
     fun selectRate(value:Int?) { write("fps",value?.toString() ?: "Auto") }
     fun selectHdr(value:String) { write("hdr",value) }

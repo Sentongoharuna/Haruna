@@ -193,6 +193,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     private var liveCameraProvider: ProcessCameraProvider? = null
     private var camera: Camera? = null
+    private val keeper by lazy { ExposureKeeper(this,DevelopUgandaCameraPage.LIVE,{camera},{false},{}) }
+    private var detailMessage="Waiting for lens"
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private var overlayEffect: OverlayEffect? = null
@@ -293,6 +295,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 request: android.hardware.camera2.CaptureRequest,
                 result: android.hardware.camera2.TotalCaptureResult
             ) {
+                keeper.frame(session.device.id,request,result)
                 f9LiveActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
                 f9LiveActualShutterNs =
@@ -466,6 +469,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        ExposureKeeper.applyDisplay(this)
         if (::focusAssist.isInitialized) {
             focusAssist.updateFocusStyle()
             focusAssist.setAssistMode(if (FieldFocusAssistant.hasPeaking(this)) DevelopUgandaShotAssistView.MODE_PEAK else DevelopUgandaShotAssistView.MODE_OFF)
@@ -1613,18 +1617,20 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         recordArea.addView(
             recordButton,
             FrameLayout.LayoutParams(
-                dp(108),
-                dp(108),
+                dp(60),
+                dp(60),
                 Gravity.CENTER
             )
         )
 
-        liveDeck.addView(resolution.button(), LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.CENTER_HORIZONTAL })
+        val takeDesk=CaptureDesk(this,DevelopUgandaCameraPage.LIVE,keeper,resolution,{recording!=null},
+            {mode->if(mode.photo)PhotoLab.launch(this,DevelopUgandaCameraPage.LIVE) else resolution.show()},::bindCamera,{detailMessage})
+        liveDeck.addView(takeDesk.view,LinearLayout.LayoutParams(-1,-2))
         liveDeck.addView(
             recordArea,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(118)
+                dp(76)
             )
         )
 
@@ -2560,6 +2566,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         }
                     }
 
+                keeper.start(camera)
+                camera?.let {cam->runCatching{
+                    val opts=androidx.camera.camera2.interop.CaptureRequestOptions.Builder()
+                    detailMessage=LensDetail.apply(this,DevelopUgandaCameraPage.LIVE,cam,false,liveRequestedFps(),opts)
+                    androidx.camera.camera2.interop.Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(opts.build())
+                }}
                 if (!direct) watchLiveStart(generation)
                 resolution.signal(preview.resolutionInfo?.resolution,videoCapture?.resolutionInfo?.resolution,liveRequestedBits,false)
                 resolution.bound(videoCapture?.resolutionInfo?.resolution,liveActiveDynamicRangeLabel,liveActiveFpsLabel,liveRequestedBits)
@@ -7624,6 +7636,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             false
 
         init {
+            tag="live_shutter"
+            contentDescription="Start Live recording"
             CameraControlInk.register(this)
             isClickable =
                 true
@@ -7654,73 +7668,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 canvas
             )
 
-            val cx =
-                width / 2f
-
-            val cy =
-                height / 2f
-
-            val base =
-                minOf(
-                    width,
-                    height
-                ) *
-                    0.29f
-
-            val edge = CameraControlInk.edge(this)
-            val ringColor = ring.color
-            ring.color = edge.ink
-            ring.strokeWidth = 5f + 2f * edge.widthDp * resources.displayMetrics.density
-            canvas.drawCircle(cx, cy, base + 7f, ring)
-            ring.color = ringColor
-            ring.strokeWidth = 5f
-
-            canvas.drawCircle(
-                cx,
-                cy,
-                base +
-                    7f,
-                ring
-            )
-
-            canvas.drawCircle(
-                cx,
-                cy,
-                base,
-                center
-            )
-
-            if (
-                isRecording
-            ) {
-                val half =
-                    base *
-                        0.28f
-
-                canvas.drawRoundRect(
-                    cx -
-                        half,
-                    cy -
-                        half,
-                    cx +
-                        half,
-                    cy +
-                        half,
-                    half *
-                        0.28f,
-                    half *
-                        0.28f,
-                    centerMark
-                )
-            } else {
-                canvas.drawCircle(
-                    cx,
-                    cy,
-                    base *
-                        0.17f,
-                    centerMark
-                )
-            }
+            CaptureFinish.draw(this,canvas,width/2f,height/2f,isRecording,false,false,center)
+            contentDescription=if(isRecording)"Stop recording" else "Start Live recording"
         }
     }
 }

@@ -50,6 +50,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "slowAndHyperlapseCopiesKeepMaster" to {checkSpeedCopies(this,app)},
+            "independentToolJobsAndShutter" to {checkToolJobs(this,app)},
+            "captureModesPhone" to {checkCaptureDesk(this,app,false)},
+            "captureModesFold" to {checkCaptureDesk(this,app,true)},
             "finderSizesAndMasterEncodingRates" to {checkFootageMath()},
             "finderAndVideoOnPhone" to {checkFootageMenu(this,app,false)},
             "finderAndVideoOnFold" to {checkFootageMenu(this,app,true)},

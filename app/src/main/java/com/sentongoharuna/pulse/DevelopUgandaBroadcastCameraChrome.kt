@@ -307,7 +307,8 @@ object DevelopUgandaBroadcastCameraChrome {
             val params = activity.window.attributes
             // Brightness floor is deliberate: DIM saves power/heat but never
             // makes the camera preview unusable. Capture pixels are unaffected.
-            params.screenBrightness = if (dimmed) 0.55f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            if (!dimmed) { ExposureKeeper.applyDisplay(activity);return }
+            params.screenBrightness = minOf(0.55f,ExposureKeeper.screenValue(activity)/100f)
             activity.window.attributes = params
         }
 

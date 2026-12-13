@@ -48,7 +48,7 @@ internal object NumberedToolSetup {
             android.widget.Toast.makeText(a,"Step added to My workflow",android.widget.Toast.LENGTH_SHORT).show()
         })
         body.addView(WorkflowSetup.button(a,"Restore tool defaults","tools.defaults.$number") {
-            p.edit().remove("tools.show.$number").remove(StudioToolActions.key(number)).remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").apply()
+            p.edit().remove("tools.show.$number").remove(StudioToolActions.key(number)).remove(StudioToolActions.job(number)).remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").apply()
             render()
         })
         WorkflowSetup.sheet(a,titles[number-1],body).setOnDismissListener { changed() }

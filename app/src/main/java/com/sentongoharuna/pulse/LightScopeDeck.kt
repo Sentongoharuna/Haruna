@@ -277,7 +277,7 @@ internal class LightScopeDeck(
         addRow(readings, phases)
         addView(columns)
         setWide(false)
-        selectScope(ScopeMode.SURFACE)
+        selectScope(if(StudioToolActions.option(camera,3)) ScopeMode.COMPARE else ScopeMode.SURFACE)
     }
 
     private fun markSelected(tab: Button, selected: Boolean) {

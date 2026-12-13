@@ -185,7 +185,7 @@ object DevelopUgandaAdaptiveFormatUi {
             )
             // The single circular record tally needs its full touch target;
             // the removed Lens/Light neighbours no longer consume this row.
-            compactChildren(action, dp(94))
+            compactChildren(action, dp(76))
         }
 
         private fun applyLive(
@@ -234,8 +234,8 @@ object DevelopUgandaAdaptiveFormatUi {
             )
             resizeRecordArea(
                 recordArea,
-                if (landscape) 88 else 104,
-                if (landscape) 78 else 94,
+                if (landscape) 68 else 76,
+                if (landscape) 56 else 60,
             )
             view<View>("fivemods_8_icon_strip")?.setBackgroundColor(Color.TRANSPARENT)
         }

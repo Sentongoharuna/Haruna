@@ -69,7 +69,7 @@ class FringeDialog : DialogFragment() {
         }
     }
     private fun install(b:Bitmap){
-        revision.incrementAndGet();autoBusy=false;compare=false
+        revision.incrementAndGet();autoBusy=false;compare=StudioToolActions.option(requireContext(),12)
         original=bounded(b);source=FringeCorrection.Source.from(requireNotNull(original))
         setting=true;red.progress=24;blue.progress=24;setting=false
         render("Ready. Inspect a high-contrast edge near a corner.")

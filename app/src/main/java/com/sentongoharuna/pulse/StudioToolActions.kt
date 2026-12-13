@@ -14,12 +14,34 @@ internal object StudioToolActions {
         "Toggle front camera head focus","Show camera capabilities","Open 360° video import",
         "Open 3D reconstruction","Show the lens aperture bar","Open colour alignment"
     )
+    private val jobs=listOf(
+        "Replay a filmed example instead of starting a new pair",
+        "Start Night View with soft shadow lift",
+        "Open the A/B histogram for comparison",
+        "Detect subtle movement when opening history",
+        "Use rapid tracking for action shots",
+        "Restrict recognition to people",
+        "Open headroom and framing guides instead of toggling AF",
+        "Choose still quality instead of inspecting hardware",
+        "Keep the screen awake during 360° reframing",
+        "Require strict matching for 3D points",
+        "Read aperture without showing EV on fixed lenses",
+        "Show the original before the corrected preview"
+    )
+    fun job(n:Int)="tools.job.$n"
+    fun option(c:android.content.Context,n:Int)=WorkflowSetup.prefs(c).getBoolean(job(n),false)
     fun key(n:Int)="tools.direct.$n"
     fun toggle(a:Activity,body:LinearLayout,n:Int) {
         val p=WorkflowSetup.prefs(a)
         val k=key(n)
         WorkflowSetup.toggle(a,body,captions[n-1],k,{p.getBoolean(k,false)}) { on ->
             p.edit().putBoolean(k,on).apply()
+        }
+        val stage=when(n){1,9,10->"Prepare";3,4,12->"Review";5,6,7->"Direct";else->"Shoot"}
+        WorkflowSetup.toggleFor(a,body,jobs[n-1],job(n),stage,{option(a,n)}){on->
+            p.edit().putBoolean(job(n),on).apply()
+            if(n in 1..8 && n!=3 && on && !p.getBoolean(k,false))
+                body.findViewWithTag<View>(k)?.performClick()
         }
     }
     fun directory(a:Activity) {
@@ -83,18 +105,25 @@ internal object StudioToolActions {
 
     fun execute(a:DevelopUgandaCameraActivity,n:Int,row:CameraToolRow,close:()->Unit):Boolean {
         if(!WorkflowSetup.prefs(a).getBoolean(key(n),false) || a.isFinishing || a.isDestroyed) return false
-        val target=targets[n]
+        val custom=option(a,n)
+        val target=if(n==1 && custom)"du_corner_replay_action" else targets[n]
         if(target!=null) {
             val action=row.controls.findViewWithTag<View>(target) ?: return false
             if(!action.isEnabled || !action.hasOnClickListeners()) return false
             close()
+            if(custom && n==2)a.setNightPreviewMode("SOFT")
+            if(custom && n==4)a.setMotionSensitivity("SUBTLE")
             return action.performClick()
         }
         if(n !in 5..8 || (n!=8 && a.studioRecording())) return false
         close()
+        if(custom && n==7){CameraFraming.settings(a,DevelopUgandaCameraPage.MAIN){};return true}
+        if(custom && n==8){PhotoLab.show(a,DevelopUgandaCameraPage.MAIN){};return true}
+        if(custom && n==5 && a.v255SubjectTrackingMode()!="ACTION")a.v255SetTrackingResponse("FAST")
+        val targetType=if(custom)"PERSON" else "AUTO TYPE"
         val message=when(n) {
             5 -> a.v287SetFocusMode(if(a.v255SubjectTrackingMode()=="ACTION") "CONTINUOUS" else "ACTION")
-            6 -> a.v287SetFocusMode(if(a.v255SubjectTrackingMode()=="AUTO TYPE") "CONTINUOUS" else "AUTO TYPE")
+            6 -> a.v287SetFocusMode(if(a.v255SubjectTrackingMode()==targetType) "CONTINUOUS" else targetType)
             7 -> {
                 a.setHeadFocusEnabled(a.headFocusStatus()=="OFF")
                 a.headFocusStatus()

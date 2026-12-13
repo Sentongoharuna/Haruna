@@ -46,8 +46,8 @@ internal object ClarityExport {
             c.runOnUiThread { if(!c.isDestroyed && !c.isFinishing) done(meta) }
         }
     }
-    fun publish(c:Context,file:File):Uri {
-        val name="DU_Clarity_${System.currentTimeMillis()}.mp4"
+    fun publish(c:Context,file:File,prefix:String="DU_Clarity"):Uri {
+        val name="${prefix}_${System.currentTimeMillis()}.mp4"
         if(Build.VERSION.SDK_INT<29) {
             val target=File(c.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: c.filesDir,name)
             try { file.copyTo(target); return Uri.fromFile(target) }

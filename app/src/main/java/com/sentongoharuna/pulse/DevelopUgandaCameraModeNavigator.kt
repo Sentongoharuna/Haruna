@@ -229,8 +229,8 @@ private class DevelopUgandaCameraModeGlyphView(
                 android.graphics.Color.WHITE
             }
         val edge = CameraControlInk.edge(this)
-        val thickness = 2f * edge.widthDp * resources.displayMetrics.density
-        drawGlyph(canvas, unit, edge.ink, thickness)
+        val thickness = if(edge==ControlOutline.DARK) minOf(1.2f,edge.widthDp)*resources.displayMetrics.density else 0f
+        if(thickness>0)drawGlyph(canvas, unit, edge.ink, thickness)
         drawGlyph(canvas, unit, color, 0f)
 
         if (active) {
@@ -245,6 +245,7 @@ private class DevelopUgandaCameraModeGlyphView(
             backgroundPaint.color = accent
             canvas.drawRoundRect(x - half, y - radius, x + half, y + radius, radius, radius, backgroundPaint)
         }
+        if(!WorkflowSetup.prefs(context).getBoolean("shutter.names",true))return
         labelPaint.textSize = unit * .22f
         val available = (width - thickness * 2).coerceAtLeast(1f)
         val measured = labelPaint.measureText(label)
@@ -253,7 +254,7 @@ private class DevelopUgandaCameraModeGlyphView(
         labelPaint.color = edge.ink
         labelPaint.style = Paint.Style.STROKE
         labelPaint.strokeWidth = minOf(thickness, resources.displayMetrics.density * 1.6f)
-        canvas.drawText(label, width * 0.5f, baseline, labelPaint)
+        if(thickness>0)canvas.drawText(label, width * 0.5f, baseline, labelPaint)
         labelPaint.color = color
         labelPaint.style = Paint.Style.FILL
         canvas.drawText(label, width * 0.5f, baseline, labelPaint)

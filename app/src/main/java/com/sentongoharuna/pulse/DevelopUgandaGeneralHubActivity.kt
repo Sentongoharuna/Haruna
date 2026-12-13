@@ -530,6 +530,21 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 Footage.open(home,DevelopUgandaModeProfiles.selected(home).page)
             }.apply {minHeight=dp(48);studioMark("review",skin.stage("Deliver"))}
             movieTools.addView(movieChoice);movieTools.addView(movie)
+            val captureDesk=StudioTileGrid(home,112,2)
+            captureDesk.addView(WorkflowSetup.button(home,"Capture modes","home_capture_modes"){
+                val grid=StudioTileGrid(home,119,2)
+                lateinit var dialog:androidx.appcompat.app.AlertDialog
+                TakeMode.entries.forEach { entry ->
+                    grid.addView(WorkflowSetup.button(home,entry.label,"home_take_"+entry.name){
+                        dialog.dismiss()
+                        home.startActivity(android.content.Intent(home,DevelopUgandaAllProCameraActivity::class.java).putExtra(TakeMode.EXTRA,entry.name))
+                    }.apply {contentDescription=entry.label+". "+entry.note})
+                }
+                dialog=WorkflowSetup.sheet(home,"Main camera",grid)
+            }.apply {minHeight=dp(48);studioMark("MAIN",skin.stage("Shoot"))})
+            captureDesk.addView(WorkflowSetup.button(home,"Shutter & icons","home_shutter"){
+                CaptureFinish.customise(home)
+            }.apply {minHeight=dp(48);studioMark("settings",skin.stage("Prepare"))})
             val choices = profiles.map { mode ->
                 val name = when (mode.page) {
                     DevelopUgandaCameraPage.TIKTOK -> "TikTok"
@@ -585,6 +600,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
             })
             capture.addView(launches)
+            capture.addView(captureDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(5)})
             capture.addView(movieTools,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(5)})
             homeActions["home.video"]=OperatorAction("home.video","Home","Video quality"){movieChoice.performClick()}
             capture.addView(photoTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })

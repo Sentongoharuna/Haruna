@@ -39,7 +39,7 @@ internal object CameraPreviewStyle {
     }
 
     fun labelTree(view: View) {
-        if (view is QMainStateTag) return
+        if (view is QMainStateTag || view.tag=="gi4_professional_record_tally" || view.tag=="du_capture_controls") return
         if (view is TextView && view !is EditText) {
             if (view is Button || view.isClickable) {
                 clearControl(view)
@@ -59,14 +59,8 @@ internal object CameraPreviewStyle {
         override fun getTransformation(source: CharSequence?, view: View?): CharSequence? {
             val display = previous?.getTransformation(source, view) ?: source
             if (display.isNullOrEmpty()) return display
-            return SpannableString(display).apply {
-                setSpan(object : CharacterStyle() {
-                    override fun updateDrawState(paint: TextPaint) {
-                        val radius = label.resources.displayMetrics.density * ControlOutline.DARK.widthDp
-                        paint.setShadowLayer(radius, 0f, 0f, Color.BLACK)
-                    }
-                }, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
+            // Render icons and text in one pass.
+            return SpannableString(display)
         }
 
         override fun onFocusChanged(view: View?, source: CharSequence?, focused: Boolean, direction: Int, oldBounds: Rect?) {
