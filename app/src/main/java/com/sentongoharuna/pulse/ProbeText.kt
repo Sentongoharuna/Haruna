@@ -26,7 +26,7 @@ internal object ProbeText {
         else->"Camera"
     }
     fun level(l:LensReport)=when(val v=l.characteristics?.get(Key.INFO_SUPPORTED_HARDWARE_LEVEL)){
-        Key.INFO_SUPPORTED_HARDWARE_LEVEL_LEVEL_3->"Level 3"
+        Key.INFO_SUPPORTED_HARDWARE_LEVEL_3->"Level 3"
         Key.INFO_SUPPORTED_HARDWARE_LEVEL_FULL->"Full"
         Key.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED->"Limited"
         Key.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY->"Legacy"

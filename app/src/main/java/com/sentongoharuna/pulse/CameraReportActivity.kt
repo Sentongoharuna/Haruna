@@ -77,7 +77,7 @@ class CameraReportActivity:AppCompatActivity() {
         }
         scroll=ScrollView(this).apply {
             setBackgroundColor(skin.page)
-            addView(page,ScrollView.LayoutParams(-1,-2))
+            addView(page,FrameLayout.LayoutParams(-1,-2))
             isFillViewport=true
         }
         setContentView(scroll)
