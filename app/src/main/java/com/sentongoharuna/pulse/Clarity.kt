@@ -197,6 +197,8 @@ internal object Clarity {
             }
             toggle("sharpen","Sharpen fine detail",{style.sharpen}) { style.copy(sharpen=it) }
             toggle("smooth","Smooth flat areas",{style.smooth}) { style.copy(smooth=it) }
+            toggle("colour","Clean colour noise in shadows",{style.colourClean}) { style.copy(colourClean=it) }
+            choice("colour_amount","Shadow colour cleanup",(0..100).toList(),"%",{style.colourStrength}) { style.copy(colourStrength=it) }
             toggle("diagonals","Include diagonal detail",{style.diagonals}) { style.copy(diagonals=it) }
             toggle("noise_guard","Avoid sharpening isolated noise",{style.noiseGuard}) { style.copy(noiseGuard=it) }
             toggle("texture","Boost fine textures",{style.texture}) { style.copy(texture=it) }

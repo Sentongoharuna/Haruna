@@ -50,6 +50,12 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "shadowColourIsolationAndPortableLooks" to { checkShadowCleanupAndFiles() },
+            "shotDeskStagesOnPhone" to { checkShotPlan(this,app,false) },
+            "shotDeskStagesOnFold" to { checkShotPlan(this,app,true) },
+            "switchFinderPinAndCameraIsolation" to { checkFinder(this,app) },
+            "clarityPreviewCopyCancelAndRestore" to { checkLooks(this,app) },
+            "starsAcrossToolsAndLookFiles" to { checkStars(this,app) },
             "interfaceStudioPhoneAndSavedLooks" to { checkInterface(this,app,false) },
             "interfaceStudioFoldAndCameraDials" to { checkInterface(this,app,true) },
             "tactileSwitchesAndGestureCancellation" to { checkTactileSwitches(this,app) },

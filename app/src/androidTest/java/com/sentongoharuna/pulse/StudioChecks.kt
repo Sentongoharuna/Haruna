@@ -29,7 +29,7 @@ internal fun checkStudioOptions(test:Instrumentation,app:Context)=with(GuideChec
         fun snapshot(bank:CameraSwitches)=bank.groups.flatMap { g->g.options.map { it.read() } }
         for(bank in banks) {
             val original=banks.map(::snapshot)
-            check(original.all { it.size==52 })
+            check(original.all { it.size==53 })
             bank.groups.forEachIndexed { i,group ->
                 group.options.forEachIndexed { j,option ->
                     val start=option.read()

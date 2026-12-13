@@ -8,7 +8,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 
-/** Full-size luma-only filter. The loupe uses the same edge weight and limiting curve. */
+/** Full-size luma filter with optional shadow chroma cleanup. The loupe uses the same edge weight and limiting curve. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class ClarityEffect(val style:ClarityStyle):GlEffect {
     override fun toGlShaderProgram(context:Context,useHdr:Boolean)=object:BaseGlShaderProgram(useHdr,1) {
@@ -17,10 +17,11 @@ internal class ClarityEffect(val style:ClarityStyle):GlEffect {
             """precision highp float;
                uniform sampler2D frame;
                uniform float dx,dy,gain,clean,threshold,protect,halos;
-               uniform float diagonals,noiseGuard,textureGain,balance;
+               uniform float diagonals,noiseGuard,textureGain,balance,chroma;
                varying vec2 uv;
                const vec3 weights=vec3(.2126,.7152,.0722);
-               float light(vec2 p){ return dot(texture2D(frame,clamp(p,0.,1.)).rgb,weights)*255.; }
+               vec3 sampleRGB(vec2 p){ return texture2D(frame,clamp(p,0.,1.)).rgb; }
+               float light(vec2 p){ return dot(sampleRGB(p),weights)*255.; }
                void main(){
                    vec4 c=texture2D(frame,uv);
                    float mid=dot(c.rgb,weights)*255.;
@@ -43,7 +44,18 @@ internal class ClarityEffect(val style:ClarityStyle):GlEffect {
                    float guard=mix(1.,clamp(min(mid,255.-mid)/32.,0.,1.),protect);
                    float cap=mix(48.,max(1.,12.-span*.085),halos);
                    float offset=clamp(detail*(edge*gain*fine*weight-(1.-edge)*clean)*guard,-cap,cap);
-                   gl_FragColor=vec4(clamp(c.rgb+offset/255.,0.,1.),c.a);
+                   vec3 delta=vec3(0.);
+                   if(chroma>0. && mid<170. && span<40.){
+                       vec3 avg=(sampleRGB(uv-vec2(dx,0.))+sampleRGB(uv+vec2(dx,0.))
+                                +sampleRGB(uv-vec2(0.,dy))+sampleRGB(uv+vec2(0.,dy)))*.25;
+                       float lum=(l+r+t+b)*.25-mid;
+                       vec3 diff=255.*(avg-c.rgb)-lum;
+                       float peak=max(abs(diff.r),max(abs(diff.g),abs(diff.b)));
+                       float amount=chroma*clamp((170.-mid)/100.,0.,1.)*clamp(1.-max(span,abs(lum))/40.,0.,1.)
+                                    *clamp((56.-peak)/24.,0.,1.);
+                       delta=diff*amount;
+                   }
+                   gl_FragColor=vec4(clamp(c.rgb+(vec3(offset)+delta)/255.,0.,1.),c.a);
                }"""
         )
         private var x=1f
@@ -67,6 +79,7 @@ internal class ClarityEffect(val style:ClarityStyle):GlEffect {
             gl.setFloatUniform("diagonals",if(style.diagonals) 1f else 0f)
             gl.setFloatUniform("noiseGuard",if(style.noiseGuard) 1f else 0f)
             gl.setFloatUniform("textureGain",if(style.texture) .45f else 0f)
+            gl.setFloatUniform("chroma",if(style.enabled && style.colourClean)style.colourStrength*.01f else 0f)
             gl.setFloatUniform("balance",style.balance*.01f)
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)

@@ -56,6 +56,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private val muted = DevelopUgandaFivemods8Theme.contentDim
     private val red = DevelopUgandaFivemods8Theme.record
 
+    internal val lookFiles:LookFiles=LookFiles(this)
     private val handler = Handler(Looper.getMainLooper())
     private val cards = mutableListOf<CardRefs>()
     private var refreshHomeLayout: (() -> Unit)? = null
@@ -492,6 +493,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(titleRow,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
 
             val home = this@DevelopUgandaGeneralHubActivity
+            if(skin.flag("rail"))addView(session.rail,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(9)})
             val profiles = DevelopUgandaModeProfiles.all()
             val capture = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
             val workspace = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
@@ -600,6 +602,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             (workflowActions.getChildAt(0) as Button).studioMark("workflow",studioTint(DevelopUgandaCameraPage.TIKTOK))
             (workflowActions.getChildAt(1) as Button).studioMark("review",studioTint(DevelopUgandaCameraPage.STATUS))
             capture.addView(workflowActions,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
+            val fast = StudioTileGrid(home,119,2)
+            fast.addView(WorkflowSetup.button(home,"Find switch","home_find_switch") {
+                SwitchFinder(home,session.current){session.sync()}.show()
+            }.apply {studioMark("finder",skin.stage("Shoot"))})
+            fast.addView(WorkflowSetup.button(home,"Clarity looks","home_recipes") {
+                ClarityLooks.show(home,session.current.page) {session.sync()}
+            }.apply {studioMark("clarity",skin.stage("Review"))})
+            capture.addView(fast,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
             val setup = StudioTileGrid(home, 135, 4)
             setup.addView(tile("Camera settings", R.drawable.studio_camera) { v267Open(DevelopUgandaV275CameraSettingsActivity::class.java) })
             setup.addView(tile("Workflow settings", R.drawable.studio_settings) { v267Open(DevelopUgandaV275WorkflowSettingsActivity::class.java) })
@@ -682,6 +692,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             homeItems["All switches"]=shortcuts.getChildAt(0)
             homeItems["12 tools"]=shortcuts.getChildAt(1)
             homeItems["Shot path"]=titleRow.findViewWithTag<View>("home_shot_path")
+            homeItems["Find switch"]=fast.getChildAt(0)
+            homeItems["Clarity looks"]=fast.getChildAt(1)
+            homeActions["home.find"]=OperatorAction("home.find","Home","Find switch") { SwitchFinder(home,session.current){session.sync()}.show() }
+            homeActions["home.recipes"]=OperatorAction("home.recipes","Home","Clarity looks") { ClarityLooks.show(home,session.current.page) {session.sync()} }
+            homeActions["home.plan"]=OperatorAction("home.plan","Home","Shot desk") { session.openStep() }
             homeActions["home.interface"]=OperatorAction("home.interface","Home","Interface Studio") { customize() }
             homeActions["home.desk"]=OperatorAction("home.desk","Home","Camera switches") { session.current.show(home) { session.sync() } }
             homeActions["home.path"]=OperatorAction("home.path","Home","Shot path") { StudioPath.show(home,session.current) { session.sync() } }

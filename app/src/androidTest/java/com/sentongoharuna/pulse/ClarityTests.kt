@@ -176,6 +176,8 @@ internal fun checkClarityExport(test:Instrumentation,app:Context) = with(GuideCh
             var copy:Activity?=null
             try {
                 readyClarity()
+                click("clarity_colour")
+                check(Clarity.reviewStyle(app,uri).colourClean)
                 click("clarity_export")
                 val limit=SystemClock.elapsedRealtime()+55000
                 while(!ui { find("clarity_play")?.visibility==View.VISIBLE }) {

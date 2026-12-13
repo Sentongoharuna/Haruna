@@ -26,18 +26,38 @@ internal object StudioToolActions {
         val body=WorkflowSetup.column(a)
         body.addView(WorkflowSetup.title(a,"On goes straight to the named action when you tap Open. Off opens the controls first."))
         val groups=linkedMapOf("Scene" to listOf(1,2,3,10),"Tracking" to listOf(4,5,6,7),"Capture" to listOf(8,9,11,12))
-        val tabs=StudioTileGrid(a,86,3)
+        val p=WorkflowSetup.prefs(a)
+        val tabs=StudioTileGrid(a,67,4)
         val list=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL }
         body.addView(tabs)
         body.addView(list)
         fun render(name:String) {
             list.removeAllViews()
-            groups.keys.forEachIndexed { index,title -> tabs.getChildAt(index).isSelected=title==name }
-            for(n in groups.getValue(name)) {
+            (groups.keys.toList()+"Stars").forEachIndexed { index,title -> tabs.getChildAt(index).isSelected=title==name }
+            val ids=if(name=="Stars")(1..12).filter { p.getBoolean("tools.star.$it",false) } else groups.getValue(name)
+            if(ids.isEmpty())list.addView(WorkflowSetup.title(a,"Star a tool in Scene, Tracking or Capture. Your shortcuts appear here."))
+            for(n in ids) {
                 val heading=WorkflowSetup.title(a,n.toString().padStart(2,'0')+"   "+NumberedToolSetup.titles[n-1])
                 heading.setPadding(6,22,6,12)
                 heading.setTypeface(heading.typeface,android.graphics.Typeface.BOLD)
-                list.addView(heading)
+                val header=LinearLayout(a).apply {gravity=android.view.Gravity.CENTER_VERTICAL}
+                header.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
+                val starKey="tools.star.$n"
+                val star=WorkflowSetup.button(a,"","directory_star_$n") {
+                    p.edit().putBoolean(starKey,!p.getBoolean(starKey,false)).apply()
+                    render(name)
+                }.apply {
+                    val saved=p.getBoolean(starKey,false)
+                    isSelected=saved
+                    contentDescription=(if(saved)"Unstar " else "Star ")+NumberedToolSetup.titles[n-1]
+                    text=if(saved)"★" else "☆"
+                    textSize=21f
+                    setPadding(0,0,0,0)
+                    setTextColor(InterfaceSkin.active(a).stage("Prepare"))
+                }
+                val side=DevelopUgandaFivemods8Theme.touchMinimumPx
+                header.addView(star,LinearLayout.LayoutParams(side,side))
+                list.addView(header)
                 toggle(a,list,n)
                 val actions=StudioTileGrid(a,106,2)
                 actions.addView(WorkflowSetup.button(a,"Open","directory_open_$n") {
@@ -50,7 +70,9 @@ internal object StudioToolActions {
                 if(n==8) list.addView(WorkflowSetup.title(a,"This camera path has no verified global shutter."))
             }
         }
-        for(name in groups.keys) tabs.addView(WorkflowSetup.button(a,name,"directory_$name") { render(name) })
+        for(name in groups.keys.toList()+"Stars") tabs.addView(WorkflowSetup.button(a,name,"directory_$name") { render(name) }.apply {
+            minWidth=0;minimumWidth=0;setPadding(3,2,3,2)
+        })
         render("Scene")
         WorkflowSetup.sheet(a,"Main camera · 12 tools",body)
     }

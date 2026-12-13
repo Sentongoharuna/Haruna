@@ -20,6 +20,9 @@ internal object StudioPath {
         val d=a.resources.displayMetrics.density
         fun px(n:Int)=(d*n).roundToInt()
         val body=WorkflowSetup.column(a)
+        val desk=WorkflowSetup.button(a,"Shot desk   ·   assign a tool to each step","path_plan") {}
+        desk.studioMark("workflow",InterfaceSkin.active(a).accent)
+        body.addView(desk)
         val chooser=StudioTileGrid(a,125,3)
         body.addView(chooser)
         val chain=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL }
@@ -122,7 +125,12 @@ internal object StudioPath {
             tabs.add(b)
             chooser.addView(b)
         }
-        render(bank.groups.firstOrNull { it.key==p.getString(slot,null) } ?: bank.groups.first())
+        fun selected()=bank.groups.firstOrNull { it.key==p.getString(slot,null) } ?: bank.groups.first()
+        desk.setOnClickListener {
+            WorkflowTouch.action(it)
+            ShotDesk(a,bank) { render(selected());changed() }.show(false)
+        }
+        render(selected())
         body.addView(WorkflowSetup.button(a,"Add this camera’s path to My workflow","path_add") {
             OperatorWorkflow.add(a,"path.$page")
             Toast.makeText(a,"Shot path added",Toast.LENGTH_SHORT).show()

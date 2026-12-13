@@ -42,7 +42,19 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
     val tab get()=string("tabs","Key")
     val tools get()=string("order","").split(",").filter { it.isNotBlank() }.distinct()
     val layout get()=string("columns","Adaptive")
-    fun stage(name:String):Int=spec.optInt("stage.$name",accent) or Color.BLACK
+    fun stage(name:String):Int {
+        val color=when(name) {
+            "Prepare" -> 0xfffaca80.toInt()
+            "Shoot" -> 0xff65dcff.toInt()
+            "Direct" -> 0xffc8adff.toInt()
+            "Review" -> 0xff84edb0.toInt()
+            "Deliver" -> 0xffffa0ba.toInt()
+            "Advanced" -> 0xff9bbdff.toInt()
+            else -> accent
+        }
+        val fallback=if(flag("spectrum") && ColorUtils.calculateContrast(color,panel)>=4.5 && ColorUtils.calculateContrast(color,page)>=4.5) color else accent
+        return spec.optInt("stage.$name",fallback) or Color.BLACK
+    }
     fun mode(page:DevelopUgandaCameraPage,fallback:Int):Int=if(spec.has("lens."+page.name)) spec.optInt("lens."+page.name,fallback) or Color.BLACK else fallback
     fun colourFor(part:DevelopUgandaAppearance.Surface,muted:Boolean,base:Int,manual:Boolean):Int {
         if(manual && flag("keepOverrides"))return base

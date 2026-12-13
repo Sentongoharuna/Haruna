@@ -175,7 +175,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             val raw=input.text.toString().trim().removePrefix("#")
             if(!Regex("[A-Fa-f0-9]{6}").matches(raw)) {input.error="Enter six hexadecimal digits";return@setOnClickListener}
             val tone=Color.parseColor("#"+raw)
-            if((key.startsWith("stage.") || key.startsWith("lens.")) && ColorUtils.calculateContrast(tone,skin.panel)<3) {
+            if((key.startsWith("stage.") || key.startsWith("lens.")) && minOf(ColorUtils.calculateContrast(tone,skin.panel),ColorUtils.calculateContrast(tone,skin.page))<4.5) {
                 input.error="Use a brighter colour for this control";return@setOnClickListener
             }
             skin.spec.put(key,tone)
@@ -243,6 +243,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     private fun home() {
         choices("Unfolded layout","columns",listOf("Adaptive","Stacked"),"Adaptive")
         slider("split","First pane width",44,56,skin.n("split",50,44,56),"%")
+        control("rail","Show the five shot steps on Home")
         control("toolsFirst","Camera tools first",false)
         control("knobs","Show Clarity and bitrate dials")
         control("reverseKnobs","Reverse dial order",false)
@@ -276,6 +277,12 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         val grid=StudioTileGrid(a,129,3)
         for(stage in SwitchDesign.stages)grid.addView(colourItem(stage,"stage.$stage",skin.stage(stage)))
         add(grid)
+        choices("Step markers","nodes",listOf("Round","Keys"),"Round")
+        control("stepLines","Connect shot steps with lines")
+        control("stepTool","Show routes under the steps on wide screens")
+        WorkflowSetup.toggle(a,content,"Different colours for each step","ui_spectrum",{skin.flag("spectrum")}) {
+            skin.spec.put("spectrum",it);draw(4,false)
+        }
         note("Camera accents")
         val cameras=StudioTileGrid(a,129,3)
         for(mode in DevelopUgandaModeProfiles.all()) {
@@ -309,6 +316,13 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             })
             add(pair)
         }
+        if(a is DevelopUgandaGeneralHubActivity) {
+            val files=StudioTileGrid(a,120,2)
+            files.addView(action("Export look","export"){a.lookFiles.export(skin)})
+            files.addView(action("Import look","import"){a.lookFiles.load { imported -> skin=imported;draw(0) }})
+            add(files)
+            note("Export saves the current interface draft only. Import previews a look before you apply it.")
+        }
         val undo=saved.getString("undo",null)
         add(action("Load previous interface","undo") {skin=InterfaceSkin.read(undo);draw(0)}.apply {isEnabled=undo!=null})
         add(action("Restore Blueprint defaults","reset") {skin=InterfaceSkin();draw(0)})
@@ -330,7 +344,8 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         update()
         scroll.post { scroll.scrollTo(0,y) }
     }
-    fun show() {
+    fun show(initial:InterfaceSkin?=null) {
+        if(initial!=null)skin=initial.copy()
         categories.forEachIndexed { i,name ->
             tabs.addView(action(name,"tab_$i") { draw(i) }.apply {
                 minWidth=0;minimumWidth=0;setPadding(0,px(4),0,px(4))

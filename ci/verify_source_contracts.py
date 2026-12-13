@@ -226,7 +226,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29806' in gradle and 'versionName = "298.06-interface"' in gradle,
+need('versionCode = 29807' in gradle and 'versionName = "298.07-shotdesk"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -825,12 +825,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29806',
-    'versionName = "298.06-interface"',
-    "Run all 125 bounded API 35 device tests",
+    'versionCode = 29807',
+    'versionName = "298.07-shotdesk"',
+    "Run all 131 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29806-INTERFACE-APK-",
+    "00-DOWNLOAD-DU29807-SHOTDESK-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1194,8 +1194,12 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 125, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 131, "Studio device-test roster incomplete")
 for file, tokens in {
+    "ShotDesk.kt": ("class ShotPlan", "fun mark(", "fun assign(", "ShotRail", "plan_toggle", "bank.review"),
+    "SwitchFinder.kt": ("setHomeFlag", "doAfterTextChanged", "finder_option_", "option.read()"),
+    "LookFiles.kt": ("OpenDocument", "CreateDocument", "look.contrast()", "duLook"),
+    "ClarityLooks.kt": ("ClarityImage.sample", "transfer(style,original)", "looks_restore"),
     "InterfaceStudio.kt": ("ui_apply", "InterfaceSkin.install", "ui_sample", "undo", "toolsFirst", "skin.contrast()"),
     "InterfaceSkin.kt": ("du_interface_studio","colourFor", "calculateContrast", "stage.", "lens."),
     "ClarityRack.kt": ("ACTION_CANCEL", "ACTION_SET_PROGRESS", "Clarity.key(mode)", "reverseKnobs", "rack_apply"),
@@ -1215,7 +1219,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.06-interface",
+    "release": "298.07-shotdesk",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

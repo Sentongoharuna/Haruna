@@ -43,6 +43,7 @@ internal class CameraSwitches(private val c:Context, val page:DevelopUgandaCamer
             clarity("sharp","Sharpen fine detail",{it.sharpen}) { copy(sharpen=it) },
             clarity("smooth","Smooth flat areas",{it.smooth}) { copy(smooth=it) },
             clarity("diagonals","Include diagonal detail",{it.diagonals}) { copy(diagonals=it) },
+            clarity("colour","Clean colour noise in shadows",{it.colourClean}) { copy(colourClean=it) },
             clarity("noise","Avoid sharpening isolated noise",{it.noiseGuard}) { copy(noiseGuard=it) },
             clarity("texture","Boost fine textures",{it.texture}) { copy(texture=it) },
             clarity("halo","Limit edge halos",{it.halo}) { copy(halo=it) },
@@ -99,6 +100,15 @@ internal class CameraSwitches(private val c:Context, val page:DevelopUgandaCamer
             spot("clip","Show clipped channels"),spot("delta","Difference from reference")
         ))
     )
+    private fun pinKey(g:Group)="home.pin.$page."+g.key
+    fun homeFlag(g:Group):Option {
+        val id=prefs.getString(pinKey(g),null)
+        return g.options.firstOrNull { it.id==id } ?: g.options.first()
+    }
+    fun setHomeFlag(g:Group,o:Option) {
+        require(g in groups && o in g.options)
+        prefs.edit().putString(pinKey(g),o.id.takeUnless { it==g.options.first().id }).apply()
+    }
     fun openTool(a:Activity,key:String) {
         when(key) {
             "clarity" -> Clarity.launch(a,page)
@@ -169,6 +179,12 @@ internal class StudioSwitchboard(private val a:Activity) {
         WorkflowTouch.bind(this,WorkflowTouch.Group.CARDS)
     }
     val rack:ClarityRack=ClarityRack(a) { sync() }
+    val rail:ShotRail=ShotRail(a,"desk_step_") { openStep(it) }
+    fun openStep(i:Int?=null) {
+        val bank=current
+        if(i!=null)ShotPlan(a,bank).choose(i)
+        ShotDesk(a,bank) { sync() }.show()
+    }
     private val refreshers=mutableListOf<(Boolean)->Unit>()
     val header=WorkflowSetup.title(a,"").apply {
         tag="desk_header"
@@ -180,8 +196,9 @@ internal class StudioSwitchboard(private val a:Activity) {
         val bank=current
         dial.update(bank.page)
         rack.sync()
+        rail.display(ShotPlan(a,bank))
         val label=studioName(bank.page)+" camera tools"+if(InterfaceSkin.active(a).flag("count"))
-            "   ·   "+bank.groups.count { it.options.first().read() }+"/"+bank.groups.size+" on" else ""
+            "   ·   "+bank.groups.count { bank.homeFlag(it).read() }+"/"+bank.groups.size+" on" else ""
         header.text=label
         header.contentDescription=label
         refreshers.forEach { it(animate) }
@@ -193,7 +210,6 @@ internal class StudioSwitchboard(private val a:Activity) {
             tag="desk_row_"+group.key
             minimumHeight=px(56)
         }
-        WorkflowMenuStyle.label(button,group.title,if(InterfaceSkin.active(a).flag("captions"))group.caption else "")
         button.studioMark(group.key,group.color)
         button.setPaddingRelative(px(10),px(7),px(3),px(7))
         button.minHeight=px(52)
@@ -206,9 +222,19 @@ internal class StudioSwitchboard(private val a:Activity) {
             minimumHeight=px(52)
             addView(badge,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
         }
-        fun option()=current.groups.first { it.key==group.key }.options.first()
+        fun option():CameraSwitches.Option {
+            val bank=current
+            return bank.homeFlag(bank.groups.first { it.key==group.key })
+        }
+        var lastId=""
         fun refresh(animate:Boolean) {
             val flag=option()
+            if(lastId!=flag.id) {
+                lastId=flag.id
+                val caption=if(flag.id==group.options.first().id)group.caption else "★ "+flag.label
+                WorkflowMenuStyle.label(button,group.title,if(InterfaceSkin.active(a).flag("captions"))caption else "")
+                button.contentDescription=group.title+". "+flag.label+". Hold for individual switches."
+            }
             val on=flag.read()
             badge.show(on,StudioCardStyle.badge(a),animate && StudioCardStyle.motion(a))
             target.contentDescription=studioName(current.page)+" · "+flag.label

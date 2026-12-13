@@ -16,7 +16,8 @@ internal data class ClarityStyle(
     val radius:Int=1, val threshold:Int=6, val smoothing:Int=30, val zoom:Int=3,
     val x:Int=50, val y:Int=50,
     val diagonals:Boolean=true, val noiseGuard:Boolean=true, val texture:Boolean=false,
-    val balance:Int=0, val peaking:Boolean=false, val zebra:Boolean=false, val motionRate:Boolean=false
+    val balance:Int=0, val peaking:Boolean=false, val zebra:Boolean=false, val motionRate:Boolean=false,
+    val colourClean:Boolean=false,val colourStrength:Int=55
 ) {
     fun encode()=JSONObject().apply {
         put("richer",richer)
@@ -44,21 +45,26 @@ internal data class ClarityStyle(
         put("peaking",peaking)
         put("zebra",zebra)
         put("motionRate",motionRate)
+        put("colourClean",colourClean)
+        put("colourStrength",colourStrength)
     }.toString()
     fun captureChanged(other:ClarityStyle)=richer!=other.richer || uhd!=other.uhd || boost!=other.boost || motionRate!=other.motionRate
-    val applies get()=enabled && ((sharpen && strength>0) || (smooth && smoothing>0))
+    val applies get()=enabled && ((sharpen && strength>0) || (smooth && smoothing>0) || (colourClean && colourStrength>0))
     fun preset(index:Int):ClarityStyle {
-        val base=copy(enabled=true,sharpen=true,halo=true,protect=true,smooth=true,radius=1,diagonals=true,noiseGuard=true,texture=false,balance=0)
+        val base=copy(enabled=true,sharpen=true,halo=true,protect=true,smooth=true,radius=1,diagonals=true,noiseGuard=true,texture=false,balance=0,colourClean=false,colourStrength=55)
         return when(index) {
             1 -> base.copy(strength=95,threshold=4,smoothing=15,texture=true,balance=-20)
             2 -> base.copy(strength=38,threshold=10,smoothing=46)
-            3 -> base.copy(strength=40,threshold=16,smoothing=72,radius=2)
+            3 -> base.copy(strength=40,threshold=16,smoothing=72,radius=2,colourClean=true,colourStrength=65)
             4 -> base.copy(strength=85,threshold=8,smoothing=25,radius=2,texture=true,balance=-10)
+            5 -> base.copy(strength=50,threshold=12,smoothing=55,colourClean=true,colourStrength=85)
+            6 -> base.copy(strength=80,threshold=5,smoothing=20,texture=true,colourClean=true,colourStrength=32)
+            7 -> base.copy(strength=55,threshold=9,smoothing=32,colourClean=true,colourStrength=45,balance=-30)
             else -> base.copy(strength=65,threshold=6,smoothing=30)
         }
     }
     companion object {
-        val names=arrayOf("Natural","Fine text","Portrait","Low light","Architecture")
+        val names=arrayOf("Natural","Fine text","Portrait","Low light","Architecture","Soft shadows","Print & signs","Stage lights")
         fun decode(raw:String?):ClarityStyle? {
             if(raw==null) return null
             return runCatching {
@@ -70,7 +76,7 @@ internal data class ClarityStyle(
                     flag("refresh",false),flag("location"),n("strength",65,150),n("radius",1,4,1),
                     n("threshold",6,40),n("smoothing",30),n("zoom",3,8,1),n("x",50),n("y",50),
                     flag("diagonals"),flag("noiseGuard"),flag("texture",false),
-                    n("balance",0,50,-50),flag("peaking",false),flag("zebra",false),flag("motionRate",false))
+                    n("balance",0,50,-50),flag("peaking",false),flag("zebra",false),flag("motionRate",false),flag("colourClean",false),n("colourStrength",55))
             }.getOrNull()
         }
     }
@@ -113,6 +119,8 @@ internal object ClarityImage {
         }
         val gain=if(s.sharpen) s.strength*.01f else 0f
         val clean=if(s.smooth) s.smoothing*.01f else 0f
+        // Sample from an immutable neighbourhood so processing order never changes the result.
+        val sourceRGB=if(s.enabled && s.colourClean && s.colourStrength>0)rgb.copyOf() else null
         val monitor=if(s.peaking || s.zebra) IntArray(rgb.size) else null
         var changed=0
         for(y in 0 until h) {
@@ -153,10 +161,25 @@ internal object ClarityImage {
                 val fine=if(s.texture) 1f+.45f*(1f-span/72f).coerceIn(0f,1f) else 1f
                 val weight=1f+(if(detail<0f) -s.balance else s.balance)*.01f
                 val offset=(detail*(edge*gain*fine*weight-(1f-edge)*clean)*guard).coerceIn(-limit,limit).roundToInt()
-                if(offset==0) continue
+                if(offset==0 && sourceRGB==null) continue
                 val c=rgb[i]
-                rgb[i]=Color.rgb((Color.red(c)+offset).coerceIn(0,255),(Color.green(c)+offset).coerceIn(0,255),
-                    (Color.blue(c)+offset).coerceIn(0,255))
+                var dr=0;var dg=0;var db=0
+                if(sourceRGB!=null && mid<170f && span<40f) {
+                    val ca=sourceRGB[y*w+maxOf(0,x-s.radius)]
+                    val cb=sourceRGB[y*w+minOf(w-1,x+s.radius)]
+                    val cc=sourceRGB[top+x]
+                    val cd=sourceRGB[bottom+x]
+                    val dy=(left+right+up+down)*.25f-mid
+                    val rr=(Color.red(ca)+Color.red(cb)+Color.red(cc)+Color.red(cd))*.25f-Color.red(c)-dy
+                    val gg=(Color.green(ca)+Color.green(cb)+Color.green(cc)+Color.green(cd))*.25f-Color.green(c)-dy
+                    val bb=(Color.blue(ca)+Color.blue(cb)+Color.blue(cc)+Color.blue(cd))*.25f-Color.blue(c)-dy
+                    val amount=s.colourStrength*.01f*((170f-mid)/100f).coerceIn(0f,1f)*
+                        (1f-maxOf(span,abs(dy))/40f).coerceIn(0f,1f)*
+                        ((56f-maxOf(abs(rr),abs(gg),abs(bb)))/24f).coerceIn(0f,1f)
+                    dr=(rr*amount).roundToInt();dg=(gg*amount).roundToInt();db=(bb*amount).roundToInt()
+                }
+                rgb[i]=Color.rgb((Color.red(c)+offset+dr).coerceIn(0,255),(Color.green(c)+offset+dg).coerceIn(0,255),
+                    (Color.blue(c)+offset+db).coerceIn(0,255))
                 if(rgb[i]!=c) changed++
             }
         }

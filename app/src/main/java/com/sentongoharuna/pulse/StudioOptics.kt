@@ -178,6 +178,7 @@ internal class StudioMark(private val kind:String,private val tint:Int):Drawable
             "TIKTOK" -> { box(5,2,19,22);line(10,8,15,12);line(15,12,10,16);line(10,16,10,8) }
             "STATUS" -> { c.drawArc(3f,3f,21f,21f,-65f,252f,false,pen);c.drawArc(3f,3f,21f,21f,207f,47f,false,pen);line(12,7,12,12);line(12,12,16,14) }
             "INTERVIEW" -> { box(9,2,15,14);c.drawArc(5f,4f,19f,18f,0f,180f,false,pen);line(12,18,12,22);line(9,22,15,22) }
+            "finder" -> { dot(10,10,7f);line(15,15,22,22) }
             "clarity" -> { dot(10,10,7f);line(15,15,22,22);line(7,10,13,10);line(10,7,10,13) }
             "resolution" -> { box(2,4,22,20);line(6,12,6,8);line(6,8,10,8);line(14,16,18,16);line(18,16,18,12) }
             "composition" -> { box(2,3,22,21);for(i in listOf(9,15)){line(2,i,22,i);line(i,3,i,21)} }
