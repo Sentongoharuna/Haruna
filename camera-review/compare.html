@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Develop Uganda • Compare video and photos</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1110px;background:#061720;color:#eef9fc;padding:clamp(16px,4vw,44px);font:16px/1.5 system-ui,sans-serif}h1,h2,h3,p{margin:.4em 0}h1{font-size:clamp(32px,6vw,60px);line-height:1.08;letter-spacing:-.04em}p{color:#c3d7dc}header,section{margin:0 0 32px}header small,span,a,output{color:#7cf5d6}small,span{font:600 13px monospace;letter-spacing:.07em}a{text-decoration-thickness:1px;text-underline-offset:4px;font-weight:650}article,.stage{border:1px solid #365967;border-radius:18px;background:#0f2a35;padding:clamp(12px,2vw,21px)}article h3{margin-top:14px;line-height:1.3}article p{font-size:15px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}label.file,button,select{position:relative;border:1px solid #51818d;background:#163d4b;color:#f4ffff;border-radius:12px;min-height:48px;display:inline-flex;justify-content:center;align-items:center;padding:10px 14px;font:600 15px system-ui;cursor:pointer;overflow:hidden}label.file{flex:1;min-width:105px}input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}button:focus-visible,select:focus-visible,label:focus-within{outline:3px solid #63ead0}canvas{display:block;touch-action:none;cursor:move;background:#041118;border-radius:10px;width:100%;height:clamp(240px,45vw,420px)}input[type=range]{width:100%;accent-color:#6fecc9;height:36px;margin:0}.flex{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.flex span{overflow-wrap:anywhere;max-width:100%}#what{font-size:14px;overflow-wrap:anywhere}#metric{font-size:26px;color:#ffce87;font-weight:700}@media print{body{color:#102733;background:white}article,.stage{background:#f6fbfc;break-inside:avoid}a,p,span,small,#metric{color:#163f4c!important}.controls{display:none}}
+nav{column-gap:24px!important}nav a{padding:9px 0}.clips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.clips video{display:block;background:#061820;width:100%;height:clamp(175px,34vw,380px);object-fit:contain;border-radius:8px}.clips p{font:14px/1.5 system-ui;overflow-wrap:anywhere}.clips label.file{display:flex;width:100%;margin:14px 0 10px;font-size:14px;padding:8px 3px}input[type=file]{width:100%;height:100%}button:disabled{color:#a4b9c1;background:#122d37;cursor:default}#timer{font:14px/1.6 monospace;white-space:pre-wrap;color:#89f5dc}summary{color:#90f1e5;cursor:pointer;padding:14px 0 0}section{scroll-margin-top:14px}#notice{font-size:15px}
+.readings{font-size:14px;color:#c3d7dc;overflow-wrap:anywhere;margin-bottom:8px}.readings strong{color:#83f5dc;font-size:clamp(19px,3vw,28px);font-variant-numeric:tabular-nums}.readings button{margin-top:6px;min-width:0;padding:6px;max-width:100%;font-size:14px}.clips label.file{min-width:0}#report{color:#92f5df}#report:disabled{display:none}nav a{font-size:15px}</style>
+<header><small>DEVELOP UGANDA &nbsp; / &nbsp; V298.08</small><h1>Check camera quality</h1><p>Compare original recordings, paused frames or photos. Your files stay in this browser.</p><nav class="controls"><a href="#videos">Compare video</a><a href="#photos">Inspect photos</a><a href="#guide">Camera settings</a><a href="#apps">10 camera apps</a></nav></header>
+<section id="videos" class="stage"><small>01 &nbsp; / &nbsp; RECORDINGS</small><h2>Compare your original videos</h2>
+<p>Try a Develop Uganda recording in A and the same scene from Samsung Camera in B. Or compare your original with the copy you shared.</p>
+<div class="clips">
+<div><label class="file">Choose clip A<input type="file" accept="video/*" id="ca"></label><video controls playsinline muted preload="auto" id="va" aria-label="Clip A"></video><p role="status" id="ma">Waiting for A</p><div role="status" class="readings" id="statsa"></div></div>
+<div><label class="file">Choose clip B<input type="file" accept="video/*" id="cb"></label><video controls playsinline muted preload="auto" id="vb" aria-label="Clip B"></video><p role="status" id="mb">Waiting for B</p><div role="status" class="readings" id="statsb"></div></div>
+</div>
+<p id="timer" role="status">Choose one or two clips to enable the timeline.</p>
+<input type="range" id="timeline" aria-label="Seek clips to the same elapsed time" min="0" max="1" step="0.01" value="0" disabled>
+<div class="controls"><button id="together" disabled>Play together</button><button id="snap" disabled>Inspect paused frames</button><button id="report" disabled>Save measurements</button><button id="clearClips" disabled>Clear videos</button></div>
+<p id="notice">Drag the timeline to match elapsed time. Pause or adjust either player for finer alignment. Inspect paused frames opens a split view below. With one clip, you can compare it to a still photo.</p>
+<details><summary>How to interpret the numbers</summary><p>The green frame rate comes from the first video track of a regular MP4 or MOV, before edits. It measures the saved clip even if this browser cannot play it. Long intervals are more than 1.5 times the median gap between frames. They can reflect low light, variable frame rate or stutter. They do not prove frames were dropped. Seek times are approximate for edited clips.</p><p>Save measurements downloads a text report without your files, their names or your location. Compare readings alongside fine edges in both images. A higher bitrate alone does not guarantee a sharper picture.</p><p>Video size uses the browser’s displayed dimensions. The average file rate includes audio and container data. The app measures the video track separately. Playback can drift between players. The split view uses the frame decoded by your browser, so HDR tone and colour may differ on your phone. For unsupported codecs, use Verify a saved take inside the app.</p></details>
+</section>
+<section id="photos" class="stage"><small>02 &nbsp; / &nbsp; PHOTOS AND FRAMES</small><h2>Inspect fine detail</h2>
+<div class="controls"><label class="file">Choose A<input id="a" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="file">Choose B<input id="b" type="file" accept="image/jpeg,image/png,image/webp"></label><select id="scale" aria-label="Magnification"><option value="0">Fit</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select><button id="reset">Test pair</button></div>
+<div class="flex"><span id="la">A · Selected JPEG</span><span id="lb">B · Blend</span></div>
+<p id="what" role="status">Opening the sample…</p>
+<canvas id="pane" aria-label="Split comparison. Drag to pan or use arrow keys." tabindex="0"></canvas>
+<input type="range" min="0" max="100" value="50" aria-label="Amount of photo A" id="wipe">
+<div class="flex"><output id="pos">50% A</output><button id="center">Centre both</button></div>
+<p>Move the slider to reveal either side. Drag the image to pan. At 1× each source pixel occupies one canvas pixel. Fit scales each image separately. Different lenses or framing can shift the subject.</p>
+</section>
+<section><small>CONTROLLED TEST &nbsp; / &nbsp; LOW LIGHT</small><div id="metric">16.65% lower error</div><p>On the 2304 × 1296 synthetic target, root mean square error fell from 6.10 to 5.08 levels on the 0–255 scale. The calculation samples the green channel of a greyscale target at known positions, compensating for the shift of the selected frame. The original matched the camera test input byte for byte.</p><p>These samples are deliberately noisy, shifted test patterns. They measure one part of the processing. The result cannot predict sharpness on a physical camera or rank phones.</p></section>
+<section id="guide"><small>LIVE PREVIEW &amp; RECORDING</small><h2>Find where detail gets lost</h2>
+<div class="grid">
+<article><span>01  /  VIEWFINDER</span><h3>The screen looks soft</h3><p>Choose Video quality and start with 1080p. On the unfolded screen, try 1440p and Show the whole frame. Look at Active sizes to see what Android actually gave the camera.</p></article>
+<article><span>02  /  SAVED CLIP</span><h3>The recording lacks fine lines</h3><p>Start with Auto resolution, Prefer 4K in Auto and Higher master bitrate. Look for sharp letters in the original recording. If you selected a fixed size on this lens, Auto preferences will leave it alone.</p></article>
+<article><span>03  /  MOTION</span><h3>Detail disappears in movement</h3><p>First try a slow pan in daylight at 1×. Check focus on the subject before you start. For footage above 40 fps try Extra detail. More bitrate helps compression but cannot correct missed focus or motion blur.</p></article>
+<article><span>04  /  DELIVERY</span><h3>The shared copy looks worse</h3><p>Compare the local clean master with the branded or messaging copy. Open Recording resolution and Verify a saved take. A file’s measured rate can be lower than the encoder target, especially in still scenes.</p></article></div>
+<p><a href="https://developer.android.com/reference/androidx/camera/core/Preview.Builder" target="_blank" rel="noreferrer">How Android chooses the preview resolution ↗</a></p>
+</section><section><h2>Try the same scene in two apps</h2><p>Set both to the rear 1× camera. Brace the phone, frame a printed sign or textured wall, and tap the same focus point. Take three shots in each app without changing distance. Compare the saved originals. Repeat in low light and check whether lettering, hair and fine edges stay intact.</p></section>
+<section id="apps"><h2>What ten camera apps do</h2><p>Each link opens the developer’s description. The notes explain which Develop Uganda controls to try. This review used public documentation and independent code. No competing app was benchmarked on a phone.</p><br><div class="grid"><article><a href="https://galaxystore.samsung.com/detail/com.samsung.android.app.cameraassistant" rel="noreferrer" target="_blank"><span>01</span> Samsung Camera Assistant ↗</a><h3>Priority for focus or speed</h3><p>Fine detail waits briefly on an active scan. Quick skips that wait.</p></article><article><a href="https://research.google/blog/night-sight-seeing-in-the-dark-on-pixel-phones/?m=1" rel="noreferrer" target="_blank"><span>02</span> Google Pixel Camera ↗</a><h3>Night Sight combines several exposures to manage noise</h3><p>Low light aligns up to three JPEGs. The original stays available beside a successful blend.</p></article><article><a href="https://support.apple.com/guide/iphone/change-advanced-camera-settings-iphb362b394e/ios" rel="noreferrer" target="_blank"><span>03</span> Apple Camera ↗</a><h3>Resolution controls for stills</h3><p>Allow higher resolution asks Android to consider slower camera sizes. Inspect the saved dimensions.</p></article><article><a href="https://opencamera.org.uk/help.html" rel="noreferrer" target="_blank"><span>04</span> Open Camera ↗</a><h3>Separate noise reduction and focus lock options</h3><p>A held lock stays in place. Select Low light for a stationary subject or Quick for a fleeting moment.</p></article><article><a href="https://www.samsung.com/sa_en/support/mobile-devices/professional-photography-with-galaxy-expert-raw-app/" rel="noreferrer" target="_blank"><span>05</span> Samsung Expert RAW ↗</a><h3>RAW and JPEG files for further editing</h3><p>Main retains its existing RAW and RAW + JPEG options on supported devices. The new blend works with JPEG.</p></article><article><a href="https://helpx.adobe.com/lightroom/mobile/add-and-capture-photos/capture-photos/capture-hdr-photos.html?linkId=100000283432861" rel="noreferrer" target="_blank"><span>06</span> Adobe Lightroom Mobile ↗</a><h3>HDR capture and exposure control</h3><p>For bright skies and dark facades, try the existing Main exposure bracket. The new low-light blend uses comparable exposures.</p></article><article><a href="https://www.lux.camera/process-zero-manual/" rel="noreferrer" target="_blank"><span>07</span> Halide ↗</a><h3>Minimal processing in Process Zero</h3><p>Select Fine detail and skip photo overlays. The phone still processes its JPEG. The original selected by Best of 3 is copied without recompression.</p></article><article><a href="https://www.riseupgames.com/about-copy" rel="noreferrer" target="_blank"><span>08</span> ProShot ↗</a><h3>Focus peaking in the viewfinder</h3><p>Try the existing peaking assist before the shot, then verify the actual file with the 1× crop.</p></article><article><a href="https://www.procamapp.com/tutorials.html" rel="noreferrer" target="_blank"><span>09</span> ProCam ↗</a><h3>Tap focus and manual controls</h3><p>Tap the sign or face you want in focus. The new waiting step leaves a manual focus point alone.</p></article><article><a href="https://play.google.com/store/apps/details?gl=us&amp;hl=en&amp;id=com.motioncam.pro" rel="noreferrer" target="_blank"><span>10</span> MotionCam Pro ↗</a><h3>RAW monitoring and highlight protection</h3><p>Check the existing highlight warnings while framing. Blown highlights cannot reliably be recovered from a clipped JPEG.</p></article></div></section>
+<footer><a href="https://developer.android.com/reference/androidx/camera/core/resolutionselector/ResolutionSelector" rel="noreferrer" target="_blank">Android camera resolution selection ↗</a><p>High-resolution options vary by lens and device. Maximum sensor modes may remain exclusive to the manufacturer’s app.</p></footer>
+<template id="x">@@x@@</template><template id="y">@@y@@</template>
+<script>
+const $=id=>document.getElementById(id), cv=$('pane'), ctx=cv.getContext('2d'), pics=[null,null], turns=[0,0];
+let fx=.5,fy=.5,pan=null,scale=2;
+const clamp=n=>Math.max(0,Math.min(1,n));
+function paint(){
+ const ratio=window.devicePixelRatio||1;
+ cv.width=Math.round(cv.clientWidth*ratio);cv.height=Math.round(cv.clientHeight*ratio);
+ const W=cv.width,H=cv.height,boundary=Math.round(W*Number($('wipe').value)/100);
+ const z=Number($('scale').value);
+ ctx.imageSmoothingEnabled=z===0;
+ for(let i=0;i<2;i++){
+  const img=pics[i];if(!img)continue;
+  const q=z||Math.min(W/img.width,H/img.height),w=img.width*q,h=img.height*q;
+  if(i===0)scale=q;
+  ctx.save();ctx.beginPath();ctx.rect(i?boundary:0,0,i?W-boundary:boundary,H);ctx.clip();
+  ctx.drawImage(img,Math.round(W/2-w*(z?fx:.5)),Math.round(H/2-h*(z?fy:.5)),w,h);ctx.restore()
+ }
+ if(boundary>0&&boundary<W){ctx.fillStyle='#66ffe1';ctx.fillRect(boundary-1,0,2,H)}
+ $('pos').value=$('wipe').value+'% A  ·  '+(100-$('wipe').value)+'% B'
+}
+function load(i,src,label){
+ const ticket=++turns[i],img=new Image(),revoke=()=>{if(src.startsWith('blob:'))URL.revokeObjectURL(src)};
+ img.onload=()=>{revoke();if(ticket!==turns[i])return;pics[i]=img;
+ $(i?'lb':'la').textContent=(i?'B':'A')+' · '+label+'  '+img.width+' × '+img.height;
+ $('what').textContent='Drag to inspect the same area in both photos.';paint()};
+ img.onerror=()=>{revoke();if(ticket===turns[i])$('what').textContent='Cannot read this image. Choose a JPEG, PNG or WebP.'};
+ img.src=src
+}
+function center(){fx=fy=.5;paint()}
+function start(){for(let i=0;i<2;i++){$(i?'b':'a').value='';load(i,'data:image/jpeg;base64,'+$(i?'y':'x').content.textContent,i?'Blend':'Selected JPEG')} $('wipe').value=50;$('scale').value=2;center()}
+for(const [i,id] of ['a','b'].entries())$(id).onchange=e=>{const f=e.target.files[0];if(!f)return;load(i,URL.createObjectURL(f),f.name);center()};
+$('center').onclick=center;$('reset').onclick=start;$('wipe').oninput=paint;$('scale').onchange=paint;window.onresize=paint;
+cv.onpointerdown=e=>{pan=[e.clientX,e.clientY,fx,fy];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!pan||!pics[0]||!Number($('scale').value))return;const k=(window.devicePixelRatio||1)/scale;fx=clamp(pan[2]-(e.clientX-pan[0])*k/pics[0].width);fy=clamp(pan[3]-(e.clientY-pan[1])*k/pics[0].height);paint()};
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=()=>{pan=null};
+cv.onkeydown=e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();fx=clamp(fx+({ArrowLeft:-.025,ArrowRight:.025}[e.key]||0));fy=clamp(fy+({ArrowUp:-.025,ArrowDown:.025}[e.key]||0));paint()};
+start();
+const clips=['a','b'].map((k,i)=>({video:$('v'+k),msg:$('m'+k),input:$('c'+k),key:k,i,url:null,file:null}));
+const timeline=$('timeline'),play=$('together'),snap=$('snap'),clear=$('clearClips'),notice=$('notice');
+const infoText=notice.textContent;
+const available=()=>clips.filter(o=>o.url&&o.video.readyState>0&&!o.video.error&&Number.isFinite(o.video.duration)&&o.video.duration>0);
+function stamp(t){t=Math.round(t*100)/100;return Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')}
+function sync(){
+ const active=available();
+ play.disabled=timeline.disabled=!active.length;
+ clear.disabled=!clips.some(o=>o.url);
+ snap.disabled=!active.length||active.some(o=>o.video.readyState<2||o.video.seeking);
+ if(!active.length){timeline.value=0;$('timer').textContent='Choose one or two clips to enable the timeline.';play.textContent='Play together';return}
+ const limit=Math.min(...active.map(o=>o.video.duration));
+ timeline.max=limit;
+ const moving=active.some(o=>!o.video.paused);
+ play.textContent=moving?'Pause':(active.length===1?'Play clip':'Play together');
+ $('timer').textContent=active.map(o=>o.key.toUpperCase()+'  '+stamp(o.video.currentTime)).join('    /    ');
+ if(moving)timeline.value=Math.min(limit,active[0].video.currentTime)
+}
+function halt(){for(const o of clips)if(o.url)o.video.pause()}
+function release(o){
+ const v=o.video;
+ if(o.url){v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(o.url)}
+ o.url=null;o.file=null;resetCheck(o);o.msg.textContent='Waiting for '+o.key.toUpperCase();
+}
+for(const o of clips){
+ const v=o.video;
+ o.input.onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  halt();release(o);o.file=f;o.url=URL.createObjectURL(f);o.msg.textContent='Reading '+f.name;notice.textContent=infoText;
+  v.src=o.url;v.load();timeline.value=0;sync();readTrack(o,f)
+ };
+ v.onloadedmetadata=()=>{if(!o.file)return;const d=v.duration;
+ o.msg.textContent=o.file.name+'  ·  '+v.videoWidth+' × '+v.videoHeight+(isFinite(d)&&d>0?'  ·  '+d.toFixed(2)+' s  ·  '+(o.file.size*8/d/1e6).toFixed(2)+' Mbps incl. audio if present':'');sync()};
+ v.onerror=()=>{if(o.file)o.msg.textContent='This browser cannot play '+o.file.name+'. Try an H.264 MP4.';sync()};
+ v.onplay=v.onpause=v.ontimeupdate=v.onseeking=v.onseeked=v.onloadeddata=v.oncanplay=sync;
+ v.onended=()=>{halt();sync()}
+}
+timeline.oninput=()=>{const t=Number(timeline.value);halt();for(const o of available())o.video.currentTime=t;sync()};
+play.onclick=async()=>{
+ const active=available();
+ if(active.some(o=>!o.video.paused)){halt();sync();return}
+ if(active.some(o=>o.video.ended))for(const o of active)o.video.currentTime=0;
+ try{await Promise.all(active.map(o=>o.video.play()))}
+ catch{halt();notice.textContent='Use the individual video controls if your browser limits simultaneous playback.'}
+ sync()
+};
+clear.onclick=()=>{for(const o of clips){release(o);o.input.value=''}notice.textContent=infoText;if(pics.some(x=>x instanceof HTMLCanvasElement))start();sync()};
+snap.onclick=()=>{
+ halt();const active=available();
+ if(!active.length||active.some(o=>o.video.readyState<2||o.video.seeking))return;
+ try{
+  const frames=active.map(o=>{
+   const v=o.video,c=document.createElement('canvas');
+   c.width=v.videoWidth;c.height=v.videoHeight;
+   c.getContext('2d').drawImage(v,0,0);return [o,c,stamp(v.currentTime)]
+  });
+  for(const [o,c,t] of frames){turns[o.i]++;pics[o.i]=c;
+   $('l'+o.key).textContent=o.key.toUpperCase()+' · '+o.file.name+'  '+c.width+' × '+c.height+'  ·  '+t;
+   $(o.key).value=''
+  }
+  $('what').textContent=frames.length===2?'Video frames loaded. Drag the slider to compare fine edges.':'One video frame loaded. Choose a photo on the other side, or move the slider to see just this frame.';
+  $('wipe').value=frames.length===2?50:(frames[0][0].i?0:100);$('scale').value=1;center();
+  $('photos').scrollIntoView({block:'start'})
+ }catch{notice.textContent='The browser could not read this frame. Try a shorter SDR clip or a different video format.'}
+};
+@@timing@@
+@@review@@
+</script></html>

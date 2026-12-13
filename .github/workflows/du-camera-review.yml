@@ -1,0 +1,41 @@
+name: Develop Uganda camera comparison in Chrome
+on:
+  push:
+    branches: [codex/du29796-connected-workspace]
+    paths:
+      - 'camera-review/**'
+      - '.github/workflows/du-camera-review.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Get the original Android test images and clips from APK run 327
+        uses: actions/download-artifact@v4
+        with:
+          name: DU29808-PHOTO-DEVICE-TEST-EVIDENCE-327
+          path: evidence
+          github-token: ${{ github.token }}
+          run-id: 49058796866
+      - name: Build the offline page from the two original JPEGs
+        run: python3 camera-review/build.py evidence results/V298.08-Camera-Check.html
+      - name: Exercise playback, paused frames, measurements and photo inspection
+        run: |
+          google-chrome --version
+          python3 -m venv "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/bin/pip" install --quiet playwright==1.51.0
+          "$RUNNER_TEMP/check/bin/python" camera-review/check_browser.py evidence results/V298.08-Camera-Check.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Camera-review-Chrome-${{ github.run_number }}
+          path: results/
+          if-no-files-found: error
