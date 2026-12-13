@@ -5,7 +5,6 @@ import android.hardware.camera2.CameraCharacteristics as C
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.CaptureRequestOptions
@@ -66,7 +65,7 @@ internal class CaptureController(
         }
         runCatching {
             val ctrl=Camera2CameraControl.from(cam.cameraControl)
-            previous=ctrl.captureRequestOptions
+            previous=ctrl.getCaptureRequestOptions()
             val f=ctrl.addCaptureRequestOptions(StillCapabilities.quality(cam.cameraInfo))
             f.addListener({proceed(runCatching {f.get()}.isSuccess)},main)
             handler.postDelayed({proceed(false)},2200)
@@ -125,6 +124,7 @@ internal class CaptureController(
                             when {
                                 !validFile -> finish("No JPEG received")
                                 !hasRaw -> finish("DNG unavailable")
+                                shot?.ambiguous==true || lenses.values.mapNotNull {it.physical}.distinct().size>1 -> finish("Lens changed · original only")
                                 !valid() -> finish("Camera changed")
                                 frames.size>=count -> finish("")
                                 !storage -> finish("Low storage")
