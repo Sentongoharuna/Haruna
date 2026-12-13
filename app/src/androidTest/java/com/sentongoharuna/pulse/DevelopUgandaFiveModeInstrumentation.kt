@@ -59,7 +59,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "twoDistinctFocusResultsAndMotion" to {verifySubjectFocus()},
             "mixedLightBounds" to {mixedLightChecks()},
             "mixedLightReview" to {mixedLightReview(this,app)},
+            "mixedLightPhone" to {checkDetailPanel(this,app,false,DetailSuite.LIGHT)},
+            "mixedLightFold" to {checkDetailPanel(this,app,true,DetailSuite.LIGHT)},
             "steadyCaptureBounds" to {steadyCaptureChecks()},
+            "steadyCapturePhone" to {checkDetailPanel(this,app,false,DetailSuite.STEADY)},
+            "steadyCaptureFold" to {checkDetailPanel(this,app,true,DetailSuite.STEADY)},
             "motionExposureBounds" to {checkMotionLimits()},
             "subjectDetailPhone" to {checkDetailPanel(this,app,false)},
             "subjectDetailFold" to {checkDetailPanel(this,app,true)},
@@ -228,6 +232,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             if (!steadyOnly) roster else {
                 val quick = setOf("probePhysicalParentsAndUnknownReadings", "probeCameraCharacteristicsAndSharedFile",
                     "mixedLightBounds", "mixedLightReview", "twoDistinctFocusResultsAndMotion", "steadyCaptureBounds", "motionExposureBounds",
+                    "mixedLightPhone", "mixedLightFold", "steadyCapturePhone", "steadyCaptureFold",
                     "subjectDetailPhone", "subjectDetailFold", "ordinaryPagesShareOneInstrumentChrome")
                 roster.filter {it.first in quick}.also {check(it.size==quick.size)}
             }

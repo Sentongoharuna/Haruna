@@ -152,7 +152,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Run all 168 bounded API 35 device tests
+      - name: Run all 172 bounded API 35 device tests
         timeout-minutes: 59
         uses: reactivecircus/android-emulator-runner@v2
         with:

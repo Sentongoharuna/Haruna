@@ -10,5 +10,5 @@ adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '/target=com.sentongoharuna.pulse.stage7\)/{sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 timeout 10m adb shell am instrument -w -e duCheck mixed7 "$runner" | tee steady-checks/checks.txt
-grep -F 'OK (10 device tests)' steady-checks/checks.txt
+grep -F 'OK (14 device tests)' steady-checks/checks.txt
 (cd steady-checks && bash ../ci/collect-workflow-screenshots.sh Stage7TonePhone Stage7ToneFold Stage7ColourPhone Stage7ColourFold Stage7MotionPhone Stage7MotionFold Stage7Review Stage7Saved Stage6MotionPhone Stage6LightPhone Stage6MotionFold Stage6LightFold)

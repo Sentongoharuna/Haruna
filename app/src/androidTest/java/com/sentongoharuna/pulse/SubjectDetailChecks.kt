@@ -36,7 +36,10 @@ internal fun checkMotionLimits(){
     check(a.plan(range,200,0,frame)==null)
     check(m.plan(range,400,8_000_000,5_000_000L)==SensorSetting(640,5_000_000L,5_000_000L))
 }
-internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.content.Context,fold:Boolean)=with(GuideChecks(test,app)) {
+internal enum class DetailSuite {LIGHT,STEADY,SUBJECT}
+
+internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.content.Context,fold:Boolean,
+                              suite:DetailSuite=DetailSuite.SUBJECT)=with(GuideChecks(test,app)) {
     inStudio {
         val kind=if(fold)"Fold" else "Phone"
         size(if(fold)"1384x1536" else "1080x1920")
@@ -52,8 +55,12 @@ internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.conte
             waitFor("Manual sensor and initial lock"){cam.hasWindowFocus() && e.fresh?.aeHeld==true && e.motionReady && e.tools!=null}
             check(ui{e.motion}==MotionExposure.BALANCED)
             click("m4_controls")
-            mixedPanelChecks(e,kind)
-            steadyPanelChecks(e,kind)
+            if(suite!=DetailSuite.SUBJECT){
+                if(suite==DetailSuite.LIGHT)mixedPanelChecks(e,kind,cam)
+                else steadyPanelChecks(e,kind)
+                close("m4_exposure")
+                return@inStudio
+            }
             click("d5_open")
             waitFor("Preview sampled"){(find("d5_meter") as? android.widget.TextView)?.text?.contains("RGB")==true}
             val base=ui{e.ev}

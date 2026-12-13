@@ -827,7 +827,7 @@ recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
     'versionCode = 29817',
     'versionName = "298.17-mixed-light"',
-    "Run all 168 bounded API 35 device tests",
+    "Run all 172 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
     "00-DOWNLOAD-DU29817-MIXED-APK-",
@@ -1194,7 +1194,7 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 168, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 172, "Studio device-test roster incomplete")
 for file, tokens in {
     "MixedLight.kt": ("TONEMAP_MAX_CURVE_POINTS", "effective(v:MixedLook)", "colourFixed", "opticalAvailable"),
     "MixedPanel.kt": ("lens.effective(draft)", "ClarityExport.Task(", "SpotColour.liveFrame", "scope.neutral"),

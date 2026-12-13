@@ -38,7 +38,7 @@ internal fun mixedLightChecks(){
     check(MixedLook.key(p,ShootMode.PRO_VIDEO,"1")!=MixedLook.key(p,ShootMode.VIDEO,"1"))
 }
 
-internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String){
+internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String,cam:DevelopUgandaCameraActivity){
     val base=ui{e.ev}
     val lens=ui{requireNotNull(e.mixed)}
     click("m4_mixed")
@@ -72,6 +72,28 @@ internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String){
     click("mix_tab2")
     SystemClock.sleep(350)
     saveWorkflowScreenshot(test,app,"Stage7Motion"+kind)
+    if(kind=="Phone"){
+        // Check the repeating request on a saved take as well as preview metadata.
+        click("mix_close")
+        close("m4_exposure")
+        waitFor("Return to locked preview"){cam.hasWindowFocus() && e.fresh?.aeHeld==true}
+        val page=DevelopUgandaCameraPage.MAIN
+        val previous=VideoReport.lastUri(app,page)
+        ui{cam.pressStudioRecord()}
+        waitFor("Mixed light recording"){cam.studioRecording() && e.recordedNs>0L}
+        ui{check(!e.setMixed(MixedLook.plain))}
+        SystemClock.sleep(2600)
+        ui{cam.pressStudioRecord()}
+        waitFor("Mixed light take saved"){!cam.studioRecording() && VideoReport.lastUri(app,page)!=previous &&
+            VideoReport.details(app,page)!=null && ExposureTrace.latest!=null}
+        val rows=requireNotNull(ExposureTrace.latest).readLines().filter{it.firstOrNull()?.isDigit()==true}.map{it.split(',')}
+        check(rows.size>5 && rows.all{it[15]=="true" && it[22]=="0"})
+        if(expected.graded)check(rows.all{it[27]==CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE.toString()})
+        android.util.Log.i("DU_DESIGN","Stage 7 recorded "+rows.size+" locked frames · reported tone modes "+rows.map{it[24]}.distinct())
+        click("m4_controls")
+        click("m4_mixed")
+        waitFor("Preview after recording"){(find("mix_scope") as? MixedScope)?.sample!=null}
+    }
     click("mix_reset")
     click("mix_apply")
     waitFor("Return to inherited camera curve"){
