@@ -2,6 +2,7 @@ package com.sentongoharuna.pulse
 
 import android.app.Activity
 import android.hardware.camera2.CameraCharacteristics as C
+import android.hardware.camera2.CaptureRequest
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -66,12 +67,20 @@ internal class CaptureController(
         runCatching {
             val ctrl=Camera2CameraControl.from(cam.cameraControl)
             previous=ctrl.getCaptureRequestOptions()
-            val f=ctrl.addCaptureRequestOptions(StillCapabilities.quality(cam.cameraInfo))
+            // A Camera2 continuous AF override takes precedence over CameraX's
+            // single-scan trigger. Leave manual and operator-held focus alone.
+            val opts=androidx.camera.core.impl.MutableOptionsBundle.from(ctrl.getCaptureRequestOptions())
+            if(!skipFocus) {
+                for(key in listOf(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.LENS_FOCUS_DISTANCE)) {
+                    opts.listOptions().firstOrNull {it.token==key}?.let {opts.removeOption(it)}
+                }
+            }
+            val f=ctrl.setCaptureRequestOptions(StillCapabilities.quality(cam.cameraInfo,CaptureRequestOptions.Builder.from(opts)))
             f.addListener({proceed(runCatching {f.get()}.isSuccess)},main)
             handler.postDelayed({proceed(false)},2200)
         }.onFailure {proceed(false)}
     }
-    private fun focus() {
+    private fun focus(retry:Boolean=false) {
         if(skipFocus || plan.vendor){shoot();return}
         val token=++serial
         runCatching {
@@ -80,14 +89,24 @@ internal class CaptureController(
             val point=preview.meteringPointFactory.createPoint(focusX*preview.width,focusY*preview.height)
             val request=FocusMeteringAction.Builder(point,FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
             if(!cam.cameraInfo.isFocusMeteringSupported(request)){warn+=" · device focus";shoot();return}
-            notice("Holding focus")
+            notice(if(retry)"Retrying focus" else "Holding focus")
             val result=cam.cameraControl.startFocusAndMetering(request)
             ownsAf=true
             result.addListener({
                 if(serial==token && !ended) {
                     if(!valid()) finish("Camera changed")
                     else if(runCatching {result.get().isFocusSuccessful}.getOrDefault(false))shoot()
-                    else finish("Focus missed · tap the subject and retry")
+                    else if(!retry) {
+                        // Retry at the same subject once. Never unlock AE or AWB,
+                        // move the focus point or capture an unconfirmed scan.
+                        val again=++serial
+                        runCatching {cam.cameraControl.cancelFocusAndMetering()}
+                        handler.postDelayed({
+                            if(!ended && serial==again) {
+                                if(valid())focus(true) else finish("Camera changed")
+                            }
+                        },300)
+                    } else finish("Focus missed · tap the subject and retry")
                 }
             },main)
             handler.postDelayed({if(serial==token && !ended)finish("Focus timed out · tap to retry")},5500)

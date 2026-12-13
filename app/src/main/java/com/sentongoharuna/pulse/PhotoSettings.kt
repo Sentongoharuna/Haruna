@@ -66,10 +66,9 @@ internal object StillCapabilities {
     }.getOrDefault(false)
 
     /** Temporary photo-only overrides. Never force a sharpening kernel. */
-    fun quality(info:CameraInfo):CaptureRequestOptions {
+    fun quality(info:CameraInfo,b:CaptureRequestOptions.Builder):CaptureRequestOptions {
         val i=Camera2CameraInfo.from(info)
         val known=CameraDeviceProbe.latest?.lens(i.cameraId)?.characteristics
-        val b=CaptureRequestOptions.Builder()
         fun request(key:R.Key<Int>,options:C.Key<IntArray>,vararg preferred:Int) {
             if(known!=null && key !in known.availableCaptureRequestKeys.orEmpty())return
             val supported=known?.get(options) ?: i.getCameraCharacteristic(options) ?: return

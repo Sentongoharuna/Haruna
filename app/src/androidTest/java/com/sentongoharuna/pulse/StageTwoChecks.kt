@@ -174,9 +174,31 @@ internal fun duoShutterCheck(test:Instrumentation,app:Context)=with(GuideChecks(
                 try {
                     waitFor("Stage 2 preview ready"){a.mainPhotoReady()}
                     SystemClock.sleep(850)
-                    click("gi4_professional_record_tally")
-                    val limit=SystemClock.elapsedRealtime()+50000
-                    while(ui{a.lastMainPhotos().isEmpty()} && SystemClock.elapsedRealtime()<limit)SystemClock.sleep(180)
+                    fun releaseShutter() {
+                        click("gi4_professional_record_tally")
+                        val limit=SystemClock.elapsedRealtime()+50000
+                        SystemClock.sleep(400)
+                        while(ui{a.photoInProgress()} && SystemClock.elapsedRealtime()<limit)SystemClock.sleep(180)
+                        check(!ui{a.photoInProgress()}) {ui{a.mainPhotoStatus()}}
+                    }
+                    releaseShutter()
+                    val first=ui{a.mainPhotoStatus()}
+                    if(first.startsWith("Focus missed") || first.startsWith("Focus timed out")) {
+                        // The virtual camera can report an unfocused target. Verify that
+                        // it saved nothing, then explicitly use the app's manual dial.
+                        check(ui{a.lastMainPhotos().isEmpty()})
+                        report.appendLine("Autofocus rejected the shot · $first")
+                        ui {
+                            val dial=a.proDials(1).first {it.name=="Manual focus distance"}
+                            val infinity=dial.values.indexOf("Infinity")
+                            check(infinity>=0)
+                            requireNotNull(dial.apply).invoke(infinity)
+                        }
+                        waitFor("Manual focus selected"){a.proDials(1).first{it.name=="Manual focus distance"}.let{it.values[it.index]=="Infinity"}}
+                        SystemClock.sleep(850)
+                        report.appendLine("Operator selected manual focus at infinity and retried")
+                        releaseShutter()
+                    }
                     val saved=ui{a.lastMainPhotos()}
                     val status=ui{a.mainPhotoStatus()}
                     report.appendLine(status)

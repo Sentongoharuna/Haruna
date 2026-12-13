@@ -2289,6 +2289,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         ::previewView.isInitialized && previewView.previewStreamState.value==PreviewView.StreamState.STREAMING &&
         freshIrisFrame()?.let { it.received >= proBindAt }==true
     internal fun lastMainPhotos(): List<Uri> = proSavedPhotos.toList()
+    internal fun photoInProgress()=proPhotosPending
     internal fun mainPhotoStatus() = "$proPhotoStatus · ${captureModes[captureModeIndex]} · bound ${imageCapture!=null} · ready ${mainPhotoReady()}"
 
     private var proPhotoTicket = 0L
