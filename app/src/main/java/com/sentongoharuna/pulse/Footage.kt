@@ -102,6 +102,7 @@ internal object Footage {
         val box=WorkflowSetup.column(a)
         var finder=FinderPlan.read(a,p)
         var clarity=Clarity.cameraStyle(a,p)
+        val originalMaster=MoviePlan.read(a,p)
         val initial=finder
         val start=clarity
         val recent=latest(a,p)
@@ -110,6 +111,10 @@ internal object Footage {
             tag="footage_status";setTextColor(skin.accent);gravity=Gravity.CENTER;setPadding(6,12,6,14)
         }
         box.addView(header)
+        val master=StudioTileGrid(a,115,2)
+        master.addView(WorkflowSetup.button(a,"Video master","footage_master"){VideoDesk.show(a,p){refresh()}})
+        master.addView(WorkflowSetup.button(a,"File report","footage_receipt"){VideoReport.show(a,p)})
+        box.addView(master)
         val grid=StudioTileGrid(a,88,3)
         val sizes=listOf(0,1080,1440)
         val switches=LinearLayout(a).apply {orientation=LinearLayout.VERTICAL}
@@ -168,7 +173,7 @@ internal object Footage {
         box.addView(WorkflowSetup.button(a,"Restore previous settings","footage_restore"){finder=initial;clarity=start;save();controls()})
         update();controls()
         val dialog=WorkflowSetup.sheet(a,studioName(p)+"   /   Video quality",box)
-        if(rebind!=null)dialog.setOnDismissListener { if(initial!=finder || clarity.captureChanged(start))rebind() }
+        if(rebind!=null)dialog.setOnDismissListener { if(initial!=finder || clarity.captureChanged(start) || MoviePlan.read(a,p)!=originalMaster)rebind() }
         else {
             val links=StudioTileGrid(a,114,2)
             links.addView(WorkflowSetup.button(a,"Open video","footage_start"){dialog.dismiss();open(a,p)}.apply {studioMark("review",skin.accent)})

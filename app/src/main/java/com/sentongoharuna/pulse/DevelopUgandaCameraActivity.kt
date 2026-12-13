@@ -617,6 +617,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     zoomObservation = zoom?.let { it to lens }
                     if (lens != null && zoom != null && zoom in .995f..1.005f) zoomBase = lens
                 }
+                if(!isStill)masterVideo.frame(result)
                 if(!isStill)photoScan.update(result[android.hardware.camera2.CaptureResult.CONTROL_AF_STATE],
                     result[android.hardware.camera2.CaptureResult.CONTROL_AE_STATE])
                 val previousFrame = irisFrame
@@ -1284,6 +1285,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var activeVideoAspectLabel = "9:16 SOCIAL SAFE"
     // FIX4 core delivery state. These are the capabilities actually selected
     // for the current CameraX session, not promises made by the UI labels.
+    private val masterVideo by lazy { VideoRecorder(this,currentCameraPage()) }
     private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) { previewView } }
     private var coreDeliveredProfileLabel = "DEVICE AUTO"
     private var coreDeliveredBitrateBps = 0
@@ -2969,6 +2971,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
             } }
             action("Spot colour") { SpotColour.camera(this,currentCameraPage(),previewView) }
+            action("Video master") { beforeTake { VideoDesk.show(this,currentCameraPage(),::bindCamera) } }
             action("Resolution options") { resolution.show() }
             val rates=cam?.cameraInfo?.supportedFrameRateRanges.orEmpty().filter { it.lower==it.upper }.map { it.upper }.distinct().sorted()
             dial("Frame rate","Request a fixed recording frame rate for the next video. The camera may fall back for a particular format.",listOf("Profile")+rates.map { "$it fps" },(resolution.fps ?: proFps)?.let { "$it fps" } ?: "Profile") { beforeTake { proFps=it.substringBefore(' ').toIntOrNull(); resolution.selectRate(proFps); bindCamera() } }
@@ -3059,7 +3062,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES
                 ) ?: emptyArray()
             val selectedFpsRange =
-                if (isInterviewCamera()) {
+                if (masterVideo.format!=null && requestedFps>0) fpsRanges.firstOrNull {it.lower==requestedFps && it.upper==requestedFps}
+                else if (isInterviewCamera()) {
                     f9InterviewFrameRateRange(cam.cameraInfo)
                 } else if (isTikTokCam()) {
                     tikTokSessionFps?.takeIf { it in fpsRanges }
@@ -3235,6 +3239,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             appendMainRequest(builder)
+            masterVideo.format?.applyStab(builder)
             val sensor=proSensor.takeIf {viewfinderControlsEnabled() && proSensorTouched}
             if(sensor?.mode=="Manual" || sensor?.metersIso==true) {
                 fixedIso=sensor.iso.coerceAtMost(sensor.ceiling.takeIf{sensor.metersIso} ?: Int.MAX_VALUE)
@@ -13243,6 +13248,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         // Resolve the UI's FORMAT / HDR / stabilization choices against the
         // camera's actual CameraX capabilities before opening an encoder.
         resolution.attach(selectedCameraInfo,legacyWantsVideoHdr())
+        if(!masterVideo.prepare(selectedCameraInfo,resolution,!stillRequested,if(nightRate.bound)30 else proFps,::bindCamera)){
+            statusView.text="Checking camera and encoder"
+            return
+        }
         val preferredQualities = resolution.order(buildQualityOrder())
         var selectedQuality = Quality.HIGHEST
         var sdrProfiles: List<Quality> = emptyList()
@@ -13291,6 +13300,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         coreDeliveredBitrateBps = resolution.captureRate(coreBitrateFor(selectedQuality),selectedQuality,requestedVideoFps(),
             (mainControlsEnabled() && proMbps!=null) || v257BitrateModeState=="SAFE")
+        masterVideo.format?.let {f->
+            selectedQuality=f.quality
+            selectedDynamicRange=f.range
+            enableVideoStabilization=false
+            if(proMbps==null && v257BitrateModeState!="SAFE")coreDeliveredBitrateBps=f.bitrate
+        }
         val deliveredQualityLabel = coreQualityLabel(selectedQuality)
         coreDeliveredProfileLabel = when {
             preferredQualities.firstOrNull() == selectedQuality ->
@@ -13395,6 +13410,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     recorderBuilder.setAspectRatio(AspectRatio.RATIO_16_9)
                 }
 
+                masterVideo.configure(recorderBuilder)
                 val recorder = recorderBuilder.build()
 
                 val videoBuilder =
@@ -13427,6 +13443,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (stabilization) {
                     videoBuilder.setVideoStabilizationEnabled(true)
                 }
+                masterVideo.format?.let { f->
+                    videoBuilder.setTargetFrameRate(android.util.Range(f.hz,f.hz))
+                    activeVideoFpsLabel=""+f.hz+" fps requested"
+                    activeVideoStabilizationLabel=MoviePlan.stabs[f.stab]+" requested"
+                }
                 return videoBuilder.build()
             }
 
@@ -13441,6 +13462,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (nightRate.bound) { nightRate.clear(); toast("30 fps unavailable for this format") }
                 tikTokSessionFps = null
                 coreDeliveredBitrateBps = 0
+                masterVideo.fallBack()
                 VideoCapture.withOutput(Recorder.Builder().build()).also {
                     coreDeliveredProfileLabel = "DEVICE AUTO"
                     activeVideoFpsLabel = "AUTO FPS"
@@ -13531,6 +13553,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     p.bindToLifecycle(this, selector, preview, videoCapture!!)
                 } catch (unsupported: IllegalArgumentException) {
+                    masterVideo.fallBack()
                     // Retry this lens with device-managed bitrate, FPS, SDR and stabilization.
                     if (nightRate.bound) { nightRate.clear(); toast("30 fps unavailable for this format") }
                     tikTokSessionFps = null
@@ -13579,6 +13602,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 if (!viewfinderControlsEnabled() || proSensor.focus == null) v255RestoreAutoFocus()
             }
 
+            if(!photoMode)masterVideo.bound(camera,deliveredSize)
             resolution.signal(preview.resolutionInfo?.resolution,deliveredSize,coreDeliveredBitrateBps,photoMode)
             resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
             SpotColour.openIfRequested(this, currentCameraPage(), previewView)
@@ -16766,6 +16790,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
+                            masterVideo.begin(root)
                             exposureControl.begin(diagnosticName,protectedTake.takeId)
                             f12ProtectionStopRequested = false
                             crashSafeSegmentStopRequested = false
@@ -16839,6 +16864,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                         is VideoRecordEvent.Status -> {
+                            masterVideo.progress(event.recordingStats)
                             exposureControl.progress(event.recordingStats.recordedDurationNanos)
                             v255RecordedDurationNs =
                                 event.recordingStats.recordedDurationNanos
@@ -16888,7 +16914,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                             if (
                                 !f12ProtectionStopRequested &&
-                                !crashSafeSegmentStopRequested &&
+                                !crashSafeSegmentStopRequested && !masterVideo.single &&
                                 v255RecordedDurationNs >= DevelopUgandaCrashSafeTake.SEGMENT_DURATION_MS * 1_000_000L
                             ) {
                                 // The Recorder Status callback already drives this check; no
@@ -16931,6 +16957,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                         is VideoRecordEvent.Finalize -> {
+                            masterVideo.finish(event)
                             exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError(),
                                 crashSafeRestartPending && cameraActivityResumed && !releaseAfterRecordingFinalizes)
                             if (isStatusCamera()) {
@@ -16973,7 +17000,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 }.getOrNull()
 
                             if (!hadError && cleanUri != Uri.EMPTY) {
-                                if (mainControlsEnabled() && proProxy && v265ProxyEnabled()) {
+                                if (!masterVideo.clean && mainControlsEnabled() && proProxy && v265ProxyEnabled()) {
                                     val spec=DevelopUgandaV265ProxyManager.BuildInfo(diagnosticName,cleanUri,recordStartUtc,v260ActiveSceneNumber,v260ActiveTakeNumber,"Main Camera")
                                     runCatching { DevelopUgandaV265ProxyManager.createProxy(applicationContext,spec) }
                                         .onFailure { toast("Could not create the review proxy") }
@@ -17053,18 +17080,20 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 // now renders a separate rich Pro Color Master
                                 // in the background; a failure never replaces
                                 // or damages the original clip.
-                                runCatching {
+                                if(!masterVideo.clean)runCatching {
                                     scheduleV233ColorMaster(
                                         event.outputResults.outputUri,
                                         diagnosticName
                                     )
                                 }
-                                if (interviewRecordingSummary != null) interviewAnnotatedExporter?.enqueue(event.outputResults.outputUri, diagnosticName, interviewRecordingSummary)
+                                if (!masterVideo.clean && interviewRecordingSummary != null) interviewAnnotatedExporter?.enqueue(event.outputResults.outputUri, diagnosticName, interviewRecordingSummary)
                                 val f9Take = f9ActiveTake?.let {
                                     f9FinishTakeMetadata(it, interviewRecordingSummary)
                                 }
                                 f9ActiveTake = null
-                                if (f9Take == null) {
+                                if(masterVideo.clean) {
+                                    statusView.text="Original video saved · checking file"
+                                } else if (f9Take == null) {
                                     statusView.text = "CLEAN SAVED • BRAND MISSING • metadata hand-off failed"
                                     statusView.setTextColor(DevelopUgandaFivemods8Theme.warning)
                                     toast("CLEAN saved • BRAND MISSING")
@@ -20556,7 +20585,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return v257ApplyBitrate(base)
     }
 
-    private fun requestedVideoFps(): Int = if (nightRate.bound) 30 else resolution.fps ?: profileVideoFps()
+    private fun requestedVideoFps(): Int = if (nightRate.bound) 30 else masterVideo.format?.hz ?: resolution.fps ?: profileVideoFps()
 
     private fun profileVideoFps(): Int {
         if (mainControlsEnabled()) proFps?.let { return it }

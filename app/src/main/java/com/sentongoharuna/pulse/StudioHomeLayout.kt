@@ -79,6 +79,32 @@ internal class StudioHomePanes(context: Context) : LinearLayout(context) {
             }
         }
         super.onMeasure(widthSpec, heightSpec)
+        if(wide)for(i in 0 until childCount){
+            val child=getChildAt(i)
+            if(child.measuredHeight<measuredHeight && child is FilledHomeColumn) {
+                child.measure(MeasureSpec.makeMeasureSpec(child.measuredWidth,MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(measuredHeight,MeasureSpec.EXACTLY))
+            }
+        }
+    }
+}
+
+/** Share spare height among real controls, including after a switch hides a row. */
+internal class FilledHomeColumn(context:Context):LinearLayout(context) {
+    init {orientation=VERTICAL}
+    override fun onMeasure(widthSpec:Int,heightSpec:Int){
+        super.onMeasure(widthSpec,MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED))
+        if(MeasureSpec.getMode(heightSpec)!=MeasureSpec.EXACTLY)return
+        val height=MeasureSpec.getSize(heightSpec)
+        val extra=height-measuredHeight
+        val rows=(0 until childCount).map{getChildAt(it)}.filter {
+            it.visibility!=GONE && it.measuredHeight>0 && (it is StudioTileGrid || it is HomeVideo)
+        }
+        if(extra<=0 || rows.isEmpty())return
+        val saved=rows.map { it.layoutParams.height }
+        rows.forEachIndexed {i,v->v.layoutParams.height=v.measuredHeight+extra*(i+1)/rows.size-extra*i/rows.size}
+        super.onMeasure(widthSpec,heightSpec)
+        rows.forEachIndexed {i,v->v.layoutParams.height=saved[i]}
     }
 }
 
@@ -109,10 +135,11 @@ internal class StudioTileGrid(context: Context, private val minimumDp: Int, priv
         var y = paddingTop
         visible.chunked(columns).forEach { row ->
             var h = 0
+            val span=if(parent is FilledHomeColumn || parent is HomeVideo)row.size else columns
             row.forEachIndexed { i, index ->
-                val col = if (layoutDirection == LAYOUT_DIRECTION_RTL) columns-1-i else i
-                val x = paddingLeft + (available + gap)*col/columns
-                val end = paddingLeft + (available + gap)*(col+1)/columns - gap
+                val col = if (layoutDirection == LAYOUT_DIRECTION_RTL) span-1-i else i
+                val x = paddingLeft + (available + gap)*col/span
+                val end = paddingLeft + (available + gap)*(col+1)/span - gap
                 val child = getChildAt(index)
                 child.measure(MeasureSpec.makeMeasureSpec((end-x).coerceAtLeast(1), MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
                 h = maxOf(h, child.measuredHeight)
@@ -126,7 +153,19 @@ internal class StudioTileGrid(context: Context, private val minimumDp: Int, priv
             }
             y += h + gap
         }
-        setMeasuredDimension(width, resolveSize(y + paddingBottom - if (visible.isEmpty()) 0 else gap, heightSpec))
+        val natural=if(visible.isEmpty())0 else y+paddingBottom-gap
+        val total=resolveSize(natural,heightSpec)
+        if(total>natural && visible.isNotEmpty() && (parent is FilledHomeColumn || parent is HomeVideo)) {
+            val rows=(visible.size+columns-1)/columns
+            visible.forEachIndexed { i,index->
+                val r=cells[index]
+                r.top+=(total-natural)*(i/columns)/rows
+                r.bottom+=(total-natural)*(1+i/columns)/rows
+                getChildAt(index).measure(MeasureSpec.makeMeasureSpec(r.width(),MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(r.height(),MeasureSpec.EXACTLY))
+            }
+        }
+        setMeasuredDimension(width,total)
     }
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         cells.forEachIndexed { i, rect -> if (getChildAt(i).visibility != GONE) getChildAt(i).layout(rect.left, rect.top, rect.right, rect.bottom) }

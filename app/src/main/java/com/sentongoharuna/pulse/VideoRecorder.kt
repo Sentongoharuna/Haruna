@@ -1,0 +1,181 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.hardware.camera2.CaptureResult as CR
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.camera.camera2.interop.*
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
+import androidx.camera.video.*
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlin.math.*
+
+/** Coordinates the existing camera owner and Recorder. Never takes a second camera surface. */
+@OptIn(ExperimentalCamera2Interop::class)
+internal class VideoRecorder(private val host:Activity, private val page:DevelopUgandaCameraPage) {
+    private val app=host.applicationContext
+    private val power=app.getSystemService(PowerManager::class.java)
+    private var token=0
+    private var inFlight:String?=null
+    private var ready:String?=null
+    private var cached:MasterFormat?=null
+    var format:MasterFormat?=null
+        private set
+    var plan=MoviePlan()
+        private set
+    var route:DuMicInput.Route?=null
+    val clean get()=plan.on && plan.clean
+    val single get()=plan.on && plan.continuous && page!=DevelopUgandaCameraPage.STATUS
+    private var banner:TextView?=null
+    private var notice=""
+    private var lastUpdate=0L
+    private var storageAt=-5000L
+    @Volatile private var free=-1L
+    @Volatile private var running=false
+    @Volatile var gaps=0L
+        private set
+    @Volatile private var frames=0
+    @Volatile private var readOis:Int?=null
+    @Volatile private var readEis:Int?=null
+    private var previous=0L
+    @Volatile private var target=0
+    private var start=0L
+    @Volatile private var actualFps=0.0
+    private var samples=0
+    fun prepare(info:CameraInfo?,resolution:RecordingResolution,enabled:Boolean,proHz:Int?,again:()->Unit):Boolean{
+        plan=if(enabled)MoviePlan.read(app,page) else MoviePlan()
+        format=null;route=null;notice=""
+        if(!plan.on || info==null){
+            ++token;inFlight=null
+            return true
+        }
+        val finder=FinderPlan.read(app,page)
+        val hz=resolution.fps ?: proHz
+        val q=RecordingResolution.profiles[resolution.wanted]
+        val key=listOf(Camera2CameraInfo.from(info).cameraId,plan,q,hz,finder,CameraDeviceProbe.latest?.measuredAt).joinToString("/")
+        if(ready==key) {format=cached;return true}
+        if(inFlight!=key){
+            inFlight=key
+            val id=++token
+            VideoEngine.compute(host,info,plan,q,hz,finder) {result->
+                if(token==id){
+                    ready=key;inFlight=null;cached=result
+                    if(host.window.decorView.isAttachedToWindow)again()
+                }
+            }
+        }
+        return false
+    }
+    fun fallBack(){
+        format=null;route=null
+        notice="Camera declined combination · device SDR"
+    }
+    fun configure(b:Recorder.Builder){
+        route=VideoEngine.configure(app,b,plan,format)
+    }
+    fun bound(cam:Camera?,size:android.util.Size?) {
+        if(!plan.on)return
+        val f=format
+        val warning=when {
+            f==null->notice.ifEmpty {"Camera profile · check file"}
+            plan.range==2 && !f.hdr->"HLG unavailable · SDR"
+            plan.codec==0 && f.mime!="video/hevc"->"HEVC unavailable · H.264"
+            plan.steady>0 && f.stab!=plan.steady->"Stabilisation fallback"
+            else->""
+        }
+        notice=warning
+        if(warning.isNotEmpty()) android.widget.Toast.makeText(host,warning,android.widget.Toast.LENGTH_LONG).show()
+        if(f!=null && cam!=null)runCatching {
+            val b=CaptureRequestOptions.Builder()
+            f.applyStab(b)
+            Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(b.build())
+        }
+        WorkflowSetup.prefs(app).edit().putString("master3.signal."+page.name,
+            "Bound  ·  "+RecordingResolution.dimensions(size)+"\nTarget  ·  "+(f?.text ?: "Device profile")+
+                if(warning.isEmpty())"" else "\n"+warning).apply()
+    }
+    @Synchronized fun frame(result:CR){
+        if(!running)return
+        readOis=result[CR.LENS_OPTICAL_STABILIZATION_MODE];readEis=result[CR.CONTROL_VIDEO_STABILIZATION_MODE]
+        val now=result[CR.SENSOR_TIMESTAMP] ?: return
+        if(previous>0 && now>previous && target>0){
+            val intervals=(now-previous)*target/1e9
+            if(intervals>1.55)gaps+=intervals.roundToLong()-1
+        }
+        previous=now;frames++
+        if(start==0L){start=now;samples=0}
+        samples++
+        if(now-start>=700_000_000L){actualFps=(samples-1)*1e9/(now-start);start=now;samples=1}
+    }
+    @Synchronized fun begin(root:FrameLayout) {
+        if(!plan.on)return
+        previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
+        readOis=null;readEis=null;target=format?.hz ?: 0;running=true
+        if(!plan.monitor)return
+        val d=host.resources.displayMetrics.density
+        val meter=TextView(host).apply {
+            tag="v3_meter";setTextColor(Color.rgb(167,248,223));textSize=12f;gravity=Gravity.CENTER
+            setPadding((d*9).toInt(),(d*5).toInt(),(d*9).toInt(),(d*5).toInt())
+            background=GradientDrawable().apply {cornerRadius=d*10;setColor(0xd0081822.toInt());setStroke(max(1,d.toInt()),0xff62899c.toInt())}
+            text="REC   ·   Reading camera"
+            isClickable=false
+        }
+        banner?.let{(it.parent as? FrameLayout)?.removeView(it)}
+        banner=meter
+        root.addView(meter,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply {
+            topMargin=(root.height*.27f).toInt();leftMargin=(8*d).toInt();rightMargin=leftMargin
+        })
+    }
+    fun progress(stats:RecordingStats){
+        if(!running)return
+        val now=SystemClock.elapsedRealtime()
+        if(now-lastUpdate<250)return
+        lastUpdate=now
+        if(now-storageAt>3000){
+            storageAt=now
+            storage.execute { free=runCatching {(app.getExternalFilesDir(null) ?: app.filesDir).usableSpace}.getOrDefault(-1) }
+        }
+        val sec=stats.recordedDurationNanos/1e9
+        val mbps=if(sec>0)stats.numBytesRecorded*8e-6/sec else 0.0
+        val low=free>=0 && free<max(256_000_000L,(mbps*1e6/8*60).toLong())
+        val hot=Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>=PowerManager.THERMAL_STATUS_MODERATE
+        val amp=stats.audioStats.audioAmplitude
+        val db=if(amp>0)(20*log10(amp)).coerceIn(-60.0,0.0) else -60.0
+        val bars=((db+60)/6).toInt()
+        val audio=if(!stats.audioStats.hasAudio())"No audio" else "Mic  "+"▰".repeat(bars)+"▱".repeat(10-bars)+"  "+(if(amp>0)db.roundToInt().toString()+" dBFS" else "quiet")
+        val gap=if(target==0)"Auto fps" else "Est. drops "+gaps
+        banner?.let {v->
+            v.setTextColor(if(low || hot)0xffffc17c.toInt() else 0xffa7f8df.toInt())
+            v.text=String.format(Locale.US,"%02d:%02d   %.1f fps   %.1f Mbps   %s\n",sec.toInt()/60,sec.toInt()%60,actualFps,mbps,gap)+audio+
+                (if(low)"\nLow storage" else "")+(if(hot)"\nPhone warming" else "")+
+                if(route?.label?.startsWith("Rerouted")==true)"\nInput changed" else ""
+            v.bringToFront()
+        }
+    }
+    @Synchronized fun finish(event:VideoRecordEvent.Finalize){
+        running=false
+        banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null
+        if(!plan.on || event.hasError())return
+        val body=buildString {
+            appendLine("Requested recording")
+            appendLine(format?.text ?: "Device profile")
+            if(notice.isNotBlank())appendLine(notice)
+            appendLine(route?.label ?: "System input")
+            appendLine("Camera callbacks  ·  "+frames)
+            if(target>0)appendLine("Estimated camera gaps  ·  "+gaps)
+            fun mode(v:Int?)=when(v){null->"unknown";0->"off";1->"on";2->"preview";else->v.toString()}
+            appendLine("Last camera reading  ·  OIS "+mode(readOis)+" / EIS "+mode(readEis))
+        }
+        VideoReport.queue(app,page,event.outputResults.outputUri,target,body)
+    }
+    companion object {private val storage=Executors.newSingleThreadExecutor()}
+}

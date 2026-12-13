@@ -287,6 +287,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     @Volatile private var f9LiveActualIso: Int? = null
     @Volatile private var f9LiveActualShutterNs: Long? = null
     internal val exposureControl:ExposureController by lazy { ExposureController(this,{recording!=null}) }
+    private val masterVideo by lazy { VideoRecorder(this,DevelopUgandaCameraPage.LIVE) }
     private val f9LiveCaptureCallback =
         object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(
@@ -294,6 +295,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 request: android.hardware.camera2.CaptureRequest,
                 result: android.hardware.camera2.TotalCaptureResult
             ) {
+                masterVideo.frame(result)
                 f9LiveActualIso =
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
                 f9LiveActualShutterNs =
@@ -2257,6 +2259,9 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                 resolution.attach(selectedCameraInfo,legacyLiveWantsHdr())
+                if(!masterVideo.prepare(selectedCameraInfo,resolution,true,null) {
+                        if(generation==liveBindGeneration && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))bindLiveSession(direct)
+                    })return@addListener
                 liveActiveFpsLabel =
                     if (
                         liveQualityProfiles[
@@ -2382,6 +2387,14 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 }
 
                 var liveRequestedBits=resolution.captureRate(liveTargetBitrate(),selectedQuality,liveRequestedFps())
+                masterVideo.format?.let {f->
+                    selectedQuality=f.quality
+                    liveRequestedBits=f.bitrate
+                    selectedDynamicRange=f.range
+                    liveActiveDynamicRangeLabel=if(f.hdr)"HLG10 HDR" else "SDR"
+                    enableVideoStabilization=false
+                    liveActiveStabilizationLabel=MoviePlan.stabs[f.stab]+" requested"
+                }
                 val recorder =
                     Recorder.Builder()
                         .setQualitySelector(
@@ -2404,6 +2417,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                         .setTargetVideoEncodingBitRate(
                             liveRequestedBits
                         )
+                        .also { masterVideo.configure(it) }
                         .build()
 
                 val videoBuilder =
@@ -2426,6 +2440,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     )
                 }
 
+                masterVideo.format?.let { if(direct)videoBuilder.setTargetFrameRate(android.util.Range(it.hz,it.hz)) }
                 videoCapture =
                     videoBuilder.build()
 
@@ -2521,6 +2536,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 } catch (unsupported: IllegalArgumentException) {
                     overlayEffect?.close()
                     overlayEffect=null
+                    masterVideo.fallBack()
                     var recovered: Camera?=null
                     val available=selectedCameraInfo?.let {
                         runCatching { Recorder.getVideoCapabilities(it).getSupportedQualities(DynamicRange.SDR) }.getOrDefault(emptyList())
@@ -2549,6 +2565,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 camera?.let {exposureControl.bind(it,liveRequestedFps())}
 
                 if (!direct) watchLiveStart(generation)
+                masterVideo.bound(camera,videoCapture?.resolutionInfo?.resolution)
                 resolution.signal(preview.resolutionInfo?.resolution,videoCapture?.resolutionInfo?.resolution,liveRequestedBits,false)
                 resolution.bound(videoCapture?.resolutionInfo?.resolution,liveActiveDynamicRangeLabel,liveActiveFpsLabel,liveRequestedBits)
                 SpotColour.openIfRequested(this, DevelopUgandaCameraPage.LIVE, previewView)
@@ -4024,6 +4041,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     private fun liveRequestedFps(): Int {
+        masterVideo.format?.let {return it.hz}
         resolution.fps?.let { return it }
         return when (
             liveQualityProfiles[
@@ -5013,6 +5031,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     event
                 ) {
                     is VideoRecordEvent.Start -> {
+                        masterVideo.begin(root)
                         exposureControl.begin(liveRecordingName)
                         f12ProtectionStopRequested = false
                         recordStartMs =
@@ -5059,6 +5078,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                     is VideoRecordEvent.Status -> {
+                        masterVideo.progress(event.recordingStats)
                         exposureControl.progress(event.recordingStats.recordedDurationNanos)
                         captureLiveBrandTelemetry(event.recordingStats.recordedDurationNanos / 1_000_000L)
                         tabletop?.levels(event.recordingStats.audioStats)
@@ -5125,6 +5145,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                     is VideoRecordEvent.Finalize -> {
+                        masterVideo.finish(event)
                         exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError())
                         recording =
                             null
@@ -5197,7 +5218,10 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                             }
                             liveBrandSensors?.stop()
                             f9LiveTake = null
-                            if (f9Take == null) {
+                            if(masterVideo.clean) {
+                                liveSubTitle.text="Original video saved · checking file"
+                                outputStatus.text="CLEAN saved"
+                            } else if (f9Take == null) {
                                 liveSubTitle.text = "LIVE STUDIO • CLEAN SAVED • BRAND MISSING"
                                 toast("LIVE: BRAND MISSING • CLEAN is in Gallery")
                             } else {

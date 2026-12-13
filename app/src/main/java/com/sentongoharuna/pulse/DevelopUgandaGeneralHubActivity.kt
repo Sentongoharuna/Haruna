@@ -449,11 +449,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text("Develop Uganda", 21f, white, true).apply {
+                text(if(compactTitle)"Develop\nUganda" else "Develop Uganda", if(compactTitle)17f else 21f, white, true).apply {
                     tag = "du_page_title"
                     androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,12,21,1,android.util.TypedValue.COMPLEX_UNIT_SP)
-                    maxLines = 1
-                    isSingleLine = true
+                    isSingleLine = false
+                    maxLines = 2
+                    setHorizontallyScrolling(false)
                 },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             )
@@ -495,8 +496,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val home = this@DevelopUgandaGeneralHubActivity
             if(skin.flag("rail"))addView(session.rail,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(9)})
             val profiles = DevelopUgandaModeProfiles.all()
-            val capture = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
-            val workspace = LinearLayout(home).apply { orientation = LinearLayout.VERTICAL }
+            val capture = FilledHomeColumn(home)
+            val workspace = FilledHomeColumn(home)
+            val videoDesk=HomeVideo(home){refreshModeSelection?.invoke()}
             fun heading(value: String) = text(value, 14f, white, true).apply {
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 setPadding(0, dp(4), 0, dp(6))
@@ -553,6 +555,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 for ((index, button) in choices.withIndex()) {
                     button.isSelected = profiles[index].page == selected.page
                 }
+                videoDesk.refresh()
                 val recipe=PhotoPlan.read(home,selected.page)
                 val lines=FinderPlan.read(home,selected.page).lines
                 movie.contentDescription="Open video with "+(if(lines==0)"device preview" else lines.toString()+"p preview requested")
@@ -589,9 +592,17 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             homeActions["home.video"]=OperatorAction("home.video","Home","Video quality"){movieChoice.performClick()}
             capture.addView(photoTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
             homeActions["home.photo"]=OperatorAction("home.photo","Home","Photo quality") { photoChoice.performClick() }
+            val direct=StudioTileGrid(home,112,2)
             val report=WorkflowSetup.button(home,"Camera report","home_camera_report"){ CameraReportActivity.open(home) }
                 .apply { minHeight=dp(48);studioMark("resolution",skin.accent) }
-            capture.addView(report,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
+            direct.addView(report)
+            direct.addView(WorkflowSetup.button(home,"Video path","home_video_path") { videoDesk.path() }.apply {
+                minHeight=dp(48);studioMark("workflow",skin.stage("Direct"))
+            })
+            capture.addView(direct,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
+            homeActions["home.video_path"]=OperatorAction("home.video_path","Home","Video path"){videoDesk.path()}
+            homeActions["home.master"]=OperatorAction("home.master","Prepare","Video master"){VideoDesk.show(home,session.current.page){refreshModeSelection?.invoke()}}
+            homeActions["home.filereport"]=OperatorAction("home.filereport","Review","File report"){VideoReport.show(home,session.current.page)}
             homeActions["home.camera_report"]=OperatorAction("home.camera_report","Home","Camera report"){report.performClick()}
             val readings=FieldMonitor(home)
             monitor=readings
@@ -683,6 +694,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             capture.addView(widgetRow)
             homeActions["home.widget_studio"]=OperatorAction("home.widget_studio","Home","Widgets & switches") { design.performClick() }
             val homeItems = linkedMapOf<String,View>(
+                "Video desk" to videoDesk, "Video path" to direct.getChildAt(1),
                 "Video shortcuts" to movieTools,"Photo shortcuts" to photoTools,
                 "Live readings" to readings, "Camera guidance" to purpose,
                 "Camera mode buttons" to modeRow, "Open camera" to openCamera,
@@ -715,6 +727,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             workspace.addView(shortcuts,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(7) })
             if(skin.flag("knobs"))workspace.addView(session.rack,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+            workspace.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(8)})
             if(skin.flag("hint"))workspace.addView(text("Hold a tool for settings. Slide its switch to change it." +
                 if(skin.flag("knobs")) " Drag a dial sideways or tap for exact values." else "",12f,muted,false).apply {
                 setPadding(dp(4),dp(8),0,dp(4))
