@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val stageZeroBuild = providers.gradleProperty("duStage0").orNull == "true"
+val stageOneBuild = providers.gradleProperty("duStage1").orNull == "true"
 
 android {
     namespace = "com.sentongoharuna.pulse"
@@ -17,17 +17,17 @@ android {
         manifestPlaceholders["duLauncherName"] = "develop.uganda"
         minSdk = 24
         targetSdk = 36
-        versionCode = 29810
-        versionName = "298.10-device-probe"
+        versionCode = 29811
+        versionName = "298.11-exposure"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
     buildTypes {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
-            if (stageZeroBuild) {
-                applicationIdSuffix = ".stage0"
-                manifestPlaceholders["duLauncherName"] = "DU Camera Check"
+            if (stageOneBuild) {
+                applicationIdSuffix = ".stage1"
+                manifestPlaceholders["duLauncherName"] = "DU Exposure Check"
             }
         }
         release {

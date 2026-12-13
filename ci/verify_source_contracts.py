@@ -54,18 +54,15 @@ need(
     "opaque viewfinder backing token reached CameraActivity",
 )
 
-exposure = selected(
-    camera,
-    "    // FIVEMODS 10: the phone's ambient-light sensor",
-    "\n    private fun f9UpdateAudioTelemetry(",
-    "FIVEMODS 10 exposure",
-)
-need("ambientLux" not in exposure and "requestedEv" not in exposure,
-     "ambient-light exposure override returned")
-need("sceneExposureTarget.coerceIn(" in exposure,
-     "operator/neutral AE policy changed")
-need(exposure.count("setExposureCompensationIndex(requestedIndex)") == 1,
-     "exposure write inventory changed")
+exposure = read("ExposureController.kt")
+for entry in ("CONTROL_AE_LOCK", "CONTROL_AWB_LOCK", "SENSOR_FRAME_DURATION", "matchesRequest()", "beforeRecord", "CameraDeviceProbe.latest"):
+    need(entry in exposure, "exposure controller missing " + entry)
+for owner in (camera,read("DevelopUgandaLiveActivity.kt")):
+    need("setExposureCompensationIndex(" not in owner, "EV bypassed the shared controller")
+    for entry in ("exposureControl.bind(", "exposureControl.beforeRecord(", "exposureControl.begin(", "exposureControl.end(", "exposureControl.callback("):
+        need(entry in owner, "unprotected recorder or preview " + entry)
+need("f9ApplyInterviewExposure()" not in camera and "exposureControl.autoPreview" in camera,
+     "ambient sensor or tracking can re-meter a take")
 
 controls = selected(
     camera,
@@ -77,8 +74,7 @@ need(controls.count("CaptureRequest.CONTROL_AE_MODE_OFF") == 1,
      "manual exposure branch changed")
 need(controls.count("CaptureRequest.CONTROL_AE_MODE_ON") == 1,
      "automatic exposure branch changed")
-need(controls.count("CaptureRequest.CONTROL_AE_LOCK,\n                        interviewAeLock") == 1,
-     "Interview AE lock choice changed")
+need(controls.count("exposureControl.profile(") == 1, "full profile lost AE/AWB policy")
 need(camera.count("f9InterviewFrameRateRange") == 3,
      "Interview FPS helper inventory changed")
 
@@ -226,7 +222,7 @@ for anchor in (
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29810' in gradle and 'versionName = "298.10-device-probe"' in gradle,
+need('versionCode = 29811' in gradle and 'versionName = "298.11-exposure"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -825,12 +821,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29810',
-    'versionName = "298.10-device-probe"',
-    "Run all 143 bounded API 35 device tests",
+    'versionCode = 29811',
+    'versionName = "298.11-exposure"',
+    "Run all 147 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29810-PROBE-APK-",
+    "00-DOWNLOAD-DU29811-EXPOSURE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1194,7 +1190,7 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 143, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 147, "Studio device-test roster incomplete")
 for file, tokens in {
     "CameraDeviceProbe.kt": ("physicalCameraIds", "getCameraCharacteristics", "getHighSpeedVideoFpsRangesFor", "isExtensionAvailable", "getCameraExtensionCharacteristics", "REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES"),
     "CameraReportActivity.kt": ("ProbeText.export","Dispatchers.IO","CreateDocument","FLAG_GRANT_READ_URI_PERMISSION"),
@@ -1225,7 +1221,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.10-device-probe",
+    "release": "298.11-exposure",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

@@ -201,9 +201,13 @@ object DevelopUgandaFivemods12CameraShell {
         /** Exactly one call site per owned value; ci enforces this inventory. */
         private fun update() {
             exposureView?.let { row ->
-                val reading = (activity as? DevelopUgandaCameraActivity)?.cameraExposureStatus()
-                row.visibility = if (reading == null) View.GONE else View.VISIBLE
-                if (reading != null) row.bind(reading)
+                val engine=activity.exposureEngine()
+                val meter=(activity as? DevelopUgandaCameraActivity)?.cameraExposureStatus()
+                row.visibility=if(engine!=null) View.VISIBLE else View.GONE
+                if(engine!=null) {
+                    val label=engine.badge()+"   ›"
+                    row.bind(meter?.copy(lock=label,detail=false) ?: ExposureReadout(label,null,false,false,false))
+                }
             }
             val animate = DevelopUgandaBroadcastPresentation.motionLevel(activity) != DevelopUgandaMotionLevel.OFF
             statusText(modeView, "MODE", identity.code)
@@ -498,14 +502,17 @@ object DevelopUgandaFivemods12CameraShell {
             }
         }
         panel.addView(device, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(22)))
-        val exposure = if (page == DevelopUgandaCameraPage.MAIN) ExposureFeedbackRow(activity).apply {
+        val exposure = if (activity.exposureEngine()!=null) ExposureFeedbackRow(activity).apply {
             tag = "main_exposure_status"
+            isFocusable=true
+            setOnClickListener {activity.exposureEngine()?.let {ExposurePanel.show(activity,it)}}
+
             visibility = View.GONE
             typeface = Typeface.MONOSPACE
             gravity = Gravity.CENTER_VERTICAL
             isSingleLine = true
             setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-            panel.addView(this, LinearLayout.LayoutParams(-1, dp(20)))
+            panel.addView(this, LinearLayout.LayoutParams(-1, dp(30)))
         } else null
         listOfNotNull(badge, state, mode, format, codec, timecode, storage, battery, audio, device, exposure).forEach { label ->
             CameraPreviewStyle.readable(label)

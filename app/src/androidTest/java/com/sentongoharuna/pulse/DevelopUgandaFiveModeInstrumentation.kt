@@ -54,6 +54,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "probeCameraCharacteristicsAndSharedFile" to {probeMetadataChecks(this,app)},
             "probeHomePhoneAndRescan" to {checkProbeUi(this,app,false)},
             "probeHealthFoldAndRescan" to {checkProbeUi(this,app,true)},
+            "exposureRangesAndTiming" to {exposureCapabilityChecks()},
+            "exposurePreviewAndManualPhone" to {checkExposureLayout(this,app,false)},
+            "exposurePreviewAndManualFold" to {checkExposureLayout(this,app,true)},
+            "exposureHoldsForOneMinute" to {checkExposureTake(this,app)},
             "finderSizesAndMasterEncodingRates" to {checkFootageMath()},
             "finderAndVideoOnPhone" to {checkFootageMenu(this,app,false)},
             "finderAndVideoOnFold" to {checkFootageMenu(this,app,true)},
@@ -209,7 +213,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 try {
                     val future = executor.submit { body() }
                     try {
-                        future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        if(name=="exposureHoldsForOneMinute") future.get(120L, TimeUnit.SECONDS)
+                        else future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     } catch (timeout: TimeoutException) {
                         future.cancel(true)
                         throw AssertionError(

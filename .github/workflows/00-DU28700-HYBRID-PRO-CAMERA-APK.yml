@@ -1,5 +1,5 @@
-name: 00 - DU 298.10 CAMERA REPORT APK
-# Builds V298.10 from the committed Android project.
+name: 00 - DU 298.11 EXPOSURE STABILITY APK
+# Builds V298.11 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29810-device-probe'
+      - 'codex/du29811-exposure'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29810' app/build.gradle.kts
-          grep -F 'versionName = "298.10-device-probe"' app/build.gradle.kts
+          grep -F 'versionCode = 29811' app/build.gradle.kts
+          grep -F 'versionName = "298.11-exposure"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -89,26 +89,26 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29810-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29811-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
 
       - name: Build app, unit tests and instrumentation APK
-        run: gradle --no-daemon -PduStage0=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+        run: gradle --no-daemon -PduStage1=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
 
       - name: Verify side-by-side package and launcher label
         run: |
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.stage0'" stage0-package.txt
-          grep -F "DU Camera Check" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.stage1'" stage0-package.txt
+          grep -F "DU Exposure Check" stage0-package.txt
 
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29810-PROBE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29811-EXPOSURE-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -119,7 +119,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run all 143 bounded API 35 device tests
+      - name: Run all 147 bounded API 35 device tests
         timeout-minutes: 42
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -134,7 +134,10 @@ jobs:
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell setprop debug.hwui.renderer skiagl
-            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 32m gradle --no-daemon -PduStage0=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb logcat -d -s DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
+            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 32m gradle --no-daemon -PduStage1=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
+            adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt Stage1-Exposure.csv.b64.txt
+            base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv
+            adb pull /sdcard/Download/develop.uganda/Stage1-Take.mp4 Stage1-Take.mp4
             adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt Stage0-Emulator.txt.b64.txt
             adb pull /sdcard/Download/develop.uganda/Camera-run.mp4.b64.txt Camera-run.mp4.b64.txt
             adb pull /sdcard/Download/develop.uganda/Photo-noise.txt.b64.txt Photo-noise.txt.b64.txt
@@ -155,7 +158,7 @@ jobs:
             adb pull /sdcard/Download/develop.uganda/Zoom-Burst-Check.txt
             adb pull /sdcard/Download/develop.uganda/Aperture-Check.txt
             adb pull /sdcard/Download/develop.uganda/Highlight-Protect-Check.txt
-            bash ci/collect-workflow-screenshots.sh ProbeEntryPhone ProbeEntryFold ProbePhone ProbeFold ProbeSizesPhone ProbeSizesFold TactileSwitchesPhone TactileMotion TactileContrast TactileHold TactileSwitchesFold TactileWidgets TactileRoute TactileWorkspace InterfaceLooks InterfaceType InterfaceControls InterfaceHome InterfaceStages InterfaceSaved InterfaceCopperFold InterfacePearlPhone InterfaceDials VideoPanelFold VideoPanelPhone VideoLiveSignal VideoMainSignal VideoLiveQuality VideoMainQuality VideoRecording PhotoHomeFold PhotoHomePhone PhotoFineFold PhotoFinePhone PhotoBest PhotoNight PhotoLive PhotoShutter PhotoInspect PhotoCrop PhotoBlend DeskPreparePhone DeskReviewPhone DeskAssign DeskPrepareFold DeskShoot DeskDirect DeskReviewFold DeskDeliver DeskProgress DeskFind DeskPinned DeskShadows DeskSigns DeskStars DeskTransfer StudioDeskHomePhone StudioDeskSettingsPhone StudioDeskPathPhone StudioDeskMapPhone StudioDeskHomeFold StudioDeskSettingsFold StudioDeskPathFold StudioDeskMapFold StudioDeskLIVE StudioDeskTIKTOK StudioDeskSTATUS StudioDeskINTERVIEW StudioDeskToolsScene StudioDeskToolsTracking StudioDeskToolsCapture ClarityMonitorPhone ClarityMonitorFold ClarityHomePhone ClarityHomeFold ClarityPreparePhone ClarityPrepareFold ClarityCameraPhone ClarityCameraFold ClarityReviewPhone ClarityReviewFold ClarityOffPhone ClarityOffFold ClarityMAIN ClarityLIVE ClarityTIKTOK ClaritySTATUS ClarityINTERVIEW ClaritySaved MatchHomePhone MatchHomeFold MatchCameraPhone MatchCameraFold MatchReviewPhone MatchReviewFold MatchOffPhone MatchOffFold MatchMAIN MatchLIVE MatchTIKTOK MatchSTATUS MatchINTERVIEW MatchDirectPhone MatchDirectFold FrameHomePhone FrameHomeFold FrameCameraPhone FrameCameraFold FrameReviewPhone FrameReviewFold FrameOffPhone FrameOffFold FrameMAIN FrameLIVE FrameTIKTOK FrameSTATUS FrameINTERVIEW CompositionHomePhone CompositionHomeFold CompositionSettingsPhone CompositionSettingsFold CompositionOnPhone CompositionOnFold CompositionOffPhone CompositionOffFold CompositionReviewPhone CompositionReviewFold CompositionMAIN CompositionLIVE CompositionTIKTOK CompositionSTATUS CompositionINTERVIEW SpotMapPhone SpotMapFold SpotCameraPhone SpotCameraFold SpotReviewPhone SpotReviewFold ResolutionMapPhone ResolutionMapFold ResolutionViewfinderPhone ResolutionViewfinderFold ResolutionPhone ResolutionFold ResolutionTagsPhone ResolutionTagsFold FileResolutionPhone FileResolutionFold SequencePhone SequenceFold StepSetupPhone StepSetupFold ActionPickerPhone ActionPickerFold ReviewDeskPhone ReviewDeskFold ReviewMarkersPhone ReviewMarkersFold FocusOffPhone FocusOffFold FocusOnPhone FocusOnFold FocusComparePhone FocusCompareFold TagsPhone TagsFold ToolOptionsPhone ToolOptionsFold FramingStudioPhone FramingStudioFold RunSheetPhone RunSheetFold TakeLogPhone TakeLogFold WorkflowMapPhone WorkflowMapFold CameraFramingPhone CameraFramingFold WorkspaceWidgetsPhone WorkspaceWidgetsFold StageReferencePhone StageReferenceFold FieldConsoleChecksPhone FieldConsoleChecksFold QMainTags ConsoleOverviewPhone ConsoleOverviewFold ModeChooserPhone ModeChooserFold ProductionConsolePhone ProductionConsoleFold FavouriteLooks ClipGradeSplit GradedTimeline LutStudioPhone LutStudioFold LutAdjust TimelineHomeFold QuickPinPhone QuickPinFold GalleryWipePhone GalleryWipeFold HomeSections SettingsSections PinnedToolPhone PinnedToolFold ExpandedEditor HomePhone HomeFold FieldDetails CaptureToolsPhone CaptureToolsFold GalleryComparePhone GalleryCompareFold StudioSettings SettingsNoMatches Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback NightViewCompact NightViewWide NightViewScope NightViewReview LightScopeCompact LightScopeWide LightScopeComparison LightScopeHistory LightScopeTrails LightScopeWideSurface LightScopeFieldLive LightScopeFieldWide LightScopeTracksLive LightScopeTracksWide LightScopeReliefLive LightScopeReliefWide StudioPhotoA StudioPhotoB StudioMatches StudioPoints StudioBuilt StudioSplit StudioLink StudioOrbit StudioPairCheck StudioCameraA MotionLive
+            bash ci/collect-workflow-screenshots.sh HoldPhone HoldFold HoldRecording ProbeEntryPhone ProbeEntryFold ProbePhone ProbeFold ProbeSizesPhone ProbeSizesFold TactileSwitchesPhone TactileMotion TactileContrast TactileHold TactileSwitchesFold TactileWidgets TactileRoute TactileWorkspace InterfaceLooks InterfaceType InterfaceControls InterfaceHome InterfaceStages InterfaceSaved InterfaceCopperFold InterfacePearlPhone InterfaceDials VideoPanelFold VideoPanelPhone VideoLiveSignal VideoMainSignal VideoLiveQuality VideoMainQuality VideoRecording PhotoHomeFold PhotoHomePhone PhotoFineFold PhotoFinePhone PhotoBest PhotoNight PhotoLive PhotoShutter PhotoInspect PhotoCrop PhotoBlend DeskPreparePhone DeskReviewPhone DeskAssign DeskPrepareFold DeskShoot DeskDirect DeskReviewFold DeskDeliver DeskProgress DeskFind DeskPinned DeskShadows DeskSigns DeskStars DeskTransfer StudioDeskHomePhone StudioDeskSettingsPhone StudioDeskPathPhone StudioDeskMapPhone StudioDeskHomeFold StudioDeskSettingsFold StudioDeskPathFold StudioDeskMapFold StudioDeskLIVE StudioDeskTIKTOK StudioDeskSTATUS StudioDeskINTERVIEW StudioDeskToolsScene StudioDeskToolsTracking StudioDeskToolsCapture ClarityMonitorPhone ClarityMonitorFold ClarityHomePhone ClarityHomeFold ClarityPreparePhone ClarityPrepareFold ClarityCameraPhone ClarityCameraFold ClarityReviewPhone ClarityReviewFold ClarityOffPhone ClarityOffFold ClarityMAIN ClarityLIVE ClarityTIKTOK ClaritySTATUS ClarityINTERVIEW ClaritySaved MatchHomePhone MatchHomeFold MatchCameraPhone MatchCameraFold MatchReviewPhone MatchReviewFold MatchOffPhone MatchOffFold MatchMAIN MatchLIVE MatchTIKTOK MatchSTATUS MatchINTERVIEW MatchDirectPhone MatchDirectFold FrameHomePhone FrameHomeFold FrameCameraPhone FrameCameraFold FrameReviewPhone FrameReviewFold FrameOffPhone FrameOffFold FrameMAIN FrameLIVE FrameTIKTOK FrameSTATUS FrameINTERVIEW CompositionHomePhone CompositionHomeFold CompositionSettingsPhone CompositionSettingsFold CompositionOnPhone CompositionOnFold CompositionOffPhone CompositionOffFold CompositionReviewPhone CompositionReviewFold CompositionMAIN CompositionLIVE CompositionTIKTOK CompositionSTATUS CompositionINTERVIEW SpotMapPhone SpotMapFold SpotCameraPhone SpotCameraFold SpotReviewPhone SpotReviewFold ResolutionMapPhone ResolutionMapFold ResolutionViewfinderPhone ResolutionViewfinderFold ResolutionPhone ResolutionFold ResolutionTagsPhone ResolutionTagsFold FileResolutionPhone FileResolutionFold SequencePhone SequenceFold StepSetupPhone StepSetupFold ActionPickerPhone ActionPickerFold ReviewDeskPhone ReviewDeskFold ReviewMarkersPhone ReviewMarkersFold FocusOffPhone FocusOffFold FocusOnPhone FocusOnFold FocusComparePhone FocusCompareFold TagsPhone TagsFold ToolOptionsPhone ToolOptionsFold FramingStudioPhone FramingStudioFold RunSheetPhone RunSheetFold TakeLogPhone TakeLogFold WorkflowMapPhone WorkflowMapFold CameraFramingPhone CameraFramingFold WorkspaceWidgetsPhone WorkspaceWidgetsFold StageReferencePhone StageReferenceFold FieldConsoleChecksPhone FieldConsoleChecksFold QMainTags ConsoleOverviewPhone ConsoleOverviewFold ModeChooserPhone ModeChooserFold ProductionConsolePhone ProductionConsoleFold FavouriteLooks ClipGradeSplit GradedTimeline LutStudioPhone LutStudioFold LutAdjust TimelineHomeFold QuickPinPhone QuickPinFold GalleryWipePhone GalleryWipeFold HomeSections SettingsSections PinnedToolPhone PinnedToolFold ExpandedEditor HomePhone HomeFold FieldDetails CaptureToolsPhone CaptureToolsFold GalleryComparePhone GalleryCompareFold StudioSettings SettingsNoMatches Reference Coach Tools Recognition ClearPhone ClearFold CameraButtons Exposure OutlineStrength TouchFeedback NightViewCompact NightViewWide NightViewScope NightViewReview LightScopeCompact LightScopeWide LightScopeComparison LightScopeHistory LightScopeTrails LightScopeWideSurface LightScopeFieldLive LightScopeFieldWide LightScopeTracksLive LightScopeTracksWide LightScopeReliefLive LightScopeReliefWide StudioPhotoA StudioPhotoB StudioMatches StudioPoints StudioBuilt StudioSplit StudioLink StudioOrbit StudioPairCheck StudioCameraA MotionLive
             bash ci/collect-camera-archives.sh
             adb pull /sdcard/Pictures/develop.uganda/Editor-Tracks.png
             adb pull /sdcard/Pictures/develop.uganda/Tabletop-Interview.png
@@ -180,12 +183,15 @@ jobs:
           assert Path('Camera-run.mp4').read_bytes()[4:8] == b'ftyp'
           PY
 
-      - name: Publish Stage 0 report and its phone and unfolded screenshots
+      - name: Publish Stage 1 exposure results and its phone and unfolded screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29810-STAGE0-REPORT-${{ github.run_number }}
+          name: DU29811-EXPOSURE-REPORT-${{ github.run_number }}
           path: |
             Workflow-Probe*.png
+            Workflow-Hold*.png
+            Workflow-Manual*.png
+            Stage1-Exposure.csv
             stage0-package.txt
             Stage0-Emulator.txt
           if-no-files-found: error
@@ -211,7 +217,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29810-PROBE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29811-EXPOSURE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Stage0-Emulator.txt
@@ -228,6 +234,8 @@ jobs:
             Highlight-Protect-Check.txt
             Workflow-*.png
             Camera-run.mp4
+            Stage1-Exposure.csv
+            Stage1-Take.mp4
             Photo-results.txt
             Photo-*.jpg
             device-monitor.log
@@ -250,7 +258,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29810-PROBE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29811-EXPOSURE-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

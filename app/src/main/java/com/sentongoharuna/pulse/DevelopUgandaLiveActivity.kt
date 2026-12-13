@@ -286,6 +286,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private var liveBrandSensors: LiveBrandTelemetry? = null
     @Volatile private var f9LiveActualIso: Int? = null
     @Volatile private var f9LiveActualShutterNs: Long? = null
+    internal val exposureControl:ExposureController by lazy { ExposureController(this,{recording!=null}) }
     private val f9LiveCaptureCallback =
         object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(
@@ -489,6 +490,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        exposureControl.end();exposureControl.detach()
         liveBrandSensors?.close()
         liveBrandSensors = null
         liveBindGeneration++
@@ -542,6 +544,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
         liveCameraProvider = null
+        exposureControl.detach()
         camera = null
         videoCapture = null
     }
@@ -2233,6 +2236,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 if (generation != liveBindGeneration || isFinishing || isDestroyed || recording != null) return@addListener
                 // The GL effect and its frame callbacks belong to this preview session.
                 closePreviewEffect()
+                exposureControl.detach()
                 liveCameraProvider = provider
                 provider.unbindAll()
 
@@ -2542,23 +2546,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     recovered
                 }
 
-                camera
-                    ?.cameraInfo
-                    ?.exposureState
-                    ?.let { exposure ->
-                        if (
-                            exposure.isExposureCompensationSupported
-                        ) {
-                            camera
-                                ?.cameraControl
-                                ?.setExposureCompensationIndex(
-                                    0.coerceIn(
-                                        exposure.exposureCompensationRange.lower,
-                                        exposure.exposureCompensationRange.upper
-                                    )
-                                )
-                        }
-                    }
+                camera?.let {exposureControl.bind(it,liveRequestedFps())}
 
                 if (!direct) watchLiveStart(generation)
                 resolution.signal(preview.resolutionInfo?.resolution,videoCapture?.resolutionInfo?.resolution,liveRequestedBits,false)
@@ -4776,7 +4764,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private fun f9AttachLiveCaptureTelemetry(previewBuilder: Preview.Builder) {
         try {
             androidx.camera.camera2.interop.Camera2Interop.Extender(previewBuilder)
-                .setSessionCaptureCallback(f9LiveCaptureCallback)
+                .setSessionCaptureCallback(exposureControl.callback(f9LiveCaptureCallback))
         } catch (_: Exception) {
             // Omit unsupported hardware fields rather than guessing.
         }
@@ -4878,6 +4866,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             return
         }
 
+        if(!exposureControl.beforeRecord(::toggleRecording)) return
         if(!resolution.mayRecord(::toggleRecording)) return
         val resolutionRequest=resolution.snapshot()
         val fieldPreflight = DevelopUgandaFivemods12Preflight.snapshot(
@@ -5024,6 +5013,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     event
                 ) {
                     is VideoRecordEvent.Start -> {
+                        exposureControl.begin(liveRecordingName)
                         f12ProtectionStopRequested = false
                         recordStartMs =
                             SystemClock.elapsedRealtime()
@@ -5134,6 +5124,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     }
 
                     is VideoRecordEvent.Finalize -> {
+                        exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError())
                         recording =
                             null
 

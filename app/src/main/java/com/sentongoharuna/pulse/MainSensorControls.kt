@@ -49,7 +49,12 @@ internal class MainSensorControls {
             put(R.CONTROL_AE_MODE, if (mode == "Manual" || metersIso) R.CONTROL_AE_MODE_OFF else R.CONTROL_AE_MODE_ON)
             if (mode == "Manual" || mode == "Shutter priority") {
                 val range = c[C.SENSOR_INFO_EXPOSURE_TIME_RANGE]
-                if (range != null) put(R.SENSOR_EXPOSURE_TIME, range.clamp(if(photo) shutter(fps) else shutter(fps).coerceAtMost(1_000_000_000L / fps.coerceAtLeast(1))))
+                if(range!=null) {
+                    val frame=1_000_000_000L / fps.coerceAtLeast(1)
+                    val ns=range.clamp(if(photo) shutter(fps) else shutter(fps).coerceAtMost(frame))
+                    put(R.SENSOR_EXPOSURE_TIME,ns)
+                    if(mode=="Manual" || metersIso) put(R.SENSOR_FRAME_DURATION,c[C.SENSOR_INFO_MAX_FRAME_DURATION]?.let {minOf(it,maxOf(frame,ns))})
+                }
             }
             if (mode == "Manual" || mode == "ISO priority" || metersIso) put(R.SENSOR_SENSITIVITY, c[C.SENSOR_INFO_SENSITIVITY_RANGE]?.clamp(if (metersIso) iso.coerceAtMost(ceiling ?: iso) else iso))
             if (Build.VERSION.SDK_INT >= 36 && !metersIso && (mode == "Shutter priority" || mode == "ISO priority")) {
@@ -58,11 +63,10 @@ internal class MainSensorControls {
             }
         }
         if (mode == "Aperture priority" || mode == "Manual") put(R.LENS_APERTURE, iris)
-        if (mode != "Manual" && !metersIso) { put(R.CONTROL_AE_EXPOSURE_COMPENSATION, ev); put(R.CONTROL_AE_LOCK, aeLock) }
+        // ExposureController owns the lock and EV options across all profiles.
         put(R.LENS_FILTER_DENSITY, nd)
         put(R.CONTROL_AE_ANTIBANDING_MODE, flicker)
         put(R.CONTROL_AWB_MODE, awb)
-        if (awb == null || awb == R.CONTROL_AWB_MODE_AUTO) put(R.CONTROL_AWB_LOCK, wbLock)
         if (Build.VERSION.SDK_INT >= 36 && kelvin != null) {
             put(R.CONTROL_AWB_MODE, R.CONTROL_AWB_MODE_OFF)
             put(R.COLOR_CORRECTION_MODE, R.COLOR_CORRECTION_MODE_CCT)

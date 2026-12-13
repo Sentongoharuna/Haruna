@@ -388,7 +388,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val state = irisEvState() ?: return "Exposure control unavailable"
         val frame = freshIrisFrame()
         if (frame?.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF) return "Enable auto exposure to adjust EV"
-        if (frame?.aeLock == true) return "Unlock auto exposure to adjust EV"
         val actual = frame?.evIndex ?: return "Waiting for EV readback"
         return java.lang.String.format(java.util.Locale.US, "Lens reports %+.2f EV", actual * state.exposureCompensationStep.toFloat())
     }
@@ -396,8 +395,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun adjustIrisEv(delta: Int, reset: Boolean = false): String {
         val state = irisEvState() ?: return "Exposure control unavailable"
         val frame = freshIrisFrame() ?: return "Waiting for camera"
-        if (frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF || frame.aeLock == true) return irisEvReading()
-        val target = (if (reset) 0 else state.exposureCompensationIndex + delta)
+        if (frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF) return irisEvReading()
+        val target = (if (reset) 0 else exposureControl.ev + delta)
             .coerceIn(state.exposureCompensationRange.lower, state.exposureCompensationRange.upper)
         v249SetExposureEv(target * state.exposureCompensationStep.toFloat())
         return java.lang.String.format(java.util.Locale.US, "Requested %+.2f EV", target * state.exposureCompensationStep.toFloat())
@@ -411,7 +410,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val stop = irisAppliedStop()
         if (stop == null && !exposureComparison) return null
         val ev = if (exposureComparison) irisEvState() ?: return null else null
-        if (ev != null && (frame.evIndex != ev.exposureCompensationIndex || frame.aeLock == true || frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF)) return null
+        if (ev != null && (frame.evIndex != exposureControl.ev || frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF)) return null
         val lens = irisLensKey() ?: return null
         val image = previewView.bitmap ?: return null
         val scale = minOf(1f, 480f / maxOf(image.width, image.height))
@@ -419,7 +418,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             maxOf(1, (image.height * scale).toInt()), true)
         if (image !== thumb) image.recycle()
         val shutter = frame.exposure?.let { java.lang.String.format(java.util.Locale.US, "%.2f ms", it / 1e6) } ?: "unknown"
-        val evLabel = if (ev != null) java.lang.String.format(java.util.Locale.US, " · %+.2f EV", ev.exposureCompensationIndex * ev.exposureCompensationStep.toFloat()) else ""
+        val evLabel = if (ev != null) java.lang.String.format(java.util.Locale.US, " · %+.2f EV", exposureControl.ev * ev.exposureCompensationStep.toFloat()) else ""
         return IrisSample(lens, stop, thumb, (stop?.let { "f/" + it } ?: "Aperture unreported") + evLabel + " · Shutter " + shutter + " · ISO " + (frame.iso ?: "unknown"), frame.evIndex)
     }
 
@@ -640,11 +639,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)
                 f9AeReadout = f9AeReadout(
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE),
-                    request.get(android.hardware.camera2.CaptureRequest.CONTROL_AE_LOCK)
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_LOCK)
                 )
                 f9AwbReadout = f9AwbReadout(
                     result.get(android.hardware.camera2.CaptureResult.CONTROL_AWB_STATE),
-                    request.get(android.hardware.camera2.CaptureRequest.CONTROL_AWB_LOCK)
+                    result.get(android.hardware.camera2.CaptureResult.CONTROL_AWB_LOCK)
                 )
                 if (!isStill) irisFrame?.received?.let(::refreshAdaptiveNightPreview)
                 f12CameraShell?.onFrame()
@@ -657,8 +656,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var interviewLensOwner: androidx.camera.core.Camera? = null
     @Volatile private var interviewLensDistance: Float? = null
     private val interviewDistances = mutableMapOf<Int, Float>()
-    private var interviewAeLock = false
-    private var interviewWbLock = false
+    private val interviewAeLock get()=exposureControl.wantAe
+    private val interviewWbLock get()=exposureControl.wantWb
     private var interviewHudView: DevelopUgandaInterviewHudView? = null
     private lateinit var v255MonitorView: DevelopUgandaV255ProMonitorView
     private lateinit var focusReticleView: TextView
@@ -1366,25 +1365,33 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun stripHighlightWarnings() = DevelopUgandaV277LightingExposure.bool(this, "highlight_protection", true)
     private fun exposureLensKey() = irisLensKey()?.let { "$proBindAt/$it" }
-    private var lockChange = 0L
-    private var lockPending = false
-    private var unconfirmedHoldLens: String? = null
-    private var lockIssueUntil = 0L
-    private var lockIssue = ""
-    private var lockSubmissions = 0
+    internal val exposureControl:ExposureController by lazy {
+        ExposureController(this, {recording!=null}, changeEv={value->
+            sceneExposureTarget=value
+            if(viewfinderControlsEnabled()) proSensor.ev=value
+        },setProgram={setting->
+            v244ShutterAngle=0; v244Iso=0
+            if(viewfinderControlsEnabled()) {
+                proCameraData()
+                proSensor.mode=if(setting==null) "Program auto" else "Manual"
+                proSensor.angle=null
+                if(setting!=null) {proSensor.iso=setting.iso;proSensor.timeNs=setting.shutter}
+                proSensorTouched=true
+                v244ApplyCamera2Controls()
+            }
+        })
+    }
 
     internal fun cameraExposureStatus(): ExposureReadout {
         val frame = freshIrisFrame()?.takeIf { cameraPreviewStreaming && it.received >= proBindAt }
         val lock = when {
             frame == null -> "AE —"
-            lockPending -> "AE WAIT"
             proSensor.metersIso && frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF ->
-                if (proSensor.aeLock == true && frame.iso == proSensor.iso) "ISO HELD" else "AUTO ISO"
+                if ((proSensor.aeLock == true || exposureControl.held) && frame.iso == proSensor.iso) "ISO HELD" else "AUTO ISO"
             frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF -> "MANUAL"
             frame.aeLock == true || frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED -> "AE LOCKED"
-            unconfirmedHoldLens != null && unconfirmedHoldLens == exposureLensKey() &&
-                proSensor.aeLock == true && frame.requestedAeLock == true -> "HOLD SENT"
-            SystemClock.elapsedRealtime() < lockIssueUntil -> "AE DECLINED"
+            exposureControl.held && frame.requestedAeLock==true -> "HOLD SENT"
+            exposureControl.wantAe && !exposureControl.held -> "AE WAIT"
             frame.aeMode == null -> "AE —"
             else -> "AE AUTO"
         }
@@ -1396,113 +1403,21 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     internal fun exposureVerification(): String {
-        val frame = freshIrisFrame()
-        return "HUD=${cameraExposureStatus().lock} request=${frame?.requestedAeLock} result=${frame?.aeLock} AE state=${frame?.aeState} pending=$lockPending writes=$lockSubmissions $lockIssue focus=${currentFocus?.javaClass?.simpleName} mapping=${CameraButtonSetup.volume(this,android.view.KeyEvent.KEYCODE_VOLUME_DOWN)}"
+        val frame=freshIrisFrame()
+        return "HUD=${cameraExposureStatus().lock} request=${frame?.requestedAeLock} result=${frame?.aeLock} AE state=${frame?.aeState} ${exposureControl.readings()}"
     }
 
-    private fun changeMainExposureLock(want: Boolean? = null) {
-        val cam = camera
-        val chars = proCameraData()
-        val state = proSensor
-        val frame = freshIrisFrame()?.takeIf { cameraPreviewStreaming && it.received >= proBindAt }
-        if (cam == null || frame == null || chars == null) { toast("Waiting for a live exposure reading"); return }
-        if (operatorLocked || proPhotosPending || lockPending) return
-        val software = state.metersIso && frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF
-        if ((!software && frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF) || state.mode == "Manual") {
-            toast("Exposure is manual"); return
-        }
-        if ((!software && chars[CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE] != true) ||
-            frame.aeMode == null || (software && frame.iso == null)) {
-            toast("Exposure lock unavailable on this lens"); return
-        }
-        val held = if (software) state.aeLock == true else frame.aeLock == true ||
-            frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED
-        val hold = want ?: !(held || (unconfirmedHoldLens == exposureLensKey() && state.aeLock == true))
-        if (software && !hold) {
-            state.aeLock = false
-            CameraButtonSetup.feedback(root)
+    private fun changeMainExposureLock(want:Boolean?=null) {
+        if(operatorLocked || proPhotosPending) return
+        if(recording!=null) {toast("Exposure stays fixed during recording");return}
+        if(proSensor.metersIso) {
+            proSensor.aeLock=want ?: (proSensor.aeLock!=true)
             return
         }
-        val submitted = SystemClock.elapsedRealtime()
-        val binding = proBindAt
-        val lens = irisLensKey()
-        val token = ++lockChange
-        val prior = state.aeLock
-        val request = CaptureRequestOptions.Builder().apply {
-            if (software) setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, requireNotNull(frame.iso))
-            else setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, hold)
-        }.build()
-        val control = Camera2CameraControl.from(cam.cameraControl)
-        lockIssueUntil = 0
-        lockIssue = ""
-        lockSubmissions = 0
-        fun send() = runCatching {
-            lockSubmissions++
-            control.addCaptureRequestOptions(request)
-        }.getOrNull()
-        fun declined(reason: String) {
-            state.aeLock = prior
-            lockPending = false
-            lockIssue = reason
-            lockIssueUntil = SystemClock.elapsedRealtime() + 6000
-            toast(reason)
-        }
-        var future = send() ?: run { declined("Camera declined the exposure request"); return }
-        var retryAt = submitted + 650
-        lockPending = true
-        state.aeLock = hold
-        proSensorTouched = true
-        fun confirm() {
-            if (token != lockChange) return
-            if (camera !== cam || proSensor !== state || binding != proBindAt || lens != irisLensKey() || !cameraActivityResumed) {
-                if (proSensor === state) state.aeLock = prior
-                lockPending = false; return
-            }
-            val live = freshIrisFrame()
-            val applied = live != null && live.received > submitted && if (software) {
-                live.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF && live.iso == frame.iso
-            } else {
-                live.aeMode != null && live.aeMode != CaptureRequest.CONTROL_AE_MODE_OFF &&
-                    live.requestedAeLock == hold &&
-                    if (hold) live.aeLock == true || live.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED
-                    else live.aeLock != true && live.aeState != android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED &&
-                        (live.aeLock != null || live.aeState != null)
-            }
-            when {
-                applied -> {
-                    lockPending = false
-                    state.aeLock = hold
-                    unconfirmedHoldLens = null
-                    if (software) state.iso = requireNotNull(frame.iso)
-                    proSensorTouched = true
-                    CameraButtonSetup.feedback(root)
-                    toast(if (hold) "Exposure locked" else "Automatic exposure resumed")
-                }
-                !software && live != null && live.received > submitted && live.requestedAeLock == hold &&
-                    SystemClock.elapsedRealtime() - submitted >= 1500 -> {
-                    lockPending = false
-                    unconfirmedHoldLens = if (hold) exposureLensKey() else null
-                    toast(if (hold) "Hold sent · lens has not confirmed it" else "Automatic exposure requested")
-                }
-                SystemClock.elapsedRealtime() >= retryAt && lockSubmissions < 2 -> {
-                    // A concurrent CameraX option update can supersede a pending future.
-                    // Resubmit only this option and give the lens time to report it.
-                    retryAt = Long.MAX_VALUE
-                    future = send() ?: run { declined("Camera declined the exposure request"); return }
-                    uiHandler.postDelayed({ confirm() }, 90L)
-                }
-                SystemClock.elapsedRealtime() - submitted >= 4200 -> {
-                    if (!software) runCatching {
-                        control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
-                            .setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, held).build())
-                    }
-                    val rejected = future.isDone && runCatching { future.get() }.isFailure
-                    declined(if (rejected) "Exposure request was declined" else "Lens did not apply the exposure request")
-                }
-                else -> uiHandler.postDelayed({ confirm() }, 90L)
-            }
-        }
-        confirm()
+        if(exposureControl.manual) {toast("Manual exposure · ISO and shutter held");return}
+        if(exposureControl.limits?.ae!=true) {toast("AE lock unavailable on this lens");return}
+        exposureControl.choose(want ?: !exposureControl.wantAe)
+        CameraButtonSetup.feedback(root)
     }
 
     internal fun part10CameraPage(): DevelopUgandaCameraPage = currentCameraPage()
@@ -1514,7 +1429,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun isTikTokCam() = currentCameraPage() == DevelopUgandaCameraPage.TIKTOK
     private val tikTokPrefs by lazy { duSharedPreferences("tiktok_picture", Context.MODE_PRIVATE) }
-    private var tikTokExposureOwner: Camera? = null
     private var tikTokSessionFps: android.util.Range<Int>? = null
 
     private fun showTikTokPicture() {
@@ -1560,49 +1474,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }.start()
     }
 
-    private fun clearTikTokExposure() {
-        val owner = tikTokExposureOwner ?: return
-        tikTokExposureOwner = null
-        runCatching {
-            Camera2CameraControl.from(owner.cameraControl).addCaptureRequestOptions(
-                CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, proSensor.aeLock == true).build())
-        }
-    }
-
-    private fun holdTikTokExposure(cam: Camera, tap: Long) {
-        val supported = runCatching { Camera2CameraInfo.from(cam.cameraInfo)
-            .getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true }.getOrDefault(false)
-        if (!supported) { toast("Subject metered · exposure lock unavailable on this lens"); return }
-        val start = SystemClock.elapsedRealtime()
-        fun waitForFrame() {
-            if (coreFocusGeneration != tap || camera !== cam || !cameraActivityResumed || !focusLockActive) return
-            val frame = freshIrisFrame()
-            if (frame != null && frame.received > start && tikTokExposureOwner === cam && frame.aeLock == true) {
-                focusReticleView.text = "EXPOSURE HELD"
-                toast("Subject exposure held · tap to release")
-                return
-            }
-            if (SystemClock.elapsedRealtime() - start > 2400L) {
-                clearTikTokExposure()
-                focusReticleView.text = "METERED"
-                toast("Metered · exposure hold unconfirmed")
-                return
-            }
-            if (tikTokExposureOwner == null && frame != null && frame.received > start &&
-                frame.aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_CONVERGED) {
-                val sent = runCatching {
-                    Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(
-                        CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true).build())
-                }.isSuccess
-                if (!sent) { toast("Exposure hold unavailable"); return }
-                tikTokExposureOwner = cam
-            }
-            uiHandler.postDelayed({ waitForFrame() }, 70L)
-        }
-        focusReticleView.text = "METERING"
-        waitForFrame()
-    }
-
     private fun isInterviewCamera(): Boolean =
         additiveModeProfile()?.page == DevelopUgandaCameraPage.INTERVIEW
 
@@ -1626,7 +1497,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         hdrSurfaceGeneration++
         previewRange = null
         useHdrWindow(false)
-        clearTikTokExposure()
+        exposureControl.detach()
         val ownedProvider = provider
         if (clearProvider) provider = null
         try {
@@ -2242,6 +2113,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun v244ManualSensorSupported(): Boolean {
         val cam = camera ?: return false
+        if(exposureControl.limits?.manual!=true) return false
 
         return try {
             val info = Camera2CameraInfo.from(cam.cameraInfo)
@@ -2466,46 +2338,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val caps = proCameraData() ?: return null
         val sensor = proSensor
         val frame = freshIrisFrame() ?: return null
-        if (sensor.mode == "Manual" || sensor.aeLock == true || frame.aeLock == true ||
-            (!sensor.metersIso && (frame.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF ||
-                CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION !in caps.availableCaptureRequestKeys.orEmpty()))) return null
-        val range = state.exposureCompensationRange
-        if (range.lower >= range.upper) return null
-        val start = if (sensor.metersIso) sensor.ev ?: 0 else frame.evIndex ?: state.exposureCompensationIndex
-        return MainEvDial(range.lower..range.upper, state.exposureCompensationStep.toFloat(), range.clamp(start)) { next ->
-            val live = freshIrisFrame()
-            if (cam !== camera || sensor !== proSensor || lens != irisLensKey() || !cameraPreviewStreaming || !studioRefreshable() ||
-                operatorLocked || proPhotosPending || !range.contains(next) || sensor.mode == "Manual" || sensor.aeLock == true ||
-                live == null || live.aeLock == true || (!sensor.metersIso && live.aeMode == CaptureRequest.CONTROL_AE_MODE_OFF)) {
-                false
-            } else if (sensor.metersIso) {
-                sensor.ev = next
-                true
-            } else {
-                val options = CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, next).build()
-                val future = runCatching { Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(options) }.getOrNull()
-                if (future != null) {
-                    sensor.ev = next
-                    proSensorTouched = true
-                    val revision = ++edgeEvRevision
-                    future.addListener({
-                        if (cam === camera && sensor === proSensor && revision == edgeEvRevision && sensor.ev == next &&
-                            runCatching { future.get() }.isFailure && studioRefreshable()) {
-                            val confirmed = freshIrisFrame()?.evIndex
-                            if (confirmed != next) {
-                                sensor.ev = confirmed
-                                if (viewfinderControls?.measuringHighlights != true) viewfinderControls?.hideExposure()
-                                toast("Exposure change was interrupted")
-                            }
-                        }
-                    }, ContextCompat.getMainExecutor(this))
-                }
-                future != null
-            }
+        if (!exposureControl.canSetEv || sensor.mode=="Manual" || frame.aeMode==CaptureRequest.CONTROL_AE_MODE_OFF ||
+            CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION !in caps.availableCaptureRequestKeys.orEmpty()) return null
+        val range=state.exposureCompensationRange
+        if(range.lower>=range.upper)return null
+        return MainEvDial(range.lower..range.upper,state.exposureCompensationStep.toFloat(),range.clamp(exposureControl.ev)) { next->
+            cam===camera && sensor===proSensor && lens==irisLensKey() && cameraPreviewStreaming && studioRefreshable() &&
+                !operatorLocked && !proPhotosPending && exposureControl.setEv(next)
         }
     }
-
-    private var edgeEvRevision = 0L
 
     internal fun studioReadings(): Map<String,String> {
         val frame = freshIrisFrame()
@@ -2859,7 +2700,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val cam=camera ?: return
         val c=proCameraData() ?: return
         val state=proSensor
-        if (!state.metersIso || state.aeLock==true) return
+        if (!state.metersIso || state.aeLock==true || recording!=null || exposureControl.filming || exposureControl.held) return
         val f=freshIrisFrame() ?: return
         val measured=f.iso ?: return
         if (f.received<=state.lastMeterMs || f.aeMode!=CaptureRequest.CONTROL_AE_MODE_OFF) return
@@ -2872,6 +2713,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (next==measured || next==state.iso && state.lastMeterMs>0) return
         state.lastMeterMs=f.received
         state.iso=next
+        exposureControl.previewIso(next)
         val update=CaptureRequestOptions.Builder().setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY,next).build()
         val future=Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(update)
         future.addListener({
@@ -2887,9 +2729,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val c = proCameraData() ?: return
         if (proSensorTouched) {
             proSensor.apply(builder, c, requestedVideoFps().takeIf { it > 0 } ?: 30, captureModes[captureModeIndex]=="PHOTO")
-            if (isTikTokCam() && tikTokExposureOwner === camera && proSensor.mode != "Manual" && !proSensor.metersIso) {
-                builder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true)
-            }
         }
     }
 
@@ -2940,8 +2779,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         fun beforeTake(work: () -> Unit) {
             if (recording != null || proPhotosPending) toast("Finish the current take first") else work()
         }
-        val manual = c?.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)?.contains(
-            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
+        val manual = exposureControl.limits?.manual==true
         val fps = requestedVideoFps().takeIf { it > 0 } ?: 30
         val basicModes = mapOf(0 to "Off", 1 to "Fast", 2 to "High quality")
         if (group == 0) {
@@ -2969,7 +2807,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (s.mode != "Manual") { freshIrisFrame()?.iso?.let { s.iso = it }; freshIrisFrame()?.exposure?.let { s.timeNs = it } }
                     s.mode = mode; updateMeterMode(); v244ShutterAngle = 0; v244Iso = 0
                     s.iris = if (mode == "Aperture priority" || mode == "Manual") (s.iris ?: stops.firstOrNull()) else null
-                    if (mode == "Program auto") { s.aeLock = false; s.angle = null }
+                    if (mode == "Program auto") { s.aeLock = null; s.angle = null }
                 }
             }
             if (stops.size > 1 && irisWritable()) dial("Aperture", "Choosing a stop enters aperture priority unless manual exposure is active.",
@@ -3027,11 +2865,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     updateMeterMode()
                 } }
             val ev = irisEvState()
-            val indices = if (ev != null && s.mode != "Manual" && s.aeLock != true) (ev.exposureCompensationRange.lower..ev.exposureCompensationRange.upper).toList() else emptyList()
+            val indices = if (ev != null && s.mode!="Manual" && (exposureControl.canSetEv || s.metersIso)) (ev.exposureCompensationRange.lower..ev.exposureCompensationRange.upper).toList() else emptyList()
             val evs = indices.map { String.format(Locale.US,"%+.2f EV", it*(ev?.exposureCompensationStep?.toFloat() ?: 0f)) }
-            dial("Exposure compensation", "Bias the automatic meter brighter or darker. Use with unlocked automatic exposure.", evs,
-                evs.getOrNull(indices.indexOf(s.ev ?: ev?.exposureCompensationIndex)) ?: "") { commitMainSensor { s.ev=indices[evs.indexOf(it)] } }
-            if ((c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true || s.metersIso) && s.mode != "Manual") toggle("Exposure lock","Hold the current automatic exposure.",s.aeLock==true) { if (mainControlsEnabled()) changeMainExposureLock(it) else commitMainSensor { if (isTikTokCam()) clearTikTokExposure(); s.aeLock=it } }
+            dial("Exposure compensation","Adjust brightness in EV steps without releasing the hold.",evs,
+                evs.getOrNull(indices.indexOf(if(s.metersIso) s.ev ?: 0 else exposureControl.ev)) ?: "") {
+                val next=indices[evs.indexOf(it)]
+                if(s.metersIso) { if(recording==null) s.ev=next } else exposureControl.setEv(next)
+            }
+            if ((c?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE)==true || s.metersIso) && s.mode!="Manual")
+                toggle("Exposure lock","Hold the metered exposure and white balance.",if(s.metersIso) s.aeLock==true else exposureControl.wantAe) {changeMainExposureLock(it)}
             else note("Exposure lock","Requires automatic exposure and an AE-lock capable lens.")
             val densities=c?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FILTER_DENSITIES)?.distinct()?.sorted().orEmpty()
             dial("Optical ND", "Physical neutral-density filter strength in stops. A fixed phone lens may require a clip-on filter.", if (densities.size > 1 && CaptureRequest.LENS_FILTER_DENSITY in keys) densities.map { "$it stops" } else emptyList(), "${s.nd ?: 0f} stops") { commitMainSensor { s.nd=it.substringBefore(' ').toFloat() } }
@@ -3040,6 +2882,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 beforeTake {
                     proSensor=MainSensorControls(); proSensorTouched=false; proRequestNumber++; proRequestStatus=""
                     v244ShutterAngle=0; v244Iso=0; v244WhiteBalanceIndex=0
+                    exposureControl.choose(true,remeter=true)
                     v244ApplyCamera2Controls(); v246ApplyCinemaImageEngine(); v247ApplyAdaptiveDetail()
                 }
             }
@@ -3083,7 +2926,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (group == 2) {
             modes("White balance","Auto or a lighting preset from this lens.",CaptureRequest.CONTROL_AWB_MODE,c?.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES),
                 mapOf(1 to "Auto",2 to "Tungsten",3 to "Fluorescent",4 to "Warm fluorescent",5 to "Daylight",6 to "Cloudy",7 to "Twilight",8 to "Shade"),s.awb) { s.awb=it; s.kelvin=null; s.wbLock=false }
-            if (c?.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)==true) toggle("White balance lock","Hold the current automatic white balance.",s.wbLock==true) { commitMainSensor { s.kelvin=null; s.awb=CaptureRequest.CONTROL_AWB_MODE_AUTO; s.wbLock=it } }
+            if (c?.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)==true) toggle("White balance lock","Hold the current automatic white balance.",exposureControl.wantWb && !exposureControl.fixedWhite) { commitMainSensor { s.kelvin=null; s.awb=CaptureRequest.CONTROL_AWB_MODE_AUTO; exposureControl.whiteBalance(it) } }
             val kr=if (android.os.Build.VERSION.SDK_INT>=36 && cam?.let { v246AvailableColorCorrectionModes(Camera2CameraInfo.from(it.cameraInfo)).contains(CaptureRequest.COLOR_CORRECTION_MODE_CCT) }==true && CaptureRequest.COLOR_CORRECTION_COLOR_TEMPERATURE in keys) c?.get(CameraCharacteristics.COLOR_CORRECTION_COLOR_TEMPERATURE_RANGE) else null
             val temps=if (kr!=null) ((kr.lower..kr.upper step 100).toList()+kr.upper).map { "$it K" } else emptyList()
             dial("Colour temperature","Set an absolute Kelvin value using the lens's native colour-temperature mode.",if (temps.isEmpty()) temps else listOf("Auto")+temps,s.kelvin?.let { "$it K" } ?: "Auto") { commitMainSensor { s.kelvin=it.substringBefore(' ').toIntOrNull(); s.awb=CaptureRequest.CONTROL_AWB_MODE_AUTO; s.wbLock=false } }
@@ -3204,6 +3047,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val builder = CaptureRequestOptions.Builder()
             irisTarget?.takeIf { irisOwner === cam && irisRequestLens == irisLensKey() }?.let { builder.setCaptureRequestOption(CaptureRequest.LENS_APERTURE, it) }
             val manualRequested = v244ShutterAngle > 0 || v244Iso > 0
+            var fixedIso:Int?=null
+            var fixedTime:Long?=null
             val requestedFps = if (mainControlsEnabled() && captureModes[captureModeIndex]=="PHOTO") 0 else requestedVideoFps()
             val fpsRanges =
                 info.getCameraCharacteristic(
@@ -3270,6 +3115,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     (v244Iso.takeIf { it > 0 } ?: 200)
                         .coerceIn(isoRange.lower, isoRange.upper)
 
+                fixedIso=iso;fixedTime=exposureNs
                 builder.setCaptureRequestOption(
                     CaptureRequest.CONTROL_AE_MODE,
                     CaptureRequest.CONTROL_AE_MODE_OFF
@@ -3291,16 +3137,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     CaptureRequest.CONTROL_AE_MODE,
                     CaptureRequest.CONTROL_AE_MODE_ON
                 )
-                if (isTikTokCam() && tikTokExposureOwner === cam) {
-                    builder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true)
-                }
-                if (isInterviewCamera()) {
-                    // Restore the operator’s lock choice when applying a complete request.
-                    builder.setCaptureRequestOption(
-                        CaptureRequest.CONTROL_AE_LOCK,
-                        interviewAeLock
-                    )
-                }
             }
 
             val requestedWb =
@@ -3329,9 +3165,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 CaptureRequest.CONTROL_AWB_MODE,
                 finalWb
             )
-
-            if (isInterviewCamera() && info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE) == true)
-                builder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_LOCK, interviewWbLock)
 
             // Keep focus responsive while shooting.  This is hardware-gated
             // and deliberately leaves a manual focus pull in control.
@@ -3398,6 +3231,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
             appendMainRequest(builder)
+            val sensor=proSensor.takeIf {viewfinderControlsEnabled() && proSensorTouched}
+            if(sensor?.mode=="Manual" || sensor?.metersIso==true) {
+                fixedIso=sensor.iso.coerceAtMost(sensor.ceiling.takeIf{sensor.metersIso} ?: Int.MAX_VALUE)
+                fixedTime=sensor.shutter(deliveredFps)
+            } else if(sensor?.mode!=null) {fixedIso=null;fixedTime=null}
+            exposureControl.profile(builder,deliveredFps,captureModes[captureModeIndex]=="PHOTO",fixedIso,fixedTime,
+                sensor?.kelvin!=null || (sensor?.awb ?: finalWb)!=CaptureRequest.CONTROL_AWB_MODE_AUTO)
+            if(proPhotosPending && proSeries=="Exposure bracket") proSensor.ev?.let {
+                builder.setCaptureRequestOption(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,it)
+            }
             val applied = Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(builder.build())
             if (viewfinderControlsEnabled() && proSensorTouched) {
                 val ticket = ++proRequestNumber
@@ -3525,9 +3368,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         } else {
             try {
                 camera?.let { cam ->
-                    Camera2CameraControl
-                        .from(cam.cameraControl)
-                        .clearCaptureRequestOptions()
+                    v244ApplyCamera2Controls()
                     irisRevision++
                     irisTarget = null
                     irisError = null
@@ -3770,37 +3611,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     " • COLOR HQ"
             }
 
-            if (
-                !(viewfinderControlsEnabled() && (proSensor.ev != null || proSensor.mode != null || proSensor.aeLock == true)) &&
-                v246HighlightProtectEnabled &&
-                !isInterviewCamera() &&
-                v244ShutterAngle == 0 &&
-                v244Iso == 0
-            ) {
-                val state =
-                    cam.cameraInfo.exposureState
-
-                if (
-                    state.isExposureCompensationSupported
-                ) {
-                    val range =
-                        state.exposureCompensationRange
-
-                    val target =
-                        (-1)
-                            .coerceIn(
-                                range.lower,
-                                range.upper
-                            )
-
-                    cam.cameraControl
-                        .setExposureCompensationIndex(
-                            target
-                        )
-                }
-            }
-
+            // Processing and highlight warnings may never move the operator's EV.
             appendMainRequest(builder)
+            exposureControl.overlay(builder)
             Camera2CameraControl
                 .from(
                     cam.cameraControl
@@ -4146,53 +3959,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 )
             }
 
-            if (
-                applyHighlightProtection &&
-                !(viewfinderControlsEnabled() && (proSensor.ev != null || proSensor.mode != null || proSensor.aeLock == true)) &&
-                v246HighlightProtectEnabled &&
-                !isInterviewCamera() &&
-                v244ShutterAngle == 0 &&
-                v244Iso == 0
-            ) {
-                val exposureState =
-                    cam.cameraInfo
-                        .exposureState
-
-                if (
-                    exposureState
-                        .isExposureCompensationSupported
-                ) {
-                    val step =
-                        exposureState
-                            .exposureCompensationStep
-                            .toFloat()
-                            .coerceAtLeast(
-                                0.01f
-                            )
-
-                    val targetIndex =
-                        (
-                            -0.33f /
-                                step
-                            )
-                            .roundToInt()
-                            .coerceIn(
-                                exposureState
-                                    .exposureCompensationRange
-                                    .lower,
-                                exposureState
-                                    .exposureCompensationRange
-                                    .upper
-                            )
-
-                    cam.cameraControl
-                        .setExposureCompensationIndex(
-                            targetIndex
-                        )
-                }
-            }
-
+            // Processing and highlight warnings may never move the operator's EV.
             appendMainRequest(builder)
+            exposureControl.overlay(builder)
             Camera2CameraControl
                 .from(
                     cam.cameraControl
@@ -4460,7 +4229,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 step,
             state.exposureCompensationRange.upper *
                 step,
-            state.exposureCompensationIndex *
+            exposureControl.ev *
                 step
         )
     }
@@ -4511,10 +4280,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     state.exposureCompensationRange.upper
                 )
 
-        cam.cameraControl
-            .setExposureCompensationIndex(
-                index
-            )
+        exposureControl.setEv(index)
     }
 
     private fun enforceImmersiveCameraWindow() {
@@ -6445,12 +6211,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             ?.zoomRatio
                             ?: 1f
 
-                    gestureStartExposure =
-                        (if (mainControlsEnabled()) proSensor.ev else null) ?: camera
-                            ?.cameraInfo
-                            ?.exposureState
-                            ?.exposureCompensationIndex
-                            ?: 0
+                    gestureStartExposure = exposureControl.ev
 
                     gestureMoved =
                         false
@@ -6596,7 +6357,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 if (mainControlsEnabled() && proSensor.ev != null) {
                                     mainEvDial()?.set?.invoke(target)
                                 } else {
-                                    cam.cameraControl.setExposureCompensationIndex(target)
+                                    exposureControl.setEv(target)
                                 }
                             }
                         }
@@ -7129,8 +6890,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         exposureSeek.progress = 6
 
-        camera?.cameraControl
-            ?.setExposureCompensationIndex(0)
+        exposureControl.setEv(0)
 
         refreshReportSettingsSummary()
         bindCamera()
@@ -7494,7 +7254,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                 append("CURRENT EXP: ")
                 append(
-                    exposure.exposureCompensationIndex
+                    exposureControl.ev
                 )
                 append("\n")
 
@@ -10030,13 +9790,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val state = cam.cameraInfo.exposureState
         val range = state.exposureCompensationRange
-        val current = state.exposureCompensationIndex
+        val current = exposureControl.ev
         val target = (current - 1).coerceIn(range.lower, range.upper)
         if (target == current) {
             toast("V277 • EXPOSURE ALREADY AT LOWER LIMIT")
             return
         }
-        cam.cameraControl.setExposureCompensationIndex(target)
+        exposureControl.setEv(target)
         toast("V277 • HIGHLIGHT PROTECTION • EV STEP DOWN")
     }
 
@@ -10099,7 +9859,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun v272ContinuityState(): JSONObject {
         val cam = camera
         val zoom = cam?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
-        val exposure = cam?.cameraInfo?.exposureState?.exposureCompensationIndex ?: sceneExposureTarget
+        val exposure = exposureControl.ev
         return JSONObject()
             .put("scene", sceneIndex)
             .put("look", lookIndex)
@@ -10167,7 +9927,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val currentZoom = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
         val refZoom = ref.optDouble("zoom", currentZoom.toDouble()).toFloat()
         if (kotlin.math.abs(currentZoom - refZoom) > 0.08f) diffs += "ZOOM"
-        val currentExp = camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: sceneExposureTarget
+        val currentExp = exposureControl.ev
         if (kotlin.math.abs(currentExp - ref.optInt("exposure", currentExp)) > 0) diffs += "EXPOSURE"
         val total = 8
         val score = (((total - diffs.size).coerceAtLeast(0)) * 100 / total)
@@ -10313,14 +10073,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val end=DevelopUgandaV273MotionShotControl.exposureEnd(this).coerceIn(state.exposureCompensationRange.lower,state.exposureCompensationRange.upper)
         val duration=DevelopUgandaV273MotionShotControl.exposureDurationMs(this)
         val steps=(duration/120).coerceIn(8,80)
+        if(recording!=null) return "Finish recording before starting an EV ramp"
         val generation=SystemClock.elapsedRealtime(); v273ExposureRampGeneration=generation
         for(i in 0..steps){
             val delay=duration.toLong()*i/steps
             uiHandler.postDelayed({
-                if(v273ExposureRampGeneration!=generation) return@postDelayed
+                if(v273ExposureRampGeneration!=generation || recording!=null || cam!==camera) return@postDelayed
                 val t=i.toFloat()/steps.toFloat(); val eased=t*t*(3f-2f*t)
                 val index=(start+(end-start)*eased).roundToInt().coerceIn(state.exposureCompensationRange.lower,state.exposureCompensationRange.upper)
-                try{cam.cameraControl.setExposureCompensationIndex(index)}catch(_:Exception){}
+                try{exposureControl.setEv(index)}catch(_:Exception){}
                 if(i==steps) toast("EXPOSURE RAMP COMPLETE • $end")
             },delay)
         }
@@ -10335,7 +10096,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         .put("pitch", phonePitchDeg?.toDouble() ?: JSONObject.NULL)
         .put("motion", cameraShakeScore.toDouble())
         .put("zoom", v273ZoomRatio().toDouble())
-        .put("exposure", camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: sceneExposureTarget)
+        .put("exposure", exposureControl.ev)
         .put("wb", v244WhiteBalanceIndex)
         .put("shutter", v244ShutterAngle)
         .put("iso", v244Iso)
@@ -10370,7 +10131,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val z=cam.cameraInfo.zoomState.value
             if(z!=null){ val ratio=j.optDouble("zoom",z.zoomRatio.toDouble()).toFloat().coerceIn(z.minZoomRatio,z.maxZoomRatio); try{cam.cameraControl.setZoomRatio(ratio)}catch(_:Exception){} }
             val e=cam.cameraInfo.exposureState
-            if(e.isExposureCompensationSupported){ val index=j.optInt("exposure",e.exposureCompensationIndex).coerceIn(e.exposureCompensationRange.lower,e.exposureCompensationRange.upper); try{cam.cameraControl.setExposureCompensationIndex(index)}catch(_:Exception){} }
+            if(e.isExposureCompensationSupported){ val index=j.optInt("exposure",exposureControl.ev).coerceIn(e.exposureCompensationRange.lower,e.exposureCompensationRange.upper); try{exposureControl.setEv(index)}catch(_:Exception){} }
         }
         val m="REHEARSAL START RESTORED • WB / SHUTTER / ISO / ZOOM / EXPOSURE / TRACK STATE"; toast(m); return m
     }
@@ -10383,7 +10144,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         areaRatio: Float
     ) {
         if (
-            !(v251FaceExposurePriority || v259SmartExposureAssistOn) ||
+            !exposureControl.autoPreview || !(v251FaceExposurePriority || v259SmartExposureAssistOn) ||
             focusLockActive ||
             operatorLocked ||
             areaRatio < 0.012f ||
@@ -10762,12 +10523,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ?.zoomRatio
                 ?: 1f
 
-        val exposure =
-            cam
-                ?.cameraInfo
-                ?.exposureState
-                ?.exposureCompensationIndex
-                ?: sceneExposureTarget
+        val exposure = exposureControl.ev
 
         DevelopUgandaContinuityMemory.save(
             this,
@@ -10960,10 +10716,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 exposure.exposureCompensationRange.upper
                             )
 
-                    cam.cameraControl
-                        .setExposureCompensationIndex(
-                            value
-                        )
+                    exposureControl.setEv(value)
 
                     sceneExposureTarget =
                         value
@@ -12050,7 +11803,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 FocusMeteringAction.FLAG_AE
             ).build()
             val supportsAf = cam.cameraInfo.isFocusMeteringSupported(afProbe)
-            val supportsAe = cam.cameraInfo.isFocusMeteringSupported(aeProbe)
+            val supportsAe = exposureControl.autoPreview && cam.cameraInfo.isFocusMeteringSupported(aeProbe)
             val flags =
                 (if (supportsAf) FocusMeteringAction.FLAG_AF else 0) or
                     (if (supportsAe) FocusMeteringAction.FLAG_AE else 0)
@@ -12119,12 +11872,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                 if (hold && isTikTokCam() && supportsAe && result.isSuccess) {
                     focusLockActive = true
-                    holdTikTokExposure(cam, token)
+                    exposureControl.choose(true,remeter=true)
                 } else if (!confirmed) {
                     runCatching { cam.cameraControl.cancelFocusAndMetering() }
                     toast("Subject focus not confirmed")
                 } else if (hold) {
-                    toast(if (supportsAf) "AF + METER LOCK" else "METER LOCK")
+                    toast(if (supportsAf && supportsAe) "AF + METER LOCK" else if(supportsAf) "AF LOCK" else "METER LOCK")
                 }
                 updateShotQualityGuard()
                 refreshHud()
@@ -12157,7 +11910,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun releaseFocusLockForTap() {
-        clearTikTokExposure()
         coreFocusGeneration += 1L
         if (focusLockActive) {
             runCatching { camera?.cameraControl?.cancelFocusAndMetering() }
@@ -12530,7 +12282,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun f9AttachCaptureTelemetry(previewBuilder: Preview.Builder) {
         try {
             androidx.camera.camera2.interop.Camera2Interop.Extender(previewBuilder)
-                .setSessionCaptureCallback(f9CaptureCallback)
+                .setSessionCaptureCallback(exposureControl.callback(f9CaptureCallback))
         } catch (_: Exception) {
             // No Camera2 callback means no invented ISO/shutter/WB HUD.
         }
@@ -12538,7 +12290,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun f9AeReadout(state: Int?, locked: Boolean?): String =
         when {
-            locked == true || v244ShutterAngle > 0 || v244Iso > 0 -> "LOCKED"
+            locked == true || state == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED -> "LOCKED"
             state == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_CONVERGED -> "STABLE"
             state == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_SEARCHING ||
                 state == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_PRECAPTURE -> "DRIFTING"
@@ -12553,31 +12305,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             else -> ""
         }
 
-    // FIVEMODS 10: the phone's ambient-light sensor is not the camera
-    // meter. It can be shaded by a hand or face while the lens sees a bright
-    // scene, so it must never drive capture exposure. Keep CameraX AE neutral
-    // unless the operator deliberately moved the existing EV control.
-    private fun f9ApplyInterviewExposure() {
-        if (
-            !isInterviewCamera() ||
-            operatorLocked ||
-            focusLockActive ||
-            v244ShutterAngle > 0 ||
-            v244Iso > 0
-        ) return
-        val cam = camera ?: return
-        val state = cam.cameraInfo.exposureState
-        if (!state.isExposureCompensationSupported) return
-        val requestedIndex =
-            sceneExposureTarget.coerceIn(
-                state.exposureCompensationRange.lower,
-                state.exposureCompensationRange.upper
-            )
-        if (state.exposureCompensationIndex != requestedIndex) {
-            cam.cameraControl.setExposureCompensationIndex(requestedIndex)
-        }
-    }
-
+    // Neither ambient light nor recorder startup owns EV. Only the exposure controller writes it.
     private fun f9UpdateAudioTelemetry(amplitude: Double) {
         audioAmplitude = amplitude.coerceIn(0.0, 1.0)
         // Peak hold is the greatest actual CameraX sample seen in this take.
@@ -12613,7 +12341,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun f9ExposureEv(): Float? {
         val state = camera?.cameraInfo?.exposureState ?: return null
         return state.takeIf { it.isExposureCompensationSupported }
-            ?.let { it.exposureCompensationIndex * it.exposureCompensationStep.toFloat() }
+            ?.let { (exposureControl.fresh?.ev ?: exposureControl.ev) * it.exposureCompensationStep.toFloat() }
     }
 
     private fun f9ActualRemainingMinutes(): Long? {
@@ -13009,7 +12737,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (interviewRack || now - interviewMeterAt < 1800L) return
         interviewMeterAt = now
         val point = previewView.meteringPointFactory.createPoint(x * previewView.width, y * previewView.height, 0.16f)
-        val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE).disableAutoCancel().build()
+        val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
         if (!cam.cameraInfo.isFocusMeteringSupported(action)) return
         val future = cam.cameraControl.startFocusAndMetering(action)
         directorOverlayView.interviewFocus = "Focusing"
@@ -13052,23 +12780,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     val range = exposure.exposureCompensationRange
                     val slider = android.widget.SeekBar(this).apply {
                         max = range.upper - range.lower
-                        progress = exposure.exposureCompensationIndex - range.lower
+                        progress = exposureControl.ev - range.lower
                     }
                     AlertDialog.Builder(this).setTitle("Face exposure compensation").setView(slider)
-                        .setPositiveButton("Apply") { _, _ -> cam.cameraControl.setExposureCompensationIndex(range.lower + slider.progress) }.show()
+                        .setPositiveButton("Apply") { _, _ -> exposureControl.setEv(range.lower + slider.progress) }.show()
                 }
                 else -> {
                     val ae = option.endsWith("exposure")
                     val locked = option.startsWith("Lock")
-                    val key = if (ae) CaptureRequest.CONTROL_AE_LOCK else CaptureRequest.CONTROL_AWB_LOCK
-                    val future = Camera2CameraControl.from(cam.cameraControl).addCaptureRequestOptions(
-                        CaptureRequestOptions.Builder().setCaptureRequestOption(key, locked).build())
-                    future.addListener({
-                        if (cam === camera && runCatching { future.get() }.isSuccess) {
-                            if (ae) interviewAeLock = locked else interviewWbLock = locked
-                            toast(option + " applied")
-                        }
-                    }, ContextCompat.getMainExecutor(this))
+                    if (recording!=null) toast("Exposure and colour stay fixed during recording")
+                    else if(ae) exposureControl.choose(locked,exposureControl.wantWb)
+                    else exposureControl.whiteBalance(locked)
                 }
             }
         }.show()
@@ -13454,17 +13176,12 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (recording != null) return
         if (viewfinderControls?.measuringHighlights != true && viewfinderControls?.showingAperture != true && viewfinderControls?.showingNight != true)
             viewfinderControls?.hideExposure()
-        edgeEvRevision++
-        lockChange++
-        unconfirmedHoldLens = null
-        lockIssueUntil = 0L
-        lockPending = false
+        exposureControl.detach()
         proBindAt=SystemClock.elapsedRealtime()
         cameraPreviewStreaming = false
         if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
         subjectZoomBaseline = null
         subjectZoomLastSeen = 0L
-        clearTikTokExposure()
         tikTokSessionFps = null
         coreFocusGeneration += 1L
 
@@ -13808,6 +13525,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
             }
             proCameraData()
+            camera?.let {exposureControl.bind(it,requestedVideoFps())}
             if (mainControlsEnabled() && photoMode && camera?.cameraInfo?.hasFlashUnit()==true) imageCapture?.flashMode=proFlash
             val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
             if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"
@@ -13826,7 +13544,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 v244ApplyCamera2Controls()
                 v246ApplyCinemaImageEngine()
                 v247ApplyAdaptiveDetail()
-                f9ApplyInterviewExposure()
                 if (!viewfinderControlsEnabled() || proSensor.focus == null) v255RestoreAutoFocus()
             }
 
@@ -16050,7 +15767,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             event.sensor.type ==
                 Sensor.TYPE_LIGHT
         ) {
-            val firstLightReading = ambientLux == null
             ambientLux =
                 event.values
                     .firstOrNull()
@@ -16059,11 +15775,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     )
 
             updateLightAdvisor()
-            // The first reading often arrives AFTER bindCamera. Complete the
-            // existing F9 low-light setup then, without changing a running take.
-            if (firstLightReading && recording == null) {
-                f9ApplyInterviewExposure()
-            }
             return
         }
 
@@ -16895,6 +16606,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
 
+        if(!exposureControl.beforeRecord(::toggleRecording)) return
+        v273ExposureRampGeneration=-1L
         if(!resolution.mayRecord(::toggleRecording)) return
         val resolutionRequest=resolution.snapshot()
         val cameraPage = currentCameraPage()
@@ -17020,6 +16733,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 try {
                     when (event) {
                         is VideoRecordEvent.Start -> {
+                            exposureControl.begin(diagnosticName)
                             f12ProtectionStopRequested = false
                             crashSafeSegmentStopRequested = false
                             v255RecordedDurationNs = 0L
@@ -17038,7 +16752,6 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 recognitionStatusAtNs = SystemClock.elapsedRealtimeNanos()
                             }
                             crashSafeTake?.onSegmentStarting(diagnosticName)
-                            f9ApplyInterviewExposure()
                             if (isInterviewCamera()) {
                                 interviewTakeMarkers.clear()
                                 interviewStatusAtNs = SystemClock.elapsedRealtimeNanos()
@@ -17184,6 +16897,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                         }
 
                         is VideoRecordEvent.Finalize -> {
+                            exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError())
                             if (isStatusCamera()) {
                                 uiHandler.removeCallbacks(statusSegmentStopRunnable)
                             }
@@ -17441,7 +17155,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val s = proSensor
         val ev = irisEvState()
-        val startEv = s.ev ?: ev?.exposureCompensationIndex ?: 0
+        val startEv = exposureControl.ev
         val step = ev?.exposureCompensationStep?.toFloat()?.takeIf { it > 0 } ?: 1f
         val evSteps = if (proSeries=="Exposure bracket" && ev!=null && s.mode!="Manual" && s.aeLock!=true)
             listOf(-1f,0f,1f).map { (startEv+(it/step).roundToInt()).coerceIn(ev.exposureCompensationRange.lower,ev.exposureCompensationRange.upper) }.distinct() else emptyList()
@@ -17460,7 +17174,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             s.focus=oldFocus; s.ev=oldEv; proSensorTouched=oldTouched
             if (camera===cam && cameraActivityResumed) {
                 v244ApplyCamera2Controls()
-                if (evSteps.isNotEmpty() && oldEv==null) applyExposure(startEv)
+                if (evSteps.isNotEmpty()) applyExposure(startEv)
             }
         }
         fun finish() {
@@ -18324,7 +18038,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val exposure = cam?.cameraInfo?.exposureState
         val ev = exposure
             ?.takeIf { it.isExposureCompensationSupported }
-            ?.let { it.exposureCompensationIndex * it.exposureCompensationStep.toFloat() }
+            ?.let { (exposureControl.fresh?.ev ?: exposureControl.ev) * it.exposureCompensationStep.toFloat() }
         val recordState = when {
             recording != null -> "ROLLING"
             ::recordButton.isInitialized && !recordButton.isEnabled -> "FINALISING"
@@ -18947,11 +18661,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val point = previewView.meteringPointFactory.createPoint(x, y, 0.20f)
             val action = FocusMeteringAction.Builder(
                 point,
-                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
+                if(exposureControl.autoPreview) FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB else FocusMeteringAction.FLAG_AF
             ).setAutoCancelDuration(2L, TimeUnit.SECONDS).build()
             cam.cameraControl.startFocusAndMetering(action)
             showFocusReticle(x, y, false)
-            "REMOTE AF + AE + AWB"
+            if(exposureControl.autoPreview) "REMOTE AF + AE + AWB" else "REMOTE AF"
         } catch (_: Exception) {
             "REMOTE FOCUS UNAVAILABLE"
         }
@@ -19963,7 +19677,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         try {
             val point = previewView.meteringPointFactory.createPoint(x, y, 0.20f)
-            val flags = when (TrackerControls.get(this, TrackerControls.Setting.METERING)) {
+            val flags = if(!exposureControl.autoPreview) FocusMeteringAction.FLAG_AF else when (TrackerControls.get(this, TrackerControls.Setting.METERING)) {
                 "AF" -> FocusMeteringAction.FLAG_AF
                 "AF + AE" -> FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
                 else -> FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
@@ -21815,26 +21529,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         coreDeliveredBitrateBps.takeIf { it > 0 } ?: targetVideoBitrate()
 
     private fun applyScenePreset() {
-        sceneExposureTarget =
-            when (
-                sceneModes[
-                    sceneIndex
-                ]
-            ) {
-                "CINEMA" -> -1
-                "MOVIE" -> -1
-                "OUTDOOR" -> -1
-                "INDOOR" -> 1
-                "NIGHT" -> 2
-                "INTERVIEW" -> 0
-                "DOCUMENTARY" -> 0
-                else -> 0
-            }
-
-        applyExposure(
-            sceneExposureTarget
-        )
-
+        // Scene selection leaves the last deliberately selected exposure compensation intact.
+        sceneExposureTarget=exposureControl.ev
         if (
             ::exposureSeek.isInitialized
         ) {
@@ -22207,7 +21903,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             exposureSeek.max =
                 (range.upper - range.lower).coerceAtLeast(1)
             exposureSeek.progress =
-                (e.exposureCompensationIndex - range.lower)
+                (exposureControl.ev - range.lower)
                     .coerceIn(0, exposureSeek.max)
         }
     }
@@ -22231,24 +21927,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         )
     }
 
-    private fun applyExposure(value: Int) {
-        val cam = camera ?: return
-        val e = cam.cameraInfo.exposureState
-
-        if (
-            !e.isExposureCompensationSupported
-        ) {
-            return
-        }
-
-        cam.cameraControl
-            .setExposureCompensationIndex(
-                value.coerceIn(
-                    e.exposureCompensationRange.lower,
-                    e.exposureCompensationRange.upper
-                )
-            )
-    }
+    private fun applyExposure(value:Int) { exposureControl.setEv(value) }
 
     private fun tapToFocus(
         x: Float,
@@ -24158,6 +23837,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     override fun onDestroy() {
+        exposureControl.end();exposureControl.detach()
         proCopy?.cancel(); proCopy=null; proCopyFile?.delete(); proCopyFile=null
         if (::directorOverlayView.isInitialized) directorOverlayView.dispose()
         // Invalidate any queued focus callback before views/camera are torn down.

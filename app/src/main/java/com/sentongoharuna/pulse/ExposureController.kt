@@ -1,0 +1,314 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics as C
+import android.hardware.camera2.CaptureRequest as R
+import android.hardware.camera2.CaptureResult as F
+import android.hardware.camera2.TotalCaptureResult
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Range
+import android.widget.Toast
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.CaptureRequestOptions
+import androidx.camera.core.Camera
+import androidx.core.content.ContextCompat
+import java.util.Locale
+
+/** Use Stage 0 readings for this camera only. A cold start reads the same keys on the bound lens. */
+internal data class ExposureCapabilities(
+    val ae:Boolean, val wb:Boolean, val iso:Range<Int>?, val shutter:Range<Long>?, val maxFrame:Long?,
+    val ev:Range<Int>?, val step:Double
+) {
+    val manual get() = iso!=null && shutter!=null && maxFrame!=null && maxFrame>=shutter.lower
+    companion object {
+        fun read(info:Camera2CameraInfo):ExposureCapabilities {
+            val saved=CameraDeviceProbe.latest?.lens(info.cameraId)?.characteristics
+            fun <T:Any> key(k:C.Key<T>):T? = saved?.get(k) ?: info.getCameraCharacteristic(k)
+            val manual=key(C.REQUEST_AVAILABLE_CAPABILITIES)?.contains(C.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)==true &&
+                key(C.CONTROL_AE_AVAILABLE_MODES)?.contains(R.CONTROL_AE_MODE_OFF)==true &&
+                (saved==null || listOf(R.SENSOR_SENSITIVITY,R.SENSOR_EXPOSURE_TIME,R.SENSOR_FRAME_DURATION).all{it in saved.availableCaptureRequestKeys.orEmpty()})
+            val step=key(C.CONTROL_AE_COMPENSATION_STEP)?.toDouble() ?: 0.0
+            return ExposureCapabilities(key(C.CONTROL_AE_LOCK_AVAILABLE)==true,key(C.CONTROL_AWB_LOCK_AVAILABLE)==true,
+                key(C.SENSOR_INFO_SENSITIVITY_RANGE)?.takeIf{manual},key(C.SENSOR_INFO_EXPOSURE_TIME_RANGE)?.takeIf{manual},
+                key(C.SENSOR_INFO_MAX_FRAME_DURATION)?.takeIf{manual},
+                key(C.CONTROL_AE_COMPENSATION_RANGE)?.takeIf{it.upper>it.lower && step.isFinite() && step>0},step)
+        }
+    }
+}
+
+internal data class SensorSetting(val iso:Int,val shutter:Long,val period:Long) {
+    fun apply(b:CaptureRequestOptions.Builder) {
+        b.setCaptureRequestOption(R.CONTROL_AE_MODE,R.CONTROL_AE_MODE_OFF)
+        b.setCaptureRequestOption(R.SENSOR_SENSITIVITY,iso)
+        b.setCaptureRequestOption(R.SENSOR_EXPOSURE_TIME,shutter)
+        b.setCaptureRequestOption(R.SENSOR_FRAME_DURATION,period)
+    }
+    companion object {
+        fun fit(c:ExposureCapabilities,iso:Int,shutter:Long,frame:Long,photo:Boolean=false):SensorSetting? {
+            if(!c.manual) return null
+            val times=requireNotNull(c.shutter)
+            val maximum=requireNotNull(c.maxFrame)
+            val period=frame.coerceIn(times.lower,maximum)
+            val ns=times.clamp(shutter).coerceAtMost(if(photo) maximum else period)
+            return SensorSetting(requireNotNull(c.iso).clamp(iso),ns,maxOf(ns,period))
+        }
+    }
+}
+
+/** One owner for the repeating AE, AWB and EV options. State changes run on the main looper.
+ * A new bind or Re-meter must see fresh unlocked results before it can hold anything. */
+internal class ExposureController(
+    private val activity:Activity,
+    private val busy:()->Boolean,
+    private val changeEv:(Int)->Unit={},
+    private val setProgram:((SensorSetting?)->Unit)?=null
+) {
+    private val handler=Handler(Looper.getMainLooper())
+    private var cam:Camera?=null
+    private var cameraId=""
+    var limits:ExposureCapabilities?=null
+        private set
+    var frame:ExposureFrame?=null
+        private set
+    var ev=0
+        private set
+    var wantAe=true
+        private set
+    var wantWb=true
+        private set
+    var held=false
+        private set
+    var manual=false
+        private set
+    var fixedWhite=false
+        private set
+    var warning=""
+        private set
+    private var explicit:SensorSetting?=null
+    private var fallback:SensorSetting?=null
+    private var period=33_333_333L
+    val framePeriod get()=period
+    private var stable=0
+    private var after=0L
+    private var revision=0
+    private var edits=0
+    private var pending=false
+    private var trace:ExposureTrace?=null
+    @Volatile private var generation=0L
+    val filming get()=busy() || trace!=null
+    val autoPreview get()= !filming && !pending && !wantAe && !manual && !wantWb
+    val canSetEv get()=limits?.ev!=null && !manual && fallback==null
+    val fresh get()=frame?.takeIf{SystemClock.elapsedRealtime()-it.at in 0..1500}
+    fun tell(s:String) {Toast.makeText(activity,s,Toast.LENGTH_SHORT).show()}
+
+    fun detach() {
+        generation++
+        revision++
+        pending=false
+        cam=null;frame=null;limits=null;held=false;stable=0
+        explicit=null;fallback=null;manual=false;fixedWhite=false
+        warning=""
+    }
+    fun callback(existing:CameraCaptureSession.CaptureCallback):CameraCaptureSession.CaptureCallback {
+        val ticket=generation
+        return object:CameraCaptureSession.CaptureCallback(){
+            override fun onCaptureCompleted(s:CameraCaptureSession,r:R,f:TotalCaptureResult) {
+                if(ticket!=generation) return
+                existing.onCaptureCompleted(s,r,f)
+                if(r[R.CONTROL_CAPTURE_INTENT]==R.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return
+                val id=s.device.id
+                val sample=ExposureFrame.read(r,f)
+                handler.post { if(ticket==generation && id==cameraId && cam!=null) accept(sample) }
+            }
+        }
+    }
+    fun bind(camera:Camera,fps:Int) {
+        cam=camera
+        val info=Camera2CameraInfo.from(camera.cameraInfo)
+        cameraId=info.cameraId
+        limits=runCatching{ExposureCapabilities.read(info)}.getOrNull()
+        period=1_000_000_000L / (fps.takeIf{it>0} ?: 30)
+        ev=limits?.ev?.clamp(ev) ?: 0
+        wantAe=true;wantWb=true
+        resetMeter()
+        submit()
+    }
+    private fun resetMeter(){
+        held=false;stable=0;fallback=null;warning=""
+        after=SystemClock.elapsedRealtime()
+    }
+
+    // Full profile changes must not erase an active hold. An explicit WB preset needs no AWB.
+    fun profile(b:CaptureRequestOptions.Builder,fps:Int,photo:Boolean,manualIso:Int?,manualNs:Long?,preset:Boolean) {
+        period=1_000_000_000L / fps.coerceAtLeast(1)
+        val next=if(manualIso!=null && manualNs!=null)
+            limits?.let{SensorSetting.fit(it,manualIso,manualNs,period,photo)} else null
+        if((next!=null)!=manual || (fixedWhite && !preset)) resetMeter()
+        manual=next!=null
+        fixedWhite=preset
+        explicit=next
+        overlay(b)
+    }
+    fun overlay(b:CaptureRequestOptions.Builder) {
+        val c=limits ?: return
+        val fixed=explicit ?: fallback
+        fixed?.apply(b)
+        if(c.ae) b.setCaptureRequestOption(R.CONTROL_AE_LOCK,fixed==null && wantAe && held)
+        if(c.wb) b.setCaptureRequestOption(R.CONTROL_AWB_LOCK,!fixedWhite && wantWb && held)
+        if(fixed==null && c.ev!=null) b.setCaptureRequestOption(R.CONTROL_AE_EXPOSURE_COMPENSATION,ev)
+    }
+    private fun submit(program:Boolean=false) {
+        val camera=cam ?: return
+        val token=++revision
+        val b=CaptureRequestOptions.Builder()
+        if(program) b.setCaptureRequestOption(R.CONTROL_AE_MODE,R.CONTROL_AE_MODE_ON)
+        overlay(b)
+        fun declined() {
+            if(revision==token) warning="Camera declined the exposure request"
+        }
+        val future=runCatching {Camera2CameraControl.from(camera.cameraControl).addCaptureRequestOptions(b.build())}
+            .getOrElse {declined();return}
+        future.addListener({
+            if(revision==token && runCatching{future.get()}.isFailure && !matchesRequest()) declined()
+        },ContextCompat.getMainExecutor(activity))
+    }
+
+    private fun matchesRequest():Boolean {
+        val f=fresh ?: return false
+        val c=limits ?: return false
+        val setting=explicit ?: fallback
+        val exposure=if(setting!=null) f.requestMode==R.CONTROL_AE_MODE_OFF && f.requestIso==setting.iso &&
+            f.requestShutter==setting.shutter && f.requestPeriod==setting.period
+            else (!c.ae || f.requestLock==(held && wantAe)) && (c.ev==null || f.requestEv==ev)
+        return exposure && (!c.wb || fixedWhite || f.requestWhite==(held && wantWb))
+    }
+
+    private fun accept(f:ExposureFrame) {
+        val previous=frame
+        if(previous?.time!=null && f.time!=null && f.time<=previous.time) return
+        frame=f
+        trace?.append(f,edits)
+        if(filming || held || (!wantAe && !wantWb)) return
+        val c=limits ?: return
+        if(f.at<after || !matchesRequest() || (!manual && (f.manual || f.aeHeld)) || (!fixedWhite && f.wbHeld)) {
+            stable=0
+            return
+        }
+        val aeReady=manual || !wantAe || f.ae==F.CONTROL_AE_STATE_CONVERGED || f.ae==F.CONTROL_AE_STATE_FLASH_REQUIRED
+        val wbReady=fixedWhite || !wantWb || !c.wb || f.awb==F.CONTROL_AWB_STATE_CONVERGED
+        val steady=f.iso!=null && f.shutter!=null && previous?.iso==f.iso && previous?.shutter==f.shutter
+        // Some HALs omit 3A state. Wait for repeated stable sensor readings in that case.
+        stable=if((aeReady || (f.ae==null && steady)) && (wbReady || f.awb==null)) stable+1 else 0
+        if(stable<3 && (f.at-after<2500 || !steady)) return
+        if(stable<3) warning="Held steady readings · metering state incomplete"
+        if(!c.ae && wantAe && !manual && f.iso!=null && f.shutter!=null)
+            fallback=SensorSetting.fit(c,f.iso,f.shutter,f.period ?: period)
+        held=true
+        submit()
+    }
+
+    fun choose(lock:Boolean,white:Boolean=lock,remeter:Boolean=false) {
+        if(filming || pending) { tell("Exposure stays fixed during recording");return }
+        val c=limits ?: return
+        if(remeter && manual) { tell("Select automatic exposure to meter again");return }
+        val exitManual=manual && !lock
+        wantAe=lock;wantWb=white
+        val restore=exitManual || fallback!=null
+        if(exitManual) { manual=false;explicit=null;setProgram?.invoke(null) }
+        resetMeter()
+        if(!remeter && (lock || white) && !restore && fresh!=null) held=true
+        submit(restore)
+    }
+    fun whiteBalance(lock:Boolean) {
+        if(filming || pending) return
+        wantWb=lock
+        submit()
+    }
+    fun manual(setting:SensorSetting) {
+        if(filming || pending || limits?.manual!=true) return
+        manual=true;explicit=setting;fallback=null
+        wantAe=true;wantWb=true;held=true
+        setProgram?.invoke(setting)
+        submit()
+    }
+    fun previewIso(value:Int) { if(!filming && !held) explicit=explicit?.copy(iso=value) }
+    fun setEv(index:Int):Boolean {
+        val range=limits?.ev ?: return false
+        if(!canSetEv || !range.contains(index) || cam==null) return false
+        if(index!=ev) { edits++;ev=index;changeEv(index);submit() }
+        return true
+    }
+
+    /** Auto is a preview choice. Hold first, then enter the existing recorder start path once. */
+    fun beforeRecord(start:()->Unit):Boolean {
+        if(pending) return false
+        if(!wantAe || !wantWb) {
+            if(!wantAe && !manual) resetMeter()
+            wantAe=true;wantWb=true
+            submit()
+        }
+        fun ready()=held && matchesRequest()
+        if(ready()) return true
+        val ticket=generation
+        val until=SystemClock.elapsedRealtime()+5000
+        pending=true
+        fun awaitHold() {
+            if(ticket!=generation) return
+            if(activity.isFinishing || activity.isDestroyed || filming) {pending=false;return}
+            if(ready()) {pending=false;start();return}
+            if(SystemClock.elapsedRealtime()>=until) {
+                pending=false
+                tell("Hold unavailable · check exposure and tap Re-meter")
+                return
+            }
+            handler.postDelayed({awaitHold()},60L)
+        }
+        handler.postDelayed({awaitHold()},60L)
+        return false
+    }
+
+    fun begin(name:String) {
+        edits=0
+        trace=ExposureTrace(activity.applicationContext,name,cameraId)
+    }
+    fun end(duration:Long=0,failed:Boolean=true) {
+        trace?.close(duration,failed)
+        trace=null
+    }
+    fun badge():String {
+        val f=fresh ?: return "AE —   ·   AF —"
+        val c=limits ?: return "AE unavailable"
+        val ae=when {
+            f.manual -> if(fallback!=null) "ISO held" else "Manual"
+            f.aeHeld -> "AE locked"
+            !c.ae && !c.manual -> "AE auto only"
+            !wantAe -> "AE auto"
+            held -> "AE sent"
+            else -> "Metering"
+        }
+        val wb=when {
+            fixedWhite -> "WB preset"
+            f.wbHeld -> "WB locked"
+            !c.wb -> "WB auto only"
+            held && wantWb -> "WB sent"
+            else -> "WB auto"
+        }
+        return "$ae   ·   ${f.focus}   ·   $wb"
+    }
+    fun readings():String {
+        val f=fresh ?: return "Waiting for camera readings"
+        val iso=f.iso?.let{"ISO $it"} ?: "ISO —"
+        val speed=f.shutter?.let{String.format(Locale.US,"%.2f ms",it/1e6)} ?: "Shutter —"
+        val value=f.ev?.takeIf { !f.manual && limits?.ev!=null }?.let{String.format(Locale.US,"   ·   %+.2f EV",it*(limits?.step ?: 0.0))}.orEmpty()
+        val note=when {
+            trace?.error==true -> "Log interrupted · check storage"
+            warning.isNotEmpty() -> warning
+            else -> ""
+        }
+        return badge()+"\n"+iso+"   ·   "+speed+value+if(note.isEmpty()) "" else "\n"+note
+    }
+}
