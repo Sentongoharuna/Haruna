@@ -163,11 +163,15 @@ internal object WidgetStudio {
                     }
                 }
                 else -> {
+                    page.addView(WorkflowSetup.button(a,"Customise Photo desk","widget_photo_options") {
+                        PhotoWidget.customise(a,false){changed()}
+                    })
                     page.addView(note("On Home, tap the reading to open its page. Arrows hold a reading. Play resumes rotation."))
                     option("monitor.auto","Rotate Home readings")
                     option("monitor.pulse","Pulse the status light")
                     option("monitor.animate","Slide changing numbers")
                     option("monitor.refresh","Refresh visible readings every 30 seconds")
+                    option("widget.photo","Photo shortcut on the Camera widget",false)
                     option("monitor.launcher","Rotate Android readiness widget")
                     slider("monitor.seconds","Time per reading",2,15,"sec",SwitchDesign.rotate(a))
                     page.addView(note("Choose Home readings. The readiness widget also follows the first three choices."))
@@ -184,7 +188,7 @@ internal object WidgetStudio {
         WorkflowSetup.sheet(a,"Widgets & switches",root).setOnDismissListener {
             if(raisedBefore!=SwitchDesign.raised(a))refreshSurfaces(a.window.decorView)
             changed()
-            FieldWidgetKind.entries.filter { it!=FieldWidgetKind.CAMERA }.forEach { FieldWidgets.refreshInstalled(a,it) }
+            FieldWidgetKind.entries.forEach { FieldWidgets.refreshInstalled(a,it) }
         }
     }
     private fun refreshSurfaces(view:View) {

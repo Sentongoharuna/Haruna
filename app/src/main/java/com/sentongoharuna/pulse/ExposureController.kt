@@ -294,6 +294,7 @@ internal class ExposureController(
         if(trace==null) {
             edits=0;segmentNumber=0;completedNs=0L;recordedNs=0L
             trace=ExposureTrace(activity.applicationContext,root,cameraId)
+            PhotoWidget.recording(activity,true)
         }
         segmentNumber++
         segmentName=name
@@ -309,6 +310,7 @@ internal class ExposureController(
         }
         if(!failed && continuing) return
         log.close(completedNs,failed)
+        PhotoWidget.recording(activity,false)
         trace=null
     }
     fun badge():String {

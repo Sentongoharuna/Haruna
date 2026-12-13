@@ -60,6 +60,7 @@ internal object PhotoLab {
     fun remember(c:Context,p:DevelopUgandaCameraPage,original:Uri,blend:Uri?,line:String) {
         previous(c).edit().putString("$p.uri",original.toString()).putString("$p.blend",blend?.toString())
             .putString("$p.info",line).apply()
+        PhotoWidget.refresh(c)
     }
     fun last(c:Context,p:DevelopUgandaCameraPage)=previous(c).getString("$p.uri",null)?.let(Uri::parse)
     private fun Activity.dpPhoto(value:Int)=(resources.displayMetrics.density*value+.5f).toInt()
@@ -163,7 +164,14 @@ internal object PhotoLab {
         val photo=ImageView(a).apply {scaleType=ImageView.ScaleType.CENTER;tag="photo_crop";setBackgroundColor(Color.BLACK)}
         val info=WorkflowSetup.title(a,"").apply {tag="photo_info";setTextColor(InterfaceSkin.active(a).accent)}
         body.addView(info)
-        body.addView(photo,LinearLayout.LayoutParams(-1,a.dpPhoto(226)))
+        val pair=LinearLayout(a)
+        val second=ImageView(a).apply {
+            scaleType=ImageView.ScaleType.CENTER;tag="photo_side_crop";visibility=View.GONE
+            setBackgroundColor(Color.BLACK)
+        }
+        pair.addView(photo,LinearLayout.LayoutParams(0,-1,1f))
+        pair.addView(second,LinearLayout.LayoutParams(0,-1,1f).apply {leftMargin=a.dpPhoto(2)})
+        body.addView(pair,LinearLayout.LayoutParams(-1,a.dpPhoto(226)))
         val choices=StudioTileGrid(a,107,2)
         if(blend!=null)body.addView(choices)
         body.addView(WorkflowSetup.title(a,"Centre crop   ·   One image pixel per screen pixel\n"+summary))
@@ -172,17 +180,26 @@ internal object PhotoLab {
         fun load(target:Uri,index:Int) {
             val id=++revision
             for(i in 0 until choices.childCount)choices.getChildAt(i).isSelected=i==index
+            val both=index==2 && blend!=null
+            second.visibility=if(both) View.VISIBLE else View.GONE
+            second.setImageDrawable(null)
             info.text="Reading photo…";photo.setImageDrawable(null)
             photo.post {
-                val side=minOf(photo.width,photo.height)
+                val side=minOf(if(both)pair.width/2 else pair.width,photo.height)
                 Thread({
                     val s=runCatching {sample(a.applicationContext,target,side)}.getOrNull()
+                    val right=if(both && blend!=null)runCatching {sample(a.applicationContext,blend,side)}.getOrNull() else null
                     a.runOnUiThread {
                         if(id==revision && dlg.isShowing && !a.isDestroyed) {
                             info.text=s?.info ?: "This photo is no longer available."
-                            photo.contentDescription=info.text
+                            if(both) {
+                                info.text=if(right!=null && s!=null)"Left · Original     /     Right · Processed" else "One photo is no longer available."
+                                second.contentDescription="Processed centre crop"
+                                right?.image?.let {it.density=a.resources.displayMetrics.densityDpi;second.setImageBitmap(it)}
+                            }
+                            photo.contentDescription=if(both)"Original centre crop" else info.text
                             s?.image?.let { it.density=a.resources.displayMetrics.densityDpi;photo.setImageBitmap(it) }
-                        }else s?.image?.recycle()
+                        }else {s?.image?.recycle();right?.image?.recycle()}
                     }
                 },"DU-photo-crop").start()
             }
@@ -190,6 +207,19 @@ internal object PhotoLab {
         if(blend!=null) {
             choices.addView(WorkflowSetup.button(a,"Original","photo_original") {load(uri,0)})
             choices.addView(WorkflowSetup.button(a,"Blend","photo_blend") {load(blend,1)})
+            choices.addView(WorkflowSetup.button(a,"Side by side","photo_side") {load(uri,2)})
+            choices.addView(WorkflowSetup.button(a,"Share pair","photo_share_pair") {
+                val send=Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type="image/jpeg"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM,arrayListOf(uri,blend))
+                    clipData=android.content.ClipData.newUri(a.contentResolver,"Original",uri).apply {
+                        addItem(android.content.ClipData.Item(blend))
+                    }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runCatching {a.startActivity(Intent.createChooser(send,"Share original and processed photo"))}
+                    .onFailure {Toast.makeText(a,"Cannot open sharing",Toast.LENGTH_SHORT).show()}
+            })
         }
         load(uri,0)
     }

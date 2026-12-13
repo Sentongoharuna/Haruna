@@ -24,8 +24,11 @@ enum class FieldWidgetKind(val title: Int, val provider: Class<out AppWidgetProv
     CAMERA(R.string.field_camera_widget, CameraShortcutsWidget::class.java),
     READINESS(R.string.field_readiness_widget, ShootReadinessWidget::class.java),
     SHOT(R.string.field_shot_widget, NextShotWidget::class.java),
-    BUDGET(R.string.field_budget_widget, RecordingBudgetWidget::class.java)
+    BUDGET(R.string.field_budget_widget, RecordingBudgetWidget::class.java),
+    PHOTO(R.string.field_photo_widget,PhotoDeskWidget::class.java)
 }
+
+class PhotoDeskWidget : FieldWidgetProvider(FieldWidgetKind.PHOTO)
 
 class CameraShortcutsWidget : FieldWidgetProvider(FieldWidgetKind.CAMERA)
 class ShootReadinessWidget : FieldWidgetProvider(FieldWidgetKind.READINESS)
@@ -74,6 +77,7 @@ internal object FieldWidgets {
     }
 
     fun views(c: Context, kind: FieldWidgetKind, id: Int, hold:String?=null): RemoteViews {
+        if(kind==FieldWidgetKind.PHOTO)return PhotoWidget.views(c,id)
         val remote = RemoteViews(c.packageName, R.layout.du_field_widget)
         val camera = kind == FieldWidgetKind.CAMERA
         var scrolling=false
@@ -88,6 +92,7 @@ internal object FieldWidgets {
             val intent = Intent(c, target).setAction(c.packageName + ".widget.open." + kind.name + "." + view)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (page != null) intent.putExtra("camera",page.name)
+            if(view==R.id.widget_photo_still)intent.putExtra(PhotoLab.EXTRA,DevelopUgandaCameraPage.MAIN.name)
             remote.setTextViewText(view, title)
             remote.setOnClickPendingIntent(view, PendingIntent.getActivity(c, id, intent, flags))
         }
@@ -96,7 +101,16 @@ internal object FieldWidgets {
         fun enabled(key: String) = settings.getBoolean("widget." + key,true)
         val stamp = if (enabled("time")) " · $time" else ""
         val detail = when (kind) {
+            FieldWidgetKind.PHOTO -> return PhotoWidget.views(c,id)
             FieldWidgetKind.CAMERA -> {
+                val photo=settings.getBoolean("widget.photo",false)
+                remote.setViewVisibility(R.id.widget_photo_still,if(photo)View.VISIBLE else View.GONE)
+                if(photo) {
+                    val selected=PhotoSettings.read(c,DevelopUgandaCameraPage.MAIN)
+                    val name=if(selected.stacked)"Stack" else if(selected.vendor)selected.title else "Photo"
+                    open(R.id.widget_photo_still,name,DevelopUgandaAllProCameraActivity::class.java)
+                    remote.setContentDescription(R.id.widget_photo_still,"Open Main photo · "+selected.title+" · "+PhotoSettings.looks[selected.look])
+                }
                 val buttons = listOf(R.id.mode_main, R.id.mode_live, R.id.mode_tiktok, R.id.mode_status, R.id.mode_interview)
                 DevelopUgandaModeProfiles.all().zip(buttons).forEach { (mode, view) -> open(view, mode.shortName, mode.destination) }
                 ""
@@ -219,6 +233,10 @@ internal object FieldWidgets {
                         if (!prefs.getBoolean("show_" + kind.name, true)) continue
                         val view = remote.apply(a, cardsGrid)
                         view.tag = "workspace_widget_" + kind.name
+                        if(kind==FieldWidgetKind.PHOTO){
+                            cardsGrid.addView(view)
+                            continue
+                        }
                         val flipper=view.findViewById<android.widget.ViewFlipper>(R.id.widget_pages)
                         val refreshKey=view.findViewById<android.widget.TextView>(R.id.widget_refresh)
                         if(flipper.visibility==VISIBLE) {
@@ -248,6 +266,9 @@ internal object FieldWidgets {
                         refreshKey.setOnClickListener { refresh(); refreshInstalled(a, kind) }
                         cardsGrid.addView(view)
                     }
+                    actions.addView(WorkflowSetup.button(a,"Customise Photo desk","widget_photo_edit"){
+                        PhotoWidget.customise(a,true){refresh()}
+                    })
                     val choose = Button(a).apply {
                         text = "Choose workspace widgets"
                         isAllCaps = false
@@ -272,11 +293,15 @@ internal object FieldWidgets {
                         val settings = WorkflowSetup.prefs(a)
                         val fields = linkedMapOf("ready" to "Readiness score","battery" to "Battery","storage" to "Free storage",
                             "thermal" to "Thermal state","progress" to "Shot progress","budget_margin" to "Recording budget margin","time" to "Last update time")
+                        WorkflowSetup.toggle(a,panel,"Photo shortcut on the Camera widget","widget_setting_photo",{
+                            settings.getBoolean("widget.photo",false)
+                        }) { on -> settings.edit().putBoolean("widget.photo",on).apply() }
                         for ((id,label) in fields) WorkflowSetup.toggle(a,panel,label,"widget_setting_$id", {
                             settings.getBoolean("widget." + id,true)
                         }) { on -> settings.edit().putBoolean("widget." + id,on).apply() }
                         WorkflowSetup.sheet(a,"Widget readings",panel).setOnDismissListener {
                             refresh()
+                            refreshInstalled(a,FieldWidgetKind.CAMERA)
                             refreshInstalled(a,FieldWidgetKind.READINESS)
                             refreshInstalled(a,FieldWidgetKind.SHOT)
                             refreshInstalled(a,FieldWidgetKind.BUDGET)

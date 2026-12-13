@@ -92,9 +92,48 @@ internal fun duoSurfaceChecks(test:Instrumentation,app:Context,wide:Boolean)=wit
                 check(PhotoSettings.read(app,p).look==0)
                 test.waitForIdleSync();SystemClock.sleep(490)
                 saveWorkflowScreenshot(test,app,if(wide)"Stage2Fold" else "Stage2Phone")
+                val option=WorkflowSetup.prefs(app)
+                val oldWidget=option.getBoolean("widget.photo",false)
+                try {
+                    for(on in listOf(true,false)){
+                        option.edit().putBoolean("widget.photo",on).apply()
+                        val widget=FieldWidgets.views(app,FieldWidgetKind.CAMERA,android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID)
+                        ui {
+                            val layout=widget.apply(a,android.widget.FrameLayout(a))
+                            val action=layout.findViewById<android.widget.TextView>(R.id.widget_photo_still)
+                            check((action.visibility==android.view.View.VISIBLE)==on)
+                            if(on)check(action.hasOnClickListeners() && action.text.toString()=="Stack")
+                        }
+                    }
+                }finally{option.edit().putBoolean("widget.photo",oldWidget).apply()}
                 click("still_restore")
                 check(!PhotoSettings.read(app,p).enabled)
                 close("still_summary");close("photo_head")
+                check(PhotoWidget.layout(120,130,0)==1)
+                check(PhotoWidget.layout(270,120,0)==2)
+                check(PhotoWidget.layout(280,270,0)==3)
+                val prefs=WorkflowSetup.prefs(app)
+                prefs.edit().putInt("desk.home.layout",0).putInt("desk.workspace.layout",0).apply()
+                for(size in 1..3){
+                    val widget=PhotoWidget.views(app,0,false,size)
+                    ui {
+                        val row=widget.apply(a,android.widget.FrameLayout(a))
+                        check(row.findViewById<android.view.View>(R.id.still_widget_open).hasOnClickListeners())
+                        check((row.findViewById<android.view.View>(R.id.still_widget_other).visibility==android.view.View.VISIBLE)==(size>1))
+                        check((row.findViewById<android.view.View>(R.id.still_widget_more).visibility==android.view.View.VISIBLE)==(size==3))
+                    }
+                }
+                ui {PhotoWidget.customise(a,wide){}}
+                click("photo_widget_tint")
+                click("photo_widget_second")
+                val target=if(wide)"desk.workspace." else "desk.home."
+                val other=if(wide)"desk.home." else "desk.workspace."
+                check(prefs.getInt(target+"tint",0)==1 && prefs.getInt(other+"tint",0)==0)
+                test.waitForIdleSync();SystemClock.sleep(480)
+                saveWorkflowScreenshot(test,app,if(wide)"Stage2WidgetFold" else "Stage2WidgetPhone")
+                click("photo_widget_reset")
+                check(!prefs.contains(target+"tint"))
+                close("photo_widget_home")
             }finally{finish(a)}
         }finally{
             store.edit().apply {old.forEach {(k,v)->putString(k,v)}}.commit();InterfaceSkin.restoreCache()
@@ -129,6 +168,12 @@ internal fun duoShutterCheck(test:Instrumentation,app:Context)=with(GuideChecks(
                                 app.contentResolver.openInputStream(uri)!!.use{it.readBytes()})
                         }
                         saveWorkflowScreenshot(test,app,"Stage2Result")
+                        ui {PhotoLab.inspect(a,saved.first(),saved[1],status)}
+                        click("photo_side")
+                        waitFor("Two centre crops"){(find("photo_side_crop") as? android.widget.ImageView)?.drawable!=null}
+                        test.waitForIdleSync();SystemClock.sleep(320)
+                        saveWorkflowScreenshot(test,app,"Stage2Compare")
+                        close("photo_info")
                     }else{
                         val dng=saved.find {app.contentResolver.getType(it)?.contains("dng")==true}
                         if(dng!=null) {

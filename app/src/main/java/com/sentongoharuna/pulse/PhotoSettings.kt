@@ -25,6 +25,9 @@ internal data class PhotoSettings(val engine:Int=0,val frames:Int=0,val look:Int
     }
     fun save(c:Context,p:DevelopUgandaCameraPage) {
         WorkflowSetup.prefs(c).edit().putString("still2.$p",listOf(engine,frames,look,if(raw)1 else 0).joinToString(",")).apply()
+        PhotoWidget.refresh(c)
+        if(p==DevelopUgandaCameraPage.MAIN && WorkflowSetup.prefs(c).getBoolean("widget.photo",false))
+            FieldWidgets.worker.execute {FieldWidgets.refreshInstalled(c.applicationContext,FieldWidgetKind.CAMERA)}
     }
     companion object {
         val engines=listOf("Standard","DU Stack","Night","HDR")

@@ -108,7 +108,13 @@ inline int merge(const Pixel *ref,const Pixel *next,Sum *sums,int w,int h,int fr
                 Pixel p=ref[index],q=next[index+d.y*w+d.x];
                 int delta=0;
                 for(int c:{0,8,16})delta=std::max(delta,std::abs(channel(p,c)-channel(q,c)));
-                if(delta>=threshold)continue;
+                // Downsampled gradients protect real edges without mistaking sensor noise for detail.
+                // Do not use unsharp masking or synthesize contrast.
+                const auto &low=a.level[1];
+                const int u=std::clamp(x>>1,1,low.w-2),v=std::clamp((from+y)>>1,1,low.h-2);
+                const int change=std::max(std::abs(low.at(u+1,v)-low.at(u-1,v)),
+                                          std::abs(low.at(u,v+1)-low.at(u,v-1)));
+                if(delta>=std::min(threshold,std::clamp(43-change,4,32)))continue;
                 auto &o=sums[y*w+x];
                 o.r+=channel(q,16);o.g+=channel(q,8);o.b+=channel(q,0);o.n++;accepted++;
             }

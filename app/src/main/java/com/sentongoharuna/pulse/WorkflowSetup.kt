@@ -56,6 +56,8 @@ internal object WorkflowSetup {
         FieldWidgets.refreshInstalled(c,FieldWidgetKind.READINESS)
         FieldWidgets.refreshInstalled(c,FieldWidgetKind.SHOT)
         FieldWidgets.refreshInstalled(c,FieldWidgetKind.BUDGET)
+        FieldWidgets.refreshInstalled(c,FieldWidgetKind.CAMERA)
+        PhotoWidget.refresh(c)
         return true
     }
     fun setups(a: Activity, changed: () -> Unit) {
