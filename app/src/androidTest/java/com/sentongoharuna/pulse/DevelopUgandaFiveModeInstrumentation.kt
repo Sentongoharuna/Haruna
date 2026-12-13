@@ -51,7 +51,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
             "probePhysicalParentsAndUnknownReadings" to {probeModelChecks()},
-            "probeCameraCharacteristicsAndSharedFile" to {probeMetadataChecks(app)},
+            "probeCameraCharacteristicsAndSharedFile" to {probeMetadataChecks(this,app)},
             "probeHomePhoneAndRescan" to {checkProbeUi(this,app,false)},
             "probeHealthFoldAndRescan" to {checkProbeUi(this,app,true)},
             "finderSizesAndMasterEncodingRates" to {checkFootageMath()},

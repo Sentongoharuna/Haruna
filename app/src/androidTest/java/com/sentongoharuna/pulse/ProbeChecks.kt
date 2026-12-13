@@ -27,9 +27,21 @@ internal fun probeModelChecks(){
     check("Access restricted" in file && "Physical lens via parent only" in file && "Night Not reported" in file)
 }
 
-internal fun probeMetadataChecks(app:Context){
+internal fun probeMetadataChecks(test:Instrumentation,app:Context)=with(GuideChecks(test,app)){
+    // Camera services can be restricted while instrumentation has no foreground Activity.
+    val activity=start(CameraReportActivity::class.java)
+    try {
+        val until=SystemClock.elapsedRealtime()+28_000
+        while (!ui{find("probe_ready")!=null}) {
+            check(SystemClock.elapsedRealtime()<until) { "Cold camera report did not load" }
+            SystemClock.sleep(100)
+        }
+        compareProbeMetadata(app,requireNotNull(CameraDeviceProbe.latest))
+    } finally { finish(activity) }
+}
+
+private fun compareProbeMetadata(app:Context,actual:CameraInventory) {
     val manager=requireNotNull(app.getSystemService(CameraManager::class.java))
-    val actual=CameraDeviceProbe.scan(app)
     val ids=manager.cameraIdList.toList()
     val withPhysical=ids.toSet()+ids.flatMap{manager.getCameraCharacteristics(it).physicalCameraIds}
     check(actual.lenses.map{it.id}.toSet()==withPhysical && actual.lenses.size==withPhysical.size)

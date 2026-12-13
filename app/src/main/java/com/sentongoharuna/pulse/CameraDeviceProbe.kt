@@ -18,6 +18,8 @@ import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CompletableFuture
+import androidx.core.content.ContextCompat
 
 /** Capability data for the engine. Absence, a failed read and an explicit "no" are different. */
 internal data class ExtensionReadout(val night:Boolean? = null, val hdr:Boolean? = null, val note:String = "")
@@ -82,7 +84,7 @@ internal object CameraDeviceProbe {
             if (Build.VERSION.SDK_INT>=28) runCatching { read(id).getOrThrow().physicalCameraIds.sorted() }.getOrNull()
             else null
         }
-        val cx=cameraX(app)
+        val cx=cameraX(app).onFailure{Log.w(tag,"Extension discovery incomplete",it)}
         val results=parents(ids,links).map { (id,owners) ->
             val direct=id in ids
             val unavailable=ExtensionReadout(note="No separate CameraX selector")
@@ -117,8 +119,28 @@ internal object CameraDeviceProbe {
     }
 
     private fun cameraX(app:Context)=runCatching {
-        val provider=ProcessCameraProvider.getInstance(app).get(5,TimeUnit.SECONDS)
-        val extensions=ExtensionsManager.getInstanceAsync(app,provider).get(5,TimeUnit.SECONDS)
+        // Let the foreground lifecycle run while the provider and OEM library initialise.
+        // Neither future is waited on from Android's UI thread.
+        val main=ContextCompat.getMainExecutor(app)
+        val ready=CompletableFuture<Pair<ProcessCameraProvider,ExtensionsManager>>()
+        main.execute {
+            runCatching {
+                val cameras=ProcessCameraProvider.getInstance(app)
+                cameras.addListener({
+                    runCatching {
+                        val p=cameras.get()
+                        Log.i(tag,"CameraX provider ready")
+                        val modes=ExtensionsManager.getInstanceAsync(app,p)
+                        modes.addListener({
+                            runCatching { ready.complete(p to modes.get()) }
+                                .onFailure { ready.completeExceptionally(it) }
+                        },main)
+                    }.onFailure { ready.completeExceptionally(it) }
+                },main)
+            }.onFailure { ready.completeExceptionally(it) }
+        }
+        val (provider,extensions)=ready.get(18,TimeUnit.SECONDS)
+        Log.i(tag,"CameraX extensions ready")
         provider.availableCameraInfos.mapNotNull { info ->
             val id=DevelopUgandaLensIntelligence.cameraIdOf(info) ?: return@mapNotNull null
             fun available(mode:Int)=runCatching {
