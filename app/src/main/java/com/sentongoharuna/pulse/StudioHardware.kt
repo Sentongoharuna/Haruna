@@ -66,6 +66,22 @@ internal class PlateSpec(val part:StudioHardware.Part,val d:Float,val radius:Flo
     override fun getChangingConfigurations()=0
 }
 
+/**
+ * Reuse ceramic faces at their exact device-pixel size. Only the decoration is
+ * stored. Text, ripples, icons, camera imagery and view references stay out.
+ * Do not recycle on eviction: a RenderNode can still reference the pixels.
+ */
+private data class CeramicFace(
+    val width:Int,val height:Int,val part:StudioHardware.Part,
+    val density:Float,val radius:Float,val depth:Int,val accent:Int,
+    val lamps:Boolean,val glaze:Boolean,val enabled:Boolean,val latched:Boolean,
+    val pressed:Boolean,val focused:Boolean
+)
+
+private object CeramicFaces:android.util.LruCache<CeramicFace,Bitmap>(6*1024*1024) {
+    override fun sizeOf(key:CeramicFace,value:Bitmap)=value.allocationByteCount
+}
+
 /** Cached shaders, no bitmap shadows and no animation loop. */
 internal class KeyPlate(private val spec:PlateSpec):Drawable(){
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -144,6 +160,25 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
     override fun draw(c:Canvas){
         val b=bounds
         if(b.width()<d*6 || b.height()<d*6 || opacity==0)return
+        // One shared raster per size, finish and state. Large panels, alpha animations
+        // and filters use direct drawing. Never scale or stretch cached highlights.
+        if(spec.ceramic && !glass && !panel && opacity==255 && p.colorFilter==null &&
+            b.width().toLong()*b.height()<=245760L && c.isHardwareAccelerated){
+            val accent=if(latched || focused || part==StudioHardware.Part.MAIN)spec.accent else 0
+            val key=CeramicFace(b.width(),b.height(),part,d,spec.radius,spec.depth,accent,
+                spec.lamps,spec.glaze,enabled,latched,down,focused)
+            val bitmap=CeramicFaces.get(key) ?: Bitmap.createBitmap(key.width,key.height,Bitmap.Config.ARGB_8888).also {
+                val offscreen=Canvas(it)
+                offscreen.translate(-b.left.toFloat(),-b.top.toFloat())
+                drawFace(offscreen,b)
+                CeramicFaces.put(key,it)
+            }
+            c.drawBitmap(bitmap,null,b,null)
+            return
+        }
+        drawFace(c,b)
+    }
+    private fun drawFace(c:Canvas,b:Rect){
         val alpha=if(enabled)opacity else opacity*42/100
         val radius=spec.radius.coerceIn(0f,minOf(b.width(),b.height())*.5f)
         val lip=maxOf(1f,.8f*d)
