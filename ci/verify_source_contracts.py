@@ -234,7 +234,10 @@ for file_name, anchor in (
     need(anchor in read(file_name), f"missing Stage 8 connection in {file_name}")
 for screen, hooks in {
     "InterfaceSkin.kt": ("Finish.GRAPHITE", "forCamera()", "defaultFit", "setRaised("),
-    "InterfaceStudio.kt": ('"Camera buttons"', '"Fit whole frame"', '"App buttons and cards"'),
+    "StudioCardAppearance.kt": ("skin.basicLines", "R.color.du_outline"),
+    "NaturalDetail.kt": ("preferredEdge(edge,still)", "R.EDGE_MODE_FAST in modes", "manual?.edge"),
+    "ExposureController.kt": ("MotionExposure.defaultFor", "SubjectFocus.inTransit", "stableRate"),
+    "InterfaceStudio.kt": ('"Basic lines"', '"Custom look"', '"Ceramic"', '"Camera buttons"', '"Fit whole frame"', '"App buttons and cards"'),
     "DevelopUgandaGeneralHubActivity.kt": ("home_fill", "home_camera_switches", "cameraShortcuts(selected.page)"),
     "ModeTools.kt": ("FinderFraming.add(",),
     "TabletopCameraLayout.kt": ("changeFraming(", "PreviewView.ScaleType.FIT_CENTER"),
@@ -811,9 +814,10 @@ need(instrument_source.count("setShadowLayer(") == 5 and
      instrument_source.count("setShadowLayer(0f") == 3,
      "only the neutral glyph edge may add preview contrast")
 hardware_shaders = {
-    "StudioHardware.kt": {"LinearGradient": 2},
-    "ShutterHead.kt": {"LinearGradient": 2, "RadialGradient": 2},
-    "StudioOptics.kt": {"SweepGradient": 1, "RadialGradient": 1},
+    # Ceramic reflections are restricted to these cached UI shaders.
+    "StudioHardware.kt": {"LinearGradient": 3, "RadialGradient": 1},
+    "ShutterHead.kt": {"LinearGradient": 3, "RadialGradient": 3, "SweepGradient": 1},
+    "StudioOptics.kt": {"SweepGradient": 1, "RadialGradient": 2},
     "StudioTracks.kt": {"LinearGradient": 1},
 }
 for src in PACKAGE.rglob("*.kt"):
