@@ -178,3 +178,32 @@ internal class CameraStatusLane(context: Context, private val status: View, val 
         super.onMeasure(widthMeasureSpec,heightMeasureSpec)
     }
 }
+
+/** Draw just the outline of the laid-out glyphs behind the original white text.
+ * The shaped lines, ellipsis, hit area, and transparent centre stay with Button. */
+internal class FinderKey(context: Context): Button(context) {
+    private val contour = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val enabledEdge = InterfaceSkin.active(context).flag("finderInk")
+    override fun onDraw(canvas:android.graphics.Canvas) {
+        val lines=layout
+        if(enabledEdge && lines!=null && isEnabled && tag in listOf("camera_mode_settings",
+                "develop_uganda_v235_live_grade_panel","v287_main_q_button")){
+            contour.set(paint)
+            contour.clearShadowLayer()
+            contour.color=0xf20a121d.toInt()
+            contour.style=android.graphics.Paint.Style.STROKE
+            contour.strokeJoin=android.graphics.Paint.Join.ROUND
+            contour.strokeWidth=resources.displayMetrics.density*1.85f
+            canvas.save()
+            canvas.translate(compoundPaddingLeft.toFloat(),totalPaddingTop.toFloat())
+            for(i in 0 until lines.lineCount){
+                val start=lines.getLineStart(i)
+                var stop=lines.getLineEnd(i)
+                if(stop>start && lines.text[stop-1]=='\n')stop--
+                canvas.drawText(lines.text,start,stop,lines.getLineLeft(i),lines.getLineBaseline(i).toFloat(),contour)
+            }
+            canvas.restore()
+        }
+        super.onDraw(canvas)
+    }
+}

@@ -428,14 +428,23 @@ class DevelopUgandaV255ProMonitorView(
         return reading
     }
 
+    private var meterLeft=18f
+    private var meterTop=72f
+    internal fun placeExposureReadout(after:Int,top:Int,below:Int){
+        if(exposureInStatusStrip)return
+        val fits=after+348<=width
+        val x=if(fits)after.toFloat() else 18f
+        val y=if(fits)top.toFloat() else below.toFloat()
+        if(meterLeft!=x || meterTop!=y){meterLeft=x;meterTop=y;invalidate()}
+    }
     private fun drawExposureAssist(canvas: Canvas, w: Float) {
         if (exposureInStatusStrip || !highlightShadowAssistEnabled) return
         val warnHighlight = highlightPct >= 3.0f
         val warnShadow = shadowPct >= 18.0f
         if (directorHudMode == "MINIMAL" && !warnHighlight && !warnShadow) return
 
-        val left = 18f
-        val top = 72f
+        val left = meterLeft
+        val top = meterTop
         val right = minOf(w - 18f, left + 330f)
         val bottom = top + if (directorHudMode == "FULL") 76f else 54f
         canvas.drawRoundRect(left, top, right, bottom, 14f, 14f, panelPaint)

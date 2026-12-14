@@ -4401,6 +4401,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             DevelopUgandaV255ProMonitorView(
                 this
             ).apply {
+                tag = "studio_exposure_monitor"
                 exposureInStatusStrip = mainControlsEnabled()
                 setWaveformEnabled(v255WaveformOn)
                 setFalseColorEnabled(v255FalseColorOn)

@@ -278,7 +278,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     }
     private fun controls() {
         val hardware=listOf("hardware","keyDepth","tabDepth","shells","pilots","travel3d",
-            "shutter3d","shutterLegend","knurl","cameraKeys","switchMetal","sliders3d","indexPlates")
+            "shutter3d","shutterLegend","knurl","cameraKeys","switchMetal","sliders3d","indexPlates","meterBacking","finderInk")
         control("hardware","3D controls and cards")
         if(!SwitchDesign.raised(a))note("Raised controls are off in Widgets & switches.")
         val finishes=StudioTileGrid(a,82,3)
@@ -309,6 +309,8 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         control("shutterLegend","Shutter labels")
         control("knurl","Engraved rim marks")
         control("cameraKeys","Raised camera outlines")
+        control("meterBacking","Dark backing for camera readings")
+        control("finderInk","Outline white camera labels")
         note("Pages and tools")
         control("keyDepth","Raised buttons")
         control("tabDepth","Raised stage tabs")

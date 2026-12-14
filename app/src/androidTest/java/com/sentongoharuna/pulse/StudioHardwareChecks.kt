@@ -127,7 +127,13 @@ internal fun checkHardwareModes(test:Instrumentation,app:Context)=with(GuideChec
             try{
                 val id=if(profile.page==DevelopUgandaCameraPage.LIVE)"du_live_shutter" else "gi4_professional_record_tally"
                 waitFor("Shutter in "+profile.page.name){cam.hasWindowFocus() && (find(id)?.width ?: 0)>0}
-                SystemClock.sleep(1250)
+                waitFor("LUT below the status panel in "+profile.page.name) {
+                    val host=cam.window.decorView
+                    val bounds=CameraControlSpace.rect(host,host.findViewWithTag<View>("f12_status_strip"))
+                    val lut=CameraControlSpace.rect(host,host.findViewWithTag<View>("develop_uganda_v235_live_grade_panel"))
+                    bounds!=null && lut!=null && !android.graphics.Rect.intersects(bounds,lut)
+                }
+                SystemClock.sleep(2000)
                 hardwareShot(profile.page.name)
             }finally{finish(cam)}
         }

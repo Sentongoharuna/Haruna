@@ -102,7 +102,7 @@ object DevelopUgandaLiveGradePanel {
         }
 
         private fun buildChip() {
-            chip = Button(activity).apply {
+            chip = FinderKey(activity).apply {
                 tag = TAG
                 visibility = View.VISIBLE
                 text = "LUT • 0%\nRAW"

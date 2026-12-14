@@ -3589,7 +3589,7 @@ object DevelopUgandaV242QualityMatchPro {
         }
 
         private fun proButton(value: String): Button =
-            Button(activity).apply {
+            FinderKey(activity).apply {
                 text = value
                 DevelopUgandaBroadcastPresentation.workflowAction(this, primary = true)
                 WorkflowTouch.bind(this, WorkflowTouch.Group.SETTINGS)

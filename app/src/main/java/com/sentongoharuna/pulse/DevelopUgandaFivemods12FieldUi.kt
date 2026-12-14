@@ -358,7 +358,8 @@ object DevelopUgandaFivemods12CameraShell {
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            background = rounded(Color.TRANSPARENT, identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
+            val backing=if(InterfaceSkin.active(activity).flag("meterBacking")) 0xb8071421.toInt() else Color.TRANSPARENT
+            background = rounded(backing, identity.accent, DevelopUgandaFivemods8Theme.radiusPx, dp(1))
             elevation = 0f
             tag = "f12_status_strip"
         }
@@ -415,7 +416,7 @@ object DevelopUgandaFivemods12CameraShell {
             header.addView(state, LinearLayout.LayoutParams(0, dp(22), 1f))
         }
         val buttonWidth = dp(if (largeSystemText) 92 else 80)
-        val settings = android.widget.Button(activity).apply {
+        val settings = FinderKey(activity).apply {
             text = "Settings ▾"
             isAllCaps = false
             isSingleLine = true
@@ -448,6 +449,25 @@ object DevelopUgandaFivemods12CameraShell {
                 val parent = IntArray(2).also(content::getLocationInWindow)
                 settings.translationX = (anchor[0] - parent[0]).toFloat()
                 settings.translationY = (anchor[1] - parent[1]).toFloat()
+                // Use the same measured bounds in Live, TikTok, Status and Interview as in Main.
+                val lut=content.findViewWithTag<View>("develop_uganda_v235_live_grade_panel")
+                if(lut!=null && lut.isShown && lut.isLaidOut){
+                    val bounds=CameraControlSpace.rect(root,lut)
+                    val strip=CameraControlSpace.rect(root,panel)
+                    val gear=CameraControlSpace.rect(root,settings)
+                    if(bounds!=null){
+                        val bottom=listOfNotNull(strip,gear).filter { it.left<bounds.right && it.right>bounds.left }
+                            .maxOfOrNull { it.bottom }
+                        val raw=bounds.top-lut.translationY.toInt()
+                        val offset=if(bottom==null)0 else (bottom+dp(6)-raw).coerceAtLeast(0)
+                        if(lut.translationY!=offset.toFloat())lut.translationY=offset.toFloat()
+                    }
+                    val monitor=content.findViewWithTag<DevelopUgandaV255ProMonitorView>("studio_exposure_monitor")
+                    if(monitor!=null && monitor.isShown) {
+                        val chip=CameraControlSpace.rect(monitor,lut)
+                        if(chip!=null)monitor.placeExposureReadout(chip.right+dp(6),chip.top,chip.bottom+dp(5))
+                    }
+                }
             }
         }
         lane.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
