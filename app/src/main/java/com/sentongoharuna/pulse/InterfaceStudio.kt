@@ -78,14 +78,29 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             if(currentTab==0 && skin.customDeck && skin.depth>0){
                 val available=w-gap*2
                 val well=ConsoleArt(skin.deck)
-                text(skin.deck.title.uppercase(Locale.US),left,31f,available*.60f,13f,skin.ink,true)
-                text("SHUTTER   /   "+model.word,left,46f,available*.60f,10.5f,skin.accent,false)
-                val x=left+minOf(94f,available*.34f)
-                c.save();c.translate(left,50f);val k=minOf(.73f,available/290f);c.scale(k,k)
+                text(skin.deck.title.uppercase(Locale.US),left,31f,available*.29f,13f,skin.ink,true)
+                text("SHUTTER   /   "+model.word,left,46f,available*.27f,10.5f,skin.accent,false)
+                val sampleWidth=when(skin.deck){
+                    ConsoleStyle.MIXER->57f
+                    ConsoleStyle.DASH->88f
+                    else->150f
+                }
+                val sampleHeight=when(skin.deck){
+                    ConsoleStyle.MIXER->156f
+                    ConsoleStyle.DASH->106f
+                    else->76f
+                }
+                val space=(available-113f).coerceAtLeast(36f)
+                val scale=minOf(.83f,66f/sampleHeight,space*.55f/sampleWidth)
+                c.save();c.translate(left,52f)
+                val k=minOf(.67f,space*.40f/90f)
+                c.scale(k,k)
                 well.switch(c,if(step%2==0)1f else 0f,false,skin.accent)
                 c.restore()
-                c.save();c.translate(x,65f);c.scale(.39f,.39f)
-                well.dial(c,step/4f,skin.accent,isPressed)
+                val x=left+space*.72f
+                c.save();c.translate(x-scale*sampleWidth/2f,48f-scale*sampleHeight/2f);c.scale(scale,scale)
+                well.channel(c,sampleWidth,sampleHeight,(step+1)*.2f,"WAV",((step+1)*20).toString()+"%",true,
+                    skin.ink,skin.accent,isPressed,1,false,true,0)
                 c.restore()
                 ShutterHead(skin).render(c,w-gap-46f,47f,35f,model,isPressed,true)
                 c.restore();return
@@ -434,7 +449,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             if(skin.customDeck)skin.spec.put("keyFinish","Interface").put("releaseCap","Interface")
             draw(2)
         })
-        control("photoDials","Show 3D photo dials",false)
+        control("photoDials","Use interface controls for photos",false)
         choices("Knob finish","knob",linked+listOf("Black","Brass","Silver"),skin.knob)
         choices("Switch track","track",linked+listOf("Graphite","Standard","Aqua","Copper","Violet"),if(skin.graphite)"Graphite" else "Standard")
         slider("radius","Corner radius",0,26,skin.corners," dp")

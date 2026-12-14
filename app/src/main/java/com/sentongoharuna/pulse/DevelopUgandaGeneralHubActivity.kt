@@ -603,7 +603,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 openCamera.contentDescription = "Open ${selected.displayName}"
                 openCamera.studioMark(selected.page.name,white)
                 when(deck){
-                    ConsoleStyle.SAMPLER -> openCamera.text="OPEN   /   "+studioName(selected.page).uppercase(Locale.US)
+                    ConsoleStyle.SAMPLER -> {
+                        openCamera.setCompoundDrawablesRelative(null,null,null,null)
+                        openCamera.isSingleLine=false
+                        openCamera.minHeight=dp(66)
+                        openCamera.text="OPEN\n"+studioName(selected.page).uppercase(Locale.US)
+                    }
                     ConsoleStyle.DASH -> {
                         openCamera.setCompoundDrawablesRelative(null,null,null,null)
                         openCamera.isSingleLine=false
@@ -627,7 +632,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 minHeight = dp(48)
                 StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
             }
-            openCamera.minHeight=dp(48)
+            openCamera.minHeight=dp(if(deck==ConsoleStyle.SAMPLER)66 else 48)
+            if(deck==ConsoleStyle.SAMPLER)shortcutsQ.minHeight=dp(66)
             fun put(v:View){capture.addView(v,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(5)})}
             fun knobs(){if(skin.flag("knobs"))put(session.rack)}
             fun pair(){

@@ -717,6 +717,7 @@ internal class ViewfinderControls(
         if (key.name=="Flower colour") flyout.addView(label(camera.studioLookDescription(),14f))
         if (key.name=="Movie audio" && page==DevelopUgandaCameraPage.MAIN) {
             val audio=LinearLayout(camera)
+            audio.addView(button("Headphones") { select(Setting(3,"WAV headphone level","Headphones")) }.apply {tag="quick_headphones"})
             audio.addView(button("WAV gain") { select(Setting(3,"WAV input gain","WAV input gain")) })
             audio.addView(button("WAV limiter") { select(Setting(3,"WAV limiter")) })
             flyout.addView(HorizontalScrollView(camera).apply { addView(audio) })
@@ -762,8 +763,26 @@ internal class ViewfinderControls(
                     tag = "quick_step_$delta"
                 }, spaced())
             }
-            step("−", -1, "Decrease")
-            choices.addView(SeekBar(camera).apply {
+            val design=InterfaceSkin.active(camera).forCamera()
+            val deck=design.deck
+            val custom=deck!=ConsoleStyle.LINES && StudioHardware.cameraRaised(camera,design) && design.flag("sliders3d")
+            step(if(custom && deck==ConsoleStyle.TAPE)"◀" else "−", -1, "Decrease")
+            if(custom){
+                val tile=PhotoDial(camera,key.label,dial.values,::commit,true,::showValue).apply {
+                    tag="quick_slider"
+                    display(dial.index)
+                }
+                val holder=LinearLayout(camera).apply {
+                    gravity=Gravity.CENTER
+                    val span=when(deck){
+                        ConsoleStyle.MIXER->dp(98)
+                        ConsoleStyle.DASH,ConsoleStyle.CERAMIC->dp(124)
+                        else->-1
+                    }
+                    addView(tile,LayoutParams(span,-2))
+                }
+                choices.addView(holder,LayoutParams(0,-2,1f))
+            }else choices.addView(SeekBar(camera).apply {
                 tag = "quick_slider"
                 contentDescription = dial.name
                 max = dial.values.lastIndex
@@ -783,7 +802,7 @@ internal class ViewfinderControls(
                     override fun onStopTrackingTouch(bar: SeekBar) { dragging = false; commit(bar.progress) }
                 })
             }, LayoutParams(0, dp(48), 1f))
-            step("+", 1, "Increase")
+            step(if(custom && deck==ConsoleStyle.TAPE)"▶" else "+", 1, "Increase")
             flyout.addView(choices)
         }
         if (oldFocus != null) flyout.findViewWithTag<View>(oldFocus)?.requestFocus()

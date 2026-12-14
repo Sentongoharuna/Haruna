@@ -123,7 +123,14 @@ internal class ClarityRack(private val a:Activity,private val changed:()->Unit):
             progressTintList=android.content.res.ColorStateList.valueOf(skin.accent)
             thumbTintList=progressTintList
         }
+        val distinct=if(deck.hardware && raised && skin.flag("sliders3d")) {
+            val direct=PhotoDial(a,names[i],(0..bar.max).map{"$it%"},{n->bar.progress=n},false,{s->value.text=names[i]+"   "+s})
+            direct.tag="rack_face"
+            direct.display(bar.progress)
+            direct
+        }else null
         fun reflect() {
+            distinct?.display(bar.progress)
             value.text=names[i]+"   "+bar.progress+"%"
             ViewCompat.setStateDescription(bar,bar.progress.toString()+"%")
         }
@@ -133,6 +140,16 @@ internal class ClarityRack(private val a:Activity,private val changed:()->Unit):
             override fun onStartTrackingTouch(b:SeekBar) {}
             override fun onStopTrackingTouch(b:SeekBar) { WorkflowTouch.action(b) }
         })
+        if(distinct!=null){
+            val wrap=LinearLayout(a).apply{gravity=Gravity.CENTER}
+            val size=when(deck){
+                ConsoleStyle.MIXER->px(100)
+                ConsoleStyle.DASH->px(130)
+                else->-1
+            }
+            wrap.addView(distinct,LayoutParams(size,-2))
+            body.addView(wrap,LayoutParams(-1,-2))
+        }
         body.addView(bar)
         val step=StudioTileGrid(a,70,3)
         step.addView(WorkflowSetup.button(a,"− 1","rack_minus"){ bar.progress-- })

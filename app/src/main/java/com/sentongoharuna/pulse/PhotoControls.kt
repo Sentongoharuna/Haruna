@@ -48,11 +48,22 @@ internal object Relief {
     }
 }
 
-/** Discrete dial. Drag sideways, tap for the next choice or use keyboard / TalkBack. */
+/** The photo editor and viewfinder share the same discrete input control. */
 internal class PhotoDial(private val host:Activity,private val title:String,
-    private val values:List<String>,private val select:(Int)->Unit):View(host) {
-    private val skin=InterfaceSkin.active(host)
-    private val custom=skin.deck.takeIf{it.hardware && skin.knob=="Interface" && skin.depth>0 && SwitchDesign.raised(host)}?.let{ConsoleArt(it)}
+    private val values:List<String>,private val select:(Int)->Unit,
+    private val finder:Boolean=false,private val readout:((String)->Unit)?=null):View(host) {
+    private val skin=InterfaceSkin.active(host).let{if(finder)it.forCamera() else it}
+    private val deck=skin.deck
+    private val renderChannel=deck.hardware || deck==ConsoleStyle.LINES
+    private val art by lazy {ConsoleArt(deck)}
+    private val raised=if(finder)StudioHardware.cameraRaised(host,skin) else StudioHardware.on(skin) && SwitchDesign.raised(host)
+    private var side=0
+    private var degrees=0.0
+    private var angle=0.0
+    private var fine=false
+    private var fineValue=0
+    private var fineX=0f
+    private fun azimuth(e:MotionEvent)=Math.toDegrees(atan2((e.y-minOf(42*d,height*.4f)).toDouble(),e.x-width*.5))
     private val ink=Paint(Paint.ANTI_ALIAS_FLAG)
     private val d=resources.displayMetrics.density
     private val slop=ViewConfiguration.get(host).scaledTouchSlop
@@ -64,17 +75,26 @@ internal class PhotoDial(private val host:Activity,private val title:String,
     private var index=0
     init {
         isFocusable=true;isClickable=true;contentDescription=title
-        setOnClickListener {commit((index+1)%values.size)}
+        setOnClickListener {
+            if(finder || readout!=null)commit((index+1).coerceAtMost(values.lastIndex))
+            else commit((index+1)%values.size)
+        }
     }
     fun display(i:Int) {
         index=i.coerceIn(0,values.lastIndex)
-        ViewCompat.setStateDescription(this,values[index]);invalidate()
+        ViewCompat.setStateDescription(this,values[index]);readout?.invoke(values[index]);invalidate()
     }
     private fun commit(i:Int) {
         display(i);WorkflowTouch.action(this);select(index)
     }
     override fun onMeasure(widthSpec:Int,heightSpec:Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthSpec),resolveSize((d*(78+34*resources.configuration.fontScale)).toInt(),heightSpec))
+        val size=when(deck){
+            ConsoleStyle.MIXER->if(finder)142 else 172
+            ConsoleStyle.SAMPLER,ConsoleStyle.TAPE->76
+            ConsoleStyle.LINES->54
+            else->110
+        }
+        setMeasuredDimension(MeasureSpec.getSize(widthSpec),resolveSize((d*(size+34*(resources.configuration.fontScale-1).coerceIn(0f,.8f))).roundToInt(),heightSpec))
     }
     override fun onInitializeAccessibilityNodeInfo(n:android.view.accessibility.AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(n);n.className="android.widget.SeekBar"
@@ -99,31 +119,79 @@ internal class PhotoDial(private val host:Activity,private val title:String,
         return true
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
+        val fader=deck==ConsoleStyle.MIXER
+        val dash=deck==ConsoleStyle.DASH
+        val keys=deck==ConsoleStyle.SAMPLER
+        val w=width.toFloat().coerceAtLeast(1f)
+        fun pad(x:Float)=when{x<w*.29f->-1;x>w*.71f->1;else->0}
         when(e.actionMasked) {
-            MotionEvent.ACTION_DOWN->{down=e.x;topY=e.y;original=index;dragging=false;cancelled=false;isPressed=true}
+            MotionEvent.ACTION_DOWN->{
+                down=e.x;topY=e.y;original=index;dragging=false;cancelled=false;isPressed=true
+                fine=false;fineValue=index;fineX=down
+                side=if(keys)pad(down) else 0
+                degrees=0.0;angle=azimuth(e)
+                if(dash || fader)parent?.requestDisallowInterceptTouchEvent(true)
+            }
             MotionEvent.ACTION_POINTER_DOWN->cancelled=true
             MotionEvent.ACTION_MOVE->{
-                val dx=e.x-down
-                if(!dragging && abs(e.y-topY)>slop && abs(e.y-topY)>abs(dx))cancelled=true
-                if(!cancelled && abs(dx)>slop){dragging=true;parent?.requestDisallowInterceptTouchEvent(true)}
-                if(dragging && !cancelled) display(original+(dx/(skin.n("travel",150,90,260)*d)*values.lastIndex).roundToInt())
+                val dx=e.x-down;val dy=e.y-topY
+                if(keys && (pad(e.x)!=side || abs(dy)>slop))cancelled=true
+                if(!dragging && !dash && !fader && abs(dy)>slop && abs(dy)>abs(dx))cancelled=true
+                if(!keys && !cancelled && (abs(dx)>slop || ((dash || fader) && abs(dy)>slop))){
+                    dragging=true;parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                if(dragging && !cancelled){
+                    val steps=values.lastIndex
+                    val span=skin.n("travel",150,90,260)*d
+                    when{
+                        fader -> display(original-(dy*steps/maxOf(d*48,height-82*d)).roundToInt())
+                        dash -> {
+                            val current=azimuth(e)
+                            if(hypot(e.x-w/2,e.y-minOf(42*d,height*.4f))>7*d){
+                                degrees+=(current-angle+540.0)%360.0-180.0
+                                display(original+(degrees*steps/skin.n("turn",270,180,360)).roundToInt())
+                            }
+                            angle=current
+                        }
+                        deck==ConsoleStyle.TAPE -> {
+                            val next=dy < -22*d
+                            if(next!=fine){fine=next;fineX=e.x;fineValue=index}
+                            display(fineValue+((e.x-fineX)*steps/span/(if(fine)5f else 1f)).roundToInt())
+                        }
+                        deck==ConsoleStyle.LINES -> display(((e.x/w-.29f)*steps/.48f).roundToInt())
+                        else -> display(original+(dx*steps/span).roundToInt())
+                    }
+                }
             }
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
                 isPressed=false;parent?.requestDisallowInterceptTouchEvent(false)
-                if(cancelled || e.actionMasked==MotionEvent.ACTION_CANCEL)display(original)
+                if(cancelled || e.actionMasked==MotionEvent.ACTION_CANCEL || (keys && pad(e.x)!=side))display(original)
+                else if(keys && side!=0)commit(original+side)
                 else if(dragging)commit(index) else performClick()
+                fine=false;side=0;dragging=false
             }
         }
         invalidate()
         return true
     }
     override fun onDraw(c:Canvas) {
+        if(renderChannel){
+            c.save()
+            c.scale(d,d)
+            art.channel(c,width/d,height/d,index.toFloat()/values.lastIndex.coerceAtLeast(1),title,
+                values[index],true,skin.ink,skin.accent,isPressed,side,fine,raised,0)
+            c.restore()
+            if(isFocused){
+                ink.style=Paint.Style.STROKE;ink.color=skin.accent;ink.strokeWidth=d
+                c.drawRoundRect(d,d,width-d,height-d,4*d,4*d,ink)
+            }
+            return
+        }
         val x=width*.5f
         val r=min(width*.34f,32*d)
         val y=37*d
         c.save();c.translate(x,y);c.scale(r/50f,r/50f)
-        if(custom!=null)custom.dial(c,index.toFloat()/values.lastIndex.coerceAtLeast(1),skin.accent,isPressed)
-        else{
+        run {
         ink.style=Paint.Style.STROKE;ink.strokeCap=Paint.Cap.ROUND
         for(i in 0..24){
             c.save();c.rotate(135f+270*i/24f)
@@ -231,9 +299,10 @@ internal object PhotoControls {
         body.addView(vendor)
         val useDials=skin.flag("photoDials",false)
         if(useDials) {
-            val row=LinearLayout(a)
+            val narrow=skin.deck==ConsoleStyle.SAMPLER || skin.deck==ConsoleStyle.TAPE || skin.basicLines
+            val row=LinearLayout(a).apply{orientation=if(narrow)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL}
             fun dial(title:String,id:String,names:List<String>,select:(Int)->Unit)=PhotoDial(a,title,names,select).apply {
-                tag=id;row.addView(this,LinearLayout.LayoutParams(0,-2,1f))
+                tag=id;row.addView(this,if(narrow)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))
             }
             dialMode=dial("Capture","dial_engine",listOf("Standard","DU Stack")){selectEngine(it)}
             dialCount=dial("Frames","dial_frames",frameNames){store(choice.copy(frames=numbers[it]))}

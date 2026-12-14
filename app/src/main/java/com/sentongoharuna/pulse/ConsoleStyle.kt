@@ -433,7 +433,22 @@ internal class ConsoleArt(private val style:ConsoleStyle){
         }
         val dark=dash || photo || mixer
         val text=if(dark)black else Color.WHITE
-        val y=if(words)-8f else 0f
+        if(tape){
+            brush(solid(0x7d171c),null,1.6f)
+            drawCircle(0f,-1f,29.5f,p)
+            for(i in -1..1)dot(10f*i,37.5f,1.65f,if(i==0)turquoise else black)
+        }else if(mixer){
+            for(i in -2..2){
+                val y=-24f+kotlin.math.abs(i)*2.4f
+                line(6f*i,y,6f*i,y+4f,2f,black)
+            }
+        }else if(dash){
+            line(-13f,-22f,13f,-22f,3f,black)
+            line(-11f,-22f,11f,-22f,1.7f,if(stop)solid(0xfd191a) else solid(0x943032))
+        }else if(sampler){
+            for(i in 0..2)line(-27f+6*i,-29f,-27f+6*i,-24f,1.8f,if(photo)black else white)
+        }
+        val y=if(words || dash)-6f else 0f
         when{
             stop->rect(-10f,y-10f,10f,y+10f,2f,if(dark)solid(0x9e0000) else white)
             idle->{
@@ -446,7 +461,7 @@ internal class ConsoleArt(private val style:ConsoleStyle){
                 drawArc(-12f,y-12f,12f,y+12f,12f,if(state==ShutterHead.State.SAVING)285f else 125f,false,p)
             }
         }
-        if(words)word(state.word,0f,15f,11f,text,43f)
+        if(words || dash)word(state.word,0f,15f,if(dash)12f else 11f,text,43f)
         restore()
         if(!sampler && !tape){
             brush(signal,null,2.8f);drawArc(-40f,-40f,40f,40f,247f,46f,false,p)

@@ -150,10 +150,10 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                             }
                             val end=if(cancel)MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP
                             when(deck){
-                                ConsoleStyle.MIXER->{at(0,.5f,.25f);at(2,.5f,.7f);at(end,.5f,.7f)}
-                                ConsoleStyle.DASH->{at(0,.82f,.41f);at(2,.5f,.10f);at(end,.5f,.10f)}
-                                ConsoleStyle.SAMPLER->{at(0,.12f,.5f);at(end,.12f,.5f)}
-                                else->{at(0,.85f,.5f);at(2,.38f,.5f);at(end,.38f,.5f)}
+                                ConsoleStyle.MIXER->{at(MotionEvent.ACTION_DOWN,.5f,.25f);at(MotionEvent.ACTION_MOVE,.5f,.7f);at(end,.5f,.7f)}
+                                ConsoleStyle.DASH->{at(MotionEvent.ACTION_DOWN,.82f,.41f);at(MotionEvent.ACTION_MOVE,.5f,.10f);at(end,.5f,.10f)}
+                                ConsoleStyle.SAMPLER->{at(MotionEvent.ACTION_DOWN,.12f,.5f);at(end,.12f,.5f)}
+                                else->{at(MotionEvent.ACTION_DOWN,.85f,.5f);at(MotionEvent.ACTION_MOVE,.38f,.5f);at(end,.38f,.5f)}
                             }
                         }
                         try{
@@ -185,6 +185,22 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                         waitFor("Camera "+deck.title){cam.hasWindowFocus() && cam.exposureControl.fresh!=null &&
                             (find("gi4_professional_record_tally")?.width ?: 0)>0}
                         shot(deck.name+"Cam")
+                        ui{cam.openStudioAudio()}
+                        click("quick_headphones")
+                        waitFor("WAV control on "+deck.title){find("quick_slider") is PhotoDial && (find("quick_slider")?.width ?: 0)>0}
+                        val oldLevel=MonitorLevel.get(app)
+                        val hadLevel=WorkflowSetup.prefs(app).contains(MonitorLevel.key)
+                        try {
+                            click("quick_step_-1")
+                            check(MonitorLevel.get(app)==oldLevel-1)
+                            shot(deck.name+"Volume")
+                            click("quick_step_1")
+                            check(MonitorLevel.get(app)==oldLevel)
+                        }finally{
+                            if(hadLevel)MonitorLevel.set(app,oldLevel)
+                            else WorkflowSetup.prefs(app).edit().remove(MonitorLevel.key).apply()
+                        }
+                        click("quick_done")
                         if(deck==ConsoleStyle.DASH){
                             click("m4_controls");click("d5_open")
                             waitFor("Night shutter available"){find("d5_NIGHT")?.isEnabled==true && cam.exposureControl.held}
