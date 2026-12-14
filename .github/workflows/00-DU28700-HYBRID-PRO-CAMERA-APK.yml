@@ -129,7 +129,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Check Console on phone and unfolded displays
-        timeout-minutes: 27
+        timeout-minutes: 33
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

@@ -59,7 +59,7 @@ internal class CameraBank(c:Context,private val skin:InterfaceSkin):LinearLayout
                 b.text=label.uppercase(java.util.Locale.US)
             }
         }
-        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(b,9,if(deck==ConsoleStyle.MIXER)12 else 14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(b,11,if(deck==ConsoleStyle.MIXER)12 else 13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
         row.addView(b,LayoutParams(0,-2,1f).apply{if(row.childCount>0)marginStart=px(gap)})
     }
 }
