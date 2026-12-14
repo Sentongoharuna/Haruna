@@ -162,12 +162,18 @@ internal class ClarityRack(private val a:Activity,private val changed:()->Unit):
         }
         body.addView(jumps)
         val target=if(i==3)"Main headphones" else studioName(page)
-        val dialog=WorkflowSetup.sheet(a,target+" · "+names[i],body)
-        dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.text="Cancel"
-        body.addView(WorkflowSetup.button(a,"Apply to "+target,"rack_apply") {
-            if(page==mode)save(i,bar.progress,on)
-            dialog.dismiss()
-        },LayoutParams(-1,-2).apply { topMargin=px(10) })
+        val dialog=DevelopUgandaDialogStyler.PageBuilder(a)
+            .setTitle(target+" · "+names[i]).setView(ScrollView(a).apply{addView(body)})
+            .setNegativeButton("Cancel",null).setPositiveButton("Apply",null).show()
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).apply{
+            tag="rack_apply"
+            contentDescription="Apply to "+target
+            setOnClickListener{
+                WorkflowTouch.action(it)
+                if(page==mode)save(i,bar.progress,on)
+                dialog.dismiss()
+            }
+        }
     }
 
     private inner class Dial(val index:Int):View(a) {

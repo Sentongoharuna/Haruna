@@ -587,6 +587,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 cameraShortcuts(selected.page)
                 for ((index, button) in choices.withIndex()) {
                     button.isSelected = profiles[index].page == selected.page
+                    if(deck==ConsoleStyle.LINES)button.setTextColor(if(button.isSelected)skin.accent else skin.ink)
+                    if(deck==ConsoleStyle.SAMPLER){
+                        val label=studioName(profiles[index].page)
+                        button.text=(if(button.isSelected)"● " else "")+"0"+(index+1)+"\n"+label
+                    }
                 }
                 videoDesk.refresh()
                 val recipe=PhotoPlan.read(home,selected.page)

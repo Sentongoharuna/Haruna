@@ -239,10 +239,13 @@ internal fun checkStudioHome(test: Instrumentation, app: Context) {
                             }
                         }
                     }
-                    check(grid.childCount == 5 && grid.width > 0)
-                    for (i in 0 until 5) {
+                    // Count camera buttons across the interface's one or more rows.
+                    val modeKeys=descendants(grid).filterIsInstance<Button>()
+                    check(modeKeys.size==5 && grid.width>0)
+                    check(modeKeys.map { it.tag }==DevelopUgandaModeProfiles.all().map { "home_mode_"+it.page.name })
+                    for ((i,button) in modeKeys.withIndex()) {
                         val bounds = android.graphics.Rect()
-                        val button = grid.getChildAt(i)
+                        check(button.isEnabled && button.hasOnClickListeners() && button.width>0 && button.height>0)
                         check(button.measuredHeight == button.height) { "Mode text measured outside its cell on $layout" }
                         check(button.getLocalVisibleRect(bounds) && bounds.width() == button.width) { "Hidden mode $i on $layout" }
                     }

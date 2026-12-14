@@ -710,6 +710,8 @@ internal class ViewfinderControls(
         }
         showValue(dial?.value.orEmpty())
         refreshReadouts()
+        // Leave room for the floating help key on compact screens.
+        if(key.name=="WAV headphone level")value.setPaddingRelative(dp(36),0,dp(3),0)
         row.addView(value, LayoutParams(0, -2, 1f))
         row.addView(button("Done") { closeEditor(); quickButtons.entries.firstOrNull { it.key.name == key.name }?.value?.requestFocus() }
             .apply { tag = "quick_done" }, spaced())
