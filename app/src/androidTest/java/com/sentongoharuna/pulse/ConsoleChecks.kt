@@ -90,6 +90,7 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
         val old=listOf("current","undo").associateWith { prefs.getString(it,null) }
         fun shot(name:String){
             test.waitForIdleSync();SystemClock.sleep(490L)
+            android.util.Log.i("DU_Screen","Capturing "+name+" "+form)
             saveWorkflowScreenshot(test,app,"Six"+name+form)
         }
         try{
@@ -100,7 +101,11 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
             }
             InterfaceSkin.install(app,InterfaceSkin().apply{selectDeck(ConsoleStyle.CERAMIC)})
             val page=DevelopUgandaCameraPage.MAIN
-            for(deck in ConsoleStyle.entries){
+            // Start with the four camera launches, then exercise the lightweight layouts.
+            // The emulator releases the previous display's buffers asynchronously.
+            val order=ConsoleStyle.entries.sortedByDescending { it.hardware }
+            for(deck in order){
+                android.util.Log.i("DU_Screen","Opening "+deck.title+" "+form)
                 val editor=start(DevelopUgandaGeneralHubActivity::class.java)
                 try{
                     waitFor("Interface shortcut"){editor.hasWindowFocus() && (find("home_interface")?.width ?: 0)>0}
@@ -117,6 +122,9 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                     InterfaceSkin.restoreCache()
                     check(InterfaceSkin.active(app).deck==deck)
                 }finally{finish(editor)}
+                test.waitForIdleSync()
+                SystemClock.sleep(480L)
+                android.util.Log.i("DU_Screen","Home "+deck.title+" "+form)
                 val home=start(DevelopUgandaGeneralHubActivity::class.java)
                 try{
                     waitFor("New controls on "+deck.title){home.hasWindowFocus() && (find("home_fill")?.width ?: 0)>0 &&
@@ -218,6 +226,9 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                         }
                     }finally{finish(cam)}
                 }
+                test.waitForIdleSync()
+                System.gc()
+                SystemClock.sleep(720L)
             }
         }finally{
             prefs.edit().apply{old.forEach{(k,v)->putString(k,v)}}.commit()

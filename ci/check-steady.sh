@@ -7,12 +7,12 @@ mkdir -p steady-checks/early
 timeout 23m adb logcat -v time -s DU_DESIGN DU_STARTUP AndroidRuntime ActivityManager:W lmkd:I DU_Screen:I DisplayManagerService:I >steady-checks/android.log 2>&1 &
 trace=$!
 (
-  while sleep 8; do
+  while sleep 19; do
     date -u
     free -m
     df -h . /tmp
     ps -eo comm,rss,%cpu --sort=-rss | head -8 || true
-    timeout 7s adb pull -a /sdcard/Pictures/develop.uganda/. steady-checks/early/ >/dev/null 2>&1 || true
+    timeout 10s adb pull -a /sdcard/Pictures/develop.uganda/. steady-checks/early/ >/dev/null 2>&1 || true
     if [[ -s steady-checks/early/Workflow-Stage9FlatCameraFold.png ]]; then break; fi
   done
 ) >steady-checks/monitor.log 2>&1 &
@@ -26,6 +26,8 @@ finish_capture() {
   if [[ -s steady-checks/Workflow-Stage9FlatCameraFold.png ]]; then rm -rf steady-checks/early; fi
 }
 trap finish_capture EXIT
+# Wait for the cold-boot image to finish provisioning before driving the UI.
+timeout 90s adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
