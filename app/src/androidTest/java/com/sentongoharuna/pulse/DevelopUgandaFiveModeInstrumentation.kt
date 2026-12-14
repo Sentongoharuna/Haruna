@@ -242,6 +242,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     "tactileSwitchesAndGestureCancellation",
                     "tactileDashboardReadingsAndSteps",
                     "phoneAndUnfoldedControlsDoNotOverlap",
+                    "generalImprove4RecordControlsAndGuidesStayProfessional",
+                    "mainCameraHasMeasuredHybridQuickControl",
                     "hardwarePhone",
                     "hardwareFold",
                     "hardwareAllCameras",
@@ -864,7 +866,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         val states = ripple.getDrawable(0) as android.graphics.drawable.StateListDrawable
         val shape = states.current as android.graphics.drawable.GradientDrawable
         require(android.graphics.Color.alpha(requireNotNull(shape.color).defaultColor) == 0)
-        require(kotlin.math.abs(shape.cornerRadius - 18f * app.resources.displayMetrics.density) <= 1f)
+        // Soft corners follow the chosen preset or the operator's radius override.
+        val expectedRadius = InterfaceSkin.active(app).corners * app.resources.displayMetrics.density
+        require(kotlin.math.abs(shape.cornerRadius - expectedRadius) <= 1f) {
+            "Interview settings radius ${shape.cornerRadius}px, expected ${expectedRadius}px"
+        }
         val bounds = android.graphics.Rect()
         require(shortcut.getGlobalVisibleRect(bounds))
         runOnMainSync {

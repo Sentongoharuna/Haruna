@@ -17,6 +17,9 @@ internal fun graphiteModels(test:Instrumentation,app:Context)=with(GuideChecks(t
     ui {
         val look=graphite()
         check(look.contrast()>=4.5 && look.graphite)
+        check(look.corners==15)
+        check(look.copy().apply { pick(InterfaceSkin.Finish.PLAN) }.corners==18)
+        check(look.copy().apply { spec.put("radius",12) }.forCamera().corners==12)
         for(raised in listOf(true,false)){
             look.setRaised(raised)
             for(camera in listOf("Follow app","3D","Flat")){
