@@ -7,6 +7,7 @@ import android.graphics.drawable.RippleDrawable
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
+import android.view.MotionEvent
 import android.widget.TextView
 import androidx.camera.view.PreviewView
 
@@ -16,6 +17,9 @@ internal fun nightMotionChecks(){
     val frame=33_333_333L
     fun planned(rate:Float?,gain:GainBudget=GainBudget.FULL)=MotionExposure.NIGHT.plan(caps,400,20_000_000L,
         frame,0.0,gain,PanSample.targetNs(rate))
+    check(MotionExposure.PAN.plan(caps,221,10_000_000L,frame)==SensorSetting(442,5_000_000L,frame))
+    check(MotionExposure.PAN.plan(caps,400,3_000_000L,frame)==SensorSetting(400,3_000_000L,frame))
+    check(MotionExposure.PAN.plan(caps,3200,10_000_000L,frame)==SensorSetting(3200,10_000_000L,frame))
     check(planned(null)==SensorSetting(800,10_000_000,frame))
     check(planned(.2f)==SensorSetting(1280,6_250_000,frame))
     check(planned(.7f)==SensorSetting(2000,4_000_000,frame))
@@ -55,7 +59,9 @@ internal fun sixStyles(){
         val knobs=mutableSetOf<Int>()
         for(deck in ConsoleStyle.entries){
             model.selectDeck(deck)
+            model.spec.put("padStep",7).put("turn",235)
             val copy=LookFiles.parse(LookFiles.encode(model))
+            check(copy.n("padStep",5,1,10)==7 && copy.n("turn",270,180,360)==235)
             check(copy.deck==deck && copy.defaultFit && copy.size==108 && copy.contrast()>=4.5)
             if(!deck.hardware)continue
             val key=StudioHardware.plate(copy,StudioHardware.Part.KEY,2f,deck.radius*2f,copy.accent)
@@ -94,7 +100,7 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
             }
             InterfaceSkin.install(app,InterfaceSkin().apply{selectDeck(ConsoleStyle.CERAMIC)})
             val page=DevelopUgandaCameraPage.MAIN
-            for(deck in ConsoleStyle.entries.filter{it.hardware}){
+            for(deck in ConsoleStyle.entries){
                 val editor=start(DevelopUgandaGeneralHubActivity::class.java)
                 try{
                     waitFor("Interface shortcut"){editor.hasWindowFocus() && (find("home_interface")?.width ?: 0)>0}
@@ -121,17 +127,57 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                         val ring=tab.background as RippleDrawable
                         check((0 until ring.numberOfLayers).none{ring.getDrawable(it) is KeyPlate})
                         val mode=requireNotNull(find("home_mode_MAIN")).background as RippleDrawable
-                        check((0 until mode.numberOfLayers).any{mode.getDrawable(it) is KeyPlate})
+                        check((0 until mode.numberOfLayers).any{mode.getDrawable(it) is KeyPlate}==(deck!=ConsoleStyle.LINES))
+                        check((find("studio_mode_grid") as CameraBank).childCount==when(deck) {
+                            ConsoleStyle.MIXER->5
+                            ConsoleStyle.SAMPLER,ConsoleStyle.DASH->2
+                            else->if(home.resources.configuration.screenWidthDp<365 || home.resources.configuration.fontScale>1.24f)2 else 1
+                        })
                     }
                     shot(deck.name)
+                    ui {
+                        val volume=requireNotNull(find("knob_monitor"))
+                        val before=MonitorLevel.get(app)
+                        val store=WorkflowSetup.prefs(app)
+                        val saved=store.contains(MonitorLevel.key)
+                        fun gesture(cancel:Boolean){
+                            val t=SystemClock.uptimeMillis()
+                            var tick=0
+                            fun at(action:Int,x:Float,y:Float) {
+                                val event=MotionEvent.obtain(t,t+tick,action,volume.width*x,volume.height*y,0)
+                                try{volume.dispatchTouchEvent(event)}finally{event.recycle()}
+                                tick+=25
+                            }
+                            val end=if(cancel)MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP
+                            when(deck){
+                                ConsoleStyle.MIXER->{at(0,.5f,.25f);at(2,.5f,.7f);at(end,.5f,.7f)}
+                                ConsoleStyle.DASH->{at(0,.82f,.41f);at(2,.5f,.10f);at(end,.5f,.10f)}
+                                ConsoleStyle.SAMPLER->{at(0,.12f,.5f);at(end,.12f,.5f)}
+                                else->{at(0,.85f,.5f);at(2,.38f,.5f);at(end,.38f,.5f)}
+                            }
+                        }
+                        try{
+                            gesture(true);check(MonitorLevel.get(app)==before)
+                            gesture(false);check(MonitorLevel.get(app)<before)
+                        }finally{
+                            if(saved)MonitorLevel.set(app,before) else store.edit().remove(MonitorLevel.key).apply()
+                            (find("clarity_rack") as ClarityRack).sync()
+                        }
+                    }
                     val original=FinderPlan.read(app,page).full
                     click("home_fill")
                     check(FinderPlan.read(app,page).full!=original)
                     click("home_fill")
                     check(FinderPlan.read(app,page).full==original)
                     click("knob_detail");click("rack_plus");close("rack_value")
+                    if(!fold){
+                        click("knob_monitor")
+                        click("rack_jump_50")
+                        shot(deck.name+"Adjust")
+                        close("rack_value")
+                    }
                 }finally{finish(home)}
-                if(!fold){
+                if(!fold && deck.hardware){
                     val cam=start(DevelopUgandaAllProCameraActivity::class.java){
                         putExtras(ModeManager.intent(app,page,ShootMode.PRO_VIDEO))
                     } as DevelopUgandaCameraActivity
@@ -143,6 +189,9 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                             click("m4_controls");click("d5_open")
                             waitFor("Night shutter available"){find("d5_NIGHT")?.isEnabled==true && cam.exposureControl.held}
                             val e=cam.exposureControl
+                            click("d5_PAN")
+                            waitFor("Pan applied"){e.motion==MotionExposure.PAN && e.fresh?.manual==true && find("d5_PAN")?.isSelected==true}
+                            shot("Pan")
                             click("d5_NIGHT")
                             waitFor("Night motion applied"){e.motion==MotionExposure.NIGHT && e.fresh?.manual==true &&
                                 find("d5_NIGHT")?.isSelected==true}

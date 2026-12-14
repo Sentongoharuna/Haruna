@@ -7,12 +7,12 @@ import kotlin.math.roundToInt
 
 /** Per-control artwork, independent of sensor settings and the preview surface. */
 internal enum class ConsoleStyle(val title:String,val description:String,val radius:Int,palette:String){
-    CERAMIC("Ceramic 3D","Glazed keys and a ring shutter.",15,"1B1C1F 303135 F8F9FB CCFF38 728B99 393A3F"),
-    LINES("Basic lines","Flat controls with thin blue-grey outlines.",15,"1B1C1F 303135 F8F9FB CCFF38 728B99 393A3F"),
-    SAMPLER("Sampler","Square pads, orange keys and a perforated silver panel.",5,"1A1919 302F30 FFFAF6 FF9754 938D88 7B2D0E"),
-    MIXER("Studio Mixer","Channel controls, orange faders and a pale display.",8,"212326 36383C FFFEFA FFAC59 999995 743F19"),
-    DASH("Dashboard","Black rockers, chrome dials and a red record indicator.",6,"111113 242427 F8F8FA FF777A 737378 712127"),
-    TAPE("Silver Tape","Recessed transport keys and turquoise indicators.",14,"222526 333638 F9FBFC 50F0DC 9DA3A6 12544E");
+    CERAMIC("Ceramic 3D","Swipe glazed rotary dials sideways. Tap a value for precise steps.",15,"1B1C1F 303135 F8F9FB CCFF38 728B99 393A3F"),
+    LINES("Basic lines","Flat keys and thin horizontal sliders. Drag to an exact position.",15,"1B1C1F 303135 F8F9FB CCFF38 728B99 393A3F"),
+    SAMPLER("Sampler","Numbered camera pads. Hold − or + to repeat a step. Tap the number to edit.",5,"1A1919 302F30 FFFAF6 FF9754 938D88 7B2D0E"),
+    MIXER("Studio Mixer","Drag four independent faders up or down beside a vertical bank of camera buttons.",8,"212326 36383C FFFEFA FFAC59 999995 743F19"),
+    DASH("Dashboard","Turn the chrome rings clockwise to increase. The round Open key launches the camera.",6,"111113 242427 F8F8FA FF777A 737378 712127"),
+    TAPE("Silver Tape","Roll horizontally. Slide up while rolling for five times finer control.",14,"222526 333638 F9FBFC 50F0DC 9DA3A6 12544E");
     val tones=palette.split(" ").map{Color.parseColor("#"+it)}
     val hardware get()=ordinal>=2
 }
@@ -108,7 +108,23 @@ internal class ConsoleKey(private val style:ConsoleStyle,private val spec:PlateS
             p.shader=s;p.strokeWidth=width;p.color=color;p.alpha=Color.alpha(color)*alpha/255
         }
         case.set(b)
-        val r=spec.radius.coerceIn(0f,minOf(case.width(),case.height())*.5f)
+        val r=when{
+            style==ConsoleStyle.MIXER && !panel -> minOf(15f*d,case.height()*.45f)
+            style==ConsoleStyle.SAMPLER && !panel -> 3.5f*d
+            style==ConsoleStyle.DASH && !panel -> 4f*d
+            else -> spec.radius.coerceIn(0f,minOf(case.width(),case.height())*.5f)
+        }
+        if(style==ConsoleStyle.DASH && part==StudioHardware.Part.MAIN && case.height()>=72*d && case.width()<case.height()*1.2f){
+            val rad=minOf(case.width(),case.height())*.49f
+            val x=case.centerX();val y=case.centerY()
+            brush(Color.BLACK);c.drawCircle(x,y,rad,p)
+            brush(Color.WHITE,rim);c.drawCircle(x,y,rad*.945f,p)
+            brush(Color.BLACK);c.drawCircle(x,y,rad*.865f,p)
+            brush(Color.WHITE,if(down)pit else body);c.drawCircle(x,y+(if(down)d else 0f),rad*.79f,p)
+            brush(if(focused)Color.WHITE else solid(0xff4648),null,1.7f*d)
+            c.drawArc(x-rad*.825f,y-rad*.825f,x+rad*.825f,y+rad*.825f,218f,104f,false,p)
+            return
+        }
         fun box(rect:RectF,rad:Float=r){val t=maxOf(0f,rad);c.drawRoundRect(rect,t,t,p)}
         if(panel){
             case.inset(.6f*d,.6f*d)
@@ -124,10 +140,25 @@ internal class ConsoleKey(private val style:ConsoleStyle,private val spec:PlateS
         face.top+=travel*(1f-raised);face.bottom-=travel*raised
         val inner=r-d*1.2f
         brush(Color.WHITE,when{down->pit;chosen->selected;else->body});box(face,inner)
+        if(style==ConsoleStyle.MIXER && face.width()>26*d && face.height()>20*d){
+            brush(solid(0x191919))
+            c.drawRoundRect(face.left+d,face.top+7*d,face.left+5*d,face.bottom-7*d,2*d,2*d,p)
+            brush(if(chosen)solid(0xff9b2a) else solid(0x969997))
+            c.drawRoundRect(face.left+2*d,face.top+8*d,face.left+4*d,face.bottom-8*d,d,d,p)
+        }
+        if(style==ConsoleStyle.SAMPLER && !down){
+            brush(0x4dffffff,null,.8f*d)
+            c.drawLine(face.left+3*d,face.top+1.2f*d,face.right-3*d,face.top+1.2f*d,p)
+        }
         if(style==ConsoleStyle.TAPE && face.width()>18*d){
             val gap=minOf(3*d,face.height()*.1f)
             face.inset(gap,gap)
-            brush(Color.WHITE,if(chosen)selected else pit);box(face,inner-gap)
+            if(part==StudioHardware.Part.MODE && face.width()<face.height()*1.7f){
+                brush(Color.WHITE,if(chosen)selected else pit);c.drawOval(face,p)
+                brush(0x70ffffff,null,.8f*d);c.drawOval(face,p)
+            }else{
+                brush(Color.WHITE,if(chosen)selected else pit);box(face,inner-gap)
+            }
             brush(0x40ffffff,null,.6f*d);box(face,inner-gap)
             face.inset(-gap,-gap)
         }
@@ -190,6 +221,118 @@ internal class ConsoleArt(private val style:ConsoleStyle){
         p.textSize*=minOf(1f,max.coerceAtLeast(1f)/p.measureText(text).coerceAtLeast(1f))
         drawText(text,x,y-(p.ascent()+p.descent())*.5f,p)
     }
+    private val aluminium=vertical(0f,42f,0x747779,0xd7d9d9,0xffffff,0x999d9f,0x555759)
+    private val orangeKey=vertical(0f,42f,0xffac62,0xff6b22,0xf74705,0xc33602)
+    private val padKey=vertical(0f,42f,0xfff9ef,0xdbd7d0,0xb9b4af)
+    private val ivory=solid(0xe3dfd9)
+    private val turquoise=solid(0x32f6d4)
+    private val digits=Typeface.MONOSPACE
+    fun channel(c:Canvas,w:Float,h:Float,f:Float,name:String,reading:String,live:Boolean,ink:Int,
+                tone:Int,pressed:Boolean,side:Int,fine:Boolean,raised:Boolean,index:Int)=with(c){
+        val cx=w/2
+        val cy=h/2
+        val signal=if(live)tone else blend(ink,grey,.35f)
+        fun metal(s:Shader)=if(raised)s else null
+        when(style){
+            ConsoleStyle.LINES->{
+                word(name,w*.132f,cy,13f,ink,w*.24f,Typeface.DEFAULT)
+                val x=w*(.29f+.48f*f)
+                line(w*.29f,cy,w*.77f,cy,1f,blend(grey,ink,.3f))
+                line(w*.29f,cy,x,cy,1.6f,signal)
+                dot(x,cy,if(pressed)6f else 4.25f,signal)
+                word(reading,w*.896f,cy,12.5f,signal,w*.20f,digits)
+            }
+            ConsoleStyle.SAMPLER->{
+                rect(2f,1f,w-2,h-2,4f,ivory)
+                rect(5f,4f,w-5,h-5,3f,black)
+                val key=w*.275f
+                for(i in listOf(-1,1)){
+                    val x=if(i<0)6.5f else w-key
+                    val y=if(pressed && side==i)7.5f else 5f
+                    val size=(key-6.5f).coerceAtLeast(4f)
+                    save();translate(x,y);scale(size/34f,(h-14)/42f)
+                    rect(0f,0f,34f,42f,3f,if(i>0)solid(0xf55b19) else ivory,metal(if(i>0)orangeKey else padKey))
+                    line(10f,21f,24f,21f,2.2f,black)
+                    if(i>0)line(17f,14f,17f,28f,2.2f,black)
+                    restore()
+                }
+                word(name,cx,cy-10,11.5f,white,w*.4f)
+                word(reading,cx,cy+8,15f,if(live)tone else ivory,w*.4f,digits)
+                line(w*.32f,h-11,w*.68f,h-11,2f,solid(0x443730))
+                if(f>0)line(w*.32f,h-11,w*(.32f+.36f*f),h-11,2f,solid(0xff6421))
+            }
+            ConsoleStyle.MIXER->{
+                rect(1f,2f,w-1,h-2,4f,solid(0xa6a4a0))
+                rect(2.5f,3f,w-2.5f,h-4,3f,solid(0xe5e4de))
+                word(name,cx,16f,11f,black,w-7)
+                val start=38f
+                val bottom=h-44
+                val y=bottom-(bottom-start)*f
+                rect(cx-4f,start-4,cx+4f,bottom+5,3f,grey)
+                rect(cx-2.6f,start-3,cx+2.6f,bottom+3,2.5f,black)
+                line(cx,bottom,cx,y,2.2f,solid(0xff7020))
+                for(j in 0..20){
+                    val mark=bottom-(bottom-start)*j/20
+                    val len=if(j%5==0) .37f else .26f
+                    for(k in -1..1 step 2)line(cx+k*6,mark,cx+k*w*len,mark,if(j%5==0)1.35f else .72f,grey)
+                }
+                save();translate(cx,y-10);scale(minOf(1f,(w-7)/35f),.52f)
+                rect(-18f,1f,18f,45f,6f,black)
+                if(pressed)translate(0f,2f)
+                rect(-17f,0f,17f,39f,5f,if(live)solid(0xff7711) else white,metal(if(live && index%2==0)orangeKey else aluminium))
+                line(-15f,19f,15f,19f,3.2f,black);line(-15f,22f,15f,22f,1.5f,white)
+                restore()
+                rect(3f,h-28,w-3,h-6,3f,solid(0x24292a))
+                word(reading,cx,h-17,11f,if(live)tone else white,w-10,digits)
+            }
+            ConsoleStyle.DASH->{
+                val size=minOf(41f,w*.49f)
+                save();translate(cx,minOf(42f,h*.4f));scale(size/50,size/50)
+                dot(0f,1f,49.5f,black)
+                dot(0f,0f,47f,grey,metal(chrome))
+                dot(0f,0f,42.5f,black)
+                dot(0f,0f,40f,black,metal(rubber))
+                save();rotate(-132f)
+                for(i in 0..24){
+                    val major=i%4==0
+                    line(0f,-39f,0f,if(major)-32f else -36f,if(major)2f else 1f,
+                        if(i<=f*24 && live)tone else solid(0xe3e5e6))
+                    rotate(11f)
+                }
+                restore()
+                brush(if(live)tone else grey,null,2.7f)
+                drawArc(-29f,-29f,29f,29f,138f,264f*f,false,p)
+                save();rotate(-132f+264f*f)
+                line(0f,-40f,0f,-25f,4f,solid(0xff3336));restore()
+                if(pressed)translate(0f,1.8f)
+                word(reading,0f,0f,16f,white,49f,digits)
+                word("−",-16f,31f,13f,white,12f);word("+",16f,31f,13f,white,12f)
+                restore()
+                word(name,cx,h-11,12.5f,ink,w-4)
+            }
+            ConsoleStyle.TAPE->{
+                rect(2f,1f,w-2,h-2,9f,solid(0xb7babc))
+                word(if(fine)"Fine  × 0.2" else name,w*.28f,15f,11.5f,black,w*.46f)
+                rect(w*.54f,5f,w-7,25f,4f,black)
+                word(reading,w*.75f,15f,12f,if(live)turquoise else white,w*.36f,digits)
+                rect(7f,28f,w-7,h-8,6f,black)
+                val span=w-22f
+                save();translate(11f,30f);scale(1f,(h-41f)/42f)
+                rect(0f,0f,span,42f,4f,grey,metal(aluminium))
+                for(j in 0..(span/6).toInt()){
+                    val x=j*6f+(f*240f)%6
+                    if(x>=span-1)break
+                    line(x,4f,x,38f,1.4f,solid(0x484b4d))
+                    if(raised)line(x+1.2f,4f,x+1.2f,38f,1f,white)
+                }
+                val x=3+(span-6)*f
+                rect(x-3,0f,x+3,42f,1f,black)
+                line(x,4f,x,38f,2.5f,if(pressed)white else turquoise)
+                restore()
+            }
+            else->Unit
+        }
+    }
     fun switch(c:Canvas,f:Float,left:Boolean,accent:Int)=with(c){
         val on=(f<.5f)==left
         val signal=if(on)accent else solid(0x939699)
@@ -206,19 +349,21 @@ internal class ConsoleArt(private val style:ConsoleStyle){
                 dot(a,9f,2.3f,signal)
             }
             mixer->{
+                for(i in 0..9)line(8f+8*i,11f,8f+8*i,if(i%3==0)15f else 13f,1f,grey)
                 rect(5f,17f,85f,24f,3f,black)
                 rect(x-18f,4f,x+18f,38f,18f,white,cap)
                 dot(x,21f,14f,white,if(on)orange else face)
                 line(x,11f,x,18f,2.8f,if(on)black else white)
             }
             dash->{
-                rect(x-20f,4f,x+20f,37f,5f,white,face)
-                line(x-9f,10f,x+9f,10f,3f,black)
-                line(x-7f,10f,x+7f,10f,2f,signal)
-                for(i in 0..2)line(x-7f,20f+4*i,x+7f,20f+4*i,1.5f,grey)
+                rect(3f,4f,87f,38f,4f,white,face)
+                line(45f,6f,45f,36f,1.2f,black)
+                line(x-10f,12f,x+10f,12f,4f,black)
+                line(x-8f,12f,x+8f,12f,2.6f,if(on)solid(0xff6464) else grey)
+                for(i in 0..2)line(x-9f,21f+4*i,x+9f,21f+4*i,1.5f,grey)
             }
             else->{
-                rect(x-20f,4f,x+20f,38f,9f,solid(0x6d7071))
+                rect(x-19f,4f,x+19f,38f,9f,white,cap)
                 dot(x,21f,16f,white,recess)
                 dot(x,21f,6.4f,black);dot(x,21f,5f,if(on)signal else solid(0x383a3b))
             }
@@ -319,6 +464,57 @@ internal class ConsoleArt(private val style:ConsoleStyle){
         val label=if(mixer)solid(0x8f3701) else if(tape)solid(0x00554d) else tone
         rect(0f,0f,width,height,style.radius.toFloat(),when{
             sampler->solid(0xddd9d3);mixer->solid(0x9b9a97);dash->solid(0x0c0d10);else->solid(0xb7babb)})
+        if(tape){
+            rect(4f,4f,width-4f,height-4f,11f,solid(0xd4d5d6))
+            rect(9f,9f,width-9f,height-9f,9f,solid(0x303234))
+            val reel=minOf(height*.318f,width*.115f)
+            for(i in listOf(-1,1)){
+                save();translate(width*.5f+(width*.5f-reel-16f)*i,mid)
+                scale(reel/40,reel/40)
+                dot(0f,0f,42f,black);dot(0f,0f,39f,white,satin)
+                rotate(angle+i*page.ordinal*26f)
+                repeat(3){dot(0f,22f,10f,black);rotate(120f)}
+                dot(0f,0f,9f,black);dot(0f,0f,4.5f,turquoise)
+                restore()
+            }
+            val span=(width-4*reel-48).coerceAtLeast(10f)
+            word("TAPE   /   0"+(page.ordinal+1),width/2,height*.245f,10.5f,turquoise,span,digits)
+            word(studioName(page),width/2,mid-5,19f,white,span)
+            word(detail,width/2,height*.65f,11f,white,span)
+            word(rate,width/2,height*.79f,10f,white,span)
+            restore();return@with
+        }
+        if(mixer){
+            rect(4f,4f,width-4f,height-4f,6f,solid(0x46494b))
+            rect(7f,7f,width*.49f,height-7f,4f,solid(0xe1f3ee))
+            word("INPUT    /    0"+(page.ordinal+1),width*.25f,mid-12,10.5f,solid(0x5b4225),width*.44f,digits)
+            word(studioName(page),width*.25f,mid+9,21f,black,width*.44f)
+            word(detail,width*.74f,mid-13,12f,white,width*.43f)
+            word(rate,width*.74f,mid+2,11.5f,white,width*.43f)
+            for(i in 0..4){
+                val left=width*(.53f+i*.088f)
+                rect(left,mid+15,left+.069f*width,mid+19,1f,if(i==page.ordinal)solid(0xff8323) else black)
+            }
+            restore();return@with
+        }
+        if(dash){
+            val span=width*.6f
+            word(studioName(page).uppercase(java.util.Locale.US),width/2,mid-18,20f,white,span)
+            word(detail,width/2,mid+3,12f,white,span)
+            word(rate,width/2,mid+19,11.5f,solid(0xff9999),span,digits)
+            for(i in listOf(-1,1)){
+                val dx=width*(.5f+i*.385f)
+                for(j in -3..3){
+                    val y=mid+j*7f
+                    val length=width*.067f-kotlin.math.abs(j)*1.45f
+                    rect(dx-length,y-2.5f,dx+length,y+2.5f,1.5f,solid(0x48484a))
+                    line(dx-length,y+1f,dx+length,y+1f,1.7f,black)
+                }
+                line(dx-width*.06f,mid,dx+width*.06f,mid,3f,solid(0xa9a9ab))
+                dot(dx,mid-30f,2.2f,solid(0xff4a43))
+            }
+            restore();return@with
+        }
         if(sampler){
             for(i in 0..7)for(j in 0..2)dot(width-8f-i*6f,5f+j*6f,1.65f,solid(0x575451))
             line(11f,10f,31f,10f,5f,solid(0xef500c));line(37f,10f,53f,10f,5f,black)

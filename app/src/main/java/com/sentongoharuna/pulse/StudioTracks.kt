@@ -29,7 +29,7 @@ internal object StudioTracks {
         val accent=StudioHardware.accent(skin,skin.accent)
         val low=if(Build.VERSION.SDK_INT>=26)v.min else 0
         val level=10000f*(v.progress-low)/(v.max-low).coerceAtLeast(1)
-        val track=Channel(d,accent)
+        val track=Channel(d,accent,skin.deck)
         v.progressTintList=null
         v.progressBackgroundTintList=null
         v.thumbTintList=null
@@ -54,11 +54,26 @@ internal object StudioTracks {
             c.drawRoundRect(x,y,end,bottom,r,r,p)
         }
     }
-    private class Channel(d:Float,accent:Int):Part(d,accent) {
+    private class Channel(d:Float,accent:Int,val style:ConsoleStyle):Part(d,accent) {
         override fun getIntrinsicHeight()=(d*10).roundToInt()
         override fun onLevelChange(level:Int):Boolean {invalidateSelf();return true}
         override fun draw(c:Canvas) {
             val l=bounds.left.toFloat();val r=bounds.right.toFloat();val m=bounds.exactCenterY()
+            if(style==ConsoleStyle.DASH || style==ConsoleStyle.SAMPLER || style==ConsoleStyle.TAPE) {
+                val count=when(style){ConsoleStyle.DASH->15;ConsoleStyle.TAPE->44;else->24}
+                val step=(r-l)/count
+                if(step<=0)return
+                for(i in 0 until count){
+                    val high=when(style){
+                        ConsoleStyle.DASH->d*(2+3f*i/count)
+                        ConsoleStyle.TAPE->if(i%5==0)5*d else 3*d
+                        else->4*d
+                    }
+                    val x=l+i*step
+                    surface(c,x,m-high,x+step*.74f,m+high,.6f*d,if(i*10000<count*level)accent else 0xff77797c.toInt())
+                }
+                return
+            }
             surface(c,l,m-4*d,r,m+5*d,5*d,0xff647282.toInt())
             surface(c,l,m-4*d,r,m+3.8f*d,4*d,0xff040910.toInt())
             surface(c,l,m-1.6f*d,r,m+1.6f*d,1.6f*d,0xff2a3643.toInt())

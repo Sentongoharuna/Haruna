@@ -234,6 +234,9 @@ for file_name, anchor in (
     need(anchor in read(file_name), f"missing Stage 8 connection in {file_name}")
 for screen, hooks in {
     "ConsoleStyle.kt": ("SAMPLER(", "MIXER(", "DASH(", "TAPE(", "fun dial(", "fun switch(", "fun shutter("),
+    "CameraBank.kt": ("ConsoleStyle.MIXER","ConsoleStyle.SAMPLER","ConsoleStyle.DASH","fun place("),
+    "ClarityRack.kt": ("MonitorLevel", "requestDisallowInterceptTouchEvent", "ACTION_CANCEL", "Math.toDegrees", "padSide", "nextFine"),
+    "MotionExposure.kt": ('PAN("Planned pan",5_000_000L)',),
     "NightMotion.kt": ("fun targetNs(", "fun due(", "unregisterListener"),
     "InterfaceSkin.kt": ("selectDeck(", "Finish.GRAPHITE", "forCamera()", "defaultFit", "setRaised("),
     "StudioCardAppearance.kt": ("skin.basicLines", "R.color.du_outline"),
@@ -252,7 +255,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29821' in gradle and 'versionName = "298.21-studio"' in gradle,
+need('versionCode = 29822' in gradle and 'versionName = "298.22-console"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -869,17 +872,17 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".studio11"' in gradle and
-     'DU Studio 11' in gradle and '-PduStudio11=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.studio11' in recovery_workflow,
-     "Studio must install beside Ceramic")
+need('applicationIdSuffix = ".console12"' in gradle and
+     'DU Console 12' in gradle and '-PduConsole12=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.console12' in recovery_workflow,
+     "Console must install beside Studio")
 for anchor in (
-    'versionCode = 29821',
-    'versionName = "298.21-studio"',
+    'versionCode = 29822',
+    'versionName = "298.22-console"',
     "Run all 183 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29821-STUDIO-APK-",
+    "00-DOWNLOAD-DU29822-CONSOLE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1281,7 +1284,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.21-studio",
+    "release": "298.22-console",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

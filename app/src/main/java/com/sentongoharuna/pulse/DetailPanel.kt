@@ -60,6 +60,7 @@ internal object DetailPanel {
                 b.minHeight=dp(50)
                 body.addView(b,LinearLayout.LayoutParams(-1,-2))
             }
+            if(MotionExposure.PAN in keys)title("Planned pan targets 1/200 s even when you start still. Watch for bands under indoor lighting. Use Motion if they appear.")
             if(MotionExposure.NIGHT in keys)title(if(e.steadyAvailable)
                 "Night motion samples phone movement when you press Record, then holds the shutter. Without a gyro it aims for 1/100 s."
                 else "Night motion aims for 1/100 s for photos.")

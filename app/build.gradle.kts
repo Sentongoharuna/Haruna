@@ -7,11 +7,12 @@ plugins {
 }
 
 val stageNineBuild = providers.gradleProperty("duStage9").orNull == "true"
-val studio11Build = providers.gradleProperty("duStudio11").orNull == "true"
+val console12Build = providers.gradleProperty("duConsole12").orNull == "true"
 
 android {
     namespace = "com.sentongoharuna.pulse"
     compileSdk = 36
+    buildFeatures { buildConfig = true }
     ndkVersion = "28.2.13676358"
     externalNativeBuild {
         cmake {
@@ -26,17 +27,17 @@ android {
         minSdk = 24
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29821
-        versionName = "298.21-studio"
+        versionCode = 29822
+        versionName = "298.22-console"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
     buildTypes {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
-            if (studio11Build) {
-                applicationIdSuffix = ".studio11"
-                manifestPlaceholders["duLauncherName"] = "DU Studio 11"
+            if (console12Build) {
+                applicationIdSuffix = ".console12"
+                manifestPlaceholders["duLauncherName"] = "DU Console 12"
             } else if (stageNineBuild) {
                 applicationIdSuffix = ".stage9"
                 manifestPlaceholders["duLauncherName"] = "DU Graphite 9"

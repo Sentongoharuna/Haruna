@@ -502,7 +502,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             addView(titleRow,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
 
             val home = this@DevelopUgandaGeneralHubActivity
-            if(skin.flag("rail"))addView(session.rail,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(9)})
+            if(skin.flag("rail") && !skin.customDeck)addView(session.rail,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(9)})
             val profiles = DevelopUgandaModeProfiles.all()
             val capture = FilledHomeColumn(home)
             val workspace = FilledHomeColumn(home)
@@ -512,13 +512,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 setPadding(0, dp(4), 0, dp(6))
             }
             val deck=skin.deck
-            val onDeck=skin.flag("knobs") && deck.hardware
-            fun addKnobs(){
-                if(onDeck)capture.addView(session.rack,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4);bottomMargin=dp(5)})
-            }
-            capture.addView(session.dial,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
             workspace.addView(session.header)
-            val modeRow = StudioModeGrid(home).apply { tag = "studio_mode_grid" }
+            val modeRow = CameraBank(home,skin)
             val purpose = StudioCardCaption(home).apply {
                 tag = "workspace_mode_caption"
                 WorkflowMenuStyle.description(this)
@@ -560,7 +555,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     button.studioMark(mode.page.name,studioTint(mode.page),true)
                     button.minHeight=dp(58)
                     button.setPaddingRelative(dp(5),dp(8),dp(5),dp(8))
-                    modeRow.addView(button)
+                    modeRow.place(button,profiles.indexOf(mode))
                 }
             }
             val quick=LinearLayout(home).apply {
@@ -607,26 +602,23 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 openCamera.text = "Open $modeName camera"
                 openCamera.contentDescription = "Open ${selected.displayName}"
                 openCamera.studioMark(selected.page.name,white)
+                when(deck){
+                    ConsoleStyle.SAMPLER -> openCamera.text="OPEN   /   "+studioName(selected.page).uppercase(Locale.US)
+                    ConsoleStyle.DASH -> {
+                        openCamera.setCompoundDrawablesRelative(null,null,null,null)
+                        openCamera.isSingleLine=false
+                        openCamera.text="OPEN\n"+studioName(selected.page)
+                    }
+                    ConsoleStyle.TAPE -> openCamera.text="Open  ·  "+studioName(selected.page)
+                    else -> Unit
+                }
                 StudioCardStyle.bind(openCamera,StudioCardStyle.Role.CAMERA,studioTint(selected.page),true)
                 session.sync()
             }
             refreshModeSelection?.invoke()
-            if(deck==ConsoleStyle.MIXER)addKnobs()
-            capture.addView(modeRow)
-            if(deck==ConsoleStyle.SAMPLER)addKnobs()
             val deskOnRight=resources.configuration.screenWidthDp>=620 && skin.layout!="Stacked"
-            val first=deck==ConsoleStyle.DASH || deck==ConsoleStyle.TAPE
-            fun toggles(){capture.addView(quick,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })}
-            if(!first)toggles()
             if(deskOnRight)workspace.addView(videoDesk,0,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(6)})
-            if(!skin.graphite){
-                if(!deskOnRight)capture.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
-                capture.addView(purpose)
-            }
-            val launches = StudioTileGrid(home, 114, 2)
-            openCamera.minHeight = dp(48)
-            launches.addView(openCamera)
-            launches.addView(v267ActionButton("Q Main", cyan) {
+            val shortcutsQ=v267ActionButton("Q Main", cyan) {
                 startActivity(Intent(home, DevelopUgandaAllProCameraActivity::class.java)
                     .putExtra("v275_open_pro_settings", true))
             }.apply {
@@ -634,15 +626,55 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 contentDescription = "Q Main. Open Main Camera quick controls"
                 minHeight = dp(48)
                 StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
-            })
-            if(deck==ConsoleStyle.TAPE)addKnobs()
-            capture.addView(launches)
-            if(first)toggles()
-            if(deck==ConsoleStyle.DASH)addKnobs()
-            if(skin.graphite){
-                capture.addView(purpose)
-                if(!deskOnRight)capture.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
             }
+            openCamera.minHeight=dp(48)
+            fun put(v:View){capture.addView(v,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(5)})}
+            fun knobs(){if(skin.flag("knobs"))put(session.rack)}
+            fun pair(){
+                put(LinearLayout(home).apply{
+                    addView(openCamera,LinearLayout.LayoutParams(0,-2,if(deck==ConsoleStyle.CERAMIC)1f else 1.8f))
+                    addView(shortcutsQ,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(5)})
+                })
+            }
+            put(session.dial)
+            when(deck){
+                ConsoleStyle.CERAMIC->{put(modeRow);knobs();pair()}
+                ConsoleStyle.LINES->{put(modeRow);pair();knobs()}
+                ConsoleStyle.SAMPLER->{
+                    put(LinearLayout(home).apply{
+                        gravity=Gravity.CENTER_VERTICAL
+                        addView(modeRow,LinearLayout.LayoutParams(0,-2,2f))
+                        addView(LinearLayout(home).apply{
+                            orientation=LinearLayout.VERTICAL
+                            addView(shortcutsQ,LinearLayout.LayoutParams(-1,-2))
+                            addView(openCamera,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(4)})
+                        },LinearLayout.LayoutParams(0,-2,1.05f).apply{marginStart=dp(5)})
+                    })
+                    knobs()
+                }
+                ConsoleStyle.MIXER->{
+                    put(LinearLayout(home).apply{
+                        gravity=Gravity.CENTER_VERTICAL
+                        if(skin.flag("knobs"))addView(session.rack,LinearLayout.LayoutParams(0,-2,2.55f))
+                        addView(modeRow,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(3)})
+                    })
+                    pair()
+                }
+                ConsoleStyle.DASH->{
+                    knobs()
+                    put(LinearLayout(home).apply{
+                        gravity=Gravity.CENTER_VERTICAL
+                        addView(modeRow,LinearLayout.LayoutParams(0,-2,1f))
+                        addView(openCamera,LinearLayout.LayoutParams(dp(98),dp(98)).apply{marginStart=dp(4)})
+                    })
+                    put(shortcutsQ)
+                }
+                ConsoleStyle.TAPE->{put(modeRow);knobs();pair()}
+            }
+            put(quick)
+            if(skin.flag("rail") && skin.customDeck)put(session.rail)
+            put(purpose)
+            if(!deskOnRight)put(videoDesk)
             capture.addView(movieTools,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(5)})
             homeActions["home.video"]=OperatorAction("home.video","Home","Video quality"){movieChoice.performClick()}
             capture.addView(photoTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
@@ -663,7 +695,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             monitor=readings
             capture.addView(readings,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
             homeActions["home.open_camera"]=OperatorAction("home.open_camera","Home","Open selected camera"){ v267OpenSelectedMode() }
-            homeActions["home.qmain"]=OperatorAction("home.qmain","Home","Q Main"){ launches.findViewWithTag<View>("home_qcam").performClick() }
+            homeActions["home.qmain"]=OperatorAction("home.qmain","Home","Q Main"){ shortcutsQ.performClick() }
             val mediaRoutes = listOf("Gallery" to GalleryActivity::class.java, "Editor" to DevelopUgandaEditorActivity::class.java,
                 "LUT studio" to DevelopUgandaColorStudioActivity::class.java, "Media vault" to DevelopUgandaV274MediaVaultActivity::class.java,
                 "Delivery queue" to DevelopUgandaDeliveryQueueActivity::class.java)
@@ -753,7 +785,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 "Video shortcuts" to movieTools,"Photo shortcuts" to photoTools,
                 "Live readings" to readings, "Camera guidance" to purpose,
                 "Camera mode buttons" to modeRow, "Open camera" to openCamera,
-                "Q Main shortcut" to launches.findViewWithTag<View>("home_qcam"),
+                "Q Main shortcut" to shortcutsQ,
                 "Media shortcuts" to grid, "My workflow" to workflowActions.getChildAt(0),
                 "Review take" to workflowActions.getChildAt(1)
             )
@@ -782,9 +814,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 workspace.addView(row)
             }
             workspace.addView(shortcuts,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(7) })
-            if(skin.flag("knobs") && !onDeck)workspace.addView(session.rack,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
             if(skin.flag("hint"))workspace.addView(text("Hold a tool for settings. Slide its switch to change it." +
-                if(skin.flag("knobs")) " Drag a dial sideways or tap for exact values." else "",12f,muted,false).apply {
+                if(skin.flag("knobs")) " "+deck.description else "",12f,muted,false).apply {
                 setPadding(dp(4),dp(8),0,dp(4))
             })
             homeItems["Camera dial"]=session.dial

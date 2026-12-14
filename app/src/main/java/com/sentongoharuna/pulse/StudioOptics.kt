@@ -70,12 +70,39 @@ internal class StudioOptics(context:Context): View(context) {
     override fun onDetachedFromWindow() { spin?.cancel(); spin=null; super.onDetachedFromWindow() }
     override fun onMeasure(w:Int,h:Int) {
         val extra=(resources.configuration.fontScale-1f).coerceIn(0f,.55f)
-        setMeasuredDimension(MeasureSpec.getSize(w),resolveSize(((118+extra*64)*d).roundToInt(),h))
+        val face=when(style.deck){
+            ConsoleStyle.LINES->51
+            ConsoleStyle.SAMPLER->96
+            ConsoleStyle.TAPE->94
+            ConsoleStyle.MIXER->70
+            ConsoleStyle.DASH->88
+            else->118
+        }
+        setMeasuredDimension(MeasureSpec.getSize(w),resolveSize(((face+extra*64)*d).roundToInt(),h))
     }
     override fun onDraw(canvas:Canvas) {
         val w=width.toFloat()
         val h=height.toFloat()
         if(w<1f || h<1f) return
+        if(style.basicLines) {
+            pen.style=Paint.Style.FILL
+            pen.color=style.ink
+            pen.typeface=medium
+            pen.textAlign=Paint.Align.LEFT
+            pen.textSize=18*d
+            canvas.drawText(studioName(current),6*d,h*.415f,pen)
+            pen.color=style.accent
+            pen.textSize=11*d;pen.typeface=Typeface.MONOSPACE
+            pen.textAlign=Paint.Align.RIGHT
+            canvas.drawText("0"+(current.ordinal+1)+" / 05",w-6*d,h*.40f,pen)
+            pen.textAlign=Paint.Align.LEFT
+            pen.color=style.ink;pen.typeface=Typeface.DEFAULT
+            val caption=detail+"     ·     "+rate
+            pen.textSize=13*d
+            pen.textSize*=minOf(1f,(w-12*d).coerceAtLeast(1f)/pen.measureText(caption))
+            canvas.drawText(caption,6*d,h*.86f,pen)
+            return
+        }
         if(console!=null && dimensional){
             console.display(canvas,w,h,d,current,detail,rate,angle,tint)
             return

@@ -11,6 +11,7 @@ internal enum class MotionExposure(val title:String,val limitNs:Long) {
     BALANCED("Balanced",Long.MAX_VALUE),
     INDOOR("Indoor",20_000_000L),
     MOTION("Motion",10_000_000L),
+    PAN("Planned pan",5_000_000L),
     ACTION("Fast Action",4_000_000L),
     NIGHT("Night motion",10_000_000L);
 
@@ -21,6 +22,7 @@ internal enum class MotionExposure(val title:String,val limitNs:Long) {
         NIGHT->"1/100 to 1/250 s at start"
         INDOOR->"Aim for 1/50 s or faster"
         MOTION->"Aim for 1/100 s or faster"
+        PAN->"Aim for 1/200 s or faster"
         ACTION->"Aim for 1/250 s or faster"
     }
     fun plan(c:ExposureCapabilities,iso:Int,ns:Long,period:Long,evShift:Double=0.0,gain:GainBudget=GainBudget.FULL,targetNs:Long=limitNs):SensorSetting? {

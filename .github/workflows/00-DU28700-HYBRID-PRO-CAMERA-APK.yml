@@ -1,5 +1,5 @@
-name: 00 - DU 298.21 STUDIO APK
-# Builds V298.21 from the committed Android project.
+name: 00 - DU 298.22 CONSOLE APK
+# Builds V298.22 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29821-studio'
+      - 'codex/du29822-console'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29821' app/build.gradle.kts
-          grep -F 'versionName = "298.21-studio"' app/build.gradle.kts
+          grep -F 'versionCode = 29822' app/build.gradle.kts
+          grep -F 'versionName = "298.22-console"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -98,26 +98,26 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29821-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29822-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
 
       - name: Build app, unit tests and instrumentation APK
-        run: gradle --no-daemon -PduStudio11=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+        run: gradle --no-daemon -PduConsole12=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
 
       - name: Verify side-by-side package and launcher label
         run: |
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.studio11'" stage0-package.txt
-          grep -F "DU Studio 11" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.console12'" stage0-package.txt
+          grep -F "DU Console 12" stage0-package.txt
 
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29821-STUDIO-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29822-CONSOLE-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -128,7 +128,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Check Studio on phone and unfolded displays
+      - name: Check Console on phone and unfolded displays
         timeout-minutes: 27
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -144,11 +144,11 @@ jobs:
           script: |
             bash ci/check-steady.sh
 
-      - name: Publish Studio screenshots and test results
+      - name: Publish Console screenshots and test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29821-STUDIO-SCREENSHOTS-${{ github.run_number }}
+          name: DU29822-CONSOLE-SCREENSHOTS-${{ github.run_number }}
           path: steady-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -169,7 +169,7 @@ jobs:
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell setprop debug.hwui.renderer skiagl
-            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 68m gradle --no-daemon -PduStudio11=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { timeout 12s adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || true; timeout 32s bash ci/collect-still.sh || true; timeout 16s adb pull /sdcard/Download/develop.uganda/. failed-downloads/ || true; free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt && base64 --decode Stage1-Continuous.csv.b64.txt > Stage1-Continuous.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
+            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 68m gradle --no-daemon -PduConsole12=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { timeout 12s adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || true; timeout 32s bash ci/collect-still.sh || true; timeout 16s adb pull /sdcard/Download/develop.uganda/. failed-downloads/ || true; free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt && base64 --decode Stage1-Continuous.csv.b64.txt > Stage1-Continuous.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
             adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || echo "Screen recording unavailable"
             adb pull /sdcard/Download/develop.uganda/Stage5-Detail.txt.b64.txt detail.b64 && base64 --decode detail.b64 > Stage5-Detail.txt && cat Stage5-Detail.txt
             for take in Photos Videos Motion; do adb pull "/sdcard/Download/develop.uganda/Stage4-$take.txt.b64.txt" "modes-$take.b64" && base64 --decode "modes-$take.b64" > "Stage4-$take.txt" && cat "Stage4-$take.txt" || exit 1; done
@@ -232,7 +232,7 @@ jobs:
       - name: Publish video, exposure and photo reports with phone and unfolded captures
         uses: actions/upload-artifact@v4
         with:
-          name: DU29821-STUDIO-REPORT-${{ github.run_number }}
+          name: DU29822-CONSOLE-REPORT-${{ github.run_number }}
           path: |
             DU-Mode-Faces.mp4
             Workflow-Six*.png
@@ -278,7 +278,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29821-STUDIO-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29822-CONSOLE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Stage0-Emulator.txt
@@ -335,7 +335,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29821-STUDIO-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29822-CONSOLE-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
