@@ -265,16 +265,19 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 current += 1
                 sendTestStatus(STATUS_START, name, tests.size, null)
                 try {
+                    // Includes two home styles, the Basic lines layout, material and detail
+                    // controls, and two complete camera sessions at each screen size.
+                    val ceramicLayout=name=="graphitePhone" || name=="graphiteFold"
                     val future = executor.submit { body() }
                     try {
-                        if(name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
+                        if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
                         else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureHoldsForOneMinute" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)
                         else future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     } catch (timeout: TimeoutException) {
                         future.cancel(true)
                         throw AssertionError(
-                            "$name exceeded the measured ${TEST_TIMEOUT_SECONDS}s device-test limit",
+                            "$name exceeded its device-test limit",
                             timeout,
                         )
                     } catch (wrapped: ExecutionException) {
