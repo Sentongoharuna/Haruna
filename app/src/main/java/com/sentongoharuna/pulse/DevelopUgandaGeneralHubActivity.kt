@@ -175,9 +175,27 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private var lastRefreshView: TextView? = null
     private val refreshClock = java.text.SimpleDateFormat("HH:mm:ss", Locale.US)
 
+    // The camera service may take much longer than a display frame to enumerate
+    // its streams. Read capabilities in the background and reuse them between
+    // Home refreshes. Periodically rescan to detect external cameras.
+    private companion object {
+        val cameraSpecWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    }
+    private var deviceSpec: String? = null
+    private var deviceSpecAt = 0L
+    private var deviceSpecPending = false
+    private var deviceSpecAdvanced = false
+    private var homeActive = false
+
     private val liveTick = object : Runnable {
         override fun run() {
-            if (isFinishing || isDestroyed) return
+            if (isFinishing || isDestroyed || !homeActive) return
+            // A modal editor owns focus. Avoid refreshing the covered cards
+            // while someone is adjusting a setting in that editor.
+            if (!hasWindowFocus()) {
+                handler.postDelayed(this, 800L)
+                return
+            }
             v28012SafeUi("LIVE CARDS TICK") { refreshLiveCards(animated = true) }
             if (v267AutoRefreshEnabled()) v28012SafeUi("V267 COMMAND TICK") { refreshV267CommandCenter(animated = true) }
             v28012SafeUi("V269 STORY TICK") { refreshV269StoryCommand(animated = true) }
@@ -292,6 +310,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        homeActive = true
+        deviceSpecAt = 0L
         monitor?.reload()
         workspaceWidgets?.refresh()
         pageControls.refresh()
@@ -344,6 +364,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        homeActive = false
         super.onPause()
         handler.removeCallbacks(liveTick)
         workloadRolls.values.toList().forEach(ValueAnimator::end)
@@ -3022,7 +3043,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             v267SetLiveText(v267RecommendationView, "RECOMMENDATION • RUN READY CHECK OR ENABLE LIVE SPEC DATA", animated)
             return
         }
-        v267SetLiveText(v267DeviceView, v267DeviceSpecSummary(), animated)
+        refreshDeviceSpec(animated)
         v267SetLiveText(v267SetupView, v267CurrentSetupSummary(), animated)
         v267SetLiveText(v267HealthView, cameraHealthStatus() + "\nREADY ${if (score >= 0) "$score%" else "UNKNOWN"}", animated)
         v267SetLiveText(v267ProjectView, v260ProjectStatus(), animated)
@@ -3117,8 +3138,39 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             .start()
     }
 
-    private fun v267DeviceSpecSummary(): String {
-        return try {
+    private fun refreshDeviceSpec(animated: Boolean) {
+        if (v267DeviceView == null) return
+        val advanced = v267AdvancedSpecsEnabled()
+        val current = deviceSpec?.takeIf { deviceSpecAdvanced == advanced }
+        v267SetLiveText(v267DeviceView, current ?: "READING DEVICE SPECS…", animated)
+        if (!homeActive || deviceSpecPending) return
+        if (current != null && deviceSpecAt > 0L &&
+            android.os.SystemClock.elapsedRealtime() - deviceSpecAt < 30_000L) return
+        deviceSpecPending = true
+        cameraSpecWorker.execute {
+            val summary = runCatching { v267DeviceSpecSummary(advanced) }
+            handler.post {
+                deviceSpecPending = false
+                if (!homeActive || isFinishing || isDestroyed || !v267LiveSpecEnabled()) return@post
+                if (advanced != v267AdvancedSpecsEnabled()) {
+                    refreshDeviceSpec(false)
+                    return@post
+                }
+                v28012SafeUi("V267 CAMERA SPECS") {
+                    deviceSpec = summary.getOrElse { error ->
+                        DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V267 DEVICE CAPABILITY READ", error)
+                        "DEVICE CAPS UNKNOWN • READ FAILED\nAPI ${Build.VERSION.SDK_INT}"
+                    }
+                    deviceSpecAdvanced = advanced
+                    deviceSpecAt = android.os.SystemClock.elapsedRealtime()
+                    v267SetLiveText(v267DeviceView, requireNotNull(deviceSpec), false)
+                }
+            }
+        }
+    }
+
+    private fun v267DeviceSpecSummary(advanced: Boolean): String {
+        return run {
             val manager = getSystemService(CAMERA_SERVICE) as CameraManager
             var maxW = 0
             var maxH = 0
@@ -3141,10 +3193,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 if (ois?.any { it == CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON } == true) optical = true
             }
             val base = "${back}B/${front}F CAM • MAX OUT ${maxW}×${maxH} • AE ${maxFps}FPS"
-            if (v267AdvancedSpecsEnabled()) "$base\nOIS ${if (optical) "YES" else "DEVICE"} • API ${Build.VERSION.SDK_INT}" else base
-        } catch (error: Exception) {
-            DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V267 DEVICE CAPABILITY READ", error)
-            "DEVICE CAPS UNKNOWN • READ FAILED\nAPI ${Build.VERSION.SDK_INT}"
+            if (advanced) "$base\nOIS ${if (optical) "YES" else "DEVICE"} • API ${Build.VERSION.SDK_INT}" else base
         }
     }
 

@@ -275,6 +275,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     val future = executor.submit { body() }
                     try {
                         if(name=="sixPhone" || name=="sixFold") future.get(480L,TimeUnit.SECONDS)
+                        // The route walk edits and reopens the full setup on two displays.
+                        // It is longer than a single 90 s interaction on a software GPU.
+                        else if(name=="studioHomeRoutesAndSettings") future.get(240L,TimeUnit.SECONDS)
                         else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
                         else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureHoldsForOneMinute" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)
