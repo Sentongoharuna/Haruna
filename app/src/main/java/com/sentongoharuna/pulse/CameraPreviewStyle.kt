@@ -117,13 +117,18 @@ internal object CameraPreviewStyle {
     }
 
     private fun clearControl(view: TextView) {
+        if (view.tag=="gi4_professional_record_tally")return
         if (view is CompoundButton || view.getTag(R.id.du_camera_clear_edge) === view.background && view.background != null) return
         val accent = DevelopUgandaFivemods8Theme.accent
         installEdge(view, accent, DevelopUgandaFivemods8Theme.outline)
     }
 
     private fun installEdge(view: TextView, accent: Int, edge: Int) {
+        if(view.tag=="gi4_professional_record_tally")return
         val clear = outline(accent, edge)
+        val skin=InterfaceSkin.active(view.context)
+        StudioHardware.layer(view,clear,accent,StudioHardware.Part.FINDER,
+            DevelopUgandaFivemods8Theme.radiusPx.toFloat(),maxOf(1,view.resources.displayMetrics.density.toInt()),false,skin)
         val padding = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
         view.backgroundTintList = null
         view.background = clear

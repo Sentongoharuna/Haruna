@@ -39,7 +39,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
-        steadyOnly = arguments?.getString("duCheck") == "mixed7"
+        steadyOnly = arguments?.getString("duCheck") == "studio8"
         // A bare Instrumentation does not call onStart by itself. Starting here
         // is what makes connectedDebugAndroidTest execute this bounded suite.
         start()
@@ -52,6 +52,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "hardwareStateRendering" to {checkHardwareArtwork(this,app)},
+            "hardwarePhone" to {checkHardwareHome(this,app,false)},
+            "hardwareFold" to {checkHardwareHome(this,app,true)},
+            "hardwareAllCameras" to {checkHardwareModes(this,app)},
             "probePhysicalParentsAndUnknownReadings" to {probeModelChecks()},
             "probeCameraCharacteristicsAndSharedFile" to {probeMetadataChecks(this,app)},
             "probeHomePhoneAndRescan" to {checkProbeUi(this,app,false)},
@@ -230,10 +234,14 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
             if (!steadyOnly) roster else {
-                val quick = setOf("probePhysicalParentsAndUnknownReadings", "probeCameraCharacteristicsAndSharedFile",
-                    "mixedLightBounds", "mixedLightReview", "twoDistinctFocusResultsAndMotion", "steadyCaptureBounds", "motionExposureBounds",
-                    "mixedLightPhone", "mixedLightFold", "steadyCapturePhone", "steadyCaptureFold",
-                    "subjectDetailPhone", "subjectDetailFold", "ordinaryPagesShareOneInstrumentChrome")
+                val quick = setOf("hardwareStateRendering",
+                    "hardwarePhone",
+                    "hardwareFold",
+                    "hardwareAllCameras",
+                    "mixedLightPhone",
+                    "mixedLightFold",
+                    "ordinaryPagesShareOneInstrumentChrome",
+                    "studioHomeRoutesAndSettings")
                 roster.filter {it.first in quick}.also {check(it.size==quick.size)}
             }
         }

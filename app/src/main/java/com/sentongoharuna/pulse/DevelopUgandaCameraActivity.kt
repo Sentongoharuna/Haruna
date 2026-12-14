@@ -23321,6 +23321,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
 
         init { CameraControlInk.register(this) }
+        private val releaseCap=ShutterHead(InterfaceSkin.active(context))
         private val readySignal = ContextCompat.getColor(context, R.color.du_signal_ready)
         private val density = resources.displayMetrics.density
         private val scaledDensity = resources.displayMetrics.scaledDensity
@@ -23350,6 +23351,24 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val isRecording = state.contains("STOP")
             val isPhoto = state.contains("PHOTO")
             val isWaiting = waitingForPreview && !isRecording && !isSaving
+            val mode=when {
+                isRecording->ShutterHead.State.STOP
+                isSaving->ShutterHead.State.SAVING
+                isWaiting->ShutterHead.State.WAIT
+                isPhoto->ShutterHead.State.PHOTO
+                else->ShutterHead.State.READY
+            }
+            if(releaseCap.draw(this,canvas,mode)){
+                val description=when(mode){
+                    ShutterHead.State.STOP->"Stop recording"
+                    ShutterHead.State.SAVING->"Finalising recording"
+                    ShutterHead.State.WAIT->"Record control. Waiting for camera preview"
+                    ShutterHead.State.PHOTO->"Take photo"
+                    ShutterHead.State.READY->"Start recording"
+                }
+                if(contentDescription!=description)contentDescription=description
+                return
+            }
             val labelBand = 14f * density
             val cx = width / 2f
             val cy = (height - labelBand) / 2f

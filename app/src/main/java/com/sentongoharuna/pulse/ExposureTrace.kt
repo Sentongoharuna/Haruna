@@ -70,7 +70,7 @@ internal class ExposureTrace(context:Context, private val take:String, private v
                     ?.sortedByDescending {it.lastModified()}?.drop(4)?.forEach {it.delete()}
                 check(directory.usableSpace>2_000_000L)
                 stream=file.bufferedWriter()
-                stream!!.appendLine("# ${context.packageName},build=298.17-mixed-light")
+                stream!!.appendLine("# ${context.packageName},build=298.18-studio")
                 stream!!.appendLine("# ${Build.MANUFACTURER} ${Build.MODEL},camera=$cameraId,take=$take")
                 stream!!.appendLine("elapsed_ms,frame,sensor_ns,physical_id,ae_mode,ae_state,ae_lock,awb_mode,awb_state,awb_lock,af_state,ev_index,iso,exposure_ns,frame_duration_ns,requested_ae_lock,requested_awb_lock,requested_ae_mode,requested_ev,requested_iso,requested_exposure_ns,requested_frame_duration_ns,operator_edits,segment,tone_mode,ois,eis,requested_tone,af_mode,lens_focus_distance,lens_state,noise_reduction,edge,requested_noise_reduction,requested_edge")
             }.onFailure(::fail)

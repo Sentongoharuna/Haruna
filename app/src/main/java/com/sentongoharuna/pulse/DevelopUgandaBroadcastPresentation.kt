@@ -108,6 +108,7 @@ object DevelopUgandaBroadcastPresentation {
     fun applyInstrumentPage(root: View) {
         root.setBackgroundColor(DevelopUgandaFivemods8Theme.surface)
         flattenChrome(root)
+        StudioTracks.install(root)
         walk(root) { view ->
             if (view.getTag(R.id.du_card_role) != null) {
                 StudioCardStyle.refresh(view)
@@ -115,6 +116,9 @@ object DevelopUgandaBroadcastPresentation {
                 val face = view.background as? GradientDrawable
                 if (face != null && face.shape == GradientDrawable.RECTANGLE && face.cornerRadius > 0f) {
                     StudioCardStyle.applyRing(view.context, face)
+                    val fill=face.color?.defaultColor ?: android.graphics.Color.TRANSPARENT
+                    val shell=StudioCardStyle.shell(view.context,face,fill)
+                    if(shell!==face) view.background=shell
                 }
             }
             if (view is TextView) applyTypography(view)
@@ -140,7 +144,7 @@ object DevelopUgandaBroadcastPresentation {
     }
 
     /**
-     * Gives every ordinary app Button the same flat workflow-page chrome
+     * Gives every ordinary app Button the same workflow-page chrome
      * without replacing its click or touch behaviour. Camera record tallies
      * remain specialised transport controls.
      */
@@ -221,7 +225,11 @@ object DevelopUgandaBroadcastPresentation {
                 })
                 addState(intArrayOf(), rounded(fill, colors.transparent))
             }
-            RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 56)), states, null)
+            RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 56)), states, null).also { keys->
+                val skin=InterfaceSkin.active(view.context)
+                StudioHardware.layer(view,keys,skin.stage(view.text.toString()),StudioHardware.Part.TAB,
+                    colors.radiusPx.toFloat(),view.resources.displayMetrics.density.toInt().coerceAtLeast(1),false,skin)
+            }
         } else {
             StudioCardStyle.interactiveSurface(view, fill, accent, latched, DevelopUgandaFivemods8Theme.surface,
                 if (outdoor) .42f else .22f)
@@ -328,7 +336,11 @@ object DevelopUgandaBroadcastPresentation {
             ColorStateList.valueOf(ColorUtils.setAlphaComponent(DevelopUgandaFivemods8Theme.content, 56)),
             rounded(resolvedFill, border),
             null,
-        )
+        ).also { key->
+            if(android.graphics.Color.alpha(resolvedFill)>200)StudioHardware.layer(view,key,modeAccent,
+                StudioHardware.Part.KEY,DevelopUgandaFivemods8Theme.radiusPx.toFloat(),
+                view.resources.displayMetrics.density.toInt().coerceAtLeast(1),latched)
+        }
         DevelopUgandaFivemods8Theme.expandTouchTarget(view)
         view.stateListAnimator = null
         view.elevation = 0f

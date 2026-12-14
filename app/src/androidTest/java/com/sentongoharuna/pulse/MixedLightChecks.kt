@@ -82,7 +82,9 @@ internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String,cam:D
         ui{cam.pressStudioRecord()}
         waitFor("Mixed light recording"){cam.studioRecording() && e.recordedNs>0L}
         ui{check(!e.setMixed(MixedLook.plain))}
-        SystemClock.sleep(2600)
+        SystemClock.sleep(1800)
+        saveWorkflowScreenshot(test,app,"Stage8Recording")
+        SystemClock.sleep(800)
         ui{cam.pressStudioRecord()}
         waitFor("Mixed light take saved"){!cam.studioRecording() && VideoReport.lastUri(app,page)!=previous &&
             VideoReport.details(app,page)!=null && ExposureTrace.latest!=null}

@@ -91,13 +91,24 @@ object DevelopUgandaDialogStyler {
     private fun styleWindow(window: android.view.Window?) {
         window ?: return
         LiveCoach.attachDialogTitle(window)
+        StudioTracks.install(window.decorView)
         window.decorView.elevation = 0f
         window.decorView.translationZ = 0f
-        window.setBackgroundDrawable(GradientDrawable().apply {
+        val shell=GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             setColor(if (CameraPreviewStyle.cameraContext(window.context)) DevelopUgandaFivemods8Theme.surfaceScrim(191) else DevelopUgandaFivemods8Theme.surfaceRaised)
             cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
             setStroke(maxOf(1, DevelopUgandaFivemods8Theme.spacingUnitPx / 8), DevelopUgandaFivemods8Theme.outline)
-        })
+        }
+        val v=window.decorView
+        val skin=InterfaceSkin.active(v.context)
+        val finish=if(StudioHardware.on(skin) && skin.flag("shells") && SwitchDesign.raised(v.context))
+            android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(shell,
+                StudioHardware.plate(skin,StudioHardware.Part.PANEL,v.resources.displayMetrics.density,
+                    shell.cornerRadius,skin.accent))).apply {
+                val t=v.resources.displayMetrics.density.toInt().coerceAtLeast(1)
+                setLayerInset(1,t,t,t,t)
+            } else shell
+        window.setBackgroundDrawable(finish)
     }
 }

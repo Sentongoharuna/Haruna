@@ -428,6 +428,13 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         fun workflowSection(stage: String, title: String): TextView {
             buildingStage = stage
             val heading = section(page, title)
+            val look=InterfaceSkin.active(this)
+            if(StudioHardware.on(look) && look.flag("indexPlates") && SwitchDesign.raised(this)) {
+                val index=WorkflowSetup.stages.indexOf(stage)+1
+                val plate=StageIndex(index,look.stage(stage)).apply {setBounds(0,0,dp(36),dp(24))}
+                heading.setCompoundDrawablesRelative(plate,null,null,null)
+                heading.compoundDrawablePadding=dp(9)
+            }
             page.addView(pageControls.panel(stage) { openWorkflowMap(stage) })
             return heading
         }

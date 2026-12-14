@@ -221,8 +221,19 @@ for anchor in (
 ):
     need(anchor in adaptive, f"responsive layout is detached from existing adaptive UI: {anchor}")
 
+for host in ("DevelopUgandaCameraActivity.kt", "DevelopUgandaLiveActivity.kt"):
+    need("releaseCap.draw(this,canvas" in read(host), f"shutter missing in {host}")
+for file_name, anchor in (
+    ("StudioCardStyle.kt", "StudioHardware.layer("),
+    ("CameraPreviewStyle.kt", "StudioHardware.Part.FINDER"),
+    ("InterfaceStudio.kt", "metal_reset"),
+    ("DevelopUgandaBroadcastPresentation.kt", "StudioTracks.install(root)"),
+    ("DevelopUgandaDialogStyler.kt", "StudioTracks.install(window.decorView)"),
+    ("StudioHardware.kt", "Drawable.ConstantState()"),
+):
+    need(anchor in read(file_name), f"missing Stage 8 connection in {file_name}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29817' in gradle and 'versionName = "298.17-mixed-light"' in gradle,
+need('versionCode = 29818' in gradle and 'versionName = "298.18-studio"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -497,7 +508,9 @@ need('@color/du_content_dim' in dialog_action_text and '@color/du_content' in di
 for anchor in (
     "DevelopUgandaBroadcastPresentation.styleDialogAction(",
     "window.decorView.elevation = 0f",
-    "window.setBackgroundDrawable(GradientDrawable().apply",
+    "val shell=GradientDrawable().apply",
+    "StudioHardware.Part.PANEL",
+    "window.setBackgroundDrawable(finish)",
 ):
     need(anchor in dialog_styler, f"styled dialog detail contract missing: {anchor}")
 
@@ -770,9 +783,8 @@ need("lightWarningStabilizeMs = 2_000L" in camera and
      "lastLightWarningRecommendation = recommendation" in camera,
      "light warning can permanently cover preview instead of behaving transiently")
 
-# Flat instrument chrome is enforced both at runtime and in source. Solid
-# GradientDrawable rectangles are allowed; shader gradients, depth shadows,
-# positive elevation and animated glow rings are not.
+# Stage 8 gives physical controls their own bevels. Keep the viewfinder image,
+# text, media processing and exports free of these decorative shaders.
 instrument_source = "\n".join(
     path.read_text(encoding="utf-8") for path in PACKAGE.rglob("*.kt")
 )
@@ -784,8 +796,17 @@ need(instrument_source.count("setShadowLayer(") == 5 and
      read("CameraPreviewStyle.kt").count("paint.setShadowLayer(radius, 0f, 0f, Color.BLACK)") == 1 and
      instrument_source.count("setShadowLayer(0f") == 3,
      "only the neutral glyph edge may add preview contrast")
-for forbidden in ("LinearGradient", "RadialGradient", "SweepGradient"):
-    need(forbidden not in instrument_source, f"shader gradient returned: {forbidden}")
+hardware_shaders = {
+    "StudioHardware.kt": {"LinearGradient": 2},
+    "ShutterHead.kt": {"LinearGradient": 2, "RadialGradient": 2},
+    "StudioOptics.kt": {"SweepGradient": 1, "RadialGradient": 1},
+    "StudioTracks.kt": {"LinearGradient": 1},
+}
+for src in PACKAGE.rglob("*.kt"):
+    body = src.read_text(encoding="utf-8")
+    for effect in ("LinearGradient", "RadialGradient", "SweepGradient"):
+        allowed = hardware_shaders.get(src.relative_to(PACKAGE).as_posix(), {}).get(effect, 0)
+        need(body.count(effect) == allowed, f"unexpected {effect} use in {src.name}")
 need("glow" not in instrument_source.lower(), "animated glow chrome returned")
 need(re.search(r"\belevation\s*=\s*(?:dp\(|if\s*\(|[1-9]\d*(?:\.\d+)?f)", instrument_source) is None,
      "positive view elevation returned")
@@ -825,12 +846,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29817',
-    'versionName = "298.17-mixed-light"',
-    "Run all 172 bounded API 35 device tests",
+    'versionCode = 29818',
+    'versionName = "298.18-studio"',
+    "Run all 176 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29817-MIXED-APK-",
+    "00-DOWNLOAD-DU29818-STUDIO-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1194,7 +1215,7 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 172, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 176, "Studio device-test roster incomplete")
 for file, tokens in {
     "MixedLight.kt": ("TONEMAP_MAX_CURVE_POINTS", "effective(v:MixedLook)", "colourFixed", "opticalAvailable"),
     "MixedPanel.kt": ("lens.effective(draft)", "ClarityExport.Task(", "SpotColour.liveFrame", "scope.neutral"),
@@ -1232,7 +1253,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.17-mixed-light",
+    "release": "298.18-studio",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

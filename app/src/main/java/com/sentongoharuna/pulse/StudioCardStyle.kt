@@ -65,9 +65,23 @@ internal object StudioCardStyle {
         style.fill?.let { face.setColor(it) }
     }
 
-    fun surface(context: Context, fill: Int) = CardDrawable().apply {
-        setColor(fill)
-        applyRing(context, this)
+    fun surface(context: Context, fill: Int): android.graphics.drawable.Drawable {
+        val face=CardDrawable().apply { setColor(fill);applyRing(context,this) }
+        return shell(context,face,fill)
+    }
+
+    fun shell(context:Context,face:GradientDrawable,fill:Int):android.graphics.drawable.Drawable {
+        val skin=InterfaceSkin.active(context)
+        if(Color.alpha(fill)<201 || !StudioHardware.on(skin) || !skin.flag("shells") ||
+            !SwitchDesign.raised(context))return face
+        val density=context.resources.displayMetrics.density
+        val edge=density.toInt().coerceAtLeast(1)*skin.thick
+        val plate=StudioHardware.plate(skin,StudioHardware.Part.PANEL,density,
+            (face.cornerRadius-edge).coerceAtLeast(0f),skin.accent)
+        return RippleDrawable(ColorStateList.valueOf(Color.TRANSPARENT),face,null).apply {
+            val i=addLayer(plate)
+            setLayerInset(i,edge,edge,edge,edge)
+        }
     }
 
     fun interactiveSurface(view: View, baseFill: Int, accent: Int, active: Boolean,
@@ -93,15 +107,18 @@ internal object StudioCardStyle {
                     ColorUtils.blendARGB(fill, accent, .30f), selected, selected, selected, if (active) selected else fill)
             ))
         }
-        if (!view.isClickable && view !is TextView) return face
+        if (!view.isClickable && view !is TextView && !StudioHardware.on(skin)) return face
         val stroke = if (style.pattern == "Hidden") 0 else style.width
         val mask = GradientDrawable().apply {
             setColor(Color.WHITE)
             cornerRadius = (style.radius - stroke).coerceAtLeast(0f)
         }
         val ripple = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, skin.n("ripple",32,0,90))), face, InsetDrawable(mask, stroke))
+        // The bevel is a stateful overlay. Retain the existing ring, ripple mask and accessible view.
+        val machined=Color.alpha(fill)>200 && StudioHardware.layer(view,ripple,accent,
+            StudioHardware.part(view,role),mask.cornerRadius,stroke,active,skin)
         // A shallow, inset highlight keeps the shared one-dp perimeter and an unshaded finder.
-        if (raised && Color.alpha(fill) > 200) {
+        if (!machined && raised && Color.alpha(fill) > 200) {
             // Thin light and dark lips use solid strokes. No per-button shader buffers.
             val lip = GradientDrawable().apply {
                 cornerRadius = mask.cornerRadius
@@ -113,7 +130,7 @@ internal object StudioCardStyle {
             val layer = ripple.addLayer(lip)
             ripple.setLayerInset(layer,stroke,stroke,stroke,stroke+skin.depth-1)
         }
-        if(Color.alpha(fill)>200) Relief.decorate(view,skin,role,mask.cornerRadius,stroke,ripple)
+        if(Color.alpha(fill)>200) Relief.decorate(view,skin,role,mask.cornerRadius,stroke,ripple,machined)
         return ripple
     }
 

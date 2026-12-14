@@ -63,6 +63,10 @@ internal object MixedPanel {
         private fun Button.paintState(on:Boolean){
             isSelected=on
             setTextColor(if(on)mint else paper)
+            if(StudioHardware.on(InterfaceSkin.active(context))){
+                background=StudioCardStyle.interactiveSurface(this,0xff142637.toInt(),mint,on,role=StudioCardStyle.Role.SETTING)
+                return
+            }
             background=GradientDrawable().apply{
                 cornerRadius=dp(13).toFloat()
                 setColor(if(on)0xff103438.toInt() else 0xff102435.toInt())
@@ -107,7 +111,8 @@ internal object MixedPanel {
                     override fun onStopTrackingTouch(v:SeekBar){}
                 })
             }
-            fields.addView(bar,LinearLayout.LayoutParams(-1,dp(39)))
+            StudioTracks.fit(bar)
+            fields.addView(bar,LinearLayout.LayoutParams(-1,dp(48)))
         }
         private fun edit(v:MixedLook,rebuild:Boolean=true){
             if(task!=null)return

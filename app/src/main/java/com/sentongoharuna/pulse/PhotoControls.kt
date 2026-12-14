@@ -22,7 +22,7 @@ internal object Relief {
         }
         return intArrayOf(ColorUtils.setAlphaComponent(metal,105),0x16ffffff,0x05000000,0x49000000)
     }
-    fun decorate(v:View,s:InterfaceSkin,role:StudioCardStyle.Role?,radius:Float,stroke:Int,layer:android.graphics.drawable.RippleDrawable) {
+    fun decorate(v:View,s:InterfaceSkin,role:StudioCardStyle.Role?,radius:Float,stroke:Int,layer:android.graphics.drawable.RippleDrawable,machined:Boolean=false) {
         if(v !is TextView || role==null || !v.isClickable || CameraPreviewStyle.cameraContext(v.context))return
         val scale=v.resources.displayMetrics.density
         if(legend(s)!="Plain") {
@@ -30,7 +30,7 @@ internal object Relief {
             v.setShadowLayer(.3f,0f,(if(raised)1f else -1f)*scale*(.55f+.2f*s.depth),
                 if(ColorUtils.calculateLuminance(s.panel)<.48)0xca000000.toInt() else 0xcaffffff.toInt())
         }
-        if(coat(s)=="Original" || s.depth==0)return
+        if(machined || coat(s)=="Original" || s.depth==0)return
         val thickness=(scale*.72f*s.depth).roundToInt().coerceAtLeast(1)
         fun rim(pressed:Boolean):GradientDrawable {
             val face=colors(s)

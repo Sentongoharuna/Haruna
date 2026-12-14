@@ -30,6 +30,12 @@ internal class StudioOptics(context:Context): View(context) {
     private var current=DevelopUgandaModeProfiles.selected(context).page
     private var setup=Clarity.cameraStyle(context,current)
     private var tint=studioTint(current)
+    private val dimensional=StudioHardware.on(style) && style.flag("shells") && SwitchDesign.raised(context)
+    private val barrel=SweepGradient(0f,0f,intArrayOf(0xff1c2637.toInt(),0xff7f91a1.toInt(),
+        0xff253142.toInt(),0xff04080e.toInt(),0xff8b9aab.toInt(),0xffe2edf7.toInt(),
+        0xff435465.toInt(),0xff1c2637.toInt()),null)
+    private val glass=RadialGradient(-12f,-14f,54f,intArrayOf(0x7cace1ff,0x240d4873,
+        0x95110f24.toInt(),0xdd040714.toInt()),floatArrayOf(0f,.42f,.76f,1f),Shader.TileMode.CLAMP)
     private var spin:ValueAnimator?=null
     private var angle=0f
     private var detail=""
@@ -113,7 +119,10 @@ internal class StudioOptics(context:Context): View(context) {
         fun disc(r:Float,c:Int) { pen.color=c;pen.style=Paint.Style.FILL;canvas.drawCircle(0f,0f,r,pen) }
         fun ring(r:Float,c:Int,b:Float) { pen.color=c;pen.strokeWidth=b;pen.style=Paint.Style.STROKE;canvas.drawCircle(0f,0f,r,pen) }
         disc(98f,base)
-        ring(98f,mix(.57f),1.5f)
+        if(dimensional){
+            pen.shader=barrel;ring(96.5f,Color.WHITE,6f);ring(80f,Color.WHITE,5f);pen.shader=null
+            ring(93f,Color.BLACK,2f)
+        }else ring(98f,mix(.57f),1.5f)
         for(i in 0 until 60) {
             val major=i%5==0
             pen.strokeWidth=if(major)2.6f else 1.3f
@@ -149,6 +158,11 @@ internal class StudioOptics(context:Context): View(context) {
         disc(20f,mix(.19f))
         ring(37f,tint,1.7f)
         disc(13f,Color.rgb(4,12,26))
+        if(dimensional){
+            pen.shader=glass;disc(36.8f,Color.WHITE);pen.shader=null
+            pen.shader=barrel;ring(42f,Color.WHITE,3.4f);pen.shader=null
+            ring(34f,mix(.65f),1.2f);pen.style=Paint.Style.FILL
+        }
         pen.color=Color.argb(205,238,255,255)
         canvas.drawCircle(-11f,-14f,5f,pen)
         canvas.drawCircle(-2f,-20f,2f,pen)

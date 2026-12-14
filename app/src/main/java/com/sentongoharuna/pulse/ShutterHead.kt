@@ -1,0 +1,106 @@
+package com.sentongoharuna.pulse
+
+import android.graphics.*
+import android.view.View
+import androidx.core.graphics.ColorUtils
+
+/** A single state display for the two actual recording controls and the settings preview.
+ * The hosts still own all recording, accessibility and gesture decisions. */
+internal class ShutterHead(private val skin:InterfaceSkin){
+    enum class State(val word:String){ READY("REC"), PHOTO("PHOTO"), STOP("STOP"), WAIT("WAIT"), SAVING("SAVE") }
+    private val ink=Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val font=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+    private val metal=StudioHardware.metal(skin)
+    private fun tint(t:Float)=ColorUtils.blendARGB(metal,if(t<0)Color.BLACK else Color.WHITE,kotlin.math.abs(t))
+    private val rim=LinearGradient(0f,-49f,0f,49f,intArrayOf(tint(.72f),tint(.07f),tint(-.61f),tint(-.9f),tint(.2f)),
+        floatArrayOf(0f,.2f,.55f,.9f,1f),Shader.TileMode.CLAMP)
+    private val top=LinearGradient(-9f,-37f,7f,30f,intArrayOf(tint(.22f),tint(-.17f),tint(-.53f),tint(-.72f)),null,Shader.TileMode.CLAMP)
+    private val button=RadialGradient(-8f,-15f,43f,intArrayOf(0xffff8273.toInt(),0xfff1413c.toInt(),0xffc21322.toInt(),0xff690718.toInt()),
+        floatArrayOf(0f,.39f,.81f,1f),Shader.TileMode.CLAMP)
+    private val ivory=RadialGradient(-9f,-15f,42f,intArrayOf(Color.WHITE,0xffeff4f6.toInt(),0xff9db0c2.toInt()),null,Shader.TileMode.CLAMP)
+    private val ready=StudioHardware.accent(skin,skin.accent)
+    private val marked=skin.flag("knurl")
+    private val label=skin.flag("shutterLegend")
+    private val edgeOnly=skin.string("releaseCap","Red enamel")=="Graphite"
+    fun draw(v:View,c:Canvas,state:State):Boolean{
+        if(!StudioHardware.on(skin) || !skin.flag("shutter3d") || !SwitchDesign.raised(v.context))return false
+        val d=v.resources.displayMetrics.density
+        val size=minOf(v.width.toFloat(),v.height.toFloat(),84*d)
+        val edge=CameraControlInk.edge(v)
+        render(c,v.width*.5f,v.height*.5f,size*.47f,state,v.isPressed,v.isEnabled,edge.ink,edge.widthDp*d)
+        return true
+    }
+    fun render(c:Canvas,x:Float,y:Float,radius:Float,state:State,pressed:Boolean,enabled:Boolean,
+               outline:Int=Color.BLACK,weight:Float=1f){
+        if(radius<2f)return
+        val push=if(pressed && skin.flag("travel3d"))1.5f+skin.depth else 0f
+        val signal=when(state){
+            State.STOP->0xffff453d.toInt()
+            State.PHOTO->Color.WHITE
+            State.WAIT,State.SAVING->0xffffbc56.toInt()
+            else->ready
+        }
+        val lamp=if(enabled || state==State.SAVING)signal else 0xff9aa8b0.toInt()
+        val unit=radius/50f
+        c.save()
+        c.translate(x,y);c.scale(unit,unit)
+        fun paint(color:Int,shader:Shader?=null,width:Float=0f){
+            ink.shader=shader;ink.color=color;ink.strokeWidth=width
+            ink.style=if(width>0f)Paint.Style.STROKE else Paint.Style.FILL
+        }
+        fun disc(r:Float,color:Int,shader:Shader?=null){paint(color,shader);c.drawCircle(0f,0f,r,ink)}
+        fun band(r:Float,color:Int,t:Float){paint(color,null,t);c.drawCircle(0f,0f,r,ink)}
+        band(49.1f,outline,minOf(3f,weight/unit+1.25f))
+        disc(48.5f,Color.WHITE,rim)
+        disc(46.3f,0xff070c12.toInt())
+        if(marked){
+            c.save()
+            repeat(48){i->
+                val major=i%6==0
+                paint(if(major)0xffeff5fc.toInt() else 0xff6c7c8e.toInt(),null,if(major)1.55f else .85f)
+                c.drawLine(0f,-45f,0f,if(major)-41.4f else -43f,ink);c.rotate(7.5f)
+            }
+            c.restore()
+        }
+        band(39.7f,0xff263342.toInt(),2.9f)
+        paint(lamp,null,2.35f);ink.strokeCap=Paint.Cap.ROUND
+        c.drawArc(-39.7f,-39.7f,39.7f,39.7f,123f,294f,false,ink)
+        ink.strokeCap=Paint.Cap.BUTT
+        disc(36.5f,0xff02060b.toInt())
+        c.save()
+        c.translate(0f,push-2.6f)
+        disc(34f,Color.WHITE,top)
+        paint(0x9ad3e9ff.toInt(),null,1.3f)
+        c.drawArc(-33.4f,-33.4f,33.4f,33.4f,197f,129f,false,ink)
+        c.translate(0f,if(label)-4f else 0f)
+        disc(25f,0xff070a10.toInt())
+        when(state){
+            State.READY,State.PHOTO->{
+                val photo=state==State.PHOTO
+                disc(22.7f,Color.WHITE,if(photo)ivory else if(edgeOnly)top else button)
+                if(!photo && edgeOnly)disc(11.8f,Color.WHITE,button)
+                if(photo){band(13.3f,tint(-.35f),1.45f);disc(9.5f,tint(.3f));disc(6f,tint(-.65f))}
+                paint(0x9fffffff.toInt(),null,1.45f)
+                c.drawArc(-21f,-21f,21f,21f,208f,93f,false,ink)
+            }
+            State.STOP->{
+                disc(22f,Color.WHITE,button)
+                paint(Color.WHITE);c.drawRoundRect(-10.8f,-10.8f,10.8f,10.8f,2.6f,2.6f,ink)
+            }
+            State.WAIT,State.SAVING->{
+                paint(lamp,null,3.8f);ink.strokeCap=Paint.Cap.ROUND
+                c.drawArc(-14f,-14f,14f,14f,-90f,if(state==State.SAVING)300f else 205f,false,ink)
+                c.drawLine(0f,-8f,0f,1f,ink);c.drawLine(0f,1f,5f,4f,ink)
+                ink.strokeCap=Paint.Cap.BUTT
+            }
+        }
+        c.restore()
+        if(label){
+            paint(0xff080e15.toInt());c.drawRoundRect(-22f,24.7f,22f,39.5f,6f,6f,ink)
+            paint(if(state==State.WAIT || state==State.SAVING)lamp else Color.WHITE)
+            ink.typeface=font;ink.textSize=11.5f;ink.textAlign=Paint.Align.CENTER
+            c.drawText(state.word,0f,36.2f,ink)
+        }
+        c.restore()
+    }
+}

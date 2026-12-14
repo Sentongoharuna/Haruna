@@ -74,6 +74,8 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
     private val ring=metal(0xffe5e7e6.toInt(),0xff6c6f70.toInt(),0xff050608.toInt(),0xff25292e.toInt())
     private val brass=metal(0xffffdfa5.toInt(),0xffcc7a45.toInt(),0xff55280f.toInt(),0xffd79253.toInt())
     private val design=InterfaceSkin.active(c)
+    private var metalEnabled=false
+    private val pilot=StudioHardware.accent(design,design.accent)
     private val cap=if(design.knob=="Silver") GradientDrawable(TOP_BOTTOM,intArrayOf(0xffffffff.toInt(),0xffbdc8d1.toInt(),0xff61717e.toInt())) else GradientDrawable(TOP_BOTTOM,intArrayOf(0xff66676a.toInt(),0xff26272a.toInt(),0xff0a0b0f.toInt()))
     private val gloss=GradientDrawable(TOP_BOTTOM,intArrayOf(0x38ffffff,0x00ffffff,0x24000000))
     private val recess=GradientDrawable(TOP_BOTTOM,intArrayOf(0x84000000.toInt(),0x00000000,0x38000000))
@@ -91,6 +93,12 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
             "Aqua" -> { live=Color.rgb(0,108,109);idle=Color.rgb(131,57,42) }
             "Copper" -> { live=Color.rgb(165,68,17);idle=Color.rgb(63,68,84) }
             "Violet" -> { live=Color.rgb(96,66,176);idle=Color.rgb(79,64,78) }
+        }
+        metalEnabled=!contrast && StudioHardware.on(design) && design.flag("switchMetal") && SwitchDesign.raised(context)
+        if(metalEnabled &&
+            design.string("track","Standard")=="Standard"){
+            live=ColorUtils.blendARGB(0xff06101b.toInt(),pilot,.27f)
+            idle=0xff121922.toInt()
         }
         leftWhenOn=SwitchDesign.travelLeft(context)
         face=SwitchDesign.face(context,stage)
@@ -239,6 +247,17 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
             if(face==SwitchFace.GUARD) {
                 ink.color=Color.LTGRAY
                 for(i in listOf(-13f,13f))for(j in listOf(10f,32f))canvas.drawCircle(x+i,j,1f,ink)
+            }
+        }
+        if(metalEnabled && face!=SwitchFace.KEYS){
+            val y=if(face==SwitchFace.DIAL || face==SwitchFace.BRASS)30f else 21f
+            ink.style=Paint.Style.FILL
+            ink.color=0xff04080e.toInt()
+            canvas.drawRoundRect(x-9f,y-3.6f,x+9f,y+3.6f,3f,3f,ink)
+            ink.color=ColorUtils.blendARGB(0xff949da4.toInt(),pilot,lit)
+            canvas.drawRoundRect(x-7.6f,y-2f,x+7.6f,y+2f,2f,2f,ink)
+            if(lit>.7f){
+                ink.color=0xaaffffff.toInt();canvas.drawRoundRect(x-6f,y-1.4f,x+6f,y-.4f,1f,1f,ink)
             }
         }
         canvas.restore()

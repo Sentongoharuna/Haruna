@@ -34,7 +34,17 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     private lateinit var dialog:androidx.appcompat.app.AlertDialog
     private inner class Sample:View(a) {
         private val p=Paint(Paint.ANTI_ALIAS_FLAG)
-        init { tag="ui_sample";importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES }
+        private var step=0
+        val model get()=ShutterHead.State.entries[step]
+        init {
+            tag="ui_sample";importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES
+            setOnClickListener {
+                if(currentTab==2) {
+                    step=(step+1)%ShutterHead.State.entries.size
+                    update()
+                }
+            }
+        }
         override fun onDraw(c:Canvas) {
             val w=width/d
             c.save();c.scale(d,d)
@@ -65,6 +75,33 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
                 if(natural>limit)p.textSize*=(limit/natural).coerceAtLeast(.32f)
                 c.drawText(s,x,y,p)
             }
+            if(currentTab==2) {
+                val accent=StudioHardware.accent(skin,skin.accent)
+                val on=StudioHardware.on(skin) && SwitchDesign.raised(context)
+                val edge=w-gap-94f
+                if(on && skin.flag("shutter3d")) {
+                    ShutterHead(skin).render(c,w-gap-45f,47.5f,36f,model,isPressed,true)
+                } else {
+                    p.style=Paint.Style.FILL
+                    p.color=if(model==ShutterHead.State.PHOTO)Color.WHITE else 0xffd53740.toInt()
+                    c.drawCircle(w-gap-45f,47.5f,24f,p)
+                    if(model==ShutterHead.State.STOP) box(w-gap-55f,37.5f,w-gap-35f,57.5f,4f,Color.WHITE)
+                }
+                if(edge>left+32) {
+                    text("SHUTTER   /   "+model.word,left,29f,edge-left,10.5f,skin.ink,true)
+                    box(left,35f,edge,76f,12f,skin.page)
+                    if(on && skin.flag("keyDepth")){
+                        val plate=StudioHardware.plate(skin,StudioHardware.Part.KEY,1f,12f,accent,true)
+                        plate.setBounds(left.toInt(),35,edge.toInt(),76)
+                        plate.state=if(isPressed)intArrayOf(android.R.attr.state_enabled,android.R.attr.state_pressed)
+                            else intArrayOf(android.R.attr.state_enabled)
+                        plate.draw(c)
+                    }
+                    text("Try next state",left+9f,59f,edge-left-18f,13f,skin.ink,true)
+                }
+                c.restore()
+                return
+            }
             text("01   /   "+skin.finish.label.uppercase(Locale.US),left,29f,split-left-4f,10f,skin.accent,true)
             text("Main camera",left,53f,split-left-6f,17f,skin.ink,true)
             text("Clarity    ·    3× loupe",left,72f,split-left-6f,11f,ColorUtils.blendARGB(skin.ink,skin.panel,.18f),false)
@@ -86,7 +123,10 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     private fun update() {
         preview.invalidate()
         val ratio=skin.contrast()
-        preview.contentDescription=skin.finish.label+" preview, "+skin.size+"% text"
+        preview.isClickable=currentTab==2
+        preview.isFocusable=currentTab==2
+        preview.contentDescription=if(currentTab==2)"Shutter preview, "+preview.model.word+". Tap to preview next state."
+            else skin.finish.label+" preview, "+skin.size+"% text"
         status.text=String.format(Locale.US,"%s   ·   %.1f:1   ·   %s",skin.finish.label,ratio,
             if(ratio>=4.5)"Text contrast OK" else "Increase contrast to 4.5")
         status.setTextColor(if(ratio>=4.5)theme.contentDim else Color.rgb(255,163,128))
@@ -138,6 +178,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             progressTintList=android.content.res.ColorStateList.valueOf(theme.accent)
             thumbTintList=progressTintList
         }
+        StudioTracks.fit(bar)
         fun show(n:Int) {
             title.text="$label   ·   $n$unit"
             ViewCompat.setStateDescription(bar,"$n$unit")
@@ -236,15 +277,57 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         note("The phone’s text scale also applies. Wide text may move controls to a new row.")
     }
     private fun controls() {
+        val hardware=listOf("hardware","keyDepth","tabDepth","shells","pilots","travel3d",
+            "shutter3d","shutterLegend","knurl","cameraKeys","switchMetal","sliders3d","indexPlates")
+        control("hardware","3D controls and cards")
+        if(!SwitchDesign.raised(a))note("Raised controls are off in Widgets & switches.")
+        val finishes=StudioTileGrid(a,82,3)
+        fun preset(name:String,metal:String,light:String,cap:String){
+            finishes.addView(action(name,"metal_"+name){
+                skin.spec.put("hardware",true).put("keyFinish",metal).put("pilot",light)
+                    .put("releaseCap",cap)
+                if(skin.depth==0)skin.spec.put("relief",2)
+                draw(2,false)
+            }.apply{
+                isSelected=skin.string("pilot","Follow theme")==light && Relief.coat(skin)==metal &&
+                    skin.string("releaseCap","Red enamel")==cap
+                contentDescription="$name. $metal, $light indicator, $cap shutter"
+                minWidth=0;minimumWidth=0;setPadding(0,0,0,0)
+            })
+        }
+        preset("Studio","Titanium","Ice","Red enamel")
+        preset("Field","Graphite","Lime","Graphite")
+        preset("Classic","Brass","Amber","Red enamel")
+        add(finishes)
+        choices("Indicator colour","pilot",listOf("Follow theme","Ice","Lime","Amber"),"Follow theme")
+        choices("Shutter cap","releaseCap",listOf("Red enamel","Graphite"),"Red enamel")
         choices("3D button surface","keyFinish",listOf("Original","Graphite","Titanium","Brass"),"Original")
         choices("3D labels","keyLegend",listOf("Plain","Raised","Engraved"),"Plain")
+        slider("relief","Raised edge depth",0,3,skin.depth)
+        note("Shutter and viewfinder")
+        control("shutter3d","Raised shutter")
+        control("shutterLegend","Shutter labels")
+        control("knurl","Engraved rim marks")
+        control("cameraKeys","Raised camera outlines")
+        note("Pages and tools")
+        control("keyDepth","Raised buttons")
+        control("tabDepth","Raised stage tabs")
+        control("shells","Panel edges and recessed readouts")
+        control("indexPlates","Numbered sections")
+        control("pilots","Button status lights")
+        control("travel3d","Depress keys on touch")
+        control("sliders3d","Metal slider grips")
+        control("switchMetal","Metal switch caps")
+        add(action("Restore 3D defaults","metal_reset") {
+            (hardware+listOf("keyFinish","keyLegend","pilot","releaseCap","relief")).forEach { skin.spec.remove(it) }
+            draw(2)
+        })
         control("photoDials","Show 3D photo dials",false)
         choices("Knob finish","knob",listOf("Black","Brass","Silver"),skin.knob)
         choices("Switch track","track",listOf("Standard","Aqua","Copper","Violet"),"Standard")
         choices("Stage tabs","tabs",listOf("Key","Underline","Outline"),"Key")
         slider("radius","Corner radius",0,26,skin.corners," dp")
         slider("weight","Border thickness",1,3,skin.thick," dp")
-        slider("relief","Raised edge depth",0,3,skin.depth)
         slider("ripple","Touch highlight",0,90,skin.n("ripple",32,0,90))
         slider("travel","Dial drag range",90,260,skin.n("travel",150,90,260)," dp")
         note("Individual card settings and the blue and amber accessibility option take priority. Use Widgets & switches for gestures and haptics.")

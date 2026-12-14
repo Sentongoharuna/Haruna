@@ -7607,6 +7607,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private class LiveRecordButtonView(
         context: Context
     ) : View(context) {
+        private val releaseCap=ShutterHead(InterfaceSkin.active(context))
+        init {
+            tag="du_live_shutter"
+            contentDescription="Start live recording"
+            isFocusable=true
+        }
 
         private val ring =
             Paint(
@@ -7658,6 +7664,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         ) {
             isRecording =
                 value
+            contentDescription=if(value)"Stop live recording" else "Start live recording"
 
             center.color =
                 if (
@@ -7691,6 +7698,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 ) *
                     0.29f
 
+            if(releaseCap.draw(this,canvas,if(isRecording)ShutterHead.State.STOP else ShutterHead.State.READY))return
             val edge = CameraControlInk.edge(this)
             val ringColor = ring.color
             ring.color = edge.ink
