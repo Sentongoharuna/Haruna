@@ -54,12 +54,13 @@ internal object VideoDesk {
                 })
             }
             if(m.dials && a.resources.configuration.fontScale<=1.25f){
-                val row=LinearLayout(a)
+                val stacked=skin.deck==ConsoleStyle.SAMPLER || skin.deck==ConsoleStyle.TAPE || skin.basicLines
+                val row=LinearLayout(a).apply {orientation=if(stacked)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL}
                 for(i in labels.indices){
                     val dial=PhotoDial(a,labels[i],lists[i]) {change(i,it)}
                     dial.tag="v3_dial_"+i;dial.display(current[i])
                     dial.isEnabled=lists[i].size>1
-                    row.addView(dial,LinearLayout.LayoutParams(0,-2,1f))
+                    row.addView(dial,if(stacked)LinearLayout.LayoutParams(-1,-2) else LinearLayout.LayoutParams(0,-2,1f))
                 }
                 options.addView(row)
             }
@@ -198,13 +199,15 @@ internal class HomeVideo(private val a:Activity,private val update:()->Unit):Lin
         headline.text=studioName(p)+"   /   "+if(m.on)MoviePlan.rates[m.rate]+" · "+MoviePlan.speeds[m.fps]+" fps" else "Camera profile"
         for((title,v) in parts) v.visibility=if(prefs.getBoolean("home.show."+title,true))View.VISIBLE else View.GONE
         dials.removeAllViews()
+        val stacked=skin.deck==ConsoleStyle.SAMPLER || skin.deck==ConsoleStyle.TAPE || skin.basicLines
+        dials.orientation=if(stacked)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         fun dial(title:String,id:String,choices:List<String>,value:Int,edit:(Int)->MoviePlan){
             val item=PhotoDial(a,title,choices){index->
                 edit(index).copy(on=true).save(a,p);update()
             }
             item.tag="home_v3_dial_"+id
             item.display(value.coerceIn(choices.indices))
-            dials.addView(item,LayoutParams(0,-2,1f))
+            dials.addView(item,if(stacked)LayoutParams(-1,-2) else LayoutParams(0,-2,1f))
         }
         dial("Bitrate","rate",MoviePlan.rates,m.rate){m.copy(rate=it)}
         val lenses=CameraDeviceProbe.latest?.lenses.orEmpty().filter {it.publicId}

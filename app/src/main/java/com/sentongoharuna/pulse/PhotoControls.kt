@@ -51,7 +51,8 @@ internal object Relief {
 /** The photo editor and viewfinder share the same discrete input control. */
 internal class PhotoDial(private val host:Activity,private val title:String,
     private val values:List<String>,private val select:(Int)->Unit,
-    private val finder:Boolean=false,private val readout:((String)->Unit)?=null):View(host) {
+    private val finder:Boolean,private val readout:((String)->Unit)?):View(host) {
+    constructor(host:Activity,title:String,values:List<String>,select:(Int)->Unit):this(host,title,values,select,false,null)
     private val skin=InterfaceSkin.active(host).let{if(finder)it.forCamera() else it}
     private val deck=skin.deck
     private val renderChannel=deck.hardware || deck==ConsoleStyle.LINES
