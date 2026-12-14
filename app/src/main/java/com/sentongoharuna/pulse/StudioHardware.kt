@@ -12,13 +12,16 @@ import androidx.core.graphics.ColorUtils
 internal object StudioHardware {
     enum class Part { KEY, MODE, PANEL, READOUT, TAB, FINDER, MAIN }
     fun on(s:InterfaceSkin)=s.depth>0 && s.flag("hardware")
+    fun cameraRaised(context:android.content.Context,skin:InterfaceSkin)=
+        on(skin) && (skin.cameraDepth=="3D" || SwitchDesign.raised(context))
     fun accent(s:InterfaceSkin,base:Int)=when(s.string("pilot","Follow theme")){
         "Lime"->0xffc3f456.toInt()
         "Amber"->0xffffc14a.toInt()
         "Ice"->0xff87dcff.toInt()
-        else->base
+        else->if(s.graphite)s.accent else base
     }
     fun metal(s:InterfaceSkin)=when(Relief.coat(s)){
+        "Graphite"->0xff595a5e.toInt()
         "Brass"->0xffc19252.toInt()
         "Titanium"->0xff92a8b7.toInt()
         else->0xff556477.toInt()
@@ -33,7 +36,9 @@ internal object StudioHardware {
     }
     fun layer(v:View,ripple:RippleDrawable,accent:Int,part:Part,round:Float,
               inset:Int,selected:Boolean=false,skin:InterfaceSkin=InterfaceSkin.active(v.context)):Boolean {
-        if(!on(skin) || !SwitchDesign.raised(v.context))return false
+        if(part==Part.FINDER){
+            if(!cameraRaised(v.context,skin))return false
+        }else if(!on(skin) || !SwitchDesign.raised(v.context))return false
         val key=when(part){
             Part.PANEL,Part.READOUT->"shells"
             Part.FINDER->"cameraKeys"
@@ -42,7 +47,9 @@ internal object StudioHardware {
         }
         if(!skin.flag(key) || (part==Part.TAB && skin.tab!="Key"))return false
         val d=v.resources.displayMetrics.density
-        val face=plate(skin,part,d,round,accent,selected)
+        // Only touchable keys receive a filled face. Meter and overlay bounds stay clear.
+        val surface=if(part==Part.FINDER && (v.isClickable || v is android.widget.Button) && (skin.graphite || skin.cameraDepth=="3D"))Part.KEY else part
+        val face=plate(skin,surface,d,round,accent,selected)
         val index=ripple.addLayer(face)
         ripple.setLayerInset(index,inset,inset,inset,inset)
         return true
@@ -65,6 +72,7 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
     private val d=spec.d
     private val part=spec.part
     private val panel=part==StudioHardware.Part.PANEL || part==StudioHardware.Part.READOUT
+    private val graphite=spec.metal==0xff595a5e.toInt()
     private val glass=part==StudioHardware.Part.FINDER
     private var down=false
     private var latched=spec.lit
@@ -97,10 +105,16 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
         fun metal(a:Int)=ColorUtils.setAlphaComponent(spec.metal,a.coerceIn(0,255))
         fun gradient(colors:IntArray,stops:FloatArray)=LinearGradient(0f,top,0f,top+h,colors,stops,Shader.TileMode.CLAMP)
         val factor=if(panel) .25f else if(glass).18f else .74f+.12f*k
-        cap=gradient(intArrayOf(metal((202*factor).toInt()),metal((134*factor).toInt()),
+        if(!graphite || glass)cap=gradient(intArrayOf(metal((202*factor).toInt()),metal((134*factor).toInt()),
             metal((78*factor).toInt()),if(panel || glass)0x09000000 else 0x42000000,
             if(panel || glass)0x14000000 else 0x78000000),
             floatArrayOf(0f,.135f,.47f,.82f,1f))
+        else{
+            cap=if(panel)gradient(intArrayOf(0x35ffffff,0x08ffffff,0x06000000,0x37000000),
+                floatArrayOf(0f,.06f,.67f,1f))
+            else gradient(intArrayOf(0xff6c6d70.toInt(),0xff4a4b4f.toInt(),0xff37383c.toInt(),
+                0xff2c2d30.toInt(),0xff202124.toInt()),floatArrayOf(0f,.12f,.45f,.84f,1f))
+        }
         edge=gradient(intArrayOf(0xa8ffffff.toInt(),0x4483a1b5,0x38050e17,0xbf01060d.toInt()),
             floatArrayOf(0f,.21f,.62f,1f))
         inset=gradient(intArrayOf(0xb0000208.toInt(),0x3b000618,0x11000911,0x3f9ebfd3),
@@ -135,18 +149,19 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
         val baseHeight=if(pressed)depth*.08f else if(active)depth*.55f else depth
         // The lower foot and the top recess are separate from the floating cap.
         if(!panel){
-            fill(if(down)0x9b000309.toInt() else 0x56000811);box(radius)
+            fill(if(graphite)0xff0d0d0f.toInt() else if(down)0x9b000309.toInt() else 0x56000811);box(radius)
             r.top+=lip*.45f+shift;r.bottom-=baseHeight
             r.left+=lip;r.right-=lip
         }else r.inset(lip*.52f,lip*.52f)
+        if(pressed && graphite){fill(0xff252629.toInt());box(radius-lip)}
         fill(Color.WHITE,if(pressed)inset else cap);box(radius-lip)
-        if(active && !panel){
+        if(active && !panel && !graphite){
             fill(ColorUtils.setAlphaComponent(spec.accent,30));box(radius-lip)
         }
         line(if(panel)0x84ffffff.toInt() else Color.WHITE,lip,if(pressed)null else edge)
         if(pressed)p.color=0x79000000
         box(radius-lip)
-        if(focused || (active && !panel)){
+        if(focused || (active && !panel && (!graphite || !spec.lamps || r.width()<=40*d || r.height()<=25*d))){
             line(ColorUtils.setAlphaComponent(spec.accent,if(focused)255 else 150),if(focused)lip*1.9f else lip)
             box(radius-lip)
         }
@@ -154,10 +169,13 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
                 part==StudioHardware.Part.MAIN) && r.width()>40*d && r.height()>25*d){
             val mid=r.centerX()
             val half=minOf(r.width()*.115f,d*9f)
-            val y=r.bottom-d*2.9f
+            val y=r.bottom-d*(if(graphite)3.7f else 2.9f)
             p.strokeCap=Paint.Cap.ROUND
+            if(graphite && (active || part==StudioHardware.Part.MAIN)){
+                line(ColorUtils.setAlphaComponent(spec.accent,33),6f*d);c.drawLine(mid-half,y,mid+half,y,p)
+            }
             line(0xe0000204.toInt(),3.4f*d);c.drawLine(mid-half,y,mid+half,y,p)
-            line(if(active || part==StudioHardware.Part.MAIN)spec.accent else 0xff516071.toInt(),1.8f*d)
+            line(if(active || part==StudioHardware.Part.MAIN)spec.accent else 0xff77797e.toInt(),(if(graphite)2.6f else 1.8f)*d)
             c.drawLine(mid-half,y,mid+half,y,p)
             p.strokeCap=Paint.Cap.BUTT
         }

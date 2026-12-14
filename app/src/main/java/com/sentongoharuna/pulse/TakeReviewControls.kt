@@ -145,15 +145,36 @@ internal class TakeReviewControls(private val host: Activity, private val player
             override fun onStopTrackingTouch(bar: SeekBar) { boundedSeek(duration*bar.progress/bar.max); dragging=false }
             override fun onProgressChanged(bar: SeekBar,n: Int,fromUser: Boolean) { if(fromUser) clock.text=time(duration*n/bar.max)+" / "+time(duration) }
         })
-        val transport=grid(body)
+        val skin=InterfaceSkin.active(host)
+        val group=skin.graphite && host.resources.configuration.fontScale<=1.3f
+        val transport=if(group)StudioTileGrid(host,72,3).also { grid->
+            val pad=(host.resources.displayMetrics.density*5).toInt()
+            grid.setPadding(pad,pad,pad,pad)
+            grid.background=StudioCardStyle.surface(host,skin.page)
+            body.addView(grid)
+        }else grid(body)
         val play=WorkflowSetup.button(host,"Play","review_play") {
             if(player.isPlaying) player.pause() else { if(player.playbackState==Player.STATE_ENDED) boundedSeek(if(end>start) start else 0); player.play() }
         }
-        transport.addView(play)
-        transport.addView(WorkflowSetup.button(host,"Markers","review_markers") { markers() })
+        val marksButton=WorkflowSetup.button(host,"Markers","review_markers") { markers() }
         val back=WorkflowSetup.button(host,"Back","review_back") { player.pause(); boundedSeek(player.currentPosition-prefs.getLong("step",1000)) }
         val forward=WorkflowSetup.button(host,"Forward","review_forward") { player.pause(); boundedSeek(player.currentPosition+prefs.getLong("step",1000)) }
-        transport.addView(back); transport.addView(forward)
+        if(group){
+            for(key in listOf(back,play,forward)){
+                key.minWidth=0;key.minimumWidth=0
+                key.minHeight=(60*host.resources.displayMetrics.density).toInt()
+                key.setPadding(4,6,4,10)
+                transport.addView(key)
+            }
+            back.studioMark("back_step",skin.ink,true)
+            forward.studioMark("next_step",skin.ink,true)
+            marksButton.studioMark("mark",skin.accent)
+            body.addView(marksButton)
+        }else{
+            transport.addView(play);transport.addView(marksButton)
+            transport.addView(back);transport.addView(forward)
+        }
+        var wasPlaying:Boolean?=null
         val range=WorkflowSetup.title(host,"").apply { tag="review_range" }; body.addView(range)
         val limits=grid(body)
         limits.addView(WorkflowSetup.button(host,"Set in","review_in") {
@@ -206,7 +227,15 @@ internal class TakeReviewControls(private val host: Activity, private val player
             }
             val step=java.math.BigDecimal.valueOf(prefs.getLong("step",1000),3).stripTrailingZeros().toPlainString()
             back.text="− $step s"; forward.text="+ $step s"
-            play.text=if(player.isPlaying) "Pause" else "Play"
+            val playing=player.isPlaying
+            if(wasPlaying!=playing){
+                play.text=if(playing)"Pause" else "Play"
+                if(group){
+                    play.isSelected=playing
+                    play.studioMark(if(playing)"pause" else "review",skin.accent,true)
+                }
+                wasPlaying=playing
+            }
             range.text="In "+time(start)+"     Out "+(if(end>=0) time(end) else "—")
         }
         draw?.invoke()

@@ -6,7 +6,8 @@ import androidx.core.graphics.ColorUtils
 
 /** A single state display for the two actual recording controls and the settings preview.
  * The hosts still own all recording, accessibility and gesture decisions. */
-internal class ShutterHead(private val skin:InterfaceSkin){
+internal class ShutterHead(look:InterfaceSkin){
+    private val skin=look.forCamera()
     enum class State(val word:String){ READY("REC"), PHOTO("PHOTO"), STOP("STOP"), WAIT("WAIT"), SAVING("SAVE") }
     private val ink=Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val font=Typeface.create("sans-serif-medium",Typeface.NORMAL)
@@ -20,10 +21,10 @@ internal class ShutterHead(private val skin:InterfaceSkin){
     private val ivory=RadialGradient(-9f,-15f,42f,intArrayOf(Color.WHITE,0xffeff4f6.toInt(),0xff9db0c2.toInt()),null,Shader.TileMode.CLAMP)
     private val ready=StudioHardware.accent(skin,skin.accent)
     private val marked=skin.flag("knurl")
-    private val label=skin.flag("shutterLegend")
-    private val edgeOnly=skin.string("releaseCap","Red enamel")=="Graphite"
+    private val label=skin.flag("shutterLegend",!skin.graphite)
+    private val edgeOnly=skin.string("releaseCap",if(skin.graphite)"Graphite" else "Red enamel")=="Graphite"
     fun draw(v:View,c:Canvas,state:State):Boolean{
-        if(!StudioHardware.on(skin) || !skin.flag("shutter3d") || !SwitchDesign.raised(v.context))return false
+        if(!StudioHardware.cameraRaised(v.context,skin) || !skin.flag("shutter3d"))return false
         val d=v.resources.displayMetrics.density
         val size=minOf(v.width.toFloat(),v.height.toFloat(),84*d)
         val edge=CameraControlInk.edge(v)
@@ -62,39 +63,62 @@ internal class ShutterHead(private val skin:InterfaceSkin){
             }
             c.restore()
         }
-        band(39.7f,0xff263342.toInt(),2.9f)
-        paint(lamp,null,2.35f);ink.strokeCap=Paint.Cap.ROUND
-        c.drawArc(-39.7f,-39.7f,39.7f,39.7f,123f,294f,false,ink)
-        ink.strokeCap=Paint.Cap.BUTT
-        disc(36.5f,0xff02060b.toInt())
-        c.save()
-        c.translate(0f,push-2.6f)
-        disc(34f,Color.WHITE,top)
-        paint(0x9ad3e9ff.toInt(),null,1.3f)
-        c.drawArc(-33.4f,-33.4f,33.4f,33.4f,197f,129f,false,ink)
-        c.translate(0f,if(label)-4f else 0f)
-        disc(25f,0xff070a10.toInt())
-        when(state){
-            State.READY,State.PHOTO->{
-                val photo=state==State.PHOTO
-                disc(22.7f,Color.WHITE,if(photo)ivory else if(edgeOnly)top else button)
-                if(!photo && edgeOnly)disc(11.8f,Color.WHITE,button)
-                if(photo){band(13.3f,tint(-.35f),1.45f);disc(9.5f,tint(.3f));disc(6f,tint(-.65f))}
-                paint(0x9fffffff.toInt(),null,1.45f)
-                c.drawArc(-21f,-21f,21f,21f,208f,93f,false,ink)
+        if(edgeOnly){
+            // Continuous signal ring, a deep socket and a single moving graphite cap.
+            band(39.7f,ColorUtils.setAlphaComponent(lamp,38),8.6f)
+            band(39.7f,lamp,3.7f)
+            disc(36f,0xff101012.toInt())
+            c.save()
+            c.translate(0f,push-2f)
+            disc(32.6f,Color.WHITE,top)
+            paint(0x98ffffff.toInt(),null,1.15f)
+            c.drawArc(-31.9f,-31.9f,31.9f,31.9f,200f,128f,false,ink)
+            if(label)c.translate(0f,-4f)
+            when(state){
+                State.READY->disc(7.1f,if(enabled)0xffff3535.toInt() else lamp)
+                State.STOP->{paint(Color.WHITE);c.drawRoundRect(-8f,-8f,8f,8f,2.4f,2.4f,ink)}
+                State.PHOTO->{disc(12f,lamp);disc(8f,0xff303134.toInt());disc(4f,lamp)}
+                State.WAIT,State.SAVING->{
+                    paint(lamp,null,3.8f)
+                    c.drawArc(-12f,-12f,12f,12f,-90f,if(state==State.SAVING)300f else 180f,false,ink)
+                    c.drawLine(0f,-7f,0f,0f,ink);c.drawLine(0f,0f,5f,4f,ink)
+                }
             }
-            State.STOP->{
-                disc(22f,Color.WHITE,button)
-                paint(Color.WHITE);c.drawRoundRect(-10.8f,-10.8f,10.8f,10.8f,2.6f,2.6f,ink)
+            c.restore()
+        }else{
+            band(39.7f,0xff263342.toInt(),2.9f)
+            paint(lamp,null,2.35f);ink.strokeCap=Paint.Cap.ROUND
+            c.drawArc(-39.7f,-39.7f,39.7f,39.7f,123f,294f,false,ink)
+            ink.strokeCap=Paint.Cap.BUTT
+            disc(36.5f,0xff02060b.toInt())
+            c.save()
+            c.translate(0f,push-2.6f)
+            disc(34f,Color.WHITE,top)
+            paint(0x9ad3e9ff.toInt(),null,1.3f)
+            c.drawArc(-33.4f,-33.4f,33.4f,33.4f,197f,129f,false,ink)
+            c.translate(0f,if(label)-4f else 0f)
+            disc(25f,0xff070a10.toInt())
+            when(state){
+                State.READY,State.PHOTO->{
+                    val photo=state==State.PHOTO
+                    disc(22.7f,Color.WHITE,if(photo)ivory else button)
+                    if(photo){band(13.3f,tint(-.35f),1.45f);disc(9.5f,tint(.3f));disc(6f,tint(-.65f))}
+                    paint(0x9fffffff.toInt(),null,1.45f)
+                    c.drawArc(-21f,-21f,21f,21f,208f,93f,false,ink)
+                }
+                State.STOP->{
+                    disc(22f,Color.WHITE,button)
+                    paint(Color.WHITE);c.drawRoundRect(-10.8f,-10.8f,10.8f,10.8f,2.6f,2.6f,ink)
+                }
+                State.WAIT,State.SAVING->{
+                    paint(lamp,null,3.8f);ink.strokeCap=Paint.Cap.ROUND
+                    c.drawArc(-14f,-14f,14f,14f,-90f,if(state==State.SAVING)300f else 205f,false,ink)
+                    c.drawLine(0f,-8f,0f,1f,ink);c.drawLine(0f,1f,5f,4f,ink)
+                    ink.strokeCap=Paint.Cap.BUTT
+                }
             }
-            State.WAIT,State.SAVING->{
-                paint(lamp,null,3.8f);ink.strokeCap=Paint.Cap.ROUND
-                c.drawArc(-14f,-14f,14f,14f,-90f,if(state==State.SAVING)300f else 205f,false,ink)
-                c.drawLine(0f,-8f,0f,1f,ink);c.drawLine(0f,1f,5f,4f,ink)
-                ink.strokeCap=Paint.Cap.BUTT
-            }
+            c.restore()
         }
-        c.restore()
         if(label){
             paint(0xff080e15.toInt());c.drawRoundRect(-22f,24.7f,22f,39.5f,6f,6f,ink)
             paint(if(state==State.WAIT || state==State.SAVING)lamp else Color.WHITE)

@@ -558,8 +558,33 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     modeRow.addView(button)
                 }
             }
+            val quick=LinearLayout(home).apply {
+                tag="home_camera_switches"
+                orientation=LinearLayout.VERTICAL
+                visibility=if(skin.flag("homeSwitches",skin.graphite))View.VISIBLE else View.GONE
+            }
+            fun cameraShortcuts(page:DevelopUgandaCameraPage) {
+                if(quick.visibility!=View.VISIBLE)return
+                quick.removeAllViews()
+                val settings=WorkflowSetup.prefs(home)
+                val fullKey="finder.$page.full"
+                val bank=CameraSwitches(home,page)
+                val h=heading(studioName(page)+" camera controls")
+                quick.addView(h)
+                WorkflowSetup.toggleFor(home,quick,"Fill screen","home_fill","Shoot",
+                    {!FinderPlan.read(home,page).full}) { fill->
+                    settings.edit().putBoolean(fullKey,!fill).apply()
+                }
+                for((group,id,title) in listOf(Triple("composition","guides","Composition guides"),
+                    Triple("clarity","peak","Loupe focus peaking"))){
+                    val option=bank.groups.firstOrNull{it.key==group}?.options?.firstOrNull{it.id==id} ?:continue
+                    WorkflowSetup.toggleFor(home,quick,title,"home_quick_"+id,"Shoot",option.read,option.write)
+                }
+                h.contentDescription=studioName(page)+" camera controls. Use the camera view menu to restore inherited framing."
+            }
             refreshModeSelection = {
                 val selected = DevelopUgandaModeProfiles.selected(home)
+                cameraShortcuts(selected.page)
                 for ((index, button) in choices.withIndex()) {
                     button.isSelected = profiles[index].page == selected.page
                 }
@@ -583,9 +608,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             refreshModeSelection?.invoke()
             capture.addView(modeRow)
             val deskOnRight=resources.configuration.screenWidthDp>=620 && skin.layout!="Stacked"
-            if(!deskOnRight) capture.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
-            else workspace.addView(videoDesk,0,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(6)})
-            capture.addView(purpose)
+            capture.addView(quick,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
+            if(deskOnRight)workspace.addView(videoDesk,0,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(6)})
+            if(!skin.graphite){
+                if(!deskOnRight)capture.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
+                capture.addView(purpose)
+            }
             val launches = StudioTileGrid(home, 114, 2)
             openCamera.minHeight = dp(48)
             launches.addView(openCamera)
@@ -599,6 +627,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
             })
             capture.addView(launches)
+            if(skin.graphite){
+                capture.addView(purpose)
+                if(!deskOnRight)capture.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
+            }
             capture.addView(movieTools,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(5)})
             homeActions["home.video"]=OperatorAction("home.video","Home","Video quality"){movieChoice.performClick()}
             capture.addView(photoTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })

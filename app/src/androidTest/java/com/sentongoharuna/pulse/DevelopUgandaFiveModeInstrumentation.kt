@@ -39,7 +39,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
-        steadyOnly = arguments?.getString("duCheck") == "studio8"
+        steadyOnly = arguments?.getString("duCheck") == "graphite9"
         // A bare Instrumentation does not call onStart by itself. Starting here
         // is what makes connectedDebugAndroidTest execute this bounded suite.
         start()
@@ -52,6 +52,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "graphiteStyleAndExport" to {graphiteModels(this,app)},
+            "graphitePhone" to {graphiteLayouts(this,app,false)},
+            "graphiteFold" to {graphiteLayouts(this,app,true)},
             "hardwareStateRendering" to {checkHardwareArtwork(this,app)},
             "hardwarePhone" to {checkHardwareHome(this,app,false)},
             "hardwareFold" to {checkHardwareHome(this,app,true)},
@@ -234,7 +237,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
             if (!steadyOnly) roster else {
-                val quick = setOf("hardwareStateRendering",
+                val quick = setOf("graphiteStyleAndExport","graphitePhone","graphiteFold",
+                    "hardwareStateRendering",
                     "tactileSwitchesAndGestureCancellation",
                     "hardwarePhone",
                     "hardwareFold",

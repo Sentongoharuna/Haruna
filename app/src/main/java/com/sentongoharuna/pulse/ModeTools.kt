@@ -135,7 +135,7 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
 
 internal object ModePanel {
     fun show(a:Activity,page:DevelopUgandaCameraPage,mode:ShootMode,camera:Camera?,busy:()->Boolean,
-        assist:()->Unit,rebind:()->Unit) {
+        assist:()->Unit,rebind:()->Unit,previewView:PreviewView) {
         if(busy()){Toast.makeText(a,"Finish this take to change mode settings",Toast.LENGTH_SHORT).show();return}
         val root=WorkflowSetup.column(a)
         val e=a.exposureEngine()
@@ -146,6 +146,7 @@ internal object ModePanel {
         val raw=mode.still && mode.expert && StillCapabilities.raw(camera?.cameraInfo)
         var changes=false
         fun button(title:String,tag:String,action:()->Unit){root.addView(WorkflowSetup.button(a,title,"m4_"+tag,action))}
+        FinderFraming.add(a,page,previewView,root)
         if(e?.limits!=null && !mode.still)button("Mixed light   /   Tone, colour and motion","mixed"){MixedPanel.camera(a,e)}
         if(e?.limits!=null && !mode.still)button("Steady capture   ·   "+e.motion.title,"steady"){SteadyPanel.show(a,e)}
         if(e?.limits!=null)root.addView(WorkflowSetup.button(a,"Subject detail   ·   "+e.motion.title,"d5_open"){DetailPanel.show(a,e)})

@@ -12,8 +12,8 @@ import kotlin.math.*
 
 /** Optional finishes for the existing controls. No change to finder graphics or camera output. */
 internal object Relief {
-    fun coat(s:InterfaceSkin)=s.string("keyFinish","Original")
-    fun legend(s:InterfaceSkin)=s.string("keyLegend","Plain")
+    fun coat(s:InterfaceSkin)=s.string("keyFinish",if(s.graphite)"Graphite" else "Original")
+    fun legend(s:InterfaceSkin)=if(s.depth==0)"Plain" else s.string("keyLegend","Plain")
     fun colors(s:InterfaceSkin):IntArray {
         val metal=when(coat(s)) {
             "Brass" -> 0xffe8ae61.toInt()
@@ -128,14 +128,20 @@ internal class PhotoDial(private val host:Activity,private val title:String,
             ink.color=if(i*values.lastIndex<=24*index)skin.accent else skin.border
             c.drawLine(45f,0f,if(i%4==0)50f else 48f,0f,ink);c.restore()
         }
-        ink.style=Paint.Style.FILL;ink.color=Color.BLACK;c.drawCircle(0f,3f,40f,ink)
-        val metal=when(skin.knob){"Silver"->0xffc6d2db.toInt();"Brass"->0xffc99959.toInt();else->0xff495967.toInt()}
-        GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.WHITE,metal,Color.DKGRAY,metal)).apply {
-            shape=GradientDrawable.OVAL;setBounds(-40,-40,40,40);draw(c)
-        }
-        val offset=if(isPressed)1 else -1
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(metal,ColorUtils.blendARGB(metal,Color.BLACK,.78f))).apply {
-            shape=GradientDrawable.OVAL;setBounds(-36,-36+offset,36,36+offset);draw(c)
+        ink.style=Paint.Style.FILL
+        if(StudioHardware.on(skin) && SwitchDesign.raised(context)){
+            ink.color=Color.BLACK;c.drawCircle(0f,3f,40f,ink)
+            val metal=when(skin.knob){"Silver"->0xffc6d2db.toInt();"Brass"->0xffc99959.toInt();else->0xff495967.toInt()}
+            GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.WHITE,metal,Color.DKGRAY,metal)).apply {
+                shape=GradientDrawable.OVAL;setBounds(-40,-40,40,40);draw(c)
+            }
+            val offset=if(isPressed)1 else -1
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(metal,ColorUtils.blendARGB(metal,Color.BLACK,.78f))).apply {
+                shape=GradientDrawable.OVAL;setBounds(-36,-36+offset,36,36+offset);draw(c)
+            }
+        }else{
+            ink.color=skin.border;c.drawCircle(0f,0f,40f,ink)
+            ink.color=if(isPressed)skin.panel else skin.page;c.drawCircle(0f,0f,38f,ink)
         }
         c.save();c.rotate(135f+270f*index/values.lastIndex.coerceAtLeast(1))
         ink.color=Color.BLACK;ink.strokeWidth=6f;c.drawLine(20f,0f,33f,0f,ink)

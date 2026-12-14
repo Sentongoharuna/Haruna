@@ -78,9 +78,10 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             if(currentTab==2) {
                 val accent=StudioHardware.accent(skin,skin.accent)
                 val on=StudioHardware.on(skin) && SwitchDesign.raised(context)
+                val finder=skin.forCamera()
                 val edge=w-gap-94f
-                if(on && skin.flag("shutter3d")) {
-                    ShutterHead(skin).render(c,w-gap-45f,47.5f,36f,model,isPressed,true)
+                if(StudioHardware.cameraRaised(context,finder) && finder.flag("shutter3d")) {
+                    ShutterHead(finder).render(c,w-gap-45f,47.5f,36f,model,isPressed,true)
                 } else {
                     p.style=Paint.Style.FILL
                     p.color=if(model==ShutterHead.State.PHOTO)Color.WHITE else 0xffd53740.toInt()
@@ -271,7 +272,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         slider("fontScale","Text scale",100,126,skin.size,"%")
         slider("tracking","Letter spacing",0,6,skin.n("tracking",0,0,6),"%")
         control("medium","Medium-weight system text",false)
-        choices("Icon colours","iconTone",listOf("Colour","Accent","White","Labels"),"Colour")
+        choices("Icon colours","iconTone",listOf("Colour","Accent","White","Labels"),skin.tintIcons)
         slider("icons","Icon size",16,28,skin.iconSize," dp")
         slider("gap","Spacing unit",6,12,skin.spacing," dp")
         note("The phone’s text scale also applies. Wide text may move controls to a new row.")
@@ -279,8 +280,34 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     private fun controls() {
         val hardware=listOf("hardware","keyDepth","tabDepth","shells","pilots","travel3d",
             "shutter3d","shutterLegend","knurl","cameraKeys","switchMetal","sliders3d","indexPlates","meterBacking","finderInk")
-        control("hardware","3D controls and cards")
-        if(!SwitchDesign.raised(a))note("Raised controls are off in Widgets & switches.")
+        fun row(title:String,tag:String,items:List<String>,selected:String,choose:(String)->Unit) {
+            add(WorkflowSetup.title(a,title))
+            val grid=StudioTileGrid(a,82,items.size)
+            for((i,item) in items.withIndex()){
+                grid.addView(action(item,tag+"_"+i) { choose(item);draw(2,false) }.apply {
+                    minWidth=0;minimumWidth=0;setPadding(px(3),px(4),px(3),px(6))
+                    isSelected=item==selected
+                    contentDescription=title+", "+item
+                })
+            }
+            add(grid)
+        }
+        row("App buttons and cards","surface",listOf("3D","Flat"),if(StudioHardware.on(skin))"3D" else "Flat"){
+            skin.setRaised(it=="3D")
+        }
+        row("Camera buttons","finder",listOf("Follow app","3D","Flat"),skin.cameraDepth){
+            skin.spec.put("cameraDepth",it)
+        }
+        row("Default camera view","framing",listOf("Fill screen","Fit whole frame"),if(skin.defaultFit)"Fit whole frame" else "Fill screen"){
+            skin.spec.put("finderFit",it=="Fit whole frame")
+        }
+        note("Fill puts controls over the picture and may crop the preview edges. Fit can leave bars. Recordings are unchanged. Each camera can override this under Set, Pro or Expert.")
+        add(action("Restore linked controls and fill screen","surface_reset") {
+            skin.setRaised(true)
+            skin.spec.remove("cameraDepth");skin.spec.remove("finderFit")
+            draw(2)
+        })
+        if(!SwitchDesign.raised(a))note("Widgets & switches has raised edges turned off. Choosing 3D for the camera still raises its buttons.")
         val finishes=StudioTileGrid(a,82,3)
         fun preset(name:String,metal:String,light:String,cap:String){
             finishes.addView(action(name,"metal_"+name){
@@ -290,7 +317,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
                 draw(2,false)
             }.apply{
                 isSelected=skin.string("pilot","Follow theme")==light && Relief.coat(skin)==metal &&
-                    skin.string("releaseCap","Red enamel")==cap
+                    skin.string("releaseCap",if(skin.graphite)"Graphite" else "Red enamel")==cap
                 contentDescription="$name. $metal, $light indicator, $cap shutter"
                 minWidth=0;minimumWidth=0;setPadding(0,0,0,0)
             })
@@ -300,15 +327,15 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         preset("Classic","Brass","Amber","Red enamel")
         add(finishes)
         choices("Indicator colour","pilot",listOf("Follow theme","Ice","Lime","Amber"),"Follow theme")
-        choices("Shutter cap","releaseCap",listOf("Red enamel","Graphite"),"Red enamel")
-        choices("3D button surface","keyFinish",listOf("Original","Graphite","Titanium","Brass"),"Original")
+        choices("Shutter cap","releaseCap",listOf("Red enamel","Graphite"),if(skin.graphite)"Graphite" else "Red enamel")
+        choices("3D button surface","keyFinish",listOf("Original","Graphite","Titanium","Brass"),Relief.coat(skin))
         choices("3D labels","keyLegend",listOf("Plain","Raised","Engraved"),"Plain")
-        slider("relief","Raised edge depth",0,3,skin.depth)
+        slider("relief","Raised edge depth",1,3,skin.n("relief",2,1,3))
         note("Shutter and viewfinder")
         control("shutter3d","Raised shutter")
-        control("shutterLegend","Shutter labels")
+        control("shutterLegend","Shutter labels",!skin.graphite)
         control("knurl","Engraved rim marks")
-        control("cameraKeys","Raised camera outlines")
+        control("cameraKeys","Raised camera buttons")
         control("meterBacking","Dark backing for camera readings")
         control("finderInk","Outline white camera labels")
         note("Pages and tools")
@@ -326,7 +353,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         })
         control("photoDials","Show 3D photo dials",false)
         choices("Knob finish","knob",listOf("Black","Brass","Silver"),skin.knob)
-        choices("Switch track","track",listOf("Standard","Aqua","Copper","Violet"),"Standard")
+        choices("Switch track","track",listOf("Graphite","Standard","Aqua","Copper","Violet"),if(skin.graphite)"Graphite" else "Standard")
         choices("Stage tabs","tabs",listOf("Key","Underline","Outline"),"Key")
         slider("radius","Corner radius",0,26,skin.corners," dp")
         slider("weight","Border thickness",1,3,skin.thick," dp")
@@ -337,6 +364,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     private fun home() {
         choices("Unfolded layout","columns",listOf("Adaptive","Stacked"),"Adaptive")
         slider("split","First pane width",44,56,skin.n("split",50,44,56),"%")
+        control("homeSwitches","Camera switches on Home",skin.graphite)
         control("rail","Show the five shot steps on Home")
         control("toolsFirst","Camera tools first",false)
         control("knobs","Show Clarity and bitrate dials")
@@ -374,7 +402,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         choices("Step markers","nodes",listOf("Round","Keys"),"Round")
         control("stepLines","Connect shot steps with lines")
         control("stepTool","Show routes under the steps on wide screens")
-        WorkflowSetup.toggle(a,content,"Different colours for each step","ui_spectrum",{skin.flag("spectrum")}) {
+        WorkflowSetup.toggle(a,content,"Different colours for each step","ui_spectrum",{skin.flag("spectrum",!skin.graphite)}) {
             skin.spec.put("spectrum",it);draw(4,false)
         }
         note("Camera accents")
@@ -419,6 +447,9 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         }
         val undo=saved.getString("undo",null)
         add(action("Load previous interface","undo") {skin=InterfaceSkin.read(undo);draw(0)}.apply {isEnabled=undo!=null})
+        add(action("Restore Graphite defaults","graphite_reset") {
+            skin=InterfaceSkin().apply {pick(InterfaceSkin.Finish.GRAPHITE)};draw(0)
+        })
         add(action("Restore Blueprint defaults","reset") {skin=InterfaceSkin();draw(0)})
         note("Apply activates the preview. Cancel discards changes to the active interface.")
     }

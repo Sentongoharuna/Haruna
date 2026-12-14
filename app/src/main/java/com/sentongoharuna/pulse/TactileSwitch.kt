@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 
 internal enum class SwitchFace(val title:String) {
     GRIP("Ribbed"), PIANO("Polished"), ROCKER("Rocker"), DIAL("Dial"),
-    KEYS("Twin keys"), BRASS("Brass latch"), GUARD("Guarded")
+    KEYS("Twin keys"), BRASS("Brass latch"), GUARD("Guarded"), PILL("Graphite slider")
 }
 
 internal object SwitchDesign {
@@ -41,10 +41,14 @@ internal object SwitchDesign {
     fun face(c:Context,stage:String):SwitchFace {
         val stored=WorkflowSetup.prefs(c).getString("switch.face.$stage",null)
         return SwitchFace.entries.firstOrNull { it.name==stored }
-            ?: SwitchFace.entries[stages.indexOf(stage).coerceAtLeast(0)]
+            ?: if (graphite(c)) SwitchFace.PILL else SwitchFace.entries[stages.indexOf(stage).coerceAtLeast(0)]
+    }
+    fun graphite(c:Context):Boolean {
+        val look=InterfaceSkin.active(c)
+        return look.string("track",if(look.graphite)"Graphite" else "Standard")=="Graphite"
     }
     fun speed(c:Context)=WorkflowSetup.prefs(c).getInt("switch.speed",220).coerceIn(100,500)
-    fun travelLeft(c:Context)=WorkflowSetup.prefs(c).getBoolean("switch.left",true)
+    fun travelLeft(c:Context)=WorkflowSetup.prefs(c).getBoolean("switch.left",!graphite(c))
     fun raised(c:Context)=WorkflowSetup.prefs(c).getBoolean("switch.raised",true)
     fun rotate(c:Context)=WorkflowSetup.prefs(c).getInt("monitor.seconds",4).coerceIn(2,15)
 }
@@ -75,6 +79,9 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
     private val brass=metal(0xffffdfa5.toInt(),0xffcc7a45.toInt(),0xff55280f.toInt(),0xffd79253.toInt())
     private val design=InterfaceSkin.active(c)
     private var metalEnabled=false
+    private var flat=false
+    private var darkWell=false
+    private val graphiteCap=GradientDrawable(TOP_BOTTOM,intArrayOf(0xff515156.toInt(),0xff38383d.toInt(),0xff2a2a2e.toInt()))
     private val pilot=StudioHardware.accent(design,design.accent)
     private val cap=if(design.knob=="Silver") GradientDrawable(TOP_BOTTOM,intArrayOf(0xffffffff.toInt(),0xffbdc8d1.toInt(),0xff61717e.toInt())) else GradientDrawable(TOP_BOTTOM,intArrayOf(0xff66676a.toInt(),0xff26272a.toInt(),0xff0a0b0f.toInt()))
     private val gloss=GradientDrawable(TOP_BOTTOM,intArrayOf(0x38ffffff,0x00ffffff,0x24000000))
@@ -94,7 +101,9 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
             "Copper" -> { live=Color.rgb(165,68,17);idle=Color.rgb(63,68,84) }
             "Violet" -> { live=Color.rgb(96,66,176);idle=Color.rgb(79,64,78) }
         }
-        metalEnabled=!contrast && StudioHardware.on(design) && design.flag("switchMetal") && SwitchDesign.raised(context)
+        flat=!StudioHardware.on(design) || !SwitchDesign.raised(context) || !design.flag("switchMetal")
+        metalEnabled=!contrast && !flat
+        darkWell=!contrast && SwitchDesign.graphite(context)
         // Cap lights follow the finish. The well keeps the operator's ON/OFF colour scheme.
         leftWhenOn=SwitchDesign.travelLeft(context)
         face=SwitchDesign.face(context,stage)
@@ -118,7 +127,7 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
             duration=SwitchDesign.speed(context).toLong()
             interpolator=when(face) {
                 SwitchFace.GRIP,SwitchFace.BRASS -> OvershootInterpolator(1.35f)
-                SwitchFace.DIAL,SwitchFace.PIANO -> AccelerateDecelerateInterpolator()
+                SwitchFace.DIAL,SwitchFace.PIANO,SwitchFace.PILL -> AccelerateDecelerateInterpolator()
                 SwitchFace.ROCKER,SwitchFace.GUARD -> AccelerateInterpolator(.78f)
                 SwitchFace.KEYS -> DecelerateInterpolator(2f)
             }
@@ -186,7 +195,42 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
         val f=position.coerceIn(0f,1f)
         val x=21f+48f*position.coerceIn(-.018f,1.018f)
         val lit=if(leftWhenOn) 1f-f else f
-        val hue=ColorUtils.blendARGB(idle,live,lit)
+        val hue=if(darkWell)0xff19191b.toInt() else ColorUtils.blendARGB(idle,live,lit)
+        if(flat || face==SwitchFace.PILL){
+            // The word and the sliding cap occupy opposite ends in either travel direction.
+            ink.style=Paint.Style.FILL
+            if(!flat)layer(canvas,well,0f,1f,90f,42f,21f)
+            ink.color=if(flat)design.border else 0xff08080a.toInt()
+            canvas.drawRoundRect(0f,1f,90f,41f,20f,20f,ink)
+            ink.color=hue
+            canvas.drawRoundRect(2f,3f,88f,39f,18f,18f,ink)
+            if(!flat)layer(canvas,recess,2f,3f,88f,39f,18f)
+            ink.color=Color.WHITE
+            ink.textSize=13.5f;ink.typeface=font;ink.textAlign=Paint.Align.CENTER
+            val base=21f-(ink.ascent()+ink.descent())*.5f
+            ink.alpha=(255*f*f).roundToInt()
+            canvas.drawText(if(leftWhenOn)"OFF" else "ON",21f,base,ink)
+            ink.alpha=(255*(1f-f)*(1f-f)).roundToInt()
+            canvas.drawText(if(leftWhenOn)"ON" else "OFF",69f,base,ink)
+            ink.alpha=255
+            val center=26f+38f*f
+            if(flat){
+                ink.color=if(darkWell)ColorUtils.blendARGB(0xff88898e.toInt(),pilot,lit) else Color.WHITE
+                canvas.drawCircle(center,21f,12f,ink)
+            }else{
+                ink.color=0xb0000000.toInt()
+                canvas.drawRoundRect(center-25f,3f,center+25f,41f,19f,19f,ink)
+                layer(canvas,ring,center-24f,2.5f,center+24f,38f,18f)
+                layer(canvas,graphiteCap,center-23f,3.7f,center+23f,37f,17f)
+                val signal=if(metalEnabled)pilot else Color.WHITE
+                ink.color=ColorUtils.setAlphaComponent(signal,(lit*37).toInt())
+                canvas.drawRoundRect(center-11f,16f,center+11f,25f,5f,5f,ink)
+                ink.color=ColorUtils.blendARGB(0xffa2a3a6.toInt(),signal,lit)
+                canvas.drawRoundRect(center-7.5f,18.5f,center+7.5f,22.5f,2f,2f,ink)
+            }
+            canvas.restore()
+            return
+        }
         layer(canvas,rim,0f,0f,90f,42f,round)
         layer(canvas,well,1.3f,1.3f,88.7f,40.7f,round-1.3f)
         ink.style=Paint.Style.FILL

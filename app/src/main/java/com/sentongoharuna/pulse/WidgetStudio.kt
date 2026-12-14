@@ -141,7 +141,7 @@ internal object WidgetStudio {
                 }
                 1 -> {
                     page.addView(note("Drag a switch horizontally or tap its row. System motion and touch preferences apply."))
-                    option("switch.left","Knob on the left for ON")
+                    option("switch.left","Knob on the left for ON",!SwitchDesign.graphite(a))
                     option("switch.drag","Swipe to switch")
                     option("switch.alt","Blue and amber instead of green and red",false)
                     option("switch.raised","Raised button edges")

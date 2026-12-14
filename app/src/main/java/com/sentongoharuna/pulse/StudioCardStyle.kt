@@ -89,14 +89,15 @@ internal object StudioCardStyle {
                            role: Role? = null): android.graphics.drawable.Drawable {
         val style = StudioCardAppearance.resolve(view.context, role)
         val skin=InterfaceSkin.active(view.context)
-        val raised = skin.depth>0 && role!=null && Color.alpha(baseFill)>200 && SwitchDesign.raised(view.context)
+        val raised = StudioHardware.on(skin) && skin.flag("keyDepth") && role!=null && Color.alpha(baseFill)>200 && SwitchDesign.raised(view.context)
         val primary = raised && view.tag=="du_primary_action" && role==Role.CAMERA && style.fill==null
         val fill = style.fill ?: when {
             primary -> skin.primary
             raised -> ColorUtils.blendARGB(baseFill,skin.page,skin.depth*.11f)
             else -> baseFill
         }
-        val selected = if(primary)fill else ColorUtils.blendARGB(fill, accent, (style.selection+.045f).coerceAtMost(.35f))
+        val amount=if(skin.graphite && raised)style.selection*.30f else (style.selection+.045f).coerceAtMost(.35f)
+        val selected = if(primary)fill else ColorUtils.blendARGB(fill, accent,amount)
         val face = CardDrawable().apply {
             style.applyTo(this)
             setColor(ColorStateList(
@@ -118,7 +119,7 @@ internal object StudioCardStyle {
         val machined=Color.alpha(fill)>200 && StudioHardware.layer(view,ripple,accent,
             StudioHardware.part(view,role),mask.cornerRadius,stroke,active,skin)
         // A shallow, inset highlight keeps the shared one-dp perimeter and an unshaded finder.
-        if (!machined && raised && Color.alpha(fill) > 200) {
+        if (!machined && raised && role!=Role.CONSOLE && role!=Role.READOUT && Color.alpha(fill) > 200) {
             // Thin light and dark lips use solid strokes. No per-button shader buffers.
             val lip = GradientDrawable().apply {
                 cornerRadius = mask.cornerRadius
@@ -130,7 +131,7 @@ internal object StudioCardStyle {
             val layer = ripple.addLayer(lip)
             ripple.setLayerInset(layer,stroke,stroke,stroke,stroke+skin.depth-1)
         }
-        if(Color.alpha(fill)>200) Relief.decorate(view,skin,role,mask.cornerRadius,stroke,ripple,machined)
+        if(raised && Color.alpha(fill)>200) Relief.decorate(view,skin,role,mask.cornerRadius,stroke,ripple,machined)
         return ripple
     }
 

@@ -67,7 +67,9 @@ internal class LookFiles(private val host:DevelopUgandaGeneralHubActivity) {
     }
     companion object {
         private const val limit=16384
-        private val names=("finish family medium tracking fontScale icons iconTone gap grid pitch contrast knob track tabs radius weight relief "+
+        private val names=("homeSwitches hardware cameraDepth finderFit keyDepth tabDepth shells pilots travel3d shutter3d shutterLegend knurl "+
+            "cameraKeys switchMetal sliders3d indexPlates meterBacking finderInk pilot releaseCap "+
+            "finish family medium tracking fontScale icons iconTone gap grid pitch contrast knob track tabs radius weight relief "+
             "keyFinish keyLegend photoDials ripple travel columns split toolsFirst knobs reverseKnobs count hint captions order keepOverrides rail stepTool stepLines nodes spectrum").split(" ").toSet()
         private val channels=(0..5).map { "tone.$it" }+SwitchDesign.stages.map { "stage.$it" }+
             DevelopUgandaCameraPage.entries.map { "lens."+it.name }

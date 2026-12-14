@@ -483,6 +483,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         if (FieldFocusAssistant.hasPeaking(this)) uiHandler.post(focusFrame)
         broadcastCameraChrome?.onResume()
         f12CameraShell?.onResume()
+        FinderFraming.immersive(this)
     }
 
     override fun onPause() {
@@ -1719,6 +1720,10 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     }
 
+    internal fun expandPreviewForFraming() {
+        if(halfPreviewMode && tabletop?.active!=true)togglePreviewMode()
+    }
+
     private fun togglePreviewMode() {
         halfPreviewMode =
             !halfPreviewMode
@@ -1903,7 +1908,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
             }
 
         previewView.scaleType =
-            PreviewView.ScaleType.FILL_CENTER
+            FinderPlan.read(this,DevelopUgandaCameraPage.LIVE).scale()
 
         bindCamera()
         toast("LIVE STUDIO reset")
@@ -2286,7 +2291,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     "SDR"
 
                 val finder=FinderPlan.read(this,DevelopUgandaCameraPage.LIVE)
-                previewView.scaleType=finder.scale(halfPreviewMode)
+                previewView.scaleType=finder.scale(halfPreviewMode || tabletop?.active==true)
                 val previewBuilder = finder.configure(Preview.Builder(),false)
                 f9AttachLiveCaptureTelemetry(previewBuilder)
                 val preview =

@@ -34,7 +34,7 @@ internal data class FinderPlan(val lines:Int=1080,val full:Boolean=false) {
         fun read(c:Context,p:DevelopUgandaCameraPage):FinderPlan {
             val s=WorkflowSetup.prefs(c)
             return FinderPlan(s.getInt("finder.$p.lines",1080).takeIf {it==0||it==1080||it==1440} ?:1080,
-                s.getBoolean("finder.$p.full",false))
+                s.getBoolean("finder.$p.full",InterfaceSkin.active(c).defaultFit))
         }
     }
 }
@@ -104,6 +104,8 @@ internal object Footage {
         var clarity=Clarity.cameraStyle(a,p)
         val originalMaster=MoviePlan.read(a,p)
         val initial=finder
+        val originalOverride=WorkflowSetup.prefs(a).contains("finder.$p.full")
+        var overrideFrame=originalOverride
         val start=clarity
         val recent=latest(a,p)
         val header=WorkflowSetup.title(a,if(recent==null)"Open this camera to check its actual sizes." else
@@ -130,7 +132,8 @@ internal object Footage {
             target.text=if(clarity.richer)"Extra bitrate    "+clarity.boost+"%" else "Camera profile bitrate"
         }
         fun save(){
-            finder.save(a,p)
+            if(overrideFrame)finder.save(a,p)
+            else WorkflowSetup.prefs(a).edit().putInt("finder.$p.lines",finder.lines).remove("finder.$p.full").apply()
             WorkflowSetup.prefs(a).edit().putString(Clarity.key(p),clarity.encode()).apply()
             update();refresh()
         }
@@ -142,7 +145,7 @@ internal object Footage {
         fun controls(){
             switches.removeAllViews()
             WorkflowSetup.toggleFor(a,switches,"Show the whole frame","footage_full","Prepare",{finder.full}){
-                finder=finder.copy(full=it);save()
+                overrideFrame=true;finder=finder.copy(full=it);save()
             }
             WorkflowSetup.toggleFor(a,switches,"Prefer 4K in Auto","footage_uhd","Shoot",{clarity.uhd}) {
                 clarity=clarity.copy(uhd=it);save()
@@ -170,7 +173,7 @@ internal object Footage {
         box.addView(WorkflowSetup.title(a,"Viewfinder size"))
         box.addView(grid);box.addView(help);box.addView(switches)
         box.addView(WorkflowSetup.title(a,"Showing the whole frame may leave bars. The preview and recording have separate sizes. An explicit lens resolution takes priority. Higher bitrate uses more storage. Manual rates and Safe mode stay in control."))
-        box.addView(WorkflowSetup.button(a,"Restore previous settings","footage_restore"){finder=initial;clarity=start;save();controls()})
+        box.addView(WorkflowSetup.button(a,"Restore previous settings","footage_restore"){overrideFrame=originalOverride;finder=initial;clarity=start;save();controls()})
         update();controls()
         val dialog=WorkflowSetup.sheet(a,studioName(p)+"   /   Video quality",box)
         if(rebind!=null)dialog.setOnDismissListener { if(initial!=finder || clarity.captureChanged(start) || MoviePlan.read(a,p)!=originalMaster)rebind() }

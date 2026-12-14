@@ -31,7 +31,7 @@ internal class ShootingDial(
     private val available:()->List<ShootMode>, private val change:(ShootMode)->Unit,
     private val controls:()->Unit
 ):LinearLayout(host){
-    private val skin=InterfaceSkin.active(host)
+    private val skin=InterfaceSkin.active(host).forCamera()
     private val d=resources.displayMetrics.density
     private fun dp(n:Int)=(d*n+.5f).toInt()
     private val dial=Wheel(host,skin)
@@ -50,7 +50,13 @@ internal class ShootingDial(
         text=label;tag=id;gravity=Gravity.CENTER
         setTextColor(if(active)skin.accent else Color.WHITE);textSize=13f
         isFocusable=true;minHeight=dp(48)
-        background=frame(active)
+        background=if(StudioHardware.cameraRaised(host,skin) && skin.flag("cameraKeys")){
+            android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x29ffffff),
+                frame(active),null).also { layers ->
+                val i=layers.addLayer(StudioHardware.plate(skin,StudioHardware.Part.KEY,d,dp(13).toFloat(),skin.accent,active))
+                layers.setLayerInset(i,dp(1),dp(1),dp(1),dp(1))
+            }
+        }else frame(active)
         setPadding(dp(10),dp(3),dp(10),dp(3))
         setOnClickListener {WorkflowTouch.action(it);action()}
     }
@@ -61,7 +67,7 @@ internal class ShootingDial(
         // One translucent backing for the entire dial, preserving the clear individual controls.
         background=GradientDrawable().apply{
             cornerRadius=dp(16).toFloat()
-            setColor(0xb8081520.toInt())
+            setColor(if(skin.graphite)0xa8161619.toInt() else 0xb8081520.toInt())
             setStroke(dp(1).coerceAtLeast(1),0x777d9fb5)
         }
         setPadding(dp(4),dp(2),dp(4),dp(2))
@@ -114,7 +120,9 @@ internal class ShootingDial(
     private class Wheel(a:Activity,skin:InterfaceSkin):View(a){
         private val ink=Paint(Paint.ANTI_ALIAS_FLAG)
         private val accent=skin.accent
-        private val steel=when(skin.knob){"Silver"->0xffb1c8d6.toInt();"Brass"->0xffd2a865.toInt();else->0xff547281.toInt()}
+        private val raised=StudioHardware.cameraRaised(a,skin) && skin.flag("cameraKeys")
+        private val dark=skin.graphite
+        private val steel=if(dark)0xff59595c.toInt() else when(skin.knob){"Silver"->0xffb1c8d6.toInt();"Brass"->0xffd2a865.toInt();else->0xff547281.toInt()}
         private val face=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(steel,0xff1a2b38.toInt(),0xff07121f.toInt())).apply {shape=GradientDrawable.OVAL}
         private val rim=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.WHITE,steel,0xff0b1722.toInt(),steel)).apply {shape=GradientDrawable.OVAL}
         private var start=0f
@@ -137,9 +145,13 @@ internal class ShootingDial(
         override fun onDraw(c:Canvas){
             val unit=min(width,height)/110f
             c.save();c.translate(width/2f,height/2f);c.scale(unit,unit)
-            ink.shader=null;ink.color=0xb8000000.toInt();c.drawCircle(0f,3f,52f,ink)
-            rim.setBounds(-48,-48,48,48);rim.draw(c)
-            val dy=if(isPressed)2 else -1;face.setBounds(-43,-43+dy,43,43+dy);face.draw(c)
+            if(raised){
+                ink.shader=null;ink.color=0xb8000000.toInt();c.drawCircle(0f,3f,52f,ink)
+                rim.setBounds(-48,-48,48,48);rim.draw(c)
+                val dy=if(isPressed)2 else -1;face.setBounds(-43,-43+dy,43,43+dy);face.draw(c)
+            }else{
+                ink.color=0xff242427.toInt();c.drawCircle(0f,0f,47f,ink)
+            }
             ink.shader=null;ink.strokeCap=Paint.Cap.ROUND
             for(i in 0..31){
                 ink.strokeWidth=if(i%4==0)3.5f else 1.7f

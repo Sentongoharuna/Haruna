@@ -96,6 +96,10 @@ internal class TabletopCameraLayout(
     private var previewParams: FrameLayout.LayoutParams? = null
     private var previewZ = 0f
     private var previewScale = preview.scaleType
+    fun changeFraming(scale:PreviewView.ScaleType) {
+        previewScale=scale
+        if(!active)preview.scaleType=scale
+    }
     private var clip: Uri? = null
     private var generation = 0
     private var clipJob: Future<*>? = null

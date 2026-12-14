@@ -201,6 +201,12 @@ internal class StudioMark(private val kind:String,private val tint:Int):Drawable
             "spot" -> {dot(12,8,5f);dot(8,15,5f);dot(16,15,5f)}
             "tools" -> {for(x in listOf(3,14))for(y in listOf(3,14))box(x,y,x+7,y+7)}
             "workflow" -> {dot(5,6,3f);dot(19,18,3f);line(8,6,17,6);c.drawArc(14f,6f,20f,12f,-90f,180f,false,pen);line(17,12,7,12);c.drawArc(4f,12f,10f,18f,90f,180f,false,pen);line(7,18,16,18)}
+            "back_step","next_step" -> {
+                if(kind=="next_step")c.rotate(180f,12f,12f)
+                for(x in listOf(2,12)){line(x,12,x+9,5);line(x+9,5,x+9,19);line(x+9,19,x,12)}
+            }
+            "pause" -> {line(8,5,8,19);line(16,5,16,19)}
+            "mark" -> {line(6,3,18,3);line(18,3,18,21);line(18,21,12,16);line(12,16,6,21);line(6,21,6,3)}
             "review" -> {dot(12,12,10f);line(10,8,16,12);line(16,12,10,16);line(10,16,10,8)}
             else -> {for(i in listOf(5,12,19)){val j=if(i==12) 15 else 8;line(2,i,j-2,i);dot(j,i,2f);line(j+2,i,22,i)}}
         }

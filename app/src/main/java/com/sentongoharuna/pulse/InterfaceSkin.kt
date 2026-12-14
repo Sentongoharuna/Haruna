@@ -10,6 +10,7 @@ import java.util.Locale
 /** A draft is private to its editor. Only Apply replaces the shared rendering settings. */
 internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
     enum class Finish(val label:String,val swatches:String,val rounding:Int,val knob:String) {
+        GRAPHITE("Graphite","1B1C1F 303135 F8F9FB CCFF38 728B99 393A3F",15,"Black"),
         PLAN("Blueprint","071922 112E39 F4FCFF 61E5D2 497580 146057",18,"Black"),
         COPPER("Copper","131519 26282E FFF9EF FFA66A 71615B A1401A",16,"Brass"),
         PEARL("Pearl","121B25 253341 F5FAFF 71F9E8 728493 195B79",21,"Silver"),
@@ -36,9 +37,25 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
     val spacing get()=n("gap",8,6,12)
     val size get()=n("fontScale",100,100,126)
     val iconSize get()=n("icons",21,16,28)
-    val depth get()=n("relief",2,0,3)
+    val graphite get()=finish==Finish.GRAPHITE
+    val depth get()=if(flag("hardware"))n("relief",2,0,3) else 0
+    val defaultFit get()=flag("finderFit",false)
+    val cameraDepth get()=string("cameraDepth","Follow app")
+    // Overriding the finder does not mutate the workspace or any saved look.
+    fun forCamera():InterfaceSkin {
+        val choice=cameraDepth
+        if(choice!="3D" && choice!="Flat")return this
+        return copy().apply {
+            spec.put("hardware",choice=="3D")
+            if(choice=="3D" && depth==0)spec.put("relief",2)
+        }
+    }
+    fun setRaised(raised:Boolean) {
+        spec.put("hardware",raised)
+        if(raised && depth==0)spec.put("relief",2)
+    }
     val type get()=string("family","System")
-    val tintIcons get()=string("iconTone","Colour")
+    val tintIcons get()=string("iconTone",if(graphite)"White" else "Colour")
     val tab get()=string("tabs","Key")
     val tools get()=string("order","").split(",").filter { it.isNotBlank() }.distinct()
     val layout get()=string("columns","Adaptive")
@@ -52,7 +69,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
             "Advanced" -> 0xff9bbdff.toInt()
             else -> accent
         }
-        val fallback=if(flag("spectrum") && ColorUtils.calculateContrast(color,panel)>=4.5 && ColorUtils.calculateContrast(color,page)>=4.5) color else accent
+        val fallback=if(flag("spectrum",!graphite) && ColorUtils.calculateContrast(color,panel)>=4.5 && ColorUtils.calculateContrast(color,page)>=4.5) color else accent
         return spec.optInt("stage.$name",fallback) or Color.BLACK
     }
     fun mode(page:DevelopUgandaCameraPage,fallback:Int):Int=if(spec.has("lens."+page.name)) spec.optInt("lens."+page.name,fallback) or Color.BLACK else fallback
@@ -87,7 +104,8 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         fun storage(c:Context)=c.duSharedPreferences("du_interface_studio",Context.MODE_PRIVATE)
         @Volatile private var cached:InterfaceSkin?=null
         fun active(c:Context):InterfaceSkin=cached ?: synchronized(this) {
-            cached ?: read(storage(c).getString("current",null)).also { cached=it }
+            cached ?: (storage(c).getString("current",null)?.let { read(it) }
+                ?: InterfaceSkin().apply { pick(Finish.GRAPHITE) }).also { cached=it }
         }
         @Synchronized fun install(c:Context,look:InterfaceSkin) {
             val next=look.copy()

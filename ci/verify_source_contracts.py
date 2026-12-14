@@ -232,8 +232,22 @@ for file_name, anchor in (
     ("StudioHardware.kt", "Drawable.ConstantState()"),
 ):
     need(anchor in read(file_name), f"missing Stage 8 connection in {file_name}")
+for screen, hooks in {
+    "InterfaceSkin.kt": ("Finish.GRAPHITE", "forCamera()", "defaultFit", "setRaised("),
+    "InterfaceStudio.kt": ('"Camera buttons"', '"Fit whole frame"', '"App buttons and cards"'),
+    "DevelopUgandaGeneralHubActivity.kt": ("home_fill", "home_camera_switches", "cameraShortcuts(selected.page)"),
+    "ModeTools.kt": ("FinderFraming.add(",),
+    "TabletopCameraLayout.kt": ("changeFraming(", "PreviewView.ScaleType.FIT_CENTER"),
+    "FinderFraming.kt": ("preview.scaleType=scale", "remove(key)", "layout.changeFraming(scale)"),
+    "LookFiles.kt": ("cameraDepth finderFit",),
+    "TactileSwitch.kt": ("SwitchFace.PILL", "if(flat", "host.performClick()"),
+}.items():
+    for hook in hooks:
+        need(hook in read(screen), f"Stage 9 link missing in {screen}: {hook}")
+for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
+    need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29818' in gradle and 'versionName = "298.18-studio"' in gradle,
+need('versionCode = 29819' in gradle and 'versionName = "298.19-graphite"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -846,12 +860,12 @@ recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
 for anchor in (
-    'versionCode = 29818',
-    'versionName = "298.18-studio"',
-    "Run all 176 bounded API 35 device tests",
+    'versionCode = 29819',
+    'versionName = "298.19-graphite"',
+    "Run all 179 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29818-STUDIO-APK-",
+    "00-DOWNLOAD-DU29819-GRAPHITE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1215,7 +1229,7 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 176, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 179, "Studio device-test roster incomplete")
 for file, tokens in {
     "MixedLight.kt": ("TONEMAP_MAX_CURVE_POINTS", "effective(v:MixedLook)", "colourFixed", "opticalAvailable"),
     "MixedPanel.kt": ("lens.effective(draft)", "ClarityExport.Task(", "SpotColour.liveFrame", "scope.neutral"),
@@ -1253,7 +1267,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.18-studio",
+    "release": "298.19-graphite",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

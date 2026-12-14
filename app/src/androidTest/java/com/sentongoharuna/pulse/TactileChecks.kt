@@ -18,6 +18,10 @@ private fun GuideChecks.captureDesign(name:String) {
 }
 internal fun checkTactileSwitches(test:Instrumentation,app:Context)=with(GuideChecks(test,app)) {
     inStudio {
+        // Exercise the original seven per-stage faces as well as the new graphite default.
+        val store=InterfaceSkin.storage(app)
+        val original=listOf("current","undo").associateWith { store.getString(it,null) }
+        InterfaceSkin.install(app,InterfaceSkin())
         size("1080x1920")
         val a=start(DevelopUgandaGeneralHubActivity::class.java)
         try {
@@ -75,7 +79,11 @@ internal fun checkTactileSwitches(test:Instrumentation,app:Context)=with(GuideCh
             click("design_tab_1")
             ui { check(find("switch.alt")!!.createAccessibilityNodeInfo().isChecked) }
             close("switch.alt")
-        } finally { finish(a) }
+        } finally {
+            finish(a)
+            store.edit().apply{original.forEach{(k,v)->putString(k,v)}}.commit()
+            InterfaceSkin.restoreCache()
+        }
     }
 }
 

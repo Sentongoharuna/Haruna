@@ -13194,7 +13194,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         previewRange = null
         val finder=FinderPlan.read(this,currentCameraPage())
         val fourThree=captureModes[captureModeIndex]=="PHOTO" || (mainControlsEnabled() && proAspect==AspectRatio.RATIO_4_3)
-        previewView.scaleType=finder.scale()
+        previewView.scaleType=finder.scale(tabletop?.active==true)
         val previewBuilder = finder.configure(Preview.Builder(),fourThree)
         f9AttachCaptureTelemetry(previewBuilder)
         val preview = previewBuilder
