@@ -92,6 +92,7 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
             test.waitForIdleSync();SystemClock.sleep(490L)
             android.util.Log.i("DU_Screen","Capturing "+name+" "+form)
             saveWorkflowScreenshot(test,app,"Six"+name+form)
+            android.util.Log.i("DU_Screen","Saved "+name+" "+form)
         }
         try{
             size(if(fold)"1384x1536" else "1080x1920")
@@ -143,6 +144,7 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                         })
                     }
                     shot(deck.name)
+                    android.util.Log.i("DU_Screen","Drag and cancel "+deck.title)
                     ui {
                         val volume=requireNotNull(find("knob_monitor"))
                         val before=MonitorLevel.get(app)
@@ -173,11 +175,13 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                         }
                     }
                     val original=FinderPlan.read(app,page).full
+                    android.util.Log.i("DU_Screen","Switch fit "+deck.title)
                     click("home_fill")
                     check(FinderPlan.read(app,page).full!=original)
                     click("home_fill")
                     check(FinderPlan.read(app,page).full==original)
                     click("knob_detail");click("rack_plus");close("rack_value")
+                    android.util.Log.i("DU_Screen","Adjust volume "+deck.title)
                     if(!fold){
                         click("knob_monitor")
                         click("rack_jump_50")

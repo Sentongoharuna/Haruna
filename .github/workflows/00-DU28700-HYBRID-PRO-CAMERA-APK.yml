@@ -138,7 +138,7 @@ jobs:
           cores: 2
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -feature -Vulkan
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
@@ -163,7 +163,7 @@ jobs:
           cores: 2
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -feature -Vulkan
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
