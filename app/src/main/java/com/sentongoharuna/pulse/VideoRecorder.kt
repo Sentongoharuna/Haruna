@@ -120,11 +120,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         if(now-start>=700_000_000L){actualFps=(samples-1)*1e9/(now-start);start=now;samples=1}
     }
     @Synchronized fun begin(root:FrameLayout) {
-        if(!plan.on)return
         previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
         detail=DetailReadings()
         readOis=null;readEis=null;target=format?.hz ?: 0;running=true
-        if(!plan.monitor)return
+        if(!plan.on || !plan.monitor)return
         val d=host.resources.displayMetrics.density
         val meter=TextView(host).apply {
             tag="v3_meter";setTextColor(Color.rgb(167,248,223));textSize=12f;gravity=Gravity.CENTER
@@ -140,7 +139,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         })
     }
     fun progress(stats:RecordingStats){
-        if(!running)return
+        if(!running || !plan.on)return
         val now=SystemClock.elapsedRealtime()
         if(now-lastUpdate<250)return
         lastUpdate=now
@@ -173,12 +172,13 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         running=false
         live.remove(page)
         banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null
-        if(!plan.on || event.hasError())return
+        if(event.hasError() || event.outputResults.outputUri==android.net.Uri.EMPTY)return
         val body=buildString {
             appendLine("Requested recording")
             appendLine(format?.text ?: "Device profile")
             if(notice.isNotBlank())appendLine(notice)
             appendLine(route?.label ?: "System input")
+            host.exposureEngine()?.let { e-> appendLine("Shutter profile  ·  "+e.motionReading()) }
             appendLine(detail.report())
             appendLine("Camera callbacks  ·  "+frames)
             if(target>0)appendLine("Estimated camera gaps  ·  "+gaps)

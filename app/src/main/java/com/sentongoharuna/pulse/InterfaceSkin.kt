@@ -33,30 +33,45 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
     val knob get()=string("knob",finish.knob)
     val grid get()=flag("grid",finish==Finish.PLAN)
     val corners get()=n("radius",finish.rounding,0,26)
-    val thick get()=n("weight",1,1,3)
+    val basicLines get()=flag("basicLines",false)
+    val thick get()=if(basicLines)n("lineWeight",1,1,3) else n("weight",1,1,3)
+    fun basic(value:Boolean) { spec.put("basicLines",value) }
+    fun chooseCameraDepth(value:String){
+        spec.put(if(basicLines)"lineCamera" else "cameraDepth",value)
+    }
     val spacing get()=n("gap",8,6,12)
     val size get()=n("fontScale",100,100,126)
     val iconSize get()=n("icons",21,16,28)
     val graphite get()=finish==Finish.GRAPHITE
-    val depth get()=if(flag("hardware"))n("relief",2,0,3) else 0
+    // Saved materials keep precedence over the new Graphite defaults.
+    val surfaceFinish get()=string("keyFinish",if(graphite)"Ceramic" else Relief.coat(this))
+    val capFinish get()=string("releaseCap",if(graphite)"Ceramic" else "Red enamel")
+    val ceramic get()=surfaceFinish=="Ceramic"
+    val glaze get()=flag("glaze")
+    val depth get()=if(!basicLines && flag("hardware"))n("relief",2,0,3) else 0
     val defaultFit get()=flag("finderFit",false)
-    val cameraDepth get()=string("cameraDepth","Follow app")
+    val cameraDepth get()=string(if(basicLines)"lineCamera" else "cameraDepth","Follow app")
     // Overriding the finder does not mutate the workspace or any saved look.
     fun forCamera():InterfaceSkin {
         val choice=cameraDepth
         if(choice!="3D" && choice!="Flat")return this
         return copy().apply {
+            if(basicLines && choice=="3D"){
+                basic(false)
+                spec.put("cameraDepth","3D")
+            }
             spec.put("hardware",choice=="3D")
             if(choice=="3D" && depth==0)spec.put("relief",2)
         }
     }
     fun setRaised(raised:Boolean) {
+        basic(false)
         spec.put("hardware",raised)
         if(raised && depth==0)spec.put("relief",2)
     }
     val type get()=string("family","System")
     val tintIcons get()=string("iconTone",if(graphite)"White" else "Colour")
-    val tab get()=string("tabs","Key")
+    val tab get()=if(basicLines)"Outline" else string("tabs","Key")
     val tools get()=string("order","").split(",").filter { it.isNotBlank() }.distinct()
     val layout get()=string("columns","Adaptive")
     fun stage(name:String):Int {

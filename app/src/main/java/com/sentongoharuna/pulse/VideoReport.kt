@@ -25,6 +25,30 @@ internal object VideoReport {
     private fun fmt(d:Double)=String.format(Locale.US,"%.2f",d)
     private fun num(f:MediaFormat,key:String)=runCatching {f.getInteger(key)}.getOrNull()
     data class Timing(val fps:Double,val missing:Long,val maxMs:Double,val duplicates:Int,val period:Double)
+    // Measure contiguous cadence changes even when 24 fps samples never cross the gap threshold.
+    internal fun cadence(points:LongArray):String? {
+        if(points.size<2)return null
+        var start=0
+        var low=Double.POSITIVE_INFINITY
+        var high=0.0
+        var first=0.0
+        var last=0.0
+        for(end in 1 until points.size){
+            val span=points[end]-points[start]
+            if(span<950_000L)continue
+            if(span<=1_200_000L && end-start>=5){
+                val rate=(end-start)*1e6/span
+                if(first==0.0)first=rate
+                last=rate
+                low=minOf(low,rate)
+                high=maxOf(high,rate)
+            }
+            start=end
+        }
+        if(first==0.0)return null
+        val range="Frame rate by second  ·  "+fmt(low)+"–"+fmt(high)+" fps"
+        return if(last<first*.90)range+"  ·  Slowed from "+fmt(first)+" to "+fmt(last)+" fps" else range
+    }
     fun timing(points:LongArray,target:Int):Timing {
         require(points.size>1)
         points.sort()
@@ -86,7 +110,8 @@ internal object VideoReport {
                 }
                 if(!media.advance())break
             }
-            val data=timing(stamps.copyOf(count),target)
+            val presentation=stamps.copyOf(count)
+            val data=timing(presentation,target)
             val elapsed=(stamps.takeIf { count>1 }?.let { (0 until count).maxOf {j->it[j]}-(0 until count).minOf {j->it[j]} } ?: 0L)
             val duration=runCatching { f.getLong(MediaFormat.KEY_DURATION) }.getOrNull()?.takeIf { it>0 } ?: (elapsed+data.period).toLong()
             val sec=duration/1e6
@@ -127,6 +152,7 @@ internal object VideoReport {
                 appendLine(color);appendLine(audio)
                 appendLine()
                 appendLine(fmt(sec)+" s  ·  "+count+" frames")
+                cadence(presentation)?.let { appendLine(it) }
                 appendLine("Estimated missing frames  ·  "+data.missing)
                 appendLine("Largest gap  ·  "+fmt(data.maxMs)+" ms")
                 appendLine("Repeated timestamps  ·  "+data.duplicates)

@@ -76,7 +76,27 @@ internal object DetailPanel {
             controls.addView(reduce);controls.addView(restore);body.addView(controls)
             title("Protect lowers exposure by about ⅔ EV per tap, within the lens limits. Restore returns to the starting EV. Manual exposure stays yours.")
         }
+        title("Lens detail")
+        val detailGrid=StudioTileGrid(a,126,2)
+        val sharpen=WorkflowSetup.button(a,"Edge detail","detail_edges"){
+            e.detail?.let{ if(e.limits===caps)e.setDetail(edge=!it.sharpening) }
+        }
+        val fine=WorkflowSetup.button(a,"Fine texture","detail_texture"){
+            e.detail?.let{ if(e.limits===caps)e.setDetail(texture=!it.fine) }
+        }
+        detailGrid.addView(sharpen);detailGrid.addView(fine);body.addView(detailGrid)
         val texture=title("")
+        title("Fine texture uses lighter noise reduction and can reveal grain. Manual controls take priority.")
+        val reset=WorkflowSetup.button(a,"Restore lens detail defaults","detail_defaults"){
+            if(e.limits===caps)e.setDetail(reset=true)
+        }
+        body.addView(reset)
+        if(caps.manual){
+            body.addView(WorkflowSetup.button(a,"Restore motion default","detail_motion_reset"){
+                if(e.limits===caps && !e.restoreMotion())e.tell("Manual settings or a recording are active")
+            })
+            title("Standard 4K at 30 fps starts in Motion on supported lenses. Select Balanced for the metered shutter.")
+        }
         body.addView(WorkflowSetup.button(a,"Exposure and log","d5_log"){ExposurePanel.show(a,e)})
         val dialog=WorkflowSetup.sheet(a,"Subject detail",body)
         var processing=false
@@ -102,6 +122,18 @@ internal object DetailPanel {
                 val evText=if(!e.canSetEv)"" else String.format(Locale.US,"   ·   %+.2f EV",e.ev*caps.step)
                 reduce.text="Protect highlights"+evText
                 val t=e.detail
+                val editable=e.canEditDetail
+                sharpen.isEnabled=editable && t?.canTuneEdge==true
+                fine.isEnabled=editable && t?.canTuneTexture==true && e.mixed?.look?.clean!=true
+                reset.isEnabled=editable
+                fun refresh(button:Button,name:String,on:Boolean){
+                    button.isSelected=button.isEnabled && on
+                    val state=if(!button.isEnabled)"Unavailable" else if(on)"On" else "Off"
+                    val label=name+"  ·  "+state
+                    if(button.text.toString()!=label)button.text=label
+                }
+                refresh(sharpen,"Edge detail",t?.sharpening==true)
+                refresh(fine,"Fine texture",t?.fine==true)
                 texture.text="Requested   /   "+(t?.noiseLabel ?: "Device")+"  ·  "+(t?.edgeLabel ?: "Device")+
                     "\nReported   /   NR "+(f?.noise?.let {NaturalDetail.nrName(it)} ?: "—")+"  ·  Edge "+(f?.edge?.let {NaturalDetail.edgeName(it)} ?: "—")
                 if(!processing && now>=next && preview!=null && preview.isShown &&

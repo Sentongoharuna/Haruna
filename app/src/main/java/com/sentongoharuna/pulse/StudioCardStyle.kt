@@ -66,7 +66,11 @@ internal object StudioCardStyle {
     }
 
     fun surface(context: Context, fill: Int): android.graphics.drawable.Drawable {
-        val face=CardDrawable().apply { setColor(fill);applyRing(context,this) }
+        val look=InterfaceSkin.active(context)
+        val face=CardDrawable().apply {
+            setColor(if(look.basicLines && Color.alpha(fill)>200)look.page else fill)
+            applyRing(context,this)
+        }
         return shell(context,face,fill)
     }
 
@@ -92,11 +96,12 @@ internal object StudioCardStyle {
         val raised = StudioHardware.on(skin) && skin.flag("keyDepth") && role!=null && Color.alpha(baseFill)>200 && SwitchDesign.raised(view.context)
         val primary = raised && view.tag=="du_primary_action" && role==Role.CAMERA && style.fill==null
         val fill = style.fill ?: when {
+            skin.basicLines && Color.alpha(baseFill)>200 -> skin.page
             primary -> skin.primary
             raised -> ColorUtils.blendARGB(baseFill,skin.page,skin.depth*.11f)
             else -> baseFill
         }
-        val amount=if(skin.graphite && raised)style.selection*.30f else (style.selection+.045f).coerceAtMost(.35f)
+        val amount=if(skin.basicLines).08f else if(skin.graphite && raised)style.selection*.30f else (style.selection+.045f).coerceAtMost(.35f)
         val selected = if(primary)fill else ColorUtils.blendARGB(fill, accent,amount)
         val face = CardDrawable().apply {
             style.applyTo(this)

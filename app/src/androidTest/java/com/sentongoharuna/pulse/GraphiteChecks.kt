@@ -18,6 +18,39 @@ internal fun graphiteModels(test:Instrumentation,app:Context)=with(GuideChecks(t
         val look=graphite()
         check(look.contrast()>=4.5 && look.graphite)
         check(look.corners==15)
+        check(look.ceramic && look.glaze && look.capFinish=="Ceramic")
+        val lines=look.copy().apply {
+            spec.put("relief",3).put("keyFinish","Brass").put("cameraDepth","3D")
+            basic(true)
+        }
+        val plain=LookFiles.parse(LookFiles.encode(lines))
+        check(plain.basicLines && plain.depth==0 && plain.thick==1 && plain.forCamera().depth==0)
+        plain.chooseCameraDepth("3D")
+        check(plain.depth==0 && plain.forCamera().depth==3)
+        plain.chooseCameraDepth("Flat")
+        plain.basic(false)
+        check(plain.depth==3 && plain.cameraDepth=="3D" && plain.surfaceFinish=="Brass")
+        val satin=look.copy().apply {spec.put("glaze",false)}
+        val saved=LookFiles.parse(LookFiles.encode(satin))
+        check(saved.ceramic && !saved.glaze && saved.capFinish=="Ceramic")
+        check(!look.copy().apply{spec.put("keyFinish","Graphite")}.ceramic)
+        val edge=android.hardware.camera2.CaptureRequest.EDGE_MODE_FAST
+        val high=android.hardware.camera2.CaptureRequest.EDGE_MODE_HIGH_QUALITY
+        val modes=intArrayOf(0,high,edge)
+        check(NaturalDetail.preferredEdge(modes,false)==edge)
+        check(NaturalDetail.preferredEdge(modes,true)==high)
+        check(NaturalDetail.preferredEdge(intArrayOf(0,high),false)==null)
+        check(NaturalDetail.preferredEdge(intArrayOf(),true)==null)
+        check(MotionExposure.defaultFor(ShootMode.VIDEO,2160,30)==MotionExposure.MOTION)
+        check(MotionExposure.defaultFor(ShootMode.VIDEO,2160,24)==MotionExposure.BALANCED)
+        check(MotionExposure.defaultFor(ShootMode.PRO_VIDEO,2160,30)==MotionExposure.BALANCED)
+        check(MotionExposure.defaultFor(ShootMode.PHOTO,3000,30)==MotionExposure.BALANCED)
+        val stamps=LongArray(109){i->if(i<=60)i*1_000_000L/30 else 2_000_000L+(i-60)*1_000_000L/24}
+        check(VideoReport.cadence(stamps)?.contains("Slowed from")==true)
+        check(VideoReport.cadence(LongArray(90){it*1_000_000L/30})?.contains("Slowed from")==false)
+        check(VideoReport.cadence(longArrayOf(0,1))==null)
+        check(SubjectFocus.inTransit(3,android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_ACTIVE_SCAN,null))
+        check(!SubjectFocus.inTransit(0,null,android.hardware.camera2.CaptureResult.LENS_STATE_MOVING))
         check(look.copy().apply { pick(InterfaceSkin.Finish.PLAN) }.corners==18)
         check(look.copy().apply { spec.put("radius",12) }.forCamera().corners==12)
         for(raised in listOf(true,false)){
@@ -43,6 +76,20 @@ internal fun graphiteModels(test:Instrumentation,app:Context)=with(GuideChecks(t
                 pixels.contentHashCode()
             }
             check(frames.distinct().size==frames.size)
+            fun surface(model:InterfaceSkin,press:Boolean):Int{
+                bmp.eraseColor(0)
+                val key=StudioHardware.plate(model,StudioHardware.Part.KEY,1f,14f,model.accent)
+                key.setBounds(0,0,120,60)
+                val enabled=android.R.attr.state_enabled
+                key.state=if(press)intArrayOf(enabled,android.R.attr.state_pressed) else intArrayOf(enabled)
+                key.draw(canvas)
+                bmp.getPixels(pixels,0,120,0,0,120,120)
+                return pixels.contentHashCode()
+            }
+            val glazed=graphite()
+            check(surface(glazed,false)!=surface(satin,false))
+            check(surface(glazed,false)!=surface(glazed,true))
+            check(surface(glazed,false)!=surface(glazed.copy().apply{spec.put("keyFinish","Graphite")},false))
         }finally{bmp.recycle()}
     }
 }
@@ -107,6 +154,13 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
                 shot("Switches");close("try_Home")
                 click("home_interface");click("ui_tab_2")
                 shot("Controls")
+                click("ui_metal_Ceramic")
+                waitFor("Ceramic preset selected"){find("ui_metal_Ceramic")?.isSelected==true}
+                shot("Ceramic")
+                click("ui_basic_lines")
+                waitFor("Basic layout preview"){find("ui_basic_lines")?.isSelected==true}
+                shot("LineOptions")
+                click("ui_custom_look")
                 click("ui_surface_1");click("ui_finder_1");click("ui_framing_1")
                 close("ui_sample")
                 check(StudioHardware.on(InterfaceSkin.active(app)) && !InterfaceSkin.active(app).defaultFit)
@@ -151,11 +205,37 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
                 check(!FinderPlan.read(app,page).full)
                 shot("Fill")
                 cameraKeys(true)
+                click("m4_controls");click("d5_open")
+                waitFor("Lens detail options"){find("detail_edges")!=null && find("detail_texture")!=null}
+                shot("Detail")
+                val exposure=(cam as DevelopUgandaCameraActivity).exposureControl
+                val canEdit=ui{exposure.detail?.canTuneEdge==true}
+                if(canEdit){
+                    val old=ui{requireNotNull(exposure.detail).sharpening}
+                    val inherited=ui{requireNotNull(exposure.detail).inheritedEdge}
+                    click("detail_edges")
+                    waitFor("Edge request changed"){exposure.detail?.sharpening==!old &&
+                        exposure.fresh?.edgeRequest==if(old)0 else 1}
+                    if(inherited)click("detail_defaults") else click("detail_edges")
+                    waitFor("Restored detail"){exposure.detail?.sharpening==old && exposure.detail?.inheritedEdge==inherited}
+                }
+                close("d5_readings");close("finder_fit")
                 click("m4_controls");click("finder_fit");click("finder_default")
                 close("finder_fit")
                 waitFor("Rejoin app default"){ready(PreviewView.ScaleType.FIT_CENTER)}
                 check(!store.contains(key))
             }finally{finish(cam)}
+            InterfaceSkin.install(app,graphite().apply {basic(true)})
+            val basicHome=start(DevelopUgandaGeneralHubActivity::class.java)
+            try{
+                waitFor("Basic lines home"){basicHome.hasWindowFocus() && (find("home_mode_MAIN")?.width ?: 0)>0}
+                ui {
+                    check(!raised())
+                    val face=StudioCardAppearance.resolve(app,StudioCardStyle.Role.CAMERA)
+                    check(face.pattern=="Solid" && face.fill==null && face.color==app.getColor(R.color.du_outline))
+                }
+                shot("Lines")
+            }finally{finish(basicHome)}
             InterfaceSkin.install(app,graphite().apply {setRaised(false)})
             val flat=camera()
             try{

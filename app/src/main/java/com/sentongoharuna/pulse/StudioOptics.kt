@@ -36,6 +36,8 @@ internal class StudioOptics(context:Context): View(context) {
         0xff435465.toInt(),0xff1c2637.toInt()),null)
     private val glass=RadialGradient(-12f,-14f,54f,intArrayOf(0x7cace1ff,0x240d4873,
         0x95110f24.toInt(),0xdd040714.toInt()),floatArrayOf(0f,.42f,.76f,1f),Shader.TileMode.CLAMP)
+    private val lensRim=RadialGradient(0f,0f,100f,intArrayOf(0xff070c14.toInt(),0xff131d2a.toInt(),
+        0xff4b5b72.toInt(),0xff192432.toInt(),0xff0d131d.toInt()),floatArrayOf(0f,.8f,.89f,.963f,1f),Shader.TileMode.CLAMP)
     private var spin:ValueAnimator?=null
     private var angle=0f
     private var detail=""
@@ -120,6 +122,7 @@ internal class StudioOptics(context:Context): View(context) {
         fun ring(r:Float,c:Int,b:Float) { pen.color=c;pen.strokeWidth=b;pen.style=Paint.Style.STROKE;canvas.drawCircle(0f,0f,r,pen) }
         disc(98f,base)
         if(dimensional){
+            if(style.ceramic){pen.shader=lensRim;disc(98f,Color.WHITE);pen.shader=null}
             pen.shader=barrel;ring(96.5f,Color.WHITE,6f);ring(80f,Color.WHITE,5f);pen.shader=null
             ring(93f,Color.BLACK,2f)
         }else ring(98f,mix(.57f),1.5f)
@@ -131,6 +134,7 @@ internal class StudioOptics(context:Context): View(context) {
             canvas.rotate(6f)
         }
         ring(80f,mix(.28f),2f)
+        canvas.save()
         canvas.rotate(angle+current.ordinal*9f)
         pen.style=Paint.Style.FILL
         // Ten overlapping iris segments, bounded by a machined outer ring.
@@ -146,6 +150,15 @@ internal class StudioOptics(context:Context): View(context) {
             pen.color=mix(.17f);pen.strokeWidth=1.25f
             canvas.drawLine(0f,-77f,30f,-26f,pen)
             canvas.rotate(36f)
+        }
+        canvas.restore()
+        if(dimensional && style.ceramic){
+            ring(74f,0x5b07101d,6f)
+            ring(48f,0x68050b16,5f)
+            if(style.glaze){
+                pen.style=Paint.Style.STROKE;pen.strokeWidth=2f;pen.color=0x95f1faff.toInt()
+                canvas.drawArc(-91f,-91f,91f,91f,200f,55f,false,pen)
+            }
         }
         ring(45f,mix(.22f),2f)
         disc(40f,base)

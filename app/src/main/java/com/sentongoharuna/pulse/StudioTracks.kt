@@ -35,7 +35,7 @@ internal object StudioTracks {
         v.thumbTintList=null
         v.progressDrawable=track
         track.level=level.roundToInt()
-        v.thumb=MetalThumb(d,accent,StudioHardware.metal(skin))
+        v.thumb=MetalThumb(d,accent,StudioHardware.metal(skin),skin.ceramic && skin.glaze)
         v.thumbOffset=(13*d).roundToInt()
         v.splitTrack=false
         v.setPaddingRelative(maxOf(v.paddingStart,v.thumbOffset),v.paddingTop,
@@ -65,7 +65,7 @@ internal object StudioTracks {
             if(level>0)surface(c,l,m-1.6f*d,l+(r-l)*level/10000f,m+1.6f*d,1.6f*d,accent)
         }
     }
-    private class MetalThumb(d:Float,accent:Int,metal:Int):Part(d,accent) {
+    private class MetalThumb(d:Float,accent:Int,metal:Int,private val glazed:Boolean):Part(d,accent) {
         private val gloss=LinearGradient(0f,2*d,0f,21*d,
             intArrayOf(ColorUtils.blendARGB(metal,Color.WHITE,.52f),metal,
                 ColorUtils.blendARGB(metal,Color.BLACK,.63f)),floatArrayOf(0f,.24f,1f),Shader.TileMode.CLAMP)
@@ -78,6 +78,7 @@ internal object StudioTracks {
             if(pushed)c.translate(0f,1.5f*d)
             surface(c,d,d,25*d,21*d,9*d,if(pushed)accent else 0xff94a5b3.toInt())
             surface(c,2*d,2*d,24*d,21*d,8*d,Color.WHITE,gloss)
+            if(glazed)surface(c,6*d,3*d,18*d,4.3f*d,d,0xb8ffffff.toInt())
             for(i in listOf(9,13,17))surface(c,(i-1)*d,6*d,(i+1)*d,16*d,d,
                 if(i==13)accent else 0xff101a26.toInt())
             c.restore()

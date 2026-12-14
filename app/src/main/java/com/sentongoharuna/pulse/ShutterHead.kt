@@ -22,7 +22,13 @@ internal class ShutterHead(look:InterfaceSkin){
     private val ready=StudioHardware.accent(skin,skin.accent)
     private val marked=skin.flag("knurl")
     private val label=skin.flag("shutterLegend",!skin.graphite)
-    private val edgeOnly=skin.string("releaseCap",if(skin.graphite)"Graphite" else "Red enamel")=="Graphite"
+    private val ceramic=skin.capFinish=="Ceramic"
+    private val edgeOnly=ceramic || skin.capFinish=="Graphite"
+    private val ceramicFace=RadialGradient(-13f,-22f,56f,intArrayOf(0xff73899e.toInt(),0xff435771.toInt(),
+        0xff243344.toInt(),0xff131e2c.toInt(),0xff090e18.toInt()),floatArrayOf(0f,.23f,.5f,.84f,1f),Shader.TileMode.CLAMP)
+    private val glaze=LinearGradient(-22f,-27f,-14f,-9f,0x66faffff,0x00d6f2ff,Shader.TileMode.CLAMP)
+    private val collar=SweepGradient(0f,0f,intArrayOf(0xff3c5265.toInt(),0xffbfdeef.toInt(),0xff263342.toInt(),
+        0xff0c151d.toInt(),0xffb7cddc.toInt(),0xffeaf2fd.toInt(),0xff3c5265.toInt()),null)
     fun draw(v:View,c:Canvas,state:State):Boolean{
         if(!StudioHardware.cameraRaised(v.context,skin) || !skin.flag("shutter3d"))return false
         val d=v.resources.displayMetrics.density
@@ -52,7 +58,7 @@ internal class ShutterHead(look:InterfaceSkin){
         fun disc(r:Float,color:Int,shader:Shader?=null){paint(color,shader);c.drawCircle(0f,0f,r,ink)}
         fun band(r:Float,color:Int,t:Float){paint(color,null,t);c.drawCircle(0f,0f,r,ink)}
         band(49.1f,outline,minOf(3f,weight/unit+1.25f))
-        disc(48.5f,Color.WHITE,rim)
+        disc(48.5f,Color.WHITE,if(ceramic)collar else rim)
         disc(46.3f,0xff070c12.toInt())
         if(marked){
             c.save()
@@ -65,17 +71,36 @@ internal class ShutterHead(look:InterfaceSkin){
         }
         if(edgeOnly){
             // Continuous signal ring, a deep socket and a single moving graphite cap.
-            band(39.7f,ColorUtils.setAlphaComponent(lamp,38),8.6f)
+            if(!ceramic)band(39.7f,ColorUtils.setAlphaComponent(lamp,38),8.6f)
+            else band(39.7f,0xff01060b.toInt(),7.1f)
             band(39.7f,lamp,3.7f)
             disc(36f,0xff101012.toInt())
             c.save()
             c.translate(0f,push-2f)
-            disc(32.6f,Color.WHITE,top)
+            if(ceramic){
+                disc(33.7f,Color.WHITE,collar)
+                disc(32.6f,Color.WHITE,ceramicFace)
+                band(29.6f,0x3d96b2cc,1f)
+                if(skin.glaze && push==0f){
+                    paint(0xffffffff.toInt(),glaze)
+                    c.drawOval(-22f,-27f,13f,-11.5f,ink)
+                    paint(0x91ffffff.toInt(),null,1.5f)
+                    c.drawArc(-29f,-29f,29f,29f,215f,51f,false,ink)
+                }
+                paint(0x66000715,null,1.7f)
+                c.drawArc(-30f,-30f,30f,30f,19f,127f,false,ink)
+            }else disc(32.6f,Color.WHITE,top)
             paint(0x98ffffff.toInt(),null,1.15f)
             c.drawArc(-31.9f,-31.9f,31.9f,31.9f,200f,128f,false,ink)
             if(label)c.translate(0f,-4f)
             when(state){
-                State.READY->disc(7.1f,if(enabled)0xffff3535.toInt() else lamp)
+                State.READY->{
+                    if(ceramic){
+                        disc(10.5f,0xff09121d.toInt())
+                        disc(8.6f,if(enabled)0xffff3e44.toInt() else lamp)
+                        if(enabled && skin.glaze){paint(0x98ffffff.toInt());c.drawOval(-5f,-6f,2f,-3f,ink)}
+                    }else disc(7.1f,if(enabled)0xffff3535.toInt() else lamp)
+                }
                 State.STOP->{paint(Color.WHITE);c.drawRoundRect(-8f,-8f,8f,8f,2.4f,2.4f,ink)}
                 State.PHOTO->{disc(12f,lamp);disc(8f,0xff303134.toInt());disc(4f,lamp)}
                 State.WAIT,State.SAVING->{

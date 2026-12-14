@@ -23,7 +23,18 @@ internal class NaturalDetail(
     private val edge=supported(info,R.EDGE_MODE,C.EDGE_AVAILABLE_EDGE_MODES)
     private val still=mode.still
     private val lowLight=(a as? DevelopUgandaCameraActivity)?.v247DetailProfile()=="LOW LIGHT"
-    private val defaultFine=!still && !lowLight
+    private val defaultFine=!lowLight
+    private val edgeKey="$key.edge10"
+    val inheritedEdge get()=!prefs.contains(edgeKey)
+    val canTuneEdge get()=manual?.edge==null && R.EDGE_MODE_OFF in edge && preferredEdge(edge,still)!=null
+    val canTuneTexture get()=manual?.noise==null && eligible && !fastFilter
+    val sharpening get()=prefs.getBoolean(edgeKey,true)
+    fun sharpen(on:Boolean?){
+        val edit=prefs.edit()
+        if(on==null)edit.remove(edgeKey) else edit.putBoolean(edgeKey,on)
+        edit.apply()
+    }
+    fun restoreTexture(){prefs.edit().remove(key).apply()}
     val fine get()=prefs.getBoolean(key,defaultFine)
     private val normal get()=pick(nr,fine)
     val fastAvailable get()=R.NOISE_REDUCTION_MODE_FAST in nr && manual?.noise==null && normal!=null
@@ -31,7 +42,7 @@ internal class NaturalDetail(
     fun fast(enabled:Boolean){prefs.edit().putBoolean("$key.fast6",enabled).apply()}
     val noise get()=if(fastFilter) R.NOISE_REDUCTION_MODE_FAST else normal
     val eligible=noise!=null && pick(nr,true)!=null && pick(nr,false)!=null && pick(nr,true)!=pick(nr,false)
-    private val boundary=listOf(R.EDGE_MODE_OFF,R.EDGE_MODE_FAST).firstOrNull{it in edge}
+    private val boundary get()=if(!sharpening && R.EDGE_MODE_OFF in edge) R.EDGE_MODE_OFF else preferredEdge(edge,still)
     private val manual get()=(a as? DevelopUgandaCameraActivity)?.detailOverrides()
     val noiseLabel get()="NR "+nrName(manual?.noise ?: noise)
     val edgeLabel get()="Edge "+edgeName(manual?.edge ?: boundary)
@@ -42,6 +53,12 @@ internal class NaturalDetail(
         (overrides?.edge ?: boundary)?.let{b.setCaptureRequestOption(R.EDGE_MODE,it)}
     }
     companion object {
+        // Leave unsupported keys to the device. Never force the slower still mode on video.
+        fun preferredEdge(modes:IntArray,still:Boolean):Int?=when{
+            still && R.EDGE_MODE_HIGH_QUALITY in modes -> R.EDGE_MODE_HIGH_QUALITY
+            R.EDGE_MODE_FAST in modes -> R.EDGE_MODE_FAST
+            else -> null
+        }
         fun pick(modes:IntArray,fine:Boolean):Int? {
             val light=R.NOISE_REDUCTION_MODE_MINIMAL
             val fast=R.NOISE_REDUCTION_MODE_FAST
@@ -75,6 +92,7 @@ internal class DetailReadings {
     private var scanning=0
     private var missed=0
     private var slow=0
+    private var crisp=0
     private var known=0
     private var minIso=Int.MAX_VALUE
     private var maxIso=0
@@ -110,6 +128,7 @@ internal class DetailReadings {
         val risk=ns!=null && ns>16_666_667L
         if(ns!=null && ns>0){
             known++
+            if(ns<=10_100_000L)crisp++
             shortest=minOf(shortest,ns);longest=maxOf(longest,ns)
         }
         if(risk)slow++
@@ -123,6 +142,7 @@ internal class DetailReadings {
         "Noise reduction "+(lastNr?.let{NaturalDetail.nrName(it)} ?: "unknown")+"  ·  Edge "+(lastEdge?.let{NaturalDetail.edgeName(it)} ?: "unknown"),
         "Tone map  ·  "+when(lastTone){F.TONEMAP_MODE_CONTRAST_CURVE->"custom curve";null->"unknown";else->"device mode "+lastTone},
         "AF callbacks  ·  $focused focused  /  $scanning scanning  /  $missed unfocused",
+        if(known>0)"1/100 s or faster (±1%)  ·  $crisp of $known shutter readings" else "No shutter readings",
         "Slower than 1/60 s  ·  $slow of $known shutter readings",
         if(known>0)String.format(Locale.US,"Measured shutter  ·  %.2f to %.2f ms",shortest/1e6,longest/1e6) else "Shutter unavailable",
         if(maxIso>0)"Measured ISO  ·  $minIso to $maxIso" else "ISO unavailable",

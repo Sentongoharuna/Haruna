@@ -35,6 +35,12 @@ internal object StudioCardAppearance {
         }
     }
     fun resolve(context: Context, role: StudioCardStyle.Role?): Face {
+        val skin=InterfaceSkin.active(context)
+        if(skin.basicLines){
+            val d=context.resources.displayMetrics.density
+            return Face(context.getColor(R.color.du_outline),(d*skin.thick).roundToInt().coerceAtLeast(1),
+                "Solid",d*skin.corners,null,.08f)
+        }
         val saved = StudioCardStyle.prefs(context).all
         fun value(part: Part): String {
             val local = role?.let { saved[key(it, part)] as? String }

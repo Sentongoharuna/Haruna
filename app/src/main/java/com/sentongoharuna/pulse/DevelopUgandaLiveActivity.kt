@@ -2456,6 +2456,10 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     )
                 }
 
+                if(selectedQuality==Quality.UHD && liveRequestedFps()==30 && masterVideo.format==null){
+                    selectedCameraInfo?.supportedFrameRateRanges?.firstOrNull{it.lower==30 && it.upper==30}
+                        ?.let{videoBuilder.setTargetFrameRate(it)}
+                }
                 masterVideo.format?.let { if(direct)videoBuilder.setTargetFrameRate(android.util.Range(it.hz,it.hz)) }
                 videoCapture =
                     videoBuilder.build()
@@ -2578,7 +2582,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                     recovered
                 }
 
-                camera?.let {exposureControl.bind(it,liveRequestedFps());modeConsole.ready()}
+                camera?.let {exposureControl.bind(it,liveRequestedFps(),videoSize=videoCapture?.resolutionInfo?.resolution);modeConsole.ready()}
 
                 if (!direct) watchLiveStart(generation)
                 masterVideo.bound(camera,videoCapture?.resolutionInfo?.resolution)

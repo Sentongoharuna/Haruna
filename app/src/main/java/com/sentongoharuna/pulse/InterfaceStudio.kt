@@ -98,6 +98,10 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
                             else intArrayOf(android.R.attr.state_enabled)
                         plate.draw(c)
                     }
+                    if(skin.basicLines){
+                        p.style=Paint.Style.STROKE;p.strokeWidth=skin.thick.toFloat();p.color=a.getColor(R.color.du_outline)
+                        c.drawRoundRect(left,35f,edge,76f,12f,12f,p)
+                    }
                     text("Try next state",left+9f,59f,edge-left-18f,13f,skin.ink,true)
                 }
                 c.restore()
@@ -108,15 +112,20 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             text("Clarity    ·    3× loupe",left,72f,split-left-6f,11f,ColorUtils.blendARGB(skin.ink,skin.panel,.18f),false)
             val end=w-gap-10f
             if(skin.depth>0)box(split,28f,end,69f+skin.depth,radius,Color.BLACK)
-            box(split,27f,end,68f,radius,skin.primary)
-            p.style=Paint.Style.STROKE;p.strokeWidth=1f;p.color=skin.accent
+            box(split,27f,end,68f,radius,if(skin.basicLines)skin.page else skin.primary)
+            p.style=Paint.Style.STROKE;p.strokeWidth=skin.thick.toFloat();p.color=if(skin.basicLines)a.getColor(R.color.du_outline) else skin.accent
             c.drawRoundRect(split,27f,end,68f,radius,radius,p)
-            if(Relief.coat(skin)!="Original" && skin.depth>0){
+            if(skin.ceramic && skin.depth>0 && skin.flag("keyDepth") && SwitchDesign.raised(context)){
+                val key=StudioHardware.plate(skin,StudioHardware.Part.KEY,1f,radius,skin.accent)
+                key.setBounds(split.toInt()+1,28,end.toInt()-1,67)
+                key.state=intArrayOf(android.R.attr.state_enabled)
+                key.draw(c)
+            }else if(Relief.coat(skin)!="Original" && skin.depth>0){
                 GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,Relief.colors(skin)).apply {
                     cornerRadius=radius;setBounds(split.toInt()+1,28,end.toInt()-1,67);draw(c)
                 }
             }
-            if(Relief.legend(skin)!="Plain")text("Open",split+(end-split)*.19f,if(Relief.legend(skin)=="Raised")53f else 51f,(end-split)*.58f,14f,Color.BLACK,false)
+            if(!skin.basicLines && Relief.legend(skin)!="Plain")text("Open",split+(end-split)*.19f,if(Relief.legend(skin)=="Raised")53f else 51f,(end-split)*.58f,14f,Color.BLACK,false)
             text("Open",split+(end-split)*.19f,52f,(end-split)*.58f,14f,skin.ink,false)
             c.restore()
         }
@@ -240,7 +249,28 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         },null,null,null)
         return b
     }
+    private fun layoutChoice(){
+        val grid=StudioTileGrid(a,110,2)
+        fun item(basic:Boolean,title:String,id:String){
+            grid.addView(action(title,id) {
+                skin.basic(basic)
+                draw(currentTab)
+            }.apply{
+                isSelected=skin.basicLines==basic
+                if(isSelected)setTextColor(theme.accent)
+                contentDescription=title+if(isSelected)", selected" else ""
+            })
+        }
+        item(false,"Custom look","custom_look")
+        item(true,"Basic lines","basic_lines")
+        add(grid)
+        if(skin.basicLines){
+            note("Flat buttons with blue-grey outlines. Custom look restores your saved finish and depth.")
+            slider("lineWeight","Line thickness",1,3,skin.thick," dp")
+        }
+    }
     private fun looks() {
+        layoutChoice()
         val grid=StudioTileGrid(a,134,2)
         for(pack in InterfaceSkin.Finish.entries) {
             val b=action(pack.label,"look_"+pack.name) {
@@ -292,23 +322,30 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             }
             add(grid)
         }
-        row("App buttons and cards","surface",listOf("3D","Flat"),if(StudioHardware.on(skin))"3D" else "Flat"){
+        layoutChoice()
+        if(!skin.basicLines)row("App buttons and cards","surface",listOf("3D","Flat"),if(StudioHardware.on(skin))"3D" else "Flat"){
             skin.setRaised(it=="3D")
         }
         row("Camera buttons","finder",listOf("Follow app","3D","Flat"),skin.cameraDepth){
-            skin.spec.put("cameraDepth",it)
+            skin.chooseCameraDepth(it)
         }
         row("Default camera view","framing",listOf("Fill screen","Fit whole frame"),if(skin.defaultFit)"Fit whole frame" else "Fill screen"){
             skin.spec.put("finderFit",it=="Fit whole frame")
         }
         note("Fill puts controls over the picture and may crop the preview edges. Fit can leave bars. Recordings are unchanged. Each camera can override this under Set, Pro or Expert.")
+        if(skin.basicLines){
+            add(action("Restore thin lines and flat camera","line_reset"){
+                skin.spec.remove("lineWeight");skin.spec.remove("lineCamera");draw(2)
+            })
+            return
+        }
         add(action("Restore linked controls and fill screen","surface_reset") {
             skin.setRaised(true)
             skin.spec.remove("cameraDepth");skin.spec.remove("finderFit")
             draw(2)
         })
         if(!SwitchDesign.raised(a))note("Widgets & switches has raised edges turned off. Choosing 3D for the camera still raises its buttons.")
-        val finishes=StudioTileGrid(a,82,3)
+        val finishes=StudioTileGrid(a,108,2)
         fun preset(name:String,metal:String,light:String,cap:String){
             finishes.addView(action(name,"metal_"+name){
                 skin.spec.put("hardware",true).put("keyFinish",metal).put("pilot",light)
@@ -316,19 +353,21 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
                 if(skin.depth==0)skin.spec.put("relief",2)
                 draw(2,false)
             }.apply{
-                isSelected=skin.string("pilot","Follow theme")==light && Relief.coat(skin)==metal &&
-                    skin.string("releaseCap",if(skin.graphite)"Graphite" else "Red enamel")==cap
+                isSelected=skin.string("pilot","Follow theme")==light && skin.surfaceFinish==metal &&
+                    skin.capFinish==cap
                 contentDescription="$name. $metal, $light indicator, $cap shutter"
                 minWidth=0;minimumWidth=0;setPadding(0,0,0,0)
             })
         }
+        preset("Ceramic","Ceramic","Follow theme","Ceramic")
         preset("Studio","Titanium","Ice","Red enamel")
         preset("Field","Graphite","Lime","Graphite")
         preset("Classic","Brass","Amber","Red enamel")
         add(finishes)
         choices("Indicator colour","pilot",listOf("Follow theme","Ice","Lime","Amber"),"Follow theme")
-        choices("Shutter cap","releaseCap",listOf("Red enamel","Graphite"),if(skin.graphite)"Graphite" else "Red enamel")
-        choices("3D button surface","keyFinish",listOf("Original","Graphite","Titanium","Brass"),Relief.coat(skin))
+        choices("Shutter cap","releaseCap",listOf("Ceramic","Red enamel","Graphite"),skin.capFinish)
+        choices("3D button surface","keyFinish",listOf("Ceramic","Original","Graphite","Titanium","Brass"),skin.surfaceFinish)
+        control("glaze","Ceramic reflections")
         choices("3D labels","keyLegend",listOf("Plain","Raised","Engraved"),"Plain")
         slider("relief","Raised edge depth",1,3,skin.n("relief",2,1,3))
         note("Shutter and viewfinder")
@@ -345,10 +384,10 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         control("indexPlates","Numbered sections")
         control("pilots","Button status lights")
         control("travel3d","Depress keys on touch")
-        control("sliders3d","Metal slider grips")
-        control("switchMetal","Metal switch caps")
+        control("sliders3d","Raised slider grips")
+        control("switchMetal","Raised switch caps")
         add(action("Restore 3D defaults","metal_reset") {
-            (hardware+listOf("keyFinish","keyLegend","pilot","releaseCap","relief")).forEach { skin.spec.remove(it) }
+            (hardware+listOf("glaze","keyFinish","keyLegend","pilot","releaseCap","relief")).forEach { skin.spec.remove(it) }
             draw(2)
         })
         control("photoDials","Show 3D photo dials",false)

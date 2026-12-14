@@ -25,8 +25,8 @@ android {
         minSdk = 24
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29819
-        versionName = "298.19-graphite"
+        versionCode = 29820
+        versionName = "298.20-ceramic"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 

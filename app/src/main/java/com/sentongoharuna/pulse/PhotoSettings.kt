@@ -65,7 +65,7 @@ internal object StillCapabilities {
         available && ImageCapture.OUTPUT_FORMAT_RAW_JPEG in ImageCapture.getImageCaptureCapabilities(info).supportedOutputFormats
     }.getOrDefault(false)
 
-    /** Temporary photo-only overrides. Never force a sharpening kernel. */
+    /** Photo capture preferences. Explicit lens controls are applied last. */
     fun quality(info:CameraInfo,b:CaptureRequestOptions.Builder,detail:NaturalDetail?=null):CaptureRequestOptions {
         val i=Camera2CameraInfo.from(info)
         val known=CameraDeviceProbe.latest?.lens(i.cameraId)?.characteristics
@@ -74,8 +74,8 @@ internal object StillCapabilities {
             val supported=known?.get(options) ?: i.getCameraCharacteristic(options) ?: return
             preferred.firstOrNull {it in supported}?.let {b.setCaptureRequestOption(key,it)}
         }
-        request(R.NOISE_REDUCTION_MODE,C.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES,R.NOISE_REDUCTION_MODE_HIGH_QUALITY)
-        request(R.EDGE_MODE,C.EDGE_AVAILABLE_EDGE_MODES,R.EDGE_MODE_OFF,R.EDGE_MODE_FAST)
+        request(R.NOISE_REDUCTION_MODE,C.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES,R.NOISE_REDUCTION_MODE_MINIMAL,R.NOISE_REDUCTION_MODE_FAST,R.NOISE_REDUCTION_MODE_HIGH_QUALITY)
+        request(R.EDGE_MODE,C.EDGE_AVAILABLE_EDGE_MODES,R.EDGE_MODE_HIGH_QUALITY,R.EDGE_MODE_FAST)
         request(R.TONEMAP_MODE,C.TONEMAP_AVAILABLE_TONE_MAP_MODES,R.TONEMAP_MODE_HIGH_QUALITY)
         request(R.COLOR_CORRECTION_ABERRATION_MODE,C.COLOR_CORRECTION_AVAILABLE_ABERRATION_MODES,R.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY)
         request(R.SHADING_MODE,C.SHADING_AVAILABLE_MODES,R.SHADING_MODE_HIGH_QUALITY,R.SHADING_MODE_FAST)

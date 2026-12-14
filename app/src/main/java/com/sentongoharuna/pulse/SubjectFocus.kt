@@ -13,7 +13,7 @@ internal class SubjectFocus {
     var observed=false
         private set
     fun read(number:Long,state:Int?,lens:Int?):Boolean {
-        if(lastFrame==number)return false
+        if(number<=lastFrame)return false
         lastFrame=number
         if(state!=null && state!=F.CONTROL_AF_STATE_INACTIVE || lens==F.LENS_STATE_MOVING)observed=true
         val stable=lens!=F.LENS_STATE_MOVING &&
@@ -22,6 +22,9 @@ internal class SubjectFocus {
         return consecutive>=2
     }
     companion object {
+        fun inTransit(mode:Int?,state:Int?,lens:Int?):Boolean =
+            mode!=F.CONTROL_AF_MODE_OFF && (lens==F.LENS_STATE_MOVING ||
+                state==F.CONTROL_AF_STATE_ACTIVE_SCAN || state==F.CONTROL_AF_STATE_PASSIVE_SCAN)
         fun settle(controller:ExposureController?,valid:()->Boolean,done:(Boolean)->Unit){
             // The preceding CameraX scan succeeded. Some cameras expose no AF state.
             if(controller==null){done(valid());return}

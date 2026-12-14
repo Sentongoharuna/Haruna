@@ -11626,7 +11626,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun coreRequestFocus(
         x: Float,
         y: Float,
-        hold: Boolean
+        hold: Boolean,
+        retry: Boolean = false
     ) {
         val cam = camera ?: run {
             toast("Camera is not ready")
@@ -11653,7 +11654,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         coreFocusGeneration = token
 
         try {
-            val point = previewView.meteringPointFactory.createPoint(px, py, focusArea())
+            val area=focusArea()
+            val point = previewView.meteringPointFactory.createPoint(px, py, if(retry)maxOf(area,.15f) else area)
             val afProbe = FocusMeteringAction.Builder(
                 point,
                 FocusMeteringAction.FLAG_AF
@@ -11665,7 +11667,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val fixed=runCatching { Camera2CameraInfo.from(cam.cameraInfo)
                 .getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)==0f }.getOrDefault(false)
             val supportsAf = !fixed && cam.cameraInfo.isFocusMeteringSupported(afProbe)
-            val supportsAe = exposureControl.autoPreview && cam.cameraInfo.isFocusMeteringSupported(aeProbe)
+            val supportsAe = !retry && exposureControl.autoPreview && cam.cameraInfo.isFocusMeteringSupported(aeProbe)
             val flags =
                 (if (supportsAf) FocusMeteringAction.FLAG_AF else 0) or
                     (if (supportsAe) FocusMeteringAction.FLAG_AE else 0)
@@ -11682,7 +11684,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             if (hold) {
                 action.disableAutoCancel()
             } else {
-                action.setAutoCancelDuration(3L, TimeUnit.SECONDS)
+                // Release a temporary video tap sooner so continuous AF can follow distance changes.
+                val still=captureModes[captureModeIndex]=="PHOTO"
+                action.setAutoCancelDuration(if(still)3000L else 1600L, TimeUnit.MILLISECONDS)
             }
 
             focusAttempted = supportsAf
@@ -11706,6 +11710,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val result = runCatching { future.get() }
                 fun present(ok:Boolean) {
                     if(coreFocusGeneration!=token || camera!==cam || isFinishing || isDestroyed)return
+                    if(!ok && supportsAf && !supportsAe && !retry && !hold && area<.15f &&
+                        !proSensorTouched && !exposureControl.pinned && !exposureControl.otherFocus &&
+                        result.isSuccess && cameraActivityResumed){
+                        // A small low-contrast subject gets one wider AF-only retry at the same centre.
+                        coreRequestFocus(px,py,false,true)
+                        return
+                    }
                     focusSuccessful=if(supportsAf)ok else null
                     val confirmed=result.isSuccess && (!supportsAf || ok)
                     focusLockActive=hold && confirmed
@@ -12140,7 +12151,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val target = requestedVideoFps()
         return info.supportedFrameRateRanges
             .filter { it.upper == target }
-            .minByOrNull { it.lower }
+            .maxByOrNull { it.lower }
     }
 
     private fun f9AttachCaptureTelemetry(previewBuilder: Preview.Builder) {
@@ -13273,6 +13284,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val videoBuilder =
                     VideoCapture.Builder(recorder)
 
+                if(quality==Quality.UHD && requestedVideoFps()==30 && masterVideo.format==null){
+                    selectedCameraInfo?.supportedFrameRateRanges?.firstOrNull{it.lower==30 && it.upper==30}
+                        ?.let{videoBuilder.setTargetFrameRate(it)}
+                }
                 if (mainControlsEnabled() && selectedCameraInfo != null) {
                     (if (nightRate.bound) 30 else proFps)?.let { target -> selectedCameraInfo.supportedFrameRateRanges.firstOrNull {
                         it.lower == target && it.upper == target
@@ -13438,7 +13453,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
             proCameraData()
             proMeterX=.5f;proMeterY=.5f;hasFocusTap=false
-            if(!boundPhoto.vendor)camera?.let {exposureControl.bind(it,requestedVideoFps(),photoMode)}
+            if(!boundPhoto.vendor)camera?.let {exposureControl.bind(it,requestedVideoFps(),photoMode,if(photoMode)null else videoCapture?.resolutionInfo?.resolution)}
             if (!boundPhoto.enabled && mainControlsEnabled() && photoMode && camera?.cameraInfo?.hasFlashUnit()==true) imageCapture?.flashMode=proFlash
             val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
             if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"

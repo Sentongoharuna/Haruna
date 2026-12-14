@@ -81,6 +81,8 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
     private var metalEnabled=false
     private var flat=false
     private var darkWell=false
+    private val ceramicCap=GradientDrawable(TOP_BOTTOM,intArrayOf(0xff8399ad.toInt(),0xff405369.toInt(),
+        0xff233347.toInt(),0xff111c2a.toInt(),0xff41526a.toInt()))
     private val graphiteCap=GradientDrawable(TOP_BOTTOM,intArrayOf(0xff515156.toInt(),0xff38383d.toInt(),0xff2a2a2e.toInt()))
     private val pilot=StudioHardware.accent(design,design.accent)
     private val cap=if(design.knob=="Silver") GradientDrawable(TOP_BOTTOM,intArrayOf(0xffffffff.toInt(),0xffbdc8d1.toInt(),0xff61717e.toInt())) else GradientDrawable(TOP_BOTTOM,intArrayOf(0xff66676a.toInt(),0xff26272a.toInt(),0xff0a0b0f.toInt()))
@@ -221,9 +223,14 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
                 ink.color=0xb0000000.toInt()
                 canvas.drawRoundRect(center-25f,3f,center+25f,41f,19f,19f,ink)
                 layer(canvas,ring,center-24f,2.5f,center+24f,38f,18f)
-                layer(canvas,graphiteCap,center-23f,3.7f,center+23f,37f,17f)
+                val ceramic=design.ceramic && metalEnabled
+                layer(canvas,if(ceramic)ceramicCap else graphiteCap,center-23f,3.7f,center+23f,37f,17f)
+                if(ceramic && design.glaze){
+                    ink.color=0x54e9f6ff
+                    canvas.drawRoundRect(center-13f,6.2f,center+8f,8f,1f,1f,ink)
+                }
                 val signal=if(metalEnabled)pilot else Color.WHITE
-                ink.color=ColorUtils.setAlphaComponent(signal,(lit*37).toInt())
+                ink.color=if(ceramic)0xff0c1520.toInt() else ColorUtils.setAlphaComponent(signal,(lit*37).toInt())
                 canvas.drawRoundRect(center-11f,16f,center+11f,25f,5f,5f,ink)
                 ink.color=ColorUtils.blendARGB(0xffa2a3a6.toInt(),signal,lit)
                 canvas.drawRoundRect(center-7.5f,18.5f,center+7.5f,22.5f,2f,2f,ink)

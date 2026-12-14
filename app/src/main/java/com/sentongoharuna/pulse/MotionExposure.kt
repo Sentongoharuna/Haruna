@@ -39,9 +39,15 @@ internal enum class MotionExposure(val title:String,val limitNs:Long) {
     }
     companion object {
         private fun key(page:DevelopUgandaCameraPage,mode:ShootMode,lens:String)="detail5.$page.$mode.$lens."
-        fun read(c:Context,page:DevelopUgandaCameraPage,mode:ShootMode,lens:String):MotionExposure{
+        fun defaultFor(mode:ShootMode,shortSide:Int,hz:Int):MotionExposure =
+            if(mode==ShootMode.VIDEO && shortSide>=2160 && hz==30) MOTION else BALANCED
+        fun clear(c:Context,page:DevelopUgandaCameraPage,mode:ShootMode,lens:String){
+            WorkflowSetup.prefs(c).edit().remove(key(page,mode,lens)+"motion").apply()
+        }
+        fun read(c:Context,page:DevelopUgandaCameraPage,mode:ShootMode,lens:String,
+                 fallback:MotionExposure=BALANCED):MotionExposure{
             val name=WorkflowSetup.prefs(c).getString(key(page,mode,lens)+"motion",null)
-            return entries.firstOrNull{it.name==name} ?: BALANCED
+            return entries.firstOrNull{it.name==name} ?: fallback
         }
         fun save(c:Context,page:DevelopUgandaCameraPage,mode:ShootMode,lens:String,value:MotionExposure){
             WorkflowSetup.prefs(c).edit().putString(key(page,mode,lens)+"motion",value.name).apply()
