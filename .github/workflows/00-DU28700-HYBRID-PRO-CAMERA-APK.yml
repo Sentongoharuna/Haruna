@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: --dns-result-order=ipv4first
     timeout-minutes: 112
@@ -135,10 +135,10 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          cores: 4
+          cores: 2
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim -camera-front emulated -feature -Vulkan
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -feature -Vulkan
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
@@ -160,10 +160,10 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          cores: 4
+          cores: 2
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim -camera-front emulated -feature -Vulkan
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -feature -Vulkan
           emulator-boot-timeout: 600
           disable-animations: true
           script: |

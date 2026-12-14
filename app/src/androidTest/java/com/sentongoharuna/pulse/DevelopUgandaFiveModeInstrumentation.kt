@@ -275,6 +275,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureHoldsForOneMinute" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)
                         else future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     } catch (timeout: TimeoutException) {
+                        Thread.getAllStackTraces().filterKeys {
+                            it.name=="main" || it.name=="du-device-test-body"
+                        }.forEach { (thread,trace)->
+                            android.util.Log.e("DU_DESIGN","$name timed out on ${thread.name}\n"+trace.take(24).joinToString("\n"))
+                        }
                         future.cancel(true)
                         throw AssertionError(
                             "$name exceeded its device-test limit",

@@ -36,7 +36,17 @@ internal fun checkFootageMenu(test:Instrumentation,app:Context,fold:Boolean)=wit
         }
         val p=DevelopUgandaCameraPage.MAIN
         val a=start(DevelopUgandaGeneralHubActivity::class.java)
-        fun pic(n:String) {test.waitForIdleSync();SystemClock.sleep(450);saveWorkflowScreenshot(test,app,"Video"+n)}
+        fun step(message:String){ android.util.Log.i("DU_Screen","Recording options fold=$fold: $message") }
+        fun pic(n:String) {
+            // The live feed keeps updating. Wait for the specific view to have a
+            // visible layout, independent of other messages on the UI queue.
+            val target=if(n.endsWith("Signal")) "resolution_summary" else "footage_status"
+            step("Layout $n")
+            waitFor("Visible $n"){ find(target)?.let { it.isShown && it.width>0 && it.height>0 }==true }
+            SystemClock.sleep(450)
+            saveWorkflowScreenshot(test,app,"Video"+n)
+            step("Saved $n")
+        }
         try {
             click("home_movie_quality")
             val original=FinderPlan.read(app,p)
@@ -47,6 +57,7 @@ internal fun checkFootageMenu(test:Instrumentation,app:Context,fold:Boolean)=wit
             pic(if(fold)"PanelFold" else "PanelPhone")
             click("footage_rich")
             check(ui {find("footage_boost")==null})
+            step("Restoring camera-specific settings")
             click("footage_restore")
             check(FinderPlan.read(app,p)==original && Clarity.cameraStyle(app,p)==originalStyle)
             close("footage_status")
@@ -62,7 +73,9 @@ internal fun checkFootageMenu(test:Instrumentation,app:Context,fold:Boolean)=wit
         var camera:android.app.Activity?=null
         try {
             val profile=if(fold)DevelopUgandaModeProfiles.live else DevelopUgandaModeProfiles.main
+            step("Starting camera")
             camera=start(profile.destination){putExtra(RecordingResolution.OPEN,true)}
+            step("Waiting for preview and encoder")
             waitFor("Preview and encoder readout") {
                 val label=(find("resolution_summary") as? TextView)?.text?.toString().orEmpty()
                 label.contains("Preview") && label.contains("×") && !label.contains("Preview Unknown")
