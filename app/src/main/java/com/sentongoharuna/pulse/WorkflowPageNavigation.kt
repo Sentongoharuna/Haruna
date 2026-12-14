@@ -32,7 +32,6 @@ internal object WorkflowPageNavigation {
             if (sections.isEmpty()) visibility = View.GONE
         }
         val buttons = mutableListOf<Button>()
-        val markers = mutableListOf<View>()
         val bounds = Rect()
         var current = -1
         fun select(index: Int) {
@@ -40,7 +39,6 @@ internal object WorkflowPageNavigation {
             current = index
             buttons.forEachIndexed { i, button ->
                 button.isSelected = i == index
-                markers[i].visibility = if (i == index && InterfaceSkin.active(context).tab!="Outline") View.VISIBLE else View.INVISIBLE
             }
             if (rail.width == 0 || row.childCount <= index) return
             val slot = row.getChildAt(index)
@@ -88,19 +86,10 @@ internal object WorkflowPageNavigation {
                     }
                 }
             }
-            val marker = View(context).apply {
-                setBackgroundColor(InterfaceSkin.active(context).stage(title))
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }
             buttons += button
-            markers += marker
             val slot = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(button, LinearLayout.LayoutParams(-1, -2))
-                addView(marker, LinearLayout.LayoutParams(-1, (context.resources.displayMetrics.density * 2).toInt().coerceAtLeast(1)).apply {
-                    marginStart = theme.spacingUnitPx
-                    marginEnd = theme.spacingUnitPx
-                })
             }
             row.addView(slot, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = theme.spacingUnitPx / 2 })
         }

@@ -46,7 +46,7 @@ internal object StudioHardware {
             Part.TAB->"tabDepth"
             else->"keyDepth"
         }
-        if(!skin.flag(key) || (part==Part.TAB && skin.tab!="Key"))return false
+        if(part==Part.TAB || !skin.flag(key))return false
         val d=v.resources.displayMetrics.density
         // Only touchable keys receive a filled face. Meter and overlay bounds stay clear.
         val surface=if(part==Part.FINDER && (v.isClickable || v is android.widget.Button) && (skin.graphite || skin.cameraDepth=="3D"))Part.KEY else part
@@ -197,11 +197,11 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
         line(if(panel)0x84ffffff.toInt() else Color.WHITE,lip,if(pressed)null else edge)
         if(pressed)p.color=0x79000000
         box(radius-lip)
-        if(focused || (active && !panel && (!graphite || !spec.lamps || r.width()<=40*d || r.height()<=25*d))){
+        if(focused || (active && !panel && (!graphite || part==StudioHardware.Part.MODE || !spec.lamps || r.width()<=40*d || r.height()<=25*d))){
             line(ColorUtils.setAlphaComponent(spec.accent,if(focused)255 else 150),if(focused)lip*1.9f else lip)
             box(radius-lip)
         }
-        if(spec.lamps && !panel && enabled && (active || part==StudioHardware.Part.MODE ||
+        if(spec.lamps && !panel && part!=StudioHardware.Part.MODE && enabled && (active ||
                 part==StudioHardware.Part.MAIN) && r.width()>40*d && r.height()>25*d){
             val mid=r.centerX()
             val half=minOf(r.width()*.115f,d*9f)

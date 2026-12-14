@@ -813,6 +813,9 @@ need(instrument_source.count("setShadowLayer(") == 5 and
      read("CameraPreviewStyle.kt").count("paint.setShadowLayer(radius, 0f, 0f, Color.BLACK)") == 1 and
      instrument_source.count("setShadowLayer(0f") == 3,
      "only the neutral glyph edge may add preview contrast")
+need("markers[" not in read("WorkflowPageNavigation.kt") and
+     'ring(mark)' in presentation and 'ring(line)' in presentation,
+     "Page navigation must use a single ring with no marker below it")
 hardware_shaders = {
     # Ceramic reflections are restricted to these cached UI shaders.
     "StudioHardware.kt": {"LinearGradient": 3, "RadialGradient": 1},

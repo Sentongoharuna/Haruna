@@ -71,7 +71,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
     }
     val type get()=string("family","System")
     val tintIcons get()=string("iconTone",if(graphite)"White" else "Colour")
-    val tab get()=if(basicLines)"Outline" else string("tabs","Key")
+    val tab get()="Outline" // Older imported tab styles now use the same single ring.
     val tools get()=string("order","").split(",").filter { it.isNotBlank() }.distinct()
     val layout get()=string("columns","Adaptive")
     fun stage(name:String):Int {

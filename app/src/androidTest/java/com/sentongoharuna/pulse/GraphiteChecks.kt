@@ -128,7 +128,14 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
             val home=start(DevelopUgandaGeneralHubActivity::class.java)
             try{
                 waitFor("Graphite home"){home.hasWindowFocus() && (find("home_mode_MAIN")?.width ?: 0)>0}
-                ui{check(raised())}
+                ui{
+                    check(raised())
+                    val tab=requireNotNull(find("studio_section_tab") as? android.widget.TextView)
+                    check(tab.paintFlags and android.graphics.Paint.UNDERLINE_TEXT_FLAG==0)
+                    check((tab.parent as ViewGroup).childCount==1)
+                    val ring=tab.background as RippleDrawable
+                    check((0 until ring.numberOfLayers).none{ring.getDrawable(it) is KeyPlate})
+                }
                 shot("Home")
                 val other=FinderPlan.read(app,DevelopUgandaCameraPage.LIVE)
                 val selected=FinderPlan.read(app,page)

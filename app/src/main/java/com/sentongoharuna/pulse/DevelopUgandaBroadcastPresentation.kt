@@ -198,7 +198,7 @@ object DevelopUgandaBroadcastPresentation {
     ) {
         if (view is androidx.appcompat.widget.SwitchCompat) return
         if (view.getTag(R.id.du_card_role) != null) { StudioCardStyle.refresh(view); return }
-        val sectionTab = view.tag == "studio_section_tab"
+        val sectionTab = view.tag == "studio_section_tab" || view.tag == "studio_section_picker"
         val fill = if (sectionTab) DevelopUgandaFivemods8Theme.surface else if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
             DevelopUgandaButtonWeight.PRIMARY -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .48f).let { highlight ->
                 val background = ColorUtils.compositeColors(highlight, DevelopUgandaFivemods8Theme.surface)
@@ -212,24 +212,27 @@ object DevelopUgandaBroadcastPresentation {
         val content = DevelopUgandaFivemods8Theme.content
         view.backgroundTintList = null
         view.background = if (sectionTab) {
-            val colors = DevelopUgandaFivemods8Theme
-            val states = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), rounded(ColorUtils.blendARGB(fill, accent, .22f), accent))
-                addState(intArrayOf(android.R.attr.state_focused), rounded(fill, accent))
-                val skin=InterfaceSkin.active(view.context)
-                val mark=skin.stage(view.text.toString())
-                addState(intArrayOf(android.R.attr.state_selected), when(skin.tab) {
-                    "Underline" -> rounded(fill,colors.transparent)
-                    "Outline" -> rounded(fill,mark)
-                    else -> rounded(ColorUtils.blendARGB(fill,mark,.24f),mark)
-                })
-                addState(intArrayOf(), rounded(fill, colors.transparent))
+            // Every page has one uninterrupted perimeter. Selection only changes its ink.
+            val skin=InterfaceSkin.active(view.context)
+            val mark=skin.stage(view.text.toString())
+            val line=if(skin.basicLines)view.context.getColor(R.color.du_outline) else skin.border
+            val unit=view.resources.displayMetrics.density
+            val weight=if(skin.basicLines)skin.thick else skin.n("ringWidth",1,1,3)
+            fun ring(color:Int)=GradientDrawable().apply {
+                shape=GradientDrawable.RECTANGLE
+                cornerRadius=999f*unit
+                setColor(fill)
+                setStroke((weight*unit+.5f).toInt().coerceAtLeast(1),color)
             }
-            RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(content, 56)), states, null).also { keys->
-                val skin=InterfaceSkin.active(view.context)
-                StudioHardware.layer(view,keys,skin.stage(view.text.toString()),StudioHardware.Part.TAB,
-                    colors.radiusPx.toFloat(),view.resources.displayMetrics.density.toInt().coerceAtLeast(1),false,skin)
+            val states=StateListDrawable().apply{
+                addState(intArrayOf(-android.R.attr.state_enabled),ring(ColorUtils.setAlphaComponent(line,100)))
+                addState(intArrayOf(android.R.attr.state_pressed),ring(skin.ink))
+                addState(intArrayOf(android.R.attr.state_focused),ring(skin.ink))
+                addState(intArrayOf(android.R.attr.state_selected),ring(mark))
+                addState(intArrayOf(),ring(line))
             }
+            view.paintFlags=view.paintFlags and android.graphics.Paint.UNDERLINE_TEXT_FLAG.inv()
+            RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(content,34)),states,null)
         } else {
             StudioCardStyle.interactiveSurface(view, fill, accent, latched, DevelopUgandaFivemods8Theme.surface,
                 if (outdoor) .42f else .22f)
