@@ -4,18 +4,23 @@ set -euo pipefail
 mkdir -p steady-checks
 # Keep screenshots and the last log messages even if the emulator disconnects mid-run.
 mkdir -p steady-checks/early
-timeout 17m adb logcat -v brief -s DU_DESIGN DU_STARTUP AndroidRuntime ActivityManager:W lmkd:I >steady-checks/android.log 2>&1 &
+timeout 17m adb logcat -v time -s DU_DESIGN DU_STARTUP AndroidRuntime ActivityManager:W lmkd:I DU_Screen:I DisplayManagerService:I >steady-checks/android.log 2>&1 &
 trace=$!
 (
   while sleep 12; do
+    date -u
     free -m
-    cat /sys/fs/cgroup/memory.events || true
+    df -h . /tmp
+    ps -eo comm,rss,%cpu --sort=-rss | head -8 || true
     timeout 7s adb pull -a /sdcard/Pictures/develop.uganda/. steady-checks/early/ >/dev/null 2>&1 || true
     if [[ -s steady-checks/early/Workflow-Stage9FlatCameraFold.png ]]; then break; fi
   done
 ) >steady-checks/monitor.log 2>&1 &
 observer=$!
 finish_capture() {
+  if ! timeout 3s adb get-state >/dev/null; then
+    sudo dmesg | grep -Ei "oom|killed process|segfault|qemu" | tail -20 >> steady-checks/monitor.log || true
+  fi
   kill "$trace" "$observer" 2>/dev/null || true
   timeout 25s adb pull /sdcard/Pictures/develop.uganda/. steady-checks/ || true
   if [[ -s steady-checks/Workflow-Stage9FlatCameraFold.png ]]; then rm -rf steady-checks/early; fi

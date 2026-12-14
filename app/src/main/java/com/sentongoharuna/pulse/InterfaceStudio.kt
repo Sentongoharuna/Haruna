@@ -317,6 +317,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
                 grid.addView(action(item,tag+"_"+i) { choose(item);draw(2,false) }.apply {
                     minWidth=0;minimumWidth=0;setPadding(px(3),px(4),px(3),px(6))
                     isSelected=item==selected
+                    if(isSelected)setTextColor(theme.accent)
                     contentDescription=title+", "+item
                 })
             }
@@ -355,6 +356,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             }.apply{
                 isSelected=skin.string("pilot","Follow theme")==light && skin.surfaceFinish==metal &&
                     skin.capFinish==cap
+                if(isSelected)setTextColor(theme.accent)
                 contentDescription="$name. $metal, $light indicator, $cap shutter"
                 minWidth=0;minimumWidth=0;setPadding(0,0,0,0)
             })
@@ -510,7 +512,11 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     fun show(initial:InterfaceSkin?=null) {
         if(initial!=null)skin=initial.copy()
         categories.forEachIndexed { i,name ->
-            tabs.addView(action(name,"tab_$i") { draw(i) }.apply {
+            tabs.addView(Button(a).apply {
+                text=name
+                tag="ui_tab_$i"
+                setOnClickListener { WorkflowTouch.action(it);draw(i) }
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
                 minWidth=0;minimumWidth=0;setPadding(0,px(4),0,px(4))
             })
         }

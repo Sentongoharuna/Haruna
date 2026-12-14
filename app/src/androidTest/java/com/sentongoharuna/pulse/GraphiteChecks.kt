@@ -111,7 +111,24 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
         val previous=store.all[key] as? Boolean
         fun shot(name:String){
             test.waitForIdleSync();SystemClock.sleep(600)
+            android.util.Log.i("DU_Screen","Saving $name $form")
             saveWorkflowScreenshot(test,app,"Stage9"+name+form)
+        }
+        fun showControl(tag:String){
+            waitFor("Layout of $tag"){(find(tag)?.height ?: 0)>0}
+            test.waitForIdleSync()
+            ui {
+                val v=requireNotNull(find(tag))
+                val box=android.graphics.Rect()
+                v.getDrawingRect(box)
+                var p=v.parent
+                while(p is ViewGroup && p !is android.widget.ScrollView)p=p.parent
+                val scroll=p as? android.widget.ScrollView
+                if(scroll!=null){
+                    scroll.offsetDescendantRectToMyCoords(v,box)
+                    scroll.scrollTo(0,(box.top-v.height/2).coerceAtLeast(0))
+                } else v.requestRectangleOnScreen(box,true)
+            }
         }
         fun raised():Boolean{
             val bg=requireNotNull(find("home_mode_MAIN")).background as? RippleDrawable ?:return false
@@ -160,9 +177,15 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
                 }
                 shot("Switches");close("try_Home")
                 click("home_interface");click("ui_tab_2")
+                ui {
+                    val tab=requireNotNull(find("ui_tab_2")) as android.widget.TextView
+                    val face=tab.background as RippleDrawable
+                    check(tab.isSelected && (0 until face.numberOfLayers).none {face.getDrawable(it) is KeyPlate})
+                }
                 shot("Controls")
                 click("ui_metal_Ceramic")
                 waitFor("Ceramic preset selected"){find("ui_metal_Ceramic")?.isSelected==true}
+                showControl("ui_metal_Ceramic")
                 shot("Ceramic")
                 click("ui_basic_lines")
                 waitFor("Basic layout preview"){find("ui_basic_lines")?.isSelected==true}
@@ -214,6 +237,7 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
                 cameraKeys(true)
                 click("m4_controls");click("d5_open")
                 waitFor("Lens detail options"){find("detail_edges")!=null && find("detail_texture")!=null}
+                showControl("detail_edges")
                 shot("Detail")
                 val exposure=(cam as DevelopUgandaCameraActivity).exposureControl
                 val canEdit=ui{exposure.detail?.canTuneEdge==true}

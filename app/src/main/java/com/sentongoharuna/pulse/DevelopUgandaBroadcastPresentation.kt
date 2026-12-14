@@ -187,6 +187,11 @@ object DevelopUgandaBroadcastPresentation {
         stylePageAction(button, weight, accent, latched)
     }
 
+    private fun sectionLabel(v:TextView):Boolean {
+        val tag=v.tag as? String ?:return false
+        return tag=="studio_section_tab" || tag=="studio_section_picker" || tag.startsWith("ui_tab_")
+    }
+
     /** Clear-LUT-style chrome shared by every ordinary-page action. */
     private fun stylePageAction(
         view: TextView,
@@ -198,7 +203,7 @@ object DevelopUgandaBroadcastPresentation {
     ) {
         if (view is androidx.appcompat.widget.SwitchCompat) return
         if (view.getTag(R.id.du_card_role) != null) { StudioCardStyle.refresh(view); return }
-        val sectionTab = view.tag == "studio_section_tab" || view.tag == "studio_section_picker"
+        val sectionTab = sectionLabel(view)
         val fill = if (sectionTab) DevelopUgandaFivemods8Theme.surface else if (outdoor) android.graphics.Color.rgb(8,18,32) else when (weight) {
             DevelopUgandaButtonWeight.PRIMARY -> ColorUtils.blendARGB(DevelopUgandaFivemods8Theme.surfaceRaised, accent, .48f).let { highlight ->
                 val background = ColorUtils.compositeColors(highlight, DevelopUgandaFivemods8Theme.surface)
@@ -265,7 +270,7 @@ object DevelopUgandaBroadcastPresentation {
         view.setTextColor(ColorStateList(
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(ColorUtils.setAlphaComponent(theme.contentDim, 145), theme.content)))
-        if (CameraPreviewStyle.cameraContext(view.context)) CameraPreviewStyle.action(view, accent, primary)
+        if (!sectionLabel(view) && CameraPreviewStyle.cameraContext(view.context)) CameraPreviewStyle.action(view, accent, primary)
         view.minHeight = theme.touchMinimumPx
         view.minimumHeight = theme.touchMinimumPx
         view.isFocusable = true
