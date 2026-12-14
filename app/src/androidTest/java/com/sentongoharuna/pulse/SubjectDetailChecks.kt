@@ -62,7 +62,23 @@ internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.conte
                 return@inStudio
             }
             click("d5_open")
-            waitFor("Preview sampled"){(find("d5_meter") as? android.widget.TextView)?.text?.contains("RGB")==true}
+            // Scrolling to the meter resumes preview sampling on compact screens.
+            waitFor("Meter laid out"){(find("d5_meter")?.height ?: 0)>0}
+            val scroll=ui{
+                val meter=requireNotNull(find("d5_meter") as? android.widget.TextView)
+                var node=meter.parent
+                while(node is android.view.ViewGroup && node !is android.widget.ScrollView)node=node.parent
+                val scroller=requireNotNull(node as? android.widget.ScrollView)
+                val area=android.graphics.Rect()
+                meter.getDrawingRect(area)
+                scroller.offsetDescendantRectToMyCoords(meter,area)
+                scroller.scrollTo(0,(area.top-scroller.height/3).coerceAtLeast(0))
+                scroller
+            }
+            waitFor("Preview sampled"){
+                val meter=find("d5_meter") as? android.widget.TextView
+                meter!=null && meter.getLocalVisibleRect(android.graphics.Rect()) && meter.text.contains("RGB")
+            }
             val base=ui{e.ev}
             if(ui{e.canSetEv && base>requireNotNull(e.limits?.ev).lower}){
                 click("d5_protect")
@@ -70,6 +86,7 @@ internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.conte
                 click("d5_restore")
                 waitFor("Exposure restored"){e.ev==base && e.fresh?.requestEv==base}
             }
+            ui { scroll.scrollTo(0,0) }
             val reading=StringBuilder()
             for(value in listOf(MotionExposure.MOTION,MotionExposure.ACTION)){
                 click("d5_"+value.name)
