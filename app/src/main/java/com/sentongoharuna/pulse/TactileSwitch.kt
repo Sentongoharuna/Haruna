@@ -95,11 +95,7 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
             "Violet" -> { live=Color.rgb(96,66,176);idle=Color.rgb(79,64,78) }
         }
         metalEnabled=!contrast && StudioHardware.on(design) && design.flag("switchMetal") && SwitchDesign.raised(context)
-        if(metalEnabled &&
-            design.string("track","Standard")=="Standard"){
-            live=ColorUtils.blendARGB(0xff06101b.toInt(),pilot,.27f)
-            idle=0xff121922.toInt()
-        }
+        // Cap lights follow the finish. The well keeps the operator's ON/OFF colour scheme.
         leftWhenOn=SwitchDesign.travelLeft(context)
         face=SwitchDesign.face(context,stage)
         val size=p.getInt("switch.size",88).coerceIn(72,92)

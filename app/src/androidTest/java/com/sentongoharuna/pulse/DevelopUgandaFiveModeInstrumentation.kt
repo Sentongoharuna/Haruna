@@ -235,6 +235,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         ).let { roster ->
             if (!steadyOnly) roster else {
                 val quick = setOf("hardwareStateRendering",
+                    "tactileSwitchesAndGestureCancellation",
                     "hardwarePhone",
                     "hardwareFold",
                     "hardwareAllCameras",
