@@ -26,6 +26,7 @@ internal class StudioOptics(context:Context): View(context) {
     private val shape=Path()
     private val d=resources.displayMetrics.density
     private val style=InterfaceSkin.active(context)
+    private val console=style.deck.takeIf{it.hardware}?.let{ConsoleArt(it)}
     private val base=ColorUtils.blendARGB(style.page,Color.BLACK,.19f)
     private var current=DevelopUgandaModeProfiles.selected(context).page
     private var setup=Clarity.cameraStyle(context,current)
@@ -75,6 +76,10 @@ internal class StudioOptics(context:Context): View(context) {
         val w=width.toFloat()
         val h=height.toFloat()
         if(w<1f || h<1f) return
+        if(console!=null && dimensional){
+            console.display(canvas,w,h,d,current,detail,rate,angle,tint)
+            return
+        }
         val rad=minOf(h*.465f,w*.185f)
         val cx=w-rad-10*d
         val cy=h*.5f

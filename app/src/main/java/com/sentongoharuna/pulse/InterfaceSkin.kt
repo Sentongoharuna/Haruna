@@ -19,6 +19,29 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         LEGACY("Studio blue","0C1A2B 1C3047 FFFFFF FF75A4 506880 9D3F1A",18,"Black");
         val colors=swatches.split(" ").map { Color.parseColor("#"+it) }
     }
+    // The six interfaces are separate from the editable colour schemes.
+    val deck get()=if(basicLines) ConsoleStyle.LINES else
+        ConsoleStyle.entries.firstOrNull { it.name==spec.optString("console") && it!=ConsoleStyle.LINES } ?: ConsoleStyle.CERAMIC
+    val customDeck get()=deck.hardware
+    fun selectDeck(style:ConsoleStyle){
+        if(style==ConsoleStyle.LINES){ basic(true);return }
+        // Keep layout, visibility, font size, individual camera overrides and finder framing.
+        basic(false)
+        pick(Finish.GRAPHITE)
+        spec.put("console",style.name).put("radius",style.radius).put("hardware",true)
+            .put("keyFinish",if(style.hardware)"Interface" else "Ceramic")
+            .put("releaseCap",if(style.hardware)"Interface" else "Ceramic")
+            .put("track",if(style.hardware)"Interface" else "Graphite").put("pilot","Follow theme")
+            .put("knob",if(style.hardware)"Interface" else "Black")
+            .put("photoDials",style.hardware).put("iconTone","White")
+        if(depth==0)spec.put("relief",2)
+        for((i,c) in style.tones.withIndex())spec.put("tone.$i",c)
+        // Keep custom, readable colours. Drop incompatible overrides on a palette change.
+        for(k in spec.keys().asSequence().toList())if(k.startsWith("stage.") || k.startsWith("lens.")){
+            val tone=spec.optInt(k) or Color.BLACK
+            if(minOf(ColorUtils.calculateContrast(tone,panel),ColorUtils.calculateContrast(tone,page))<4.5)spec.remove(k)
+        }
+    }
     val finish get()=Finish.entries.firstOrNull { it.name==spec.optString("finish") } ?: Finish.PLAN
     fun string(key:String,fallback:String)=spec.optString(key,fallback)
     fun flag(key:String,fallback:Boolean=true)=spec.optBoolean(key,fallback)
@@ -87,7 +110,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         val fallback=if(flag("spectrum",!graphite) && ColorUtils.calculateContrast(color,panel)>=4.5 && ColorUtils.calculateContrast(color,page)>=4.5) color else accent
         return spec.optInt("stage.$name",fallback) or Color.BLACK
     }
-    fun mode(page:DevelopUgandaCameraPage,fallback:Int):Int=if(spec.has("lens."+page.name)) spec.optInt("lens."+page.name,fallback) or Color.BLACK else fallback
+    fun mode(page:DevelopUgandaCameraPage,fallback:Int):Int=if(spec.has("lens."+page.name)) spec.optInt("lens."+page.name,fallback) or Color.BLACK else if(customDeck)accent else fallback
     fun colourFor(part:DevelopUgandaAppearance.Surface,muted:Boolean,base:Int,manual:Boolean):Int {
         if(manual && flag("keepOverrides"))return base
         return if(muted) ColorUtils.blendARGB(ink,panel,if(flag("contrast",false)) .04f else .22f) else color(part.ordinal)

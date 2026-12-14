@@ -100,6 +100,10 @@ internal class ExposureController(
     private var explicit:SensorSetting?=null
     private var fallback:SensorSetting?=null
     private var mode=ShootMode.VIDEO
+    private val pan=PanSample(activity)
+    private var targetNs=10_000_000L
+    val tracksManually get()=pinned || tools?.manualFocus==true || main?.detailOverrides()?.focus!=null
+    private fun watchMotion(){pan.watch(motion==MotionExposure.NIGHT && !mode.still && !manual && !filming && cam!=null)}
     private var inheritedMotion=MotionExposure.BALANCED
     private var stableRate:Range<Int>?=null
     var motion=MotionExposure.BALANCED
@@ -232,6 +236,7 @@ internal class ExposureController(
         }else if(edge!=null && profile.canTuneEdge)profile.sharpen(edge)
         else if(texture!=null && profile.canTuneTexture && mixed?.look?.clean!=true)profile.choose(texture)
         else return false
+        profile.prepare(shutterPlan?.iso ?: base?.iso,motion==MotionExposure.NIGHT && !manual)
         submit()
         return true
     }
@@ -248,6 +253,8 @@ internal class ExposureController(
     private fun applyMotion(value:MotionExposure):Boolean{
         if(motion==value)return true
         motion=value
+        targetNs=value.limitNs
+        watchMotion()
         // Reuse the last measured subject. Switching between presets must
         // never multiply ISO or a highlight adjustment a second time.
         if(held && wantAe && base!=null && limits?.ae==true && motion!=MotionExposure.BALANCED){
@@ -259,10 +266,12 @@ internal class ExposureController(
     }
     private fun makePlan(){
         shutterPlan=null
+        detail?.prepare(base?.iso,motion==MotionExposure.NIGHT && !manual)
         val c=limits ?:return
         val shot=base ?:return
         if(manual || motion==MotionExposure.BALANCED || !wantAe)return
-        shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step,gain)
+        shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step,gain,targetNs)
+        detail?.prepare(shutterPlan?.iso ?: shot.iso,motion==MotionExposure.NIGHT)
     }
     fun motionReading():String{
         if(manual)return "Manual ISO and shutter take priority"
@@ -276,12 +285,13 @@ internal class ExposureController(
             planned==null->"No sensor pair · regular hold"
             f==null || !f.manual || !matchesRequest()->"Waiting for sensor"
             f.shutter==null->"Shutter unknown"
-            f.shutter>motion.limitNs*1.03 && gain!=GainBudget.FULL &&
+            f.shutter>targetNs*1.03 && gain!=GainBudget.FULL &&
                 planned.iso>=(budgetLimit ?: Int.MAX_VALUE)->"ISO limit · slower shutter"
-            f.shutter>motion.limitNs*1.03->"Target missed · add light"
+            f.shutter>targetNs*1.03->"Target missed · add light"
             else->"Target met"
         }
-        return motion.title+"  ·  "+status
+        val target=if(motion==MotionExposure.NIGHT)"  ·  1/"+(1_000_000_000L/targetNs)+" s" else ""
+        return motion.title+target+"  ·  "+status
     }
     private var period=33_333_333L
     val framePeriod get()=period
@@ -310,6 +320,7 @@ internal class ExposureController(
         generation++
         revision++
         pending=false
+        pan.watch(false)
         focus=StillFocus(null)
         mixed=null
         tools=null;detail=null;cam=null;frame=null;limits=null;held=false;stable=0
@@ -343,6 +354,7 @@ internal class ExposureController(
             .takeIf{it.available(limits)} ?: MotionExposure.BALANCED
         motion=MotionExposure.read(activity,cameraPage,mode,cameraId,inheritedMotion)
             .takeIf {it.available(limits)} ?: MotionExposure.BALANCED
+        targetNs=motion.limitNs
         // Apply only an advertised fixed rate for the bound UHD stream. Auto, 24, 60 and photos stay independent.
         stableRate=if(!still && fps==30 && shortSide>=2160)
             info.getCameraCharacteristic(C.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
@@ -359,6 +371,7 @@ internal class ExposureController(
         }
         ev=limits?.ev?.clamp(tools?.ev() ?: ev) ?: 0
         wantAe=true;wantWb=true
+        watchMotion()
         resetMeter()
         submit()
     }
@@ -378,6 +391,7 @@ internal class ExposureController(
         manual=chosen!=null
         fixedWhite=white
         explicit=chosen
+        watchMotion()
         overlay(b)
     }
     fun overlay(b:CaptureRequestOptions.Builder) {
@@ -489,6 +503,7 @@ internal class ExposureController(
         wantAe=lock;wantWb=white
         val restore=exitManual || fallback!=null || shutterPlan!=null
         if(exitManual) { tools?.save(null);manual=false;explicit=null;setProgram?.invoke(null) }
+        watchMotion()
         resetMeter()
         val f=fresh
         if(!remeter && (lock || white) && !restore && f!=null && (c.ae || manual)){
@@ -508,7 +523,7 @@ internal class ExposureController(
     fun manual(setting:SensorSetting) {
         if(filming || pending || limits?.manual!=true) return
         tools?.save(setting)
-        manual=true;explicit=setting;fallback=null;shutterPlan=null;base=null
+        manual=true;watchMotion();explicit=setting;fallback=null;shutterPlan=null;base=null
         wantAe=true;wantWb=true;held=true
         setProgram?.invoke(setting)
         submit()
@@ -529,6 +544,19 @@ internal class ExposureController(
     /** Auto is a preview choice. Hold first, then enter the existing recorder start path once. */
     fun beforeRecord(start:()->Unit):Boolean {
         if(pending) return false
+        // Sample once, just before recording. Never re-sample on a continuation,
+        // an EV edit, or while waiting for the camera to acknowledge the request.
+        if(!manual && !filming && !betweenSegments && motion==MotionExposure.NIGHT){
+            val target=pan.target()
+            if(targetNs!=target){
+                targetNs=target
+                if(wantAe && held && base!=null){
+                    val previous=shutterPlan
+                    makePlan()
+                    if(previous!=shutterPlan)submit(previous!=null && shutterPlan==null)
+                }
+            }
+        }
         if(!wantAe || !wantWb) {
             if(!wantAe && !manual) resetMeter()
             wantAe=true;wantWb=true
@@ -571,6 +599,7 @@ internal class ExposureController(
     // A protected take may contain several MP4s. Keep one clock and mark restart
     // intervals as segment 0 so those samples are never counted as encoded frames.
     fun begin(name:String,root:String=name) {
+        pan.watch(false)
         if(trace==null) {
             edits=0;segmentNumber=0;completedNs=0L;recordedNs=0L
             trace=ExposureTrace(activity.applicationContext,root,cameraId)
@@ -592,6 +621,7 @@ internal class ExposureController(
         log.close(completedNs,failed)
         PhotoWidget.recording(activity,false);ModeFaces.recording(activity,cameraPage,false)
         trace=null
+        watchMotion()
     }
     fun badge():String {
         val f=fresh ?: return "AE —   ·   AF —"

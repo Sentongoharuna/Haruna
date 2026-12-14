@@ -511,6 +511,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
                 setPadding(0, dp(4), 0, dp(6))
             }
+            val deck=skin.deck
+            val onDeck=skin.flag("knobs") && deck.hardware
+            fun addKnobs(){
+                if(onDeck)capture.addView(session.rack,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(4);bottomMargin=dp(5)})
+            }
             capture.addView(session.dial,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
             workspace.addView(session.header)
             val modeRow = StudioModeGrid(home).apply { tag = "studio_mode_grid" }
@@ -606,9 +611,13 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 session.sync()
             }
             refreshModeSelection?.invoke()
+            if(deck==ConsoleStyle.MIXER)addKnobs()
             capture.addView(modeRow)
+            if(deck==ConsoleStyle.SAMPLER)addKnobs()
             val deskOnRight=resources.configuration.screenWidthDp>=620 && skin.layout!="Stacked"
-            capture.addView(quick,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
+            val first=deck==ConsoleStyle.DASH || deck==ConsoleStyle.TAPE
+            fun toggles(){capture.addView(quick,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })}
+            if(!first)toggles()
             if(deskOnRight)workspace.addView(videoDesk,0,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(6)})
             if(!skin.graphite){
                 if(!deskOnRight)capture.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
@@ -626,7 +635,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 minHeight = dp(48)
                 StudioCardStyle.bind(this, StudioCardStyle.Role.CAMERA, cyan)
             })
+            if(deck==ConsoleStyle.TAPE)addKnobs()
             capture.addView(launches)
+            if(first)toggles()
+            if(deck==ConsoleStyle.DASH)addKnobs()
             if(skin.graphite){
                 capture.addView(purpose)
                 if(!deskOnRight)capture.addView(videoDesk,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(6)})
@@ -770,7 +782,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 workspace.addView(row)
             }
             workspace.addView(shortcuts,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(7) })
-            if(skin.flag("knobs"))workspace.addView(session.rack,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+            if(skin.flag("knobs") && !onDeck)workspace.addView(session.rack,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
             if(skin.flag("hint"))workspace.addView(text("Hold a tool for settings. Slide its switch to change it." +
                 if(skin.flag("knobs")) " Drag a dial sideways or tap for exact values." else "",12f,muted,false).apply {
                 setPadding(dp(4),dp(8),0,dp(4))

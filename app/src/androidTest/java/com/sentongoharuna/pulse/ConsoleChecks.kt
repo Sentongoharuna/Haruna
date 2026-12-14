@@ -1,0 +1,162 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.graphics.*
+import android.graphics.drawable.RippleDrawable
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.View
+import android.widget.TextView
+import androidx.camera.view.PreviewView
+
+internal fun nightMotionChecks(){
+    val caps=ExposureCapabilities(true,true,android.util.Range(100,3200),android.util.Range(1000L,500_000_000L),
+        250_000_000L,android.util.Range(-6,6),1.0/3)
+    val frame=33_333_333L
+    fun planned(rate:Float?,gain:GainBudget=GainBudget.FULL)=MotionExposure.NIGHT.plan(caps,400,20_000_000L,
+        frame,0.0,gain,PanSample.targetNs(rate))
+    check(planned(null)==SensorSetting(800,10_000_000,frame))
+    check(planned(.2f)==SensorSetting(1280,6_250_000,frame))
+    check(planned(.7f)==SensorSetting(2000,4_000_000,frame))
+    check(planned(.7f,GainBudget.TWO)==planned(null))
+    check(planned(Float.NaN)==planned(null))
+    check(MotionExposure.NIGHT.plan(caps.copy(iso=null),200,10_000_000,frame)==null)
+    check(NaturalDetail.noiseFor(intArrayOf(1,3),true,true)==1)
+    check(NaturalDetail.noiseFor(intArrayOf(1,3),true,false)==3)
+    check(NaturalDetail.noiseFor(intArrayOf(3),true,true)==3)
+    val subject=TrackingWindow()
+    val camera=Any()
+    subject.remember(.5f,.6f,.04f,"A","wide",camera)
+    check(!subject.due(.51f,.6f,.04f,"A","wide",camera,750L,700L,true,false))
+    check(subject.due(.64f,.6f,.04f,"A","wide",camera,400L,700L,true,false))
+    check(subject.due(.5f,.6f,.04f,"B","wide",camera,150L,700L,true,false))
+    check(!subject.due(.5f,.6f,.04f,"A","wide",camera,460L,360L,false,true))
+    check(TrackingWindow.radius(.01f)<TrackingWindow.radius(.15f))
+    val street=MixedLook(shoulder=4)
+    check(street.map(.50,0)==.50 && street.map(.95,1)<.95)
+}
+
+internal fun sixStyles(){
+    val model=InterfaceSkin().apply {pick(InterfaceSkin.Finish.GRAPHITE);spec.put("fontScale",108).put("finderFit",true)}
+    val b=Bitmap.createBitmap(220,120,Bitmap.Config.ARGB_8888)
+    val c=Canvas(b)
+    val pixels=IntArray(b.width*b.height)
+    fun fingerprint(render:()->Unit):Int {
+        b.eraseColor(Color.TRANSPARENT)
+        render()
+        b.getPixels(pixels,0,b.width,0,0,b.width,b.height)
+        return pixels.contentHashCode()
+    }
+    try{
+        val faces=mutableSetOf<Int>()
+        val caps=mutableSetOf<Int>()
+        val pilots=mutableSetOf<Int>()
+        val knobs=mutableSetOf<Int>()
+        for(deck in ConsoleStyle.entries){
+            model.selectDeck(deck)
+            val copy=LookFiles.parse(LookFiles.encode(model))
+            check(copy.deck==deck && copy.defaultFit && copy.size==108 && copy.contrast()>=4.5)
+            if(!deck.hardware)continue
+            val key=StudioHardware.plate(copy,StudioHardware.Part.KEY,2f,deck.radius*2f,copy.accent)
+            key.setBounds(0,0,219,112)
+            key.state=intArrayOf(android.R.attr.state_enabled)
+            val normal=fingerprint {key.draw(c)}
+            check(faces.add(normal))
+            key.state=intArrayOf(android.R.attr.state_enabled,android.R.attr.state_pressed)
+            check(normal!=fingerprint{key.draw(c)})
+            val head=ShutterHead(copy)
+            val renders=ShutterHead.State.entries.map { state->fingerprint{head.render(c,110f,60f,50f,state,false,true)} }
+            check(renders.distinct().size==renders.size && caps.add(renders.first()))
+            val art=ConsoleArt(deck)
+            val on=fingerprint{art.switch(c,1f,false,copy.accent)}
+            check(pilots.add(on) && on!=fingerprint{art.switch(c,0f,false,copy.accent)})
+            check(knobs.add(fingerprint{c.save();c.translate(60f,60f);art.dial(c,.55f,copy.accent,false);c.restore()}))
+        }
+        check(ConsoleStyle.entries.size==6 && knobs.size==4)
+    }finally{b.recycle()}
+}
+
+internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
+    inStudio {
+        val form=if(fold)"Fold" else "Phone"
+        val prefs=InterfaceSkin.storage(app)
+        val old=listOf("current","undo").associateWith { prefs.getString(it,null) }
+        fun shot(name:String){
+            test.waitForIdleSync();SystemClock.sleep(490L)
+            saveWorkflowScreenshot(test,app,"Six"+name+form)
+        }
+        try{
+            size(if(fold)"1384x1536" else "1080x1920")
+            if(fold){
+                ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand("wm density 266")).use{it.readBytes()}
+                SystemClock.sleep(500)
+            }
+            InterfaceSkin.install(app,InterfaceSkin().apply{selectDeck(ConsoleStyle.CERAMIC)})
+            val page=DevelopUgandaCameraPage.MAIN
+            for(deck in ConsoleStyle.entries.filter{it.hardware}){
+                val editor=start(DevelopUgandaGeneralHubActivity::class.java)
+                try{
+                    waitFor("Interface shortcut"){editor.hasWindowFocus() && (find("home_interface")?.width ?: 0)>0}
+                    val before=InterfaceSkin.active(app).deck
+                    var applied=false
+                    ui{InterfaceStudio(editor){applied=true}.show()}
+                    waitFor("All six selectors"){ConsoleStyle.entries.all{find("ui_deck_"+it.name)!=null}}
+                    click("ui_deck_"+deck.name)
+                    waitFor("Draft selected"){find("ui_deck_"+deck.name)?.isSelected==true}
+                    check(InterfaceSkin.active(app).deck==before)
+                    if(deck==ConsoleStyle.SAMPLER)shot("Picker")
+                    click("ui_apply")
+                    check(applied)
+                    InterfaceSkin.restoreCache()
+                    check(InterfaceSkin.active(app).deck==deck)
+                }finally{finish(editor)}
+                val home=start(DevelopUgandaGeneralHubActivity::class.java)
+                try{
+                    waitFor("New controls on "+deck.title){home.hasWindowFocus() && (find("home_fill")?.width ?: 0)>0 &&
+                        (find("knob_detail")?.height ?: 0)>0}
+                    ui{
+                        val tab=requireNotNull(find("studio_section_tab") as? TextView)
+                        check(tab.paintFlags and Paint.UNDERLINE_TEXT_FLAG==0)
+                        val ring=tab.background as RippleDrawable
+                        check((0 until ring.numberOfLayers).none{ring.getDrawable(it) is KeyPlate})
+                        val mode=requireNotNull(find("home_mode_MAIN")).background as RippleDrawable
+                        check((0 until mode.numberOfLayers).any{mode.getDrawable(it) is KeyPlate})
+                    }
+                    shot(deck.name)
+                    val original=FinderPlan.read(app,page).full
+                    click("home_fill")
+                    check(FinderPlan.read(app,page).full!=original)
+                    click("home_fill")
+                    check(FinderPlan.read(app,page).full==original)
+                    click("knob_detail");click("rack_plus");close("rack_value")
+                }finally{finish(home)}
+                if(!fold){
+                    val cam=start(DevelopUgandaAllProCameraActivity::class.java){
+                        putExtras(ModeManager.intent(app,page,ShootMode.PRO_VIDEO))
+                    } as DevelopUgandaCameraActivity
+                    try{
+                        waitFor("Camera "+deck.title){cam.hasWindowFocus() && cam.exposureControl.fresh!=null &&
+                            (find("gi4_professional_record_tally")?.width ?: 0)>0}
+                        shot(deck.name+"Cam")
+                        if(deck==ConsoleStyle.DASH){
+                            click("m4_controls");click("d5_open")
+                            waitFor("Night shutter available"){find("d5_NIGHT")?.isEnabled==true && cam.exposureControl.held}
+                            val e=cam.exposureControl
+                            click("d5_NIGHT")
+                            waitFor("Night motion applied"){e.motion==MotionExposure.NIGHT && e.fresh?.manual==true &&
+                                find("d5_NIGHT")?.isSelected==true}
+                            shot("Night")
+                            click("detail_motion_reset")
+                            waitFor("Night motion cleared"){e.motion==MotionExposure.BALANCED}
+                            close("d5_readings");close("finder_fit")
+                        }
+                    }finally{finish(cam)}
+                }
+            }
+        }finally{
+            prefs.edit().apply{old.forEach{(k,v)->putString(k,v)}}.commit()
+            InterfaceSkin.restoreCache()
+        }
+    }
+}

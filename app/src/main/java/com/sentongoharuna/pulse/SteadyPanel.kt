@@ -67,7 +67,7 @@ internal object SteadyPanel {
         label(move,"SHUTTER TARGET",true)
         val speeds=grid(move,2)
         val controls=MotionExposure.entries.filter{it.available(caps)}.associateWith {m->
-            val rate=if(m==MotionExposure.BALANCED)"Metered" else "1/"+(1_000_000_000L/m.limitNs)+" s"
+            val rate=if(m==MotionExposure.BALANCED)"Metered" else if(m==MotionExposure.NIGHT)"1/100–1/250 s" else "1/"+(1_000_000_000L/m.limitNs)+" s"
             key(speeds,m.title+"\n"+rate,m.name){
                 if(!e.setMotion(m))e.tell("Keep manual exposure or return to automatic metering")
             }
@@ -155,7 +155,7 @@ internal object SteadyPanel {
                     gainNote.read(when {
                         !e.motionReady->"Manual exposure or sensor limits take priority."
                         e.gain==GainBudget.FULL->"The camera can use its full ISO range."
-                        e.motion==MotionExposure.BALANCED->"Limit saved. Choose Indoor, Motion or Fast Action to use it."
+                        e.motion==MotionExposure.BALANCED->"Limit saved. Choose a shutter target to use it."
                         else->"Aim for ISO "+(e.budgetLimit?.toString() ?: "—")+" or below. A slower shutter may be needed. Frame rate and exposure take priority."
                     })
                     val d=e.detail

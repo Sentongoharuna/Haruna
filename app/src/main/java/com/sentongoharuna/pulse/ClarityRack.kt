@@ -113,6 +113,7 @@ internal class ClarityRack(private val a:Activity,private val changed:()->Unit):
     private inner class Dial(val index:Int):View(a) {
         val ink=Paint(Paint.ANTI_ALIAS_FLAG)
         val slop=ViewConfiguration.get(a).scaledTouchSlop
+        val custom=skin.deck.takeIf{it.hardware && skin.knob=="Interface" && skin.depth>0 && SwitchDesign.raised(a)}?.let{ConsoleArt(it)}
         val silver=skin.knob=="Silver"
         val metal=if(silver) intArrayOf(0xffffffff.toInt(),0xffbec7cb.toInt(),0xff65727d.toInt())
             else intArrayOf(0xff56626c.toInt(),0xff26313a.toInt(),0xff0b1119.toInt())
@@ -215,6 +216,9 @@ internal class ClarityRack(private val a:Activity,private val changed:()->Unit):
             c.translate(cx,cy)
             c.scale(r/50f,r/50f)
             val percent=value.toFloat()/maximum[index]
+            if(custom!=null){
+                custom.dial(c,percent,tint,isPressed)
+            }else{
             ink.style=Paint.Style.STROKE
             ink.strokeWidth=3f;ink.strokeCap=Paint.Cap.ROUND
             ink.color=skin.border;c.drawArc(-46f,-46f,46f,46f,135f,270f,false,ink)
@@ -234,7 +238,9 @@ internal class ClarityRack(private val a:Activity,private val changed:()->Unit):
             c.rotate(-135f+270f*percent)
             ink.color=if(silver)skin.page else tint
             ink.strokeWidth=4.7f;c.drawLine(0f,-29f,0f,-15f,ink)
+            }
             c.restore()
+            ink.style=Paint.Style.FILL
             ink.textAlign=Paint.Align.CENTER
             fun label(s:String,y:Float,font:Typeface,size:Float,color:Int) {
                 ink.typeface=font;ink.color=color;ink.textSize=size*density*resources.configuration.fontScale.coerceIn(.95f,1.55f)

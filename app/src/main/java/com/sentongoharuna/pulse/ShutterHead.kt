@@ -22,6 +22,7 @@ internal class ShutterHead(look:InterfaceSkin){
     private val ready=StudioHardware.accent(skin,skin.accent)
     private val marked=skin.flag("knurl")
     private val label=skin.flag("shutterLegend",!skin.graphite)
+    private val custom=skin.deck.takeIf{it.hardware && skin.capFinish=="Interface"}?.let{ConsoleArt(it)}
     private val ceramic=skin.capFinish=="Ceramic"
     private val edgeOnly=ceramic || skin.capFinish=="Graphite"
     private val ceramicFace=RadialGradient(-13f,-22f,56f,intArrayOf(0xff73899e.toInt(),0xff435771.toInt(),
@@ -51,6 +52,11 @@ internal class ShutterHead(look:InterfaceSkin){
         val unit=radius/50f
         c.save()
         c.translate(x,y);c.scale(unit,unit)
+        if(custom!=null){
+            custom.shutter(c,state,lamp,push,enabled,label,marked)
+            c.restore()
+            return
+        }
         fun paint(color:Int,shader:Shader?=null,width:Float=0f){
             ink.shader=shader;ink.color=color;ink.strokeWidth=width
             ink.style=if(width>0f)Paint.Style.STROKE else Paint.Style.FILL

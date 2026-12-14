@@ -831,6 +831,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var v255FocusPullGeneration = 0
     private var v255FocusPullRunning = false
     private var v255LastTrackMeterMs = 0L
+    private val trackingWindow=TrackingWindow()
     @Volatile private var v255RecordedDurationNs = 0L
     @Volatile private var v255RecordedBytes = 0L
 
@@ -12601,7 +12602,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun interviewMeterFace(x: Float, y: Float) {
-        if(exposureControl.pinned)return
+        if(exposureControl.tracksManually)return
         val cam = camera ?: return
         val now = SystemClock.elapsedRealtime()
         if (interviewLensOwner !== cam) {
@@ -12611,7 +12612,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             interviewRackToken++
             interviewRack = false
         }
-        if (interviewRack || now - interviewMeterAt < 1800L) return
+        if(interviewRack)return
+        val sensor=exposureControl.fresh
+        val guest=directorOverlayView.interviewTargetId
+        if(interviewMeterAt!=0L && !trackingWindow.due(x,y,.04f,guest,sensor?.lens,cam,
+                now-interviewMeterAt,900L,TrackingWindow.focused(sensor?.af),
+                SubjectFocus.inTransit(sensor?.afMode,sensor?.af,sensor?.lensState)))return
+        trackingWindow.remember(x,y,.04f,guest,sensor?.lens,cam)
         interviewMeterAt = now
         val point = previewView.meteringPointFactory.createPoint(x * previewView.width, y * previewView.height, 0.16f)
         val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
@@ -12619,7 +12626,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val future = cam.cameraControl.startFocusAndMetering(action)
         directorOverlayView.interviewFocus = "Focusing"
         future.addListener({
-            if (cam === camera && interviewMeterAt == now) {
+            if (cam === camera && interviewMeterAt == now && guest==directorOverlayView.interviewTargetId) {
                 val confirmed = runCatching { future.get().isFocusSuccessful }.getOrDefault(false)
                 if (confirmed) directorOverlayView.interviewTargetId?.let { id ->
                     interviewLensDistance?.let { distance -> interviewDistances[id] = distance }
@@ -19693,15 +19700,21 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         ) return
 
         val now = SystemClock.elapsedRealtime()
-        if (now - v255LastTrackMeterMs < v255TrackingIntervalMs()) return
+        if(exposureControl.tracksManually)return
         val cam = camera ?: return
+        val sensor=exposureControl.fresh
+        val identity=if(::directorOverlayView.isInitialized && DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking))
+            directorOverlayView.recognitionTargetKey() else v255SubjectTracking
+        if(v255LastTrackMeterMs!=0L && !trackingWindow.due(normalizedX,normalizedY,areaRatio,identity,
+                sensor?.lens,cam,now-v255LastTrackMeterMs,v255TrackingIntervalMs(),TrackingWindow.focused(sensor?.af),
+                SubjectFocus.inTransit(sensor?.afMode,sensor?.af,sensor?.lensState)))return
         if (previewView.width <= 0 || previewView.height <= 0) return
 
         val x = normalizedX.coerceIn(0.05f, 0.95f) * previewView.width.toFloat()
         val y = normalizedY.coerceIn(0.05f, 0.95f) * previewView.height.toFloat()
 
         try {
-            val point = previewView.meteringPointFactory.createPoint(x, y, 0.20f)
+            val point = previewView.meteringPointFactory.createPoint(x, y, TrackingWindow.radius(areaRatio))
             val flags = if(!exposureControl.autoPreview) FocusMeteringAction.FLAG_AF else when (TrackerControls.get(this, TrackerControls.Setting.METERING)) {
                 "AF" -> FocusMeteringAction.FLAG_AF
                 "AF + AE" -> FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE
@@ -19710,6 +19723,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             val action = FocusMeteringAction.Builder(point, flags)
                 .setAutoCancelDuration(2, TimeUnit.SECONDS)
                 .build()
+            trackingWindow.remember(normalizedX,normalizedY,areaRatio,identity,sensor?.lens,cam)
             v255LastTrackMeterMs = now
             if (!::directorOverlayView.isInitialized || !DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) || v255SubjectTracking == "ACTION") {
                 cam.cameraControl.startFocusAndMetering(action)

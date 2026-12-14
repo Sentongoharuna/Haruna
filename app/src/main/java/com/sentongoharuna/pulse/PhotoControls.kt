@@ -52,6 +52,7 @@ internal object Relief {
 internal class PhotoDial(private val host:Activity,private val title:String,
     private val values:List<String>,private val select:(Int)->Unit):View(host) {
     private val skin=InterfaceSkin.active(host)
+    private val custom=skin.deck.takeIf{it.hardware && skin.knob=="Interface" && skin.depth>0 && SwitchDesign.raised(host)}?.let{ConsoleArt(it)}
     private val ink=Paint(Paint.ANTI_ALIAS_FLAG)
     private val d=resources.displayMetrics.density
     private val slop=ViewConfiguration.get(host).scaledTouchSlop
@@ -121,6 +122,8 @@ internal class PhotoDial(private val host:Activity,private val title:String,
         val r=min(width*.34f,32*d)
         val y=37*d
         c.save();c.translate(x,y);c.scale(r/50f,r/50f)
+        if(custom!=null)custom.dial(c,index.toFloat()/values.lastIndex.coerceAtLeast(1),skin.accent,isPressed)
+        else{
         ink.style=Paint.Style.STROKE;ink.strokeCap=Paint.Cap.ROUND
         for(i in 0..24){
             c.save();c.rotate(135f+270*i/24f)
@@ -146,6 +149,7 @@ internal class PhotoDial(private val host:Activity,private val title:String,
         c.save();c.rotate(135f+270f*index/values.lastIndex.coerceAtLeast(1))
         ink.color=Color.BLACK;ink.strokeWidth=6f;c.drawLine(20f,0f,33f,0f,ink)
         ink.color=skin.accent;ink.strokeWidth=3.2f;c.drawLine(20f,0f,33f,0f,ink);c.restore()
+        }
         if(isFocused){ink.color=skin.accent;ink.style=Paint.Style.STROKE;c.drawCircle(0f,0f,54f,ink)}
         c.restore()
         fun label(text:String,base:Float,sz:Float,fg:Int) {

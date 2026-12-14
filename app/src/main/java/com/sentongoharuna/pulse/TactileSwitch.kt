@@ -84,6 +84,7 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
     private val ceramicCap=GradientDrawable(TOP_BOTTOM,intArrayOf(0xff8399ad.toInt(),0xff405369.toInt(),
         0xff233347.toInt(),0xff111c2a.toInt(),0xff41526a.toInt()))
     private val graphiteCap=GradientDrawable(TOP_BOTTOM,intArrayOf(0xff515156.toInt(),0xff38383d.toInt(),0xff2a2a2e.toInt()))
+    private val custom=design.deck.takeIf{it.hardware && design.string("track","")=="Interface"}?.let{ConsoleArt(it)}
     private val pilot=StudioHardware.accent(design,design.accent)
     private val cap=if(design.knob=="Silver") GradientDrawable(TOP_BOTTOM,intArrayOf(0xffffffff.toInt(),0xffbdc8d1.toInt(),0xff61717e.toInt())) else GradientDrawable(TOP_BOTTOM,intArrayOf(0xff66676a.toInt(),0xff26272a.toInt(),0xff0a0b0f.toInt()))
     private val gloss=GradientDrawable(TOP_BOTTOM,intArrayOf(0x38ffffff,0x00ffffff,0x24000000))
@@ -198,6 +199,11 @@ internal class TactileSwitch(c:Context,private val stage:String) : View(c) {
         val x=21f+48f*position.coerceIn(-.018f,1.018f)
         val lit=if(leftWhenOn) 1f-f else f
         val hue=if(darkWell)0xff19191b.toInt() else ColorUtils.blendARGB(idle,live,lit)
+        if(custom!=null && metalEnabled){
+            custom.switch(canvas,f,leftWhenOn,pilot)
+            canvas.restore()
+            return
+        }
         if(flat || face==SwitchFace.PILL){
             // The word and the sliding cap occupy opposite ends in either travel direction.
             ink.style=Paint.Style.FILL

@@ -36,7 +36,12 @@ internal class NaturalDetail(
     }
     fun restoreTexture(){prefs.edit().remove(key).apply()}
     val fine get()=prefs.getBoolean(key,defaultFine)
-    private val normal get()=pick(nr,fine)
+    private var cleanShadows=false
+    // Freeze denoise for the take. Explicit texture and operator NR always win.
+    fun prepare(iso:Int?,night:Boolean){
+        cleanShadows=(night || (iso ?: 0)>=800) && !prefs.contains(key) && !lowLight
+    }
+    private val normal get()=noiseFor(nr,fine,cleanShadows)
     val fastAvailable get()=R.NOISE_REDUCTION_MODE_FAST in nr && manual?.noise==null && normal!=null
     val fastFilter get()=fastAvailable && prefs.getBoolean("$key.fast6",false)
     fun fast(enabled:Boolean){prefs.edit().putBoolean("$key.fast6",enabled).apply()}
@@ -59,6 +64,8 @@ internal class NaturalDetail(
             R.EDGE_MODE_FAST in modes -> R.EDGE_MODE_FAST
             else -> null
         }
+        fun noiseFor(modes:IntArray,fine:Boolean,clean:Boolean):Int? =
+            if(clean && R.NOISE_REDUCTION_MODE_FAST in modes) R.NOISE_REDUCTION_MODE_FAST else pick(modes,fine)
         fun pick(modes:IntArray,fine:Boolean):Int? {
             val light=R.NOISE_REDUCTION_MODE_MINIMAL
             val fast=R.NOISE_REDUCTION_MODE_FAST
@@ -93,6 +100,8 @@ internal class DetailReadings {
     private var missed=0
     private var slow=0
     private var crisp=0
+    private var swift=0
+    private var action=0
     private var known=0
     private var minIso=Int.MAX_VALUE
     private var maxIso=0
@@ -129,6 +138,8 @@ internal class DetailReadings {
         if(ns!=null && ns>0){
             known++
             if(ns<=10_100_000L)crisp++
+            if(ns<=6_312_500L)swift++
+            if(ns<=4_040_000L)action++
             shortest=minOf(shortest,ns);longest=maxOf(longest,ns)
         }
         if(risk)slow++
@@ -143,6 +154,7 @@ internal class DetailReadings {
         "Tone map  ·  "+when(lastTone){F.TONEMAP_MODE_CONTRAST_CURVE->"custom curve";null->"unknown";else->"device mode "+lastTone},
         "AF callbacks  ·  $focused focused  /  $scanning scanning  /  $missed unfocused",
         if(known>0)"1/100 s or faster (±1%)  ·  $crisp of $known shutter readings" else "No shutter readings",
+        "1/160 s or faster   ·   $swift of $known   /   1/250 s or faster   ·   $action of $known",
         "Slower than 1/60 s  ·  $slow of $known shutter readings",
         if(known>0)String.format(Locale.US,"Measured shutter  ·  %.2f to %.2f ms",shortest/1e6,longest/1e6) else "Shutter unavailable",
         if(maxIso>0)"Measured ISO  ·  $minIso to $maxIso" else "ISO unavailable",

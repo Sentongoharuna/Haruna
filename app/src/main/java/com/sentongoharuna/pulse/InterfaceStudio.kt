@@ -39,7 +39,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         init {
             tag="ui_sample";importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES
             setOnClickListener {
-                if(currentTab==2) {
+                if(currentTab==2 || currentTab==0) {
                     step=(step+1)%ShutterHead.State.entries.size
                     update()
                 }
@@ -75,7 +75,22 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
                 if(natural>limit)p.textSize*=(limit/natural).coerceAtLeast(.32f)
                 c.drawText(s,x,y,p)
             }
-            if(currentTab==2) {
+            if(currentTab==0 && skin.customDeck && skin.depth>0){
+                val available=w-gap*2
+                val well=ConsoleArt(skin.deck)
+                text(skin.deck.title.uppercase(Locale.US),left,31f,available*.60f,13f,skin.ink,true)
+                text("SHUTTER   /   "+model.word,left,46f,available*.60f,10.5f,skin.accent,false)
+                val x=left+minOf(94f,available*.34f)
+                c.save();c.translate(left,50f);val k=minOf(.73f,available/290f);c.scale(k,k)
+                well.switch(c,if(step%2==0)1f else 0f,false,skin.accent)
+                c.restore()
+                c.save();c.translate(x,65f);c.scale(.39f,.39f)
+                well.dial(c,step/4f,skin.accent,isPressed)
+                c.restore()
+                ShutterHead(skin).render(c,w-gap-46f,47f,35f,model,isPressed,true)
+                c.restore();return
+            }
+            if(currentTab==2 || currentTab==0) {
                 val accent=StudioHardware.accent(skin,skin.accent)
                 val on=StudioHardware.on(skin) && SwitchDesign.raised(context)
                 val finder=skin.forCamera()
@@ -133,11 +148,11 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     private fun update() {
         preview.invalidate()
         val ratio=skin.contrast()
-        preview.isClickable=currentTab==2
-        preview.isFocusable=currentTab==2
-        preview.contentDescription=if(currentTab==2)"Shutter preview, "+preview.model.word+". Tap to preview next state."
+        preview.isClickable=currentTab==2 || currentTab==0
+        preview.isFocusable=preview.isClickable
+        preview.contentDescription=if(preview.isClickable)"Shutter preview, "+preview.model.word+". Tap to preview next state."
             else skin.finish.label+" preview, "+skin.size+"% text"
-        status.text=String.format(Locale.US,"%s   ·   %.1f:1   ·   %s",skin.finish.label,ratio,
+        status.text=String.format(Locale.US,"%s   ·   %.1f:1   ·   %s",if(currentTab==0 || skin.customDeck)skin.deck.title else skin.finish.label,ratio,
             if(ratio>=4.5)"Text contrast OK" else "Increase contrast to 4.5")
         status.setTextColor(if(ratio>=4.5)theme.contentDim else Color.rgb(255,163,128))
         if(::dialog.isInitialized)dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.isEnabled=ratio>=4.5
@@ -249,6 +264,31 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         },null,null,null)
         return b
     }
+    private fun interfaces(){
+        val grid=StudioTileGrid(a,125,2)
+        for(deck in ConsoleStyle.entries){
+            val chosen=skin.deck==deck
+            val tile=action(deck.title,"deck_"+deck.name) {
+                if(skin.deck!=deck)skin.selectDeck(deck)
+                draw(0)
+            }.apply {
+                minWidth=0;minimumWidth=0
+                isSelected=chosen
+                gravity=Gravity.START or Gravity.CENTER_VERTICAL
+                setPaddingRelative(px(7),px(5),px(4),px(5))
+                contentDescription=deck.title+if(chosen)", selected" else ""
+                val miniature=ConsoleBadge(deck)
+                miniature.setBounds(0,0,px(31),px(33))
+                setCompoundDrawablesRelative(miniature,null,null,null)
+                compoundDrawablePadding=px(6)
+                if(chosen)setTextColor(theme.accent)
+            }
+            grid.addView(tile)
+        }
+        add(grid)
+        note(skin.deck.description+"  Tap the preview to try the shutter. Apply saves your choice.")
+        note("Colour palette")
+    }
     private fun layoutChoice(){
         val grid=StudioTileGrid(a,110,2)
         fun item(basic:Boolean,title:String,id:String){
@@ -270,7 +310,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         }
     }
     private fun looks() {
-        layoutChoice()
+        interfaces()
         val grid=StudioTileGrid(a,134,2)
         for(pack in InterfaceSkin.Finish.entries) {
             val b=action(pack.label,"look_"+pack.name) {
@@ -367,8 +407,9 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         preset("Classic","Brass","Amber","Red enamel")
         add(finishes)
         choices("Indicator colour","pilot",listOf("Follow theme","Ice","Lime","Amber"),"Follow theme")
-        choices("Shutter cap","releaseCap",listOf("Ceramic","Red enamel","Graphite"),skin.capFinish)
-        choices("3D button surface","keyFinish",listOf("Ceramic","Original","Graphite","Titanium","Brass"),skin.surfaceFinish)
+        val linked=if(skin.customDeck)listOf("Interface") else emptyList()
+        choices("Shutter cap","releaseCap",linked+listOf("Ceramic","Red enamel","Graphite"),skin.capFinish)
+        choices("3D button surface","keyFinish",linked+listOf("Ceramic","Original","Graphite","Titanium","Brass"),skin.surfaceFinish)
         control("glaze","Ceramic reflections")
         choices("3D labels","keyLegend",listOf("Plain","Raised","Engraved"),"Plain")
         slider("relief","Raised edge depth",1,3,skin.n("relief",2,1,3))
@@ -390,11 +431,12 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         control("switchMetal","Raised switch caps")
         add(action("Restore 3D defaults","metal_reset") {
             (hardware+listOf("ringWidth","glaze","keyFinish","keyLegend","pilot","releaseCap","relief")).forEach { skin.spec.remove(it) }
+            if(skin.customDeck)skin.spec.put("keyFinish","Interface").put("releaseCap","Interface")
             draw(2)
         })
         control("photoDials","Show 3D photo dials",false)
-        choices("Knob finish","knob",listOf("Black","Brass","Silver"),skin.knob)
-        choices("Switch track","track",listOf("Graphite","Standard","Aqua","Copper","Violet"),if(skin.graphite)"Graphite" else "Standard")
+        choices("Knob finish","knob",linked+listOf("Black","Brass","Silver"),skin.knob)
+        choices("Switch track","track",linked+listOf("Graphite","Standard","Aqua","Copper","Violet"),if(skin.graphite)"Graphite" else "Standard")
         slider("radius","Corner radius",0,26,skin.corners," dp")
         slider("weight","Border thickness",1,3,skin.thick," dp")
         slider("ripple","Touch highlight",0,90,skin.n("ripple",32,0,90))

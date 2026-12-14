@@ -52,6 +52,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "nightExposureAndTracking" to {nightMotionChecks()},
+            "sixStyleRoundTrip" to {sixStyles()},
+            "sixPhone" to {consoleScreens(this,app,false)},
+            "sixFold" to {consoleScreens(this,app,true)},
             "graphiteStyleAndExport" to {graphiteModels(this,app)},
             "graphitePhone" to {graphiteLayouts(this,app,false)},
             "graphiteFold" to {graphiteLayouts(this,app,true)},
@@ -237,7 +241,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
             if (!steadyOnly) roster else {
-                val quick = setOf("graphiteStyleAndExport","graphitePhone","graphiteFold",
+                val quick = setOf("nightExposureAndTracking","sixStyleRoundTrip","sixPhone","sixFold","graphiteStyleAndExport","graphitePhone","graphiteFold",
                     "hardwareStateRendering",
                     "tactileSwitchesAndGestureCancellation",
                     "tactileDashboardReadingsAndSteps",
@@ -270,7 +274,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     val ceramicLayout=name=="graphitePhone" || name=="graphiteFold"
                     val future = executor.submit { body() }
                     try {
-                        if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
+                        if(name=="sixPhone" || name=="sixFold") future.get(210L,TimeUnit.SECONDS)
+                        else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
                         else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureHoldsForOneMinute" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)
                         else future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)

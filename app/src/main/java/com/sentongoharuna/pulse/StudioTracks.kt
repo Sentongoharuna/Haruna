@@ -35,7 +35,7 @@ internal object StudioTracks {
         v.thumbTintList=null
         v.progressDrawable=track
         track.level=level.roundToInt()
-        v.thumb=MetalThumb(d,accent,StudioHardware.metal(skin),skin.ceramic && skin.glaze)
+        v.thumb=MetalThumb(d,accent,StudioHardware.metal(skin),skin.ceramic && skin.glaze,skin.deck.takeIf{it.hardware}?.let{ConsoleArt(it)})
         v.thumbOffset=(13*d).roundToInt()
         v.splitTrack=false
         v.setPaddingRelative(maxOf(v.paddingStart,v.thumbOffset),v.paddingTop,
@@ -65,7 +65,7 @@ internal object StudioTracks {
             if(level>0)surface(c,l,m-1.6f*d,l+(r-l)*level/10000f,m+1.6f*d,1.6f*d,accent)
         }
     }
-    private class MetalThumb(d:Float,accent:Int,metal:Int,private val glazed:Boolean):Part(d,accent) {
+    private class MetalThumb(d:Float,accent:Int,metal:Int,private val glazed:Boolean,private val custom:ConsoleArt?):Part(d,accent) {
         private val gloss=LinearGradient(0f,2*d,0f,21*d,
             intArrayOf(ColorUtils.blendARGB(metal,Color.WHITE,.52f),metal,
                 ColorUtils.blendARGB(metal,Color.BLACK,.63f)),floatArrayOf(0f,.24f,1f),Shader.TileMode.CLAMP)
@@ -74,6 +74,12 @@ internal object StudioTracks {
         override fun draw(c:Canvas) {
             val pushed=android.R.attr.state_pressed in state
             c.save();c.translate(bounds.left.toFloat(),bounds.top.toFloat())
+            if(custom!=null){
+                c.scale(d,d)
+                custom.thumb(c,accent,pushed)
+                c.restore()
+                return
+            }
             surface(c,0f,0f,26*d,24*d,10*d,0xff01040a.toInt())
             if(pushed)c.translate(0f,1.5f*d)
             surface(c,d,d,25*d,21*d,9*d,if(pushed)accent else 0xff94a5b3.toInt())

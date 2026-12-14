@@ -39,6 +39,16 @@ internal object DetailPanel {
             }
         }
         if(e.steadyAvailable)body.addView(WorkflowSetup.button(a,"Steady capture   /   Focus and grain","d5_steady"){SteadyPanel.show(a,e)})
+        val shoulder=e.mixed?.takeIf{it.available}
+        val lights=shoulder?.let {lens->
+            WorkflowSetup.button(a,"Streetlights","night_lights"){
+                if(e.limits===caps && e.steadyAvailable && lens.available){
+                    val before=lens.look
+                    if(!e.setMixed(before.copy(shoulder=if(before.shoulder==4)0 else 4)))e.tell("Tone change unavailable")
+                }
+            }.also {body.addView(it)}
+        }
+        if(lights!=null)title("Streetlights softens bright highlights in SDR. It leaves mid-grey and the exposure lock unchanged.")
         val keys=linkedMapOf<MotionExposure,Button>()
         if(caps.manual){
             title("Motion  /  Select before recording")
@@ -50,6 +60,9 @@ internal object DetailPanel {
                 b.minHeight=dp(50)
                 body.addView(b,LinearLayout.LayoutParams(-1,-2))
             }
+            if(MotionExposure.NIGHT in keys)title(if(e.steadyAvailable)
+                "Night motion samples phone movement when you press Record, then holds the shutter. Without a gyro it aims for 1/100 s."
+                else "Night motion aims for 1/100 s for photos.")
             title("Faster shutters can add grain and lighting bands. Add light if the target is missed. Settings stay separate by camera, lens and mode.")
         }else title("Manual shutter unavailable. Check the current reading and pan slowly.")
         val light=title("Checking bright areas…").apply {tag="d5_meter"}
@@ -86,7 +99,7 @@ internal object DetailPanel {
         }
         detailGrid.addView(sharpen);detailGrid.addView(fine);body.addView(detailGrid)
         val texture=title("")
-        title("Fine texture uses lighter noise reduction and can reveal grain. Manual controls take priority.")
+        title("Fine texture uses lighter noise reduction. On supported lenses high ISO and Night motion favour fast noise reduction until you choose a texture setting.")
         val reset=WorkflowSetup.button(a,"Restore lens detail defaults","detail_defaults"){
             if(e.limits===caps)e.setDetail(reset=true)
         }
@@ -108,6 +121,13 @@ internal object DetailPanel {
                 if(a.isFinishing || a.isDestroyed || e.limits!==caps || e.filming){dialog.dismiss();return}
                 val f=e.fresh
                 info.text=e.readings()+"\n"+NaturalDetail.exposure(f?.iso,f?.shutter)
+                if(lights!=null && shoulder!=null){
+                    val n=shoulder.look.shoulder
+                    lights.isEnabled=e.steadyAvailable && shoulder.available
+                    lights.isSelected=n==4
+                    val label="Streetlights   ·   "+when(n){0->"Off";4->"On";else->"Custom $n/4"}
+                    if(lights.text.toString()!=label)lights.text=label
+                }
                 for((m,b) in keys){
                     val selected=m==e.motion
                     b.isEnabled=e.motionReady
