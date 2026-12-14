@@ -263,6 +263,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     private var recordStartMs = 0L
     private var liveRecordStartUtc = "--"
     private var liveRecordingName = ""
+    private var clipReview: android.app.AlertDialog? = null
 
     private val f9LiveDualOutputExporter by lazy {
         DevelopUgandaFivemods9DualOutputExporter(
@@ -499,6 +500,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        clipReview?.dismiss()
+        clipReview = null
         exposureControl.end();exposureControl.detach()
         liveBrandSensors?.close()
         liveBrandSensors = null
@@ -4889,6 +4892,31 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
     internal fun lutStudioRecording() = recording != null
 
+    /** Clip QC posts on the main thread, sometimes after this take's window has closed. */
+    internal fun presentLiveReview(take: String, result: DevelopUgandaClipQc.Result): Boolean {
+        if (isFinishing || isDestroyed || isChangingConfigurations ||
+            !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ||
+            !window.decorView.isAttachedToWindow || take != liveRecordingName ||
+            recording != null || countdownRunning) return false
+
+        liveSubTitle.text = if (result.playableFrame && result.hasVideo && result.sourceReadable) {
+            "LIVE STUDIO • ${profiles[profileIndex]} • CONTINUOUS AF/AE/AWB • READY"
+        } else {
+            "LIVE STUDIO • ${profiles[profileIndex]} • QC CHECK"
+        }
+        clipReview?.dismiss()
+        val dialog = try {
+            DevelopUgandaInstantReviewDialog.show(this, result, take, false)
+        } catch (expired: android.view.WindowManager.BadTokenException) {
+            // WindowManager may revoke the token before the lifecycle transition is delivered.
+            android.util.Log.w("DU_LIVE", "Review window closed before clip inspection finished", expired)
+            return false
+        }
+        clipReview = dialog
+        dialog.setOnDismissListener { if (clipReview === dialog) clipReview = null }
+        return true
+    }
+
     internal fun toggleRecording() {
         if (
             recording != null
@@ -5283,30 +5311,13 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                                 }
                             )
 
+                            val inspectedTake = liveRecordingName
                             DevelopUgandaClipQc.inspect(
                                 this@DevelopUgandaLiveActivity,
                                 event.outputResults.outputUri,
-                                liveRecordingName
-                            ) {
-                                    result ->
-                                liveSubTitle.text =
-                                    if (
-                                        result.playableFrame &&
-                                        result.hasVideo &&
-                                        result.sourceReadable
-                                    ) {
-                                        "LIVE STUDIO • ${profiles[profileIndex]} • CONTINUOUS AF/AE/AWB • READY"
-                                    } else {
-                                        "LIVE STUDIO • ${profiles[profileIndex]} • QC CHECK"
-                                    }
-
-                                DevelopUgandaInstantReviewDialog.show(
-                                    this@DevelopUgandaLiveActivity,
-                                    result,
-                                    liveRecordingName,
-                                    false,
-                                    null
-                                )
+                                inspectedTake
+                            ) { result ->
+                                presentLiveReview(inspectedTake, result)
                             }
                         }
 

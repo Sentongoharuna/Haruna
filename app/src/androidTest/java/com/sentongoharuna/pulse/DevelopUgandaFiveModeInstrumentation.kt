@@ -244,6 +244,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     "phoneAndUnfoldedControlsDoNotOverlap",
                     "generalImprove4RecordControlsAndGuidesStayProfessional",
                     "mainCameraHasMeasuredHybridQuickControl",
+                    "exposureContinuousLocalVideo",
+                    "finderAndVideoOnPhone",
                     "hardwarePhone",
                     "hardwareFold",
                     "hardwareAllCameras",

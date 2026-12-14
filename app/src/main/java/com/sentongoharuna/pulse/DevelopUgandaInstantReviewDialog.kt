@@ -24,7 +24,7 @@ object DevelopUgandaInstantReviewDialog {
         packageId: String,
         socialMasterExpected: Boolean,
         onMatchLastShot: (() -> Unit)? = null
-    ) {
+    ): AlertDialog {
         val panel =
             LinearLayout(
                 context
@@ -374,7 +374,7 @@ object DevelopUgandaInstantReviewDialog {
                 )
             }
 
-        AlertDialog.Builder(
+        return AlertDialog.Builder(
             context
         )
             .setTitle(

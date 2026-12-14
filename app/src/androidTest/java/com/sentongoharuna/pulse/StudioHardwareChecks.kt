@@ -122,6 +122,8 @@ internal fun checkHardwareHome(test:Instrumentation,app:Context,fold:Boolean)=wi
 internal fun checkHardwareModes(test:Instrumentation,app:Context)=with(GuideChecks(test,app)){
     inStudio{
         size("1080x1920")
+        val clip=DevelopUgandaClipQc.Result(android.net.Uri.EMPTY,true,1000L,1280,720,0,
+            true,true,1000L,true,"Ready")
         for(profile in DevelopUgandaModeProfiles.all()){
             val cam=start(profile.destination)
             try{
@@ -157,7 +159,15 @@ internal fun checkHardwareModes(test:Instrumentation,app:Context)=with(GuideChec
                 }
                 SystemClock.sleep(2000)
                 hardwareShot(profile.page.name)
+                if(cam is DevelopUgandaLiveActivity) ui {
+                    check(!cam.presentLiveReview("earlier-take",clip))
+                    check(cam.presentLiveReview("",clip)) { "Foreground Live review did not open" }
+                }
             }finally{finish(cam)}
+            if(cam is DevelopUgandaLiveActivity) ui {
+                // Deliver the same result after exit, as a delayed inspector would.
+                check(!cam.presentLiveReview("",clip)) { "Late review reopened a closed camera" }
+            }
         }
     }
 }
