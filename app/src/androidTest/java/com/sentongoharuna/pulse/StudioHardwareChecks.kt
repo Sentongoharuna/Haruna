@@ -126,7 +126,29 @@ internal fun checkHardwareModes(test:Instrumentation,app:Context)=with(GuideChec
             val cam=start(profile.destination)
             try{
                 val id=if(profile.page==DevelopUgandaCameraPage.LIVE)"du_live_shutter" else "gi4_professional_record_tally"
-                waitFor("Shutter in "+profile.page.name){cam.hasWindowFocus() && (find(id)?.width ?: 0)>0}
+                waitFor("Shutter layout in "+profile.page.name){
+                    val key=cam.window.decorView.findViewWithTag<View>(id)
+                    key!=null && key.isShown && key.width>0 && key.height>0
+                }
+                if(profile.page==DevelopUgandaCameraPage.INTERVIEW){
+                    // This first-use notice may acquire focus before or after the shutter is laid out.
+                    // Close it on the emulator without accepting or changing the app's saved consent.
+                    fun closeNotice(){
+                        for(window in android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                            val message=window.findViewById<android.widget.TextView>(android.R.id.message)
+                            if(message?.text?.startsWith("Tell the subject that they are being recorded")!=true)continue
+                            val dismiss=window.findViewById<android.widget.Button>(android.R.id.button2)
+                            check(dismiss!=null && dismiss.text.toString()=="CLOSE" && dismiss.performClick())
+                            break
+                        }
+                    }
+                    SystemClock.sleep(900)
+                    ui{closeNotice()}
+                    test.waitForIdleSync()
+                }
+                waitFor("Focused shutter window in "+profile.page.name){
+                    cam.hasWindowFocus() && (find(id)?.width ?: 0)>0
+                }
                 waitFor("LUT below the status panel in "+profile.page.name) {
                     val host=cam.window.decorView
                     val bounds=CameraControlSpace.rect(host,host.findViewWithTag<View>("f12_status_strip"))
