@@ -16,6 +16,25 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
+// Check the actual background on the live control, independently of the white caption.
+internal fun checkCameraKeyFace(label:View,raised:Boolean) {
+    val drawable=requireNotNull(label.background)
+    val pixels=Bitmap.createBitmap(label.width,label.height,Bitmap.Config.ARGB_8888)
+    val enabled=android.R.attr.state_enabled
+    try {
+        for (state in listOf(intArrayOf(enabled),intArrayOf(enabled,android.R.attr.state_pressed),
+            intArrayOf(enabled,android.R.attr.state_selected))) {
+            pixels.eraseColor(Color.TRANSPARENT)
+            drawable.state=state
+            drawable.draw(Canvas(pixels))
+            val alpha=Color.alpha(pixels.getPixel(pixels.width/2,pixels.height/2))
+            check(if(raised) alpha==255 else alpha==0) {
+                "Camera control ${label.tag} raised=$raised state=${state.toList()} centre alpha=$alpha"
+            }
+        }
+    } finally { drawable.state=label.drawableState;pixels.recycle() }
+}
+
 internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
     fun shell(s: String) = ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(s))
         .bufferedReader().use { it.readText() }
@@ -54,20 +73,7 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                         val display = label.layout.text as android.text.Spanned
                         check(display.getSpans(0, display.length, android.text.style.BackgroundColorSpan::class.java).isEmpty())
                         if (label in labels || label.tag == "camera_mode_settings") {
-                            val drawable = requireNotNull(label.background)
-                            val pixels = Bitmap.createBitmap(label.width, label.height, Bitmap.Config.ARGB_8888)
-                            try {
-                                for (state in listOf(intArrayOf(android.R.attr.state_enabled),
-                                    intArrayOf(android.R.attr.state_enabled, android.R.attr.state_pressed),
-                                    intArrayOf(android.R.attr.state_enabled, android.R.attr.state_selected))) {
-                                    pixels.eraseColor(Color.TRANSPARENT)
-                                    drawable.state = state
-                                    drawable.draw(Canvas(pixels))
-                                    check(Color.alpha(pixels.getPixel(pixels.width / 2, pixels.height / 2)) == 0) {
-                                        "Camera control ${label.tag} has a filled centre"
-                                    }
-                                }
-                            } finally { drawable.state = label.drawableState; pixels.recycle() }
+                            checkCameraKeyFace(label,raised=true)
                         }
                     }
                     val strip = find("fivemods_8_icon_strip") as android.view.ViewGroup

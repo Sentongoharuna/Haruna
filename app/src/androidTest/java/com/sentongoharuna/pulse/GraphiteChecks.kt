@@ -126,6 +126,13 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
             fun camera()=start(DevelopUgandaAllProCameraActivity::class.java){
                 putExtras(ModeManager.intent(app,page,ShootMode.PRO_VIDEO))
             }
+            fun cameraKeys(raised:Boolean)=ui {
+                for(tag in listOf("v287_main_q_button","develop_uganda_v235_live_grade_panel","camera_mode_settings")){
+                    val button=requireNotNull(find(tag))
+                    check(button.isShown && button.isClickable && button.width>0 && button.height>0) { "Missing $tag on $form" }
+                    checkCameraKeyFace(button,raised)
+                }
+            }
             val cam=camera()
             try{
                 fun ready(scale:PreviewView.ScaleType):Boolean{
@@ -140,6 +147,7 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
                 waitFor("Fill with raised controls"){ready(PreviewView.ScaleType.FILL_CENTER)}
                 check(!FinderPlan.read(app,page).full)
                 shot("Fill")
+                cameraKeys(true)
                 click("m4_controls");click("finder_fit");click("finder_default")
                 close("finder_fit")
                 waitFor("Rejoin app default"){ready(PreviewView.ScaleType.FIT_CENTER)}
@@ -151,6 +159,7 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
                 waitFor("Flat camera"){flat.hasWindowFocus() && (find("gi4_professional_record_tally")?.width ?: 0)>0 &&
                     previewUnder(flat.window.decorView)?.previewStreamState?.value==PreviewView.StreamState.STREAMING}
                 shot("FlatCamera")
+                cameraKeys(false)
             }finally{finish(flat)}
         }finally{
             store.edit().apply{if(previous==null)remove(key) else putBoolean(key,previous)}.commit()

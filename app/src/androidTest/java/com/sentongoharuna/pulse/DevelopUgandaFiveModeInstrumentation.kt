@@ -241,6 +241,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     "hardwareStateRendering",
                     "tactileSwitchesAndGestureCancellation",
                     "tactileDashboardReadingsAndSteps",
+                    "phoneAndUnfoldedControlsDoNotOverlap",
                     "hardwarePhone",
                     "hardwareFold",
                     "hardwareAllCameras",
