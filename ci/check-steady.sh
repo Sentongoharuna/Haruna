@@ -2,12 +2,30 @@
 set -euo pipefail
 # Run a focused check on an isolated emulator and publish results before the full suite.
 mkdir -p steady-checks
-trap 'timeout 20s adb pull /sdcard/Pictures/develop.uganda/. steady-checks/ || true; timeout 15s adb logcat -d -s DU_DESIGN DU_STARTUP AndroidRuntime >steady-checks/android.log || true' EXIT
+# Keep screenshots and the last log messages even if the emulator disconnects mid-run.
+mkdir -p steady-checks/early
+timeout 17m adb logcat -v brief -s DU_DESIGN DU_STARTUP AndroidRuntime ActivityManager:W lmkd:I >steady-checks/android.log 2>&1 &
+trace=$!
+(
+  while sleep 12; do
+    free -m
+    cat /sys/fs/cgroup/memory.events || true
+    timeout 7s adb pull -a /sdcard/Pictures/develop.uganda/. steady-checks/early/ >/dev/null 2>&1 || true
+    if [[ -s steady-checks/early/Workflow-Stage9FlatCameraFold.png ]]; then break; fi
+  done
+) >steady-checks/monitor.log 2>&1 &
+observer=$!
+finish_capture() {
+  kill "$trace" "$observer" 2>/dev/null || true
+  timeout 25s adb pull /sdcard/Pictures/develop.uganda/. steady-checks/ || true
+  if [[ -s steady-checks/Workflow-Stage9FlatCameraFold.png ]]; then rm -rf steady-checks/early; fi
+}
+trap finish_capture EXIT
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '/target=com.sentongoharuna.pulse.stage9\)/{sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '/target=com.sentongoharuna.pulse.ceramic10\)/{sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 timeout 13m adb shell am instrument -w -e duCheck graphite9 "$runner" | tee steady-checks/checks.txt
 grep -F 'OK (18 device tests)' steady-checks/checks.txt

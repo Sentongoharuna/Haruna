@@ -7,6 +7,7 @@ plugins {
 }
 
 val stageNineBuild = providers.gradleProperty("duStage9").orNull == "true"
+val ceramicBuild = providers.gradleProperty("duCeramic").orNull == "true"
 
 android {
     namespace = "com.sentongoharuna.pulse"
@@ -33,7 +34,10 @@ android {
     buildTypes {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
-            if (stageNineBuild) {
+            if (ceramicBuild) {
+                applicationIdSuffix = ".ceramic10"
+                manifestPlaceholders["duLauncherName"] = "DU Ceramic 10"
+            } else if (stageNineBuild) {
                 applicationIdSuffix = ".stage9"
                 manifestPlaceholders["duLauncherName"] = "DU Graphite 9"
             }

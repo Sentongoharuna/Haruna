@@ -866,6 +866,10 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
+need('applicationIdSuffix = ".ceramic10"' in gradle and
+     'DU Ceramic 10' in gradle and '-PduCeramic=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.ceramic10' in recovery_workflow,
+     "Ceramic must install beside Graphite")
 for anchor in (
     'versionCode = 29820',
     'versionName = "298.20-ceramic"',
