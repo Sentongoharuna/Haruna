@@ -240,6 +240,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 val quick = setOf("graphiteStyleAndExport","graphitePhone","graphiteFold",
                     "hardwareStateRendering",
                     "tactileSwitchesAndGestureCancellation",
+                    "tactileDashboardReadingsAndSteps",
                     "hardwarePhone",
                     "hardwareFold",
                     "hardwareAllCameras",

@@ -97,6 +97,14 @@ internal fun checkTactileDesk(test:Instrumentation,app:Context)=with(GuideChecks
         try {
             fun reading()=find("monitor_value")?.contentDescription?.toString().orEmpty()
             waitFor("Device snapshot") { reading().contains("Open details") }
+            // FieldMonitor pauses off screen. The new Home controls can place it below the fold.
+            waitFor("Live readings on screen") {
+                val card=find("home_monitor") ?: return@waitFor false
+                if(card.width==0 || card.height==0)return@waitFor false
+                card.requestRectangleOnScreen(android.graphics.Rect(0,0,card.width,card.height),true)
+                val visible=android.graphics.Rect()
+                card.hasWindowFocus() && card.getLocalVisibleRect(visible) && visible.height()==card.height
+            }
             android.util.Log.i("DU_DESIGN","Wide dashboard visible")
             click("monitor_next")
             val held=ui { reading() }
