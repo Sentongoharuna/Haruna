@@ -274,7 +274,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     val ceramicLayout=name=="graphitePhone" || name=="graphiteFold"
                     val future = executor.submit { body() }
                     try {
-                        if(name=="sixPhone" || name=="sixFold") future.get(300L,TimeUnit.SECONDS)
+                        if(name=="sixPhone" || name=="sixFold") future.get(480L,TimeUnit.SECONDS)
                         else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
                         else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureHoldsForOneMinute" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)

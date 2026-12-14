@@ -113,6 +113,8 @@ internal object DetailPanel {
         }
         body.addView(WorkflowSetup.button(a,"Exposure and log","d5_log"){ExposurePanel.show(a,e)})
         val dialog=WorkflowSetup.sheet(a,"Subject detail",body)
+        val visibleArea=android.graphics.Rect()
+        fun TextView.replaceReading(s:String){ if(text.toString()!=s)text=s }
         var processing=false
         var measured=0L
         var next=0L
@@ -121,7 +123,7 @@ internal object DetailPanel {
                 if(!dialog.isShowing)return
                 if(a.isFinishing || a.isDestroyed || e.limits!==caps || e.filming){dialog.dismiss();return}
                 val f=e.fresh
-                info.text=e.readings()+"\n"+NaturalDetail.exposure(f?.iso,f?.shutter)
+                info.replaceReading(e.readings()+"\n"+NaturalDetail.exposure(f?.iso,f?.shutter))
                 if(lights!=null && shoulder!=null){
                     val n=shoulder.look.shoulder
                     lights.isEnabled=e.steadyAvailable && shoulder.available
@@ -133,15 +135,16 @@ internal object DetailPanel {
                     val selected=m==e.motion
                     b.isEnabled=e.motionReady
                     b.isSelected=selected
-                    b.setTextColor(if(selected)skin.accent else skin.ink)
-                    b.text=(if(selected)"✓   " else "")+m.title+"    /    "+m.describe()
+                    val tint=if(selected)skin.accent else skin.ink
+                    if(b.currentTextColor!=tint)b.setTextColor(tint)
+                    b.replaceReading((if(selected)"✓   " else "")+m.title+"    /    "+m.describe())
                 }
                 val now=SystemClock.elapsedRealtime()
-                if(measured==0L || now-measured>2200)light.text="Waiting for a fresh preview"
+                if(measured==0L || now-measured>2200)light.replaceReading("Waiting for a fresh preview")
                 reduce.isEnabled=e.canSetEv && ev!=null && e.ev>ev.lower && e.held
                 restore.isEnabled=e.canSetEv && original!=null && e.ev==last
                 val evText=if(!e.canSetEv)"" else String.format(Locale.US,"   ·   %+.2f EV",e.ev*caps.step)
-                reduce.text="Protect highlights"+evText
+                reduce.replaceReading("Protect highlights"+evText)
                 val t=e.detail
                 val editable=e.canEditDetail
                 sharpen.isEnabled=editable && t?.canTuneEdge==true
@@ -155,9 +158,12 @@ internal object DetailPanel {
                 }
                 refresh(sharpen,"Edge detail",t?.sharpening==true)
                 refresh(fine,"Fine texture",t?.fine==true)
-                texture.text="Requested   /   "+(t?.noiseLabel ?: "Device")+"  ·  "+(t?.edgeLabel ?: "Device")+
-                    "\nReported   /   NR "+(f?.noise?.let {NaturalDetail.nrName(it)} ?: "—")+"  ·  Edge "+(f?.edge?.let {NaturalDetail.edgeName(it)} ?: "—")
-                if(!processing && now>=next && preview!=null && preview.isShown &&
+                texture.replaceReading("Requested   /   "+(t?.noiseLabel ?: "Device")+"  ·  "+(t?.edgeLabel ?: "Device")+
+                    "\nReported   /   NR "+(f?.noise?.let {NaturalDetail.nrName(it)} ?: "—")+"  ·  Edge "+(f?.edge?.let {NaturalDetail.edgeName(it)} ?: "—"))
+                // Reading a full preview frame is expensive. Sample once on entry, then pause while
+                // the meter is scrolled outside the visible part of this dialog.
+                if(!processing && now>=next && (measured==0L || light.getLocalVisibleRect(visibleArea)) &&
+                    preview!=null && preview.isShown &&
                     preview.previewStreamState.value==PreviewView.StreamState.STREAMING){
                     next=now+850
                     val snap=runCatching {preview.bitmap}.getOrNull()

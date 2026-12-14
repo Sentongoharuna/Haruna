@@ -15,7 +15,9 @@ import android.widget.Button
 
 internal fun saveWorkflowScreenshot(test: Instrumentation, context: Context, name: String,
                                     acceptFrame: (Bitmap) -> Boolean = { true }) {
-    test.waitForIdleSync()
+    // Live panels can keep the message queue busy indefinitely. The commit
+    // callback below is the actual barrier for these explicitly signalled frames.
+    if (!name.startsWith("Six")) test.waitForIdleSync()
     var window: android.view.Window? = null
     val committed = java.util.concurrent.CountDownLatch(1)
     test.runOnMainSync {

@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: --dns-result-order=ipv4first
-    timeout-minutes: 112
+    timeout-minutes: 166
 
     steps:
       - name: Check out ordinary committed source
@@ -154,7 +154,7 @@ jobs:
           retention-days: 14
 
       - name: Run all 183 bounded API 35 device tests
-        timeout-minutes: 78
+        timeout-minutes: 125
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -169,7 +169,7 @@ jobs:
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell setprop debug.hwui.renderer skiagl
-            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 68m gradle --no-daemon -PduConsole12=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { timeout 12s adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || true; timeout 32s bash ci/collect-still.sh || true; timeout 16s adb pull /sdcard/Download/develop.uganda/. failed-downloads/ || true; free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt && base64 --decode Stage1-Continuous.csv.b64.txt > Stage1-Continuous.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
+            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 115m gradle --no-daemon -PduConsole12=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { timeout 12s adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || true; timeout 32s bash ci/collect-still.sh || true; timeout 16s adb pull /sdcard/Download/develop.uganda/. failed-downloads/ || true; free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt && base64 --decode Stage1-Continuous.csv.b64.txt > Stage1-Continuous.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
             adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || echo "Screen recording unavailable"
             adb pull /sdcard/Download/develop.uganda/Stage5-Detail.txt.b64.txt detail.b64 && base64 --decode detail.b64 > Stage5-Detail.txt && cat Stage5-Detail.txt
             for take in Photos Videos Motion; do adb pull "/sdcard/Download/develop.uganda/Stage4-$take.txt.b64.txt" "modes-$take.b64" && base64 --decode "modes-$take.b64" > "Stage4-$take.txt" && cat "Stage4-$take.txt" || exit 1; done

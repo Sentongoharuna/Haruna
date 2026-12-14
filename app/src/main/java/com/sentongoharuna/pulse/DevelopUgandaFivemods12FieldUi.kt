@@ -122,6 +122,10 @@ class DevelopUgandaFivemods12PreviewMonitor(
  * outline and text over the preview, never a capture Effect or filled scrim.
  */
 object DevelopUgandaFivemods12CameraShell {
+    // Provider and transport queries can block in Binder. Keep one pending sample
+    // at most per active controller. A later session must never reuse an old result.
+    private val statusWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     class Controller internal constructor(
         private val activity: AppCompatActivity,
         private val page: DevelopUgandaCameraPage,
@@ -162,6 +166,38 @@ object DevelopUgandaFivemods12CameraShell {
             stateView.text = text
             CameraPreviewStyle.readable(stateView)
         }
+        private var gpsHud = "…"
+        private var networkHud = "…"
+        private var lastSample = 0L
+        private var session = 0L
+        private var sampling = false
+
+        private fun requestStatus() {
+            val now = SystemClock.elapsedRealtime()
+            if (lastSample == 0L || now - lastSample > 4_000L) {
+                gpsHud = "…"
+                networkHud = "…"
+            }
+            if (!started || sampling || (lastSample != 0L && now - lastSample < 1_000L)) return
+            sampling = true
+            val generation = session
+            statusWorker.execute {
+                val gps = runCatching {
+                    compactGpsHud(DevelopUgandaFivemods12Preflight.shortGpsLabel(activity))
+                }.getOrDefault("UNKNOWN")
+                val network = runCatching {
+                    compactStateHud(DevelopUgandaFivemods12Preflight.shortNetworkLabel(activity))
+                }.getOrDefault("UNKNOWN")
+                main.post {
+                    sampling = false
+                    if (started && generation == session && SystemClock.elapsedRealtime() - now < 4_000L) {
+                        lastSample = now
+                        gpsHud = gps
+                        networkHud = network
+                    }
+                }
+            }
+        }
         private val outlines = CameraOutlineSampler(preview)
         private val refresh = object : Runnable {
             override fun run() {
@@ -192,6 +228,8 @@ object DevelopUgandaFivemods12CameraShell {
 
         fun onPause() {
             started = false
+            session++
+            lastSample = 0L
             monitor.stop()
             outlines.stop()
             main.removeCallbacks(refresh)
@@ -280,8 +318,7 @@ object DevelopUgandaFivemods12CameraShell {
             } ?: statusText(audioView, "AUDIO", broadcastStatus.audio)
 
             val warnings = protection.warnings
-            val gpsHud = compactGpsHud(DevelopUgandaFivemods12Preflight.shortGpsLabel(activity))
-            val networkHud = compactStateHud(DevelopUgandaFivemods12Preflight.shortNetworkLabel(activity))
+            requestStatus()
             deviceView.text = buildString {
                 append("THM ").append(protection.thermalStatus)
                 append(" • GPS ").append(gpsHud)

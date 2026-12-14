@@ -89,7 +89,7 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
         val prefs=InterfaceSkin.storage(app)
         val old=listOf("current","undo").associateWith { prefs.getString(it,null) }
         fun shot(name:String){
-            test.waitForIdleSync();SystemClock.sleep(490L)
+            SystemClock.sleep(490L)
             android.util.Log.i("DU_Screen","Capturing "+name+" "+form)
             saveWorkflowScreenshot(test,app,"Six"+name+form)
             android.util.Log.i("DU_Screen","Saved "+name+" "+form)
@@ -196,35 +196,42 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                     try{
                         waitFor("Camera "+deck.title){cam.hasWindowFocus() && cam.exposureControl.fresh!=null &&
                             (find("gi4_professional_record_tally")?.width ?: 0)>0}
+                        // Use the visible control and the resulting sensor/UI state as
+                        // barriers. A streaming camera need not have an idle queue.
+                        fun press(tag:String) {
+                            waitFor(tag){find(tag)?.let{it.isEnabled && it.isShown}==true}
+                            ui{ check(requireNotNull(find(tag)).performClick()) }
+                        }
                         shot(deck.name+"Cam")
                         ui{cam.openStudioAudio()}
-                        click("quick_headphones")
+                        press("quick_headphones")
                         waitFor("WAV control on "+deck.title){find("quick_slider") is PhotoDial && (find("quick_slider")?.width ?: 0)>0}
                         val oldLevel=MonitorLevel.get(app)
                         val hadLevel=WorkflowSetup.prefs(app).contains(MonitorLevel.key)
                         try {
-                            click("quick_step_-1")
+                            press("quick_step_-1")
                             check(MonitorLevel.get(app)==oldLevel-1)
                             shot(deck.name+"Volume")
-                            click("quick_step_1")
+                            press("quick_step_1")
                             check(MonitorLevel.get(app)==oldLevel)
                         }finally{
                             if(hadLevel)MonitorLevel.set(app,oldLevel)
                             else WorkflowSetup.prefs(app).edit().remove(MonitorLevel.key).apply()
                         }
-                        click("quick_done")
+                        press("quick_done")
+                        waitFor("Headphone panel closed"){find("quick_slider")?.isShown!=true}
                         if(deck==ConsoleStyle.DASH){
-                            click("m4_controls");click("d5_open")
+                            press("m4_controls");press("d5_open")
                             waitFor("Night shutter available"){find("d5_NIGHT")?.isEnabled==true && cam.exposureControl.held}
                             val e=cam.exposureControl
-                            click("d5_PAN")
+                            press("d5_PAN")
                             waitFor("Pan applied"){e.motion==MotionExposure.PAN && e.fresh?.manual==true && find("d5_PAN")?.isSelected==true}
                             shot("Pan")
-                            click("d5_NIGHT")
+                            press("d5_NIGHT")
                             waitFor("Night motion applied"){e.motion==MotionExposure.NIGHT && e.fresh?.manual==true &&
                                 find("d5_NIGHT")?.isSelected==true}
                             shot("Night")
-                            click("detail_motion_reset")
+                            press("detail_motion_reset")
                             waitFor("Night motion cleared"){e.motion==MotionExposure.BALANCED}
                             close("d5_readings");close("finder_fit")
                         }
