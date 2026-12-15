@@ -49,6 +49,8 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
         val granted=Settings.canDrawOverlays(app)
         val key=ClearBase.key(DevelopUgandaCameraPage.MAIN,"texture")
         store.edit().remove(key).remove("is15.camera").remove("is15.x").remove("is15.y").commit()
+        val widget=ModeFaces.key(false)
+        store.edit().remove(widget+"right").remove(widget+"lamps").remove(widget+"signal").remove(widget+"size").commit()
         val a=start(CameraIslandActivity::class.java){putExtra("camera15","MAIN")}
         try {
             waitFor("Island permission setup"){a.hasWindowFocus() && find("is15_power")!=null}
@@ -69,6 +71,11 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
             waitFor("Emulator display grant"){Settings.canDrawOverlays(app)}
             click("is15_power")
             waitFor("Overlay window"){find("float15_header")?.isShown==true && CameraIslandService.visible}
+            // The app-only capture path intentionally omits overlays. Switch to the
+            // emulator home screen to exercise the actual out-of-app window.
+            run("input keyevent KEYCODE_HOME")
+            waitFor("Island over launcher"){!a.hasWindowFocus() && find("float15_header")?.isShown==true}
+            SystemClock.sleep(850)
             shot("Compact")
             click("float15_header")
             waitFor("Floating controls"){find("float15_cam4")?.isShown==true}
@@ -77,6 +84,9 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 waitFor("Selected camera"){IslandDesk.page(app).ordinal==n && find("float15_video")!=null}
             }
             shot("Expanded")
+            val manager=app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            manager.appTasks.first { it.taskInfo.taskId==a.taskId }.moveToFront()
+            waitFor("Back on setup"){a.hasWindowFocus()}
             click("float15_stop")
             waitFor("Stopped overlay"){!CameraIslandService.visible && find("float15_header")==null}
             click("is15_widgets")
@@ -87,6 +97,23 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
             waitFor("Battery lamp"){
                 val lamp=find("m4_face_3")?.findViewById<ViewFlipper>(R.id.du_signal_right)
                 lamp!=null && lamp.childCount>=1
+            }
+            click("m4_face_right")
+            waitFor("Battery moves left"){
+                val lamp=find("m4_face_3")?.findViewById<ViewFlipper>(R.id.du_signal_left)
+                lamp!=null && lamp.isShown && lamp.childCount>=1
+            }
+            click("m4_face_right")
+            waitFor("Battery moves right"){
+                val lamp=find("m4_face_3")?.findViewById<ViewFlipper>(R.id.du_signal_right)
+                lamp!=null && lamp.isShown && lamp.childCount>=1
+            }
+            click("m4_face_signal")
+            click("m4_face_signal")
+            click("m4_face_signal")
+            waitFor("Power, storage and heat"){
+                val lamp=find("m4_face_3")?.findViewById<ViewFlipper>(R.id.du_signal_right)
+                lamp?.findViewById<View>(R.id.du_bulb_c)?.isShown==true
             }
             shot("Signals")
             close("m4_face_signal")

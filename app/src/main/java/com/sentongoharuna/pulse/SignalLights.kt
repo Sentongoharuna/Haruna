@@ -1,6 +1,5 @@
 package com.sentongoharuna.pulse
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -55,7 +54,7 @@ internal object SignalLights {
         val light=sample.light(record,source)
         val enabled=p.getBoolean(k+"lamps",true) && (source!=1 || light.second!=MUTED)
         val pulse=enabled && p.getBoolean(k+"blink",true) && motion(c)
-        val right=p.getBoolean(k+"right",false)
+        val right=p.getBoolean(k+"right",true)
         fun show(id:Int,on:Boolean)=v.setViewVisibility(id,if(on)View.VISIBLE else View.GONE)
         val lamp=if(right)R.id.du_signal_right else R.id.du_signal_left
         show(R.id.du_signal_right,enabled && right)
