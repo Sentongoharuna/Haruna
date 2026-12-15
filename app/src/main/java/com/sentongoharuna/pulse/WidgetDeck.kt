@@ -30,6 +30,8 @@ internal enum class WidgetDeck(
     val accent get()=if(this==PLAN)0xff86e6ff.toInt() else style.tones[3]
     val lightKeys get()=this==PADS || this==REELS
 
+    // These keys are explicitly android.widget.TextView in XML so AppCompat
+    // cannot replace them when a host inflates with its own activity context.
     fun applyTo(card:RemoteViews,root:Int,vararg keys:Int){
         card.setInt(root,"setBackgroundResource",panel)
         for(id in keys){

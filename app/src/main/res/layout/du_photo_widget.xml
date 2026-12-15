@@ -3,25 +3,25 @@
     android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical"
     android:background="@drawable/mw_surface" android:padding="7dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-        <TextView android:id="@+id/still_widget_title" android:layout_width="0dp" android:layout_height="wrap_content"
+        <android.widget.TextView android:id="@+id/still_widget_title" android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1" android:textColor="#BDF6EF" android:textSize="13sp" android:textStyle="bold"
             android:text="@string/field_photo_widget" android:ellipsize="end" android:maxLines="1" />
         <Chronometer android:id="@+id/still_clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="#FFABAD" android:textStyle="bold" android:textSize="13sp" android:visibility="gone"/>
     </LinearLayout>
-    <TextView android:id="@+id/still_widget_storage" android:layout_width="match_parent" android:layout_height="wrap_content"
+    <android.widget.TextView android:id="@+id/still_widget_storage" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:maxLines="1" android:ellipsize="end" android:textSize="12sp" android:textColor="#DDE8FB"/>
-    <TextView android:id="@+id/still_widget_note" android:layout_width="match_parent" android:layout_height="wrap_content"
+    <android.widget.TextView android:id="@+id/still_widget_note" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:maxLines="3" android:ellipsize="end" android:layout_marginTop="5dp" android:textColor="#E8F1FF" android:textSize="13sp"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
-        <TextView android:id="@+id/still_widget_open" android:layout_height="48dp" android:layout_width="0dp" android:layout_weight="1"
+        <android.widget.TextView android:id="@+id/still_widget_open" android:layout_height="48dp" android:layout_width="0dp" android:layout_weight="1"
             android:gravity="center" android:textStyle="bold" android:maxLines="2" android:textColor="#C5F7ED" android:textSize="13sp"
             android:background="@drawable/du_widget_key" android:text="@string/field_photo_open"/>
-        <TextView android:id="@+id/still_widget_other" android:layout_height="48dp" android:layout_width="0dp" android:layout_weight="1"
+        <android.widget.TextView android:id="@+id/still_widget_other" android:layout_height="48dp" android:layout_width="0dp" android:layout_weight="1"
             android:layout_marginStart="5dp" android:gravity="center" android:textColor="#EFF8FF" android:maxLines="2"
             android:textSize="13sp" android:background="@drawable/du_widget_key" android:visibility="gone"/>
     </LinearLayout>
-    <TextView android:id="@+id/still_widget_more" android:layout_width="match_parent" android:layout_height="48dp"
+    <android.widget.TextView android:id="@+id/still_widget_more" android:layout_width="match_parent" android:layout_height="48dp"
         android:layout_marginTop="6dp" android:gravity="center" android:textSize="13sp" android:textColor="#EFF8FF"
         android:background="@drawable/du_widget_key" android:visibility="gone"/>
 </LinearLayout>
