@@ -224,7 +224,8 @@ internal object ModeFaces {
         val choice=settings.getInt(key(here)+"size",0)
         val layout=if(overrideSize!=0)overrideSize else if(choice==0)3 else choice.coerceIn(1,3)
         val width=listOf(0,120,310,330)[layout]
-        val height=listOf(0,124,149,286)[layout]
+        val height=if(overrideSize>0 && a.resources.configuration.screenWidthDp<735)
+            listOf(0,116,133,269)[layout] else listOf(0,124,149,286)[layout]
         val d=a.resources.displayMetrics.density
         // Page geometry is measured before worker results arrive. Keep the whole face visible.
         box.minimumHeight=(height*d).toInt()+box.paddingTop+box.paddingBottom
@@ -236,7 +237,7 @@ internal object ModeFaces {
             val face=views(app,if(here)-4 else -5,here,layout)
             main.post {
                 if(a.isFinishing || a.isDestroyed || box.getTag(R.id.mw_root)!==ticket)return@post
-                val v=runCatching{face.apply(app,box)}.getOrElse {failure->
+                val v=runCatching{WidgetDeck.inflate(face,box)}.getOrElse {failure->
                     android.util.Log.w("DU_Mode","Face unavailable",failure)
                     box.removeAllViews()
                     box.addView(WorkflowSetup.button(a,"Open shooting modes","m4_fallback"){
@@ -285,7 +286,7 @@ internal object ModeFaces {
         group.gravity=android.view.Gravity.CENTER
         fun card(size:Int)=FrameLayout(a).apply{
             tag="m4_compare_"+size
-            setPadding(0,(6*d).toInt(),0,(6*d).toInt())
+            setPadding(0,(4*d).toInt(),0,(4*d).toInt())
             place(a,this,here,size,true)
         }
         val compact=WorkflowSetup.column(a)
@@ -298,8 +299,7 @@ internal object ModeFaces {
         }
         add(card(3));add(compact)
         root.addView(group,LinearLayout.LayoutParams(-1,-2))
-        root.addView(WorkflowSetup.title(a,"Expanded   /   Wide   /   Compact"))
-        root.addView(WorkflowSetup.title(a,"Tap a reading to see the next one. " + if(here)"Change Face to choose the workspace size." else "Resize the Android widget to fit your screen."))
+        root.addView(WorkflowSetup.title(a,"Tap a reading to see the next one."))
         val source=if(here)"In app" else "Android"
         WorkflowSetup.sheet(a,WidgetDeck.current(a,here).style.title+"   /   "+source,root)
     }
@@ -338,7 +338,7 @@ internal object ModeFaces {
                 }
                 choice(null,"Follow camera  ·  "+InterfaceSkin.active(a).deck.title)
                 for(d in WidgetDeck.entries)choice(d,d.style.title+"  /  "+d.job)
-                picker.addView(WorkflowSetup.title(a,"Each style changes all widgets here. The second label is the shortcut on the expanded mode monitor."))
+                picker.addView(WorkflowSetup.title(a,"Styles apply to all widgets on this screen."))
             })
             val grid=StudioTileGrid(a,117,2)
             body.addView(grid)
@@ -379,7 +379,7 @@ internal object ModeFaces {
                 for(id in s.all.keys.filter {it.startsWith(k)})e.remove(id)
                 e.apply();save(true)
             })
-            body.addView(WorkflowSetup.title(a,"Tap a preview to cycle readings. Battery and storage use the last measured values. Tap ↻ to refresh. The expanded widget adds a ${deck.job} shortcut."))
+            body.addView(WorkflowSetup.title(a,"Tap a preview to cycle readings. Battery and storage use the last measured values. Tap ↻ to refresh. The second label in the style list names the extra shortcut."))
             for((key,title) in options)WorkflowSetup.toggle(a,body,title,"m4_face_"+key,{s.getBoolean(k+key,true)}){
                 s.edit().putBoolean(k+key,it).apply();place(a,preview,here,0,true);if(!here)refresh(a);changed()
             }

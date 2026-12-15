@@ -4,9 +4,9 @@
         <include layout="@layout/du_mw_rail"/>
         <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:orientation="vertical" android:layout_weight="1" android:gravity="center">
             <include layout="@layout/du_mw_flip"/>
-            <include layout="@layout/du_mw_fact"/>
         </LinearLayout>
     </LinearLayout>
+    <include layout="@layout/du_mw_fact"/>
     <include layout="@layout/du_mw_jobs"/>
     <include layout="@layout/du_mw_footer"/>
 </LinearLayout>

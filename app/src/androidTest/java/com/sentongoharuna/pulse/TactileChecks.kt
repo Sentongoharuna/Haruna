@@ -159,10 +159,10 @@ internal fun checkReadingWidget(test:Instrumentation,app:Context)=with(GuideChec
             val single=FieldWidgets.views(app,FieldWidgetKind.READINESS,58,"battery")
             ui {
                 val host=android.appwidget.AppWidgetHostView(a)
-                val pages=all.apply(a,host).findViewById<ViewFlipper>(R.id.widget_pages)
+                val pages=WidgetDeck.inflate(all,host).findViewById<ViewFlipper>(R.id.widget_pages)
                 check(pages.childCount==4)
                 check(pages.getChildAt(0).findViewById<View>(R.id.reading_ahead).hasOnClickListeners())
-                val held=single.apply(a,host)
+                val held=WidgetDeck.inflate(single,host)
                 val value=held.findViewById<ViewFlipper>(R.id.widget_pages)
                 check(value.childCount==1 && value.findViewById<TextView>(R.id.reading_metric).text.startsWith("Battery"))
                 check(held.findViewById<TextView>(R.id.widget_refresh).text=="Resume")

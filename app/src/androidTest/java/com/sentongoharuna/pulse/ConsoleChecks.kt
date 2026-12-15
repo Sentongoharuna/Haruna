@@ -154,7 +154,19 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                     check(widget.style==deck)
                     val component=android.content.ComponentName(app,widget.target)
                     check(app.packageManager.getActivityInfo(component,0).enabled)
-                    ui{ ModeFaces.setup(home,fold){} }
+                    val cards=FieldWidgetKind.entries.map { kind->
+                        FieldWidgets.views(app,kind,android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID)
+                    }
+                    ui{
+                        val host=android.widget.FrameLayout(home)
+                        for(card in cards){
+                            val view=WidgetDeck.inflate(card,host)
+                            val primary=view.findViewById<View>(R.id.mode_main)
+                                ?: view.findViewById<View>(R.id.still_widget_open)
+                            check(primary!=null && primary.background!=null)
+                        }
+                        ModeFaces.setup(home,fold){}
+                    }
                     waitFor("Widget controls"){find("m4_face_style")!=null}
                     click("m4_compare")
                     waitFor("Three live "+deck.title+" widgets"){

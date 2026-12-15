@@ -142,6 +142,11 @@ internal enum class WidgetDeck(
     }
 
     companion object {
+        // Match the launcher inflater. An AppCompat activity can substitute its own
+        // TextView and its background setter cannot be called through RemoteViews.
+        fun inflate(card:RemoteViews,host:android.view.ViewGroup):View =
+            card.apply(host.context.applicationContext,host)
+
         fun saved(c:Context,here:Boolean):WidgetDeck?{
             val name=WorkflowSetup.prefs(c).getString(ModeFaces.key(here)+"deck",null)
             return entries.firstOrNull { it.style.name==name }

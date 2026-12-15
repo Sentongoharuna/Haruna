@@ -119,7 +119,7 @@ internal fun duoSurfaceChecks(test:Instrumentation,app:Context,wide:Boolean)=wit
                         option.edit().putBoolean("widget.photo",on).apply()
                         val widget=FieldWidgets.views(app,FieldWidgetKind.CAMERA,android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID)
                         ui {
-                            val layout=widget.apply(a,android.widget.FrameLayout(a))
+                            val layout=WidgetDeck.inflate(widget,android.widget.FrameLayout(a))
                             val action=layout.findViewById<android.widget.TextView>(R.id.widget_photo_still)
                             check((action.visibility==android.view.View.VISIBLE)==on)
                             if(on)check(action.hasOnClickListeners() && action.text.toString()=="Stack")
@@ -137,7 +137,7 @@ internal fun duoSurfaceChecks(test:Instrumentation,app:Context,wide:Boolean)=wit
                 for(size in 1..3){
                     val widget=PhotoWidget.views(app,0,false,size)
                     ui {
-                        val row=widget.apply(a,android.widget.FrameLayout(a))
+                        val row=WidgetDeck.inflate(widget,android.widget.FrameLayout(a))
                         check(row.findViewById<android.view.View>(R.id.still_widget_open).hasOnClickListeners())
                         check((row.findViewById<android.view.View>(R.id.still_widget_other).visibility==android.view.View.VISIBLE)==(size>1))
                         check((row.findViewById<android.view.View>(R.id.still_widget_more).visibility==android.view.View.VISIBLE)==(size==3))

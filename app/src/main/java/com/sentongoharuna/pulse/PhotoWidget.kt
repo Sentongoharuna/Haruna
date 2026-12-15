@@ -122,7 +122,7 @@ internal object PhotoWidget {
                 val remote=views(a.applicationContext,AppWidgetManager.INVALID_APPWIDGET_ID,target)
                 a.runOnUiThread {
                     if(ticket==serial && !a.isDestroyed && preview.isAttachedToWindow){
-                        preview.removeAllViews();preview.addView(remote.apply(a,preview))
+                        preview.removeAllViews();preview.addView(WidgetDeck.inflate(remote,preview))
                     }
                 }
             }

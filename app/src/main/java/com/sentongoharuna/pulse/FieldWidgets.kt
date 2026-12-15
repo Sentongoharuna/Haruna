@@ -238,7 +238,7 @@ internal object FieldWidgets {
                     panel.addView(actions, LayoutParams(-1,-2).apply { topMargin = DevelopUgandaFivemods8Theme.spacingUnitPx })
                     for ((kind, remote) in cards) {
                         if (!prefs.getBoolean("show_" + kind.name, true)) continue
-                        val view = remote.apply(a, cardsGrid)
+                        val view = WidgetDeck.inflate(remote,cardsGrid)
                         view.tag = "workspace_widget_" + kind.name
                         if(kind==FieldWidgetKind.PHOTO){
                             cardsGrid.addView(view)
