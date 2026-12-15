@@ -16,6 +16,7 @@ internal class StageCameraLinks(private val a: Activity, private val stage: Stri
                 DevelopUgandaModeProfiles.rememberSelected(a,mode.page)
                 a.startActivity(Intent(a,mode.destination))
             })
+            body.addView(WorkflowSetup.button(a,"Live island","linked_island"){ IslandDesk.open(a,mode.page,4) })
             body.addView(WorkflowSetup.button(a,"Focus assistant","linked_focus") { FieldFocusAssistant.settings(a) {} })
             body.addView(WorkflowSetup.button(a,"Camera switches","linked_switches") { CameraSwitches(a,mode.page).show(a) })
             body.addView(WorkflowSetup.button(a,"Shot path","linked_path") { StudioPath.show(a,CameraSwitches(a,mode.page)) {} })

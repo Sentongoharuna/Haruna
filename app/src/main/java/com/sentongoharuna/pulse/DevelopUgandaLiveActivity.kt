@@ -4925,6 +4925,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         if (
             recording != null
         ) {
+            IslandFeed.forHost(this).saving()
             recording?.stop()
             return
         }

@@ -38,6 +38,7 @@ class CameraIslandActivity:Activity() {
     private val store by lazy{WorkflowSetup.prefs(this)}
     private lateinit var page:DevelopUgandaCameraPage
     private var tab=0
+    private var shared=false
     private lateinit var root:LinearLayout
     private lateinit var scroll:ScrollView
     private lateinit var list:LinearLayout
@@ -76,6 +77,7 @@ class CameraIslandActivity:Activity() {
         super.onCreate(state)
         page=DevelopUgandaCameraPage.entries.firstOrNull{it.name==(state?.getString("p") ?: intent.getStringExtra("camera15"))} ?: IslandDesk.page(this)
         tab=state?.getInt("t") ?: intent.getIntExtra("tab15",0)
+        shared=state?.getBoolean("shared") ?: false
         root=LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL
             setBackgroundColor(0xff091421.toInt())
@@ -89,7 +91,7 @@ class CameraIslandActivity:Activity() {
         setContentView(root)
         islandPage()
     }
-    override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("p",page.name);out.putInt("t",tab)}
+    override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("p",page.name);out.putInt("t",tab);out.putBoolean("shared",shared)}
     override fun onResume(){
         super.onResume()
         if(tab==0 && ::list.isInitialized)render()
@@ -100,9 +102,9 @@ class CameraIslandActivity:Activity() {
         top.addView(label("Camera Island",0xfff3f8ff.toInt(),23).apply{typeface=Typeface.DEFAULT_BOLD},LinearLayout.LayoutParams(0,-2,1f))
         top.addView(action("Done","close"){finish()})
         root.addView(top)
-        root.addView(tabs(listOf("Island","Clarity","Shot path","Motion"),tab,"tab"){tab=it;islandPage()})
+        root.addView(tabs(listOf("Island","Clarity","Shot path","Motion","Live UI"),tab,"tab"){tab=it;islandPage()})
         root.addView(tabs(IslandDesk.names,page.ordinal,"cam"){
-            page=DevelopUgandaCameraPage.entries[it];IslandDesk.save(this,page);islandPage()
+            shared=false;page=DevelopUgandaCameraPage.entries[it];IslandDesk.save(this,page);islandPage()
         },LinearLayout.LayoutParams(-1,-2).apply{topMargin=px15(8);bottomMargin=px15(8)})
         scroll=ScrollView(this)
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -130,6 +132,8 @@ class CameraIslandActivity:Activity() {
                 reading.typeface=Typeface.MONOSPACE
                 reading.background=plate15(0xff050b13.toInt(),0xff44657a.toInt(),32)
                 panel.addView(reading)
+                panel.addView(action("Live island   /   Viewfinder settings","live17"){tab=4;islandPage()})
+                panel.addView(note("The viewfinder island works inside all five cameras without additional permissions."))
                 panel.addView(note("Tap the floating bar to expand. Drag it by the header. Camera and microphone stay off until opened in the app."))
                 panel.addView(action(when{running->"Stop Camera Island";granted->"Start above other apps";else->"Allow display over other apps"},"power"){
                     when{
@@ -189,6 +193,7 @@ class CameraIslandActivity:Activity() {
                     render()
                 })
             }
+            4->islandOptions(this,if(shared)null else page,{group(list)}){shared=!shared;islandPage()}
             3->motionDesk(name)
             else->{
                 val restrict="c15.restrict."+page
@@ -196,6 +201,7 @@ class CameraIslandActivity:Activity() {
                 val original="c15.original."+page
                 val photo="c15.still."+page
                 val block=group(list)
+                block.addView(action("Home   /   Live island switches","path17"){tab=4;islandPage()})
                 fun step(n:Int,title:String,flag:String,key:String,default:Boolean,job:()->Unit) {
                     block.addView(action("0"+n+"     "+title,"step"+n,job).apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL})
                     WorkflowSetup.toggle(this,block,flag,"is15_option"+n,{store.getBoolean(key,default)}){

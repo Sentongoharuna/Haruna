@@ -120,6 +120,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         if(now-start>=700_000_000L){actualFps=(samples-1)*1e9/(now-start);start=now;samples=1}
     }
     @Synchronized fun begin(root:FrameLayout) {
+        IslandFeed.forHost(host).begin()
         previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
         detail=DetailReadings()
         readOis=null;readEis=null;target=format?.hz ?: 0;running=true
@@ -139,6 +140,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         })
     }
     fun progress(stats:RecordingStats){
+        IslandFeed.forHost(host).sample(stats)
         if(!running || !plan.on)return
         val now=SystemClock.elapsedRealtime()
         if(now-lastUpdate<250)return
@@ -169,6 +171,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         }
     }
     @Synchronized fun finish(event:VideoRecordEvent.Finalize){
+        IslandFeed.forHost(host).video(event.outputResults.outputUri.takeUnless {event.hasError()})
         running=false
         live.remove(page)
         banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null

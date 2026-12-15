@@ -170,20 +170,27 @@ class CameraIslandService:Service() {
     private fun drag(bar:View){
         var x=0f;var y=0f;var left=0;var top=0;var moved=false
         val threshold=ViewConfiguration.get(this).scaledTouchSlop
+        var held=false
+        val hold=Runnable{held=true;if(!open)bar.performClick()}
         bar.setOnTouchListener{v,e->
             when(e.actionMasked){
-                MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;left=params.x;top=params.y;moved=false}
+                MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;left=params.x;top=params.y;moved=false;held=false
+                    bar.postDelayed(hold,ViewConfiguration.getLongPressTimeout().toLong())}
+                MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN->{bar.removeCallbacks(hold);held=true}
                 MotionEvent.ACTION_MOVE->{
                     val dx=e.rawX-x;val dy=e.rawY-y
-                    if(abs(dx)+abs(dy)>threshold)moved=true
+                    if(abs(dx)+abs(dy)>threshold){moved=true;bar.removeCallbacks(hold)}
                     if(moved && option("drag")){
                         if(limitX()>0)fx=((left+dx)/limitX()).coerceIn(0f,1f)
                         if(limitY()>0)fy=((top+dy-px15(6))/limitY()).coerceIn(0f,1f)
                         place()
                     }
                 }
-                MotionEvent.ACTION_UP->if(!moved)v.performClick() else if(option("drag"))
-                    prefs.edit().putFloat("is15.x",fx).putFloat("is15.y",fy).apply()
+                MotionEvent.ACTION_UP->{
+                    bar.removeCallbacks(hold)
+                    if(!held && !moved)v.performClick() else if(moved && option("drag"))
+                        prefs.edit().putFloat("is15.x",fx).putFloat("is15.y",fy).apply()
+                }
             }
             true
         }
@@ -206,7 +213,15 @@ class CameraIslandService:Service() {
         bar.minimumHeight=px15(50)
         bar.contentDescription=if(open)"Collapse Camera Island" else "Expand Camera Island"
         bar.isFocusable=true
-        bar.setOnClickListener{open=!open;drawBar()}
+        bar.setOnClickListener{
+            if(IslandOptions(prefs,page).on("haptic"))bar.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            open=!open;drawBar()
+            if(IslandOptions(prefs,page).on("motion") && SignalLights.motion(this)){
+                shell.pivotY=0f;shell.scaleY=if(open).68f else .9f
+                shell.animate().scaleY(1f).setDuration(IslandOptions(prefs,page).duration)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(IslandOptions(prefs,page).spring)).start()
+            }
+        }
         drag(bar)
         light=text("●",16f)
         bar.addView(light,LinearLayout.LayoutParams(px15(34),-2))
@@ -266,6 +281,13 @@ class CameraIslandService:Service() {
             if(!visible || stopped)return
             if(!Settings.canDrawOverlays(this@CameraIslandService)){close();return}
             if(keyguard.isKeyguardLocked){shell.visibility=View.GONE;pulses?.cancel();return}
+            // During an active preview only the in-camera island should receive gestures.
+            if(LiveIsland.inViewfinder()){
+                shell.visibility=View.INVISIBLE
+                loop.postDelayed(this,450L)
+                return
+            }
+            if(shell.visibility!=View.VISIBLE)shell.visibility=View.VISIBLE
             val live=ModeFaces.session()
             val sample=SignalLights.read(this@CameraIslandService)
             val flag=sample.light(live!=null,0)

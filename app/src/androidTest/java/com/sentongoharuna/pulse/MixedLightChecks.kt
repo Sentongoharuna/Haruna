@@ -83,6 +83,10 @@ internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String,cam:D
         waitFor("Mixed light recording"){cam.studioRecording() && e.recordedNs>0L}
         ui{check(!e.setMixed(MixedLook.plain))}
         SystemClock.sleep(1800)
+        waitFor("Island follows the real recorder") {
+            val v=find("is17_pill") as? IslandMeter
+            v!=null && v.isShown && v.rolling && IslandFeed.forHost(cam).bytes>0L
+        }
         saveWorkflowScreenshot(test,app,"Stage8Recording")
         SystemClock.sleep(800)
         ui{cam.pressStudioRecord()}

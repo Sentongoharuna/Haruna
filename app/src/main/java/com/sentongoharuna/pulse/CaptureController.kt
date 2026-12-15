@@ -42,7 +42,10 @@ internal class CaptureController(
     private fun valid()=active() && !host.isDestroyed && !host.isFinishing && capture.targetRotation==rotation &&
         (physical==null || lens()==null || lens()==physical) && cam.cameraInfo.zoomState.value?.zoomRatio==zoom
 
+    private val island=IslandFeed.forHost(host)
+    private var sequence=0
     fun begin() {
+        sequence=island.photoStart()
         notice("Checking photo storage")
         io.execute {
             val error=runCatching {
@@ -125,6 +128,7 @@ internal class CaptureController(
         val dng=File(root,file.nameWithoutExtension+".dng")
         val ticket=startLens()
         var waiting=if(plan.raw)2 else 1
+        island.photoStep(sequence,"Capture "+(frames.size+1)+"/"+count,frames.size,count)
         notice(plan.title+" · "+(frames.size+1)+" / "+count)
         val cb=object:ImageCapture.OnImageSavedCallback {
             override fun onError(exc:ImageCaptureException) {
@@ -178,6 +182,7 @@ internal class CaptureController(
             previous?.let {opts->runCatching { Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(opts) }}
             if(frames.isNotEmpty())notice(if(plan.stacked)"Selecting the sharpest frame" else "Saving photo")
         }
+        island.photoStep(sequence,if(plan.stacked)"Selecting frame" else "Saving photo")
         acquired()
         io.execute {
             val uris=mutableListOf<Uri>()
@@ -197,7 +202,10 @@ internal class CaptureController(
                 else if(plan.stacked || plan.look!=0) {
                     runCatching {
                         val dst=File(root,"copy.jpg")
-                        main.execute {if(active())notice("Aligning and checking motion")}
+                        main.execute {
+                            island.photoStep(sequence,"Aligning frames")
+                            if(active())notice("Aligning and checking motion")
+                        }
                         val result=StackingPipeline.combine(app,best,frames.filter {it!=best},dst,plan.look)
                         val uri=ZoomBurst.publish(app,name+"_"+PhotoSettings.looks[plan.look]+(if(plan.stacked)"_Stack" else "")+".jpg",dst)
                         combined=uri;uris.add(uri);used=result.contributors
@@ -213,7 +221,7 @@ internal class CaptureController(
                 PhotoLab.remember(app,page,original,combined,summary+(lenses[best]?.detail?.let{"\nOriginal  ·  "+it} ?: ""))
                 summary
             }catch(e:Throwable){e.message ?: "Could not save photo"}finally{root.deleteRecursively()}
-            main.execute {done(uris,message)}
+            main.execute {island.photoDone(sequence,uris.firstOrNull());done(uris,message)}
         }
     }
     companion object {private val io=Executors.newSingleThreadExecutor()}

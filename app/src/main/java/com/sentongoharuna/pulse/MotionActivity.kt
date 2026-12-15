@@ -46,7 +46,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val root=FrameLayout(this).apply {setBackgroundColor(0xff061523.toInt())}
         val bar=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL;setBackgroundColor(0xe0091923.toInt())}
-        val status=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setBackgroundColor(0xe0091923.toInt())}
+        val status=LinearLayout(this).apply {tag="is17_motion_bar";orientation=LinearLayout.VERTICAL;setBackgroundColor(0xe0091923.toInt())}
         preview=TextureView(this).apply {surfaceTextureListener=this@MotionActivity}
         fun textLine(initial:String)=TextView(this).apply {
             setTextColor(0xffb5f5e6.toInt());textSize=15f;text=initial
@@ -72,6 +72,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
             if(!stopping){
                 stopping=true;shutter.isEnabled=false
                 val stop=taking
+                if(stop)IslandFeed.forHost(this).saving()
                 worker.post{if(stop)instance.stop() else instance.start()}
             }
         }
@@ -88,6 +89,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
             v.setPadding(pad.left,pad.top,pad.right,pad.bottom);ins
         }
         setContentView(root)
+        LiveIsland.install(this,page,root,bar,{null},{taking || stopping}){mode}
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.CAMERA)
     }
     override fun onResume(){super.onResume();resumed=true;open()}
@@ -154,6 +156,8 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
                         transform()
                     }
                     val active=msg.startsWith("REC ")
+                    if(active && !taking)IslandFeed.forHost(this).begin()
+                    if(!active && taking && IslandFeed.forHost(this).recording)IslandFeed.forHost(this).video(null)
                     if(taking!=active)recording(active)
                     taking=active
                     stopping=false;label.text=msg
@@ -164,7 +168,10 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
                 }
             },{uri,detail->
                 VideoReport.queue(applicationContext,page,uri,MotionFormats.playback,detail)
-                runOnUiThread {if(ticket==version)Toast.makeText(this,"Saved  ·  "+mode.title,Toast.LENGTH_SHORT).show()}
+                runOnUiThread {if(ticket==version){
+                    IslandFeed.forHost(this).video(uri)
+                    Toast.makeText(this,"Saved  ·  "+mode.title,Toast.LENGTH_SHORT).show()
+                }}
             })
             capture=engine
             worker.post {engine.open()}

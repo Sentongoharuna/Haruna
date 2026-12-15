@@ -255,7 +255,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29826' in gradle and 'versionName = "298.26-focus"' in gradle,
+need('versionCode = 29827' in gradle and 'versionName = "298.27-live-island"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -872,18 +872,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".focus16"' in gradle and
-     'DU Focus 16' in gradle and '-PduFocus16=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.focus16' in recovery_workflow,
-     "Focus must install beside Island")
+need('applicationIdSuffix = ".island17"' in gradle and
+     'DU Island 17' in gradle and '-PduLiveIsland17=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.island17' in recovery_workflow,
+     "Island 17 must install beside Focus")
 for anchor in (
-    "      - 'codex/du29826-focus'",
-    'versionCode = 29826',
-    'versionName = "298.26-focus"',
-    "Run all 186 bounded API 35 device tests",
+    "      - 'codex/du29827-live-island'",
+    'versionCode = 29827',
+    'versionName = "298.27-live-island"',
+    "Run all 188 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29826-FOCUS-APK-",
+    "00-DOWNLOAD-DU29827-LIVE-ISLAND-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1247,7 +1247,7 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 186, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 188, "Studio device-test roster incomplete")
 for file, tokens in {
     "MixedLight.kt": ("TONEMAP_MAX_CURVE_POINTS", "effective(v:MixedLook)", "colourFixed", "opticalAvailable"),
     "MixedPanel.kt": ("lens.effective(draft)", "ClarityExport.Task(", "SpotColour.liveFrame", "scope.neutral"),
@@ -1285,7 +1285,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.26-focus",
+    "release": "298.27-live-island",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

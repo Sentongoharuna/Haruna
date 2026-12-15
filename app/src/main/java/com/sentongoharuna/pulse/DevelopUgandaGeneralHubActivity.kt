@@ -811,7 +811,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             widgetRow.addView(design)
             capture.addView(widgetRow)
-            val floating=WorkflowSetup.button(home,"Camera Island   /   Clarity","home_island15") {
+            val floating=WorkflowSetup.button(home,"Camera Island   /   Live controls","home_island15") {
                 IslandDesk.open(home,session.current.page)
             }.apply { minHeight=dp(48);setTextColor(SignalLights.MINT) }
             capture.addView(floating)
@@ -943,6 +943,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             DevelopUgandaCameraHealthActivity::class.java,openAction={
                 CameraSwitches(this,DevelopUgandaModeProfiles.selected(this).page).show(this) { refreshModeSelection?.invoke() }
             },linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="desk_prepare_card" })
+        page.addView(routeCard("Live island","Set gestures, camera readings, progress and review actions.",cyan,
+            CameraIslandActivity::class.java,openAction={ IslandDesk.open(this,DevelopUgandaModeProfiles.selected(this).page,4) },
+            linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="is17_prepare_card" })
         page.addView(routeCard("Clarity settings","Choose higher bitrate masters independently for each camera.",cyan,
             DevelopUgandaCameraHealthActivity::class.java,openAction={ Clarity.prepare(this) },
             linkedDestinations=DevelopUgandaModeProfiles.all().map { it.destination.name }.toSet()).apply { tag="clarity_prepare_card" })

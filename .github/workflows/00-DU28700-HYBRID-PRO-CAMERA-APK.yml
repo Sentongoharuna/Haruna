@@ -1,5 +1,5 @@
-name: 00 - DU 298.26 FOCUS APK
-# Builds V298.26 from the committed Android project.
+name: 00 - DU 298.27 LIVE-ISLAND APK
+# Builds V298.27 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29826-focus'
+      - 'codex/du29827-live-island'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29826' app/build.gradle.kts
-          grep -F 'versionName = "298.26-focus"' app/build.gradle.kts
+          grep -F 'versionCode = 29827' app/build.gradle.kts
+          grep -F 'versionName = "298.27-live-island"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -98,32 +98,32 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29826-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29827-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
 
       - name: Build app, unit tests and instrumentation APK
-        run: gradle --no-daemon -PduFocus16=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+        run: gradle --no-daemon -PduLiveIsland17=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
 
       - name: Verify side-by-side package and launcher label
         run: |
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.focus16'" stage0-package.txt
-          grep -F "DU Focus 16" stage0-package.txt
-          grep -F "versionCode='29826'" stage0-package.txt
-          grep -F "versionName='298.26-focus'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.island17'" stage0-package.txt
+          grep -F "DU Island 17" stage0-package.txt
+          grep -F "versionCode='29827'" stage0-package.txt
+          grep -F "versionName='298.27-live-island'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
-          sha256sum "$apk" | tee focus-apk.sha256
-          printf '%s  %s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" > focus-source.txt
+          sha256sum "$apk" | tee island-apk.sha256
+          printf '%s  %s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" > island-source.txt
 
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29826-FOCUS-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29827-LIVE-ISLAND-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -135,7 +135,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Check motion, frame detail and Camera Island on phone and unfolded displays
-        timeout-minutes: 14
+        timeout-minutes: 19
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -150,11 +150,11 @@ jobs:
           script: |
             bash ci/check-island.sh
 
-      - name: Publish Focus and Camera Island screenshots and test results
+      - name: Publish Live Island screenshots and test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29826-FOCUS-PREVIEW-${{ github.run_number }}
+          name: DU29827-LIVE-ISLAND-PREVIEW-${{ github.run_number }}
           path: island-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -179,12 +179,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29826-FOCUS-SCREENSHOTS-${{ github.run_number }}
+          name: DU29827-LIVE-ISLAND-SCREENSHOTS-${{ github.run_number }}
           path: steady-checks/
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Run all 186 bounded API 35 device tests
+      - name: Run all 188 bounded API 35 device tests
         timeout-minutes: 125
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -200,7 +200,7 @@ jobs:
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell setprop debug.hwui.renderer skiagl
-            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 115m gradle --no-daemon -PduFocus16=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { timeout 12s adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || true; timeout 32s bash ci/collect-still.sh || true; timeout 16s adb pull /sdcard/Download/develop.uganda/. failed-downloads/ || true; free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt && base64 --decode Stage1-Continuous.csv.b64.txt > Stage1-Continuous.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
+            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 115m gradle --no-daemon -PduLiveIsland17=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { timeout 12s adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || true; timeout 32s bash ci/collect-still.sh || true; timeout 16s adb pull /sdcard/Download/develop.uganda/. failed-downloads/ || true; free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt && base64 --decode Stage1-Continuous.csv.b64.txt > Stage1-Continuous.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
             adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || echo "Screen recording unavailable"
             adb pull /sdcard/Download/develop.uganda/Stage5-Detail.txt.b64.txt detail.b64 && base64 --decode detail.b64 > Stage5-Detail.txt && cat Stage5-Detail.txt
             for take in Photos Videos Motion; do adb pull "/sdcard/Download/develop.uganda/Stage4-$take.txt.b64.txt" "modes-$take.b64" && base64 --decode "modes-$take.b64" > "Stage4-$take.txt" && cat "Stage4-$take.txt" || exit 1; done
@@ -263,7 +263,7 @@ jobs:
       - name: Publish video, exposure and photo reports with phone and unfolded captures
         uses: actions/upload-artifact@v4
         with:
-          name: DU29826-FOCUS-REPORT-${{ github.run_number }}
+          name: DU29827-LIVE-ISLAND-REPORT-${{ github.run_number }}
           path: |
             DU-Mode-Faces.mp4
             Workflow-Six*.png
@@ -285,8 +285,8 @@ jobs:
             Stage1-Exposure.csv
             Stage1-Continuous.csv
             stage0-package.txt
-            focus-apk.sha256
-            focus-source.txt
+            island-apk.sha256
+            island-source.txt
             Stage0-Emulator.txt
           if-no-files-found: error
           retention-days: 14
@@ -311,7 +311,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29826-FOCUS-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29827-LIVE-ISLAND-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Stage0-Emulator.txt
@@ -366,12 +366,12 @@ jobs:
           retention-days: 14
 
       - name: Confirm the tested APK matches the initial upload
-        run: sha256sum --check focus-apk.sha256
+        run: sha256sum --check island-apk.sha256
 
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29826-FOCUS-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29827-LIVE-ISLAND-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

@@ -1,0 +1,93 @@
+package com.sentongoharuna.pulse
+
+import android.content.Context
+import android.graphics.*
+import android.text.TextPaint
+import android.text.TextUtils
+import android.view.View
+import kotlin.math.*
+
+/** Draws the compact activity in a single pass. The waveform contains recorder samples only. */
+internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
+    private val d=resources.displayMetrics.density
+    private val ink=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND}
+    private val label=TextPaint(Paint.ANTI_ALIAS_FLAG).apply{
+        typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+        textSize=14f*d*resources.configuration.fontScale.coerceIn(1f,1.25f)
+        color=Color.WHITE
+    }
+    private val arc=RectF()
+    var line=""
+    var hue=SignalLights.MINT
+    var alphaFill=240
+    var rolling=false
+    var pulse=false
+    var wave=false
+    var loading=false
+    var fraction:Float?=null
+    var aim:Float?=null
+    var motion=false
+    var expanded=false
+    private var indicator=.5f
+    private var last=0L
+    override fun onDraw(canvas:Canvas){
+        val time=android.os.SystemClock.uptimeMillis()
+        val half=height*.5f
+        val w=width.toFloat()
+        val edge=4*d
+        ink.style=Paint.Style.FILL
+        ink.color=Color.argb(alphaFill,4,10,17)
+        canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
+        ink.style=Paint.Style.STROKE;ink.strokeWidth=d
+        ink.color=0xff536d85.toInt()
+        canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
+        val x=21*d
+        val dot=if(rolling) SignalLights.RED else hue
+        ink.color=dot
+        val animate=motion && (loading && fraction==null || rolling && pulse)
+        if(loading){
+            arc.set(x-8*d,half-8*d,x+8*d,half+8*d)
+            ink.strokeWidth=2.2f*d
+            ink.alpha=68;canvas.drawOval(arc,ink);ink.alpha=255
+            val start=if(motion && fraction==null)(time%960)*.375f else -90f
+            canvas.drawArc(arc,start, fraction?.let{360f*it} ?: 108f,false,ink)
+        }else{
+            if(rolling){
+                ink.alpha=if(motion && pulse)(115+100*cos(time*.0055)).toInt() else 130
+                canvas.drawCircle(x,half,9*d,ink);ink.alpha=255
+            }
+            ink.style=Paint.Style.FILL
+            canvas.drawCircle(x,half,if(rolling)5.5f*d else 4.3f*d,ink)
+        }
+        val left=36*d
+        val space=w-left-(if(wave)68 else 30)*d
+        val baseline=half-(label.ascent()+label.descent())*.5f
+        canvas.drawText(TextUtils.ellipsize(line,label,max(1f,space),TextUtils.TruncateAt.END).toString(),left,baseline,label)
+        if(wave){
+            ink.color=hue;ink.strokeWidth=1.75f*d
+            for(i in feed.history.indices){
+                val cx=w-(62-2.6f*i)*d
+                val h=(1+9*feed.history[i])*d
+                canvas.drawLine(cx,half-h,cx,half+h,ink)
+            }
+        }
+        var moving=false
+        aim?.let {target->
+            val lag=if(!motion || time-last>300)1f else (1-exp(-(time-last).toFloat()/68f))
+            indicator+=(target-indicator)*lag
+            moving=abs(target-indicator)>.003f
+            ink.color=0xff334954.toInt();ink.strokeWidth=2*d
+            val y=height-9*d
+            canvas.drawLine(left,y,w-28*d,y,ink)
+            ink.color=hue
+            canvas.drawLine(left,y,left+(w-28*d-left)*indicator,y,ink)
+        }
+        last=time
+        ink.color=hue;ink.strokeWidth=1.6f*d
+        val side=if(expanded) -1f else 1f
+        val end=w-17*d
+        canvas.drawLine(end-4*d,half-2*d*side,end,half+2*d*side,ink)
+        canvas.drawLine(end,half+2*d*side,end+4*d,half-2*d*side,ink)
+        if(moving || animate)postInvalidateOnAnimation()
+    }
+}

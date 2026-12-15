@@ -328,6 +328,13 @@ class DevelopUgandaDirectorOverlayView(
         return "Action priority · $method · ${target.label} · ${(target.score * 100).roundToInt()}%"
     }
 
+    internal fun islandSubject():String? {
+        if (!isTypedTracking() || typedAnalysisUnavailable || objectAnalysisFailed || pinnedMissing ||
+            detectionBoxes.isEmpty() || compactFrameAt==0L || SystemClock.uptimeMillis()-compactFrameAt !in 0L..1500L) return null
+        val target=typedTarget ?: return null
+        return target.score.takeIf {it.isFinite() && it in 0f..1f}?.let {target.label+"  "+(it*100).roundToInt()+"%"}
+    }
+
     fun subjectRecognitionReading(): String {
         if (!isTypedTracking() || trackingMode == "ACTION") return "SELECT A RECOGNITION MODE"
         if (typedAnalysisUnavailable || objectAnalysisFailed) return "DETECTOR UNAVAILABLE"

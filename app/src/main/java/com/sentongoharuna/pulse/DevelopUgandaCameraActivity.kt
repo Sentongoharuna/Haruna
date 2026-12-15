@@ -16541,6 +16541,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             statusView.text = "SAVING…"
             recordButton.text = "SAVING…"
             recordButton.isEnabled = false
+            IslandFeed.forHost(this).saving()
             runCatching { recording?.stop() }
             return
         }
@@ -19509,6 +19510,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun toggleSubjectHold() {
         if (::directorOverlayView.isInitialized) directorOverlayView.setRecognitionHold(!subjectHold())
     }
+
+    internal fun islandSubject()=if(!cleanModeEnabled && cameraPreviewStreaming && ::directorOverlayView.isInitialized)
+        directorOverlayView.islandSubject() else null
 
     internal fun subjectRecognitionReading(): String = when {
         !DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) || v255SubjectTracking == "ACTION" ->
