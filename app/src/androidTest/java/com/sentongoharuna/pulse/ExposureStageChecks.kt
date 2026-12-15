@@ -105,7 +105,30 @@ internal fun checkExposureTake(test:Instrumentation,app:Context)=with(GuideCheck
             saveWorkflowScreenshot(test,app,"HoldRecording")
             click("exposure_done")
             awaitExposureDuration(a.exposureControl,start)
-            ui {check(a.studioRecording());a.pressStudioRecord()}
+            // A protected segment can be saving with recording != null. The
+            // shutter ignores taps then. Wait for progress in one active
+            // segment and check readiness and press on the same UI turn.
+            var activeFromNs = -1L
+            var previousUri: String? = null
+            waitFor("Active protected segment with an enabled stop control") {
+                val shutter = find("gi4_professional_record_tally")
+                val engine = a.exposureControl
+                val ns = engine.recordedNs
+                val uri = prefs.getString("original", null)
+                if (!a.studioRecording() || engine.betweenSegments ||
+                    shutter == null || !shutter.isEnabled || ns < 63_000_000_000L) {
+                    activeFromNs = -1L
+                    return@waitFor false
+                }
+                if (activeFromNs < 0 || previousUri != uri) {
+                    previousUri = uri
+                    activeFromNs = ns
+                }
+                if (ns - activeFromNs < 1_000_000_000L) return@waitFor false
+                a.pressStudioRecord()
+                check(!shutter.isEnabled) { "Stop tap did not start finalization" }
+                true
+            }
             waitFor("All protected segments finalized"){!a.studioRecording() && ExposureTrace.latest!=null && prefs.getString("original",null)?.let{it!=old}==true}
             verifyTrace(app,"Stage1-Exposure",true)
         } finally {finish(a)}
