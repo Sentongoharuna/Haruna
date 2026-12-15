@@ -19511,6 +19511,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (::directorOverlayView.isInitialized) directorOverlayView.setRecognitionHold(!subjectHold())
     }
 
+    internal fun islandSuppressed()=cleanModeEnabled || operatorLocked
     internal fun islandSubject()=if(!cleanModeEnabled && cameraPreviewStreaming && ::directorOverlayView.isInitialized)
         directorOverlayView.islandSubject() else null
 

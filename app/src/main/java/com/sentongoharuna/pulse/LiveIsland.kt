@@ -39,6 +39,7 @@ internal class LiveIsland private constructor(
     private val buttons=mutableMapOf<String,TextView>()
     private var expanded=false
     private var channel="status"
+    private var companionChannel="status"
     private var flashUntil=0L
     private var flash=""
     private var oldHeat=false
@@ -172,7 +173,12 @@ internal class LiveIsland private constructor(
             tag="is17_bubble";gravity=Gravity.CENTER;textSize=12f
             typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
             isFocusable=true;maxLines=1;visibility=GONE
-            setOnClickListener{next(1)}
+            setOnClickListener{
+                sound()
+                channel=companionChannel
+                flashUntil=0L
+                fold(true)
+            }
             setOnLongClickListener{sound();fold(true);true}
         }
         addView(bubble,LayoutParams(dp(62),dp(40)))
@@ -289,7 +295,7 @@ internal class LiveIsland private constructor(
                 bubble.animate().scaleX(1f).scaleY(1f).setDuration(flags.duration).setInterpolator(OvershootInterpolator(flags.spring)).start()
             }
         }else if(!split)bubble.visibility=GONE
-        if(split && bubble.text!=secondary){bubble.text=secondary;bubble.contentDescription="Next reading · "+secondary}
+        if(split && bubble.text!=secondary){bubble.text=secondary;bubble.contentDescription="Open activity · "+secondary}
         val desired=min(usable-right,dp(when{expanded->348;wide->244;meter.wave->205;else->180}))
         fun position(w:Int){
             val total=w+right
@@ -301,7 +307,8 @@ internal class LiveIsland private constructor(
             bubble.translationX=(left+w+dp(8)).toFloat();bubble.translationY=(topLimit+dp(4)).toFloat()
         }
         if(expanded){
-            val h=(endLimit-topLimit-dp(52)).coerceIn(dp(76),dp(260))
+            val cap=(endLimit-topLimit-dp(52)).coerceIn(dp(76),dp(260))
+            val h=if(column.height>0 && column.width==desired)min(cap,column.height) else cap
             if(details.layoutParams.width!=desired || details.layoutParams.height!=h)
                 details.layoutParams=LayoutParams(desired,h)
             details.translationX=when(flags.index("position",4)){
@@ -330,12 +337,20 @@ internal class LiveIsland private constructor(
     }
     override fun run(){
         removeCallbacks(this)
-        if(!isAttachedToWindow || a.isDestroyed || a.isFinishing || !hasWindowFocus())return
-        if(width<=0 || height<=0){postDelayed(this,120);return}
-        if(!enabled("enabled") || host.findViewWithTag<View>("studio_review")?.isShown==true){
-            visibleOwners.remove(this);visibility=INVISIBLE
-            postDelayed(this,550);return
+        if(!isAttachedToWindow || a.isDestroyed || a.isFinishing || !hasWindowFocus()){
+            visibleOwners.remove(this);return
         }
+        if(width<=0 || height<=0){postDelayed(this,120);return}
+        // Respect Clean and the existing camera's lock, including a GONE set by broadcast chrome.
+        if(visibility==GONE || (a as? DevelopUgandaCameraActivity)?.islandSuppressed()==true ||
+            host.findViewWithTag<View>("studio_review")?.isShown==true || !enabled("enabled")){
+            if(enabled("enabled"))visibleOwners[this]=true else visibleOwners.remove(this)
+            if(visibility!=GONE)visibility=INVISIBLE
+            if(expanded){expanded=false;meter.expanded=false;details.visibility=GONE}
+            meter.motion=false
+            postDelayed(this,350);return
+        }
+        if(channel!="status" && !enabled(channel))channel="status"
         visibleOwners[this]=true
         visibility=VISIBLE
         val now=SystemClock.elapsedRealtime()
@@ -394,7 +409,12 @@ internal class LiveIsland private constructor(
             else->primary
         }
         meter.line=displayed
-        meter.contentDescription=displayed+if(expanded)" · Collapse controls" else " · Open island controls"
+        val description=displayed+when{
+            expanded->" · Collapse controls"
+            event?.saved!=null && enabled("review") && canLeave()->" · Review take"
+            else->" · Open island controls"
+        }
+        if(meter.contentDescription!=description)meter.contentDescription=description
         meter.rolling=rolling
         meter.pulse=enabled("pulse")
         meter.motion=motion()
@@ -419,11 +439,20 @@ internal class LiveIsland private constructor(
                 "Lens moving","AF seeking"->"AF …"
                 "AF missed","AF soft"->"AF !"
                 "AF off"->"MF"
-                else->null
+                else->if(enabled("battery"))sample?.power else null
             }
             enabled("battery")->sample?.power
             enabled("zoom")->zoom
             else->null
+        }
+        companionChannel=when{
+            hot->"heat"
+            low->"storage"
+            rolling && displayed!=clock && enabled("clock")->"status"
+            item!=null && displayed!=item->"subject"
+            side?.startsWith("AF")==true || side=="MF"->"focus"
+            enabled("battery")->"battery"
+            else->"zoom"
         }
         bubble.setTextColor(when{hot || low->SignalLights.RED;side=="AF !"->SignalLights.GOLD;else->flags.accent})
         if(expanded){

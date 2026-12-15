@@ -45,10 +45,28 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                 try{
                     val pill="is17_pill"
                     waitFor("Live island on "+profile.page){
-                        val v=find(pill) as? IslandMeter
+                        // Only close this first-use notice on the synthetic emulator scene.
+                        // Leave the app's consent setting untouched for the next launch.
+                        if(profile.page==DevelopUgandaCameraPage.INTERVIEW && !cam.hasWindowFocus()){
+                            for(window in android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                                val message=window.findViewById<android.widget.TextView>(android.R.id.message)
+                                if(message?.text?.startsWith("Tell the subject that they are being recorded")!=true)continue
+                                val close=window.findViewById<android.widget.Button>(android.R.id.button2)
+                                if(close?.text?.toString()=="CLOSE")close.performClick()
+                            }
+                        }
+                        val v=cam.window.decorView.findViewWithTag<View>(pill) as? IslandMeter
                         cam.hasWindowFocus() && v!=null && v.isShown && v.width>0 && v.line.isNotEmpty()
                     }
-                    SystemClock.sleep(950)
+                    SystemClock.sleep(if(profile.page==DevelopUgandaCameraPage.LIVE)3400 else 1900)
+                    waitFor("Island clear of the status strip and lens controls on "+profile.page){
+                        val decor=cam.window.decorView
+                        val rect=CameraControlSpace.rect(decor,decor.findViewWithTag<View>(pill)) ?:return@waitFor false
+                        cam.hasWindowFocus() && listOf("f12_status_strip","v287_main_q_button","develop_uganda_v235_live_grade_panel").none{
+                            val other=CameraControlSpace.rect(decor,decor.findViewWithTag<View>(it))
+                            other!=null && android.graphics.Rect.intersects(rect,other)
+                        }
+                    }
                     shot(profile.page.name)
                     if(profile.page==main){
                         fun press(action:Int,t:Long,dx:Float=0f,dy:Float=0f)=ui{

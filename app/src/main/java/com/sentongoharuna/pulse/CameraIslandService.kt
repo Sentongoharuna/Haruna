@@ -163,7 +163,7 @@ class CameraIslandService:Service() {
             background=plate15(if(selected)0xff14392f.toInt() else 0xff142234.toInt(),
                 if(selected)0xff408971.toInt() else 0xff314960.toInt(),12)
             minimumHeight=px15(48);setPadding(px15(3),px15(5),px15(3),px15(5))
-            setOnClickListener{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}
+            setOnClickListener{if(IslandOptions(prefs,page).on("haptic"))performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}
         }
         host.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(px15(3),px15(3),px15(3),px15(3))})
     }
