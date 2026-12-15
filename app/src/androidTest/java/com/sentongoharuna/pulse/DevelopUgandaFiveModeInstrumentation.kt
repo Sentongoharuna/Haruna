@@ -245,7 +245,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if (islandOnly) roster.filter{it.first.startsWith("island") || it.first=="exposureContinuousLocalVideo"} else if (!steadyOnly) roster else {
+            if (islandOnly) roster.filter{it.first.startsWith("island") || it.first in setOf("mixedLightPhone","mixedLightFold","exposureContinuousLocalVideo")} else if (!steadyOnly) roster else {
                 val quick = setOf("nightExposureAndTracking","sixStyleRoundTrip","sixPhone","sixFold","graphiteStyleAndExport","graphitePhone","graphiteFold",
                     "hardwareStateRendering",
                     "tactileSwitchesAndGestureCancellation",
@@ -283,6 +283,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // The route walk edits and reopens the full setup on two displays.
                         // It is longer than a single 90 s interaction on a software GPU.
                         else if(name=="studioHomeRoutesAndSettings") future.get(240L,TimeUnit.SECONDS)
+                        // Mixed light also opens a live histogram, renders three panels,
+                        // records a clip on phone, verifies its sensor trace and restores the lens.
+                        else if(name=="mixedLightPhone" || name=="mixedLightFold") future.get(180L,TimeUnit.SECONDS)
                         else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         // Four CameraX finalizations, a manual stop, and the exposure CSV.
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)

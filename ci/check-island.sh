@@ -15,6 +15,6 @@ adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.focus16)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
-timeout 8m adb shell am instrument -w -e duCheck island15 "$runner" | tee island-checks/checks.txt
-grep -F 'OK (4 device tests)' island-checks/checks.txt
-(cd island-checks && bash ../ci/collect-workflow-screenshots.sh IslandBasePhone IslandPathPhone IslandCompactPhone IslandExpandedPhone IslandSignalsPhone IslandBaseFold IslandPathFold IslandCompactFold IslandExpandedFold IslandSignalsFold IslandMotionPhone IslandFramesPhone IslandInspectPhone IslandMotionFold IslandFramesFold IslandInspectFold)
+timeout 11m adb shell am instrument -w -e duCheck island15 "$runner" | tee island-checks/checks.txt
+grep -F 'OK (6 device tests)' island-checks/checks.txt
+(cd island-checks && bash ../ci/collect-workflow-screenshots.sh IslandBasePhone IslandPathPhone IslandCompactPhone IslandExpandedPhone IslandSignalsPhone IslandBaseFold IslandPathFold IslandCompactFold IslandExpandedFold IslandSignalsFold IslandMotionPhone IslandFramesPhone IslandInspectPhone IslandMotionFold IslandFramesFold IslandInspectFold Stage7TonePhone Stage7ColourPhone Stage7MotionPhone Stage8Recording Stage7ToneFold Stage7ColourFold Stage7MotionFold)

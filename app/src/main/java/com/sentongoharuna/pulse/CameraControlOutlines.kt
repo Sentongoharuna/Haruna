@@ -108,8 +108,18 @@ internal class CameraOutlineSampler(private val preview: PreviewView) : Runnable
 
     override fun run() {
         if (!running) return
-        main.postDelayed(this, 550)
-        if (copying) return
+        try {
+            sampleVisibleControls()
+        } finally {
+            // Leave a gap after a slow texture copy rather than queueing
+            // another copy while the renderer is still busy.
+            if (running) main.postDelayed(this, 550L)
+        }
+    }
+
+    private fun sampleVisibleControls() {
+        // Keep the last ink while a settings dialog covers the viewfinder.
+        if (copying || !preview.isAttachedToWindow || !preview.hasWindowFocus()) return
         if (!preview.isShown || preview.previewStreamState.value != PreviewView.StreamState.STREAMING) {
             reset()
             return
@@ -125,7 +135,7 @@ internal class CameraOutlineSampler(private val preview: PreviewView) : Runnable
                     copying = true
                     PixelCopy.request(surface, grid, { status ->
                         copying = false
-                        if (running && token == generation && status == PixelCopy.SUCCESS &&
+                        if (running && token == generation && status == PixelCopy.SUCCESS && preview.hasWindowFocus() &&
                             surface.parent === preview && preview.previewStreamState.value == PreviewView.StreamState.STREAMING) update(grid, surface)
                     }, main)
                 }

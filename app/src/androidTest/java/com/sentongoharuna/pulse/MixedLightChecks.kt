@@ -92,8 +92,16 @@ internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String,cam:D
         check(rows.size>5 && rows.all{it[15]=="true" && it[22]=="0"})
         if(expected.graded)check(rows.all{it[27]==CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE.toString()})
         android.util.Log.i("DU_DESIGN","Stage 7 recorded "+rows.size+" locked frames · reported tone modes "+rows.map{it[24]}.distinct())
-        click("m4_controls")
-        click("m4_mixed")
+        // The live viewfinder continually posts work. Wait for the actual
+        // destination after each tap instead of waiting for a globally idle UI.
+        fun openPanel(tag:String) {
+            waitFor("Ready to open "+tag) {
+                find(tag)?.let{it.isEnabled && it.isShown && it.hasWindowFocus()}==true
+            }
+            ui { check(requireNotNull(find(tag)).performClick()) }
+        }
+        openPanel("m4_controls")
+        openPanel("m4_mixed")
         waitFor("Preview after recording"){(find("mix_scope") as? MixedScope)?.sample!=null}
     }
     click("mix_reset")
