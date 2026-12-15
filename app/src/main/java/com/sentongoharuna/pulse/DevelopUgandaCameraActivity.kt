@@ -19511,6 +19511,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (::directorOverlayView.isInitialized) directorOverlayView.setRecognitionHold(!subjectHold())
     }
 
+    internal fun islandFlip(){
+        if(!cameraActivityResumed || !cameraPreviewStreaming || recording!=null || proPhotosPending ||
+            operatorLocked || cameraBindInProgress || cameraBindRequested)return
+        selectedCameraDeviceId=null
+        useFront=!useFront
+        lensButton.text="LENS\n"+currentLensDeckLabel()
+        bindCamera()
+    }
     internal fun islandSuppressed()=cleanModeEnabled || operatorLocked
     internal fun islandSubject()=if(!cleanModeEnabled && cameraPreviewStreaming && ::directorOverlayView.isInitialized)
         directorOverlayView.islandSubject() else null

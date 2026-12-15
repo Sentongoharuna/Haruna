@@ -174,8 +174,10 @@ internal object VideoReport {
         val app=c.applicationContext
         val key=page.name
         prefs(app).edit().putString(key+".uri",uri.toString()).putString(key+".summary","Checking saved file…").remove(key+".text").apply()
+        val job=IslandActivityCentre.begin("Checking video",page)
         worker.execute {
             val result=runCatching { inspect(app,uri,target) }.getOrNull()
+            IslandActivityCentre.end(job,if(result==null)"Video check failed" else "Video checked")
             if(lastUri(app,page)==uri) {
                 val short=result?.short ?: "File details unavailable"
                 prefs(app).edit().putString(key+".summary",short)

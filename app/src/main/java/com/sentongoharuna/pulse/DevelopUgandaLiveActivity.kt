@@ -6524,6 +6524,12 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         }
     }
 
+    internal fun islandFlip(){
+        if(recording!=null || countdownRunning || isDestroyed || isFinishing)return
+        useFront=!useFront
+        lensButton.text=if(useFront)"LENS ▾\nFRONT" else "LENS ▾\nBACK"
+        bindCamera()
+    }
     private fun showLiveLensDropdown(
         anchor: View
     ) {

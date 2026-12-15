@@ -28,19 +28,34 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     var aim:Float?=null
     var motion=false
     var expanded=false
+    var minimal=false
+    var liquid=false
+    var stretch=0f
+    private var lastLine=""
+    private var changed=0L
     private var indicator=.5f
     private var last=0L
     override fun onDraw(canvas:Canvas){
         val time=android.os.SystemClock.uptimeMillis()
         val half=height*.5f
         val w=width.toFloat()
-        val edge=4*d
+        val edge=(if(minimal)9f else 4f)*d+stretch*3f*d
+        if(lastLine!=line){lastLine=line;changed=time}
+        val morph=if(motion && liquid && !minimal)((time-changed)/230f).coerceIn(0f,1f) else 1f
+        if(morph<1f)postInvalidateOnAnimation()
         ink.style=Paint.Style.FILL
         ink.color=Color.argb(alphaFill,4,10,17)
         canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
         ink.style=Paint.Style.STROKE;ink.strokeWidth=d
         ink.color=0xff536d85.toInt()
         canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
+        if(minimal && w<68*d){
+            ink.color=hue;ink.strokeWidth=1.5f*d
+            canvas.drawCircle(w/2,half,7*d,ink)
+            ink.style=Paint.Style.FILL
+            canvas.drawCircle(w/2,half,3*d,ink)
+            return
+        }
         val x=21*d
         val dot=if(rolling) SignalLights.RED else hue
         ink.color=dot
@@ -62,7 +77,12 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         val left=36*d
         val space=w-left-(if(wave)68 else 30)*d
         val baseline=half-(label.ascent()+label.descent())*.5f
+        canvas.save()
+        canvas.clipRect(left-2*d,edge,w-23*d,height-edge)
+        canvas.translate(0f,8*d*(1f-morph))
+        label.alpha=(255*morph).toInt()
         canvas.drawText(TextUtils.ellipsize(line,label,max(1f,space),TextUtils.TruncateAt.END).toString(),left,baseline,label)
+        canvas.restore()
         if(wave){
             ink.color=hue;ink.strokeWidth=1.75f*d
             for(i in feed.history.indices){

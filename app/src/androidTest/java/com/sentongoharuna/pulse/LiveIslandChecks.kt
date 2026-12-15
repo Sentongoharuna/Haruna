@@ -23,7 +23,40 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
         }
         try{
             shared.restore()
+            val bitmap=android.graphics.Bitmap.createBitmap(48,48,android.graphics.Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(android.graphics.Color.BLACK)
+            val dark=IslandAnalysis.read(bitmap)
+            check(dark.covered && dark.detail==0 && dark.clipped=="Deep shadows")
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            check(IslandAnalysis.read(bitmap).clipped=="Bright highlights")
+            bitmap.eraseColor(android.graphics.Color.GRAY)
+            check(IslandAnalysis.read(bitmap).lowContrast)
+            for(i in 0 until 48 step 4)for(j in 0 until 48)bitmap.setPixel(i,j,android.graphics.Color.BLACK)
+            check(IslandAnalysis.read(bitmap).detail>60);bitmap.recycle()
+            val sound=IslandAudio()
+            check(sound.sample(1.0,0L)==null && sound.sample(1.0,300L)=="Clipping risk")
+            for(i in 1..4)sound.sample(.0,1000L*i)
+            check(sound.sample(.0,5000L)=="Check silence" && sound.sample(null,5100L)==null)
+            for(i in 1..3)sound.sample(.4,10000L+i*1000)
+            check(sound.sample(.4,14000L)=="Loud background?")
+            check(IslandMarks.spoken(listOf(900L to "Mark",1150L to "moment!",3000L to "mark",6000L to "moment"))==listOf(900L))
+            val job=IslandActivityCentre.begin("Test export",main)
+            check("Test export" in IslandActivityCentre.lines(main,shared,emptyList()))
+            IslandActivityCentre.end(job,"Test completed")
+            check("Test completed" in IslandActivityCentre.lines(main,shared,emptyList()))
+            shared.choose("completed",false)
+            check("Test completed" !in IslandActivityCentre.lines(main,shared,emptyList()))
+            IslandActivityCentre.dismiss(job)
+            shared.restore()
             for(p in DevelopUgandaCameraPage.entries)IslandOptions(prefs,p).restore()
+            check(!local.on("voice") && !local.on("voiceMarks"))
+            check(IslandOptions.stages.values.flatten().map{it.first}.distinct().size>=40)
+            for((_,switches) in IslandOptions.stages)for((id,_) in switches){
+                val default=live.on(id)
+                local.choose(id,!default)
+                check(local.on(id)!=default && live.on(id)==default)
+            }
+            local.restore()
             shared.choose("audio",false);check(!live.on("audio") && !local.on("audio"))
             local.choose("audio",true);check(local.on("audio") && !live.on("audio"))
             local.restore();check(!local.on("audio"))
@@ -34,6 +67,7 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                 shot("Setup")
                 click("is17_enabled");check(!local.on("enabled") && live.on("enabled"))
                 click("is17_enabled")
+                click("is17_action");check(local.index("action",IslandOptions.actions.size)==1)
                 click("is17_position");check(local.index("position",4)==1)
                 click("is15_cam1");check(live.index("position",4)==0)
                 click("is15_cam0")
@@ -77,6 +111,10 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                         val scope=decor.findViewWithTag<DevelopUgandaV255ProMonitorView>("studio_exposure_monitor")
                             ?.exposureBoundsIn(decor)
                         val bubble=CameraControlSpace.rect(decor,decor.findViewWithTag<View>("is17_bubble"))
+                        val mini=CameraControlSpace.rect(decor,decor.findViewWithTag<View>("is18_mini"))
+                        if(mini!=null && (android.graphics.Rect.intersects(rect,mini) ||
+                            (bubble!=null && android.graphics.Rect.intersects(bubble,mini)) ||
+                            (scope!=null && android.graphics.Rect.intersects(scope,mini))))return@waitFor false
                         if(scope!=null && (android.graphics.Rect.intersects(rect,scope) ||
                             (bubble!=null && android.graphics.Rect.intersects(bubble,scope))))return@waitFor false
                         cam.hasWindowFocus() && listOf("f12_status_strip","v287_main_q_button","develop_uganda_v235_live_grade_panel").none{
@@ -111,6 +149,13 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                         ui{check(requireNotNull(find(pill)).performClick())}
                         waitFor("Tap expands"){find("is17_panel")?.isShown==true}
                         ui{check(requireNotNull(find("is17_key_close")).performClick())}
+                        local.advance("timeout",4)
+                        waitFor("An idle island shrinks"){(find(pill) as? IslandMeter)?.minimal==true}
+                        shot("Idle")
+                        ui{check(requireNotNull(find(pill)).performClick())}
+                        waitFor("Expansion from minimal"){find("is17_key_pick")?.isShown==true}
+                        ui{check(requireNotNull(find("is17_key_pick")).performClick())}
+                        waitFor("Subject selection prompt"){(find(pill) as? IslandMeter)?.line=="Tap a detail below"}
                         local.choose("enabled",false)
                         waitFor("Disabled locally"){find(pill)?.isShown==false}
                         local.restore()

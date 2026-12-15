@@ -84,6 +84,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         route=VideoEngine.configure(app,b,plan,format)
     }
     fun bound(cam:Camera?,size:android.util.Size?) {
+        IslandFeed.forHost(host).apply{
+            dimensions=size?.toString()
+            targetBits=format?.bitrate ?: 0
+        }
         if(!plan.on)return
         val f=format
         val warning=when {
@@ -140,7 +144,11 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         })
     }
     fun progress(stats:RecordingStats){
-        IslandFeed.forHost(host).sample(stats)
+        IslandFeed.forHost(host).also{
+            it.sample(stats)
+            it.fps=actualFps.takeIf{v->v>0}
+            it.gaps=gaps.takeIf{target>0 && frames>1}
+        }
         if(!running || !plan.on)return
         val now=SystemClock.elapsedRealtime()
         if(now-lastUpdate<250)return

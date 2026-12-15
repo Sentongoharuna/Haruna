@@ -9,7 +9,38 @@ import java.util.WeakHashMap
 import kotlin.math.log10
 
 /** Main-thread state owned by one viewfinder. Never opens a mic, camera or file. */
-internal class IslandFeed {
+internal class IslandFeed private constructor(private val app:android.content.Context) {
+    var page=DevelopUgandaCameraPage.MAIN
+    var dimensions:String?=null
+    var targetBits=0
+    var gaps:Long?=null
+    var fps:Double?=null
+    private var began=0L
+    var duration=0L
+    var speed=1.0
+    val moments=mutableListOf<Long>()
+    private val sound=IslandAudio()
+    var audioWarning:String?=null
+    fun elapsed()=if(duration>0)duration else (SystemClock.elapsedRealtime()-began).coerceAtLeast(0L)
+    fun mark():Long? {
+        if(!recording || event?.label=="Saving video")return null
+        val ms=(elapsed()*speed).toLong()
+        if(moments.lastOrNull()?.let{ms-it<350}==true)return null
+        moments+=ms
+        return ms
+    }
+    fun mbps()=if(duration>=1000L && bytes>0)bytes*0.008/duration else null
+    fun remaining(free:Long?):String?{
+        free ?:return null
+        val rate=mbps()?.takeIf{recording} ?: targetBits.takeIf{it>0}?.div(1e6) ?:return null
+        val minutes=((free-128_000_000L).coerceAtLeast(0)*8.0/(rate*1e6*60)).toLong()
+        return if(minutes==0L)"<1 min left" else "~"+minutes+" min left"
+    }
+    private fun remember(u:Uri?,photo:Boolean){
+        if(u==null || u==Uri.EMPTY)return
+        val key="is18.last."+page.name
+        WorkflowSetup.prefs(app).edit().putString(key,u.toString()).putBoolean(key+".photo",photo).apply()
+    }
     data class Event(val label:String,val fraction:Float?,val until:Long,val failed:Boolean=false,val saved:Uri?=null,val photo:Boolean=false)
     var event:Event?=null
         private set
@@ -24,28 +55,39 @@ internal class IslandFeed {
         private set
     private var sequence=0
     fun begin(){
+        began=SystemClock.elapsedRealtime();duration=0;moments.clear();sound.reset();audioWarning=null;fps=null;gaps=null
         sequence++; recording=true; event=null; bytes=0;peakAt=0L;level=null;history.fill(0f)
     }
     fun sample(stats:RecordingStats){
         if(!recording)return
         bytes=stats.numBytesRecorded
+        duration=stats.recordedDurationNanos/1_000_000L
         val audio=stats.audioStats
         val peak=audio.audioAmplitude.takeIf {audio.audioState==AudioStats.AUDIO_STATE_ACTIVE && it.isFinite() && it>=0.0}
         level=peak?.coerceAtMost(1.0)
         peakAt=SystemClock.elapsedRealtime()
+        audioWarning=sound.sample(level,peakAt)
         System.arraycopy(history,1,history,0,history.size-1)
         history[history.lastIndex]=if(peak==null)0f else ((20*log10(peak.coerceAtLeast(.001))+60)/60).toFloat().coerceIn(0f,1f)
     }
     fun saving(){event=Event("Saving video",null,SystemClock.elapsedRealtime()+30000L)}
     fun video(uri:Uri?){
+        val completed=recording
         recording=false
         event=outcome(uri,false)
+        remember(uri,false)
+        if(uri!=null && uri!=Uri.EMPTY){
+            IslandMarks.add(app,uri,moments)
+            val flags=IslandOptions(WorkflowSetup.prefs(app),page)
+            if(completed && flags.on("enabled") && flags.on("marks") && flags.on("voice") && flags.on("voiceMarks"))
+                IslandMarks.scan(app,page,uri)
+        }
     }
     fun photoStart():Int {sequence++;event=null;return sequence}
     fun photoStep(token:Int,title:String,count:Int=0,total:Int=0){
         if(token==sequence)event=Event(title,if(total>0)count.toFloat()/total else null,SystemClock.elapsedRealtime()+65000L,photo=true)
     }
-    fun photoDone(token:Int,uri:Uri?) { if(token==sequence)event=outcome(uri,true) }
+    fun photoDone(token:Int,uri:Uri?) { if(token==sequence){event=outcome(uri,true);remember(uri,true)} }
     private fun outcome(uri:Uri?,photo:Boolean):Event{
         val valid=uri?.takeUnless { it==Uri.EMPTY }
         return Event(if(valid==null)"Check save" else if(photo)"Photo saved" else "Video saved",
@@ -53,6 +95,6 @@ internal class IslandFeed {
     }
     companion object {
         private val owners=WeakHashMap<Activity,IslandFeed>()
-        fun forHost(a:Activity)=owners.getOrPut(a){IslandFeed()}
+        fun forHost(a:Activity)=owners.getOrPut(a){IslandFeed(a.applicationContext)}
     }
 }

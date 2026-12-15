@@ -16,14 +16,14 @@ import kotlin.math.*
 /** Sibling of the preview. Only the pill, bubble and open panel consume touches. */
 internal class LiveIsland private constructor(
     private val a:Activity,private val page:DevelopUgandaCameraPage,private val host:FrameLayout,
-    private val deck:View,private val camera:()->Camera?,private val busy:()->Boolean,private val mode:()->ShootMode
+    private val deck:View,preview:View,private val camera:()->Camera?,private val busy:()->Boolean,private val mode:()->ShootMode
 ):FrameLayout(a),Runnable {
     companion object {
         private val visibleOwners=java.util.WeakHashMap<LiveIsland,Boolean>()
         fun inViewfinder()=visibleOwners.isNotEmpty()
-        fun install(a:Activity,page:DevelopUgandaCameraPage,root:FrameLayout,deck:View,camera:()->Camera?,busy:()->Boolean,mode:()->ShootMode) {
+        fun install(a:Activity,page:DevelopUgandaCameraPage,root:FrameLayout,deck:View,preview:View,camera:()->Camera?,busy:()->Boolean,mode:()->ShootMode) {
             root.findViewWithTag<LiveIsland>("is17_layer")?.let{root.removeView(it)}
-            val layer=LiveIsland(a,page,root,deck,camera,busy,mode)
+            val layer=LiveIsland(a,page,root,deck,preview,camera,busy,mode)
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
         }
     }
@@ -31,6 +31,27 @@ internal class LiveIsland private constructor(
     private val feed=IslandFeed.forHost(a)
     private val meter=IslandMeter(a,feed)
     private val bubble=TextView(a)
+    private val liquidPath=android.graphics.Path()
+    private val liquidInk=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private var mergeAt=0L
+    private var preferredUntil=0L
+    private val mini=TextView(a)
+    private val vision=IslandVision(this,preview,flags)
+    private val reviewCard=IslandReview(a,page,flags){canLeave()}
+    private val voice=IslandVoice(a,::message,::command)
+    private var lastUse=SystemClock.elapsedRealtime()
+    private var previousWarning:String?=null
+    private var previousTracking:String?=null
+    private var tracking:String?=null
+    private var warning:String?=null
+    private var detail:String?=null
+    private var remaining:String?=null
+    private var quality:String?=null
+    private var lastFeedback=0L
+    private var accessory=""
+    private var pick=false
+    private var consumePick=false
+    private var xShift=0
     private val details=ScrollView(a)
     private val column=LinearLayout(a)
     private val report=TextView(a)
@@ -69,6 +90,77 @@ internal class LiveIsland private constructor(
             else->HapticFeedbackConstants.VIRTUAL_KEY
         })
     }
+    private fun message(text:String){
+        val now=SystemClock.elapsedRealtime()
+        lastUse=now;flash=text;flashUntil=now+2400;refresh()
+        if(expanded)Toast.makeText(a,text,Toast.LENGTH_SHORT).show()
+    }
+    private val tickFeedback=Runnable{
+        if(hasWindowFocus() && isShown && enabled("haptic") && enabled("patterns"))performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+    private fun feedback(kind:String){
+        val now=SystemClock.elapsedRealtime()
+        if(!enabled("haptic") || !enabled("patterns") || !hasWindowFocus())return
+        if(now-lastFeedback<1200 && kind!="save" && kind!="record")return
+        lastFeedback=now
+        removeCallbacks(tickFeedback)
+        performHapticFeedback(when(kind){
+            "focus"->HapticFeedbackConstants.CLOCK_TICK
+            "warn","record"->HapticFeedbackConstants.LONG_PRESS
+            else->HapticFeedbackConstants.VIRTUAL_KEY
+        })
+        if(kind=="warn" || kind=="save")postDelayed(tickFeedback,if(kind=="warn")185 else 85)
+    }
+    private fun command(target:String){
+        if(!isAttachedToWindow || !hasWindowFocus() || !isShown || !enabled("enabled"))return
+        val rolling=feed.recording
+        if(target=="Mark moment" || rolling && target=="Shutter"){
+            if(!enabled("marks")){message("Marks off");return}
+            val mark=feed.mark()
+            message(if(mark!=null)"Marked  "+DevelopUgandaTakeMarks.format(mark) else if(!rolling)"Record first" else "Mark unavailable")
+            return
+        }
+        if(!canLeave()){message("Camera busy");return}
+        when(target){
+            "Voice command" -> if(enabled("voice"))voice.start() else message("Enable voice in Live UI")
+            "Review" -> if(enabled("review"))review() else message("Review off")
+            "Switch lens" -> {
+                if(camera()==null){message("Lens unavailable");return}
+                vision.clear();fold(false)
+                when(a){
+                    is DevelopUgandaCameraActivity -> a.islandFlip()
+                    is DevelopUgandaLiveActivity -> a.islandFlip()
+                    else -> message("Lens unavailable")
+                }
+            }
+            "Take photo","Start video","Shutter" -> {
+                if(target=="Take photo" && !mode().still){message("Select photo mode");return}
+                if(target=="Start video" && mode().still){message("Select video mode");return}
+                voice.stop();fold(false)
+                val tag=when(a){
+                    is DevelopUgandaLiveActivity -> "du_live_shutter"
+                    is MotionActivity -> "m4_record"
+                    else -> "gi4_professional_record_tally"
+                }
+                val shutter=host.findViewWithTag<View>(tag)
+                if(a is DevelopUgandaCameraActivity)a.pressStudioRecord()
+                else if(shutter!=null && shutter.isEnabled)shutter.performClick() else message("Wait for camera")
+            }
+        }
+    }
+    private val endPick=Runnable{pick=false;message("Selection ended")}
+    override fun onInterceptTouchEvent(e:MotionEvent):Boolean{
+        if(e.actionMasked==MotionEvent.ACTION_DOWN)consumePick=pick
+        if(pick && e.actionMasked==MotionEvent.ACTION_DOWN){
+            pick=false;removeCallbacks(endPick)
+            if(e.y in (topLimit+dp(48)).toFloat()..endLimit.toFloat()){
+                vision.target(e.x,e.y);channel="follow";message("Tracking detail")
+            }else message("Selection cancelled")
+            return true
+        }
+        return super.onInterceptTouchEvent(e)
+    }
+    override fun onTouchEvent(e:MotionEvent)=consumePick
     private fun canLeave()=!busy() && !feed.recording && ModeFaces.session()==null
     private fun review(){
         if(!canLeave())return
@@ -77,6 +169,7 @@ internal class LiveIsland private constructor(
         when{
             uri!=null && result.photo->PhotoLab.inspect(a,uri,null,"$name  ·  Original")
             uri!=null->ReviewSource.play(a,uri,"$name  ·  Latest take")
+            enabled("thumb") && reviewCard.open() -> Unit
             mode().still && PhotoLab.last(a,page)!=null->PhotoLab.last(a,page)?.let{PhotoLab.inspect(a,it,null,PhotoLab.info(a,page).orEmpty())}
             VideoReport.lastUri(a,page)!=null->VideoReport.lastUri(a,page)?.let{ReviewSource.play(a,it,name+"  ·  Latest take")}
             else->ReviewSource.open(a,page)
@@ -97,14 +190,19 @@ internal class LiveIsland private constructor(
         channel=id
     }
     private fun next(dir:Int){
-        val choices=listOf("status","zoom","ev","focus","audio","subject","storage","battery","heat").filter{
+        val choices=listOf("status","zoom","ev","focus","audio","clarity","follow","remaining","quality","subject","storage","battery","heat").filter{
             it=="status" || (enabled(it) && when(it){
                 "audio"->feed.recording && !mode().motion
+                "clarity"->detail!=null
+                "quality"->quality!=null
+                "remaining"->remaining!=null
+                "follow"->tracking!=null
                 "subject"->subject()!=null
                 "zoom","ev","focus"->camera()!=null
                 else->true
             })
         }
+        preferredUntil=SystemClock.elapsedRealtime()+3200
         channel=choices[(choices.indexOf(channel).coerceAtLeast(0)+dir+choices.size)%choices.size]
         flashUntil=0L
         sound();refresh()
@@ -117,7 +215,7 @@ internal class LiveIsland private constructor(
             isFocusable=true;gravity=Gravity.CENTER;minimumHeight=dp(48);textSize=13f
             setTextColor(0xfff3f8ff.toInt());setPadding(dp(2),0,dp(2),0)
             background=a.plate15(0x301e4057,0xff415970.toInt(),14)
-            setOnClickListener{sound();action();refresh()}
+            setOnClickListener{lastUse=SystemClock.elapsedRealtime();sound();action();refresh()}
         }
         buttons[id]=item
         r.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
@@ -134,6 +232,19 @@ internal class LiveIsland private constructor(
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
         column.addView(readout);column.addView(report)
+        val assist=row()
+        key(assist,"mark","⚑  Mark"){command("Mark moment")}
+        key(assist,"pick","Pick subject"){
+            if(vision.hasTarget()){
+                vision.clear();channel="status";message("Tracking off")
+            }else{
+                fold(false);pick=true;message("Tap a detail below")
+                removeCallbacks(endPick);postDelayed(endPick,8000)
+            }
+        }
+        key(assist,"voice","Speak"){command("Voice command")}
+        key(assist,"cycle","Readings"){next(1)}
+        column.addView(reviewCard,LinearLayout.LayoutParams(-1,-2))
         val tuning=row()
         key(tuning,"minus","Zoom −"){adjust("zoom",-1)}
         key(tuning,"plus","Zoom +"){adjust("zoom",1)}
@@ -141,7 +252,7 @@ internal class LiveIsland private constructor(
         key(tuning,"up","EV +"){adjust("ev",1)}
         val local=row()
         key(local,"focus","Hold focus"){adjust("focus",1)}
-        key(local,"next","Next reading"){next(1)}
+        key(local,"next","Switch lens"){command("Switch lens")}
         key(local,"close","Collapse"){fold(false)}
         val actions=row()
         key(actions,"review","Review"){review()}
@@ -158,12 +269,14 @@ internal class LiveIsland private constructor(
         val background=(flags.opacity shl 24) or 0x060f1b
         details.background=a.plate15(background,0xff536d85.toInt(),22)
         bubble.background=a.plate15(background,0xff536d85.toInt(),30)
+        mini.background=a.plate15(background,0xff536d85.toInt(),30)
         meter.alphaFill=flags.opacity
         readout.setTextColor(accent)
         buttons["close"]?.setTextColor(accent)
         buttons["next"]?.setTextColor(accent)
     }
     init{
+        feed.page=page
         tag="is17_layer"
         clipChildren=false
         isClickable=false;isFocusable=false
@@ -182,10 +295,17 @@ internal class LiveIsland private constructor(
             setOnLongClickListener{sound();fold(true);true}
         }
         addView(bubble,LayoutParams(dp(62),dp(40)))
+        mini.apply{
+            tag="is18_mini";gravity=Gravity.CENTER;visibility=GONE
+            typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+            textSize=12f;isFocusable=true;maxLines=1
+            setOnClickListener{channel=accessory;lastUse=SystemClock.elapsedRealtime();sound();fold(true)}
+        }
+        addView(mini,LayoutParams(dp(56),dp(40)))
         meter.apply{
             tag="is17_pill";isFocusable=true
             setOnClickListener{
-                sound()
+                lastUse=SystemClock.elapsedRealtime();sound()
                 if(!expanded && currentEvent?.saved!=null && enabled("review") && canLeave())review()
                 else fold(!expanded)
             }
@@ -195,23 +315,68 @@ internal class LiveIsland private constructor(
         style()
         gestures()
     }
+    private var tapAt=0L
+    private val tap=Runnable{
+        tapAt=0L
+        if(isShown && hasWindowFocus() && enabled("enabled"))meter.performClick()
+    }
     private fun gestures(){
         var x0=0f;var y0=0f;var cancelled=false;var held=false
+        var zoom=1f;var ev=0;var axis=0;var wasOpen=false
         val slop=ViewConfiguration.get(a).scaledTouchSlop
-        val hold=Runnable{held=true;meter.performLongClick()}
+        val hold=Runnable{
+            held=true;removeCallbacks(tap);tapAt=0L
+            zoom=camera()?.cameraInfo?.zoomState?.value?.zoomRatio ?:1f
+            ev=a.exposureEngine()?.ev ?:0
+            meter.performLongClick()
+        }
         meter.setOnTouchListener{v,event->
             val dx=event.rawX-x0;val dy=event.rawY-y0
             when(event.actionMasked){
                 MotionEvent.ACTION_DOWN->{
-                    x0=event.rawX;y0=event.rawY;cancelled=false;held=false
+                    lastUse=SystemClock.elapsedRealtime()
+                    x0=event.rawX;y0=event.rawY;cancelled=false;held=false;axis=0;wasOpen=expanded
                     v.postDelayed(hold,ViewConfiguration.getLongPressTimeout().toLong())
                 }
-                MotionEvent.ACTION_MOVE->if(abs(dx)+abs(dy)>slop){cancelled=true;v.removeCallbacks(hold)}
-                MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{v.removeCallbacks(hold);held=true}
+                MotionEvent.ACTION_MOVE->{
+                    if(abs(dx)+abs(dy)>slop){cancelled=true;v.removeCallbacks(hold)}
+                    if(held && enabled("slide") && canLeave() && !mode().motion){
+                        if(axis==0 && max(abs(dx),abs(dy))>dp(12))axis=if(abs(dx)>abs(dy))1 else 2
+                        if(axis==1 && enabled("zoom")){
+                            val cam=camera()
+                            val z=cam?.cameraInfo?.zoomState?.value
+                            if(z!=null && cam!=null){
+                                val ratio=(zoom*2.0.pow(dx.toDouble()/dp(105))).toFloat().coerceIn(z.minZoomRatio,z.maxZoomRatio)
+                                runCatching{cam.cameraControl.setZoomRatio(ratio)}
+                                channel="zoom"
+                            }
+                        }else if(axis==2 && enabled("ev")){
+                            val engine=a.exposureEngine()
+                            val range=engine?.limits?.ev
+                            if(engine!=null && engine.canSetEv && range!=null){
+                                engine.setEv(range.clamp(ev-(dy/dp(22)).roundToInt()))
+                                channel="ev"
+                            }
+                        }
+                    }
+                }
+                MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{
+                    v.removeCallbacks(hold);held=true;axis=3;tapAt=0L;removeCallbacks(tap)
+                }
                 MotionEvent.ACTION_UP->{
                     v.removeCallbacks(hold)
+                    if(held && axis in 1..2 && !wasOpen)fold(false)
                     if(!held)when{
-                        !cancelled && abs(dx)+abs(dy)<=slop->v.performClick()
+                        !cancelled && abs(dx)+abs(dy)<=slop->{
+                            val now=SystemClock.uptimeMillis()
+                            val delay=ViewConfiguration.getDoubleTapTimeout().toLong()
+                            if(!enabled("double") || expanded)v.performClick()
+                            else if(tapAt>0 && now-tapAt in 0..delay){
+                                tapAt=0;removeCallbacks(tap);sound()
+                                val all=IslandOptions.actions
+                                command(if(feed.recording && enabled("marks"))"Mark moment" else all[flags.index("action",all.size)])
+                            }else{tapAt=now;removeCallbacks(tap);postDelayed(tap,delay)}
+                        }
                         !enabled("swipe")->Unit
                         abs(dx)>abs(dy) && abs(dx)>dp(32)->next(if(dx<0)1 else -1)
                         abs(dy)>dp(25)->{sound();fold(dy>0)}
@@ -225,8 +390,13 @@ internal class LiveIsland private constructor(
             override fun onViewDetachedFromWindow(v:View){v.removeCallbacks(hold)}
         })
     }
+    private fun suspendUI(){
+        vision.pause();voice.stop();removeCallbacks(tickFeedback)
+        pick=false;removeCallbacks(endPick);removeCallbacks(tap);tapAt=0L
+    }
     private fun fold(show:Boolean){
         if(show==expanded)return
+        lastUse=SystemClock.elapsedRealtime()
         expanded=show
         meter.expanded=show
         flashUntil=0L
@@ -249,6 +419,7 @@ internal class LiveIsland private constructor(
     }
     override fun onAttachedToWindow(){super.onAttachedToWindow();post(this)}
     override fun onDetachedFromWindow(){
+        suspendUI();vision.release()
         visibleOwners.remove(this);removeCallbacks(this);shape?.cancel();details.animate().cancel()
         super.onDetachedFromWindow()
     }
@@ -257,13 +428,13 @@ internal class LiveIsland private constructor(
         if(hasWindowFocus){style();placeAt=0L;post(this)}
         else {
             // A modal window can arrive between the first preview and the final LUT layout.
-            alpha=0f;meter.motion=false;meter.invalidate();removeCallbacks(this)
+            suspendUI();alpha=0f;meter.motion=false;meter.invalidate();removeCallbacks(this)
             if(windowVisibility!=VISIBLE)visibleOwners.remove(this)
         }
     }
     override fun onWindowVisibilityChanged(visibility:Int){
         super.onWindowVisibilityChanged(visibility)
-        if(visibility!=VISIBLE)visibleOwners.remove(this)
+        if(visibility!=VISIBLE){suspendUI();visibleOwners.remove(this)}
         else if(isAttachedToWindow && hasWindowFocus())refresh()
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);placeAt=0L}
@@ -284,7 +455,7 @@ internal class LiveIsland private constructor(
         var start=top
         val middle=width/2
         val offset=if(flags.index("position",4)==3) endLimit-dp(48) else top
-        val occupiedWidth=min(width-pad*2,dp(if(expanded)348 else 316))
+        val occupiedWidth=min(width-pad*2,dp(if(expanded)348 else if(meter.minimal)52 else if(enabled("triple"))380 else 316))
         val left=when(flags.index("position",4)){1->pad;2->width-pad-occupiedWidth;else->middle-occupiedWidth/2}
         val occupied=Rect(left,offset,left+occupiedWidth,offset+dp(48))
         for(r in blocks.sortedBy{it.top}){
@@ -294,12 +465,44 @@ internal class LiveIsland private constructor(
         val upper=(endLimit-dp(48)).coerceAtLeast(top)
         topLimit=if(!expanded && offset>top && blocks.none{Rect.intersects(occupied,it)})upper else start.coerceIn(top,upper)
         if(expanded)topLimit=min(topLimit,(endLimit-dp(165)).coerceAtLeast(top))
+        xShift=0
+        val faces=vision.obstacles(SystemClock.elapsedRealtime())
+        if(!expanded && faces.isNotEmpty()){
+            val candidate=Rect(left,topLimit,left+occupiedWidth,topLimit+dp(48))
+            if(faces.any{Rect.intersects(it,candidate)}){
+                val xs=listOf(left,pad,width-occupiedWidth-pad).distinct()
+                val ys=(listOf(topLimit,upper)+faces.flatMap{listOf(it.bottom+pad,it.top-pad-dp(48))})
+                    .filter{it in top..upper}.distinct().sortedBy{abs(it-topLimit)}
+                val free=ys.flatMap{y->xs.map{x->Rect(x,y,x+occupiedWidth,y+dp(48))}}
+                    .firstOrNull{box->(blocks+faces).none{Rect.intersects(it,box)}}
+                if(free!=null){xShift=free.left-left;topLimit=free.top}
+            }
+        }
         jet=max(pad,max((inset?.left ?: 0)-origin[0],(inset?.right ?: 0)-(rootView.width-origin[0]-width)))
     }
     private fun layoutIsland(secondary:String?,wide:Boolean){
         val usable=(width-2*jet).coerceAtLeast(dp(90))
-        val split=!expanded && secondary!=null && usable>=dp(248) && enabled("split")
-        val right=if(split)dp(70) else 0
+        val split=!expanded && !meter.minimal && secondary!=null && usable>=dp(248) && enabled("split")
+        val third=split && enabled("triple") && usable>=dp(292) && accessory.isNotEmpty()
+        val right=(if(split)dp(70) else 0)+(if(third)dp(64) else 0)
+        val changed=third!=(mini.visibility==VISIBLE)
+        if(third){
+            mini.visibility=VISIBLE
+            val value=when(accessory){
+                "audio"->feed.level?.let{if(it<=0)"Mute" else (20*log10(it)).roundToInt().toString()+" dB"} ?: "Mic —"
+                "clarity"->"D "+detail?.substringAfterLast(" ")?.substringBefore("/")
+                "remaining"->remaining?.substringBefore(" ")+"m"
+                else->health?.power ?: "—"
+            }
+            mini.text=value
+            mini.contentDescription="Open "+accessory+" "+value
+            mini.setTextColor(if(accessory=="audio")SignalLights.ICE else flags.accent)
+            if(changed && motion() && enabled("liquid")){
+                mergeAt=SystemClock.elapsedRealtime();invalidate()
+                mini.scaleX=.25f;mini.scaleY=.6f
+                mini.animate().scaleX(1f).scaleY(1f).setDuration(flags.duration).setInterpolator(OvershootInterpolator(flags.spring)).start()
+            }
+        }else mini.visibility=GONE
         if(split && bubble.visibility!=VISIBLE){
             bubble.visibility=VISIBLE
             if(motion()){
@@ -308,18 +511,20 @@ internal class LiveIsland private constructor(
             }
         }else if(!split)bubble.visibility=GONE
         if(split && bubble.text!=secondary){bubble.text=secondary;bubble.contentDescription="Open activity · "+secondary}
-        val desired=min(usable-right,dp(when{expanded->348;wide->244;meter.wave->205;else->180}))
+        val desired=min(usable-right,dp(when{meter.minimal->50;expanded->348;wide->244;meter.wave->205;else->180}))
         fun position(w:Int){
             val total=w+right
-            val left=when(flags.index("position",4)){
+            val anchor=when(flags.index("position",4)){
                 1->jet;2->width-jet-total;else->(width-total)/2
             }
+            val left=(anchor+xShift).coerceIn(jet,max(jet,width-jet-total))
             meter.translationX=left.toFloat();meter.translationY=topLimit.toFloat()
             if(meter.layoutParams.width!=w)meter.layoutParams=meter.layoutParams.apply{width=w}
+            mini.translationX=(left+w+dp(78)).toFloat();mini.translationY=(topLimit+dp(4)).toFloat()
             bubble.translationX=(left+w+dp(8)).toFloat();bubble.translationY=(topLimit+dp(4)).toFloat()
         }
         if(expanded){
-            val cap=(endLimit-topLimit-dp(52)).coerceIn(dp(76),dp(260))
+            val cap=(endLimit-topLimit-dp(52)).coerceIn(dp(76),dp(340))
             val h=if(column.height>0 && column.width==desired)min(cap,column.height) else cap
             if(details.layoutParams.width!=desired || details.layoutParams.height!=h)
                 details.layoutParams=LayoutParams(desired,h)
@@ -329,15 +534,40 @@ internal class LiveIsland private constructor(
             details.translationY=(topLimit+dp(52)).toFloat()
         }
         if(desired!=targetWidth){
+            if(motion() && enabled("liquid") && split){mergeAt=SystemClock.elapsedRealtime();invalidate()}
             shape?.cancel()
             val animate=targetWidth!=0 && motion()
             targetWidth=desired
             if(animate)shape=ValueAnimator.ofInt(meter.layoutParams.width,desired).apply{
                 duration=flags.duration;interpolator=OvershootInterpolator(flags.spring)
-                addUpdateListener{position((it.animatedValue as Int).coerceIn(dp(90),usable-right))}
+                addUpdateListener{
+                    meter.stretch=if(enabled("liquid"))sin(Math.PI*it.animatedFraction.coerceIn(0f,1f)).toFloat() else 0f
+                    position((it.animatedValue as Int).coerceIn(dp(48),usable-right))
+                    meter.invalidate()
+                }
                 start()
-            }else position(desired)
+            }else {meter.stretch=0f;position(desired)}
         }else if(shape?.isRunning!=true)position(desired)
+    }
+    override fun dispatchDraw(canvas:android.graphics.Canvas){
+        val progress=(SystemClock.elapsedRealtime()-mergeAt).toFloat()/flags.duration
+        if(progress<1f && mergeAt>0L && meter.liquid && bubble.visibility==VISIBLE){
+            val radius=dp(17)*(1f-progress)
+            val y=meter.translationY+dp(24)
+            liquidInk.color=(flags.opacity shl 24) or 0x060f1b
+            fun join(l:Float,r:Float){
+                val mid=(l+r)*.5f
+                liquidPath.reset();liquidPath.moveTo(l,y-radius)
+                liquidPath.cubicTo(mid,y-radius*.2f,mid,y-radius*.2f,r,y-radius)
+                liquidPath.lineTo(r,y+radius)
+                liquidPath.cubicTo(mid,y+radius*.2f,mid,y+radius*.2f,l,y+radius)
+                liquidPath.close();canvas.drawPath(liquidPath,liquidInk)
+            }
+            join(meter.translationX+meter.width-dp(14),bubble.translationX+dp(14))
+            if(mini.visibility==VISIBLE)join(bubble.translationX+bubble.width-dp(14),mini.translationX+dp(14))
+            postInvalidateOnAnimation()
+        }
+        super.dispatchDraw(canvas)
     }
     private fun button(id:String,show:Boolean,allow:Boolean=true){
         val v=buttons.getValue(id)
@@ -345,7 +575,7 @@ internal class LiveIsland private constructor(
         v.isEnabled=allow;v.alpha=if(allow)1f else .43f
     }
     private fun brief(text:String,now:Long,ms:Long=1700L){
-        if(enabled("alerts") && !expanded){flash=text;flashUntil=now+ms}
+        if(enabled("alerts") && !expanded && now>=preferredUntil && !pick && !voice.listening){lastUse=now;flash=text;flashUntil=now+ms}
     }
     override fun run(){
         removeCallbacks(this)
@@ -357,6 +587,7 @@ internal class LiveIsland private constructor(
         // Respect Clean and the existing camera's lock, including a GONE set by broadcast chrome.
         if(visibility==GONE || (a as? DevelopUgandaCameraActivity)?.islandSuppressed()==true ||
             host.findViewWithTag<View>("studio_review")?.isShown==true || !enabled("enabled")){
+            suspendUI()
             if(enabled("enabled"))visibleOwners[this]=true else visibleOwners.remove(this)
             if(visibility!=GONE)visibility=INVISIBLE
             if(expanded){expanded=false;meter.expanded=false;details.visibility=GONE}
@@ -384,22 +615,52 @@ internal class LiveIsland private constructor(
         val item=subject()
         val live=ModeFaces.session()?.takeIf{it.page==page}
         val rolling=live!=null || feed.recording
-        val time=(engine?.recordedNs?.div(1_000_000_000L) ?: live?.let{(now-it.since)/1000} ?:0L).coerceAtLeast(0L)
+        val time=if(feed.recording)feed.elapsed()/1000 else (engine?.recordedNs?.div(1_000_000_000L) ?: live?.let{(now-it.since)/1000} ?:0L).coerceAtLeast(0L)
         val clock=if(enabled("clock")) String.format(Locale.US,"REC  %02d:%02d",time/60,time%60) else "REC"
         val audio=enabled("audio") && rolling && !mode().motion
         val peak=feed.level?.takeIf{audio && now-feed.peakAt in 0L..1500L}
         val level=when{peak==null->"Mic —";peak==0.0->"Silent";else->"Mic "+(20*log10(peak)).roundToInt()+" dBFS"}
         val event=feed.event?.takeIf {it.until>now && (it.failed || if(it.saved==null)enabled("progress") else enabled("saved"))}
         currentEvent=event
-        if(previousRoll!=rolling){channel="status";flashUntil=0;placeAt=0;previousRoll=rolling}
+        if(rolling || !enabled("voice"))voice.stop()
+        vision.step(now,hot)
+        detail=vision.reading(now)
+        tracking=vision.tracking(now)
+        if(tracking!=previousTracking && tracking!=null){
+            brief(requireNotNull(tracking),now)
+            if(tracking=="Subject sharp")feedback("focus")
+            if(tracking=="Subject lost" || tracking=="Subject soft")feedback("warn")
+        }
+        previousTracking=tracking
+        val audioAlert=feed.audioWarning?.takeIf{rolling && enabled("soundCheck") && now-feed.peakAt<1500}
+        warning=audioAlert ?: vision.warning(now)
+        if(warning!=previousWarning && warning!=null && enabled("alerts")){
+            brief(requireNotNull(warning),now,2700L)
+            feedback("warn")
+        }
+        previousWarning=warning
+        remaining=if(enabled("remaining") && !mode().still)feed.remaining(sample?.free) else null
+        quality=if(enabled("quality") && !mode().still)buildList<String>{
+            feed.dimensions?.let{add(it)}
+            if(rolling){
+                feed.mbps()?.let{add(String.format(Locale.US,"%.1f Mbps",it))}
+                feed.fps?.let{add(String.format(Locale.US,"%.1f fps",it))}
+                feed.gaps?.let{add("~"+it+" gaps")}
+            }
+        }.joinToString(" · ").ifEmpty{null} else null
+        if(previousRoll!=rolling){if(rolling)feedback("record");lastUse=now;channel="status";flashUntil=0;placeAt=0;previousRoll=rolling}
         if(enabled("focus") && focus!=oldAf && oldAf in listOf("AF seeking","Lens moving") &&
-            focus in listOf("AF locked","AF focused","AF missed"))brief(focus,now,1000)
+            focus in listOf("AF locked","AF focused","AF missed")){brief(focus,now,1000);feedback(if(focus=="AF missed")"warn" else "focus")}
         if(enabled("zoom") && z!=null && oldZoom!=null && abs(z.zoomRatio-requireNotNull(oldZoom))>.001f)
             brief("Zoom  "+zoom,now)
         if(enabled("ev") && ev!=null && oldEv!=null && ev!=oldEv)brief("Light  "+value,now)
         if(hot && !oldHeat)brief("Heat  ·  "+sample?.thermal,now,4000)
         if(low && !oldStorage)brief("Low storage",now,4000)
-        if(event!=lastEvent){lastEvent=event;if(event!=null)flashUntil=0L}
+        if((hot && !oldHeat)||(low && !oldStorage))feedback("warn")
+        if(event!=lastEvent){
+            lastEvent=event
+            if(event!=null){lastUse=now;flashUntil=0L;if(event.saved!=null)feedback("save") else if(event.failed)feedback("warn")}
+        }
         oldHeat=hot;oldStorage=low;oldZoom=z?.zoomRatio;oldEv=ev;oldAf=focus
         val status=if(rolling)clock else name+(if(enabled("zoom") && zoom!=null)"   "+zoom else "   "+mode().title)
         val primary=when(channel){
@@ -407,6 +668,10 @@ internal class LiveIsland private constructor(
             "zoom"->"Zoom  "+(zoom ?: "—")
             "ev"->value ?: frame?.iso?.let{"ISO  "+it} ?: "Exposure —"
             "audio"->level
+            "clarity"->detail ?: status
+            "follow"->tracking ?: status
+            "quality"->if(rolling && feed.mbps()!=null)String.format(Locale.US,"%.1f Mbps",feed.mbps()) else quality ?: status
+            "remaining"->remaining ?: status
             "subject"->item ?: status
             "storage"->(sample?.space ?: "—")+" free"
             "battery"->"Battery  "+sample?.power
@@ -416,12 +681,19 @@ internal class LiveIsland private constructor(
         val flashed=now<flashUntil
         val displayed=when{
             event!=null->event.label
+            pick->"Tap a detail below"
+            voice.listening->"Listening…"
             flashed->flash
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             channel=="status" && item!=null && !rolling->item
             else->primary
         }
         meter.line=displayed
+        val timeout=longArrayOf(8000,4000,15000,30000)[flags.index("timeout",4)]
+        val tiny=enabled("idle") && !expanded && !hot && !low && !rolling && event==null && !pick &&
+            !flashed && !voice.listening && tracking==null && now-lastUse>timeout
+        if(tiny!=meter.minimal){meter.minimal=tiny;placeAt=0L}
+        meter.liquid=enabled("liquid") && motion()
         val description=displayed+when{
             expanded->" · Collapse controls"
             event?.saved!=null && enabled("review") && canLeave()->" · Review take"
@@ -434,7 +706,15 @@ internal class LiveIsland private constructor(
         meter.wave=peak!=null && (displayed==clock || channel=="audio")
         meter.loading=event!=null && event.saved==null && !event.failed
         meter.fraction=event?.fraction
-        meter.hue=when{event?.failed==true || hot || low->SignalLights.RED;event?.saved!=null->SignalLights.MINT;else->flags.accent}
+        meter.hue=when{
+            !enabled("tints")->flags.accent
+            event?.failed==true || hot || low || (warning!=null && warning==displayed) -> 0xffffa351.toInt()
+            event?.saved!=null->SignalLights.MINT
+            meter.loading->0xff55dbee.toInt()
+            rolling->SignalLights.RED
+            tracking==displayed || item==displayed || voice.listening ->0xffc69aff.toInt()
+            else->flags.accent
+        }
         val range=engine?.limits?.ev
         meter.aim=when{
             (displayed.startsWith("Zoom") || channel=="zoom") && z!=null->z.linearZoom
@@ -467,7 +747,14 @@ internal class LiveIsland private constructor(
             enabled("battery")->"battery"
             else->"zoom"
         }
-        bubble.setTextColor(when{hot || low->SignalLights.RED;side=="AF !"->SignalLights.GOLD;else->flags.accent})
+        accessory=when{
+            peak!=null && channel!="audio"->"audio"
+            detail!=null && channel!="clarity" ->"clarity"
+            remaining!=null && channel!="remaining" ->"remaining"
+            enabled("battery") && companionChannel!="battery"->"battery"
+            else->""
+        }
+        bubble.setTextColor(when{hot || low->SignalLights.GOLD;side=="AF !"->SignalLights.GOLD;else->flags.accent})
         if(expanded){
             val can=canLeave()
             val bits=mutableListOf<String>()
@@ -478,6 +765,11 @@ internal class LiveIsland private constructor(
             val title=bits.joinToString("   ·   ").ifBlank{name+"   ·   "+mode().title}
             if(readout.text!=title)readout.text=title
             val lines=mutableListOf<String>()
+            warning?.let{lines+=it}
+            tracking?.let{lines+=it}
+            detail?.let{lines+=it}
+            remaining?.let{lines+=it}
+            quality?.let{lines+=it}
             if(audio)lines+=level
             if(rolling && feed.bytes>0)lines+=String.format(Locale.US,"%.1f MB",feed.bytes/1e6)
             if(item!=null)lines+=item
@@ -486,6 +778,17 @@ internal class LiveIsland private constructor(
             if(enabled("battery") && sample?.percent!=null)lines+="Power "+sample.power
             if(enabled("storage") && sample?.free!=null)lines+=sample.space+" free"
             val stats=lines.joinToString("   /   ")
+            report.setTextColor(if(warning!=null)SignalLights.GOLD else 0xffb7cde3.toInt())
+            button("mark",feed.recording && enabled("marks"))
+            button("voice",enabled("voice") && !rolling,can)
+            val speak=if(voice.listening)"Cancel" else "Speak"
+            if(buttons["voice"]?.text!=speak)buttons["voice"]?.text=speak
+            button("pick",enabled("follow"))
+            val label=if(vision.hasTarget())"Release detail" else "Pick subject"
+            if(buttons["pick"]?.text!=label)buttons["pick"]?.text=label
+            button("next",!mode().motion,can && camera()!=null)
+            if(can && enabled("review") && (enabled("thumb") || enabled("marks")))reviewCard.render()
+            else reviewCard.visibility=GONE
             if(report.text!=stats)report.text=stats
             report.visibility=if(stats.isEmpty())GONE else VISIBLE
             val lens=enabled("zoom") && !mode().motion

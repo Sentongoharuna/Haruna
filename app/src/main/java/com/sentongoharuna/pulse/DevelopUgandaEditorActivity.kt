@@ -451,6 +451,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         indexing.shutdownNow()
         thumbnails.shutdownNow()
         timeRenderer?.cancel()
+        IslandActivityCentre.cancel(transformer)
         transformer?.cancel()
         transformer = null
         assemblyExporter?.cancel()
@@ -2535,7 +2536,8 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         try {
             val composition = timelineComposition(clips.map { TimelinePart(it.uri, it.trimStartMs, it.trimEndMs, it.style) },
                 frame.width, frame.height, sound, customOutput().fillFrame)
-            transformer?.cancel()
+            IslandActivityCentre.cancel(transformer)
+        transformer?.cancel()
             val engine = Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, result: ExportResult) {
                     transformer = null
@@ -3133,6 +3135,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             return
         }
 
+        IslandActivityCentre.cancel(transformer)
         transformer?.cancel()
 
         val exportDir =
@@ -3176,6 +3179,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                 "MEDIA3 EXPORT • cutting + removing audio…"
             }
 
+        var job=0L
         val listener =
             object : Transformer.Listener {
                 override fun onCompleted(
@@ -3183,6 +3187,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     result: ExportResult
                 ) {
                     transformer = null
+                    IslandActivityCentre.update(job,"Saving edit")
 
                     Thread {
                         try {
@@ -3194,6 +3199,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
                             temp.delete()
                             exportedUri = uri
+                            IslandActivityCentre.end(job,"Edit saved")
 
                             runOnUiThread {
                                 statusView.text =
@@ -3204,6 +3210,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                 )
                             }
                         } catch (e: Exception) {
+                            IslandActivityCentre.end(job,"Save failed")
                             runOnUiThread {
                                 statusView.text =
                                     "PUBLISH FAILED • ${e.message ?: "unknown error"}"
@@ -3222,6 +3229,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     exception: ExportException
                 ) {
                     transformer = null
+                    IslandActivityCentre.end(job,"Edit failed")
                     temp.delete()
 
                     statusView.text =
@@ -3240,6 +3248,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         edited,
                         temp.absolutePath
                     )
+                    job=IslandActivityCentre.begin("Exporting edit",engine=it)
                 }
     }
 
@@ -3359,6 +3368,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             return
         }
 
+        IslandActivityCentre.cancel(transformer)
         transformer?.cancel()
 
         val exportDir =

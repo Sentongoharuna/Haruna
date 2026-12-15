@@ -126,7 +126,7 @@ class CameraIslandService:Service() {
         if(::shell.isInitialized)runCatching{wm.removeViewImmediate(shell)}
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
-    override fun onDestroy(){remove();super.onDestroy()}
+    override fun onDestroy(){queueWorker.shutdownNow();remove();super.onDestroy()}
     override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);if(visible)loop.post(rebuild)}
     private fun limitX()=(w-params.width).coerceAtLeast(0)
     private fun limitY()=(h-shell.height-px15(12)).coerceAtLeast(0)
@@ -276,6 +276,8 @@ class CameraIslandService:Service() {
         place()
         tick.run()
     }
+    @Volatile private var queueSnapshot=listOf<DevelopUgandaQueuedDelivery>()
+    private val queueWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private val tick=object:Runnable{
         override fun run(){
             if(!visible || stopped)return
@@ -299,10 +301,15 @@ class CameraIslandService:Service() {
                 val t=((time-live.since)/1000).coerceAtLeast(0)
                 "REC   "+IslandDesk.name(live.page)+String.format(Locale.US,"   %02d:%02d",t/60,t%60)
             } else IslandDesk.name(page)+"    ·    "+display
-            heading.text=line
+            val rules=IslandOptions(prefs,page)
+            if(rules.on("jobs") && rules.on("uploads") && !queueWorker.isShutdown)
+                queueWorker.execute{queueSnapshot=DevelopUgandaDeliveryQueue.items(applicationContext)}
+            val tasks=IslandActivityCentre.lines(page,rules,queueSnapshot)
+            heading.text=if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
+            if(live==null && tasks.isNotEmpty())light.setTextColor(SignalLights.ICE)
             light.contentDescription=flag.first
-            readings?.text="Power "+sample.power+"    /    "+sample.space+" free    /    "+sample.thermal
-            loop.postDelayed(this,if(live!=null)1000L else 3000L)
+            readings?.text="Power "+sample.power+"    /    "+sample.space+" free    /    "+sample.thermal+tasks.joinToString(""){"\n"+it}
+            loop.postDelayed(this,if(live!=null || tasks.isNotEmpty())1000L else 3000L)
         }
     }
 }

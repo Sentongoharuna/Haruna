@@ -88,10 +88,26 @@ internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String,cam:D
             v!=null && v.isShown && v.rolling && IslandFeed.forHost(cam).bytes>0L
         }
         saveWorkflowScreenshot(test,app,"Stage8Recording")
+        ui{check(requireNotNull(find("is17_pill")).performLongClick())}
+        waitFor("Live mark button"){find("is17_key_mark")?.isShown==true && IslandFeed.forHost(cam).mbps()!=null}
+        ui{check(requireNotNull(find("is17_key_mark")).performClick())}
+        val mark=ui{IslandFeed.forHost(cam).moments.single()}
+        check(mark>0L)
+        SystemClock.sleep(500)
+        saveWorkflowScreenshot(test,app,"Island18Recording")
+        ui{check(requireNotNull(find("is17_key_close")).performClick())}
         SystemClock.sleep(800)
         ui{cam.pressStudioRecord()}
         waitFor("Mixed light take saved"){!cam.studioRecording() && VideoReport.lastUri(app,page)!=previous &&
             VideoReport.details(app,page)!=null && ExposureTrace.latest!=null}
+        val saved=requireNotNull(VideoReport.lastUri(app,page))
+        check(mark in IslandMarks.read(app,saved))
+        waitFor("Island ready after save"){find("is17_pill")?.isShown==true && cam.hasWindowFocus()}
+        ui{check(requireNotNull(find("is17_pill")).performLongClick())}
+        waitFor("Saved bookmark available in the island"){find("is18_mark_0")?.isShown==true}
+        SystemClock.sleep(1200)
+        saveWorkflowScreenshot(test,app,"Island18Saved")
+        ui{check(requireNotNull(find("is17_key_close")).performClick())}
         val rows=requireNotNull(ExposureTrace.latest).readLines().filter{it.firstOrNull()?.isDigit()==true}.map{it.split(',')}
         check(rows.size>5 && rows.all{it[15]=="true" && it[22]=="0"})
         if(expected.graded)check(rows.all{it[27]==CaptureRequest.TONEMAP_MODE_CONTRAST_CURVE.toString()})

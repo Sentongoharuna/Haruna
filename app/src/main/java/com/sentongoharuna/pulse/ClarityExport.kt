@@ -73,6 +73,7 @@ internal object ClarityExport {
 
     class Task(val host:Activity,val uri:Uri,val settings:ClarityStyle,val light:MixedLook?=null,val done:(Result<Uri>)->Unit) {
         private var transformer:Transformer?=null
+        private var job=0L
         private var file:File?=null
         @Volatile private var cancelled=false
         @Volatile var publishing=false
@@ -85,6 +86,7 @@ internal object ClarityExport {
         fun cancel() {
             if(publishing) return
             cancelled=true
+            IslandActivityCentre.end(job,"Export cancelled")
             transformer?.cancel()
             transformer=null
             file?.delete()
@@ -116,6 +118,7 @@ internal object ClarityExport {
                                 transformer=null
                                 if(cancelled) { tmp.delete(); return }
                                 publishing=true
+                                IslandActivityCentre.update(job,"Saving export")
                                 io.execute {
                                     val outcome=runCatching {
                                         val saved=info(host.applicationContext,Uri.fromFile(tmp))
@@ -130,6 +133,7 @@ internal object ClarityExport {
                                     tmp.delete()
                                     host.runOnUiThread {
                                         publishing=false
+                                        IslandActivityCentre.end(job,if(outcome.isSuccess)"Export complete" else "Export failed")
                                         if(!host.isDestroyed && !host.isFinishing) done(outcome)
                                     }
                                 }
@@ -137,11 +141,12 @@ internal object ClarityExport {
                             override fun onError(composition:Composition,result:ExportResult,exception:ExportException) {
                                 fail(exception)
                             }
-                        }).build().also { it.start(composition,tmp.absolutePath) }
+                        }).build().also { it.start(composition,tmp.absolutePath);job=IslandActivityCentre.begin(if(light==null)"Clarity export" else "Light export",engine=it) }
                 } catch(e:Exception) { fail(e) }
             }
         }
         private fun fail(e:Exception) {
+            IslandActivityCentre.end(job,"Export failed")
             transformer=null
             file?.delete()
             if(!cancelled && !host.isDestroyed && !host.isFinishing) done(Result.failure(e))

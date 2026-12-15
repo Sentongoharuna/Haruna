@@ -7,7 +7,7 @@ plugins {
 }
 
 val stageNineBuild = providers.gradleProperty("duStage9").orNull == "true"
-val liveIsland17Build = providers.gradleProperty("duLiveIsland17").orNull == "true"
+val liveIsland18Build = providers.gradleProperty("duLiveIsland18").orNull == "true"
 val focus16Build = providers.gradleProperty("duFocus16").orNull == "true"
 val island15Build = providers.gradleProperty("duIsland15").orNull == "true"
 val widgets14Build = providers.gradleProperty("duWidgets14").orNull == "true"
@@ -32,17 +32,17 @@ android {
         minSdk = 24
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29827
-        versionName = "298.27-live-island"
+        versionCode = 29828
+        versionName = "298.28-liquid-island"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
     buildTypes {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
-            if (liveIsland17Build) {
-                applicationIdSuffix = ".island17"
-                manifestPlaceholders["duLauncherName"] = "DU Island 17"
+            if (liveIsland18Build) {
+                applicationIdSuffix = ".island18"
+                manifestPlaceholders["duLauncherName"] = "DU Island 18"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"

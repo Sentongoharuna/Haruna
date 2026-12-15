@@ -29,7 +29,8 @@ object DevelopUgandaTranscriptEngine {
         val status: String,
         val transcript: String,
         val srtDraft: String?,
-        val detail: String
+        val detail: String,
+        val wordTimes: List<Pair<Long,String>> = emptyList()
     )
 
     private data class PcmInfo(
@@ -367,6 +368,7 @@ object DevelopUgandaTranscriptEngine {
                     status = status,
                     transcript = transcript,
                     srtDraft = srt,
+                    wordTimes = timedWords.map { it.timeMs to it.text },
                     detail = detail + if (srt == null) {
                         "\nSubtitle timing was not produced. API 34+ word timing is required and the recognizer must return timing parts."
                     } else {

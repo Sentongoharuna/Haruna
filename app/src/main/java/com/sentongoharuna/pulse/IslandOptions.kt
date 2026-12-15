@@ -9,7 +9,7 @@ import android.widget.TextView
 internal class IslandOptions(private val prefs:SharedPreferences, page:DevelopUgandaCameraPage?) {
     private val prefix="is17."+(page?.name ?: "all")+"."
     private val shared="is17.all."
-    fun on(id:String)=prefs.getBoolean(prefix+id,prefs.getBoolean(shared+id,true))
+    fun on(id:String)=prefs.getBoolean(prefix+id,prefs.getBoolean(shared+id,id!="voice" && id!="voiceMarks"))
     fun choose(id:String,value:Boolean)=prefs.edit().putBoolean(prefix+id,value).apply()
     fun index(id:String,n:Int)=prefs.getInt(prefix+id,prefs.getInt(shared+id,0)).coerceIn(0,n-1)
     fun advance(id:String,n:Int)=prefs.edit().putInt(prefix+id,(index(id,n)+1)%n).apply()
@@ -20,14 +20,26 @@ internal class IslandOptions(private val prefs:SharedPreferences, page:DevelopUg
     val duration get()=listOf(310L,210L,450L)[index("speed",3)]
     companion object {
         val colours=listOf(SignalLights.MINT,SignalLights.ICE,0xffffbe73.toInt(),0xffc1a7ff.toInt(),0xfffafcff.toInt())
+        val actions=listOf("Shutter", "Start video", "Take photo", "Switch lens", "Mark moment", "Voice command", "Review")
         val stages=linkedMapOf(
-            "Home" to listOf("enabled" to "Show in the viewfinder", "motion" to "Animate changes", "haptic" to "Touch feedback"),
-            "Prepare" to listOf("battery" to "Battery level", "storage" to "Space remaining", "heat" to "Heat warnings"),
+            "Home" to listOf("enabled" to "Show in the viewfinder", "motion" to "Animate changes", "haptic" to "Touch feedback",
+                "liquid" to "Liquid transitions", "triple" to "Three live activities", "idle" to "Shrink when idle",
+                "magnet" to "Avoid faces and tracked details", "tints" to "Activity colours", "patterns" to "Distinct haptic patterns",
+                "double" to "Double-tap shortcut", "slide" to "Hold and slide for zoom or EV"),
+            "Prepare" to listOf("battery" to "Battery level", "storage" to "Space remaining", "heat" to "Heat warnings",
+                "clarity" to "Live sharpness estimate", "lens" to "Haze or covered lens warning", "shake" to "Camera shake warning",
+                "light" to "Exposure warnings only", "remaining" to "Estimated recording minutes"),
             "Shoot" to listOf("clock" to "Recording time", "audio" to "Live microphone waveform", "pulse" to "Pulse the recording light",
-                "zoom" to "Zoom scale and controls", "ev" to "Exposure and brightness scale", "focus" to "Focus confirmation"),
-            "Direct" to listOf("subject" to "Tracked object and score", "split" to "Second activity bubble", "swipe" to "Swipe between readings", "alerts" to "Expand for important changes"),
-            "Review" to listOf("progress" to "Capture and processing progress", "saved" to "Saved take confirmation", "review" to "Open the latest take"),
-            "Deliver" to listOf("report" to "Video report shortcut", "queue" to "Delivery queue shortcut")
+                "zoom" to "Zoom scale and controls", "ev" to "Exposure and brightness scale", "focus" to "Focus confirmation",
+                "soundCheck" to "Clipping, loud sound and silence", "quality" to "Resolution, bitrate and frame gaps",
+                "marks" to "Mark moments during recording", "voice" to "Voice commands on this device"),
+            "Direct" to listOf("subject" to "Tracked object and score", "split" to "Second activity bubble", "swipe" to "Swipe between readings", "alerts" to "Show important changes",
+                "follow" to "Follow a selected detail and check focus"),
+            "Review" to listOf("progress" to "Capture and processing progress", "saved" to "Saved take confirmation", "review" to "Open the latest take",
+                "thumb" to "Preview latest thumbnail", "voiceMarks" to "Find spoken marks after saving"),
+            "Deliver" to listOf("report" to "Video report shortcut", "queue" to "Delivery queue shortcut",
+                "jobs" to "Activity centre above other apps", "exports" to "Export and processing progress",
+                "uploads" to "Upload status", "completed" to "Completed tasks")
         )
     }
 }
@@ -62,6 +74,8 @@ internal fun islandOptions(a:Activity, page:DevelopUgandaCameraPage?, group:()->
                 button.setOnClickListener{WorkflowTouch.action(it);rules.advance(id,labels.size);button.text=value()}
                 box.addView(button)
             }
+            cycle("action","Double-tap",IslandOptions.actions)
+            cycle("timeout","Shrink after",listOf("8 seconds","4 seconds","15 seconds","30 seconds"))
             cycle("position","Position",listOf("Centre","Left","Right","Lower"))
             cycle("colour","Accent",listOf("Mint","Ice","Apricot","Violet","White"))
             cycle("opacity","Opacity",listOf("94%","80%","65%","100%"))
@@ -69,7 +83,11 @@ internal fun islandOptions(a:Activity, page:DevelopUgandaCameraPage?, group:()->
             cycle("speed","Motion",listOf("Natural","Quick","Relaxed"))
             cycle("feedback","Haptics",listOf("Tap","Light","Firm"))
         }
+        if(stage=="Home")box.addView(WorkflowSetup.title(a,"Hold until the controls open, then slide horizontally for zoom or vertically for EV. Release to finish."))
+        if(stage=="Prepare")box.addView(WorkflowSetup.title(a,"The sharpness score estimates visible detail. Flat scenes can look hazy. Warnings leave your brightness unchanged."))
+        if(stage=="Review")box.addView(WorkflowSetup.title(a,"Say “mark moment” during a take. With voice and spoken marks enabled, a compatible Android 14+ recogniser scans the saved audio on this device. The words remain in your video."))
+        if(stage=="Deliver")box.addView(WorkflowSetup.title(a,"In the Island tab, allow display over other apps and start the floating island to see tasks outside the camera."))
         if(stage=="Direct")box.addView(WorkflowSetup.title(a,"Object scores appear only when the current camera supplies a fresh detection."))
-        if(stage=="Shoot")box.addView(WorkflowSetup.title(a,"The red recording indicator stays visible when the timer is hidden. Unavailable controls are dimmed."))
+        if(stage=="Shoot")box.addView(WorkflowSetup.title(a,"Voice is off by default. Tap Speak, then say “start recording” in video mode or “take photo” in photo mode. During a take, double-tap to mark it."))
     }
 }

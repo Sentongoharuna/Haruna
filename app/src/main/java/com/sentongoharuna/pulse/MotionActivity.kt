@@ -89,7 +89,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
             v.setPadding(pad.left,pad.top,pad.right,pad.bottom);ins
         }
         setContentView(root)
-        LiveIsland.install(this,page,root,bar,{null},{taking || stopping}){mode}
+        LiveIsland.install(this,page,root,bar,preview,{null},{taking || stopping}){mode}
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.CAMERA)
     }
     override fun onResume(){super.onResume();resumed=true;open()}
@@ -151,6 +151,11 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
                     if(ticket!=version || isDestroyed || !resumed)return@runOnUiThread
                     current=f
                     if(f!=null){
+                        IslandFeed.forHost(this).also {feed->
+                            feed.dimensions=f.size.toString()
+                            feed.speed=if(mode==ShootMode.SLOW)f.rate.upper/30.0 else 1.0/speed
+                            feed.targetBits=(f.bits*feed.speed).coerceAtMost(Int.MAX_VALUE.toDouble()).toInt()
+                        }
                         val rate=if(mode==ShootMode.SLOW) String.format(java.util.Locale.US,"%.1f× slower",f.rate.upper/30.0) else "$speed× faster"
                         info.text=mode.title+"   /   "+rate+"\n"+f.summary+"   ·   ID "+found.id
                         transform()
