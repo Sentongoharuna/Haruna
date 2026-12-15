@@ -1,5 +1,9 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp" android:background="@drawable/mw_surface" android:id="@+id/field_widget_card">
-    <android.widget.TextView android:id="@+id/field_widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/field_camera_widget" android:textStyle="bold" android:textColor="#F1F5FA" android:textSize="16sp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <ViewFlipper android:id="@+id/du_signal_left" android:layout_width="wrap_content" android:layout_height="22dp" android:autoStart="true" android:flipInterval="1280" android:visibility="gone"/>
+    <android.widget.TextView android:id="@+id/field_widget_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/field_camera_widget" android:textStyle="bold" android:textColor="#F1F5FA" android:textSize="16sp"/>
+    <ViewFlipper android:id="@+id/du_signal_right" android:layout_width="wrap_content" android:layout_height="22dp" android:autoStart="true" android:flipInterval="1280" android:visibility="gone"/>
+    </LinearLayout>
     <ViewFlipper android:id="@+id/widget_pages" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:autoStart="true" android:flipInterval="4000" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out"/>
     <android.widget.TextView android:id="@+id/field_widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="#C5D4E7" android:textSize="13sp"/>
     <LinearLayout android:id="@+id/widget_row_0" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">

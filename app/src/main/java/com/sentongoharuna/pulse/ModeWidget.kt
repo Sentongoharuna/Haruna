@@ -57,15 +57,18 @@ internal object ModeFaces {
     private val main=Handler(Looper.getMainLooper())
     private const val PAGE="mode_widget_page"
     private const val ACTION="mode_widget_action"
-    private val options=linkedMapOf("meter" to "Show instrument", "job" to "Style shortcut", "rotate" to "Rotate readings","blink" to "Pulse signal light","clock" to "Clock",
+    private val options=linkedMapOf("meter" to "Show instrument", "job" to "Style shortcut", "rotate" to "Rotate readings","lamps" to "Signal lights","blink" to "Pulse signal lights","right" to "Lights on the right",
+        "charge15" to "Charging status","temp15" to "Battery temperature","budget15" to "Estimated minutes at 72 Mbps",
+        "access15" to "Camera and mic permissions","flags15" to "Signal summary","clock" to "Clock",
         "space" to "Free storage","power" to "Battery and heat","take" to "Last take","keys" to "Mode shortcuts","arrows" to "Reading arrows")
     fun key(here:Boolean)=if(here)"mode4.workspace." else "mode4.home."
     private data class Reading(val number:String,val caption:String,val accent:Int,val fraction:Float?=null)
-    private data class Taking(val page:DevelopUgandaCameraPage,val since:Long)
+    data class Taking(val page:DevelopUgandaCameraPage,val since:Long)
     @Volatile private var active:Taking?=null
+    fun session():Taking?=active
     fun recording(c:Context,page:DevelopUgandaCameraPage,start:Boolean){
         if(start)active=Taking(page,SystemClock.elapsedRealtime()) else if(active?.page==page)active=null
-        refresh(c)
+        WidgetDeck.refreshHome(c)
     }
     fun refresh(c:Context) {
         val app=c.applicationContext
@@ -136,8 +139,9 @@ internal object ModeFaces {
         val free=volume?.availableBytes
         val fraction=volume?.takeIf{it.totalBytes>0L}?.let{it.availableBytes.toFloat()/it.totalBytes}
         val gb=free?.let {String.format(Locale.US,"%.1f",it/1e9)}
-        val battery=runCatching{c.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}.getOrNull()?.takeIf{it in 0..100}
-        val thermal=if(Build.VERSION.SDK_INT>=29)runCatching{c.getSystemService(PowerManager::class.java).currentThermalStatus}.getOrNull() else null
+        val sample=SignalLights.read(c)
+        val battery=sample.percent
+        val thermal=sample.heat
         val quality=MoviePlan.read(c.applicationContext,camera)
         val plan=if(quality.on)MoviePlan.rates[quality.rate]+"  ·  "+MoviePlan.speeds[quality.fps]+" fps" else "Camera profile"
         val stamp=DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
@@ -150,6 +154,21 @@ internal object ModeFaces {
         if(on("take") && file!=null){
             val fps=Regex("([0-9.]+) fps").find(file)?.groupValues?.get(1)
             if(fps!=null)lines+=Reading(fps,"LAST FPS",0xffffc279.toInt())
+        }
+        if(on("charge15"))sample.charging?.let{lines+=Reading(if(it)"Charging" else "Battery","POWER SOURCE",tint)}
+        if(on("temp15"))sample.temp?.let{lines+=Reading(String.format(Locale.US,"%.1f°C",it/10.0),"BATTERY TEMP",tint)}
+        if(on("budget15") && free!=null)lines+=Reading("≈"+(free/540_000_000L),"MIN · 72 Mbps",tint)
+        if(on("access15")) {
+            fun grant(key:String)=c.checkSelfPermission(key)==android.content.pm.PackageManager.PERMISSION_GRANTED
+            for((permission,label) in listOf(android.Manifest.permission.CAMERA to "CAM ACCESS",android.Manifest.permission.RECORD_AUDIO to "MIC ACCESS")){
+                val ok=grant(permission)
+                lines+=Reading(if(ok)"Allowed" else "Off",label,if(ok)tint else SignalLights.GOLD)
+            }
+        }
+        if(on("flags15")){
+            val signals=sample.flags(recording,0)
+            val count=signals.count{it.second==SignalLights.RED || it.second==SignalLights.GOLD} - (if(recording)1 else 0)
+            lines+=Reading(if(signals.isEmpty())"—" else count.toString(),"WARNINGS",if(count>0)SignalLights.GOLD else tint)
         }
         lines+=Reading(name,"OPEN MODES",tint)
         if(lines.size==1)lines+=Reading("DU","CAMERA",tint)
@@ -164,8 +183,7 @@ internal object ModeFaces {
         visible(R.id.mw_time,!small && on("clock") && !recording)
         visible(R.id.mw_chrono,recording)
         remote.setChronometer(R.id.mw_chrono,since,null,recording)
-        visible(R.id.mw_light,on("blink") && motion)
-        remote.setImageViewResource(R.id.mw_on,if(recording)R.drawable.mw_dot_rec else R.drawable.mw_dot_on)
+        SignalLights.render(c,remote,here,recording,sample)
         visible(R.id.mw_update,!small)
         remote.removeAllViews(R.id.mw_flip)
         for(i in 0 until (if(on("rotate") && motion)lines.size else 1)){
@@ -357,6 +375,12 @@ internal object ModeFaces {
                 })
             }
             cycle("size","Face",sizes)
+            val source=s.getInt(k+"signal",0).coerceIn(SignalLights.options.indices)
+            grid.addView(WorkflowSetup.button(a,"Lights  ·  "+SignalLights.options[source],"m4_face_signal"){
+                s.edit().putInt(k+"signal",(source+1)%SignalLights.options.size).apply()
+                save(true)
+            })
+            grid.addView(WorkflowSetup.button(a,"Camera Island","m4_island"){IslandDesk.open(a)})
             val tone=s.getInt(k+"tone",-1).takeIf{it in tones.indices} ?: -1
             grid.addView(WorkflowSetup.button(a,"Light  ·  "+(tones.getOrNull(tone) ?: "Style"),"m4_face_tone"){
                 if(tone==tones.lastIndex)s.edit().remove(k+"tone").apply() else s.edit().putInt(k+"tone",tone+1).apply()
@@ -379,9 +403,9 @@ internal object ModeFaces {
                 for(id in s.all.keys.filter {it.startsWith(k)})e.remove(id)
                 e.apply();save(true)
             })
-            body.addView(WorkflowSetup.title(a,"Tap a preview to cycle readings. Battery and storage use the last measured values. Tap ↻ to refresh. The second label in the style list names the extra shortcut."))
+            body.addView(WorkflowSetup.title(a,"Lights from left to right show battery, free space and heat when available. Amber warns, red signals a critical reading or REC. Tap ↻ to update. Recording time is a storage estimate."))
             for((key,title) in options)WorkflowSetup.toggle(a,body,title,"m4_face_"+key,{s.getBoolean(k+key,true)}){
-                s.edit().putBoolean(k+key,it).apply();place(a,preview,here,0,true);if(!here)refresh(a);changed()
+                s.edit().putBoolean(k+key,it).apply();place(a,preview,here,0,true);if(!here)WidgetDeck.refreshHome(a);changed()
             }
         }
         render()

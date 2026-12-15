@@ -811,6 +811,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             widgetRow.addView(design)
             capture.addView(widgetRow)
+            val floating=WorkflowSetup.button(home,"Camera Island   /   Clarity","home_island15") {
+                IslandDesk.open(home,session.current.page)
+            }.apply { minHeight=dp(48);setTextColor(SignalLights.MINT) }
+            capture.addView(floating)
+            homeActions["home.island15"]=OperatorAction("home.island15","Home","Camera Island and clarity"){floating.performClick()}
             homeActions["home.widget_studio"]=OperatorAction("home.widget_studio","Home","Widgets & switches") { design.performClick() }
             val homeItems = linkedMapOf<String,View>(
                 "Video desk" to videoDesk, "Video path" to direct.getChildAt(1),

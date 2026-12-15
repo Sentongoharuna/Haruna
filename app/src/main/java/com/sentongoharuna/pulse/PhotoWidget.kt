@@ -56,6 +56,7 @@ internal object PhotoWidget {
         show(R.id.still_clock,rec)
         remote.setChronometer(R.id.still_clock,since,"REC %s",rec)
         remote.setTextColor(R.id.still_widget_title,color)
+        SignalLights.render(c,remote,workspace,recordingAt>0L || ModeFaces.session()!=null)
         val deck=WidgetDeck.current(c,workspace)
         deck.applyTo(remote,R.id.still_widget_card,R.id.still_widget_open,R.id.still_widget_other,R.id.still_widget_more)
         if(!deck.lightKeys)remote.setTextColor(R.id.still_widget_open,color)

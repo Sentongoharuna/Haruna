@@ -3,9 +3,11 @@
     android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical"
     android:background="@drawable/mw_surface" android:padding="7dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <ViewFlipper android:id="@+id/du_signal_left" android:layout_width="wrap_content" android:layout_height="22dp" android:autoStart="true" android:flipInterval="1280" android:visibility="gone"/>
         <android.widget.TextView android:id="@+id/still_widget_title" android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1" android:textColor="#BDF6EF" android:textSize="13sp" android:textStyle="bold"
             android:text="@string/field_photo_widget" android:ellipsize="end" android:maxLines="1" />
+    <ViewFlipper android:id="@+id/du_signal_right" android:layout_width="wrap_content" android:layout_height="22dp" android:autoStart="true" android:flipInterval="1280" android:visibility="gone"/>
         <Chronometer android:id="@+id/still_clock" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="#FFABAD" android:textStyle="bold" android:textSize="13sp" android:visibility="gone"/>
     </LinearLayout>

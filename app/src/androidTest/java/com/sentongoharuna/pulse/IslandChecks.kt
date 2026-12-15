@@ -1,0 +1,99 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.View
+import android.widget.ViewFlipper
+
+internal fun islandPolicy(c:Context) {
+    val safe=ClearBase(true,true,true,true,true,true,true,true)
+    check(safe.motionPreset(ShootMode.VIDEO,1080,30)==MotionExposure.MOTION)
+    check(safe.motionPreset(ShootMode.PRO_VIDEO,2160,30)==MotionExposure.BALANCED)
+    check(safe.motionPreset(ShootMode.PHOTO,3000,30)==MotionExposure.BALANCED)
+    check(safe.copy(motion=false).motionPreset(ShootMode.VIDEO,2160,30)==MotionExposure.BALANCED)
+    check(safe.target(100,4_000_000L)==5_000_000L)
+    check(safe.target(900,4_000_000L)==10_000_000L && safe.clean(900,false))
+    check(!safe.clean(100,false) && !safe.copy(denoise=false).clean(1000,true))
+    check(safe.look(true,true).optical && safe.look(true,true).graded)
+    check(!safe.look(true,false).optical && !safe.look(false,true).active)
+    val caps=ExposureCapabilities(true,true,android.util.Range(50,6400),android.util.Range(10000L,500000000L),500000000L,null,0.0)
+    val plan=MotionExposure.MOTION.plan(caps,100,20_000_000L,33_333_333L,targetNs=safe.target(100,4_000_000L))
+    check(plan?.shutter==5_000_000L && plan.iso==400)
+    check(MotionExposure.MOTION.plan(caps,800,30_000_000L,33_333_333L,gain=GainBudget.TWO)?.shutter==15_000_000L)
+    val good=SignalLights.Sample(82,6_000_000_000L,0,false,238)
+    check(good.flags(false,0).size==3 && good.flags(false,1).isEmpty())
+    check(good.light(true,2).second==SignalLights.RED)
+    check(good.copy(heat=4).light(false,0).second==SignalLights.RED)
+    check(good.copy(free=800_000_000L).light(false,3).second==SignalLights.GOLD)
+    for(page in DevelopUgandaCameraPage.entries){
+        check(ModeManager.intent(c,page,ShootMode.PHOTO).getStringExtra(ModeManager.PAGE)==page.name)
+        check(ModeManager.intent(c,page,ShootMode.VIDEO).getStringExtra(ModeManager.PAGE)==page.name)
+    }
+}
+
+internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
+    inStudio {
+        fun run(command:String)=ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(command)).use{it.readBytes()}
+        val kind=if(fold)"Fold" else "Phone"
+        fun shot(name:String){
+            test.waitForIdleSync();SystemClock.sleep(450)
+            saveWorkflowScreenshot(test,app,"Island"+name+kind)
+        }
+        size(if(fold)"1384x1536" else "1080x1920")
+        if(fold){run("wm density 266");SystemClock.sleep(600)}
+        val store=WorkflowSetup.prefs(app)
+        val granted=Settings.canDrawOverlays(app)
+        val key=ClearBase.key(DevelopUgandaCameraPage.MAIN,"texture")
+        store.edit().remove(key).remove("is15.camera").remove("is15.x").remove("is15.y").commit()
+        val a=start(CameraIslandActivity::class.java){putExtra("camera15","MAIN")}
+        try {
+            waitFor("Island permission setup"){a.hasWindowFocus() && find("is15_power")!=null}
+            click("is15_tab1")
+            check(ClearBase.read(app,DevelopUgandaCameraPage.MAIN).texture)
+            shot("Base")
+            click("is15_texture")
+            check(!ClearBase.read(app,DevelopUgandaCameraPage.MAIN).texture)
+            click("is15_cam4");check(ClearBase.read(app,DevelopUgandaCameraPage.INTERVIEW).texture)
+            click("is15_cam0");click("is15_restore")
+            check(!store.contains(key))
+            click("is15_tab2")
+            for(n in 1..5)check(ui{find("is15_step"+n)!=null && find("is15_option"+n)!=null})
+            shot("Path")
+            click("is15_tab0")
+            // Isolated Android emulator only. Restore the initial app-op below.
+            if(!granted)run("appops set "+app.packageName+" SYSTEM_ALERT_WINDOW allow")
+            waitFor("Emulator display grant"){Settings.canDrawOverlays(app)}
+            click("is15_power")
+            waitFor("Overlay window"){find("float15_header")?.isShown==true && CameraIslandService.visible}
+            shot("Compact")
+            click("float15_header")
+            waitFor("Floating controls"){find("float15_cam4")?.isShown==true}
+            for(n in 0..4){
+                click("float15_cam"+n)
+                waitFor("Selected camera"){IslandDesk.page(app).ordinal==n && find("float15_video")!=null}
+            }
+            shot("Expanded")
+            click("float15_stop")
+            waitFor("Stopped overlay"){!CameraIslandService.visible && find("float15_header")==null}
+            click("is15_widgets")
+            waitFor("Signal choices"){find("m4_face_signal")!=null}
+            click("m4_face_signal")
+            check(store.getInt(ModeFaces.key(false)+"signal",0)==1)
+            click("m4_face_signal")
+            waitFor("Battery lamp"){
+                val lamp=find("m4_face_3")?.findViewById<ViewFlipper>(R.id.du_signal_right)
+                lamp!=null && lamp.childCount>=1
+            }
+            shot("Signals")
+            close("m4_face_signal")
+        }finally{
+            app.stopService(Intent(app,CameraIslandService::class.java))
+            finish(a)
+            if(!granted)run("appops set "+app.packageName+" SYSTEM_ALERT_WINDOW default")
+        }
+    }
+}

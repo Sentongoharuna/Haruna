@@ -23,6 +23,7 @@ internal object StudioPath {
         val desk=WorkflowSetup.button(a,"Shot desk   ·   assign a tool to each step","path_plan") {}
         desk.studioMark("workflow",InterfaceSkin.active(a).accent)
         body.addView(desk)
+        body.addView(WorkflowSetup.button(a,"Camera Island   /   Clarity path","path_island15"){IslandDesk.open(a,page,2)})
         val chooser=StudioTileGrid(a,125,3)
         body.addView(chooser)
         val chain=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL }

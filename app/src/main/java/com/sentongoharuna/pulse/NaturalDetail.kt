@@ -23,12 +23,20 @@ internal class NaturalDetail(
     private val edge=supported(info,R.EDGE_MODE,C.EDGE_AVAILABLE_EDGE_MODES)
     private val still=mode.still
     private val lowLight=(a as? DevelopUgandaCameraActivity)?.v247DetailProfile()=="LOW LIGHT"
-    private val defaultFine=!lowLight
+    private val defaults=ClearBase.read(a,page)
+    private val defaultFine=defaults.texture && !lowLight
+    private val aberration=supported(info,R.COLOR_CORRECTION_ABERRATION_MODE,C.COLOR_CORRECTION_AVAILABLE_ABERRATION_MODES)
+    private val correct=when {
+        !defaults.colour || mode.pro -> null
+        still && R.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY in aberration -> R.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY
+        R.COLOR_CORRECTION_ABERRATION_MODE_FAST in aberration -> R.COLOR_CORRECTION_ABERRATION_MODE_FAST
+        else -> null
+    }
     private val edgeKey="$key.edge10"
     val inheritedEdge get()=!prefs.contains(edgeKey)
     val canTuneEdge get()=manual?.edge==null && R.EDGE_MODE_OFF in edge && preferredEdge(edge,still)!=null
     val canTuneTexture get()=manual?.noise==null && eligible && !fastFilter
-    val sharpening get()=prefs.getBoolean(edgeKey,true)
+    val sharpening get()=prefs.getBoolean(edgeKey,defaults.sharp)
     fun sharpen(on:Boolean?){
         val edit=prefs.edit()
         if(on==null)edit.remove(edgeKey) else edit.putBoolean(edgeKey,on)
@@ -39,7 +47,7 @@ internal class NaturalDetail(
     private var cleanShadows=false
     // Freeze denoise for the take. Explicit texture and operator NR always win.
     fun prepare(iso:Int?,night:Boolean){
-        cleanShadows=(night || (iso ?: 0)>=800) && !prefs.contains(key) && !lowLight
+        cleanShadows=defaults.clean(iso,night) && !prefs.contains(key) && !lowLight
     }
     private val normal get()=noiseFor(nr,fine,cleanShadows)
     val fastAvailable get()=R.NOISE_REDUCTION_MODE_FAST in nr && manual?.noise==null && normal!=null
@@ -54,6 +62,7 @@ internal class NaturalDetail(
     fun choose(v:Boolean){prefs.edit().putBoolean(key,v).apply()}
     fun overlay(b:CaptureRequestOptions.Builder){
         val overrides=manual
+        if(overrides==null)correct?.let{b.setCaptureRequestOption(R.COLOR_CORRECTION_ABERRATION_MODE,it)}
         (overrides?.noise ?: noise)?.let{b.setCaptureRequestOption(R.NOISE_REDUCTION_MODE,it)}
         (overrides?.edge ?: boundary)?.let{b.setCaptureRequestOption(R.EDGE_MODE,it)}
     }

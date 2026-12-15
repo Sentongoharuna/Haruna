@@ -1,0 +1,220 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.*
+import android.provider.Settings
+import android.view.*
+import android.widget.*
+
+internal fun Context.px15(dp:Int)=(resources.displayMetrics.density*dp+.5f).toInt()
+internal fun Context.plate15(fill:Int,stroke:Int,r:Int)=GradientDrawable().apply {
+    setColor(fill)
+    setStroke(px15(1),stroke)
+    cornerRadius=px15(r).toFloat()
+}
+internal object IslandDesk {
+    val names=listOf("Main","Live","TikTok","Status","Interview")
+    fun name(p:DevelopUgandaCameraPage)=names[p.ordinal]
+    fun open(c:Context,page:DevelopUgandaCameraPage=DevelopUgandaModeProfiles.selected(c).page,tab:Int=0){
+        c.startActivity(intent(c,page,tab))
+    }
+    fun intent(c:Context,page:DevelopUgandaCameraPage,tab:Int)=
+        Intent(c,CameraIslandActivity::class.java).putExtra("camera15",page.name).putExtra("tab15",tab)
+    val optics=listOf("Battery","Storage","Heat","Clock","Cycle")
+    val choices=linkedMapOf("animate" to "Pulse status light","readings" to "Battery, storage and heat",
+        "tools" to "Extra tools","route" to "Review and delivery","drag" to "Drag by the top bar")
+    fun page(c:Context)=DevelopUgandaCameraPage.entries.firstOrNull{it.name==WorkflowSetup.prefs(c).getString("is15.camera",null)}
+        ?: DevelopUgandaModeProfiles.selected(c).page
+    fun save(c:Context,p:DevelopUgandaCameraPage)=WorkflowSetup.prefs(c).edit().putString("is15.camera",p.name).apply()
+}
+
+/** Opening the system permission screen never starts the service. The operator explicitly starts it here. */
+class CameraIslandActivity:Activity() {
+    private val store by lazy{WorkflowSetup.prefs(this)}
+    private lateinit var page:DevelopUgandaCameraPage
+    private var tab=0
+    private lateinit var root:LinearLayout
+    private lateinit var scroll:ScrollView
+    private lateinit var list:LinearLayout
+    private var posted=false
+    private fun action(label:String,id:String,run:()->Unit)=WorkflowSetup.button(this,label,"is15_"+id,run).apply {
+        minHeight=px15(48)
+    }
+    private fun label(s:String,accent:Int=SignalLights.ICE,sz:Int=14)=TextView(this).apply{
+        text=s;setTextColor(accent);textSize=sz.toFloat()
+        setPadding(px15(4),px15(8),px15(4),px15(7))
+    }
+    private fun group(parent:LinearLayout):LinearLayout {
+        val container=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL
+            background=plate15(0xff101f30.toInt(),0xff3f576f.toInt(),18)
+            setPadding(px15(12),px15(8),px15(12),px15(12))
+        }
+        parent.addView(container,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=px15(12)})
+        return container
+    }
+    private fun tabs(names:List<String>,active:Int,prefix:String,change:(Int)->Unit)=LinearLayout(this).apply {
+        gravity=Gravity.CENTER
+        for((i,t) in names.withIndex()){
+            val item=action(t,prefix+i){change(i)}.apply{
+                isSelected=i==active
+                setPadding(2,2,2,2)
+                textSize=if(names.size>3)12f else 14f
+                setTextColor(if(i==active)SignalLights.MINT else 0xffdaebfc.toInt())
+                background=plate15(if(i==active)0xff183936.toInt() else 0xff122132.toInt(),
+                    if(i==active)0xff60bfa6.toInt() else 0xff374a61.toInt(),13)
+            }
+            addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=px15(3)})
+        }
+    }
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        page=DevelopUgandaCameraPage.entries.firstOrNull{it.name==(state?.getString("p") ?: intent.getStringExtra("camera15"))} ?: IslandDesk.page(this)
+        tab=state?.getInt("t") ?: intent.getIntExtra("tab15",0)
+        root=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL
+            setBackgroundColor(0xff091421.toInt())
+            setOnApplyWindowInsetsListener{v,insets->
+                @Suppress("DEPRECATION")
+                v.setPadding(px15(13)+insets.systemWindowInsetLeft,px15(8)+insets.systemWindowInsetTop,
+                    px15(13)+insets.systemWindowInsetRight,insets.systemWindowInsetBottom)
+                insets
+            }
+        }
+        setContentView(root)
+        islandPage()
+    }
+    override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("p",page.name);out.putInt("t",tab)}
+    override fun onResume(){
+        super.onResume()
+        if(tab==0 && ::list.isInitialized)render()
+    }
+    private fun islandPage(){
+        root.removeAllViews()
+        val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+        top.addView(label("Camera Island",0xfff3f8ff.toInt(),23).apply{typeface=Typeface.DEFAULT_BOLD},LinearLayout.LayoutParams(0,-2,1f))
+        top.addView(action("Done","close"){finish()})
+        root.addView(top)
+        root.addView(tabs(listOf("Island","Clarity","Shot path"),tab,"tab"){tab=it;islandPage()})
+        root.addView(tabs(IslandDesk.names,page.ordinal,"cam"){
+            page=DevelopUgandaCameraPage.entries[it];IslandDesk.save(this,page);islandPage()
+        },LinearLayout.LayoutParams(-1,-2).apply{topMargin=px15(8);bottomMargin=px15(8)})
+        scroll=ScrollView(this)
+        root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        list=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        scroll.addView(list)
+        render()
+        if(!posted && intent.getBooleanExtra("review15",false)){
+            posted=true;intent.removeExtra("review15")
+            root.post{if(!isFinishing && !isDestroyed)review()}
+        }
+    }
+    private fun note(s:String)=label(s,0xffb4c9dc.toInt(),13)
+    private fun render(){
+        list.removeAllViews()
+        val name=IslandDesk.name(page)
+        when(tab){
+            0->{
+                val panel=group(list)
+                val running=CameraIslandService.visible
+                val granted=Settings.canDrawOverlays(this)
+                val sample=SignalLights.read(this)
+                val reading=label("●   DU    /    "+name.uppercase()+"      "+sample.power+"     "+sample.space,SignalLights.MINT,14)
+                reading.setPadding(px15(15),px15(14),px15(15),px15(14))
+                reading.gravity=Gravity.CENTER
+                reading.typeface=Typeface.MONOSPACE
+                reading.background=plate15(0xff050b13.toInt(),0xff44657a.toInt(),32)
+                panel.addView(reading)
+                panel.addView(note("Tap the floating bar to expand. Drag it by the header. Camera and microphone stay off until opened in the app."))
+                panel.addView(action(when{running->"Stop Camera Island";granted->"Start above other apps";else->"Allow display over other apps"},"power"){
+                    when{
+                        running->stopService(Intent(this,CameraIslandService::class.java))
+                        !granted->{
+                            val overlay=Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName))
+                            if(runCatching{startActivity(overlay)}.isFailure)
+                                runCatching{startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))}
+                                    .onFailure{Toast.makeText(this,"Open Special app access in Settings",Toast.LENGTH_LONG).show()}
+                        }
+                        else->{
+                            IslandDesk.save(this,page)
+                            val service=Intent(this,CameraIslandService::class.java)
+                            runCatching{if(Build.VERSION.SDK_INT>=26)startForegroundService(service) else startService(service)}
+                                .onFailure{Toast.makeText(this,"Unable to start the floating panel",Toast.LENGTH_LONG).show()}
+                        }
+                    }
+                    root.postDelayed({if(!isFinishing && !isDestroyed && tab==0)render()},450)
+                }.apply{setTextColor(if(running)SignalLights.GOLD else SignalLights.MINT)})
+                val options=group(list)
+                options.addView(label("Display",SignalLights.ICE,16))
+                val metric=store.getInt("is15.metric",4).coerceIn(IslandDesk.optics.indices)
+                options.addView(action("Compact reading   ·   "+IslandDesk.optics[metric],"metric"){
+                    store.edit().putInt("is15.metric",(metric+1)%IslandDesk.optics.size).apply();render()
+                })
+                options.addView(action("Move to top centre","resetPosition"){
+                    store.edit().remove("is15.x").remove("is15.y").putLong("is15.reset",SystemClock.elapsedRealtime()).apply()
+                })
+                for((id,title) in IslandDesk.choices)WorkflowSetup.toggle(this,options,title,"is15_"+id,{store.getBoolean("is15."+id,true)}){
+                    store.edit().putBoolean("is15."+id,it).apply()
+                }
+                options.addView(action("Widget lights and readings","widgets"){ModeFaces.setup(this,false){}})
+                options.addView(action("Restore island defaults","reset"){
+                    store.edit().apply{store.all.keys.filter{it.startsWith("is15.")}.forEach{remove(it)};putLong("is15.reset",SystemClock.elapsedRealtime())}.apply()
+                    render()
+                })
+            }
+            1->{
+                val box=group(list)
+                box.addView(label(name+"   /   Capture defaults",SignalLights.MINT,17))
+                box.addView(note("Applied on the next camera open. Standard video aims for 1/100 s or faster when light permits. Pro, manual and saved lens settings take priority."))
+                for((id,title) in ClearBase.labels){
+                    val key=ClearBase.key(page,id)
+                    WorkflowSetup.toggle(this,box,title,"is15_"+id,{store.getBoolean(key,true)}){
+                        store.edit().putBoolean(key,it).apply()
+                    }
+                }
+                box.addView(note("Exposure and white balance hold during recording. Unsupported settings use the camera’s available controls."))
+                box.addView(action("Open "+name+" video","shoot"){startActivity(ModeManager.intent(this,page,ShootMode.VIDEO))})
+                val other=group(list)
+                other.addView(action("Detail loupe and recording quality","detail"){Clarity.launch(this,page)})
+                other.addView(action("Review camera readings","report"){VideoReport.show(this,page)})
+                other.addView(action("Restore "+name+" capture defaults","restore"){
+                    store.edit().apply{ClearBase.labels.keys.forEach{remove(ClearBase.key(page,it))}}.apply()
+                    render()
+                })
+            }
+            else->{
+                val restrict="c15.restrict."+page
+                val comparison="c15.compare."+page
+                val original="c15.original."+page
+                val photo="c15.still."+page
+                val block=group(list)
+                fun step(n:Int,title:String,flag:String,key:String,default:Boolean,job:()->Unit) {
+                    block.addView(action("0"+n+"     "+title,"step"+n,job).apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL})
+                    WorkflowSetup.toggle(this,block,flag,"is15_option"+n,{store.getBoolean(key,default)}){
+                        store.edit().putBoolean(key,it).apply()
+                    }
+                }
+                step(1,"Prepare   /   "+name,"Preserve texture",ClearBase.key(page,"texture"),true){tab=1;islandPage()}
+                step(2,"Shoot   /   "+name,"Start in photo mode",photo,false){
+                    startActivity(ModeManager.intent(this,page,if(store.getBoolean(photo,false))ShootMode.PHOTO else ShootMode.VIDEO))
+                }
+                step(3,"Direct   /   Camera tools","Inspect detail during Review",comparison,true){CameraSwitches(this,page).show(this)}
+                step(4,"Review   /   Takes","Only "+name+" takes",restrict,true){review()}
+                step(5,"Deliver   /   Output","Use original video",original,true){
+                    if(store.getBoolean(original,true))VideoReport.show(this,page)
+                    else startActivity(Intent(this,DevelopUgandaDeliveryQueueActivity::class.java))
+                }
+                block.addView(note("Share original sends the saved video without re-encoding. Clarity edits save a separate copy."))
+                block.addView(action("Full shot path","path"){StudioPath.show(this,CameraSwitches(this,page)) {}})
+            }
+        }
+    }
+    private fun review(){
+        ReviewSource.open(this,if(store.getBoolean("c15.restrict."+page,true))page else null,inspectClarity=store.getBoolean("c15.compare."+page,true))
+    }
+}

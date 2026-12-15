@@ -103,7 +103,13 @@ internal class ExposureController(
     private val pan=PanSample(activity)
     private var targetNs=10_000_000L
     val tracksManually get()=pinned || tools?.manualFocus==true || main?.detailOverrides()?.focus!=null
-    private fun watchMotion(){pan.watch(motion==MotionExposure.NIGHT && !mode.still && !manual && !filming && cam!=null)}
+    private val focusStart=StartFocus()
+    private var baseSettings:ClearBase?=null
+    private var automaticMotion=false
+    private var movingOnly=false
+    private var gainInherited=true
+    private val samplePan get()=motion==MotionExposure.NIGHT || (automaticMotion && motion==MotionExposure.MOTION)
+    private fun watchMotion(){pan.watch(samplePan && !mode.still && !manual && !filming && cam!=null)}
     private var inheritedMotion=MotionExposure.BALANCED
     private var stableRate:Range<Int>?=null
     var motion=MotionExposure.BALANCED
@@ -213,7 +219,8 @@ internal class ExposureController(
         if(!steadyAvailable || !motionReady)return false
         gain=value
         val edit=WorkflowSetup.prefs(activity).edit()
-        if(value==GainBudget.FULL)edit.remove(gainKey) else edit.putString(gainKey,value.name)
+        gainInherited=false
+        edit.putString(gainKey,value.name)
         edit.apply()
         if(shutterPlan!=null){makePlan();submit()}
         return true
@@ -243,15 +250,17 @@ internal class ExposureController(
     fun restoreMotion():Boolean{
         if(!motionReady)return false
         MotionExposure.clear(activity,cameraPage,mode,cameraId)
+        automaticMotion=inheritedMotion==MotionExposure.MOTION
         return applyMotion(inheritedMotion)
     }
     fun setMotion(value:MotionExposure):Boolean {
         if(!motionReady || !value.available(limits))return false
         MotionExposure.save(activity,cameraPage,mode,cameraId,value)
+        automaticMotion=false
         return applyMotion(value)
     }
     private fun applyMotion(value:MotionExposure):Boolean{
-        if(motion==value)return true
+        if(motion==value){watchMotion();if(held && base!=null){targetNs=value.limitNs;makePlan();submit()};return true}
         motion=value
         targetNs=value.limitNs
         watchMotion()
@@ -270,7 +279,9 @@ internal class ExposureController(
         val c=limits ?:return
         val shot=base ?:return
         if(manual || motion==MotionExposure.BALANCED || !wantAe)return
-        shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step,gain,targetNs)
+        if(automaticMotion && movingOnly && targetNs==motion.limitNs)return
+        val budget=if(automaticMotion && gainInherited && shot.iso>=400)GainBudget.TWO else gain
+        shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step,budget,targetNs)
         detail?.prepare(shutterPlan?.iso ?: shot.iso,motion==MotionExposure.NIGHT)
     }
     fun motionReading():String{
@@ -350,10 +361,16 @@ internal class ExposureController(
         val savedGain=WorkflowSetup.prefs(activity).getString(gainKey,null)
         gain=GainBudget.entries.firstOrNull{!mode.still && it.name==savedGain} ?:GainBudget.FULL
         val shortSide=videoSize?.let { minOf(it.width,it.height) } ?:0
-        inheritedMotion=MotionExposure.defaultFor(mode,shortSide,fps)
+        focusStart.reset()
+        val defaults=ClearBase.read(activity,cameraPage)
+        baseSettings=defaults
+        gainInherited=savedGain==null
+        inheritedMotion=defaults.motionPreset(mode,shortSide,fps)
             .takeIf{it.available(limits)} ?: MotionExposure.BALANCED
         motion=MotionExposure.read(activity,cameraPage,mode,cameraId,inheritedMotion)
             .takeIf {it.available(limits)} ?: MotionExposure.BALANCED
+        movingOnly=shortSide<2160
+        automaticMotion=motion==MotionExposure.MOTION && !MotionExposure.saved(activity,cameraPage,mode,cameraId)
         targetNs=motion.limitNs
         // Apply only an advertised fixed rate for the bound UHD stream. Auto, 24, 60 and photos stay independent.
         stableRate=if(!still && fps==30 && shortSide>=2160)
@@ -444,7 +461,7 @@ internal class ExposureController(
             resumeFocus()
             tell("Lens changed · focus hold released")
         }
-        if(!mode.still)focus.observe(f)
+        if(!mode.still){focus.observe(f);focusStart.observe(f)}
         if(warning==rejected && matchesRequest()) warning=""
         trace?.append(f,edits,if(segmentName.isBlank()) 0 else segmentNumber)
         if(filming || held || (!wantAe && !wantWb)) return
@@ -546,8 +563,9 @@ internal class ExposureController(
         if(pending) return false
         // Sample once, just before recording. Never re-sample on a continuation,
         // an EV edit, or while waiting for the camera to acknowledge the request.
-        if(!manual && !filming && !betweenSegments && motion==MotionExposure.NIGHT){
-            val target=pan.target()
+        if(!manual && !filming && !betweenSegments && samplePan){
+            val gyro=pan.target()
+            val target=if(automaticMotion)baseSettings?.target(base?.iso ?: Int.MAX_VALUE,gyro) ?: motion.limitNs else gyro
             if(targetNs!=target){
                 targetNs=target
                 if(wantAe && held && base!=null){
@@ -564,14 +582,15 @@ internal class ExposureController(
         }
         // A just-tapped lens can still be scanning when the exposure lock completes.
         // Allow a brief settle without triggering another scan, focus change or re-meter.
-        val focusUntil=SystemClock.elapsedRealtime()+340L
+        val settle=baseSettings?.settle==true
+        val focusUntil=SystemClock.elapsedRealtime()+if(settle)520L else 340L
         fun ready():Boolean {
             val f=fresh ?: return false
             val c=limits ?: return false
             if(!held || !matchesRequest()) return false
             if(pinned && !focus.confirmed(f))return false
             if(!pinned && !otherFocus && !betweenSegments && SystemClock.elapsedRealtime()<focusUntil &&
-                SubjectFocus.inTransit(f.afMode,f.af,f.lensState))return false
+                (if(settle)focusStart.waiting(f) else SubjectFocus.inTransit(f.afMode,f.af,f.lensState)))return false
             val aeReady=if(fixedSensor!=null) f.manual else !c.ae || f.aeHeld
             return aeReady && (!c.wb || fixedWhite || f.wbHeld)
         }

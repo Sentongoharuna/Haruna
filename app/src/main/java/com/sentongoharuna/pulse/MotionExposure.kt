@@ -38,7 +38,7 @@ internal enum class MotionExposure(val title:String,val limitNs:Long) {
         val ceiling=gain.ceiling(iso,range)
         val low=ceil(energy/ceiling).toLong().coerceIn(times.lower,longest)
         val high=(energy/range.lower).toLong().coerceIn(low,longest)
-        val limit=if(this==NIGHT)targetNs.coerceIn(4_000_000L,limitNs) else limitNs
+        val limit=if(this==NIGHT || this==MOTION)targetNs.coerceIn(4_000_000L,limitNs) else limitNs
         val time=minOf(limit,ns).coerceIn(low,high)
         return SensorSetting.fit(c,(energy/time).roundToInt(),time,period)
     }
@@ -46,6 +46,8 @@ internal enum class MotionExposure(val title:String,val limitNs:Long) {
         private fun key(page:DevelopUgandaCameraPage,mode:ShootMode,lens:String)="detail5.$page.$mode.$lens."
         fun defaultFor(mode:ShootMode,shortSide:Int,hz:Int):MotionExposure =
             if(mode==ShootMode.VIDEO && shortSide>=2160 && hz==30) MOTION else BALANCED
+        fun saved(c:Context,p:DevelopUgandaCameraPage,m:ShootMode,id:String)=
+            WorkflowSetup.prefs(c).contains(key(p,m,id)+"motion")
         fun clear(c:Context,page:DevelopUgandaCameraPage,mode:ShootMode,lens:String){
             WorkflowSetup.prefs(c).edit().remove(key(page,mode,lens)+"motion").apply()
         }

@@ -201,7 +201,7 @@ internal object VideoReport {
         if(lastUri(a,page)!=null){
             val row=StudioTileGrid(a,118,2)
             row.addView(WorkflowSetup.button(a,"Play original","v3_play"){send(a,page,true)})
-            row.addView(WorkflowSetup.button(a,"Share clip","v3_send"){send(a,page,false)})
+            row.addView(WorkflowSetup.button(a,"Share original","v3_send"){send(a,page,false)})
             box.addView(row)
             details(a,page)?.let { body->box.addView(WorkflowSetup.button(a,"Share report","v3_share") {
                 a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,body),"Share video report"))

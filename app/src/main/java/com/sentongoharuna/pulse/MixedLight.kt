@@ -26,7 +26,7 @@ internal data class MixedLook(
     private fun encode()=listOf(lift,shoulder,warmth,tint,if(clean)1 else 0,if(optical)1 else 0).joinToString(",")
     fun save(c:Context,key:String){
         val edit=WorkflowSetup.prefs(c).edit()
-        if(active)edit.putString(key,encode()) else edit.remove(key)
+        edit.putString(key,encode())
         edit.apply()
     }
     fun trim(channel:Int)=when(channel) {
@@ -100,7 +100,9 @@ internal class MixedLens(
     val colourFixed get()=e.fixedWhite || e.tools?.fixed==true || manual?.kelvin!=null ||
         manual?.awb?.let{it!=R.CONTROL_AWB_MODE_AUTO}==true
     val available get()=reason==null
-    var look=MixedLook.read(host,key)
+    private val inherited=ClearBase.read(host,page).look(mode==ShootMode.VIDEO,
+        opticalAvailable && (host as? DevelopUgandaCameraActivity)?.v254StabilizationPolicy().let{it==null || it=="DEVICE"})
+    var look=if(WorkflowSetup.prefs(host).contains(key))MixedLook.read(host,key) else inherited
         private set
     fun effective(v:MixedLook):MixedLook {
         val tone=available

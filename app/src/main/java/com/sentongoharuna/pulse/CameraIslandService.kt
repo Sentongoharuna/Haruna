@@ -1,0 +1,285 @@
+package com.sentongoharuna.pulse
+
+import android.animation.ValueAnimator
+import android.app.*
+import android.content.*
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.os.*
+import android.provider.Settings
+import android.view.*
+import android.widget.*
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** A visible, user-started shortcut window. No sensor, camera, mic or accessibility service. */
+class CameraIslandService:Service() {
+    companion object {
+        @Volatile internal var visible=false
+            private set
+        private const val STOP="du.island.stop"
+        private const val CHANNEL="du_camera_island"
+    }
+    override fun onBind(i:Intent?)=null
+    private val loop=Handler(Looper.getMainLooper())
+    private val prefs by lazy{WorkflowSetup.prefs(this)}
+    private val wm by lazy{getSystemService(Context.WINDOW_SERVICE) as WindowManager}
+    private val keyguard by lazy{getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager}
+    private lateinit var params:WindowManager.LayoutParams
+    private lateinit var shell:LinearLayout
+    private lateinit var light:TextView
+    private lateinit var heading:TextView
+    private var readings:TextView?=null
+    private var open=false
+    private var stopped=false
+    private var page=DevelopUgandaCameraPage.MAIN
+    private var pulses:ValueAnimator?=null
+    private var fx=0.5f
+    private var fy=0f
+    private var w=0
+    private var h=0
+    private var registered=false
+    private val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
+        if(key?.startsWith("is15.")==true && visible && !stopped){
+            loop.removeCallbacks(rebuild)
+            loop.post(rebuild)
+        }
+    }
+    private val rebuild=Runnable{
+        if(visible && !stopped){
+            page=IslandDesk.page(this)
+            position()
+            drawBar()
+        }
+    }
+    private val screen=object:BroadcastReceiver(){
+        override fun onReceive(c:Context,i:Intent){
+            if(!visible)return
+            if(i.action==Intent.ACTION_SCREEN_OFF){
+                open=false;shell.visibility=View.GONE;loop.removeCallbacks(tick);pulses?.cancel()
+            }else if(!keyguard.isKeyguardLocked){
+                shell.visibility=View.VISIBLE;drawBar()
+            }
+        }
+    }
+    private fun option(id:String)=prefs.getBoolean("is15."+id,true)
+    private fun position(){
+        fx=prefs.getFloat("is15.x",.5f).coerceIn(0f,1f)
+        fy=prefs.getFloat("is15.y",0f).coerceIn(0f,1f)
+    }
+    @Suppress("DEPRECATION")
+    private fun notification():Notification {
+        val m=getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val b=if(Build.VERSION.SDK_INT>=26){
+            m.createNotificationChannel(NotificationChannel(CHANNEL,"Camera Island",NotificationManager.IMPORTANCE_LOW))
+            Notification.Builder(this,CHANNEL)
+        }else Notification.Builder(this)
+        val flags=PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val settings=PendingIntent.getActivity(this,938,IslandDesk.intent(this,page,0),flags)
+        val stop=PendingIntent.getService(this,939,Intent(this,CameraIslandService::class.java).setAction(STOP),flags)
+        return b.setContentTitle("Camera Island").setContentText("Floating shortcuts are visible. Tap for settings.")
+            .setSmallIcon(android.R.drawable.ic_menu_camera).setContentIntent(settings).setOngoing(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop).build()
+    }
+    private fun close(){stopped=true;remove();stopSelf()}
+    @Suppress("DEPRECATION")
+    override fun onStartCommand(i:Intent?,flags:Int,id:Int):Int {
+        if(i==null || i.action==STOP || !Settings.canDrawOverlays(this)){close();return START_NOT_STICKY}
+        if(visible)return START_NOT_STICKY
+        try{
+            page=IslandDesk.page(this)
+            position()
+            startForeground(15415,notification())
+            val kind=if(Build.VERSION.SDK_INT>=26)WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
+            params=WindowManager.LayoutParams(-2,-2,kind,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{
+                gravity=Gravity.TOP or Gravity.LEFT
+                title="DU Camera Island"
+            }
+            shell=LinearLayout(this).apply{
+                orientation=LinearLayout.VERTICAL
+                elevation=px15(6).toFloat()
+                addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(visible)place()}
+            }
+            wm.addView(shell,params)
+            visible=true
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            val filter=IntentFilter(Intent.ACTION_SCREEN_OFF).apply{addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT)}
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED) else registerReceiver(screen,filter)
+            registered=true
+            drawBar()
+        }catch(e:Exception){
+            android.util.Log.w("DU_Island","Display unavailable",e)
+            Toast.makeText(this,"Could not show Camera Island. Check display permission.",Toast.LENGTH_LONG).show()
+            close()
+        }
+        return START_NOT_STICKY
+    }
+    private fun remove(){
+        visible=false
+        loop.removeCallbacksAndMessages(null)
+        pulses?.cancel()
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        if(registered){runCatching{unregisterReceiver(screen)};registered=false}
+        if(::shell.isInitialized)runCatching{wm.removeViewImmediate(shell)}
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+    override fun onDestroy(){remove();super.onDestroy()}
+    override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);if(visible)loop.post(rebuild)}
+    private fun limitX()=(w-params.width).coerceAtLeast(0)
+    private fun limitY()=(h-shell.height-px15(12)).coerceAtLeast(0)
+    private fun place(){
+        val x=(limitX()*fx).roundToInt()
+        val y=(limitY()*fy).roundToInt()+px15(6)
+        if(params.x!=x || params.y!=y){params.x=x;params.y=y;update()}
+    }
+    private fun update(){
+        if(visible)try{wm.updateViewLayout(shell,params)}catch(e:RuntimeException){close()}
+    }
+    private fun launch(i:Intent){
+        if(ModeFaces.session()!=null){
+            Toast.makeText(this,"Finish the active recording before switching",Toast.LENGTH_SHORT).show()
+            return
+        }
+        open=false
+        drawBar()
+        runCatching{startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+            .onFailure{Toast.makeText(this,"Open Develop Uganda to continue",Toast.LENGTH_SHORT).show()}
+    }
+    private fun text(label:String,sz:Float,tint:Int=0xffedf5fe.toInt())=TextView(this).apply{
+        text=label;textSize=sz;setTextColor(tint);gravity=Gravity.CENTER
+        typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+    }
+    private fun row(host:LinearLayout)=LinearLayout(this).apply {
+        gravity=Gravity.CENTER_VERTICAL
+        host.addView(this,LinearLayout.LayoutParams(-1,-2))
+    }
+    private fun key(host:LinearLayout,s:String,id:String,selected:Boolean=false,fn:()->Unit){
+        val item=text(s,13f,if(selected)SignalLights.MINT else 0xffe6f1ff.toInt()).apply{
+            tag="float15_"+id
+            isFocusable=true;isClickable=true
+            background=plate15(if(selected)0xff14392f.toInt() else 0xff142234.toInt(),
+                if(selected)0xff408971.toInt() else 0xff314960.toInt(),12)
+            minimumHeight=px15(48);setPadding(px15(3),px15(5),px15(3),px15(5))
+            setOnClickListener{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}
+        }
+        host.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(px15(3),px15(3),px15(3),px15(3))})
+    }
+    private fun drag(bar:View){
+        var x=0f;var y=0f;var left=0;var top=0;var moved=false
+        val threshold=ViewConfiguration.get(this).scaledTouchSlop
+        bar.setOnTouchListener{v,e->
+            when(e.actionMasked){
+                MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;left=params.x;top=params.y;moved=false}
+                MotionEvent.ACTION_MOVE->{
+                    val dx=e.rawX-x;val dy=e.rawY-y
+                    if(abs(dx)+abs(dy)>threshold)moved=true
+                    if(moved && option("drag")){
+                        if(limitX()>0)fx=((left+dx)/limitX()).coerceIn(0f,1f)
+                        if(limitY()>0)fy=((top+dy-px15(6))/limitY()).coerceIn(0f,1f)
+                        place()
+                    }
+                }
+                MotionEvent.ACTION_UP->if(!moved)v.performClick() else if(option("drag"))
+                    prefs.edit().putFloat("is15.x",fx).putFloat("is15.y",fy).apply()
+            }
+            true
+        }
+    }
+    private fun drawBar(){
+        if(!visible || stopped)return
+        pulses?.cancel()
+        loop.removeCallbacks(tick)
+        shell.removeAllViews()
+        readings=null
+        val cfg=resources.configuration
+        w=px15(cfg.screenWidthDp).coerceAtMost(resources.displayMetrics.widthPixels)
+        h=(px15(cfg.screenHeightDp)-px15(64)).coerceAtLeast(px15(120))
+        params.width=minOf(px15(if(open)384 else 235),w-px15(12)).coerceAtLeast(1)
+        shell.background=plate15(0xff060e18.toInt(),0xff465d73.toInt(),if(open)24 else 36)
+        val pad=px15(if(open)10 else 4)
+        shell.setPadding(pad,0,pad,if(open)pad else 0)
+        val bar=row(shell)
+        bar.tag="float15_header"
+        bar.minimumHeight=px15(50)
+        bar.contentDescription=if(open)"Collapse Camera Island" else "Expand Camera Island"
+        bar.isFocusable=true
+        bar.setOnClickListener{open=!open;drawBar()}
+        drag(bar)
+        light=text("●",16f)
+        bar.addView(light,LinearLayout.LayoutParams(px15(34),-2))
+        heading=text("",14f).apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;maxLines=2}
+        bar.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
+        bar.addView(text(if(open)"⌃" else "⌄",18f,SignalLights.ICE),LinearLayout.LayoutParams(px15(31),px15(48)))
+        if(option("animate") && SignalLights.motion(this)){
+            pulses=ValueAnimator.ofFloat(.55f,1f).apply{
+                duration=950;repeatMode=ValueAnimator.REVERSE;repeatCount=ValueAnimator.INFINITE
+                addUpdateListener{light.alpha=it.animatedValue as Float};start()
+            }
+        }
+        if(open){
+            val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+            val scroll=object:ScrollView(this){
+                override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+                    super.onMeasure(widthMeasureSpec,MeasureSpec.makeMeasureSpec((h-px15(82)).coerceAtLeast(px15(52)),MeasureSpec.AT_MOST))
+                }
+            }
+            scroll.addView(content)
+            shell.addView(scroll,LinearLayout.LayoutParams(-1,-2))
+            if(option("readings")){
+                readings=text("",13f,SignalLights.ICE).apply{setPadding(0,0,0,px15(10))}
+                content.addView(readings)
+            }
+            for(group in DevelopUgandaCameraPage.entries.chunked(3)){
+                val buttons=row(content)
+                for(p in group)key(buttons,IslandDesk.name(p),"cam"+p.ordinal,p==page){
+                    page=p;IslandDesk.save(this,p);drawBar()
+                }
+            }
+            val camera=row(content)
+            key(camera,"Photo","photo"){launch(ModeManager.intent(this,page,ShootMode.PHOTO))}
+            key(camera,"Video","video"){launch(ModeManager.intent(this,page,ShootMode.VIDEO))}
+            key(camera,"Pro video","pro"){launch(ModeManager.intent(this,page,ShootMode.PRO_VIDEO))}
+            val controls=row(content)
+            key(controls,"Clarity","clarity"){launch(IslandDesk.intent(this,page,1))}
+            key(controls,"Shot path","path"){launch(IslandDesk.intent(this,page,2))}
+            if(option("route"))key(controls,"Review","review"){launch(IslandDesk.intent(this,page,2).putExtra("review15",true))}
+            if(option("tools")){
+                val tools=row(content)
+                key(tools,"Health","health"){launch(Intent(this,DevelopUgandaCameraHealthActivity::class.java))}
+                key(tools,"Run sheet","plan"){launch(Intent(this,ProductionRunSheetActivity::class.java))}
+                key(tools,"Director","director"){launch(Intent(this,LocalDirectorMonitor::class.java))}
+            }
+            val bottom=row(content)
+            key(bottom,"Settings","settings"){launch(IslandDesk.intent(this,page,0))}
+            key(bottom,"Stop island","stop"){close()}
+        }
+        update()
+        place()
+        tick.run()
+    }
+    private val tick=object:Runnable{
+        override fun run(){
+            if(!visible || stopped)return
+            if(!Settings.canDrawOverlays(this@CameraIslandService)){close();return}
+            if(keyguard.isKeyguardLocked){shell.visibility=View.GONE;pulses?.cancel();return}
+            val live=ModeFaces.session()
+            val sample=SignalLights.read(this@CameraIslandService)
+            val flag=sample.light(live!=null,0)
+            light.setTextColor(flag.second)
+            val time=SystemClock.elapsedRealtime()
+            val metric=when(val choice=prefs.getInt("is15.metric",4)){in 0..3->choice;else->((time/6000)%4).toInt()}
+            val display=when(metric){0->sample.power;1->sample.space;2->sample.thermal;else->android.text.format.DateFormat.getTimeFormat(this@CameraIslandService).format(java.util.Date())}
+            val line=if(live!=null){
+                val t=((time-live.since)/1000).coerceAtLeast(0)
+                "REC   "+IslandDesk.name(live.page)+String.format(Locale.US,"   %02d:%02d",t/60,t%60)
+            } else IslandDesk.name(page)+"    ·    "+display
+            heading.text=line
+            light.contentDescription=flag.first
+            readings?.text="Power "+sample.power+"    /    "+sample.space+" free    /    "+sample.thermal
+            loop.postDelayed(this,if(live!=null)1000L else 3000L)
+        }
+    }
+}

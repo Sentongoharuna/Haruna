@@ -35,10 +35,12 @@ import java.util.concurrent.atomic.AtomicInteger
 class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private val app: Context get() = targetContext
     private var current = 0
+    private var islandOnly = false
     private var steadyOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        islandOnly = arguments?.getString("duCheck") == "island15"
         steadyOnly = arguments?.getString("duCheck") == "graphite9"
         // A bare Instrumentation does not call onStart by itself. Starting here
         // is what makes connectedDebugAndroidTest execute this bounded suite.
@@ -52,6 +54,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "islandPolicy" to {islandPolicy(app)},
+            "islandPhone" to {islandScreens(this,app,false)},
+            "islandFold" to {islandScreens(this,app,true)},
             "nightExposureAndTracking" to {nightMotionChecks()},
             "sixStyleRoundTrip" to {sixStyles()},
             "sixPhone" to {consoleScreens(this,app,false)},
@@ -240,7 +245,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if (!steadyOnly) roster else {
+            if (islandOnly) roster.filter{it.first.startsWith("island")} else if (!steadyOnly) roster else {
                 val quick = setOf("nightExposureAndTracking","sixStyleRoundTrip","sixPhone","sixFold","graphiteStyleAndExport","graphitePhone","graphiteFold",
                     "hardwareStateRendering",
                     "tactileSwitchesAndGestureCancellation",
