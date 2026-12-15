@@ -3,6 +3,7 @@ set -euo pipefail
 mkdir -p island-checks
 save_island_results() {
   timeout 20s adb pull /sdcard/Pictures/develop.uganda/. island-checks/ || true
+  timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt island-checks/live.b64 && base64 --decode island-checks/live.b64 >island-checks/live.csv || true
   timeout 10s adb logcat -d -s DU_Island DU_Screen AndroidRuntime DU_DESIGN >island-checks/android.log || true
 }
 trap save_island_results EXIT
@@ -15,5 +16,5 @@ adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.focus16)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 timeout 8m adb shell am instrument -w -e duCheck island15 "$runner" | tee island-checks/checks.txt
-grep -F 'OK (3 device tests)' island-checks/checks.txt
+grep -F 'OK (4 device tests)' island-checks/checks.txt
 (cd island-checks && bash ../ci/collect-workflow-screenshots.sh IslandBasePhone IslandPathPhone IslandCompactPhone IslandExpandedPhone IslandSignalsPhone IslandBaseFold IslandPathFold IslandCompactFold IslandExpandedFold IslandSignalsFold IslandMotionPhone IslandFramesPhone IslandInspectPhone IslandMotionFold IslandFramesFold IslandInspectFold)

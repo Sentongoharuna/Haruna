@@ -245,7 +245,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if (islandOnly) roster.filter{it.first.startsWith("island")} else if (!steadyOnly) roster else {
+            if (islandOnly) roster.filter{it.first.startsWith("island") || it.first=="exposureContinuousLocalVideo"} else if (!steadyOnly) roster else {
                 val quick = setOf("nightExposureAndTracking","sixStyleRoundTrip","sixPhone","sixFold","graphiteStyleAndExport","graphitePhone","graphiteFold",
                     "hardwareStateRendering",
                     "tactileSwitchesAndGestureCancellation",

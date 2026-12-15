@@ -108,6 +108,9 @@ internal class ExposureController(
     private var startGyro:Long?=null
     private fun motionTarget(iso:Int,ns:Long,gyro:Long):Long{
         val prior=baseSettings?.target(iso,gyro) ?: motion.limitNs
+        // HD and Full HD keep AE lock for a steady start. Switch to manual
+        // shutter only on a measured pan, as in the original Live recorder.
+        if(movingOnly && gyro>=10_000_000L)return motion.limitNs
         return if(mode==ShootMode.VIDEO)street.target(iso,ns,gyro,prior) else prior
     }
     private var baseSettings:ClearBase?=null

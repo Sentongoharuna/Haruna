@@ -250,7 +250,7 @@ class CameraIslandActivity:Activity() {
                 if(d.guard)cycle(capture,"ceiling","Extra speed up to ISO "+d.budget,(d.ceiling+1)%3)
             }
         }
-        capture.addView(note("Standard video holds exposure through the take. Low light, sensor limits and saved lens choices can slow the shutter. Turn off the faster shutter if indoor lights flicker."))
+        capture.addView(note("4K prepares for movement from the start. HD and Full HD keep exposure locked unless you are panning at Record. Light and saved lens settings can limit speed. If lights flicker, turn off the faster shutter."))
         val focus=group(list)
         focus.addView(label("Focus and texture",SignalLights.ICE,16))
         if(inherited.texture)toggle(focus,"weave","Less smoothing at ISO 320 or below")
