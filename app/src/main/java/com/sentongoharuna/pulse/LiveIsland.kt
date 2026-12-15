@@ -278,7 +278,9 @@ internal class LiveIsland private constructor(
         endLimit=min(base-pad,bottom)
         val blocks=(CameraControlSpace.fixedControls+listOf("v3_meter","is17_motion_bar")).mapNotNull {
             CameraControlSpace.rect(this,host.findViewWithTag<View>(it))
-        }.filter{it.height()<height/2}
+        }.filter{it.height()<height/2}.toMutableList()
+        host.findViewWithTag<DevelopUgandaV255ProMonitorView>("studio_exposure_monitor")
+            ?.exposureBoundsIn(this)?.let {blocks.add(it)}
         var start=top
         val middle=width/2
         val offset=if(flags.index("position",4)==3) endLimit-dp(48) else top

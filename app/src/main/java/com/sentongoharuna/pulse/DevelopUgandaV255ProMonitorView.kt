@@ -437,6 +437,19 @@ class DevelopUgandaV255ProMonitorView(
         val y=if(fits)top.toFloat() else below.toFloat()
         if(meterLeft!=x || meterTop!=y){meterLeft=x;meterTop=y;invalidate()}
     }
+    // The highlight readout is drawn onto the full preview, so view bounds alone
+    // cannot describe its position. Reserve its footprint even between warnings.
+    private val readoutWidth get()=330f
+    private val readoutHeight get()=if(directorHudMode=="FULL")76f else 54f
+    internal fun exposureBoundsIn(host:android.view.View):android.graphics.Rect? {
+        if(exposureInStatusStrip || !highlightShadowAssistEnabled || !isShown || width<36)return null
+        val here=IntArray(2);getLocationInWindow(here)
+        val origin=IntArray(2);host.getLocationInWindow(origin)
+        val left=here[0]-origin[0]+meterLeft.toInt()
+        val top=here[1]-origin[1]+meterTop.toInt()
+        val right=here[0]-origin[0]+minOf(width-18f,meterLeft+readoutWidth).toInt()
+        return android.graphics.Rect(left-2,top-2,right+2,top+readoutHeight.toInt()+2)
+    }
     private fun drawExposureAssist(canvas: Canvas, w: Float) {
         if (exposureInStatusStrip || !highlightShadowAssistEnabled) return
         val warnHighlight = highlightPct >= 3.0f
@@ -445,8 +458,8 @@ class DevelopUgandaV255ProMonitorView(
 
         val left = meterLeft
         val top = meterTop
-        val right = minOf(w - 18f, left + 330f)
-        val bottom = top + if (directorHudMode == "FULL") 76f else 54f
+        val right = minOf(w - 18f, left + readoutWidth)
+        val bottom = top + readoutHeight
         canvas.drawRoundRect(left, top, right, bottom, 14f, 14f, panelPaint)
         canvas.drawRoundRect(left, top, right, bottom, 14f, 14f, borderPaint)
         val hi = if (warnHighlight) 0xFFC76D73.toInt() else 0xFFD0B06F.toInt()

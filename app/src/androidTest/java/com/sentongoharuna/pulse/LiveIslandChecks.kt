@@ -74,6 +74,11 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                         if(closeInterviewNotice())return@waitFor false
                         val decor=cam.window.decorView
                         val rect=CameraControlSpace.rect(decor,decor.findViewWithTag<View>(pill)) ?:return@waitFor false
+                        val scope=decor.findViewWithTag<DevelopUgandaV255ProMonitorView>("studio_exposure_monitor")
+                            ?.exposureBoundsIn(decor)
+                        val bubble=CameraControlSpace.rect(decor,decor.findViewWithTag<View>("is17_bubble"))
+                        if(scope!=null && (android.graphics.Rect.intersects(rect,scope) ||
+                            (bubble!=null && android.graphics.Rect.intersects(bubble,scope))))return@waitFor false
                         cam.hasWindowFocus() && listOf("f12_status_strip","v287_main_q_button","develop_uganda_v235_live_grade_panel").none{
                             val other=CameraControlSpace.rect(decor,decor.findViewWithTag<View>(it))
                             other!=null && android.graphics.Rect.intersects(rect,other)
