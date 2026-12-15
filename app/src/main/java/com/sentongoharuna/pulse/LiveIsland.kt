@@ -255,7 +255,16 @@ internal class LiveIsland private constructor(
     override fun onWindowFocusChanged(hasWindowFocus:Boolean){
         super.onWindowFocusChanged(hasWindowFocus)
         if(hasWindowFocus){style();placeAt=0L;post(this)}
-        else {visibleOwners.remove(this);meter.motion=false;meter.invalidate();removeCallbacks(this)}
+        else {
+            // A modal window can arrive between the first preview and the final LUT layout.
+            alpha=0f;meter.motion=false;meter.invalidate();removeCallbacks(this)
+            if(windowVisibility!=VISIBLE)visibleOwners.remove(this)
+        }
+    }
+    override fun onWindowVisibilityChanged(visibility:Int){
+        super.onWindowVisibilityChanged(visibility)
+        if(visibility!=VISIBLE)visibleOwners.remove(this)
+        else if(isAttachedToWindow && hasWindowFocus())refresh()
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);placeAt=0L}
     private fun refresh(){removeCallbacks(this);post(this)}
@@ -273,8 +282,9 @@ internal class LiveIsland private constructor(
         var start=top
         val middle=width/2
         val offset=if(flags.index("position",4)==3) endLimit-dp(48) else top
-        val left=when(flags.index("position",4)){1->pad;2->width-pad-dp(252);else->middle-dp(126)}
-        val occupied=Rect(left,offset,left+dp(252),offset+dp(48))
+        val occupiedWidth=min(width-pad*2,dp(if(expanded)348 else 316))
+        val left=when(flags.index("position",4)){1->pad;2->width-pad-occupiedWidth;else->middle-occupiedWidth/2}
+        val occupied=Rect(left,offset,left+occupiedWidth,offset+dp(48))
         for(r in blocks.sortedBy{it.top}){
             if(r.left<occupied.right && r.right>occupied.left && r.bottom>start && r.top<start+dp(52))
                 start=r.bottom+dp(4)
@@ -337,9 +347,10 @@ internal class LiveIsland private constructor(
     }
     override fun run(){
         removeCallbacks(this)
-        if(!isAttachedToWindow || a.isDestroyed || a.isFinishing || !hasWindowFocus()){
+        if(!isAttachedToWindow || a.isDestroyed || a.isFinishing){
             visibleOwners.remove(this);return
         }
+        if(!hasWindowFocus())return
         if(width<=0 || height<=0){postDelayed(this,120);return}
         // Respect Clean and the existing camera's lock, including a GONE set by broadcast chrome.
         if(visibility==GONE || (a as? DevelopUgandaCameraActivity)?.islandSuppressed()==true ||
@@ -492,6 +503,7 @@ internal class LiveIsland private constructor(
         }
         if(now>=placeAt){updateBounds();placeAt=now+1150L}
         layoutIsland(side,flashed || event!=null || displayed==item || displayed.length>15)
+        if(alpha!=1f)alpha=1f
         postDelayed(this,if(rolling || expanded || flashed)125L else 250L)
     }
 }

@@ -44,22 +44,34 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                 val cam=start(profile.destination){putExtra(ModeManager.PAGE,profile.page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)}
                 try{
                     val pill="is17_pill"
-                    waitFor("Live island on "+profile.page){
-                        // Only close this first-use notice on the synthetic emulator scene.
-                        // Leave the app's consent setting untouched for the next launch.
-                        if(profile.page==DevelopUgandaCameraPage.INTERVIEW && !cam.hasWindowFocus()){
-                            for(window in android.view.inspector.WindowInspector.getGlobalWindowViews()){
-                                val message=window.findViewById<android.widget.TextView>(android.R.id.message)
-                                if(message?.text?.startsWith("Tell the subject that they are being recorded")!=true)continue
-                                val close=window.findViewById<android.widget.Button>(android.R.id.button2)
-                                if(close?.text?.toString()=="CLOSE")close.performClick()
+                    // The Interview notice can attach after the first focused frame. Close
+                    // only that notice, never grant or persist consent in an automated test.
+                    fun closeInterviewNotice():Boolean {
+                        if(profile.page!=DevelopUgandaCameraPage.INTERVIEW)return false
+                        for(window in android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                            val message=window.findViewById<android.widget.TextView>(android.R.id.message)
+                            if(message?.text?.startsWith("Tell the subject that they are being recorded")!=true)continue
+                            val close=window.findViewById<android.widget.Button>(android.R.id.button2)
+                            if(close!=null && close.text.toString().equals("CLOSE",true) && close.isShown){
+                                close.performClick()
+                                return true
                             }
                         }
+                        return false
+                    }
+                    if(profile.page==DevelopUgandaCameraPage.INTERVIEW){
+                        SystemClock.sleep(1000)
+                        ui{closeInterviewNotice()}
+                        test.waitForIdleSync()
+                    }
+                    waitFor("Live island on "+profile.page){
+                        if(closeInterviewNotice())return@waitFor false
                         val v=cam.window.decorView.findViewWithTag<View>(pill) as? IslandMeter
                         cam.hasWindowFocus() && v!=null && v.isShown && v.width>0 && v.line.isNotEmpty()
                     }
                     SystemClock.sleep(if(profile.page==DevelopUgandaCameraPage.LIVE)3400 else 1900)
                     waitFor("Island clear of the status strip and lens controls on "+profile.page){
+                        if(closeInterviewNotice())return@waitFor false
                         val decor=cam.window.decorView
                         val rect=CameraControlSpace.rect(decor,decor.findViewWithTag<View>(pill)) ?:return@waitFor false
                         cam.hasWindowFocus() && listOf("f12_status_strip","v287_main_q_button","develop_uganda_v235_live_grade_panel").none{
