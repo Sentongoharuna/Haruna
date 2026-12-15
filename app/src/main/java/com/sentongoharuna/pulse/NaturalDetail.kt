@@ -44,12 +44,17 @@ internal class NaturalDetail(
     }
     fun restoreTexture(){prefs.edit().remove(key).apply()}
     val fine get()=prefs.getBoolean(key,defaultFine)
+    private val street=StreetDetail.read(a,page)
+    private val standardVideo=mode==ShootMode.VIDEO && !lowLight
+    private var plannedIso:Int?=null
     private var cleanShadows=false
     // Freeze denoise for the take. Explicit texture and operator NR always win.
     fun prepare(iso:Int?,night:Boolean){
+        plannedIso=if(night)null else iso
         cleanShadows=defaults.clean(iso,night) && !prefs.contains(key) && !lowLight
     }
-    private val normal get()=noiseFor(nr,fine,cleanShadows)
+    private val normal get()=street.noise(nr,plannedIso,noiseFor(nr,fine,cleanShadows),
+        standardVideo && fine && !cleanShadows && !prefs.contains(key) && manual?.noise==null)
     val fastAvailable get()=R.NOISE_REDUCTION_MODE_FAST in nr && manual?.noise==null && normal!=null
     val fastFilter get()=fastAvailable && prefs.getBoolean("$key.fast6",false)
     fun fast(enabled:Boolean){prefs.edit().putBoolean("$key.fast6",enabled).apply()}
@@ -111,6 +116,8 @@ internal class DetailReadings {
     private var crisp=0
     private var swift=0
     private var action=0
+    private var streetFrames=0
+    private var fastFrames=0
     private var known=0
     private var minIso=Int.MAX_VALUE
     private var maxIso=0
@@ -149,6 +156,8 @@ internal class DetailReadings {
             if(ns<=10_100_000L)crisp++
             if(ns<=6_312_500L)swift++
             if(ns<=4_040_000L)action++
+            if(ns<=3_156_250L)streetFrames++
+            if(ns<=2_020_000L)fastFrames++
             shortest=minOf(shortest,ns);longest=maxOf(longest,ns)
         }
         if(risk)slow++
@@ -164,6 +173,7 @@ internal class DetailReadings {
         "AF callbacks  ·  $focused focused  /  $scanning scanning  /  $missed unfocused",
         if(known>0)"1/100 s or faster (±1%)  ·  $crisp of $known shutter readings" else "No shutter readings",
         "1/160 s or faster   ·   $swift of $known   /   1/250 s or faster   ·   $action of $known",
+        "1/320 s or faster   ·   $streetFrames of $known   /   1/500 s or faster   ·   $fastFrames of $known",
         "Slower than 1/60 s  ·  $slow of $known shutter readings",
         if(known>0)String.format(Locale.US,"Measured shutter  ·  %.2f to %.2f ms",shortest/1e6,longest/1e6) else "Shutter unavailable",
         if(maxIso>0)"Measured ISO  ·  $minIso to $maxIso" else "ISO unavailable",

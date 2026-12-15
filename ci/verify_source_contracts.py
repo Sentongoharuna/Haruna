@@ -255,7 +255,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29825' in gradle and 'versionName = "298.25-island"' in gradle,
+need('versionCode = 29826' in gradle and 'versionName = "298.26-focus"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -872,18 +872,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".island15"' in gradle and
-     'DU Island 15' in gradle and '-PduIsland15=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.island15' in recovery_workflow,
-     "Island must install beside Widgets")
+need('applicationIdSuffix = ".focus16"' in gradle and
+     'DU Focus 16' in gradle and '-PduFocus16=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.focus16' in recovery_workflow,
+     "Focus must install beside Island")
 for anchor in (
-    "      - 'codex/du29825-island'",
-    'versionCode = 29825',
-    'versionName = "298.25-island"',
+    "      - 'codex/du29826-focus'",
+    'versionCode = 29826',
+    'versionName = "298.26-focus"',
     "Run all 186 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29825-ISLAND-APK-",
+    "00-DOWNLOAD-DU29826-FOCUS-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1285,7 +1285,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.25-island",
+    "release": "298.26-focus",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

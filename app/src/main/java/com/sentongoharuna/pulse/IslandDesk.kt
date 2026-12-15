@@ -27,7 +27,7 @@ internal object IslandDesk {
         Intent(c,CameraIslandActivity::class.java).putExtra("camera15",page.name).putExtra("tab15",tab)
     val optics=listOf("Battery","Storage","Heat","Clock","Cycle")
     val choices=linkedMapOf("animate" to "Pulse status light","readings" to "Battery, storage and heat",
-        "tools" to "Extra tools","route" to "Review and delivery","drag" to "Drag by the top bar")
+        "motion16" to "Motion shortcut","tools" to "Extra tools","route" to "Review and delivery","drag" to "Drag by the top bar")
     fun page(c:Context)=DevelopUgandaCameraPage.entries.firstOrNull{it.name==WorkflowSetup.prefs(c).getString("is15.camera",null)}
         ?: DevelopUgandaModeProfiles.selected(c).page
     fun save(c:Context,p:DevelopUgandaCameraPage)=WorkflowSetup.prefs(c).edit().putString("is15.camera",p.name).apply()
@@ -100,7 +100,7 @@ class CameraIslandActivity:Activity() {
         top.addView(label("Camera Island",0xfff3f8ff.toInt(),23).apply{typeface=Typeface.DEFAULT_BOLD},LinearLayout.LayoutParams(0,-2,1f))
         top.addView(action("Done","close"){finish()})
         root.addView(top)
-        root.addView(tabs(listOf("Island","Clarity","Shot path"),tab,"tab"){tab=it;islandPage()})
+        root.addView(tabs(listOf("Island","Clarity","Shot path","Motion"),tab,"tab"){tab=it;islandPage()})
         root.addView(tabs(IslandDesk.names,page.ordinal,"cam"){
             page=DevelopUgandaCameraPage.entries[it];IslandDesk.save(this,page);islandPage()
         },LinearLayout.LayoutParams(-1,-2).apply{topMargin=px15(8);bottomMargin=px15(8)})
@@ -133,8 +133,8 @@ class CameraIslandActivity:Activity() {
                 panel.addView(note("Tap the floating bar to expand. Drag it by the header. Camera and microphone stay off until opened in the app."))
                 panel.addView(action(when{running->"Stop Camera Island";granted->"Start above other apps";else->"Allow display over other apps"},"power"){
                     when{
-                        running->stopService(Intent(this,CameraIslandService::class.java))
-                        !granted->{
+                        CameraIslandService.visible->stopService(Intent(this,CameraIslandService::class.java))
+                        !Settings.canDrawOverlays(this)->{
                             val overlay=Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName))
                             if(runCatching{startActivity(overlay)}.isFailure)
                                 runCatching{startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))}
@@ -170,7 +170,8 @@ class CameraIslandActivity:Activity() {
             1->{
                 val box=group(list)
                 box.addView(label(name+"   /   Capture defaults",SignalLights.MINT,17))
-                box.addView(note("Applied on the next camera open. Standard video aims for 1/100 s or faster when light permits. Pro, manual and saved lens settings take priority."))
+                box.addView(action("Motion   /   Shutter and focus","motion16"){tab=3;islandPage()})
+                box.addView(note("Applies on next open. Pro, manual and saved lens settings take priority."))
                 for((id,title) in ClearBase.labels){
                     val key=ClearBase.key(page,id)
                     WorkflowSetup.toggle(this,box,title,"is15_"+id,{store.getBoolean(key,true)}){
@@ -183,10 +184,12 @@ class CameraIslandActivity:Activity() {
                 other.addView(action("Detail loupe and recording quality","detail"){Clarity.launch(this,page)})
                 other.addView(action("Review camera readings","report"){VideoReport.show(this,page)})
                 other.addView(action("Restore "+name+" capture defaults","restore"){
+                    StreetDetail.restore(this,page)
                     store.edit().apply{ClearBase.labels.keys.forEach{remove(ClearBase.key(page,it))}}.apply()
                     render()
                 })
             }
+            3->motionDesk(name)
             else->{
                 val restrict="c15.restrict."+page
                 val comparison="c15.compare."+page
@@ -210,9 +213,64 @@ class CameraIslandActivity:Activity() {
                     else startActivity(Intent(this,DevelopUgandaDeliveryQueueActivity::class.java))
                 }
                 block.addView(note("Share original sends the saved video without re-encoding. Clarity edits save a separate copy."))
+                block.addView(action("Inspect saved frames","cuts"){inspect()})
                 block.addView(action("Full shot path","path"){StudioPath.show(this,CameraSwitches(this,page)) {}})
             }
         }
+    }
+    private fun inspect(){
+        val clip=VideoReport.lastUri(this,page)
+        if(clip==null)Toast.makeText(this,"Record a video in "+IslandDesk.name(page)+" first",Toast.LENGTH_SHORT).show()
+        else FrameDetail.show(this,page,clip)
+    }
+    private fun motionDesk(name:String){
+        val d=StreetDetail.read(this,page)
+        val inherited=ClearBase.read(this,page)
+        fun key(id:String)=StreetDetail.key(page,id)
+        fun toggle(box:LinearLayout,id:String,name:String,default:Boolean=true){
+            WorkflowSetup.toggle(this,box,name,"is15_motion_"+id,{store.getBoolean(key(id),default)}){
+                store.edit().putBoolean(key(id),it).apply()
+                render()
+            }
+        }
+        fun cycle(box:LinearLayout,id:String,name:String,next:Int){
+            box.addView(action(name,"motion_"+id){store.edit().putInt(key(id),next).apply();render()})
+        }
+        val capture=group(list)
+        capture.addView(label(name+"   /   Daylight video",SignalLights.MINT,18))
+        if(!inherited.motion){
+            capture.addView(action("Enable movement control in Clarity","parent"){tab=1;islandPage()})
+        } else {
+            toggle(capture,"daylight","Faster shutter for moving subjects")
+            if(d.daylight){
+                cycle(capture,"speed","Daylight target    ·    1/"+d.ordinary+" s",(d.speed+1)%3)
+                toggle(capture,"pan","Faster start during a pan")
+                if(d.pan)capture.addView(note("Pan target    ·    1/"+d.moving+" s when movement is detected at Record."))
+                toggle(capture,"guard","Limit extra noise")
+                if(d.guard)cycle(capture,"ceiling","Extra speed up to ISO "+d.budget,(d.ceiling+1)%3)
+            }
+        }
+        capture.addView(note("Standard video holds exposure through the take. Low light, sensor limits and saved lens choices can slow the shutter. Turn off the faster shutter if indoor lights flicker."))
+        val focus=group(list)
+        focus.addView(label("Focus and texture",SignalLights.ICE,16))
+        if(inherited.texture)toggle(focus,"weave","Less smoothing at ISO 320 or below")
+        else focus.addView(action("Enable fine texture in Clarity","parentTexture"){tab=1;islandPage()})
+        if(inherited.settle){
+            toggle(focus,"retry","Retry repeated focus misses once")
+            if(d.retry)cycle(focus,"size","Centre focus area    ·    "+d.spot+"%",(d.size+1)%3)
+        }else focus.addView(action("Enable focus settling in Clarity","parentAf"){tab=1;islandPage()})
+        focus.addView(note("Uses continuous video autofocus. Manual focus, tracking and focus locks take priority."))
+        focus.addView(action("Open "+name+" video","record16"){startActivity(ModeManager.intent(this,page,ShootMode.VIDEO))})
+        val check=group(list)
+        check.addView(label("Review   /   Saved video",SignalLights.MINT,16))
+        toggle(check,"five","Five samples instead of three")
+        toggle(check,"wide","Compare left, centre and right",false)
+        toggle(check,"marks","Mark strong edges in the crops",false)
+        check.addView(action("Inspect last "+name+" video","inspect16"){inspect()})
+        check.addView(action("Measured shutter and ISO","report16"){VideoReport.show(this,page)})
+        check.addView(action("Restore "+name+" motion and review defaults","reset16"){
+            StreetDetail.restore(this,page);render();scroll.scrollTo(0,0)
+        })
     }
     private fun review(){
         ReviewSource.open(this,if(store.getBoolean("c15.restrict."+page,true))page else null,inspectClarity=store.getBoolean("c15.compare."+page,true))

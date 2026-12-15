@@ -244,6 +244,7 @@ class CameraIslandService:Service() {
             key(camera,"Pro video","pro"){launch(ModeManager.intent(this,page,ShootMode.PRO_VIDEO))}
             val controls=row(content)
             key(controls,"Clarity","clarity"){launch(IslandDesk.intent(this,page,1))}
+            if(option("motion16"))key(controls,"Motion","motion"){launch(IslandDesk.intent(this,page,3))}
             key(controls,"Shot path","path"){launch(IslandDesk.intent(this,page,2))}
             if(option("route"))key(controls,"Review","review"){launch(IslandDesk.intent(this,page,2).putExtra("review15",true))}
             if(option("tools")){

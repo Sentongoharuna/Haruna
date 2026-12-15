@@ -24,6 +24,20 @@ internal fun islandPolicy(c:Context) {
     val plan=MotionExposure.MOTION.plan(caps,100,20_000_000L,33_333_333L,targetNs=safe.target(100,4_000_000L))
     check(plan?.shutter==5_000_000L && plan.iso==400)
     check(MotionExposure.MOTION.plan(caps,800,30_000_000L,33_333_333L,gain=GainBudget.TWO)?.shutter==15_000_000L)
+    val fast=StreetDetail()
+    val street=fast.target(100,8_000_000L,10_000_000L,10_000_000L)
+    check(street==3_125_000L)
+    val moving=fast.target(100,8_000_000L,4_000_000L,5_000_000L)
+    check(moving==2_000_000L)
+    val exposure=MotionExposure.MOTION.plan(caps,100,8_000_000L,33_333_333L,targetNs=moving)
+    check(exposure?.shutter==2_000_000L && exposure.iso==400)
+    check(fast.target(100,20_000_000L,4_000_000L,5_000_000L)==5_000_000L)
+    check(fast.target(640,20_000_000L,4_000_000L,10_000_000L)==10_000_000L)
+    check(fast.copy(daylight=false).target(100,8_000_000L,4_000_000L,5_000_000L)==5_000_000L)
+    check(fast.copy(pan=false).target(100,8_000_000L,4_000_000L,5_000_000L)==street)
+    check(fast.noise(intArrayOf(0,1,3),200,1,true)==3 && fast.noise(intArrayOf(0,1),200,1,true)==0)
+    check(fast.noise(intArrayOf(0,1),600,1,true)==1 && fast.noise(intArrayOf(0,1),200,1,false)==1)
+    check(StreetDetail.lost(3,6,0) && !StreetDetail.lost(3,6,1) && !StreetDetail.lost(3,4,0))
     val good=SignalLights.Sample(82,6_000_000_000L,0,false,238)
     check(good.flags(false,0).size==3 && good.flags(false,1).isEmpty())
     check(good.light(true,2).second==SignalLights.RED)
@@ -62,6 +76,35 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
             click("is15_cam4");check(ClearBase.read(app,DevelopUgandaCameraPage.INTERVIEW).texture)
             click("is15_cam0");click("is15_restore")
             check(!store.contains(key))
+            click("is15_motion16")
+            val main=DevelopUgandaCameraPage.MAIN
+            shot("Motion")
+            click("is15_motion_speed")
+            check(StreetDetail.read(app,main).ordinary==500)
+            click("is15_motion_daylight")
+            check(!StreetDetail.read(app,main).daylight && ui{find("is15_motion_speed")==null})
+            for(n in 1..4){
+                click("is15_cam"+n)
+                check(StreetDetail.read(app,DevelopUgandaCameraPage.entries[n]).daylight)
+                check(ui{find("is15_motion_speed")!=null})
+            }
+            click("is15_cam0");click("is15_reset16")
+            check(StreetDetail.read(app,main)==StreetDetail())
+            click("is15_motion_retry")
+            check(ui{find("is15_motion_size")==null})
+            click("is15_motion_retry")
+            click("is15_motion_wide");click("is15_motion_marks")
+            withChart { uri->
+                ui{FrameDetail.show(a,main,uri)}
+                waitFor("Five decoded samples"){find("focus16_cut4")!=null}
+                shot("Frames")
+                click("focus16_cut1")
+                waitFor("Clarity at selected moment"){(find("clarity_loupe") as? ClarityLoupe)?.result!=null}
+                shot("Inspect")
+                close("clarity_loupe")
+                close("focus16_cut1")
+            }
+            click("is15_reset16")
             click("is15_tab2")
             for(n in 1..5)check(ui{find("is15_step"+n)!=null && find("is15_option"+n)!=null})
             shot("Path")
@@ -69,6 +112,8 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
             // Isolated Android emulator only. Restore the initial app-op below.
             if(!granted)run("appops set "+app.packageName+" SYSTEM_ALERT_WINDOW allow")
             waitFor("Emulator display grant"){Settings.canDrawOverlays(app)}
+            // Exercise a real permission change after rendering the button.
+            waitFor("Foreground setup"){a.hasWindowFocus()}
             click("is15_power")
             waitFor("Overlay window"){find("float15_header")?.isShown==true && CameraIslandService.visible}
             // The app-only capture path intentionally omits overlays. Switch to the
@@ -83,6 +128,7 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 click("float15_cam"+n)
                 waitFor("Selected camera"){IslandDesk.page(app).ordinal==n && find("float15_video")!=null}
             }
+            check(ui{find("float15_motion")?.isShown==true})
             shot("Expanded")
             val manager=app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             manager.appTasks.first { it.taskInfo.taskId==a.taskId }.moveToFront()

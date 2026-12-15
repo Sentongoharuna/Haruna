@@ -104,6 +104,12 @@ internal class ExposureController(
     private var targetNs=10_000_000L
     val tracksManually get()=pinned || tools?.manualFocus==true || main?.detailOverrides()?.focus!=null
     private val focusStart=StartFocus()
+    private var street=StreetDetail()
+    private var startGyro:Long?=null
+    private fun motionTarget(iso:Int,ns:Long,gyro:Long):Long{
+        val prior=baseSettings?.target(iso,gyro) ?: motion.limitNs
+        return if(mode==ShootMode.VIDEO)street.target(iso,ns,gyro,prior) else prior
+    }
     private var baseSettings:ClearBase?=null
     private var automaticMotion=false
     private var movingOnly=false
@@ -279,6 +285,11 @@ internal class ExposureController(
         val c=limits ?:return
         val shot=base ?:return
         if(manual || motion==MotionExposure.BALANCED || !wantAe)return
+        // If Record was pressed before metering completed, use the first
+        // stable exposure with the same pre-record gyro reading.
+        if(automaticMotion && !filming && startGyro!=null){
+            targetNs=motionTarget(shot.iso,shot.time,requireNotNull(startGyro))
+        }
         if(automaticMotion && movingOnly && targetNs==motion.limitNs)return
         val budget=if(automaticMotion && gainInherited && shot.iso>=400)GainBudget.TWO else gain
         shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step,budget,targetNs)
@@ -301,7 +312,7 @@ internal class ExposureController(
             f.shutter>targetNs*1.03->"Target missed · add light"
             else->"Target met"
         }
-        val target=if(motion==MotionExposure.NIGHT)"  ·  1/"+(1_000_000_000L/targetNs)+" s" else ""
+        val target=if(motion==MotionExposure.NIGHT || automaticMotion)"  ·  1/"+(1_000_000_000L/targetNs)+" s" else ""
         return motion.title+target+"  ·  "+status
     }
     private var period=33_333_333L
@@ -364,6 +375,8 @@ internal class ExposureController(
         focusStart.reset()
         val defaults=ClearBase.read(activity,cameraPage)
         baseSettings=defaults
+        street=StreetDetail.read(activity,cameraPage)
+        startGyro=null
         gainInherited=savedGain==null
         val basePreset=MotionExposure.defaultFor(mode,shortSide,fps)
         inheritedMotion=defaults.motionPreset(mode,shortSide,fps,basePreset)
@@ -566,7 +579,8 @@ internal class ExposureController(
         // an EV edit, or while waiting for the camera to acknowledge the request.
         if(!manual && !filming && !betweenSegments && samplePan){
             val gyro=pan.target()
-            val target=if(automaticMotion)baseSettings?.target(base?.iso ?: Int.MAX_VALUE,gyro) ?: motion.limitNs else gyro
+            startGyro=gyro
+            val target=if(automaticMotion)base?.let{motionTarget(it.iso,it.time,gyro)} ?: motion.limitNs else gyro
             if(targetNs!=target){
                 targetNs=target
                 if(wantAe && held && base!=null){
@@ -582,9 +596,12 @@ internal class ExposureController(
             submit()
         }
         // A just-tapped lens can still be scanning when the exposure lock completes.
-        // Allow a brief settle without triggering another scan, focus change or re-meter.
+        // Retry only a sustained failure of passive continuous video AF.
+        // Never take over touch focus, locked focus, tracking or a manual lens.
         val settle=baseSettings?.settle==true
-        val focusUntil=SystemClock.elapsedRealtime()+if(settle)520L else 340L
+        val retry=settle && mode==ShootMode.VIDEO && !manual && !filming && !betweenSegments &&
+            !pinned && !otherFocus && focusStart.missedRepeatedly && fresh!=null && street.recover(cam)
+        val focusUntil=SystemClock.elapsedRealtime()+if(retry)920L else if(settle)520L else 340L
         fun ready():Boolean {
             val f=fresh ?: return false
             val c=limits ?: return false
@@ -605,6 +622,7 @@ internal class ExposureController(
             if(ready()) {pending=false;start();return}
             if(SystemClock.elapsedRealtime()>=until) {
                 pending=false
+                startGyro=null
                 if(betweenSegments) end()
                 tell(if(pinned && !focus.confirmed(fresh))"Focus hold unconfirmed · release it in Steady capture"
                     else "Hold unconfirmed · check exposure and tap Re-meter")
@@ -619,6 +637,7 @@ internal class ExposureController(
     // A protected take may contain several MP4s. Keep one clock and mark restart
     // intervals as segment 0 so those samples are never counted as encoded frames.
     fun begin(name:String,root:String=name) {
+        startGyro=null
         pan.watch(false)
         if(trace==null) {
             edits=0;segmentNumber=0;completedNs=0L;recordedNs=0L

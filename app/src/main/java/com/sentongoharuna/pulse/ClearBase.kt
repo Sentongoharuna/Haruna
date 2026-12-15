@@ -48,12 +48,15 @@ internal data class ClearBase(
 
 /** Only delay a live auto scan. Never restart AF or make a recording depend on optional HAL fields. */
 internal class StartFocus {
+    private var missed=0
+    val missedRepeatedly get()=missed>=3
     private var frames=0
     private var lens:String?=null
     private var recent=0L
-    fun reset(){frames=0;lens=null;recent=0L}
+    fun reset(){frames=0;missed=0;lens=null;recent=0L}
     fun observe(f:ExposureFrame) {
-        if(f.at-recent !in 0L..250L || f.lens!=lens)frames=0
+        if(f.at-recent !in 0L..250L || f.lens!=lens){frames=0;missed=0}
+        missed=if(StreetDetail.lost(f.afMode,f.af,f.lensState))minOf(3,missed+1) else 0
         recent=f.at
         lens=f.lens
         val ok=f.lensState!=F.LENS_STATE_MOVING && (f.af==F.CONTROL_AF_STATE_PASSIVE_FOCUSED ||

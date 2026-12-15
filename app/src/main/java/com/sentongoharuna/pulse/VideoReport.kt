@@ -194,6 +194,9 @@ internal object VideoReport {
     }
     fun show(a:Activity,page:DevelopUgandaCameraPage){
         val box=WorkflowSetup.column(a)
+        lastUri(a,page)?.let {clip->
+            box.addView(WorkflowSetup.button(a,"Inspect fine detail   /   Timeline","v3_timeline"){FrameDetail.show(a,page,clip)})
+        }
         box.addView(WorkflowSetup.title(a,details(a,page) ?: recent(a,page) ?: "Record a video with this camera to see measured results."))
         lastUri(a,page)?.let {take->
             box.addView(WorkflowSetup.button(a,"Mixed light   /   Save a copy","v3_mixed"){MixedPanel.review(a,take,500)})

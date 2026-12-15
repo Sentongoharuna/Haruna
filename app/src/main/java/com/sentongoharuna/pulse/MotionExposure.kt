@@ -38,7 +38,11 @@ internal enum class MotionExposure(val title:String,val limitNs:Long) {
         val ceiling=gain.ceiling(iso,range)
         val low=ceil(energy/ceiling).toLong().coerceIn(times.lower,longest)
         val high=(energy/range.lower).toLong().coerceIn(low,longest)
-        val limit=if(this==NIGHT || this==MOTION)targetNs.coerceIn(4_000_000L,limitNs) else limitNs
+        val limit=when(this){
+            MOTION -> targetNs.coerceIn(1_250_000L,limitNs)
+            NIGHT -> targetNs.coerceIn(4_000_000L,limitNs)
+            else -> limitNs
+        }
         val time=minOf(limit,ns).coerceIn(low,high)
         return SensorSetting.fit(c,(energy/time).roundToInt(),time,period)
     }
