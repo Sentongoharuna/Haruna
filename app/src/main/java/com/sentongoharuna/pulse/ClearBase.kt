@@ -8,10 +8,10 @@ internal data class ClearBase(
     val motion:Boolean, val settle:Boolean, val texture:Boolean, val sharp:Boolean,
     val denoise:Boolean, val optical:Boolean, val tone:Boolean, val colour:Boolean
 ) {
-    fun motionPreset(mode:ShootMode,side:Int,fps:Int):MotionExposure {
+    fun motionPreset(mode:ShootMode,side:Int,fps:Int,inherited:MotionExposure=MotionExposure.defaultFor(mode,side,fps)):MotionExposure {
         if (!motion) return MotionExposure.BALANCED
         return if(mode==ShootMode.VIDEO && side>=720 && fps in 25..60) MotionExposure.MOTION
-            else MotionExposure.defaultFor(mode,side,fps)
+            else inherited
     }
     // A pan gets a faster target in good light. Limit amplification from the original
     // meter reading in dim rooms. Never trade away the metered brightness to hit a target.

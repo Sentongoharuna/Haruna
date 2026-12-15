@@ -365,7 +365,8 @@ internal class ExposureController(
         val defaults=ClearBase.read(activity,cameraPage)
         baseSettings=defaults
         gainInherited=savedGain==null
-        inheritedMotion=defaults.motionPreset(mode,shortSide,fps)
+        val basePreset=MotionExposure.defaultFor(mode,shortSide,fps)
+        inheritedMotion=defaults.motionPreset(mode,shortSide,fps,basePreset)
             .takeIf{it.available(limits)} ?: MotionExposure.BALANCED
         motion=MotionExposure.read(activity,cameraPage,mode,cameraId,inheritedMotion)
             .takeIf {it.available(limits)} ?: MotionExposure.BALANCED
