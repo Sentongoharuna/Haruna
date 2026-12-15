@@ -17,7 +17,7 @@ internal class IslandReview(private val a:Activity,private val page:DevelopUgand
     private val strip=LinearLayout(a)
     private val clip=LinearLayout(a)
     private val pref=WorkflowSetup.prefs(a)
-    private val id="is18.last."+page.name
+    private val mediaKey="is18.last."+page.name
     private var last:Uri?=null
     private var times=listOf<Long>()
     private var photo=false
@@ -39,15 +39,15 @@ internal class IslandReview(private val a:Activity,private val page:DevelopUgand
         if(photo)PhotoLab.inspect(a,uri,null,"Latest photo") else ReviewSource.play(a,uri,"Latest take")
         return true
     }
-    fun render(){
-        val stored=pref.getString(id,null)?.let{Uri.parse(it)}
+    fun render(showMedia:Boolean):Boolean{
+        val stored=pref.getString(mediaKey,null)?.let{Uri.parse(it)}
         val video=VideoReport.lastUri(a,page)
         val uri=stored ?: video ?: PhotoLab.last(a,page)
         val show=flags.on("thumb") && uri!=null
         clip.visibility=if(show)VISIBLE else GONE
         if(show && uri!=null && uri!=last){
             last=uri
-            photo=if(stored!=null)pref.getBoolean(id+".photo",false) else video==null
+            photo=if(stored!=null)pref.getBoolean(mediaKey+".photo",false) else video==null
             val still=photo
             image.setImageDrawable(null)
             heading.text=if(still)"Latest photo   ›" else "▶   Latest take"
@@ -56,15 +56,15 @@ internal class IslandReview(private val a:Activity,private val page:DevelopUgand
                 val b=runCatching{
                     if(Build.VERSION.SDK_INT>=29 && uri.scheme=="content")
                         a.contentResolver.loadThumbnail(uri,android.util.Size(256,180),null)
-                    else if(still)PhotoLab.sample(a,uri,256).image else null
-                }.getOrNull()
+                    else null
+                }.getOrNull() ?: if(still)runCatching{PhotoLab.sample(a,uri,256).image}.getOrNull() else null
                 a.runOnUiThread{
                     if(!isAttachedToWindow || last!=uri)return@runOnUiThread
                     if(b!=null || still)draw(b) else SpotColour.readFrame(a,uri,120L,::draw)
                 }
             }
         }
-        val take=if(stored!=null && !pref.getBoolean(id+".photo",false))stored else video
+        val take=if(stored!=null && !pref.getBoolean(mediaKey+".photo",false))stored else video
         val latest=if(take!=null && flags.on("marks"))IslandMarks.read(a,take) else emptyList()
         if(latest!=times || take!=bookmarked){
             times=latest;bookmarked=take;strip.removeAllViews()
@@ -75,6 +75,7 @@ internal class IslandReview(private val a:Activity,private val page:DevelopUgand
                 strip.addView(item,LayoutParams(-2,a.px15(48)))
             }
         }
-        visibility=if(show || latest.isNotEmpty())VISIBLE else GONE
+        visibility=if(showMedia && (show || latest.isNotEmpty()))VISIBLE else GONE
+        return show || latest.isNotEmpty()
     }
 }

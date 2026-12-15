@@ -94,6 +94,17 @@ internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String,cam:D
         val mark=ui{IslandFeed.forHost(cam).moments.single()}
         check(mark>0L)
         SystemClock.sleep(500)
+        fun checkIslandBounds(){
+            waitFor("Expanded island clipped above the camera shutter"){
+                val panel=find("is17_panel") as? android.widget.ScrollView ?:return@waitFor false
+                val box=CameraControlSpace.rect(cam.window.decorView,panel) ?:return@waitFor false
+                val trigger=CameraControlSpace.rect(cam.window.decorView,find("gi4_professional_record_tally"))
+                val clip=panel.clipBounds
+                panel.clipChildren && clip!=null && clip.height()==panel.height && (trigger==null || box.bottom<=trigger.top)
+            }
+        }
+        checkIslandBounds()
+        check(ui{find("is17_key_plus")?.isShown==false && find("is17_key_settings")?.isShown==false})
         saveWorkflowScreenshot(test,app,"Island18Recording")
         ui{check(requireNotNull(find("is17_key_close")).performClick())}
         SystemClock.sleep(800)
@@ -106,7 +117,11 @@ internal fun GuideChecks.mixedPanelChecks(e:ExposureController,kind:String,cam:D
         ui{check(requireNotNull(find("is17_pill")).performLongClick())}
         waitFor("Saved bookmark available in the island"){find("is18_mark_0")?.isShown==true}
         SystemClock.sleep(1200)
+        checkIslandBounds()
         saveWorkflowScreenshot(test,app,"Island18Saved")
+        ui{check(requireNotNull(find("is17_key_tune")).performClick())}
+        waitFor("Controls replace the thumbnail and bookmark strip"){find("is17_key_plus")?.isShown==true && find("is18_review")?.isShown==false}
+        checkIslandBounds()
         ui{check(requireNotNull(find("is17_key_close")).performClick())}
         val rows=requireNotNull(ExposureTrace.latest).readLines().filter{it.firstOrNull()?.isDigit()==true}.map{it.split(',')}
         check(rows.size>5 && rows.all{it[15]=="true" && it[22]=="0"})

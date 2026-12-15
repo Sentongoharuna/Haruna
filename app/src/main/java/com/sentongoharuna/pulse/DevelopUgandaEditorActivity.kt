@@ -2537,10 +2537,12 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             val composition = timelineComposition(clips.map { TimelinePart(it.uri, it.trimStartMs, it.trimEndMs, it.style) },
                 frame.width, frame.height, sound, customOutput().fillFrame)
             IslandActivityCentre.cancel(transformer)
-        transformer?.cancel()
+            transformer?.cancel()
+            var taskId=0L
             val engine = Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, result: ExportResult) {
                     transformer = null
+                    IslandActivityCentre.update(taskId,"Finishing timeline")
                     if (timeMode != null && group != null) {
                         val renderer = TimelineTimeRender()
                         timeRenderer = renderer
@@ -2557,6 +2559,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                     val hasAudio=withEditorRetriever { it.setDataSource(temp.path); it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes" }
                                     renderer.transition(temp,destination,boundary,result.durationMs,transitionMs,shotTransitions.getValue(timeMode),hasAudio)
                                 } else renderer.render(temp,destination,result.durationMs,timeMode == "Reverse",rate) { percent ->
+                                    IslandActivityCentre.update(taskId,"Processing timeline  $percent%")
                                     runOnUiThread { if (!isDestroyed) resultStateView.setWorking(percent.toLong(),100L,timeMode,"Processing frames and audio") }
                                 }
                                 withEditorRetriever { reader ->
@@ -2568,6 +2571,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                             runOnUiThread {
                                 timeRenderer = null
                                 if (isDestroyed || isFinishing || processed.isFailure || assemblyClips != project) {
+                                    IslandActivityCentre.end(taskId,"Time edit unavailable")
                                     destination.delete()
                                     if (!isDestroyed && !isFinishing) resultStateView.setFailure("Time edit unavailable", processed.exceptionOrNull()?.message ?: "Timeline changed")
                                 } else {
@@ -2580,6 +2584,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                                     assemblySelectedIndex = group.first
                                     refreshAssemblyView()
                                     previewAssemblyClip()
+                                    IslandActivityCentre.end(taskId,"Time edit ready")
                                     resultStateView.setSuccess(if(repairLevel!=null)"Repair ready" else if(transitionMs>0)"Transition ready" else "Time edit ready","Undo restores the source clips")
                                 }
                             }
@@ -2589,6 +2594,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     if (group != null) {
                         if (assemblyClips != project) {
                             temp.delete()
+                            IslandActivityCentre.end(taskId,"Timeline changed")
                             resultStateView.setFailure("Timeline changed", "Select the group again")
                             return
                         }
@@ -2596,6 +2602,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         val length = result.durationMs
                         if (length <= 0) {
                             temp.delete()
+                            IslandActivityCentre.end(taskId,"Compound failed")
                             resultStateView.setFailure("Compound failed", "No duration reported")
                             return
                         }
@@ -2606,24 +2613,28 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         assemblySelectedIndex = group.first
                         refreshAssemblyView()
                         previewAssemblyClip()
+                        IslandActivityCentre.end(taskId,"Compound ready")
                         resultStateView.setSuccess("Compound ready", "Use Layers to restore its sources")
                         return
                     }
                     try {
                         exportedUri = publishTempVideo(temp, sound == null && clips.all { it.style.muted })
+                        IslandActivityCentre.end(taskId,"Timeline saved")
                         resultStateView.setSuccess("Timeline saved", "Open Play saved to review the complete edit")
-                    } catch (e: Exception) { resultStateView.setFailure("Save failed", e.message ?: "Could not publish video") }
+                    } catch (e: Exception) { IslandActivityCentre.end(taskId,"Save failed"); resultStateView.setFailure("Save failed", e.message ?: "Could not publish video") }
                     finally { temp.delete() }
                 }
                 override fun onError(composition: Composition, result: ExportResult, exception: ExportException) {
                     transformer = null
                     temp.delete()
+                    IslandActivityCentre.end(taskId,"Timeline failed")
                     resultStateView.setFailure("Timeline export failed", exception.message ?: "Check source clips")
                 }
             }).build()
             transformer = engine
             resultStateView.setWorking(null, null, "Exporting timeline", "${clips.size} clips · ${frame.width} × ${frame.height}")
             engine.start(composition, temp.absolutePath)
+            taskId=IslandActivityCentre.begin("Timeline export",engine=engine)
         } catch (e: Exception) {
             temp.delete()
             resultStateView.setFailure("Timeline export failed", e.message ?: "Source unavailable")
@@ -3520,6 +3531,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
             "$platform MASTER • FORCED RE-ENCODE • 1080×1920 H.264/AAC • ${bitrate / 1_000_000} Mbps target"
         }
 
+        var taskId=0L
         val listener =
             object :
                 Transformer.Listener {
@@ -3531,6 +3543,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     transformer =
                         null
 
+                    IslandActivityCentre.update(taskId,"Checking social master")
                     Thread {
                         try {
                             val verification =
@@ -3553,6 +3566,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
 
                             temp.delete()
 
+                            IslandActivityCentre.end(taskId,"Social master saved")
                             socialMasterUri =
                                 uri
 
@@ -3571,6 +3585,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                             e: Exception
                         ) {
                             temp.delete()
+                            IslandActivityCentre.end(taskId,"Social save failed")
                             runOnUiThread {
                                 statusView.text =
                                     "$platform PUBLISH FAILED • ${e.message ?: "unknown error"}"
@@ -3592,6 +3607,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         null
 
                     temp.delete()
+                    IslandActivityCentre.end(taskId,"Social export failed")
 
                     statusView.text =
                         "$platform MASTER FAILED • ${exception.errorCodeName}"
@@ -3624,6 +3640,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                         composition,
                         temp.absolutePath
                     )
+                    taskId=IslandActivityCentre.begin("Social export",engine=it)
                 }
     }
 

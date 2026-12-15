@@ -52,6 +52,7 @@ internal class LiveIsland private constructor(
     private var pick=false
     private var consumePick=false
     private var xShift=0
+    private var tuningOnly=false
     private val details=ScrollView(a)
     private val column=LinearLayout(a)
     private val report=TextView(a)
@@ -93,7 +94,7 @@ internal class LiveIsland private constructor(
     private fun message(text:String){
         val now=SystemClock.elapsedRealtime()
         lastUse=now;flash=text;flashUntil=now+2400;refresh()
-        if(expanded)Toast.makeText(a,text,Toast.LENGTH_SHORT).show()
+        if(expanded && !text.startsWith("Marked"))Toast.makeText(a,text,Toast.LENGTH_SHORT).show()
     }
     private val tickFeedback=Runnable{
         if(hasWindowFocus() && isShown && enabled("haptic") && enabled("patterns"))performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -244,6 +245,7 @@ internal class LiveIsland private constructor(
         }
         key(assist,"voice","Speak"){command("Voice command")}
         key(assist,"cycle","Readings"){next(1)}
+        key(assist,"tune","Controls"){tuningOnly=!tuningOnly;details.scrollTo(0,0)}
         column.addView(reviewCard,LinearLayout.LayoutParams(-1,-2))
         val tuning=row()
         key(tuning,"minus","Zoom −"){adjust("zoom",-1)}
@@ -259,6 +261,10 @@ internal class LiveIsland private constructor(
         key(actions,"report","Report"){if(canLeave())VideoReport.show(a,page)}
         key(actions,"queue","Deliver"){if(canLeave())a.startActivity(Intent(a,DevelopUgandaDeliveryQueueActivity::class.java))}
         key(actions,"settings","Settings"){if(canLeave())IslandDesk.open(a,page,4)}
+        details.clipChildren=true
+        details.clipToPadding=true
+        details.isScrollbarFadingEnabled=false
+        details.addOnLayoutChangeListener { v,l,t,r,b,_,_,_,_->v.clipBounds=Rect(0,0,r-l,b-t) }
         details.addView(column)
         details.isClickable=true;details.visibility=GONE;details.tag="is17_panel"
         details.isVerticalScrollBarEnabled=true
@@ -278,7 +284,7 @@ internal class LiveIsland private constructor(
     init{
         feed.page=page
         tag="is17_layer"
-        clipChildren=false
+        clipChildren=true
         isClickable=false;isFocusable=false
         post { if(isAttachedToWindow)bringToFront() }
         buildPanel()
@@ -402,6 +408,7 @@ internal class LiveIsland private constructor(
         flashUntil=0L
         details.animate().cancel()
         if(show){
+            tuningOnly=false
             details.scrollTo(0,0)
             details.visibility=VISIBLE
             details.pivotY=0f
@@ -489,7 +496,7 @@ internal class LiveIsland private constructor(
         if(third){
             mini.visibility=VISIBLE
             val value=when(accessory){
-                "audio"->feed.level?.let{if(it<=0)"Mute" else (20*log10(it)).roundToInt().toString()+" dB"} ?: "Mic —"
+                "audio"->feed.level?.let{if(it<=0)"Quiet" else (20*log10(it)).roundToInt().toString()+" dB"} ?: "Mic —"
                 "clarity"->"D "+detail?.substringAfterLast(" ")?.substringBefore("/")
                 "remaining"->remaining?.substringBefore(" ")+"m"
                 else->health?.power ?: "—"
@@ -524,7 +531,7 @@ internal class LiveIsland private constructor(
             bubble.translationX=(left+w+dp(8)).toFloat();bubble.translationY=(topLimit+dp(4)).toFloat()
         }
         if(expanded){
-            val cap=(endLimit-topLimit-dp(52)).coerceIn(dp(76),dp(340))
+            val cap=(endLimit-topLimit-dp(56)).coerceIn(dp(48),dp(340))
             val h=if(column.height>0 && column.width==desired)min(cap,column.height) else cap
             if(details.layoutParams.width!=desired || details.layoutParams.height!=h)
                 details.layoutParams=LayoutParams(desired,h)
@@ -582,7 +589,7 @@ internal class LiveIsland private constructor(
         if(!isAttachedToWindow || a.isDestroyed || a.isFinishing){
             visibleOwners.remove(this);return
         }
-        if(!hasWindowFocus())return
+        if(!hasWindowFocus() || windowVisibility!=VISIBLE)return
         if(width<=0 || height<=0){postDelayed(this,120);return}
         // Respect Clean and the existing camera's lock, including a GONE set by broadcast chrome.
         if(visibility==GONE || (a as? DevelopUgandaCameraActivity)?.islandSuppressed()==true ||
@@ -622,7 +629,7 @@ internal class LiveIsland private constructor(
         val level=when{peak==null->"Mic —";peak==0.0->"Silent";else->"Mic "+(20*log10(peak)).roundToInt()+" dBFS"}
         val event=feed.event?.takeIf {it.until>now && (it.failed || if(it.saved==null)enabled("progress") else enabled("saved"))}
         currentEvent=event
-        if(rolling || !enabled("voice"))voice.stop()
+        if(voice.listening && (rolling || !enabled("voice")))voice.stop()
         vision.step(now,hot)
         detail=vision.reading(now)
         tracking=vision.tracking(now)
@@ -777,6 +784,7 @@ internal class LiveIsland private constructor(
             if(enabled("heat") && sample?.heat!=null)lines+=sample.thermal
             if(enabled("battery") && sample?.percent!=null)lines+="Power "+sample.power
             if(enabled("storage") && sample?.free!=null)lines+=sample.space+" free"
+            if(rolling && enabled("marks") && feed.moments.isNotEmpty())lines+="Marks  "+feed.moments.size
             val stats=lines.joinToString("   /   ")
             report.setTextColor(if(warning!=null)SignalLights.GOLD else 0xffb7cde3.toInt())
             button("mark",feed.recording && enabled("marks"))
@@ -786,25 +794,31 @@ internal class LiveIsland private constructor(
             button("pick",enabled("follow"))
             val label=if(vision.hasTarget())"Release detail" else "Pick subject"
             if(buttons["pick"]?.text!=label)buttons["pick"]?.text=label
-            button("next",!mode().motion,can && camera()!=null)
-            if(can && enabled("review") && (enabled("thumb") || enabled("marks")))reviewCard.render()
-            else reviewCard.visibility=GONE
+            val hasMedia=can && enabled("review") && (enabled("thumb") || enabled("marks")) && reviewCard.render(!tuningOnly)
+            val showMedia=hasMedia && !tuningOnly
+            if(!showMedia)reviewCard.visibility=GONE
+            button("tune",hasMedia)
+            val tuneLabel=if(showMedia)"Controls" else "Latest"
+            if(buttons["tune"]?.text!=tuneLabel)buttons["tune"]?.text=tuneLabel
+            val tune=!rolling && !showMedia && !mode().motion
+            button("next",tune,can && camera()!=null)
+            button("close",!showMedia)
             if(report.text!=stats)report.text=stats
             report.visibility=if(stats.isEmpty())GONE else VISIBLE
-            val lens=enabled("zoom") && !mode().motion
+            val lens=enabled("zoom") && tune
             button("minus",lens,can && z!=null && z.zoomRatio>z.minZoomRatio)
             button("plus",lens,can && z!=null && z.zoomRatio<z.maxZoomRatio)
-            val light=enabled("ev") && !mode().motion
+            val light=enabled("ev") && tune
             val adjust=can && engine?.canSetEv==true
             button("down",light,adjust && range!=null && engine!=null && engine.ev>range.lower)
             button("up",light,adjust && range!=null && engine!=null && engine.ev<range.upper)
-            button("focus",enabled("focus") && !mode().motion,can && engine!=null && (engine.pinned || engine.canPin))
+            button("focus",enabled("focus") && tune,can && engine!=null && (engine.pinned || engine.canPin))
             val action=if(engine?.pinned==true)"Resume AF" else "Hold focus"
             if(buttons["focus"]?.text!=action)buttons["focus"]?.text=action
-            button("review",enabled("review"),can)
-            button("report",enabled("report"),can)
-            button("queue",enabled("queue"),can)
-            button("settings",true,can)
+            button("review",!rolling && enabled("review"),can)
+            button("report",!rolling && enabled("report"),can)
+            button("queue",!rolling && enabled("queue"),can)
+            button("settings",!rolling,can)
         }
         if(now>=placeAt){updateBounds();placeAt=now+1150L}
         layoutIsland(side,flashed || event!=null || displayed==item || displayed.length>15)

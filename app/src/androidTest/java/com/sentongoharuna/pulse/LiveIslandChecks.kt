@@ -103,7 +103,7 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                         val v=cam.window.decorView.findViewWithTag<View>(pill) as? IslandMeter
                         cam.hasWindowFocus() && v!=null && v.isShown && v.width>0 && v.line.isNotEmpty()
                     }
-                    SystemClock.sleep(if(profile.page==DevelopUgandaCameraPage.LIVE)3400 else 1900)
+                    SystemClock.sleep(if(profile.page==DevelopUgandaCameraPage.LIVE)6000 else 2800)
                     waitFor("Island clear of the status strip and lens controls on "+profile.page){
                         if(closeInterviewNotice())return@waitFor false
                         val decor=cam.window.decorView
@@ -148,7 +148,7 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                         waitFor("Swipe changes reading"){(find(pill) as? IslandMeter)?.line?.startsWith("Zoom")==true}
                         ui{check(requireNotNull(find(pill)).performClick())}
                         waitFor("Tap expands"){find("is17_panel")?.isShown==true}
-                        ui{check(requireNotNull(find("is17_key_close")).performClick())}
+                        ui{check(requireNotNull(find(pill)).performClick())}
                         local.advance("timeout",4)
                         waitFor("An idle island shrinks"){(find(pill) as? IslandMeter)?.minimal==true}
                         shot("Idle")
