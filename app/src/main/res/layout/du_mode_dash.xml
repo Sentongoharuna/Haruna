@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:id="@+id/mw_root" android:padding="8dp" android:background="@drawable/mw_surface">
+    <include layout="@layout/du_mw_header"/>
+    <include layout="@layout/du_mw_flip"/>
+    <include layout="@layout/du_mw_fact"/>
+    <include layout="@layout/du_mw_footer"/>
+    <include layout="@layout/du_mw_jobs"/>
+    <include layout="@layout/du_mw_keys"/>
+</LinearLayout>

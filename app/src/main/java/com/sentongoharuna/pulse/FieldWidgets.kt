@@ -80,6 +80,10 @@ internal object FieldWidgets {
         if(kind==FieldWidgetKind.PHOTO)return PhotoWidget.views(c,id)
         val remote = RemoteViews(c.packageName, R.layout.du_field_widget)
         val camera = kind == FieldWidgetKind.CAMERA
+        val deck=WidgetDeck.current(c,id==AppWidgetManager.INVALID_APPWIDGET_ID)
+        deck.applyTo(remote,R.id.field_widget_card,R.id.mode_main,R.id.mode_live,R.id.mode_tiktok,
+            R.id.mode_status,R.id.mode_interview,R.id.widget_photo_still,R.id.widget_open,R.id.widget_refresh)
+        remote.setTextColor(R.id.field_widget_title,deck.accent)
         var scrolling=false
         var pinned=false
         remote.removeAllViews(R.id.widget_pages)

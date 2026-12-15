@@ -255,7 +255,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29823' in gradle and 'versionName = "298.23-control"' in gradle,
+need('versionCode = 29824' in gradle and 'versionName = "298.24-widgets"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -872,18 +872,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".control13"' in gradle and
-     'DU Control 13' in gradle and '-PduControl13=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.control13' in recovery_workflow,
-     "Control must install beside Console")
+need('applicationIdSuffix = ".widgets14"' in gradle and
+     'DU Widgets 14' in gradle and '-PduWidgets14=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.widgets14' in recovery_workflow,
+     "Widgets must install beside Control")
 for anchor in (
-    "      - 'codex/du29823-control'",
-    'versionCode = 29823',
-    'versionName = "298.23-control"',
+    "      - 'codex/du29824-controls-widgets'",
+    'versionCode = 29824',
+    'versionName = "298.24-widgets"',
     "Run all 183 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29823-CONTROL-APK-",
+    "00-DOWNLOAD-DU29824-WIDGETS-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1285,7 +1285,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.23-control",
+    "release": "298.24-widgets",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

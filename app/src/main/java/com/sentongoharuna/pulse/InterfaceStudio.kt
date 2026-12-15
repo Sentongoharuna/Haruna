@@ -598,6 +598,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             setOnClickListener {
                 if(skin.contrast()<4.5)return@setOnClickListener
                 InterfaceSkin.install(a,skin)
+                if(WidgetDeck.saved(a,false)==null)WidgetDeck.refreshHome(a)
                 dialog.dismiss()
                 applyChange()
             }

@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.view.View
 import android.view.MotionEvent
 import android.widget.TextView
+import android.widget.ImageView
+import android.widget.ViewFlipper
 import androidx.camera.view.PreviewView
 
 internal fun nightMotionChecks(){
@@ -80,6 +82,9 @@ internal fun sixStyles(){
             check(knobs.add(fingerprint{c.save();c.translate(60f,60f);art.dial(c,.55f,copy.accent,false);c.restore()}))
         }
         check(ConsoleStyle.entries.size==6 && knobs.size==4)
+        check(WidgetDeck.entries.map{it.style}.toSet()==ConsoleStyle.entries.toSet())
+        check(WidgetDeck.entries.map{it.layout}.distinct().size==6)
+        check(WidgetDeck.entries.map{it.target}.distinct().size==6)
     }finally{b.recycle()}
 }
 
@@ -144,6 +149,45 @@ internal fun consoleScreens(test:Instrumentation,app:Context,fold:Boolean)=with(
                         })
                     }
                     shot(deck.name)
+                    // Render the RemoteViews of the applied interface, not a design sample.
+                    val widget=WidgetDeck.current(app,fold)
+                    check(widget.style==deck)
+                    val component=android.content.ComponentName(app,widget.target)
+                    check(app.packageManager.getActivityInfo(component,0).enabled)
+                    ui{ ModeFaces.setup(home,fold){} }
+                    waitFor("Widget controls"){find("m4_face_style")!=null}
+                    click("m4_compare")
+                    waitFor("Three live "+deck.title+" widgets"){
+                        (1..3).all { size->
+                            val root=find("m4_compare_"+size)?.findViewById<View>(R.id.mw_root) ?: return@all false
+                            val flip=root.findViewById<ViewFlipper>(R.id.mw_flip)
+                            val card=flip.currentView ?: return@all false
+                            val art=card.findViewById<ImageView>(R.id.mw_glyph_start)?.takeIf { it.visibility==View.VISIBLE }
+                                ?: card.findViewById<ImageView>(R.id.mw_glyph_end)
+                            val job=root.findViewById<TextView>(R.id.mw_job)
+                            root.height>0 && art?.drawable!=null && art.width>0 && art.height>0 &&
+                                card.findViewById<TextView>(R.id.mw_number).text.isNotBlank() &&
+                                job.text==widget.job && (job.visibility==View.VISIBLE)==(size==3)
+                        }
+                    }
+                    shot(deck.name+"Widget")
+                    close("m4_compare_3")
+                    if(deck==ConsoleStyle.SAMPLER){
+                        click("m4_face_style")
+                        waitFor("Widget style picker"){find("m4_style_TAPE")!=null}
+                        shot("WidgetPicker")
+                        click("m4_style_TAPE")
+                        waitFor("Independent widget style"){
+                            WidgetDeck.current(app,fold)==WidgetDeck.REELS &&
+                                WidgetDeck.current(app,!fold)==widget &&
+                                (find("m4_face_3")?.findViewById<TextView>(R.id.mw_job))?.text==WidgetDeck.REELS.job
+                        }
+                        check(InterfaceSkin.active(app).deck==deck)
+                        click("m4_face_style");click("m4_style_auto")
+                        check(WidgetDeck.saved(app,fold)==null && WidgetDeck.current(app,fold)==widget)
+                    }
+                    close("m4_face_style")
+                    waitFor("Home after widgets"){home.hasWindowFocus()}
                     android.util.Log.i("DU_Screen","Drag and cancel "+deck.title)
                     ui {
                         val volume=requireNotNull(find("knob_monitor"))

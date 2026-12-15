@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <ViewFlipper android:id="@+id/mw_light" android:layout_width="10dp" android:layout_height="10dp" android:autoStart="true" android:flipInterval="1120">
+        <ImageView android:id="@+id/mw_on" android:layout_width="10dp" android:layout_height="10dp" android:src="@drawable/mw_dot_on" android:importantForAccessibility="no"/>
+        <TextView android:id="@+id/mw_off" android:layout_width="10dp" android:layout_height="10dp" android:gravity="center" android:ellipsize="end" android:textSize="12sp" android:textColor="#F1F7FE" android:text="" android:maxLines="1" android:background="@drawable/mw_dot_off"/>
+    </ViewFlipper>
+    <TextView android:id="@+id/mw_title" android:layout_width="0dp" android:layout_height="24dp" android:gravity="center" android:ellipsize="end" android:textSize="11sp" android:textColor="#F1F7FE" android:text="DU CAM" android:maxLines="1" android:layout_weight="1" android:fontFamily="monospace"/>
+    <TextClock android:id="@+id/mw_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#A6C1DA" android:textSize="10sp" android:format12Hour="hh:mm:ss" android:format24Hour="HH:mm:ss"/>
+    <Chronometer android:id="@+id/mw_chrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FF997A" android:visibility="gone" android:textStyle="bold" android:textSize="12sp"/>
+    <TextView android:id="@+id/mw_update" android:layout_width="34dp" android:layout_height="31dp" android:gravity="center" android:ellipsize="end" android:textSize="17sp" android:textColor="#F1F7FE" android:text="↻" android:maxLines="1" android:background="@drawable/du_widget_key" android:layout_marginStart="4dp"/>
+</LinearLayout>

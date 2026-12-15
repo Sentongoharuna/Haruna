@@ -23,7 +23,7 @@ class ModeWidget:AppWidgetProvider(){
                 for(id in ids)if(m.getAppWidgetInfo(id)?.provider==ComponentName(c,ModeWidget::class.java)){
                     runCatching{
                     if(step!=0 && ModeFaces.moves(c,false)){
-                        val delta=RemoteViews(c.packageName,R.layout.du_mode_widget)
+                        val delta=RemoteViews(c.packageName,WidgetDeck.current(c,false).layout)
                         if(step>0)delta.showNext(R.id.mw_flip) else delta.showPrevious(R.id.mw_flip)
                         m.partiallyUpdateAppWidget(id,delta)
                     }else m.updateAppWidget(id,ModeFaces.views(c,id,false,0,step))
@@ -57,10 +57,10 @@ internal object ModeFaces {
     private val main=Handler(Looper.getMainLooper())
     private const val PAGE="mode_widget_page"
     private const val ACTION="mode_widget_action"
-    private val options=linkedMapOf("rotate" to "Rotate readings","blink" to "Pulse signal light","clock" to "Clock",
+    private val options=linkedMapOf("meter" to "Show instrument", "job" to "Style shortcut", "rotate" to "Rotate readings","blink" to "Pulse signal light","clock" to "Clock",
         "space" to "Free storage","power" to "Battery and heat","take" to "Last take","keys" to "Mode shortcuts","arrows" to "Reading arrows")
-    private fun key(here:Boolean)=if(here)"mode4.workspace." else "mode4.home."
-    private data class Reading(val number:String,val caption:String,val accent:Int)
+    fun key(here:Boolean)=if(here)"mode4.workspace." else "mode4.home."
+    private data class Reading(val number:String,val caption:String,val accent:Int,val fraction:Float?=null)
     private data class Taking(val page:DevelopUgandaCameraPage,val since:Long)
     @Volatile private var active:Taking?=null
     fun recording(c:Context,page:DevelopUgandaCameraPage,start:Boolean){
@@ -96,7 +96,8 @@ internal object ModeFaces {
         val size=if(preview>0)preview else fit(w,h,index("size",4))
         val large=size==3
         val small=size==1
-        val tint=colors[index("tone",3)]
+        val deck=WidgetDeck.current(c,here)
+        val tint=if(s.contains(k+"tone"))colors[index("tone",3)] else deck.accent
         val camera=DevelopUgandaCameraPage.entries[index("camera",5)]
         val p=DevelopUgandaModeProfiles.forPage(camera)
         val labels=listOf("Main","Live","TikTok","Status","Interview")
@@ -109,7 +110,11 @@ internal object ModeFaces {
         }
         val action=pick("one",ShootMode.PHOTO)
         val other=pick("two",ShootMode.VIDEO)
-        val remote=RemoteViews(c.packageName,R.layout.du_mode_widget)
+        val remote=RemoteViews(c.packageName,deck.layout)
+        deck.applyTo(remote,R.id.mw_root,R.id.mw_update,R.id.mw_back,R.id.mw_ahead,
+            R.id.mw_job,R.id.mw_first,R.id.mw_second,R.id.mw_modes)
+        remote.setTextColor(R.id.mw_clip,deck.accent)
+        remote.setContentDescription(R.id.mw_title,if(small)"Refresh readings" else deck.style.title+" · Mode monitor settings")
         fun visible(v:Int,value:Boolean)=remote.setViewVisibility(v,if(value)View.VISIBLE else View.GONE)
         fun text(v:Int,value:String){remote.setTextViewText(v,value)}
         fun route(v:Int,which:String,mode:ShootMode?=null){
@@ -127,7 +132,9 @@ internal object ModeFaces {
         val live=active
         val since=live?.since ?:0L
         val recording=live!=null
-        val free=runCatching{(c.getExternalFilesDir(null) ?: c.filesDir).usableSpace}.getOrNull()
+        val volume=runCatching{StatFs((c.getExternalFilesDir(null) ?: c.filesDir).absolutePath)}.getOrNull()
+        val free=volume?.availableBytes
+        val fraction=volume?.takeIf{it.totalBytes>0L}?.let{it.availableBytes.toFloat()/it.totalBytes}
         val gb=free?.let {String.format(Locale.US,"%.1f",it/1e9)}
         val battery=runCatching{c.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}.getOrNull()?.takeIf{it in 0..100}
         val thermal=if(Build.VERSION.SDK_INT>=29)runCatching{c.getSystemService(PowerManager::class.java).currentThermalStatus}.getOrNull() else null
@@ -137,8 +144,8 @@ internal object ModeFaces {
         val critical=0xffff8d82.toInt()
         val lines=ArrayList<Reading>()
         if(recording)lines+=Reading("REC",labels[requireNotNull(live).page.ordinal],critical)
-        if(on("space") && gb!=null)lines+=Reading(gb,"GB FREE",if(free!=null && free<512_000_000L)critical else tint)
-        if(on("power") && battery!=null)lines+=Reading("$battery%","BATTERY",if(battery<15)critical else 0xff99cdff.toInt())
+        if(on("space") && gb!=null)lines+=Reading(gb,"GB FREE",if(free!=null && free<512_000_000L)critical else tint,fraction)
+        if(on("power") && battery!=null)lines+=Reading("$battery%","BATTERY",if(battery<15)critical else tint,battery/100f)
         if(on("power") && thermal!=null)lines+=Reading(listOf("Normal","Light","Warm","Hot")[thermal.coerceIn(0,3)],"THERMAL",if(thermal>1)critical else tint)
         if(on("take") && file!=null){
             val fps=Regex("([0-9.]+) fps").find(file)?.groupValues?.get(1)
@@ -163,21 +170,33 @@ internal object ModeFaces {
         remote.removeAllViews(R.id.mw_flip)
         for(i in 0 until (if(on("rotate") && motion)lines.size else 1)){
             val item=lines[(n+i)%lines.size]
-            val tile=RemoteViews(c.packageName,R.layout.du_mode_reading)
+            val tile=RemoteViews(c.packageName,if(small)R.layout.du_mode_compact_reading else R.layout.du_mode_reading)
+            if(on("meter"))deck.meter(tile,item.fraction,item.accent,small)
             tile.setTextViewText(R.id.mw_number,item.number)
             tile.setTextViewText(R.id.mw_caption,item.caption)
             tile.setTextColor(R.id.mw_number,item.accent)
-            tile.setTextViewTextSize(R.id.mw_number,TypedValue.COMPLEX_UNIT_SP,when{small && item.number.length>5->15f;small->21f;large->26f;else->18f})
+            tile.setTextViewTextSize(R.id.mw_number,TypedValue.COMPLEX_UNIT_SP,when{small && item.number.length>5->15f;small->21f;item.number.length>6->15f;large && (deck!=WidgetDeck.CHANNEL || w>=300)->26f;else->18f})
             remote.addView(R.id.mw_flip,tile)
         }
         visible(R.id.mw_fact,!small && (large || h>=140 || preview>0))
         text(R.id.mw_fact,listOfNotNull(if(on("space") && gb!=null)"$gb GB" else null,if(on("power") && battery!=null)"$battery%" else null,plan).joinToString("  ·  "))
+        visible(R.id.mw_jobs,large && (on("take") || on("job")))
+        visible(R.id.mw_job,large && on("job"))
+        text(R.id.mw_job,deck.job)
+        val job=Intent(c,deck.target).setAction(c.packageName+".widgetJob.$id."+deck.name+"."+camera.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if(deck==WidgetDeck.LENS)job.putExtra("camera",camera.name)
+        remote.setOnClickPendingIntent(R.id.mw_job,PendingIntent.getActivity(c,id,job,flags))
         visible(R.id.mw_clip,large && on("take"))
         text(R.id.mw_clip,if(file==null)"Open $name video  ·  First take" else "Last take  /  $file")
         visible(R.id.mw_keys,large && on("keys"))
         visible(R.id.mw_footer,large && on("arrows"))
         text(R.id.mw_stamp,"Updated  ·  "+stamp)
-        text(R.id.mw_first,action.title);text(R.id.mw_second,other.title)
+        if(deck==WidgetDeck.PADS){
+            text(R.id.mw_first,"01  "+action.title);text(R.id.mw_second,"02  "+other.title);text(R.id.mw_modes,"03  Modes")
+        }else{
+            text(R.id.mw_first,action.title);text(R.id.mw_second,other.title)
+        }
         route(R.id.mw_first,"first",action);route(R.id.mw_second,"second",other)
         route(R.id.mw_modes,"modes");route(R.id.mw_title,"settings")
         route(R.id.mw_flip,"modes")
@@ -251,8 +270,8 @@ internal object ModeFaces {
                 bind(R.id.mw_ahead){step(1)}
                 bind(R.id.mw_back){step(-1)}
                 bind(R.id.mw_update){place(a,box,here,overrideSize,showOnly)}
-                if(showOnly)for(id in listOf(R.id.mw_first,R.id.mw_second,R.id.mw_modes,R.id.mw_clip,R.id.mw_title,R.id.mw_flip)){
-                    bind(id){flip.showNext()}
+                if(showOnly)for(id in listOf(R.id.mw_first,R.id.mw_second,R.id.mw_modes,R.id.mw_job,R.id.mw_clip,R.id.mw_title,R.id.mw_flip)){
+                    bind(id){step(1)}
                 }
             }
         }
@@ -280,8 +299,9 @@ internal object ModeFaces {
         add(card(3));add(compact)
         root.addView(group,LinearLayout.LayoutParams(-1,-2))
         root.addView(WorkflowSetup.title(a,"Expanded   /   Wide   /   Compact"))
-        root.addView(WorkflowSetup.title(a,"Tap the numbers to page through the readings. The Android launcher selects a face when you resize the widget."))
-        WorkflowSetup.sheet(a,"Mode monitor   /   Live preview",root)
+        root.addView(WorkflowSetup.title(a,"Tap a reading to see the next one. " + if(here)"Change Face to choose the workspace size." else "Resize the Android widget to fit your screen."))
+        val source=if(here)"In app" else "Android"
+        WorkflowSetup.sheet(a,WidgetDeck.current(a,here).style.title+"   /   "+source,root)
     }
     fun setup(a:Activity,initial:Boolean,changed:()->Unit){
         val s=WorkflowSetup.prefs(a)
@@ -295,7 +315,31 @@ internal object ModeFaces {
             val k=key(here)
             for(at in listOf(false,true))head.addView(WorkflowSetup.button(a,(if(at==here)"✓  " else "")+if(at)"In app" else "Android","m4_face_tab_"+at){here=at;render()})
             place(a,preview,here,0,true)
-            fun save(){if(!here)refresh(a);changed();render()}
+            fun save(styleChanged:Boolean=false){
+                if(!here){
+                    if(styleChanged)WidgetDeck.refreshHome(a) else refresh(a)
+                }
+                changed();render()
+            }
+            val fixed=WidgetDeck.saved(a,here)
+            val deck=WidgetDeck.current(a,here)
+            val title=if(fixed==null)"Follow camera" else "Widget style"
+            body.addView(WorkflowSetup.button(a,title+"  ·  "+deck.style.title+"   ›","m4_face_style"){
+                val picker=WorkflowSetup.column(a)
+                val dialog=WorkflowSetup.sheet(a,if(here)"In-app widgets" else "Android widgets",picker)
+                fun choice(d:WidgetDeck?,label:String){
+                    val key=d?.style?.name ?: "auto"
+                    picker.addView(WorkflowSetup.button(a,(if(fixed==d)"✓  " else "")+label,"m4_style_"+key){
+                        s.edit().apply{
+                            if(d==null)remove(k+"deck") else putString(k+"deck",d.style.name)
+                        }.apply()
+                        dialog.dismiss();save(true)
+                    }.apply { isSelected=fixed==d })
+                }
+                choice(null,"Follow camera  ·  "+InterfaceSkin.active(a).deck.title)
+                for(d in WidgetDeck.entries)choice(d,d.style.title+"  /  "+d.job)
+                picker.addView(WorkflowSetup.title(a,"Each style changes all widgets here. The second label is the shortcut on the expanded mode monitor."))
+            })
             val grid=StudioTileGrid(a,117,2)
             body.addView(grid)
             fun cycle(id:String,title:String,list:List<String>,default:Int=0){
@@ -313,7 +357,11 @@ internal object ModeFaces {
                 })
             }
             cycle("size","Face",sizes)
-            cycle("tone","Light",tones)
+            val tone=s.getInt(k+"tone",-1).takeIf{it in tones.indices} ?: -1
+            grid.addView(WorkflowSetup.button(a,"Light  ·  "+(tones.getOrNull(tone) ?: "Style"),"m4_face_tone"){
+                if(tone==tones.lastIndex)s.edit().remove(k+"tone").apply() else s.edit().putInt(k+"tone",tone+1).apply()
+                save()
+            })
             cycle("camera","Camera",listOf("Main","Live","TikTok","Status","Interview"))
             fun shortcut(id:String,title:String,default:ShootMode){
                 val inv=CameraDeviceProbe.latest
@@ -325,13 +373,13 @@ internal object ModeFaces {
                     s.edit().putInt(k+id,modes[(pick+1)%modes.size].ordinal).apply();save()
                 })
             }
-            shortcut("one","Left",ShootMode.PHOTO);shortcut("two","Right",ShootMode.VIDEO)
+            shortcut("one","First",ShootMode.PHOTO);shortcut("two","Second",ShootMode.VIDEO)
             grid.addView(WorkflowSetup.button(a,"Reset face","m4_face_reset"){
                 val e=s.edit()
                 for(id in s.all.keys.filter {it.startsWith(k)})e.remove(id)
-                e.apply();save()
+                e.apply();save(true)
             })
-            body.addView(WorkflowSetup.title(a,"Live clock and local rotation. The readings refresh when the camera changes state or you tap ↻. Small faces open Modes from the number."))
+            body.addView(WorkflowSetup.title(a,"Tap a preview to cycle readings. Battery and storage use the last measured values. Tap ↻ to refresh. The expanded widget adds a ${deck.job} shortcut."))
             for((key,title) in options)WorkflowSetup.toggle(a,body,title,"m4_face_"+key,{s.getBoolean(k+key,true)}){
                 s.edit().putBoolean(k+key,it).apply();place(a,preview,here,0,true);if(!here)refresh(a);changed()
             }
