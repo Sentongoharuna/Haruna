@@ -175,7 +175,7 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
     private fun failure(e:Throwable){close();display("Unavailable • "+(e.message ?:e.javaClass.simpleName),"Try again")}
     private fun prepare(){
         if(kind==38)require(Build.VERSION.SDK_INT>=26 && Studio19.get(this,p,"tested").isNotBlank() && Studio19.get(this,p,"tested")==Studio19.get(this,p,"drive")){"Run the drive test first"}
-        val manager=getSystemService(CameraManager::class.java)
+        val manager=requireNotNull(getSystemService(CameraManager::class.java))
         val id=manager.cameraIdList.first{manager.getCameraCharacteristics(it)[CameraCharacteristics.LENS_FACING]==CameraCharacteristics.LENS_FACING_BACK}
         val chars=manager.getCameraCharacteristics(id)
         val map=requireNotNull(chars[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP])

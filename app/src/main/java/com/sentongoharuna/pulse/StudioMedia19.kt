@@ -102,7 +102,8 @@ internal fun FieldStudioActivity.mediaTools(i:Int){
             }
             action("Open delivery queue"){startActivity(Intent(this,DevelopUgandaDeliveryQueueActivity::class.java))}
         }
-        40->{note("Use a C2PA-compatible ES256 certificate chain and private key in PKCS#12. Signing is optional. No key is stored.")
+        40->{if(Build.VERSION.SDK_INT<28){note("Content Credentials require Android 9 or later");return}
+        note("Use a C2PA-compatible ES256 certificate chain and private key in PKCS#12. Signing is optional. No key is stored.")
             action("Inspect embedded credentials"){withSource{StudioCredentials19.run(this,it,null,null)}}
             choices("claim","Declare an action you performed",listOf("Edited","Captured"))
             val pass=edit("pass","PKCS#12 password",mask=true)

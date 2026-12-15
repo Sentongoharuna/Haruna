@@ -18676,6 +18676,23 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val value = parts.getOrNull(1)?.toIntOrNull()
                 if (value == null) "SCENE COMMAND INVALID" else v260SetSceneNumber(value)
             }
+            "CUE19" -> {
+                val cue=parts.drop(1).joinToString(" ").trim().take(80)
+                if(cue.isEmpty() || !Studio19.on(this,Cam19.MAIN,11))"DIRECTOR NOTES OFF" else {
+                    StudioLive19.cue=cue
+                    StudioLive19.expiry=android.os.SystemClock.elapsedRealtime()+30000
+                    val feed=IslandFeed.forHost(this)
+                    StudioLive19.add(this,Cam19.MAIN,if(feed.recording)feed.elapsed() else 0L,"Director • "+cue)
+                    "CUE RECEIVED"
+                }
+            }
+            "PROMPT19" -> {
+                val script=window.decorView.findViewWithTag<android.widget.TextView>("studio19_script")
+                if(script?.isShown==true && Studio19.on(this,Cam19.MAIN,30)){
+                    script.performClick()
+                    "SCRIPT TOGGLED"
+                }else "OPEN SCRIPT FIRST"
+            }
             "MARK" -> v262AddRemoteMarker(parts.drop(1).joinToString(" ").ifBlank { "MARK" })
             "SYNC" -> "CLOCK ${System.currentTimeMillis()} • TC ${tc()} • ${v260CameraName()}"
             else -> "UNKNOWN COMMAND"

@@ -37,6 +37,22 @@ internal fun studio19Checks(test:Instrumentation,app:Context,fold:Boolean)=with(
                 if(!on)press("restore")
             }
             ui{a.go(0)};press("stage4");shot("Review")
+            if(!fold){
+                val file=java.io.File(a.cacheDir,"studio19-clip.mp4")
+                test.context.assets.open("clarity-chart.mp4").use{input->file.outputStream().use{out->input.copyTo(out)}}
+                val u=android.net.Uri.fromFile(file)
+                try{
+                    StudioMedia19.scan(a,u,false)
+                    StudioMedia19.proxy(a,u)
+                    val proxy=requireNotNull(a.uri("proxy"))
+                    val read=ClarityExport.info(a,proxy)
+                    check(read.audio && read.duration>=1500 && maxOf(read.w,read.h)<=640)
+                    check(ClarityExport.info(a,u).duration in 1950L..2050L)
+                    android.util.Log.i("DU_Screen","Checked QC scan and proxy audio, size and duration • "+read.summary)
+                    a.contentResolver.delete(proxy,null,null)
+                    a.set("proxy","");a.set("proxyFor","")
+                }finally{file.delete()}
+            }
         }finally{finish(a)}
     }
 }

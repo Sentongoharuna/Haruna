@@ -74,13 +74,16 @@ internal object StudioLive19 {
     }
     fun frame(p:Cam19,s:Scene){latest[p]=s}
     fun scene(p:Cam19)=latest[p]
+    @Volatile var linked=false
+    @Volatile var cue=""
+    @Volatile var expiry=0L
     private var sent=0L;private var last=0L
     fun dashboard(c:Context,p:Cam19,items:List<DevelopUgandaQueuedDelivery>,now:Long):List<String>{
         if(!Studio19.on(c,p,11))return emptyList()
         val bytes=items.sumOf{it.bytesSent}
         val rate=if(last>0 && now>last)(bytes-sent).coerceAtLeast(0)/(now-last) else 0L
         last=now;sent=bytes
-        return listOfNotNull(if(items.isNotEmpty())"Upload  "+rate+" kB/s" else null,Studio19.get(c,p,"director").take(80).ifBlank{null})
+        return listOfNotNull(if(linked)"Remote camera connected" else null,if(now<expiry)cue else null,if(items.isNotEmpty())"Upload  "+rate+" kB/s" else null,Studio19.get(c,p,"director").take(80).ifBlank{null})
     }
 }
 internal class StudioOverlay19(val a:Activity,val p:Cam19,val feed:IslandFeed,val host:FrameLayout){
@@ -91,14 +94,16 @@ internal class StudioOverlay19(val a:Activity,val p:Cam19,val feed:IslandFeed,va
     private var talking=false
     private var runAt=0L
     private var index=0
-    private val words=get("script"+get("lang","English")).split(Regex("\\s+")).filter{it.isNotBlank()}
-    private val voice=get("pace").startsWith("Follow")
-    private val interval=60000/(get("wpm").toIntOrNull() ?:120).coerceIn(35,320)
-    private val remote=get("remote")=="On"
+    private fun loadScript()=get("script"+get("lang","English")).split(Regex("\\s+")).filter{it.isNotBlank()}
+    private var words=loadScript()
+    private var voice=get("pace").startsWith("Follow")
+    private var interval=60000/(get("wpm").toIntOrNull() ?:120).coerceIn(35,320)
+    private var remote=get("remote")=="On"
     private var attached=false
     private var base=-1;private var count=0
     private var last:StudioLive19.Scene?=null
     private var lastAlert:String?=null
+    private var lastCue=0L
     private var lastGap=0L
     private var drift=false
     private var band=0
@@ -119,6 +124,11 @@ internal class StudioOverlay19(val a:Activity,val p:Cam19,val feed:IslandFeed,va
     fun mount(){
         if(attached)return
         attached=true
+        val updated=loadScript()
+        if(words!=updated){index=0;talking=false;words=updated}
+        voice=get("pace").startsWith("Follow")
+        interval=60000/(get("wpm").toIntOrNull() ?:120).coerceIn(35,320)
+        remote=get("remote")=="On"
         if(on(30) && words.isNotEmpty()){
             script.apply{setTextColor(Color.WHITE);setBackgroundColor(0x55000000);gravity=Gravity.CENTER;textSize=20f;maxLines=4;setOnClickListener{talking=!talking;draw()};tag="studio19_script"}
             val g=when(get("pos")){"Centre"->Gravity.CENTER;"Bottom"->Gravity.BOTTOM;else->Gravity.TOP}
@@ -154,6 +164,7 @@ internal class StudioOverlay19(val a:Activity,val p:Cam19,val feed:IslandFeed,va
     fun guide():String?{
         val s=last ?:return null
         val lines=mutableListOf<String>()
+        if(on(11) && SystemClock.elapsedRealtime()<StudioLive19.expiry)lines+="Director • "+StudioLive19.cue
         if(on(8))lines+=s.hist+"   "+when{ s.luma<55->"Dark • try EV +";s.white>8->"Highlights • try EV −";else->"Y "+s.luma}
         if(on(16) && band>1)lines+="Possible banding • try "+if(get("mains")=="60 Hz")"1/60 or 1/120" else "1/50 or 1/100"
         if(on(27))lines+=when{ s.luma<55->"Use the main lens and add light";Studio19.profile(a,p) in 1..2->"Keep the lens level • step back for verticals";p.ordinal==4->"Frame at eye height • leave headroom";else->"Keep the horizon level • try the upper third"}
@@ -189,6 +200,10 @@ internal class StudioOverlay19(val a:Activity,val p:Cam19,val feed:IslandFeed,va
         if(feed.recording && gaps>lastGap)StudioLive19.add(a,p,feed.elapsed(),"Frame gap estimate")
         lastGap=gaps
         if(feed.recording && preview!=null)stop()
+        if(lastCue!=StudioLive19.expiry && on(11) && p==Cam19.MAIN && now<StudioLive19.expiry && !hot && !low){
+            lastCue=StudioLive19.expiry
+            return "Director • "+StudioLive19.cue
+        }
         return if(on(7))alert else warning
     }
 }

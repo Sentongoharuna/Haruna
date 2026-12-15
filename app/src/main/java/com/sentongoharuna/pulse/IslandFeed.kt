@@ -91,7 +91,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     fun photoStep(token:Int,title:String,count:Int=0,total:Int=0){
         if(token==sequence)event=Event(title,if(total>0)count.toFloat()/total else null,SystemClock.elapsedRealtime()+65000L,photo=true)
     }
-    fun photoDone(token:Int,uri:Uri?) { if(token==sequence){event=outcome(uri,true);remember(uri,true)} }
+    fun photoDone(token:Int,uri:Uri?) { if(token==sequence){event=outcome(uri,true);remember(uri,true);StudioLive19.add(app,page,0L,if(uri==null)"Photo failed" else "Photo saved")} }
     private fun outcome(uri:Uri?,photo:Boolean):Event{
         val valid=uri?.takeUnless { it==Uri.EMPTY }
         return Event(if(valid==null)"Check save" else if(photo)"Photo saved" else "Video saved",

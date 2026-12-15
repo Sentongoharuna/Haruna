@@ -11,6 +11,7 @@ import org.json.JSONObject
 
 internal object StudioCredentials19 {
     fun run(a:FieldStudioActivity,u:Uri,credential:Uri?,password:CharArray?):String{
+        require(android.os.Build.VERSION.SDK_INT>=28){"Content Credentials require Android 9 or later"}
         val image=a.contentResolver.getType(u)=="image/jpeg" || u.toString().endsWith(".jpg",true)
         val suffix=if(image)".jpg" else ".mp4"
         val src=File.createTempFile("claim",suffix,a.cacheDir)

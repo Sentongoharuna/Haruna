@@ -274,6 +274,7 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        StudioLive19.linked=false
         alive = false
         handler.removeCallbacksAndMessages(null)
         super.onPause()
@@ -403,6 +404,16 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
                 }
             }
             addView(markerRow)
+            val note19=android.widget.EditText(this@DevelopUgandaV262RemoteDirectorActivity).apply{
+                setSingleLine(true);hint="Cue for the camera Island";setTextColor(white);setHintTextColor(muted)
+                filters=arrayOf(android.text.InputFilter.LengthFilter(80))
+            }
+            addView(note19)
+            addView(action("SEND DIRECTOR CUE",cyan){
+                val message=note19.text.toString().trim()
+                if(message.isNotEmpty())sendCommand("CUE19 "+message)
+            })
+            addView(action("SCRIPT  •  PLAY / PAUSE",gold){sendCommand("PROMPT19")})
         }
         root.addView(controls)
 
@@ -440,6 +451,7 @@ class DevelopUgandaV262RemoteDirectorActivity : AppCompatActivity() {
 
     private fun updateConnection(connected: Boolean, recording: Boolean = false) {
         linked = connected
+        StudioLive19.linked=connected
         startButton.isEnabled = connected && !recording
         stopButton.isEnabled = connected && recording
         tally.text = if (!connected) "No remote tally" else if (recording) "Recording" else "Standby"

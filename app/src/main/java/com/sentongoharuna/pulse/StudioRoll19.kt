@@ -8,7 +8,7 @@ import org.json.JSONArray
 import kotlin.math.*
 
 internal class StudioRoll19(val c:Context):SensorEventListener{
-    private val manager=c.getSystemService(SensorManager::class.java)
+    private val manager=requireNotNull(c.getSystemService(SensorManager::class.java))
     private var since=0L
     private val data=JSONArray()
     private var filtered=0.0
