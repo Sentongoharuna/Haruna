@@ -36,6 +36,13 @@ internal fun studio19Checks(test:Instrumentation,app:Context,fold:Boolean)=with(
                 shot(name)
                 if(!on)press("restore")
             }
+            for(j in 1..40){
+                ui{a.go(j)}
+                val was=Studio19.on(app,Cam19.MAIN,j)
+                if(!was)press("switch")
+                check(ui{find("fs19_switch")?.isShown==true && find("fs19_restore")!=null})
+                if(!was)press("restore")
+            }
             ui{a.go(0)};press("stage4");shot("Review")
             if(!fold){
                 val file=java.io.File(a.cacheDir,"studio19-clip.mp4")
@@ -48,11 +55,53 @@ internal fun studio19Checks(test:Instrumentation,app:Context,fold:Boolean)=with(
                     val read=ClarityExport.info(a,proxy)
                     check(read.audio && read.duration>=1500 && maxOf(read.w,read.h)<=640)
                     check(ClarityExport.info(a,u).duration in 1950L..2050L)
+                    val edit=DevelopUgandaTranscriptArchiveEntry("a","MAIN",u,"",listOf(
+                        DevelopUgandaCaptionCue(1,0,600,"one"),
+                        DevelopUgandaCaptionCue(2,1000,1800,"two")
+                    ),null,emptyList())
+                    StudioMedia19.edit(a,edit,"2,1")
+                    val cut=requireNotNull(a.uri("copy34"))
+                    val edited=ClarityExport.info(a,cut)
+                    check(edited.duration in 1250L..1650L && edited.audio)
+                    a.contentResolver.delete(cut,null,null);a.set("copy34","")
                     android.util.Log.i("DU_Screen","Checked QC scan and proxy audio, size and duration • "+read.summary)
                     a.contentResolver.delete(proxy,null,null)
                     a.set("proxy","");a.set("proxyFor","")
                 }finally{file.delete()}
             }
         }finally{finish(a)}
+        if(!fold){
+            val activity=start(StudioRecordActivity::class.java){putExtra("p",0);putExtra("n",23)}
+            try{
+                fun key()=(find("fs19_shutter") as? android.widget.Button)?.text?.toString().orEmpty()
+                fun line()=(find("fs19_status") as? android.widget.TextView)?.text?.toString().orEmpty()
+                waitFor("Arm recorder"){key().startsWith("Arm")}
+                press("shutter")
+                waitFor("Encoder or unavailable report"){key()=="Record" || key()=="Try again"}
+                if(ui{key()=="Record"}){
+                    SystemClock.sleep(3600)
+                    shot("Armed")
+                    press("shutter")
+                    waitFor("Saving rolling buffer"){key()=="Stop and save"}
+                    SystemClock.sleep(1700);shot("Recording")
+                    press("shutter")
+                    waitFor("Saved field take"){line().startsWith("Saved on phone")}
+                    val u=requireNotNull(VideoReport.lastUri(app,Cam19.MAIN))
+                    val details=ClarityExport.info(app,u)
+                    check(details.duration>=1800 && details.w>0 && details.h>0)
+                    val r=android.media.MediaMetadataRetriever()
+                    try{
+                        r.setDataSource(app,u)
+                        val b=requireNotNull(r.getFrameAtTime(300000L,android.media.MediaMetadataRetriever.OPTION_CLOSEST))
+                        b.recycle()
+                    }finally{r.release()}
+                    android.util.Log.i("DU_Screen","Pre-roll decoded • "+details.duration+" ms • "+details.summary)
+                    shot("Saved")
+                }else{
+                    android.util.Log.i("DU_Screen","Emulator unavailable • "+ui{line()})
+                    shot("Unavailable")
+                }
+            }finally{finish(activity)}
+        }
     }
 }

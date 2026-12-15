@@ -71,6 +71,13 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
     private var rotation=0
     private var saving=false
     private var active=false
+    private val sound by lazy{Studio19.get(this,p,"recordMic","Off")=="On"}
+    private var microphone:StudioMic19?=null
+    private var locked19=false
+    private var announced=false
+    private var videoClock:Long?=null
+    private var audioStart=-1L
+    private var openedAt=0L
     private var text=""
     private var bitrate=16_000_000
     private var front:WindowAreaSessionPresenter?=null
@@ -88,11 +95,11 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val col=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xff07111e.toInt());setPadding(px15(14),px15(40),px15(14),px15(36))}
-        info=TextView(this).apply{setTextColor(0xff89ffe1.toInt());textSize=17f;text=Studio19.title(kind)+"   •   Checking hardware…"}
+        info=TextView(this).apply{tag="fs19_status";setTextColor(0xff89ffe1.toInt());textSize=17f;text=Studio19.title(kind)+"   •   Checking hardware…"}
         preview=TextureView(this).apply{surfaceTextureListener=this@StudioRecordActivity}
-        shutter=Button(this).apply{isEnabled=false;text="Stand by";setOnClickListener{
+        shutter=Button(this).apply{tag="fs19_shutter";isEnabled=false;text="Stand by";setOnClickListener{
             isEnabled=false
-            if(kind==28 && text!="Stop and save"){
+            if(kind==28 && text=="Record"){
                 countdown=true
                 lifecycleScope.launch{
                     for(i in (Studio19.get(this@StudioRecordActivity,p,"timer","3").toIntOrNull() ?:3) downTo 1){
@@ -105,7 +112,8 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
         }}
         col.addView(info);col.addView(preview,LinearLayout.LayoutParams(-1,0,1f));col.addView(shutter)
         setContentView(col)
-        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(Manifest.permission.CAMERA),19)
+        val requested=listOfNotNull(Manifest.permission.CAMERA,if(sound)Manifest.permission.RECORD_AUDIO else null)
+        if(requested.any{checkSelfPermission(it)!=PackageManager.PERMISSION_GRANTED})requestPermissions(requested.toTypedArray(),19)
         if(kind==28)subject()
     }
     private fun subject(){
@@ -132,11 +140,11 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
     }
     override fun onRequestPermissionsResult(code:Int,perms:Array<out String>,grant:IntArray){
         super.onRequestPermissionsResult(code,perms,grant)
-        if(code==19 && grant.firstOrNull()==PackageManager.PERMISSION_GRANTED)ready() else display("Camera permission is required.")
+        if(code==19 && grant.isNotEmpty() && grant.all{it==PackageManager.PERMISSION_GRANTED})ready() else display("Allow camera and selected microphone permissions, or turn off the mic.","")
     }
     override fun onResume(){super.onResume();alive=true;ready()}
     private fun ready(){
-        if(alive && preview.isAvailable && checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)display(Studio19.title(kind)+"   •   Silent video, foreground only",if(kind==23)"Arm "+seconds+" seconds" else "Enable preview")
+        if(alive && preview.isAvailable && checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED && (!sound || checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED))display(Studio19.title(kind)+(if(sound)"   •   Mic on while armed" else "   •   Silent video, foreground only"),if(kind==23)"Arm "+seconds+" seconds" else "Enable preview")
     }
     override fun onSurfaceTextureAvailable(t:SurfaceTexture,w:Int,h:Int)=ready()
     override fun onSurfaceTextureSizeChanged(t:SurfaceTexture,w:Int,h:Int){}
@@ -154,7 +162,7 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
                     require(fmt!=null){"Encoder has not delivered a format"}
                     val file=File.createTempFile("field19",".mp4",cacheDir);output=file
                     fun start(m:MediaMuxer):MediaMuxer{
-                        try{m.setOrientationHint(rotation);m.addTrack(requireNotNull(fmt));m.start();return m}
+                        try{m.setOrientationHint(rotation);m.addTrack(requireNotNull(fmt));microphone?.let{check(m.addTrack(requireNotNull(it.format))==1)};m.start();return m}
                         catch(e:Exception){m.release();throw e}
                     }
                     mux=start(MediaMuxer(file.absolutePath,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4))
@@ -184,7 +192,7 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
         rotation= ((chars[CameraCharacteristics.SENSOR_ORIENTATION] ?:90)-windowManager.defaultDisplay.rotation*90+360)%360
         val mime=if(kind==17)"video/apv" else "video/avc"
         val list=MediaCodecList(MediaCodecList.REGULAR_CODECS)
-        val sizes=map.getOutputSizes(MediaCodec::class.java).filter{
+        val sizes=map.getOutputSizes(MediaCodec::class.java).orEmpty().filter{
             (kind==19 && abs(it.width.toFloat()/it.height-ratio)<.018 || kind!=19 && it.width<=1920 && it.height<=1080) &&
                 map.getOutputMinFrameDuration(MediaCodec::class.java,it)<=34000000L
         }.sortedByDescending{it.width*it.height}
@@ -196,7 +204,7 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
             setInteger(MediaFormat.KEY_FRAME_RATE,30);setInteger(MediaFormat.KEY_BIT_RATE,bitrate)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1)
         }
-        text=size.toString()+"   "+mime.substringAfter('/')+"   •   silent"
+        text=size.toString()+"   "+mime.substringAfter('/')+if(sound)"   •   MIC ON" else "   •   silent"
         display("Checking "+text,"")
         val enc=MediaCodec.createEncoderByType(mime);encoder=enc
         enc.configure(format,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -204,7 +212,17 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
         val texture=requireNotNull(preview.surfaceTexture)
         val finder=map.getOutputSizes(SurfaceTexture::class.java).filter{it.width<=1280}.minByOrNull{abs(it.width.toFloat()/it.height-size.width.toFloat()/size.height)*10000-it.width} ?:size
         texture.setDefaultBufferSize(finder.width,finder.height);screen=Surface(texture)
-        active=true;lost=false
+        preview.post{
+            if(preview.width>0 && preview.height>0){
+                val portrait=rotation%180!=0
+                val aspect=if(portrait)finder.height.toFloat()/finder.width else finder.width.toFloat()/finder.height
+                val scale=aspect*preview.height/preview.width
+                preview.setTransform(android.graphics.Matrix().apply{
+                    setScale(minOf(1f,scale),minOf(1f,1/scale),preview.width*.5f,preview.height*.5f)
+                })
+            }
+        }
+        active=true;lost=false;videoClock=null;locked19=false;announced=false;audioStart=-1L
         manager.openCamera(id,object:CameraDevice.StateCallback(){
             override fun onOpened(device:CameraDevice){
                 if(!alive || !active){device.close();return}
@@ -217,9 +235,31 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
                         runCatching{
                             val request=device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply{
                                 surfaces.forEach{addTarget(it)}
-                                if(chars[CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE]==true)set(CaptureRequest.CONTROL_AE_LOCK,true)
+                                chars[CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES]?.firstOrNull{it.lower==30 && it.upper==30}?.let{set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,it)}
                             }
-                            s.setRepeatingRequest(request.build(),null,worker)
+                            val canLock=chars[CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE]==true
+                            val canWhite=chars[CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE]==true
+                            // Meter once before arming. Never re-meter on a change in subject or scene.
+                            val first=object:CameraCaptureSession.CaptureCallback(){
+                                var settled=0
+                                override fun onCaptureCompleted(session19:CameraCaptureSession,request19:CaptureRequest,result:TotalCaptureResult){
+                                    if(!active || s!==session || locked19)return
+                                    settled++
+                                    if(settled<8 && result[CaptureResult.CONTROL_AE_STATE]!=CaptureResult.CONTROL_AE_STATE_CONVERGED)return
+                                    if(canLock)request.set(CaptureRequest.CONTROL_AE_LOCK,true)
+                                    if(canWhite)request.set(CaptureRequest.CONTROL_AWB_LOCK,true)
+                                    runCatching{
+                                        session19.setRepeatingRequest(request.build(),null,worker)
+                                        locked19=true
+                                        ring.clear();used=0
+                                        if(!canLock)text+=" • AE lock unavailable"
+                                        encoder?.setParameters(Bundle().apply{putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME,0)})
+                                    }.onFailure{failure(it)}
+                                }
+                            }
+                            s.setRepeatingRequest(request.build(),first,worker)
+                            if(sound){microphone=StudioMic19(if(kind==23)seconds else 0);microphone?.open()}
+                            openedAt=SystemClock.elapsedRealtime()
                             worker.post(drain)
                         }.onFailure{failure(it)}
                     }
@@ -235,6 +275,7 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
             val enc=encoder ?:return
             if(!alive || !active)return
             try{
+                microphone?.pump()
                 val meta=MediaCodec.BufferInfo()
                 for(k in 0..9){
                     val i=enc.dequeueOutputBuffer(meta,0)
@@ -244,12 +285,13 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
                             val check=File.createTempFile("apv-check",".mp4",cacheDir)
                             try{val m=MediaMuxer(check.absolutePath,0);try{m.addTrack(enc.outputFormat)}finally{m.release()}}finally{check.delete()}
                         }
-                        display(text+"   •   ready","Record")
+
                     }else if(i<0)break
                     else{
                         try{
                             if(meta.size==0 || meta.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG!=0)continue
-                            if(!saving && kind!=23)continue
+                            if(videoClock==null)videoClock=System.nanoTime()/1000-meta.presentationTimeUs
+                            if(!locked19 || !saving && kind!=23)continue
                             val bytes=ByteArray(meta.size)
                             requireNotNull(enc.getOutputBuffer(i)).apply{position(meta.offset);limit(meta.offset+meta.size);get(bytes)}
                             val packet=Packet(meta.presentationTimeUs,meta.flags,bytes)
@@ -262,17 +304,26 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
                         }finally{enc.releaseOutputBuffer(i,false)}
                     }
                 }
+                if(!announced){
+                    if(locked19 && fmt!=null && videoClock!=null && (!sound || microphone?.format!=null)){
+                        announced=true;display(text+"   •   ready","Record")
+                    }else check(SystemClock.elapsedRealtime()-openedAt<9000){"Encoder not ready • try another camera or switch off the mic"}
+                }
                 worker.postDelayed(this,12)
             }catch(e:Exception){failure(e)}
         }
     }
     private fun write(packet:Packet){
-        if(base<0){if(!packet.key)return;base=packet.time}
+        if(base<0){if(!packet.key)return;base=packet.time;audioStart=base+(videoClock ?:0L)}
         val data=ByteBuffer.wrap(packet.data)
         val meta=MediaCodec.BufferInfo().apply{set(0,packet.data.size,packet.time-base,packet.flags)}
         requireNotNull(mux).writeSampleData(0,data,meta)
         frames++
         try{external?.writeSampleData(0,ByteBuffer.wrap(packet.data),meta)}catch(e:Exception){lost=true;closeDrive()}
+        microphone?.write(audioStart,audioStart+packet.time-base){buf,info->
+            requireNotNull(mux).writeSampleData(1,buf.duplicate(),info)
+            try{external?.writeSampleData(1,buf,info)}catch(e:Exception){lost=true;closeDrive()}
+        }
         if(frames%15==1)display("REC  "+StudioLive19.time((packet.time-base)/1000)+if(lost)"   Drive lost • internal" else "   "+text)
     }
     private fun closeDrive(){
@@ -280,7 +331,7 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
         runCatching{externalFd?.close()};externalFd=null
     }
     private fun close(){
-        worker.removeCallbacks(drain);active=false;saving=false
+        worker.removeCallbacks(drain);active=false;saving=false;microphone?.close();microphone=null
         runCatching{session?.close()};session=null;runCatching{lens?.close()};lens=null
         runCatching{encoder?.stop()};runCatching{encoder?.release()};encoder=null;fmt=null
         input?.release();input=null;screen?.release();screen=null

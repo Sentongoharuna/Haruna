@@ -73,11 +73,17 @@ internal fun FieldStudioActivity.mediaTools(i:Int){
             }
         }
         35->{choices("mask","Cover",listOf("Faces","Plate","Screen","Document"))
+            choices("maskStyle","Redaction",listOf("Solid","Blur"))
             edit("rect","Starting centre X, Y, width, height in percent","50,50,35,25")
             note("Masks are sampled. Review the full copy before sharing. A lost target can obscure the whole frame.")
             action("Render redacted copy"){withSource{StudioMedia19.mask(this,it)}}}
-        36->{note("Approximate equalisation • overlapping sounds cannot be independently isolated.")
-            StudioMedia19.bands.forEach{edit(it,it+"   /   gain in dB • −18 to +9","0")}
+        36->{choices("mixMode","Audio processing",listOf("Six bands","Learn from samples"))
+            val learn=get("mixMode")=="Learn from samples"
+            note(if(learn)"Add two or more isolated audio examples. The first six seconds of each train a local frequency mask. The estimate is mono and overlapping sources may leak through." else "Approximate equalisation • overlapping sounds cannot be independently isolated.")
+            StudioMedia19.bands.forEach{key->
+                edit(key,key+"   /   gain in dB • −18 to +9","0")
+                if(learn)action(if(uri("ref"+key)==null)"Add "+key+" example" else "Replace "+key+" example"){pick("ref"+key,"audio/*")}
+            }
             action("Export mixed audio with original video"){withSource{StudioMedia19.mix(this,it)}}}
         37->{action("Check HDR and remux original signal"){withSource{StudioMedia19.hdr(this,it)}}
             action("Make SDR comparison"){
@@ -284,6 +290,30 @@ internal object StudioMedia19{
             val limit=(2_000_000.0/meta.fps.coerceAtLeast(10f)).toLong()
             for(j in 1 until times.size)if(times[j]-times[j-1]>limit)rows+=times[j]/1000 to "Long frame interval"
         }finally{ex.release()}
+        if(meta.audio) {
+            val tmp=File.createTempFile("levels",".pcm",a.cacheDir)
+            try{
+                ff(listOf("-i",input(a,u),"-vn","-ar","16000","-ac","1","-f","s16le",tmp.path))
+                java.io.DataInputStream(tmp.inputStream().buffered()).use{stream->
+                    var pos=0L
+                    val buf=ByteArray(16000)
+                    var muted=0
+                    while(pos+buf.size<=tmp.length()){
+                        stream.readFully(buf)
+                        var peak=0;var near=0
+                        for(j in buf.indices step 2){
+                            val value=abs((buf[j+1].toInt() shl 8) or (buf[j].toInt() and 255))
+                            if(value>=32600)near++
+                            peak=max(peak,value)
+                        }
+                        if(near>=3)rows+=pos/32 to "Near-clipped audio"
+                        muted=if(peak<60)muted+1 else 0
+                        if(muted==6)rows+=max(0L,pos/32-2500L) to "Check silence"
+                        pos+=buf.size
+                    }
+                }
+            }finally{tmp.delete()}
+        }
         StudioLive19.save(a,u,rows.distinct().sortedBy{it.first})
         return "Found "+rows.distinct().size+" checks • tap Refresh readings"
     }
@@ -311,10 +341,26 @@ internal object StudioMedia19{
         }
         clips.indices.forEach{graph.append("[v"+it+"][a"+it+"]")}
         graph.append("concat=n="+clips.size+":v=1:a=1[v][a]")
-        render(a,"copy34",listOf("-i",input(a,entry.videoUri),"-filter_complex",graph.toString(),"-map","[v]","-map","[a]")+encode)
+        render(a,"copy34",listOf("-i",input(a,entry.videoUri),"-filter_complex",graph.toString(),"-map","[v]","-map","[a]","-r",ClarityExport.info(a,entry.videoUri).fps.roundToInt().takeIf{it in 1..60}?.toString() ?: "30")+encode)
         return "Saved "+clips.size+" lines"
     }
     fun mix(a:FieldStudioActivity,u:Uri):String{
+        if(a.get("mixMode")=="Learn from samples"){
+            val dir=tempDir(a)
+            fun decode(src:Uri,name:String,reference:Boolean):File{
+                val f=File(dir,name+".raw")
+                ff(listOf("-i",input(a,src))+(if(reference)listOf("-t","6") else emptyList())+listOf("-vn","-ac","1","-ar","24000","-f","s16le",f.path))
+                return f
+            }
+            try{
+                val refs=bands.mapNotNull{k->a.uri("ref"+k)?.let{decode(it,k,true) to a.num(k,0).coerceIn(-18,9)}}
+                require(refs.size>=2){"Choose at least two individual sound examples"}
+                val output=File(dir,"mix.pcm")
+                StudioSound19.process(refs,decode(u,"source",false),output)
+                render(a,"copy36",listOf("-i",input(a,u),"-f","s16le","-ar","24000","-ac","1","-i",output.path,"-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac"),"DU_Location")
+                return "Saved mono mix from "+refs.size+" learned profiles"
+            }finally{dir.deleteRecursively()}
+        }
         val hz=listOf(2500,65,170,450,8000,1100)
         val filter=bands.mapIndexed{i,k->"equalizer=f="+hz[i]+":width_type=o:width=1:g="+a.num(k,0).coerceIn(-18,9)}.joinToString(",")+",alimiter=limit=0.94"
         require(ClarityExport.info(a,u).audio){"No audio stream"}
@@ -422,8 +468,12 @@ internal object StudioMedia19{
         require(graph.isNotEmpty()){"No faces found. Use a manual region."}
         val file=File.createTempFile("mask",".txt",a.cacheDir)
         try{
-            file.writeText(graph.joinToString(","))
-            render(a,"copy35",listOf("-i",input(a,u),"-/filter:v",file.path)+encode,"DU_Redacted")
+            val blur=a.get("maskStyle")=="Blur"
+            val filter=if(blur)"[0:v]split=3[base][copy][m];[copy]boxblur=luma_radius=24:luma_power=3:chroma_radius=12[soft];[m]format=gray,lut=y=0,"+
+                graph.joinToString(",").replace("color=black","color=white")+"[matte];[base][soft][matte]maskedmerge[out]" else graph.joinToString(",")
+            file.writeText(filter)
+            val args=if(blur)listOf("-/filter_complex",file.path,"-map","[out]","-map","0:a?") else listOf("-/filter:v",file.path)
+            render(a,"copy35",listOf("-i",input(a,u))+args+encode,"DU_Redacted")
         }finally{file.delete()}
         return "Redacted copy saved • inspect every frame before sharing"
     }

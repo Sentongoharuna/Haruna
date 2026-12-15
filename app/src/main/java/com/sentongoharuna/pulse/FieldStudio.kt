@@ -75,7 +75,7 @@ internal object Studio19 {
         val terms=q.lowercase().split(Regex("[^a-z0-9]+")).filter{it.length>2 && it !in listOf("the","too","why","how","can","make","video","camera")}
         if(terms.isEmpty())return (1..40).toList()
         val extra=mapOf(8 to "dark black underexposed overexposed white light",16 to "flicker led strip waves",22 to "shaky shake tilt crooked",18 to "blurry blur soft grain sharp pixels",36 to "noise noisy voice noisy audio",23 to "missed moment before",39 to "slow internet send share",35 to "hide number car face",14 to "changing brightness")
-        return (1..40).map{n->n to terms.count{it in (catalogue[n-1]+" "+extra[n].orEmpty()).lowercase()}}.filter{it.second>0}.sortedByDescending{it.second}.map{it.first}
+        return (1..40).filter{it!=3}.map{n->n to terms.count{it in (catalogue[n-1]+" "+extra[n].orEmpty()).lowercase()}}.filter{it.second>0}.sortedByDescending{it.second}.map{it.first}
     }
     val io=java.util.concurrent.Executors.newSingleThreadExecutor()
 }
@@ -92,11 +92,14 @@ class FieldStudioActivity:AppCompatActivity(){
     private var working=false
     private var output:TextView?=null
     private var selected:Uri?=null
+    private var selectedPhoto:Uri?=null
     private var secret:((Uri)->Unit)?=null
     private val picker=registerForActivityResult(ActivityResultContracts.OpenDocument()){u->if(u!=null){
         if(pending=="cert")secret?.invoke(u) else {
             runCatching{contentResolver.takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION)}
-            if(pending=="source")selected=u else set(pending,u.toString())
+            if(pending=="source"){
+                if(n in listOf(15,24,25))selectedPhoto=u else selected=u
+            }else set(pending,u.toString())
             render()
         }
     }}
@@ -110,7 +113,7 @@ class FieldStudioActivity:AppCompatActivity(){
     internal fun set(k:String,v:String)=Studio19.put(this,p,k,v)
     internal fun num(k:String,d:Int)=get(k).toIntOrNull() ?:d
     internal fun uri(k:String)=get(k).takeIf{it.isNotBlank()}?.let(Uri::parse)
-    internal fun source(photo:Boolean=false)=selected ?: if(photo)PhotoLab.last(this,p) else VideoReport.lastUri(this,p)
+    internal fun source(photo:Boolean=false)=if(photo)selectedPhoto ?:PhotoLab.last(this,p) else selected ?:VideoReport.lastUri(this,p)
     internal fun status(s:String){output?.text=s}
     internal fun task(job:()->String){
         if(working){status("Finish the current job first");return}
@@ -163,7 +166,7 @@ class FieldStudioActivity:AppCompatActivity(){
         super.onCreate(state)
         p=Cam19.entries[(state ?: intent.extras)?.getInt("p")?.coerceIn(0,4) ?:0]
         n=(state ?: intent.extras)?.getInt("n")?.coerceIn(0,40) ?:0
-        selected=state?.getString("uri")?.let(Uri::parse);pending=state?.getString("key") ?:"source"
+        selectedPhoto=state?.getString("photo")?.let(Uri::parse);selected=state?.getString("uri")?.let(Uri::parse);pending=state?.getString("key") ?:"source"
         posture=if(resources.configuration.screenWidthDp>=600)"Unfolded" else "Phone"
         render()
         lifecycleScope.launch{WindowInfoTracker.getOrCreate(this@FieldStudioActivity).windowLayoutInfo(this@FieldStudioActivity).collect{l->
@@ -171,7 +174,7 @@ class FieldStudioActivity:AppCompatActivity(){
             if(next!=posture && !working){posture=next;render()}
         }}
     }
-    override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putInt("p",p.ordinal);out.putInt("n",n);out.putString("uri",selected?.toString());out.putString("key",pending)}
+    override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putInt("p",p.ordinal);out.putInt("n",n);out.putString("photo",selectedPhoto?.toString());out.putString("uri",selected?.toString());out.putString("key",pending)}
     @Deprecated("Activity back")
     override fun onBackPressed(){if(n>0)go(0) else super.onBackPressed()}
     private fun profile()=Studio19.profile(this,p)
@@ -209,7 +212,7 @@ class FieldStudioActivity:AppCompatActivity(){
         first.addView(label(if(n==0)"Field Studio" else "‹   Field Studio",26).apply{tag="fs19_home";setOnClickListener{go(0)}})
         val bar=LinearLayout(this)
         fun chip(s:String,id:String,f:()->Unit)=label(s,14,mint).apply{tag="fs19_"+id;minHeight=px15(46);gravity=Gravity.CENTER;box(this);setOnClickListener{if(!working)f()}}
-        bar.addView(chip(IslandDesk.name(p)+"  ▾","camera"){choose("Camera",IslandDesk.names){p=Cam19.entries[it];selected=null;render()}},LinearLayout.LayoutParams(0,-2,1f))
+        bar.addView(chip(IslandDesk.name(p)+"  ▾","camera"){choose("Camera",IslandDesk.names){p=Cam19.entries[it];selected=null;selectedPhoto=null;render()}},LinearLayout.LayoutParams(0,-2,1f))
         bar.addView(chip(Studio19.profiles[profile()]+"  ▾","profile"){profiles()},LinearLayout.LayoutParams(0,-2,1.6f))
         first.addView(bar)
         val order=get("layout"+posture,"Console • Scopes • Tools").split(" • ")
@@ -225,16 +228,26 @@ class FieldStudioActivity:AppCompatActivity(){
             }
         }
         if(n==0){
-            val q=EditText(this).apply{hint="Find a fix, e.g. video too dark";tag="fs19_query";setTextColor(Color.WHITE);setHintTextColor(ink);textSize=15f;setSingleLine(true)}
+            val q=EditText(this).apply{
+                hint="Find a fix, e.g. video too dark";tag="fs19_query";setTextColor(Color.WHITE);setHintTextColor(ink)
+                textSize=15f;setSingleLine(true);minHeight=px15(46)
+                setPadding(px15(14),px15(6),px15(14),px15(6));box(this,0xff0b1826.toInt())
+                imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            }
             if(Studio19.on(this,p,3))body.addView(q)
             val recommended=if(Studio19.on(this,p,1))listOfNotNull(StudioLive19.tip(p))+Studio19.suggestions[profile()] else emptyList()
             val list=when(section){0->(recommended+(1..40)).distinct();6->(1..40).toList();else->(1..40).filter{Studio19.stage(it)==listOf("","Prepare","Direct","Shoot","Review","Deliver")[section]}}
-            note(if(section==0 && recommended.isNotEmpty())"Suggested for "+Studio19.profiles[profile()]+"   /   40 tools" else "Select a tool or tap its ON / OFF tag")
+            val intro=if(section==0 && recommended.isNotEmpty())"Suggested for "+Studio19.profiles[profile()]+"   /   40 tools" else "Select a tool or tap its ON / OFF tag"
+            val countLabel=label(intro,14,ink);body.addView(countLabel)
             results=column();body.addView(results);cards(list)
             q.addTextChangedListener(object:android.text.TextWatcher{
                 override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){}
                 override fun onTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){}
-                override fun afterTextChanged(s:android.text.Editable?){cards(if(s.isNullOrBlank())list else Studio19.find(s.toString()))}
+                override fun afterTextChanged(s:android.text.Editable?){
+                    val found=if(s.isNullOrBlank())list else Studio19.find(s.toString())
+                    countLabel.text=if(s.isNullOrBlank())intro else when(found.size){0->"No matches";1->"Suggested fix";else->"Matching tools   /   "+found.size}
+                    cards(found)
+                }
             })
         }else{
             body.addView(label("%02d".format(java.util.Locale.US,n)+"   /   "+Studio19.title(n),21));note(Studio19.hint(n))
@@ -301,7 +314,8 @@ class FieldStudioActivity:AppCompatActivity(){
                     action("Test sustained write and removal"){task{StudioStore19.test(this,p)}}}
                 if(i==23)choices("seconds","Pre-roll seconds",listOf("3","5","10"))
                 if(i==28)choices("timer","Start delay",listOf("3","5","10"))
-                note("Dedicated silent camera • foreground only. A safety copy stays on this phone. The standard camera retains microphone recording.")
+                choices("recordMic","Microphone while armed",listOf("Off","On"))
+                note("Foreground only. With the microphone on, preview and pre-roll also capture sound. Stop or leave this camera to release it. A safety copy stays on this phone.")
                 action("Open recorder and test hardware","record"){startActivity(Intent(this,StudioRecordActivity::class.java).putExtra("p",p.ordinal).putExtra("n",i))}
                 if(i==19){action("Choose footage to reframe"){pick()};choices("aspect","Crop",listOf("9:16","16:9","1:1"));action("Export centred crop"){withSource{StudioMedia19.reframe(this,it)}}}
             }

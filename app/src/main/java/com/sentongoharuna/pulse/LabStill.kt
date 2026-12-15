@@ -130,7 +130,7 @@ internal object LabStill {
     }
 
     // In-place complex FFT. The inverse uses the conjugate sign and a 1/N scale per axis.
-    private fun fft(r:DoubleArray,i:DoubleArray,inverse:Boolean) {
+    internal fun fft(r:DoubleArray,i:DoubleArray,inverse:Boolean) {
         val n=r.size; var j=0
         for(a in 1 until n) {
             var bit=n shr 1
