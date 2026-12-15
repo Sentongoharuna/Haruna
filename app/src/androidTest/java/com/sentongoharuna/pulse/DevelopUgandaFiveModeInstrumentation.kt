@@ -279,8 +279,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // It is longer than a single 90 s interaction on a software GPU.
                         else if(name=="studioHomeRoutesAndSettings") future.get(240L,TimeUnit.SECONDS)
                         else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
+                        // Four CameraX finalizations, a manual stop, and the exposure CSV.
+                        else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)
                         else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
-                        else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureHoldsForOneMinute" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)
+                        else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)
                         else future.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     } catch (timeout: TimeoutException) {
                         Thread.getAllStackTraces().filterKeys {

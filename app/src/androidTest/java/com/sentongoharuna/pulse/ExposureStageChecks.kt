@@ -104,32 +104,49 @@ internal fun checkExposureTake(test:Instrumentation,app:Context)=with(GuideCheck
             SystemClock.sleep(350)
             saveWorkflowScreenshot(test,app,"HoldRecording")
             click("exposure_done")
-            awaitExposureDuration(a.exposureControl,start)
-            // A protected segment can be saving with recording != null. The
-            // shutter ignores taps then. Wait for progress in one active
-            // segment and check readiness and press on the same UI turn.
-            var activeFromNs = -1L
-            var previousUri: String? = null
-            waitFor("Active protected segment with an enabled stop control") {
-                val shutter = find("gi4_professional_record_tally")
-                val engine = a.exposureControl
-                val ns = engine.recordedNs
-                val uri = prefs.getString("original", null)
-                if (!a.studioRecording() || engine.betweenSegments ||
-                    shutter == null || !shutter.isEnabled || ns < 63_000_000_000L) {
-                    activeFromNs = -1L
-                    return@waitFor false
+            // The encoder and background exports can lag behind the emulator clock.
+            // Wait for four real, finalized 15 s files, then stop well inside the
+            // following file instead of racing its automatic cut on a busy device.
+            val completed=linkedSetOf<String>()
+            var segmentStartNs=-1L
+            var beforeStop=old
+            fun awaitRecorder(label:String,deadline:Long,ready:()->Boolean) {
+                while(!ui(ready)) {
+                    if(SystemClock.elapsedRealtime()>=deadline) {
+                        saveWorkflowScreenshot(test,app,"CompositionFailure")
+                        val state=ui {
+                            val e=a.exposureControl
+                            "recording="+a.studioRecording()+" ns="+e.recordedNs+" between="+e.betweenSegments+
+                                " saved="+completed.size+" trace="+(ExposureTrace.latest!=null)+
+                                " newFile="+(prefs.getString("original",null)!=beforeStop)
+                        }
+                        error("Timed out waiting for "+label+" · "+state)
+                    }
+                    SystemClock.sleep(200)
                 }
-                if (activeFromNs < 0 || previousUri != uri) {
-                    previousUri = uri
-                    activeFromNs = ns
+            }
+            awaitRecorder("active segment after four saves",start+140_000L) {
+                val shutter=find("gi4_professional_record_tally")
+                val engine=a.exposureControl
+                val ns=engine.recordedNs
+                val uri=prefs.getString("original",null)
+                if(uri!=null && uri!=old && completed.add(uri)) segmentStartNs=-1L
+                if(completed.size<4 || !a.studioRecording() || engine.betweenSegments ||
+                    shutter==null || !shutter.isEnabled) {
+                    segmentStartNs=-1L
+                    return@awaitRecorder false
                 }
-                if (ns - activeFromNs < 1_000_000_000L) return@waitFor false
+                if(segmentStartNs<0)segmentStartNs=ns
+                if(ns<63_000_000_000L || ns-segmentStartNs<3_000_000_000L)return@awaitRecorder false
+                beforeStop=uri
                 a.pressStudioRecord()
                 check(!shutter.isEnabled) { "Stop tap did not start finalization" }
                 true
             }
-            waitFor("All protected segments finalized"){!a.studioRecording() && ExposureTrace.latest!=null && prefs.getString("original",null)?.let{it!=old}==true}
+            awaitRecorder("last clip and exposure log",SystemClock.elapsedRealtime()+45_000L) {
+                !a.studioRecording() && !a.exposureControl.filming && ExposureTrace.latest!=null &&
+                    prefs.getString("original",null)?.let{it!=old && it!=beforeStop}==true
+            }
             verifyTrace(app,"Stage1-Exposure",true)
         } finally {finish(a)}
     }
