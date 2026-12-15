@@ -315,6 +315,7 @@
 <p id="presentationCaption">Keep the same textured surfaces in both views.</p>
 <div id="deskAdjust" hidden><label for="deskSlider" id="deskLabel">Photo split</label><input type="range" id="deskSlider" min="0" max="100" value="50"><output id="deskValue" for="deskSlider"></output></div>
 <section id="pairCheck" aria-label="Photo pair check" hidden>
+<output id="angle19"></output><label><input type="checkbox" id="strict19">Reject weak second views</label>
 <div class="pairHead"><strong>Pair check</strong><span id="pairSource"></span></div>
 <div id="pairState" role="status">Waiting for photo A</div>
 <div class="pairReadings"><canvas id="pairMap" width="320" height="156" aria-label="Shared image regions and measured feature displacement"></canvas>
@@ -345,7 +346,7 @@
 <label>Frame <input id="seek" type="range" min="0" max="1000" value="0" disabled></label>
 <details><summary>Capture settings</summary>
 <label>Camera travel <select id="direction"><option value="1">Right</option><option value="-1">Left</option></select></label>
-<label>Sampling <select id="step"><option value="7">Quick</option><option value="5" selected>Balanced</option><option value="3">Dense</option></select></label>
+<label>Sampling <select id="step"><option value="7">Quick</option><option value="5" selected>Balanced</option><option value="3">Dense</option><option value="2">Extra detail · RGB points</option></select></label>
 <label>Match filtering <select id="quality"><option value=".82">Standard</option><option value=".92">Strict</option></select></label>
 <label>Measured sideways travel in cm (optional) <input id="baseline" type="number" min=".1" max="1000" step="any"></label>
 <label>Horizontal lens field of view in degrees <input id="fov" type="number" min="20" max="150" value="61" step="any"></label>
@@ -635,6 +636,10 @@ async function loadPhotoPair(files){
 function captureLiveB(automatic=false){
  if(!live||!first||!presented||currentTime()<=firstTime||
   firstSize[0]!==frame.width||firstSize[1]!==frame.height||!differentFrames(first,presented))return;
+ if(el('strict19').checked && (!lastPairCheck || !lastPairCheck.ready || lastPairCheck.second!==presented)){
+  msg.textContent='Hold A and recapture B. '+el('angle19').textContent;
+  return;
+ }
  lockedBMessage=automatic===true?'B captured after 3 steady readings':'Photo B held';
  autoBEnabled=false;steadyB=[];
  capturedB=detailFrame(latestPreview)||sceneBitmap(presented);
@@ -1921,6 +1926,10 @@ function showPairCheck(e,action,reversed){
  box.dataset.frameTime=String(currentTime());
  const held=Boolean(capturedB&&!live);
  const ready=action==='Capture ready'&&!reversed;
+ const groups=[['upper left',0,1],['upper right',2,3],['middle left',4,5],['middle right',6,7],['lower left',8,9],['lower right',10,11]];
+ const missing=groups.filter(([,a,b])=>!e?.areas?.has(a)&&!e?.areas?.has(b)).map(g=>g[0]);
+ const confidence=e?Math.round(100*Math.min(1,e.matches.length/20)*e.areas.size/12*(ready?1:.45)):0;
+ el('angle19').textContent=e?'Coverage '+Math.round(e.areas.size/12*100)+'% · match confidence estimate '+confidence+'% · '+(missing.length?'Reframe '+missing.join(', '):'All six regions seen')+' · '+(ready?'Hold B here':action):'';
  box.dataset.quality=ready?'ready':'attention';
  el('pairState').textContent=held&&lockedBMessage?(ready?lockedBMessage:lockedBMessage+' · '+action):action;
  el('pairSource').textContent=live?'LIVE CAMERA':importedPhotos?'PHOTO PAIR':'HELD CAMERA PAIR';
@@ -1987,7 +1996,7 @@ function updateGuide() {
    reverse=-opt.travel;evidence=other;action='Opposite direction · check Camera travel';
   }
  }
- lastPairCheck={first,second:presented,at:currentTime(),reverse};
+ lastPairCheck={first,second:presented,at:currentTime(),reverse,ready:action==='Capture ready'};
  const ready=action==='Capture ready';
  guide.dataset.quality=ready?'good':'attention';
  const details=evidence.matches.length+' quick matches across '+evidence.areas.size+' of 12 areas · '+evidence.shift.toFixed(1)+' px sideways shift.';
@@ -2084,7 +2093,7 @@ function detailFrame(source) {
  if (!source) return null;
  const width=source.videoWidth||source.width, height=source.videoHeight||source.height;
  if (!width||!height) return null;
- const ratio=Math.min(1,720/Math.max(width,height));
+ const ratio=Math.min(1,(el('step').value==='2'?1440:720)/Math.max(width,height));
  const bitmap=document.createElement('canvas');
  bitmap.width=Math.max(1,Math.round(width*ratio));
  bitmap.height=Math.max(1,Math.round(height*ratio));

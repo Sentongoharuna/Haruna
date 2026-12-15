@@ -31,6 +31,9 @@
         android:resizeableActivity="true"
         android:supportsRtl="true">
 
+        <activity android:name=".FieldStudioActivity" android:exported="false" />
+        <activity android:name=".StudioRecordActivity" android:exported="false" />
+        <activity android:name=".StudioPairActivity" android:exported="false" />
         <activity android:name=".CameraIslandActivity" android:exported="false" android:screenOrientation="unspecified"/>
         <service android:name=".CameraIslandService" android:exported="false"
             android:stopWithTask="true" android:foregroundServiceType="specialUse">

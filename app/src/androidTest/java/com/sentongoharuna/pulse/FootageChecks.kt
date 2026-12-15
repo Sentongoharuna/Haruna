@@ -37,6 +37,14 @@ internal fun checkFootageMenu(test:Instrumentation,app:Context,fold:Boolean)=wit
         val p=DevelopUgandaCameraPage.MAIN
         val a=start(DevelopUgandaGeneralHubActivity::class.java)
         fun step(message:String){ android.util.Log.i("DU_Screen","Recording options fold=$fold: $message") }
+        fun pressReady(id:String){
+            waitFor("Enabled "+id){find(id)?.let{it.isEnabled && it.isShown}==true}
+            ui { check(requireNotNull(find(id)).performClick()) }
+        }
+        fun dismissReady(id:String){
+            ui{check(requireNotNull(find(id)).rootView.findViewById<android.widget.Button>(android.R.id.button2).performClick())}
+            waitFor("Closed "+id){find(id)?.isShown!=true}
+        }
         fun pic(n:String) {
             // The live feed keeps updating. Wait for the specific view to have a
             // visible layout, independent of other messages on the UI queue.
@@ -48,25 +56,25 @@ internal fun checkFootageMenu(test:Instrumentation,app:Context,fold:Boolean)=wit
             step("Saved $n")
         }
         try {
-            click("home_movie_quality")
+            pressReady("home_movie_quality")
             val original=FinderPlan.read(app,p)
             val originalStyle=Clarity.cameraStyle(app,p)
-            click("footage_1440");click("footage_full");click("footage_fast")
+            pressReady("footage_1440");pressReady("footage_full");pressReady("footage_fast")
             check(FinderPlan.read(app,p)==FinderPlan(1440,!original.full))
             check(Clarity.cameraStyle(app,p).motionRate!=originalStyle.motionRate)
             pic(if(fold)"PanelFold" else "PanelPhone")
-            click("footage_rich")
+            pressReady("footage_rich")
             check(ui {find("footage_boost")==null})
             step("Restoring camera-specific settings")
-            click("footage_restore")
+            pressReady("footage_restore")
             check(FinderPlan.read(app,p)==original && Clarity.cameraStyle(app,p)==originalStyle)
-            close("footage_status")
+            dismissReady("footage_status")
             if(fold) {
                 for(profile in DevelopUgandaModeProfiles.all().drop(1)) {
-                    click("home_mode_"+profile.page.name)
-                    click("home_movie_quality");click("footage_0")
+                    pressReady("home_mode_"+profile.page.name)
+                    pressReady("home_movie_quality");pressReady("footage_0")
                     check(FinderPlan.read(app,profile.page).lines==0 && FinderPlan.read(app,p)==original)
-                    click("footage_restore");close("footage_status")
+                    pressReady("footage_restore");dismissReady("footage_status")
                 }
             }
         } finally { finish(a) }
@@ -81,11 +89,11 @@ internal fun checkFootageMenu(test:Instrumentation,app:Context,fold:Boolean)=wit
                 label.contains("Preview") && label.contains("×") && !label.contains("Preview Unknown")
             }
             pic(if(fold)"LiveSignal" else "MainSignal")
-            click("resolution_footage")
+            pressReady("resolution_footage")
             val info=ui {(find("footage_status") as TextView).text.toString()}
             check(info.contains("Video") && info.contains("Preview") && info.contains("Encoder target"))
             pic(if(fold)"LiveQuality" else "MainQuality")
-            close("footage_status");close("resolution_summary")
+            dismissReady("footage_status");dismissReady("resolution_summary")
         } finally {finish(camera)}
     }
 }

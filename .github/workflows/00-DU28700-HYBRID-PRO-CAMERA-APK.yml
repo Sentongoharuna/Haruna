@@ -1,5 +1,5 @@
-name: 00 - DU 298.28 LIQUID-ISLAND APK
-# Builds V298.28 from the committed Android project.
+name: 00 - DU 298.29 FIELD-STUDIO APK
+# Builds V298.29 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29828-liquid-island'
+      - 'codex/du29829-field-studio'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29828' app/build.gradle.kts
-          grep -F 'versionName = "298.28-liquid-island"' app/build.gradle.kts
+          grep -F 'versionCode = 29829' app/build.gradle.kts
+          grep -F 'versionName = "298.29-field-studio"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -98,23 +98,29 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29828-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29829-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
 
+      - name: Verify Content Authenticity SDK
+        run: |
+          python3 ci/studio-sdk.py
+          unzip -p app/libs/contentauth.aar classes.jar >/tmp/c2pa.jar
+          javap -classpath /tmp/c2pa.jar org.contentauth.c2pa.C2PA org.contentauth.c2pa.SignerInfo org.contentauth.c2pa.SigningAlgorithm
+
       - name: Build app, unit tests and instrumentation APK
-        run: gradle --no-daemon -PduLiveIsland18=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+        run: gradle --no-daemon -PduFieldStudio19=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
 
       - name: Verify side-by-side package and launcher label
         run: |
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.island18'" stage0-package.txt
-          grep -F "DU Island 18" stage0-package.txt
-          grep -F "versionCode='29828'" stage0-package.txt
-          grep -F "versionName='298.28-liquid-island'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.studio19'" stage0-package.txt
+          grep -F "DU Studio 19" stage0-package.txt
+          grep -F "versionCode='29829'" stage0-package.txt
+          grep -F "versionName='298.29-field-studio'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           sha256sum "$apk" | tee island-apk.sha256
@@ -123,7 +129,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29828-LIQUID-ISLAND-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29829-FIELD-STUDIO-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -133,6 +139,31 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
+      - name: Check Studio 19, phone timeout and capture controls on phone and unfolded displays
+        timeout-minutes: 19
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            bash ci/check-studio.sh
+
+      - name: Publish Field Studio screenshots and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU29829-FIELD-STUDIO-FIELD19-${{ github.run_number }}
+          path: studio-checks/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Check motion, frame detail and Camera Island on phone and unfolded displays
         timeout-minutes: 19
@@ -154,7 +185,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29828-LIQUID-ISLAND-PREVIEW-${{ github.run_number }}
+          name: DU29829-FIELD-STUDIO-PREVIEW-${{ github.run_number }}
           path: island-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -179,7 +210,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29828-LIQUID-ISLAND-SCREENSHOTS-${{ github.run_number }}
+          name: DU29829-FIELD-STUDIO-SCREENSHOTS-${{ github.run_number }}
           path: steady-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -200,7 +231,7 @@ jobs:
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell setprop debug.hwui.renderer skiagl
-            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 115m gradle --no-daemon -PduLiveIsland18=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { timeout 12s adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || true; timeout 32s bash ci/collect-still.sh || true; timeout 16s adb pull /sdcard/Download/develop.uganda/. failed-downloads/ || true; free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt && base64 --decode Stage1-Continuous.csv.b64.txt > Stage1-Continuous.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
+            bash ci/observe-controls.sh & observer=$!; timeout --signal=TERM --kill-after=60s 115m gradle --no-daemon -PduFieldStudio19=true -Dorg.gradle.jvmargs=-Xmx1700m :app:connectedDebugAndroidTest --stacktrace || { timeout 12s adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || true; timeout 32s bash ci/collect-still.sh || true; timeout 16s adb pull /sdcard/Download/develop.uganda/. failed-downloads/ || true; free -m; cat /sys/fs/cgroup/memory.events || true; timeout 35s adb pull /sdcard/Pictures/develop.uganda/. . || true; timeout 10s adb pull /sdcard/Download/develop.uganda/Stage0-Emulator.txt.b64.txt && base64 --decode Stage0-Emulator.txt.b64.txt > Stage0-Emulator.txt || true; timeout 35s adb pull /sdcard/Download/develop.uganda/HDR-Record-Check.txt || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Exposure.csv.b64.txt && base64 --decode Stage1-Exposure.csv.b64.txt > Stage1-Exposure.csv || true; timeout 12s adb pull /sdcard/Download/develop.uganda/Stage1-Continuous.csv.b64.txt && base64 --decode Stage1-Continuous.csv.b64.txt > Stage1-Continuous.csv || true; timeout 12s adb logcat -d -s DU_DESIGN DU_Exposure DU_STARTUP AndroidRuntime DU_DeviceProbe CameraX ExtensionsManager; timeout 12s adb logcat -d -t 2000 -s DU_MAIN_PHOTO ImageCapture Camera2CameraImpl CameraStateRegistry; exit 1; }; kill "$observer" 2>/dev/null || true
             adb pull /sdcard/Download/DU-Mode-Faces.mp4 DU-Mode-Faces.mp4 || echo "Screen recording unavailable"
             adb pull /sdcard/Download/develop.uganda/Stage5-Detail.txt.b64.txt detail.b64 && base64 --decode detail.b64 > Stage5-Detail.txt && cat Stage5-Detail.txt
             for take in Photos Videos Motion; do adb pull "/sdcard/Download/develop.uganda/Stage4-$take.txt.b64.txt" "modes-$take.b64" && base64 --decode "modes-$take.b64" > "Stage4-$take.txt" && cat "Stage4-$take.txt" || exit 1; done
@@ -263,7 +294,7 @@ jobs:
       - name: Publish video, exposure and photo reports with phone and unfolded captures
         uses: actions/upload-artifact@v4
         with:
-          name: DU29828-LIQUID-ISLAND-REPORT-${{ github.run_number }}
+          name: DU29829-FIELD-STUDIO-REPORT-${{ github.run_number }}
           path: |
             DU-Mode-Faces.mp4
             Workflow-Six*.png
@@ -311,7 +342,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29828-LIQUID-ISLAND-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29829-FIELD-STUDIO-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Stage0-Emulator.txt
@@ -371,7 +402,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29828-LIQUID-ISLAND-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29829-FIELD-STUDIO-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

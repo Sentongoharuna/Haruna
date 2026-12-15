@@ -2598,6 +2598,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private val cameraKeyDown = mutableMapOf<Int, Pair<Long,String>>()
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if(window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.remote19(event)==true)return true
         val code = event.keyCode
         if (code != android.view.KeyEvent.KEYCODE_VOLUME_UP && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN)
             return super.dispatchKeyEvent(event)
@@ -19961,6 +19962,29 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         } catch (_: Exception) {
             "FOCUS A/B • CAPABILITY UNKNOWN"
         }
+    }
+
+    internal fun sequence19(){
+        val p=Cam19.entries[intent.getIntExtra("sequence19",0).coerceIn(0,4)]
+        fun triplet(key:String,def:String)=Studio19.get(this,p,key,def).split(",").mapNotNull{it.trim().toIntOrNull()}
+        val pos=triplet("abc","15,60,90");val d=triplet("dur","1800,700,2500")
+        if(pos.size!=3 || pos.any{it !in 0..100} || d.size!=3 || d.any{it !in 0..60000}){toast("Check A B C settings");return}
+        val token=++v255FocusPullGeneration
+        val cam=camera
+        val start=android.os.SystemClock.elapsedRealtime()
+        val easing=List(2){Studio19.get(this,p,"ease"+it)}
+        val tick=object:Runnable{
+            override fun run(){
+                if(token!=v255FocusPullGeneration || camera!==cam || !cameraActivityResumed)return
+                val t=(android.os.SystemClock.elapsedRealtime()-start).toInt()
+                val j=if(t<d[0]+d[1])0 else 1
+                val f=((t-if(j==0)0 else d[0]+d[1]).toFloat()/d[j*2].coerceAtLeast(1)).coerceIn(0f,1f)
+                val v=when(easing[j]){"Linear"->f;"Ease in"->f*f;"Ease out"->f*(2-f);else->f*f*(3-2*f)}
+                if(!v255ApplyFocusPercent((pos[j]+v*(pos[j+1]-pos[j])).toInt())){toast("Manual focus unavailable");return}
+                if(t<d.sum())window.decorView.postDelayed(this,40L)
+            }
+        }
+        tick.run()
     }
 
     private fun v255ApplyFocusPercent(percent: Int): Boolean {

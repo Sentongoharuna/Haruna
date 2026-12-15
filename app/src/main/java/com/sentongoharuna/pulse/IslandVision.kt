@@ -51,7 +51,7 @@ internal object IslandAnalysis {
 }
 
 /** Only one copy and one worker pass can be in flight, even if the UI is reattached. */
-internal class IslandVision(private val layer:View,private val preview:View,private val flags:IslandOptions):SensorEventListener {
+internal class IslandVision(private val layer:View,private val preview:View,private val flags:IslandOptions,private val page:Cam19):SensorEventListener {
     companion object { private val worker=Executors.newSingleThreadExecutor() }
     private val main=Handler(Looper.getMainLooper())
     private val gyro=layer.context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -169,6 +169,7 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
             }
             worker.execute {
                 val scan=runCatching{
+                    StudioLive19.frame(page,StudioLive19.analyse(frame))
                     val detail=pt?.let{tracker.update(frame,id,it.x,it.y,emptyList())?.bounds}
                     Triple(IslandAnalysis.read(frame),detail,detail?.let{IslandAnalysis.read(frame,it).detail} ?:0)
                 }.getOrNull()

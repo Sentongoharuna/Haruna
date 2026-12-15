@@ -7,7 +7,7 @@ plugins {
 }
 
 val stageNineBuild = providers.gradleProperty("duStage9").orNull == "true"
-val liveIsland18Build = providers.gradleProperty("duLiveIsland18").orNull == "true"
+val fieldStudio19Build = providers.gradleProperty("duFieldStudio19").orNull == "true"
 val focus16Build = providers.gradleProperty("duFocus16").orNull == "true"
 val island15Build = providers.gradleProperty("duIsland15").orNull == "true"
 val widgets14Build = providers.gradleProperty("duWidgets14").orNull == "true"
@@ -32,17 +32,17 @@ android {
         minSdk = 24
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29828
-        versionName = "298.28-liquid-island"
+        versionCode = 29829
+        versionName = "298.29-field-studio"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
     buildTypes {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
-            if (liveIsland18Build) {
-                applicationIdSuffix = ".island18"
-                manifestPlaceholders["duLauncherName"] = "DU Island 18"
+            if (fieldStudio19Build) {
+                applicationIdSuffix = ".studio19"
+                manifestPlaceholders["duLauncherName"] = "DU Studio 19"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -86,6 +86,9 @@ dependencies {
     }
     implementation("com.arthenica:smart-exception-java:0.2.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.7")
+    implementation(files("libs/contentauth.aar"))
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     val camerax = "1.7.0"
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.core:core-ktx:1.17.0")

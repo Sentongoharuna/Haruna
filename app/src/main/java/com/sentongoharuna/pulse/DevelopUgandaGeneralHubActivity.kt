@@ -814,6 +814,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             val floating=WorkflowSetup.button(home,"Camera Island   /   Live controls","home_island15") {
                 IslandDesk.open(home,session.current.page)
             }.apply { minHeight=dp(48);setTextColor(SignalLights.MINT) }
+            capture.addView(WorkflowSetup.button(home,"Field Studio   /   40 tools","home_studio19"){Studio19.open(home,session.current.page)})
             capture.addView(floating)
             homeActions["home.island15"]=OperatorAction("home.island15","Home","Camera Island and clarity"){floating.performClick()}
             homeActions["home.widget_studio"]=OperatorAction("home.widget_studio","Home","Widgets & switches") { design.performClick() }
@@ -3368,7 +3369,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     }
 
     private fun openWorkflowMap(stage: String? = null) {
-        WorkflowMap.show(this,cards.map { it.route }.filter { it.stage in WorkflowSetup.stages },::applyWorkflowSetup,stage)
+        WorkflowMap.show(this,cards.map { it.route }.filter { it.stage in WorkflowSetup.stages }+Studio19.routes(this),::applyWorkflowSetup,stage)
     }
 
     private fun routeCard(

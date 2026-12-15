@@ -35,11 +35,13 @@ import java.util.concurrent.atomic.AtomicInteger
 class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private val app: Context get() = targetContext
     private var current = 0
+    private var studio19Only=false
     private var islandOnly = false
     private var steadyOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        studio19Only = arguments?.getString("duCheck")=="studio19"
         islandOnly = arguments?.getString("duCheck") == "island15"
         steadyOnly = arguments?.getString("duCheck") == "graphite9"
         // A bare Instrumentation does not call onStart by itself. Starting here
@@ -247,7 +249,12 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if (islandOnly) roster.filter{it.first.startsWith("island") || it.first in setOf("mixedLightPhone","mixedLightFold","exposureContinuousLocalVideo")} else if (!steadyOnly) roster else {
+            if(studio19Only) listOf<Pair<String,()->Unit>>(
+                Pair("fieldStudioPhone",{studio19Checks(this,app,false)}),
+                Pair("fieldStudioFold",{studio19Checks(this,app,true)}),
+                Pair("finderAndVideoOnPhone",{checkFootageMenu(this,app,false)}),
+                Pair("finderAndVideoOnFold",{checkFootageMenu(this,app,true)})
+            ) else if (islandOnly) roster.filter{it.first.startsWith("island") || it.first in setOf("mixedLightPhone","mixedLightFold","exposureContinuousLocalVideo")} else if (!steadyOnly) roster else {
                 val quick = setOf("nightExposureAndTracking","sixStyleRoundTrip","sixPhone","sixFold","graphiteStyleAndExport","graphitePhone","graphiteFold",
                     "hardwareStateRendering",
                     "tactileSwitchesAndGestureCancellation",
@@ -288,6 +295,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // Mixed light also opens a live histogram, renders three panels,
                         // records a clip on phone, verifies its sensor trace and restores the lens.
                         else if(name=="mixedLightPhone" || name=="mixedLightFold") future.get(180L,TimeUnit.SECONDS)
+                        else if(name.startsWith("finderAndVideo") || name.startsWith("fieldStudio")) future.get(210L,TimeUnit.SECONDS)
                         else if(ceramicLayout || name.startsWith("shootMode") || name.startsWith("island17")) future.get(180L,TimeUnit.SECONDS)
                         // Four CameraX finalizations, a manual stop, and the exposure CSV.
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)

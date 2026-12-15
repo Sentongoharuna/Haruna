@@ -36,7 +36,9 @@ internal class LiveIsland private constructor(
     private var mergeAt=0L
     private var preferredUntil=0L
     private val mini=TextView(a)
-    private val vision=IslandVision(this,preview,flags)
+    private val vision=IslandVision(this,preview,flags,page)
+    private val studio=StudioOverlay19(a,page,feed,host)
+    fun remote19(event:KeyEvent)=studio.remote(event)
     private val reviewCard=IslandReview(a,page,flags){canLeave()}
     private val voice=IslandVoice(a,::message,::command)
     private var lastUse=SystemClock.elapsedRealtime()
@@ -233,6 +235,12 @@ internal class LiveIsland private constructor(
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
         column.addView(readout);column.addView(report)
+        studio.panel(column)
+        val tools=row()
+        key(tools,"field19","Studio"){if(canLeave())Studio19.open(a,page)}
+        key(tools,"events19","History"){studio.history()}
+        key(tools,"play19","Replay"){if(canLeave())studio.replay(column)}
+        key(tools,"abc19","A B C"){(a as? DevelopUgandaCameraActivity)?.sequence19()}
         val assist=row()
         key(assist,"mark","⚑  Mark"){command("Mark moment")}
         key(assist,"pick","Pick subject"){
@@ -385,7 +393,7 @@ internal class LiveIsland private constructor(
                         }
                         !enabled("swipe")->Unit
                         abs(dx)>abs(dy) && abs(dx)>dp(32)->next(if(dx<0)1 else -1)
-                        abs(dy)>dp(25)->{sound();fold(dy>0)}
+                        abs(dy)>dp(25)->{sound();fold(dy>0);if(dy>0)studio.history()}
                     }
                 }
             }
@@ -397,12 +405,13 @@ internal class LiveIsland private constructor(
         })
     }
     private fun suspendUI(){
-        vision.pause();voice.stop();removeCallbacks(tickFeedback)
+        studio.clear();vision.pause();voice.stop();removeCallbacks(tickFeedback)
         pick=false;removeCallbacks(endPick);removeCallbacks(tap);tapAt=0L
     }
     private fun fold(show:Boolean){
         if(show==expanded)return
         lastUse=SystemClock.elapsedRealtime()
+        if(!show)studio.stop()
         expanded=show
         meter.expanded=show
         flashUntil=0L
@@ -501,7 +510,7 @@ internal class LiveIsland private constructor(
                 "remaining"->remaining?.substringBefore(" ")+"m"
                 else->health?.power ?: "—"
             }
-            mini.text=value
+            mini.text=studio.pinned.ifBlank{value}
             mini.contentDescription="Open "+accessory+" "+value
             mini.setTextColor(if(accessory=="audio")SignalLights.ICE else flags.accent)
             if(changed && motion() && enabled("liquid")){
@@ -518,7 +527,7 @@ internal class LiveIsland private constructor(
             }
         }else if(!split)bubble.visibility=GONE
         if(split && bubble.text!=secondary){bubble.text=secondary;bubble.contentDescription="Open activity · "+secondary}
-        val desired=min(usable-right,dp(when{meter.minimal->50;expanded->348;wide->244;meter.wave->205;else->180}))
+        val desired=min(usable-right,dp(when{meter.minimal->50;expanded->348;wide->244;meter.wave->205+studio.size();else->180+studio.size()}))
         fun position(w:Int){
             val total=w+right
             val anchor=when(flags.index("position",4)){
@@ -605,6 +614,7 @@ internal class LiveIsland private constructor(
         visibleOwners[this]=true
         visibility=VISIBLE
         val now=SystemClock.elapsedRealtime()
+        studio.mount()
         if(now>=refreshAt){
             health=SignalLights.read(a)
             refreshAt=now+4000
@@ -640,7 +650,7 @@ internal class LiveIsland private constructor(
         }
         previousTracking=tracking
         val audioAlert=feed.audioWarning?.takeIf{rolling && enabled("soundCheck") && now-feed.peakAt<1500}
-        warning=audioAlert ?: vision.warning(now)
+        warning=studio.tick(now,hot,low,audioAlert ?: vision.warning(now),focus)
         if(warning!=previousWarning && warning!=null && enabled("alerts")){
             brief(requireNotNull(warning),now,2700L)
             feedback("warn")
@@ -686,13 +696,23 @@ internal class LiveIsland private constructor(
             else->status
         }
         val flashed=now<flashUntil
+        fun reading19(pin:String):String?=when(pin){
+            "Status"->status;"Battery"->if(enabled("battery"))sample?.power else null
+            "Zoom"->if(enabled("zoom"))zoom else null;"Audio"->if(enabled("audio"))level else null
+            "Detail"->detail;"Focus"->if(enabled("focus"))focus else null
+            "Storage"->if(enabled("storage"))sample?.space else null
+            else->null
+        }
+        val primary19=reading19(studio.pin(0))
         val displayed=when{
+            (hot || low) && Studio19.on(a,page,7)->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             event!=null->event.label
             pick->"Tap a detail below"
             voice.listening->"Listening…"
             flashed->flash
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             channel=="status" && item!=null && !rolling->item
+            channel=="status" && primary19!=null && !rolling->primary19
             else->primary
         }
         meter.line=displayed
@@ -730,6 +750,8 @@ internal class LiveIsland private constructor(
         }
         meter.invalidate()
         val side=when{
+            !hot && !low && studio.pin(1)=="Off"->null
+            !hot && !low && studio.pin(1)!=""->reading19(studio.pin(1))
             hot->"HOT"
             low->"LOW"
             rolling && displayed!=clock && enabled("clock")->clock.removePrefix("REC  ")
@@ -746,6 +768,7 @@ internal class LiveIsland private constructor(
             else->null
         }
         companionChannel=when{
+            !hot && !low && studio.pin(1)!=""->studio.pin(1).lowercase().replace("detail","clarity")
             hot->"heat"
             low->"storage"
             rolling && displayed!=clock && enabled("clock")->"status"
@@ -754,7 +777,10 @@ internal class LiveIsland private constructor(
             enabled("battery")->"battery"
             else->"zoom"
         }
+        studio.pinned=reading19(studio.pin(2)).orEmpty()
         accessory=when{
+            studio.pin(2)=="Off"->""
+            studio.pinned!=""->studio.pin(2).lowercase().replace("detail","clarity")
             peak!=null && channel!="audio"->"audio"
             detail!=null && channel!="clarity" ->"clarity"
             remaining!=null && channel!="remaining" ->"remaining"
@@ -772,6 +798,11 @@ internal class LiveIsland private constructor(
             val title=bits.joinToString("   ·   ").ifBlank{name+"   ·   "+mode().title}
             if(readout.text!=title)readout.text=title
             val lines=mutableListOf<String>()
+            studio.guide()?.let{lines+=it}
+            button("field19",!rolling,can)
+            button("play19",!rolling && Studio19.on(a,page,10),can && VideoReport.lastUri(a,page)!=null)
+            button("events19",Studio19.on(a,page,9))
+            button("abc19",a is DevelopUgandaCameraActivity && Studio19.on(a,Cam19.entries[a.intent.getIntExtra("sequence19",page.ordinal).coerceIn(0,4)],20))
             warning?.let{lines+=it}
             tracking?.let{lines+=it}
             detail?.let{lines+=it}

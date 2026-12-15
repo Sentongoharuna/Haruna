@@ -27,6 +27,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         val ms=(elapsed()*speed).toLong()
         if(moments.lastOrNull()?.let{ms-it<350}==true)return null
         moments+=ms
+        StudioLive19.add(app,page,ms,"Marked moment")
         return ms
     }
     fun mbps()=if(duration>=1000L && bytes>0)bytes*0.008/duration else null
@@ -54,7 +55,9 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     var bytes=0L
         private set
     private var sequence=0
+    private val roll19=StudioRoll19(app)
     fun begin(){
+        StudioLive19.begin(page);roll19.start(page)
         began=SystemClock.elapsedRealtime();duration=0;moments.clear();sound.reset();audioWarning=null;fps=null;gaps=null
         sequence++; recording=true; event=null; bytes=0;peakAt=0L;level=null;history.fill(0f)
     }
@@ -73,6 +76,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     fun saving(){event=Event("Saving video",null,SystemClock.elapsedRealtime()+30000L)}
     fun video(uri:Uri?){
         val completed=recording
+        StudioLive19.finish(app,page,uri,duration);roll19.end(uri)
         recording=false
         event=outcome(uri,false)
         remember(uri,false)

@@ -304,7 +304,7 @@ class CameraIslandService:Service() {
             val rules=IslandOptions(prefs,page)
             if(rules.on("jobs") && rules.on("uploads") && !queueWorker.isShutdown)
                 queueWorker.execute{queueSnapshot=DevelopUgandaDeliveryQueue.items(applicationContext)}
-            val tasks=IslandActivityCentre.lines(page,rules,queueSnapshot)
+            val tasks=IslandActivityCentre.lines(page,rules,queueSnapshot)+StudioLive19.dashboard(this@CameraIslandService,page,queueSnapshot,time)
             heading.text=if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(live==null && tasks.isNotEmpty())light.setTextColor(SignalLights.ICE)
             light.contentDescription=flag.first
