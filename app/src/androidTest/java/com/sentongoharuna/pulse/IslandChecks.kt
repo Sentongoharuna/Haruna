@@ -97,9 +97,24 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
             withChart { uri->
                 ui{FrameDetail.show(a,main,uri)}
                 waitFor("Five decoded samples"){find("focus16_cut4")!=null}
+                val tile="focus16_tile_1_0"
+                waitFor("Second sample visible in Review"){
+                    val v=find(tile) ?: return@waitFor false
+                    val rect=android.graphics.Rect()
+                    v.isShown && v.getGlobalVisibleRect(rect) && rect.height()>=v.height*3/4 && rect.width()>0
+                }
                 shot("Frames")
-                click("focus16_cut1")
-                waitFor("Clarity at selected moment"){(find("clarity_loupe") as? ClarityLoupe)?.result!=null}
+                val point=ui{
+                    val v=requireNotNull(find(tile))
+                    val xy=IntArray(2)
+                    v.getLocationOnScreen(xy)
+                    (xy[0]+v.width/2) to (xy[1]+v.height/2)
+                }
+                run("input tap "+point.first+" "+point.second)
+                waitFor("Clarity at selected moment and horizontal position"){
+                    val loupe=find("clarity_loupe") as? ClarityLoupe
+                    loupe?.result!=null && loupe.style.x==18
+                }
                 shot("Inspect")
                 close("clarity_loupe")
                 close("focus16_cut1")

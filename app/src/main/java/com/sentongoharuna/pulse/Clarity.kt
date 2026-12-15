@@ -33,9 +33,12 @@ internal object Clarity {
                recording:()->Boolean,rebind:()->Unit) {
         Panel(a,p,view,null,0L,recording,rebind).show(first,summary)
     }
-    fun review(a:Activity,u:Uri,at:Long) {
+    fun review(a:Activity,u:Uri,at:Long) = reviewCrop(a,u,at,null)
+    fun reviewCrop(a:Activity,u:Uri,at:Long,x:Int?) {
         val p=ResolutionReceipt.read(a,u)?.page?.let { runCatching { DevelopUgandaCameraPage.valueOf(it) }.getOrNull() }
-        Panel(a,p ?: DevelopUgandaModeProfiles.selected(a).page,null,u,at,{false},{}).show(null,"Reading video…")
+        val panel=Panel(a,p ?: DevelopUgandaModeProfiles.selected(a).page,null,u,at,{false},{})
+        if(x!=null)panel.style=panel.style.copy(x=x.coerceIn(0,100),y=50)
+        panel.show(null,"Reading video…")
     }
     fun prepare(a:Activity,direct:Boolean=false) {
         val body=WorkflowSetup.column(a)

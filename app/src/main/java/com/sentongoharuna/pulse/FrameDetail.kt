@@ -17,9 +17,9 @@ import kotlin.math.abs
 internal object FrameDetail {
     private val work=Executors.newSingleThreadExecutor()
     data class Cut(val ms:Long,val tile:Bitmap,val density:Double)
-    fun inspect(b:Bitmap,ms:Long,x:Float=.5f,marks:Boolean=true):Cut {
-        val w=minOf(b.width,480)
-        val h=minOf(b.height,184)
+    fun inspect(b:Bitmap,ms:Long,x:Float=.5f,marks:Boolean=true,across:Boolean=false):Cut {
+        val w=if(across)minOf(maxOf(1,b.width/3),288) else minOf(b.width,480)
+        val h=minOf(b.height,if(across)maxOf(1,w*2/3) else 184)
         val left=(b.width*x-w/2).toInt().coerceIn(0,b.width-w)
         val pixels=IntArray(w*h)
         b.getPixels(pixels,0,w,left,(b.height-h)/2,w,h)
@@ -48,6 +48,15 @@ internal object FrameDetail {
         val status=WorkflowSetup.title(a,"Reading the saved video…")
         body.addView(status)
         body.addView(WorkflowSetup.title(a,"Tap a crop to compare or save a separate clarity copy. Edge density depends on scene texture and noise."))
+        // Fold-aware dialogs measure their initial content once. Reserve the
+        // real scrollable area before decoding, then fill the slots in order.
+        val slots=List(count) {
+            LinearLayout(a).apply{
+                orientation=LinearLayout.VERTICAL
+                minimumHeight=a.px15(if(across)113 else 146)
+                body.addView(this)
+            }
+        }
         val alive=AtomicBoolean(true)
         val dialog=WorkflowSetup.sheet(a,IslandDesk.name(page)+"  /  Frame detail",body)
         dialog.setOnDismissListener{alive.set(false)}
@@ -55,16 +64,19 @@ internal object FrameDetail {
         fun showCut(index:Int,parts:List<Cut>){
             val at=parts.first().ms
             val row=LinearLayout(a).apply{gravity=Gravity.CENTER;orientation=LinearLayout.HORIZONTAL}
-            for(part in parts){
+            val slot=slots[index]
+            for((column,part) in parts.withIndex()){
+                val x=if(across)listOf(18,50,82)[column] else 50
                 row.addView(ImageView(a).apply{
                     setImageBitmap(part.tile);scaleType=ImageView.ScaleType.FIT_CENTER
-                    contentDescription="Inspect frame at "+at+" ms"
-                    setOnClickListener{Clarity.review(a,uri,at)}
+                    tag="focus16_tile_"+index+"_"+column
+                    contentDescription="Inspect frame at "+at+" ms, "+x+" percent across"
+                    setOnClickListener{Clarity.reviewCrop(a,uri,at,x)}
                 },LinearLayout.LayoutParams(0,a.px15(if(across)66 else 98),1f))
             }
-            body.addView(row)
+            slot.addView(row)
             val label=String.format(Locale.US,"%.2f s    ·    ",at/1000.0)+parts.joinToString("   /   "){String.format(Locale.US,"%.1f%%",it.density)}+" edges"
-            body.addView(WorkflowSetup.button(a,label,"focus16_cut"+index){Clarity.review(a,uri,at)})
+            slot.addView(WorkflowSetup.button(a,label,"focus16_cut"+index){Clarity.reviewCrop(a,uri,at,50)})
         }
         work.execute{
             var done=0
@@ -84,7 +96,7 @@ internal object FrameDetail {
                     val pieces=runCatching {
                         val b=reader.getFrameAtTime(t*1000L,MediaMetadataRetriever.OPTION_CLOSEST) ?: return@runCatching emptyList<Cut>()
                         try {
-                            if(across)listOf(.18f,.50f,.82f).map{inspect(b,t,it,marks)}
+                            if(across)listOf(.18f,.50f,.82f).map{inspect(b,t,it,marks,true)}
                             else listOf(inspect(b,t,.5f,marks))
                         }finally{b.recycle()}
                     }.getOrNull().orEmpty()
@@ -95,6 +107,7 @@ internal object FrameDetail {
                 }
             } catch(_:Exception){}finally{runCatching{reader.release()}}
             a.runOnUiThread{
+                if(valid())slots.filter{it.childCount==0}.forEach{it.visibility=android.view.View.GONE}
                 if(valid())status.text=if(done==0)"Could not decode this clip. Open the original from Review."
                     else "$done / $count crops   ·   "+(if(across)"Left / centre / right" else "Centre")+
                         if(marks)"   ·   Mint edge marks" else "   ·   Original pixels"
