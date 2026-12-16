@@ -71,7 +71,7 @@ internal object ClarityExport {
         }
     }
 
-    class Task(val host:Activity,val uri:Uri,val settings:ClarityStyle,val light:MixedLook?=null,val done:(Result<Uri>)->Unit) {
+    class Task(val host:Activity,val uri:Uri,val settings:ClarityStyle,val light:MixedLook?=null,val detail:Detail28?=null,val done:(Result<Uri>)->Unit) {
         private var transformer:Transformer?=null
         private var job=0L
         private var file:File?=null
@@ -95,11 +95,12 @@ internal object ClarityExport {
             read(host,uri) { meta ->
                 if(cancelled) return@read
                 try {
-                    require(settings.applies || light?.graded==true) { "Enable a filter before saving" }
+                    require(settings.applies || light?.graded==true || detail?.active==true) { "Enable a filter before saving" }
                     requireNotNull(meta) { "Video details unavailable" }
                     val tmp=File.createTempFile("clarity-", ".mp4",host.cacheDir)
                     file=tmp
-                    val effects=mutableListOf<androidx.media3.common.Effect>(ClarityEffect(settings))
+                    val effects=mutableListOf<androidx.media3.common.Effect>()
+                    if(detail!=null)effects.add(DetailEffect28(detail)) else effects.add(ClarityEffect(settings))
                     if(light?.graded==true)effects.add(MixedEffect(light))
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
                         Effects(emptyList(),effects)).build()
@@ -125,10 +126,20 @@ internal object ClarityExport {
                                         check(saved.w==meta.w && saved.h==meta.h) { "Encoder changed the dimensions" }
                                         check(!meta.audio || saved.audio) { "Audio track missing" }
                                         check(saved.duration>0) { "Empty output" }
-                                        if(light!=null && meta.duration>0){
+                                        if((detail!=null || light!=null) && meta.duration>0){
                                             check(kotlin.math.abs(saved.duration-meta.duration)<=maxOf(300L,meta.duration/100)){ "Copy duration changed" }
                                         }
-                                        publish(host.applicationContext,tmp,if(light==null)"DU_Clarity" else "DU_MixedLight")
+                                        if(detail!=null){
+                                            val original=TakeCheck28.inspect(host.applicationContext,uri)
+                                            val checked=TakeCheck28.inspect(host.applicationContext,Uri.fromFile(tmp))
+                                            check(checked.count==original.count && kotlin.math.abs(checked.span-original.span)<50000L){"Frame timing changed"}
+                                            check(!checked.early || original.early){"Audio ended early"}
+                                        }
+                                        publish(host.applicationContext,tmp,when{
+                                            detail!=null->"DU_Detail"
+                                            light!=null->"DU_MixedLight"
+                                            else->"DU_Clarity"
+                                        })
                                     }
                                     tmp.delete()
                                     host.runOnUiThread {
@@ -141,7 +152,7 @@ internal object ClarityExport {
                             override fun onError(composition:Composition,result:ExportResult,exception:ExportException) {
                                 fail(exception)
                             }
-                        }).build().also { it.start(composition,tmp.absolutePath);job=IslandActivityCentre.begin(if(light==null)"Clarity export" else "Light export",engine=it) }
+                        }).build().also { it.start(composition,tmp.absolutePath);job=IslandActivityCentre.begin(if(detail!=null)"Vivid Detail" else if(light==null)"Clarity export" else "Light export",engine=it) }
                 } catch(e:Exception) { fail(e) }
             }
         }

@@ -36,6 +36,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private val app: Context get() = targetContext
     private var current = 0
     private var entryOnly=false
+    private var detailOnly=false
     private var interviewOnly=false
     private var clarityOnly=false
     private var studio19Only=false
@@ -44,6 +45,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        detailOnly = arguments?.getString("duCheck")=="detail28"
         interviewOnly = arguments?.getString("duCheck")=="interview27"
         entryOnly = arguments?.getString("duCheck")=="entry24"
         clarityOnly = arguments?.getString("duCheck")=="clarity22"
@@ -257,7 +259,11 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if(interviewOnly) listOf<Pair<String,()->Unit>>(Pair("interview27Export",{checkExport27(this,app)}),
+            if(detailOnly) listOf<Pair<String,()->Unit>>(
+                Pair("detail28Export",{checkDetail28(this,app)}),
+                Pair("detail28Phone",{uiDetail28(this,app,false)}),
+                Pair("detail28Fold",{uiDetail28(this,app,true)}))
+            else if(interviewOnly) listOf<Pair<String,()->Unit>>(Pair("interview27Export",{checkExport27(this,app)}),
                 Pair("interview27Phone",{uiInterview27(this,app,false)}),
                 Pair("interview27Fold",{uiInterview27(this,app,true)}))
             else if(entryOnly) listOf<Pair<String,()->Unit>>(
@@ -312,7 +318,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name.startsWith("finderAndVideo") || name.startsWith("fieldStudio")) future.get(210L,TimeUnit.SECONDS)
                         // The two Island walks now open 40 Engine cards, take 19 extra screenshots
                         // and exercise the temporal render and A/B viewer in addition to five cameras.
-                        else if(name.startsWith("interview27")) future.get(615L,TimeUnit.SECONDS)
+                        else if(name.startsWith("interview27") || name.startsWith("detail28")) future.get(615L,TimeUnit.SECONDS)
                         else if(name.startsWith("entry24")) future.get(540L,TimeUnit.SECONDS)
                         // Includes 22 screenshots and frame decoding on the software GPU.
                         else if(name.startsWith("clarity22")) future.get(390L,TimeUnit.SECONDS)

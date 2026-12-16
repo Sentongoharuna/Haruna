@@ -1,5 +1,5 @@
-name: 00 - DU 298.37 CAMERA-ENGINE APK
-# Builds V298.37 from the committed Android project.
+name: 00 - DU 298.38 CAMERA-ENGINE APK
+# Builds V298.38 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29837-interview'
+      - 'codex/du29838-valley-detail'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29837' app/build.gradle.kts
-          grep -F 'versionName = "298.37-interview"' app/build.gradle.kts
+          grep -F 'versionCode = 29838' app/build.gradle.kts
+          grep -F 'versionName = "298.38-valley-detail"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -98,7 +98,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29837-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29838-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -125,10 +125,10 @@ jobs:
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.camera27'" stage0-package.txt
-          grep -F "DU Camera 27" stage0-package.txt
-          grep -F "versionCode='29837'" stage0-package.txt
-          grep -F "versionName='298.37-interview'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.camera28'" stage0-package.txt
+          grep -F "DU Camera 28" stage0-package.txt
+          grep -F "versionCode='29838'" stage0-package.txt
+          grep -F "versionName='298.38-valley-detail'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           sha256sum "$apk" | tee island-apk.sha256
@@ -137,7 +137,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29837-CAMERA-ENGINE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29838-CAMERA-ENGINE-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -147,6 +147,31 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
+      - name: Test Vivid Detail export, timing and phone and unfolded controls
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            bash ci/check-detail.sh
+
+      - name: Publish detail test, timing report and Android screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU29838-DETAIL-${{ github.run_number }}
+          path: detail-evidence/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Test interview tracking, timeline, burn-in and independent decoding
         timeout-minutes: 30
@@ -168,12 +193,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29837-INTERVIEW-${{ github.run_number }}
+          name: DU29838-INTERVIEW-${{ github.run_number }}
           path: interview-evidence/
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Test Camera 27, five Island stages, eight pages and notification access on phone and unfolded screens
+      - name: Test Camera 28, five Island stages, eight pages and notification access on phone and unfolded screens
         timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -193,7 +218,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29837-CAMERA-ENTRY-${{ github.run_number }}
+          name: DU29838-CAMERA-ENTRY-${{ github.run_number }}
           path: entry-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -218,7 +243,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29837-CAMERA-ENGINE-FIELD19-${{ github.run_number }}
+          name: DU29838-CAMERA-ENGINE-FIELD19-${{ github.run_number }}
           path: studio-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -243,7 +268,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29837-CAMERA-ENGINE-PREVIEW-${{ github.run_number }}
+          name: DU29838-CAMERA-ENGINE-PREVIEW-${{ github.run_number }}
           path: island-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -268,7 +293,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29837-CAMERA-ENGINE-SCREENSHOTS-${{ github.run_number }}
+          name: DU29838-CAMERA-ENGINE-SCREENSHOTS-${{ github.run_number }}
           path: steady-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -352,7 +377,7 @@ jobs:
       - name: Publish video, exposure and photo reports with phone and unfolded captures
         uses: actions/upload-artifact@v4
         with:
-          name: DU29837-CAMERA-ENGINE-REPORT-${{ github.run_number }}
+          name: DU29838-CAMERA-ENGINE-REPORT-${{ github.run_number }}
           path: |
             DU-Mode-Faces.mp4
             Workflow-Six*.png
@@ -400,7 +425,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29837-CAMERA-ENGINE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29838-CAMERA-ENGINE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Stage0-Emulator.txt
@@ -460,7 +485,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29837-CAMERA-ENGINE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29838-CAMERA-ENGINE-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

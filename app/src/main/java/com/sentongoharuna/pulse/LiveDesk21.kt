@@ -137,6 +137,8 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         }
         box.bringToFront();back.isEnabled=true
         val sensor=a.exposureEngine()
+        if(page=="Controls" && a is DevelopUgandaCameraActivity && Detail28.supports(p))
+            key(row(),"Vivid Detail","detail28"){close();DetailDesk28(a).show()}
         if(page=="Controls" && p==DevelopUgandaCameraPage.INTERVIEW)
             key(row(),"Interview Intelligence","interview27"){close();(a as? DevelopUgandaCameraActivity)?.readings27?.show()}
         when(page){

@@ -2371,6 +2371,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var studioCurve = "Smooth"
     private var studioReview: CameraTakeReview? = null
 
+    internal fun applyDetail28(){ if(recording==null && !proPhotosPending)bindCamera() }
     internal fun studioRecording() = recording != null
     internal fun studioRefreshable() = cameraActivityResumed && !isFinishing && !isDestroyed
     internal fun openStudioAudio() { viewfinderControls?.openAudio() }
@@ -12326,6 +12327,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         DevelopUgandaFivemods9DualOutputExporter.TakeMetadata(
             takeId = takeId,
             mode = currentCameraPage().name,
+            detail28 = Detail28.regular(this,currentCameraPage())?.takeIf{it.active && it.auto && mixedSdr()},
             capturedAtMs = System.currentTimeMillis(),
             operator = reporterName,
             locationName = placeName.takeIf { it.isNotBlank() && it != "Locating…" },
@@ -16922,6 +16924,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             if (!hadError) {
                                 ResolutionReceipt.save(this,cleanUri,resolutionRequest)
                                 rememberOriginal(cleanUri,true)
+                                TakeCheck28.saved(this,currentCameraPage(),cleanUri)
                             }
                             interviewMarkerButton?.visibility = View.GONE
                             crashSafeTake?.onSegmentFinalized(

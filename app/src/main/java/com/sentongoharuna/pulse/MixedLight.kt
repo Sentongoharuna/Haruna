@@ -104,7 +104,13 @@ internal class MixedLens(
     private val inherited=base23.look(mode==ShootMode.VIDEO,
         opticalAvailable && (host as? DevelopUgandaCameraActivity)?.v254StabilizationPolicy().let{it==null || it=="DEVICE"}).let{
         // The normal video profile uses a gentle shoulder and shadow lift. Keep colour neutral.
-        if(mode==ShootMode.VIDEO && base23.tone)it.copy(lift=2,shoulder=2) else it
+        val recipe=Detail28.regular(host,page)
+        when{
+            // Keep supported optical stabilisation. Leave the factory tone operator intact.
+            mode==ShootMode.VIDEO && recipe?.nativeTone==true -> it.copy(lift=0,shoulder=0)
+            mode==ShootMode.VIDEO && base23.tone -> it.copy(lift=2,shoulder=2)
+            else -> it
+        }
     }
     var look=if(WorkflowSetup.prefs(host).contains(key))MixedLook.read(host,key) else inherited
         private set

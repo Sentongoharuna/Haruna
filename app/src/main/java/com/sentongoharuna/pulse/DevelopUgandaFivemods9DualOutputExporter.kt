@@ -84,7 +84,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val interviewSpeaker: String = "",
         val interviewTitleBurnIn: Boolean = false,
         val interviewMarkers: List<InterviewTakeMarker> = emptyList(),
-        val interviewPlan: Plan27? = null
+        val interviewPlan: Plan27? = null,
+        val detail28: Detail28? = null
     )
 
     data class Outcome(
@@ -133,7 +134,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val firstVideoTimeUs: Long,
         val lastVideoTimeUs: Long,
         val videoSamples: Long,
-        val timelineFingerprint: Long
+        val timelineFingerprint: Long,
+        val hdr28: Boolean = false
     )
 
     private data class PreparedAssemblyClip(
@@ -314,10 +316,13 @@ class DevelopUgandaFivemods9DualOutputExporter(
             overlays += RecognitionVideoOverlay(context.applicationContext, request.cleanUri, request.take.recognition, request.replayEdits)
         }
 
+        val effects=mutableListOf<androidx.media3.common.Effect>()
+        val detail=request.take.detail28?.takeIf{it.active && it.auto && previous==null && !cleanProbe.hdr28}
+        if(detail!=null)effects+=DetailEffect28(detail)
+        if(overlays.isNotEmpty())effects+=OverlayEffect(overlays)
         val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(request.cleanUri).build())
-            // No Presentation, rate conversion, crop, grade or speed effect:
-            // the BRAND stream keeps CLEAN's source timeline and geometry.
-            .setEffects(Effects(emptyList(), if (overlays.isEmpty()) emptyList() else listOf(OverlayEffect(overlays))))
+            // One full-size render. Captions, graphics and face readings stay above the grade.
+            .setEffects(Effects(emptyList(),effects))
             .build()
         val composition = Composition.Builder(
             listOf(EditedMediaItemSequence.withAudioAndVideoFrom(listOf(edited)))
@@ -325,7 +330,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
 
         val videoBitrate = cleanProbe.bitrate
             .takeIf { it > 0L }
-            ?.coerceIn(2_000_000L, 80_000_000L)
+            ?.coerceIn(2_000_000L, if(detail!=null)150_000_000L else 80_000_000L)
             ?.toInt()
             ?: 18_000_000
         val videoMime = cleanProbe.mime?.takeIf { it.startsWith("video/") } ?: MimeTypes.VIDEO_H264
@@ -851,11 +856,13 @@ class DevelopUgandaFivemods9DualOutputExporter(
         var track = -1
         var mime: String? = null
         var frameRate: Int? = null
+        var hdr28=false
         for (index in 0 until extractor.trackCount) {
             val format = extractor.getTrackFormat(index)
             val candidate = format.getString(MediaFormat.KEY_MIME)
             if (candidate?.startsWith("video/") == true) {
                 track = index
+                hdr28=Detail28.hdr(format)
                 mime = candidate
                 frameRate = if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
                     format.getInteger(MediaFormat.KEY_FRAME_RATE)
@@ -879,7 +886,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
             times.firstOrNull() ?: -1L,
             times.lastOrNull() ?: -1L,
             times.size.toLong(),
-            fingerprint
+            fingerprint, hdr28
         )
     }
 

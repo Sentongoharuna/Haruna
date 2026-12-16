@@ -259,6 +259,10 @@ internal class LiveIsland private constructor(
             fold(false)
             (a as? DevelopUgandaCameraActivity)?.readings27?.show()
         }
+        if(a is DevelopUgandaCameraActivity && Detail28.supports(page))
+            key(row(),"detail28","Vivid Detail    /    Video   ▾"){
+                if(canOpenWorkflow()){fold(false);DetailDesk28(a).show()}else message("Finish the take first")
+            }
         key(row(),"centre26","Island   /   Control centre   ▾"){
             if(canOpenWorkflow()){
                 fold(false)
@@ -885,6 +889,7 @@ internal class LiveIsland private constructor(
             val lines=mutableListOf<String>()
             if(page==DevelopUgandaCameraPage.INTERVIEW)(a as? DevelopUgandaCameraActivity)?.readings27?.summary()?.let{lines+=it}
             studio.guide()?.let{lines+=it}
+            if(buttons.containsKey("detail28"))button("detail28",!rolling,can && !this@LiveIsland.engine.working)
             button("centre26",!rolling,can && !this@LiveIsland.engine.working)
             val showNotices=!rolling && IslandAlerts.on(a,"finder")
             button("inbox25",!rolling,can && !this@LiveIsland.engine.working)

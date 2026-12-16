@@ -74,7 +74,11 @@ internal class InterviewLive27(
         if(!rolling)livePick=null
         update(true)
     }
+    private var spacePreview=false
+    private var nextRead=0L
     fun start(){
+        spacePreview=Detail28.regular(host,DevelopUgandaCameraPage.INTERVIEW)?.cadence==true
+        nextRead=0L
         events.clear()
         livePick?.let{p->
             val anchor=sample()?.let{f->f.boxes.getOrNull(f.active)}
@@ -118,7 +122,9 @@ internal class InterviewLive27(
             postDelayed(this,260);return
         }
         if(last!=null && now-lastFrame>900){last=null;invalidate()}
-        if(!busy && now>until){
+        if(!busy && now>until && (!rolling || now>=nextRead)){
+            // Bound PreviewView readbacks during recording. Offline export reads its own frames.
+            nextRead=if(rolling && spacePreview)now+120L else 0L
             val image=runCatching{preview.bitmap}.getOrNull()
             if(image!=null){
                 val id=epoch
