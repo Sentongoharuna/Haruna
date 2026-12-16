@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29838' in gradle and 'versionName = "298.38-valley-detail"' in gradle,
+need('versionCode = 29839' in gradle and 'versionName = "298.39-true-colour"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -903,18 +903,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera28"' in gradle and
-     'DU Camera 28' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera28' in recovery_workflow,
-     "Camera 28 must install beside Camera 27")
+need('applicationIdSuffix = ".camera29"' in gradle and
+     'DU Camera 29' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera29' in recovery_workflow,
+     "Camera 29 must install beside Camera 28")
 for anchor in (
-    "      - 'codex/du29838-valley-detail'",
-    'versionCode = 29838',
-    'versionName = "298.38-valley-detail"',
+    "      - 'codex/du29839-true-colour'",
+    'versionCode = 29839',
+    'versionName = "298.39-true-colour"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29838-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29839-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1316,7 +1316,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.38-valley-detail",
+    "release": "298.39-true-colour",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

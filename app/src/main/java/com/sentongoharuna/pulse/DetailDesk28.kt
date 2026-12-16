@@ -13,7 +13,7 @@ import androidx.media3.ui.PlayerView
 
 /** The same recipe drives capture policy, the delivery render and the optional unlabelled copy. */
 @androidx.annotation.OptIn(UnstableApi::class)
-internal class DetailDesk28(private val a:DevelopUgandaCameraActivity){
+internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private val picked:Uri?=null){
     private val p=a.part10CameraPage()
     private val prefs=Detail28.prefs(a,p)
     private val skin=InterfaceSkin.active(a).forCamera()
@@ -27,7 +27,16 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity){
     private val nav=LinearLayout(a)
     private var first=content
     private var second=content
-    private var page=0
+    private var page=if(picked==null)0 else 2
+    private val atEntry=Colour29.read(a,p)
+    private var colour=atEntry
+    private var changedRange=false
+    private var pickedCopy:Uri?=null
+    private var selectedRange=""
+    private val resolution get()=RecordingResolution.owner23(a)
+    private val master by lazy{MoviePlan.read(a,p).on}
+    private val uhd by lazy{resolution?.uhd29(false)==true}
+    private val hlg by lazy{resolution?.uhd29(true)==true}
     private val entry=Detail28.read(a,p)
     private var plan=entry
     private var exo:ExoPlayer?=null
@@ -45,7 +54,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity){
         r.addView(v,LinearLayout.LayoutParams(0,-2,w).apply{setMargins(dp(3),dp(3),dp(3),dp(3))})
     }
     private fun key(r:LinearLayout,id:String,s:String,selected:Boolean=false,fn:()->Unit):TextView{
-        val b=label(s,if(s.length>14)13 else 14,if(selected)ink else skin.ink,selected).apply{
+        val b=label(s,if(r===nav)12 else if(s.length>14)13 else 14,if(selected)ink else skin.ink,selected).apply{
             tag="d28_"+id;minHeight=dp(43);gravity=Gravity.CENTER;isSelected=selected
             background=a.plate15(if(selected)(ink and 0xffffff) or 0x1e000000 else 0x101b3448,
                 if(selected)ink else skin.border,minOf(14,skin.corners))
@@ -85,8 +94,95 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity){
         })
         b.addView(bar,-1,dp(36))
     }
+    private fun updateColour(v:Colour29){
+        colour=v;v.save(a,p);draw(false)
+    }
+    private fun switch29(b:LinearLayout,id:String,s:String,on:Boolean,fn:(Boolean)->Colour29){
+        val r=row(b)
+        cell(r,label(s),2.65f)
+        key(r,id,if(on)"ON" else "OFF",on){updateColour(fn(!on))}.contentDescription=s+if(on)" on" else " off"
+    }
+    private fun colourPage(){
+        val b=card("01    True Colour")
+        if(!plan.enabled){key(row(b),"enable29","Enable Vivid Detail"){change(plan.copy(enabled=true))};return}
+        switch29(b,"balance","True Colour",colour.enabled){colour.copy(enabled=it)}
+        if(!colour.enabled){
+            line(b,"Use the Camera 28 exposure and colour settings.")
+            key(row(b),"defaults29","Restore True Colour"){updateColour(Colour29())}
+            return
+        }
+        line(b,"Main and Interview  /  Standard video")
+        switch29(b,"settle","Wait for stable colour",colour.settle){colour.copy(settle=it)}
+        switch29(b,"fresh","Refresh before Record",colour.refresh){colour.copy(refresh=it)}
+        switch29(b,"match","Match 4K and Full HD",colour.match){colour.copy(match=it)}
+        if(colour.match)switch29(b,"pan","Faster shutter on pans",colour.pan){colour.copy(pan=it)}
+        switch29(b,"focus","Recover missed focus",colour.focus){colour.copy(focus=it)}
+        switch29(b,"noise","Clean noisy shadows",colour.shadows){colour.copy(shadows=it)}
+        line(b,"Meter before a take and hold during recording. Manual choices stay in control. Bright pans can use a shorter shutter.")
+        val o=card("02    Delivery and Review",true)
+        switch29(o,"amber","Reduce strong amber",colour.rescue){colour.copy(rescue=it)}
+        if(colour.rescue){
+            line(o,"Check two samples from the SDR clip. Apply one correction if both show a strong cast.")
+            val r=row(o)
+            for((title,strength) in listOf("Light" to 55,"Normal" to 90,"Full" to 100))
+                key(r,"strength"+strength,title,colour.strength==strength){updateColour(colour.copy(strength=strength))}
+        }
+        switch29(o,"skin","Protect warm tones",colour.skin){colour.copy(skin=it)}
+        line(o,"The original stays in your gallery. HDR masters keep their original range.")
+        key(row(o),"defaults29","Restore True Colour"){updateColour(Colour29())}
+        key(row(o),"meter29","Check the live camera   ›",true){page=4;draw()}
+    }
+    private fun meter(){
+        val b=card("01    Live sensor")
+        val e=a.exposureControl
+        val values=line(b,"",ink)
+        val data=line(b,"")
+        val format=line(b,"")
+        values.post(object:Runnable{override fun run(){
+            if(!dialog.isShowing || !values.isAttachedToWindow || page!=4)return
+            val f=e.fresh
+            values.text=e.readings()
+            fun gain(v:Float?)=v?.let{String.format(java.util.Locale.US,"%.2f",it)} ?: "—"
+            data.text="White balance gains    R "+gain(f?.red29)+"    B "+gain(f?.blue29)+
+                "\nSensor boost    "+(f?.boost29?.let{"$it%"} ?: "—")
+            format.text=a.captureRangeDescription()+"\nActive size   "+RecordingResolution.dimensions(resolution?.snapshot()?.active)
+            values.postDelayed(this,450L)
+        }})
+        key(row(b),"read","Re-meter and hold",true){
+            if(e.manual || e.fixedWhite)e.tell("Manual settings active · switch to Auto to re-meter")
+            else if(e.steadyAvailable)e.choose(true,remeter=true)
+            else e.tell("Wait for camera")
+        }
+        key(row(b),"sample","Check preview colour"){
+            val bmp=a.v244PreviewBitmap()
+            dataHint=if(bmp==null)"Preview unavailable" else try{Room29.inspect(bmp).text()}finally{bmp.recycle()}
+            draw(false)
+        }
+        if(dataHint.isNotEmpty())line(b,dataHint,ink)
+        line(b,"Preview readings depend on the display. A dash means the camera has no reading.")
+        val o=card("02    Recording format",true)
+        if(master)line(o,"The master recorder sets the profile. Change its range in the video controls.")
+        else{
+            fun choice(hdr:Boolean,ok:Boolean,title:String){
+                val name=if(hdr)"hdr" else "sdr"
+                key(row(o),name,title+if(ok)"" else "   ·   unavailable",selectedRange==title){
+                    if(resolution?.choose29(hdr)==true){
+                        changedRange=true;selectedRange=title;draw(false)
+                    }else e.tell("Check the lens and frame rate")
+                }.isEnabled=ok && e.steadyAvailable
+            }
+            choice(true,hlg,"4K HLG 10-bit")
+            choice(false,uhd,"4K SDR")
+            line(o,if(changedRange)"$selectedRange selected. Tap Done to restart the preview." else
+                "Availability follows this lens and frame rate. Check the active size after switching.")
+        }
+        key(row(o),"resolution","All sizes and frame rates"){dialog.dismiss();resolution?.show()}
+        key(row(o),"inspect","Review last take   ›",true){page=2;draw()}
+    }
+    private var dataHint=""
     private fun capture(){
         val b=card("01    Camera picture")
+        key(row(b),"colour29","True Colour   ›",colour.enabled && plan.enabled){page=3;draw()}
         toggle(b,"master","Vivid Detail",plan.enabled){plan.copy(enabled=it)}
         line(b,"Standard video   /   "+IslandDesk.name(p)+"\n"+if(plan.enabled)"Active on your next SDR take. Your manual settings take priority." else "Off. The previous camera settings apply.")
         if(plan.enabled){
@@ -128,14 +224,26 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity){
         key(row(o),"review","Review last take   ›",true){page=2;draw()}
     }
     private fun review(){
-        val source=prefs.getString("source",null)?.let{Uri.parse(it)}
-        val b=card("01    Last recording")
+        val source=picked ?: prefs.getString("source",null)?.let{Uri.parse(it)}
+        val b=card(if(picked==null)"01    Last recording" else "01    Selected video")
+        if(work==null)key(row(b),"import","Open a video from this phone"){dialog.dismiss();a.openVideo29()}
         if(source==null){
             line(b,"Film a video on this camera first. Your original and the saved copy will be available here.")
             key(row(b),"back","Back to camera"){dialog.dismiss()};return
         }
-        line(b,prefs.getString("report",null) ?: "Timing check unavailable")
-        prefs.getString("notice",null)?.let{line(b,it,0xffffb269.toInt())}
+        if(picked==null){
+            line(b,prefs.getString("report",null) ?: "Timing check unavailable")
+            prefs.getString("notice",null)?.let{line(b,it,0xffffb269.toInt())}
+        }else line(b,"The selected file stays unchanged. Your last camera take is still available.")
+        val render29=plan.finish29(colour)
+        if(render29.recover29 && work==null){
+            val note=line(b,"Checking indoor colour…",ink)
+            Thread{
+                val amount=Room29.amount(a.applicationContext,source,render29)
+                a.runOnUiThread{if(note.isAttachedToWindow)note.text=if(amount>0f)
+                    "Amber correction   ·   "+(amount*100f).toInt()+"%" else "No amber correction selected for this video"}
+            }.start()
+        }
         val o=card("02    Save without graphics",true)
         if(banner.isNotEmpty())line(o,banner,ink)
         val running=work
@@ -168,15 +276,15 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity){
         play(source,false)
         val r=row(b)
         key(r,"original","Original"){play(source,false)}
-        prefs.getString("copy",null)?.let{str->key(r,"copy","Saved copy"){play(Uri.parse(str),true)}}
+        (if(picked!=null)pickedCopy?.toString() else prefs.getString("copy",null))?.let{str->key(r,"copy","Saved copy"){play(Uri.parse(str),true)}}
         line(o,"Detail "+plan.fine+"   /   Contrast "+plan.structure+"\nColour "+plan.colour+"   /   Lift "+plan.light)
         line(o,"Save a full-size SDR copy to Movies/develop.uganda. Keep this panel open. The original stays in your gallery.")
         if(plan.active){
             key(row(o),"render","Save detail copy",true){
-                val job=ClarityExport.Task(a,source,ClarityStyle(),detail=plan){outcome->
+                val job=ClarityExport.Task(a,source,ClarityStyle(),detail=render29){outcome->
                     work=null
                     banner=outcome.fold({uri->
-                        if(prefs.getString("source",null)==source.toString())prefs.edit().putString("copy",uri.toString()).apply()
+                        if(picked!=null)pickedCopy=uri else if(prefs.getString("source",null)==source.toString())prefs.edit().putString("copy",uri.toString()).apply()
                         "Saved to Movies. Compare below the player."
                     },{it.message ?: "Export failed. Original kept."})
                     if(dialog.isShowing)draw()
@@ -190,12 +298,12 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity){
         val y=if(top)0 else scroll.scrollY
         exo?.release();exo=null
         nav.removeAllViews();content.removeAllViews()
-        listOf("Capture","Finish","Review").forEachIndexed{i,title->
+        listOf("Capture","Finish","Review","Colour","Meter").forEachIndexed{i,title->
             key(nav,"page"+i,title,page==i){if(work==null){page=i;draw()}}.isEnabled=work==null
         }
         first=content;second=content
         if(wide){val r=row(content);r.gravity=Gravity.TOP;first=column();second=column();cell(r,first);cell(r,second)}
-        when(page){0->capture();1->finish();else->review()}
+        when(page){0->capture();1->finish();3->colourPage();4->meter();else->review()}
         scroll.post{scroll.scrollTo(0,y)}
     }
     fun show(){
@@ -208,7 +316,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity){
         dialog.setContentView(root)
         dialog.setOnDismissListener{
             exo?.release();exo=null;work?.cancel();work=null
-            if(entry.enabled!=plan.enabled || entry.nativeTone!=plan.nativeTone)a.applyDetail28()
+            if(entry.enabled!=plan.enabled || entry.nativeTone!=plan.nativeTone || changedRange || atEntry!=colour)a.applyDetail28()
         }
         dialog.show()
         dialog.window?.apply{setBackgroundDrawable(ColorDrawable(skin.page));setLayout(-1,-1)}

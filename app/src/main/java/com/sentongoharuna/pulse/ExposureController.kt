@@ -116,6 +116,23 @@ internal class ExposureController(
     private var baseSettings:ClearBase?=null
     private var automaticMotion=false
     private var movingOnly=false
+    private var colour=Colour29.off
+    private val settle29=Settle29()
+    private var initialHold29=false
+    private var operatorHold29=false
+    private var heldAt29=0L
+    private var meteredBoost29:Int?=null
+    private var lastRetry29=-10000L
+    private var continuous29=false
+    private var lastTap29=-10000L
+    fun touched29(){lastTap29=SystemClock.elapsedRealtime()}
+    private fun retry29(f:ExposureFrame){
+        if(!continuous29 || !colour.enabled || !colour.focus || !street.retry || !focusStart.missedRepeatedly ||
+           !filming || betweenSegments || manual || pinned || otherFocus || f.at-lastTap29<2500L ||
+           f.at-lastRetry29<4500L || f.lensState==F.LENS_STATE_MOVING)return
+        lastRetry29=f.at
+        street.recover(cam)
+    }
     private var gainInherited=true
     private val samplePan get()=motion==MotionExposure.NIGHT || (automaticMotion && motion==MotionExposure.MOTION)
     private fun watchMotion(){pan.watch(samplePan && !mode.still && !manual && !filming && cam!=null)}
@@ -293,9 +310,18 @@ internal class ExposureController(
         if(automaticMotion && !filming && startGyro!=null){
             targetNs=motionTarget(shot.iso,shot.time,requireNotNull(startGyro))
         }
+        if(automaticMotion && colour.usePhone(shot.iso,shot.time,startGyro,
+            main?.mixedSdr()==false,meteredBoost29))return
         if(automaticMotion && movingOnly && targetNs==motion.limitNs)return
         val budget=if(automaticMotion && gainInherited && shot.iso>=400)GainBudget.TWO else gain
         shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step,budget,targetNs)
+        if(automaticMotion && colour.enabled && colour.match){
+            // Decline gain-limited or marginal adjustments. Leave the metered pair untouched.
+            shutterPlan=shutterPlan?.takeIf { pair->
+                pair.shutter<shot.time && pair.iso<=maxOf(640,shot.iso) &&
+                    pair.iso.toDouble()*pair.shutter>=shot.iso.toDouble()*shot.time*.97
+            }
+        }
         detail?.prepare(shutterPlan?.iso ?: shot.iso,motion==MotionExposure.NIGHT)
     }
     fun motionReading():String{
@@ -307,6 +333,7 @@ internal class ExposureController(
         val status=when{
             !wantAe->"Auto preview · lock to apply"
             !held->"Metering"
+            planned==null && automaticMotion && colour.enabled && colour.match->"Phone exposure held"
             planned==null->"No sensor pair · regular hold"
             f==null || !f.manual || !matchesRequest()->"Waiting for sensor"
             f.shutter==null->"Shutter unknown"
@@ -387,6 +414,12 @@ internal class ExposureController(
             .takeIf{it.available(limits)} ?: MotionExposure.BALANCED
         motion=MotionExposure.read(activity,cameraPage,mode,cameraId,inheritedMotion)
             .takeIf {it.available(limits)} ?: MotionExposure.BALANCED
+        colour=if(main!=null && mode==ShootMode.VIDEO)Colour29.video(activity,cameraPage) else Colour29.off
+        continuous29=runCatching{info.getCameraCharacteristic(C.CONTROL_AF_AVAILABLE_MODES)
+            ?.contains(R.CONTROL_AF_MODE_CONTINUOUS_VIDEO)==true}.getOrDefault(false)
+        operatorHold29=false
+        initialHold29=colour.enabled && colour.refresh
+        lastRetry29=-10000L;lastTap29=-10000L
         movingOnly=shortSide<2160
         automaticMotion=motion==MotionExposure.MOTION && !MotionExposure.saved(activity,cameraPage,mode,cameraId)
         targetNs=motion.limitNs
@@ -412,6 +445,8 @@ internal class ExposureController(
     }
     private fun resetMeter(){
         held=false;stable=0;fallback=null;base=null;shutterPlan=null;warning=""
+        settle29.reset()
+        meteredBoost29=null
         after=SystemClock.elapsedRealtime()
     }
 
@@ -484,13 +519,13 @@ internal class ExposureController(
             resumeFocus()
             tell("Lens changed · focus hold released")
         }
-        if(!mode.still){focus.observe(f);focusStart.observe(f)}
+        if(!mode.still){focus.observe(f);focusStart.observe(f);retry29(f)}
         if(warning==rejected && matchesRequest()) warning=""
         trace?.append(f,edits,if(segmentName.isBlank()) 0 else segmentNumber)
         if(filming || held || (!wantAe && !wantWb)) return
         val c=limits ?: return
         if(f.at<after || !matchesRequest() || (!manual && (f.manual || f.aeHeld)) || (!fixedWhite && f.wbHeld)) {
-            stable=0
+            stable=0;settle29.reset()
             return
         }
         val aeReady=manual || !wantAe || f.ae==F.CONTROL_AE_STATE_CONVERGED || f.ae==F.CONTROL_AE_STATE_FLASH_REQUIRED
@@ -498,8 +533,21 @@ internal class ExposureController(
         val steady=f.iso!=null && f.shutter!=null && previous?.iso==f.iso && previous?.shutter==f.shutter
         // Some HALs omit 3A state. Wait for repeated stable sensor readings in that case.
         stable=if((aeReady || (f.ae==null && steady)) && (wbReady || f.awb==null)) stable+1 else 0
-        if(stable<3 && (f.at-after<2500 || !steady)) return
-        if(stable<3) warning="Held steady readings · metering state incomplete"
+        if(colour.enabled && colour.settle && !manual) {
+            val settled=settle29.observe(f.at,f.lens,stable>0,f.iso,f.shutter,
+                if(wantWb && !fixedWhite)f.red29 else null,if(wantWb && !fixedWhite)f.blue29 else null)
+            if(!settled || f.at-after<420L){
+                // A device with missing metadata can use a stable exposure after a delay.
+                if(f.at-after<2650L || !steady || (wantWb && !fixedWhite && c.wb &&
+                    f.awb==F.CONTROL_AWB_STATE_SEARCHING))return
+                warning="Metering incomplete · check colour"
+            }
+        }else{
+            if(stable<3 && (f.at-after<2500 || !steady))return
+            if(stable<3) warning="Held steady readings · metering state incomplete"
+        }
+        heldAt29=f.at
+        meteredBoost29=f.boost29
         if(wantAe && !manual && f.iso!=null && f.shutter!=null){
             base=Baseline(f.iso,f.shutter,ev)
             makePlan()
@@ -539,6 +587,8 @@ internal class ExposureController(
         if(filming || pending) { tell("Exposure stays fixed during recording");return }
         val c=limits ?: return
         if(remeter && manual) { tell("Select automatic exposure to meter again");return }
+        operatorHold29=lock
+        initialHold29=false
         val exitManual=manual && !lock
         wantAe=lock;wantWb=white
         val restore=exitManual || fallback!=null || shutterPlan!=null
@@ -557,11 +607,13 @@ internal class ExposureController(
     }
     fun whiteBalance(lock:Boolean) {
         if(filming || pending) return
+        initialHold29=false;operatorHold29=lock
         wantWb=lock
         submit()
     }
     fun manual(setting:SensorSetting) {
         if(filming || pending || limits?.manual!=true) return
+        initialHold29=false
         tools?.save(setting)
         manual=true;watchMotion();explicit=setting;fallback=null;shutterPlan=null;base=null
         wantAe=true;wantWb=true;held=true
@@ -573,6 +625,7 @@ internal class ExposureController(
         val range=limits?.ev ?: return false
         if(!canSetEv || !range.contains(index) || cam==null) return false
         if(index!=ev) {
+            initialHold29=false;operatorHold29=true
             edits++;tools?.ev(index);ev=index;changeEv(index)
             if(shutterPlan!=null)makePlan()
             else if(!manual)base=null
@@ -584,13 +637,19 @@ internal class ExposureController(
     /** Auto is a preview choice. Hold first, then enter the existing recorder start path once. */
     fun beforeRecord(start:()->Unit):Boolean {
         if(pending) return false
+        if(initialHold29 && !filming && !betweenSegments && !manual && !fixedWhite && held &&
+            wantAe && wantWb && SystemClock.elapsedRealtime()-heldAt29>=1800L){
+            // Refresh only the automatic preview lock. Never override an operator hold.
+            choose(true,remeter=true)
+            operatorHold29=false
+        }
         // Sample once, just before recording. Never re-sample on a continuation,
         // an EV edit, or while waiting for the camera to acknowledge the request.
         if(!manual && !filming && !betweenSegments && samplePan){
             val gyro=pan.target()
             startGyro=gyro
             val target=if(automaticMotion)base?.let{motionTarget(it.iso,it.time,gyro)} ?: motion.limitNs else gyro
-            if(targetNs!=target){
+            if(targetNs!=target || (automaticMotion && colour.enabled && colour.match && base!=null)){
                 targetNs=target
                 if(wantAe && held && base!=null){
                     val previous=shutterPlan
@@ -669,6 +728,7 @@ internal class ExposureController(
         log.close(completedNs,failed)
         PhotoWidget.recording(activity,false);ModeFaces.recording(activity,cameraPage,false)
         trace=null
+        if(!failed && colour.enabled && colour.refresh && !operatorHold29)initialHold29=true
         watchMotion()
     }
     fun badge():String {

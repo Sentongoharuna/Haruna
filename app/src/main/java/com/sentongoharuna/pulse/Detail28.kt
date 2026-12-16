@@ -12,9 +12,12 @@ import kotlin.math.*
 data class Detail28(
     val enabled:Boolean=true, val nativeTone:Boolean=true, val auto:Boolean=true,
     val fine:Int=72,val structure:Int=58,val colour:Int=45,val light:Int=38,
-    val guard:Boolean=true,val cadence:Boolean=true,val monitor:Boolean=true
+    val guard:Boolean=true,val cadence:Boolean=true,val monitor:Boolean=true,
+    val recover29:Boolean=false,val roomStrength29:Int=90,val protect29:Boolean=false
 ) {
     val active get()=enabled && (fine+structure+colour+light)>0
+    internal fun finish29(c:Colour29,allowAuto:Boolean=true)=copy(
+        recover29=c.detect && allowAuto,roomStrength29=c.strength,protect29=c.enabled && c.skin)
     internal fun save(c:Context,p:DevelopUgandaCameraPage) {
         fun bit(b:Boolean)=if(b)1 else 0
         prefs(c,p).edit().putString("recipe",listOf(bit(enabled),bit(nativeTone),bit(auto),fine,
@@ -60,7 +63,7 @@ internal object TakeCheck28 {
                 early -> "Audio ends "+secs(span-audioEnd)+" early"
                 else -> "Audio reaches the end"
             }
-            return "$count frames    ·    $fps\nLongest interval    "+(longest/1000)+" ms    ·    $gaps long\n"+sound
+            return (if(hdr)"HDR" else "SDR")+"    ·    $count frames    ·    $fps\nLongest interval    "+(longest/1000)+" ms    ·    $gaps long\n"+sound
         }
     }
     // Timestamp inspection only. Never decode or retain the interview here.

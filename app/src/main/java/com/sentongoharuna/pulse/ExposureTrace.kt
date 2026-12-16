@@ -21,7 +21,8 @@ internal data class ExposureFrame(
     val requestPeriod:Long?, val at:Long = SystemClock.elapsedRealtime(),
     val afMode:Int?=null, val diopters:Float?=null, val lensState:Int?=null, val noise:Int?=null,
     val edge:Int?=null, val noiseRequest:Int?=null, val edgeRequest:Int?=null,
-    val tone:Int?=null, val ois:Int?=null, val eis:Int?=null, val requestedTone:Int?=null
+    val tone:Int?=null, val ois:Int?=null, val eis:Int?=null, val requestedTone:Int?=null,
+    val red29:Float?=null,val blue29:Float?=null,val boost29:Int?=null
 ) {
     val aeHeld get() = locked==true || ae==F.CONTROL_AE_STATE_LOCKED
     val wbHeld get() = whiteLocked==true || awb==F.CONTROL_AWB_STATE_LOCKED
@@ -47,7 +48,9 @@ internal data class ExposureFrame(
             noise=f[F.NOISE_REDUCTION_MODE],edge=f[F.EDGE_MODE],
             noiseRequest=r[R.NOISE_REDUCTION_MODE],edgeRequest=r[R.EDGE_MODE],
             tone=f[F.TONEMAP_MODE],ois=f[F.LENS_OPTICAL_STABILIZATION_MODE],
-            eis=f[F.CONTROL_VIDEO_STABILIZATION_MODE],requestedTone=r[R.TONEMAP_MODE])
+            eis=f[F.CONTROL_VIDEO_STABILIZATION_MODE],requestedTone=r[R.TONEMAP_MODE],
+            red29=f[F.COLOR_CORRECTION_GAINS]?.red,blue29=f[F.COLOR_CORRECTION_GAINS]?.blue,
+            boost29=f[F.CONTROL_POST_RAW_SENSITIVITY_BOOST])
     }
 }
 

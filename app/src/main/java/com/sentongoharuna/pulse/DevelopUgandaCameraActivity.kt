@@ -1314,7 +1314,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun restoreStabilisation(b:androidx.camera.camera2.interop.CaptureRequestOptions.Builder){
         masterVideo.format?.applyStab(b)
     }
-    internal fun mixedSdr()=activeVideoDynamicRangeLabel=="SDR"
+    internal fun mixedSdr()=activeVideoDynamicRangeLabel.startsWith("SDR")
     internal fun hasSdrMaster()=masterVideo.format?.hdr==false
     private val masterVideo by lazy { VideoRecorder(this,currentCameraPage()) }
     private val resolution by lazy { RecordingResolution(this,currentCameraPage(),{ recording!=null },::bindCamera) { previewView } }
@@ -2262,6 +2262,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var proCopyCodec = "H.264"
     private var proCopy: Transformer? = null
     private var proCopyFile: File? = null
+    private val import29=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){u->
+        if(u!=null && !isFinishing && !isDestroyed && !studioRecording()){
+            runCatching{contentResolver.takePersistableUriPermission(u,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+            DetailDesk28(this,u).show()
+        }
+    }
+    internal fun openVideo29(){if(!studioRecording())import29.launch(arrayOf("video/*"))}
     private val proCopyPicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) startProDeliveryCopy(uri)
     }
@@ -11695,6 +11702,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         coreFocusGeneration = token
 
         try {
+            exposureControl.touched29()
             val area=focusArea()
             val point = previewView.meteringPointFactory.createPoint(px, py, if(retry)maxOf(area,.15f) else area)
             val afProbe = FocusMeteringAction.Builder(
@@ -11727,7 +11735,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             } else {
                 // Release a temporary video tap sooner so continuous AF can follow distance changes.
                 val still=captureModes[captureModeIndex]=="PHOTO"
-                action.setAutoCancelDuration(if(still)3000L else 1600L, TimeUnit.MILLISECONDS)
+                val colour=if(still) Colour29.off else Colour29.video(this,currentCameraPage())
+                action.setAutoCancelDuration(if(still)3000L else if(colour.enabled && colour.focus)900L else 1600L, TimeUnit.MILLISECONDS)
             }
 
             focusAttempted = supportsAf
@@ -12327,7 +12336,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         DevelopUgandaFivemods9DualOutputExporter.TakeMetadata(
             takeId = takeId,
             mode = currentCameraPage().name,
-            detail28 = Detail28.regular(this,currentCameraPage())?.takeIf{it.active && it.auto && mixedSdr()},
+            detail28 = Detail28.regular(this,currentCameraPage())?.takeIf{it.active && it.auto && mixedSdr()}
+                ?.finish29(Colour29.read(this,currentCameraPage()),!exposureControl.fixedWhite && !exposureControl.manual),
             capturedAtMs = System.currentTimeMillis(),
             operator = reporterName,
             locationName = placeName.takeIf { it.isNotBlank() && it != "Locating…" },
@@ -13208,7 +13218,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ) {
                     val hdrQualities =
                         capabilities.getSupportedQualities(DynamicRange.HLG_10_BIT)
-                    if (hdrQualities.isNotEmpty()) {
+                    val keepUhd=preferredQualities.firstOrNull()==Quality.UHD &&
+                        Quality.UHD in sdrQualities && Quality.UHD !in hdrQualities &&
+                        !stillRequested && Colour29.video(this,currentCameraPage()).let{it.enabled && it.match}
+                    if(keepUhd)toast("4K HDR unavailable on this lens · keeping 4K SDR")
+                    if (hdrQualities.isNotEmpty() && !keepUhd) {
                         selectedQuality = selectFrom(hdrQualities)
                         selectedDynamicRange = DynamicRange.HLG_10_BIT
                     }

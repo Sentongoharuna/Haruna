@@ -41,6 +41,17 @@ internal class RecordingResolution(
             maxOf(a.width,a.height)==maxOf(b.width,b.height) && minOf(a.width,a.height)==minOf(b.width,b.height)
     }
     init{active23[host]=java.lang.ref.WeakReference(this)}
+    fun uhd29(hdr:Boolean):Boolean {
+        val range=if(hdr)DynamicRange.HLG_10_BIT else DynamicRange.SDR
+        return lens.isNotEmpty() && Quality.UHD in supported(range) &&
+            (fps==null || fps in rates(Quality.UHD,range))
+    }
+    fun choose29(hdr:Boolean):Boolean{
+        if(recording() || !uhd29(hdr))return false
+        selectHdr(if(hdr)"HLG HDR" else "SDR")
+        write("size","4K")
+        return true
+    }
     fun supports23()=lens.isNotEmpty() && supported(DynamicRange.HLG_10_BIT).isNotEmpty()
     fun wants23()=requestedHdr(nativeHdr)
     fun range23()=rangeLabel

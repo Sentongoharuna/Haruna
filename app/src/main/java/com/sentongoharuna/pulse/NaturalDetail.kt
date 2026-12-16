@@ -48,10 +48,12 @@ internal class NaturalDetail(
     private val standardVideo=mode==ShootMode.VIDEO && !lowLight
     private var plannedIso:Int?=null
     private var cleanShadows=false
+    private val balance29=if(standardVideo && a is DevelopUgandaCameraActivity) Colour29.video(a,page) else Colour29.off
     // Freeze denoise for the take. Explicit texture and operator NR always win.
     fun prepare(iso:Int?,night:Boolean){
         plannedIso=if(night)null else iso
-        cleanShadows=defaults.clean(iso,night) && !prefs.contains(key) && !lowLight
+        cleanShadows=(defaults.clean(iso,night) || (defaults.denoise && balance29.enabled && balance29.shadows &&
+            (iso ?: 0)>=320)) && !prefs.contains(key) && !lowLight
     }
     private val normal get()=street.noise(nr,plannedIso,noiseFor(nr,fine,cleanShadows),
         standardVideo && fine && !cleanShadows && !prefs.contains(key) && manual?.noise==null)

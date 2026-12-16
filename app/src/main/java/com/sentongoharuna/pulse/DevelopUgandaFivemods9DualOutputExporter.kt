@@ -120,6 +120,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val cleanUri: Uri,
         val take: TakeMetadata,
         val sourceHash: String? = null,
+        val room29:Float=0f,
         val replayEdits: List<ReplayLabelEdit> = emptyList(),
         val replayResult: ((Uri?, String) -> Unit)? = null
     )
@@ -260,9 +261,12 @@ class DevelopUgandaFivemods9DualOutputExporter(
 
         Thread {
             val cleanProbe = runCatching { probeUri(request.cleanUri) }
+            val strength=request.take.detail28?.takeIf{it.active && it.auto && it.recover29 &&
+                cleanProbe.getOrNull()?.hdr28==false}?.let {Room29.amount(context,request.cleanUri,it)} ?:0f
+            val verified29=request.copy(room29=strength)
             val prepared = if (request.take.brandSelection?.show(Tag.INTEGRITY) == true) {
-                request.copy(sourceHash = runCatching { cleanHash(request.cleanUri) }.getOrNull())
-            } else request
+                verified29.copy(sourceHash = runCatching { cleanHash(request.cleanUri) }.getOrNull())
+            } else verified29
             main.post {
                 if (currentRequest !== request) return@post
                 cleanProbe.fold(
@@ -318,7 +322,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
 
         val effects=mutableListOf<androidx.media3.common.Effect>()
         val detail=request.take.detail28?.takeIf{it.active && it.auto && previous==null && !cleanProbe.hdr28}
-        if(detail!=null)effects+=DetailEffect28(detail)
+        if(detail!=null)effects+=DetailEffect28(detail,request.room29)
         if(overlays.isNotEmpty())effects+=OverlayEffect(overlays)
         val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(request.cleanUri).build())
             // One full-size render. Captions, graphics and face readings stay above the grade.

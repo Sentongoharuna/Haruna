@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 @androidx.annotation.OptIn(UnstableApi::class)
 internal object ClarityExport {
     private val io=Executors.newSingleThreadExecutor()
-    data class Info(val w:Int,val h:Int,val rate:Int,val fps:Float,val audio:Boolean,val duration:Long) {
+    data class Info(val w:Int,val h:Int,val rate:Int,val fps:Float,val audio:Boolean,val duration:Long,val room29:Float=0f) {
         val summary:String get()=listOfNotNull("$w × $h",
             if(rate>0) String.format(Locale.US,"%.1f Mbps file",rate/1e6) else null,
             if(fps>0) String.format(Locale.US,"%.1f fps",fps) else null).joinToString(" · ")
@@ -40,9 +40,13 @@ internal object ClarityExport {
                 r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes",duration)
         } finally { r.release() }
     }
-    fun read(c:Activity,u:Uri,done:(Info?)->Unit) {
+    fun read(c:Activity,u:Uri,done:(Info?)->Unit) = read29(c,u,null,done)
+    private fun read29(c:Activity,u:Uri,detail:Detail28?,done:(Info?)->Unit) {
         io.execute {
-            val meta=runCatching { info(c.applicationContext,u) }.getOrNull()
+            val meta=runCatching {
+                val info=info(c.applicationContext,u)
+                if(detail!=null)info.copy(room29=Room29.amount(c.applicationContext,u,detail)) else info
+            }.getOrNull()
             c.runOnUiThread { if(!c.isDestroyed && !c.isFinishing) done(meta) }
         }
     }
@@ -92,15 +96,15 @@ internal object ClarityExport {
             file?.delete()
         }
         fun start() {
-            read(host,uri) { meta ->
-                if(cancelled) return@read
+            read29(host,uri,detail) { meta ->
+                if(cancelled) return@read29
                 try {
                     require(settings.applies || light?.graded==true || detail?.active==true) { "Enable a filter before saving" }
                     requireNotNull(meta) { "Video details unavailable" }
                     val tmp=File.createTempFile("clarity-", ".mp4",host.cacheDir)
                     file=tmp
                     val effects=mutableListOf<androidx.media3.common.Effect>()
-                    if(detail!=null)effects.add(DetailEffect28(detail)) else effects.add(ClarityEffect(settings))
+                    if(detail!=null)effects.add(DetailEffect28(detail,meta.room29)) else effects.add(ClarityEffect(settings))
                     if(light?.graded==true)effects.add(MixedEffect(light))
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
                         Effects(emptyList(),effects)).build()

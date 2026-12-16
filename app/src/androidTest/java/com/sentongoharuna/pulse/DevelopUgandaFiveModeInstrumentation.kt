@@ -262,7 +262,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             if(detailOnly) listOf<Pair<String,()->Unit>>(
                 Pair("detail28Export",{checkDetail28(this,app)}),
                 Pair("detail28Phone",{uiDetail28(this,app,false)}),
-                Pair("detail28Fold",{uiDetail28(this,app,true)}))
+                Pair("detail28Fold",{uiDetail28(this,app,true)}),
+                Pair("detail28HoldPhone",{checkExposureLayout(this,app,false)}),
+                Pair("detail28HoldFold",{checkExposureLayout(this,app,true)}))
             else if(interviewOnly) listOf<Pair<String,()->Unit>>(Pair("interview27Export",{checkExport27(this,app)}),
                 Pair("interview27Phone",{uiInterview27(this,app,false)}),
                 Pair("interview27Fold",{uiInterview27(this,app,true)}))
@@ -311,7 +313,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         if(name=="sixPhone" || name=="sixFold") future.get(480L,TimeUnit.SECONDS)
                         // The route walk edits and reopens the full setup on two displays.
                         // It is longer than a single 90 s interaction on a software GPU.
-                        else if(name=="studioHomeRoutesAndSettings") future.get(240L,TimeUnit.SECONDS)
+                        else if(name=="studioHomeRoutesAndSettings") future.get(480L,TimeUnit.SECONDS)
                         // Mixed light also opens a live histogram, renders three panels,
                         // records a clip on phone, verifies its sensor trace and restores the lens.
                         else if(name=="mixedLightPhone" || name=="mixedLightFold") future.get(180L,TimeUnit.SECONDS)

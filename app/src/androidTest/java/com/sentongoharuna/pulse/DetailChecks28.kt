@@ -18,6 +18,32 @@ private fun source28(test:Instrumentation,app:Context):Uri{
 }
 
 internal fun checkDetail28(test:Instrumentation,app:Context){
+    val steady=Settle29()
+    for(i in 0..4)check(!steady.observe(i*40L,"rear",true,120,10_000_000,2f,1.5f))
+    check(!steady.observe(230,"rear",true,120,10_000_000,2f,2f))
+    for(i in 1..4)check(!steady.observe(230+i*50L,"rear",true,120,10_000_000,2f,2f))
+    check(steady.observe(530,"rear",true,120,10_000_000,2f,2f))
+    check(!steady.observe(600,"wide",true,120,10_000_000,2f,2f))
+    check(!steady.observe(700,"wide",false,120,10_000_000,2f,2f))
+    val c=Colour29()
+    check(c.usePhone(120,12_000_000,10_000_000,false,100))
+    check(c.usePhone(640,20_000_000,4_000_000,false,100))
+    check(c.usePhone(100,10_000_000,4_000_000,false,170))
+    check(c.usePhone(100,10_000_000,4_000_000,true,null))
+    check(!c.usePhone(100,10_000_000,4_000_000,false,100))
+    check(!Detail28().finish29(c,false).recover29)
+    val patch=android.graphics.Bitmap.createBitmap(120,160,android.graphics.Bitmap.Config.ARGB_8888)
+    patch.eraseColor(Color.rgb(89,89,89))
+    check(Room29.inspect(patch).confidence==0f)
+    for(x in 0 until 120)for(y in 0 until 160)patch.setPixel(x,y,when {
+        x<4-> Color.WHITE
+        y<80-> Color.rgb(68,43,10)
+        else->Color.rgb(145,105,27)
+    })
+    check(Room29.inspect(patch).confidence==1f)
+    patch.eraseColor(Color.rgb(187,132,90))
+    check(Room29.inspect(patch).confidence==0f)
+    patch.recycle()
     val raw=source28(test,app)
     val dir=File(app.filesDir,"evidence28").apply{mkdirs()}
     val source=TakeCheck28.inspect(app,raw)
@@ -27,7 +53,7 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     val result=CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
     val meta=DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("DU28_Detail","MAIN",System.currentTimeMillis(),
         "",null,null,null,null,null,null,null,false,brandSelection=DevelopUgandaBrandMetadataStore.Snapshot("","","","",false,emptySet()),
-        detail28=Detail28())
+        detail28=Detail28().finish29(c))
     test.runOnMainSync {
         DevelopUgandaFivemods9DualOutputExporter(app,{false}){result.complete(it)}.enqueue(raw,meta)
     }
@@ -82,6 +108,18 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             snap("Capture")
             hit("d28_master");check(!Detail28.read(app,page).enabled)
             hit("d28_restore");check(Detail28.read(app,page)==Detail28())
+            hit("d28_colour29")
+            hit("d28_balance");check(!Colour29.read(app,page).enabled)
+            hit("d28_defaults29");check(Colour29.read(app,page)==Colour29())
+            hit("d28_fresh");check(!Colour29.read(app,page).refresh)
+            check(Colour29.read(app,DevelopUgandaCameraPage.INTERVIEW).refresh)
+            hit("d28_fresh")
+            hit("d28_strength55");check(Colour29.read(app,page).strength==55)
+            hit("d28_defaults29")
+            snap("Colour")
+            hit("d28_page4")
+            waitFor("Meter and range"){find("d28_read")?.isShown==true && find("d28_resolution")!=null}
+            snap("Meter")
             hit("d28_page1");hit("d28_Interior")
             check(Detail28.read(app,page).light==76 && Detail28.read(app,DevelopUgandaCameraPage.INTERVIEW).light!=76)
             snap("Finish")

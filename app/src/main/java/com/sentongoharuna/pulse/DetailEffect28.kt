@@ -10,19 +10,38 @@ import androidx.media3.effect.GlEffect
 
 /** SDR only. Source-size texture, local contrast and a fixed midtone curve, ahead of all typography. */
 @androidx.annotation.OptIn(UnstableApi::class)
-internal class DetailEffect28(private val p:Detail28):GlEffect {
+internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f):GlEffect {
     override fun toGlShaderProgram(context:Context,useHdr:Boolean)=object:BaseGlShaderProgram(useHdr,1) {
         private val gl=GlProgram(
             "attribute vec2 position; varying vec2 uv; void main(){uv=(position+1.)*.5;gl_Position=vec4(position,0.,1.);}",
             """precision highp float;
             uniform sampler2D frame;
             varying vec2 uv;
-            uniform float dx,dy,spacing,fine,body,colour,lift,guard;
+            uniform float dx,dy,spacing,fine,body,colour,lift,guard,room,protect;
             const vec3 weights=vec3(.2126,.7152,.0722);
             float lum(vec2 v){return dot(texture2D(frame,clamp(v,0.,1.)).rgb,weights);}
             float ring(float r){
                 vec2 h=vec2(dx*r,0.),v=vec2(0.,dy*r);
                 return (lum(uv-h)+lum(uv+h)+lum(uv-v)+lum(uv+v))*.25;
+            }
+            // Work in the SDR signal domain. Keep a single correction for the entire take.
+            vec3 recover(vec3 rgb){
+                float l=dot(rgb,vec3(.299,.587,.114));
+                vec2 uv0=(rgb.br-vec2(l))/vec2(1.772,1.402);
+                float k=l*255.;
+                float top=1.-smoothstep(207.,254.,k);
+                float u=min(k*.416,49.)-3.*smoothstep(115.,171.,k);
+                float v=min(k*.247,27.);
+                vec2 neutral=uv0*255.+vec2(u,-v)*top;
+                float extra=neutral.x*.79-neutral.y*.38;
+                float atten=1.-.78*smoothstep(115.,189.,k)*smoothstep(0.,12.,extra);
+                float chroma=(.64+.23*smoothstep(25.,83.,k)+.43*smoothstep(12.,34.,length(neutral)))*atten;
+                chroma*=1.-.43*smoothstep(135.,246.,k);
+                vec2 z=neutral*chroma/255.;
+                vec3 delta=vec3(1.402*z.y,-.344136*z.x-.714136*z.y,1.772*z.x);
+                float value=min(1.,(l*2.87)/(1.+1.87*l));
+                value=mix(l,value,smoothstep(.005,.11,l));
+                return clamp(vec3(value)+delta,0.,1.);
             }
             void main(){
                 vec4 s=texture2D(frame,uv);
@@ -44,6 +63,17 @@ internal class DetailEffect28(private val p:Detail28):GlEffect {
                 vec3 chroma=s.rgb-vec3(y);
                 float colourSafe=1.-smoothstep(.09,.34,max(abs(chroma.r),max(abs(chroma.g),abs(chroma.b))));
                 vec3 outputRGB=vec3(tone+diff)+chroma*(1.+.32*colour*weight*colourSafe);
+                // Limit added saturation and halos on warm midtones without identifying people.
+                float warm=smoothstep(.012,.07,s.r-s.b)*smoothstep(-.045,.02,s.r-s.g)*
+                    (1.-smoothstep(.10,.28,s.g-s.b))*smoothstep(.07,.24,y)*(1.-smoothstep(.73,.96,y));
+                vec3 gentle=vec3(mix(y,tone,.80)+diff*.60)+chroma*(1.+.07*colour*weight);
+                outputRGB=mix(outputRGB,gentle,warm*protect);
+                if(room>0.){
+                    vec3 fixedRoom=recover(s.rgb);
+                    float fy=dot(fixedRoom,weights);
+                    vec3 corrected=fixedRoom+vec3(.18*lift*fy*(1.-fy)+diff*.7);
+                    outputRGB=mix(outputRGB,corrected,room);
+                }
                 gl_FragColor=vec4(clamp(outputRGB,0.,1.),s.a);
             }"""
         )
@@ -59,6 +89,8 @@ internal class DetailEffect28(private val p:Detail28):GlEffect {
             gl.setFloatUniform("fine",p.fine*.01f);gl.setFloatUniform("body",p.structure*.01f)
             gl.setFloatUniform("colour",p.colour*.01f);gl.setFloatUniform("lift",p.light*.01f)
             gl.setFloatUniform("guard",if(p.guard)1f else 0f)
+            gl.setFloatUniform("room",room29.coerceIn(0f,1f))
+            gl.setFloatUniform("protect",if(p.protect29)1f else 0f)
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
         }
