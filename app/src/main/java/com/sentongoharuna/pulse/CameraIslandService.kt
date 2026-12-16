@@ -81,7 +81,7 @@ class CameraIslandService:Service() {
                 renderAlerts()
             }
             if(active){
-                val summary=android.text.format.DateUtils.getRelativeTimeSpanString(first.time,System.currentTimeMillis(),60000L)
+                val summary=IslandAlerts.age(first.time)
                 parent.addView(text("Latest  ·  "+summary+"    /    "+group.count{it.priority}+" important",12f,look.ink))
                 val detail=row(parent)
                 key(detail,"Read","read"){launch(IslandAlerts.activity(this,0,first.pkg))}

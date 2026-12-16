@@ -70,6 +70,12 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
             } finally { test.removeMonitor(hub) }
             // Open the new page through the installed viewfinder on each display.
             waitFor("Island ready for inbox") { find("is17_pill")?.isShown==true && main.hasWindowFocus() }
+            val level=CameraLayout21.level(main)
+            val live=ui { requireNotNull(find("is17_layer") as? LiveIsland) }
+            try {
+                ui { CameraLayout21.choose(main,0);live.desk.show() }
+                waitFor("Beginner inbox shortcut") {find("live21_inbox25")?.isShown==true}
+            } finally { ui { live.desk.close();CameraLayout21.choose(main,level) } }
             ui { check(requireNotNull(find("is17_pill")).performLongClick()) }
             waitFor("Inbox shortcut") {find("is17_key_inbox25")?.isShown==true}
             screen("Island25Panel$suffix")
@@ -77,7 +83,7 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
             try {
                 click("is17_key_inbox25")
                 val inbox=requireNotNull(test.waitForMonitorWithTimeout(monitor25,14000))
-                try { checkInbox25(suffix) } finally { finish(inbox) }
+                try { checkInbox25(suffix,inbox) } finally { finish(inbox) }
             } finally { test.removeMonitor(monitor25) }
         } finally { finish(main) }
     } finally {
@@ -123,7 +129,7 @@ internal fun checkEntryOnDisplay(test: android.app.Instrumentation, app: android
     }
 
 /** Only exercised in the disposable, empty CI emulator. No real app data is used. */
-private fun GuideChecks.checkInbox25(suffix:String) {
+private fun GuideChecks.checkInbox25(suffix:String,inbox:android.app.Activity) {
     check(android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.MODEL.contains("sdk",true) ||
         android.os.Build.HARDWARE in setOf("ranchu","goldfish")) { "Emulator-only notification test" }
     val component=android.content.ComponentName(app,IslandNotificationService::class.java).flattenToString()
@@ -173,9 +179,42 @@ private fun GuideChecks.checkInbox25(suffix:String) {
         ui {check(IslandAlerts.visible(app).isEmpty())}
         click("in25_paused")
         waitFor("Inbox resumed") {sample().isNotEmpty()}
+        checkFloating25(suffix,inbox,source)
     } finally {
         ui {prefs.edit().clear().commit();IslandAlerts.reload(app)}
         fixture("disallow_listener $component")
         waitFor("Access revoked") {!IslandAlerts.granted(app) && IslandAlerts.visible(app).isEmpty()}
+    }
+}
+
+private fun GuideChecks.checkFloating25(suffix:String,inbox:android.app.Activity,source:String) {
+    val granted=android.provider.Settings.canDrawOverlays(app)
+    val intent=Intent(app,CameraIslandService::class.java)
+    fun runCommand(command:String){
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(test.uiAutomation.executeShellCommand(command)).use{it.readBytes()}
+    }
+    try{
+        if(!granted)runCommand("appops set "+app.packageName+" SYSTEM_ALERT_WINDOW allow")
+        waitFor("Emulator display grant"){android.provider.Settings.canDrawOverlays(app) && inbox.hasWindowFocus()}
+        ui {inbox.startForegroundService(intent)}
+        waitFor("Floating Island"){CameraIslandService.visible && find("float15_header")?.isShown==true}
+        runCommand("input keyevent KEYCODE_HOME")
+        waitFor("Floating on the Android home screen"){!inbox.hasWindowFocus() && find("float15_header")?.isShown==true}
+        android.os.SystemClock.sleep(900)
+        click("float15_header")
+        waitFor("Expanded notification group"){find("float15_alert_"+source)?.isShown==true}
+        click("float15_alert_"+source)
+        waitFor("Floating read and hide"){find("float15_read")?.isShown==true && find("float15_hide")?.isShown==true}
+        screen("Island25Floating$suffix")
+        click("float15_silence")
+        waitFor("Floating pause"){find("float15_alert_"+source)==null && IslandAlerts.visible(app).isEmpty()}
+        click("float15_silence")
+        waitFor("Floating resume"){find("float15_alert_"+source)?.isShown==true}
+        val manager=app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        manager.appTasks.first{it.taskInfo.taskId==inbox.taskId}.moveToFront()
+        waitFor("Return to inbox"){inbox.hasWindowFocus()}
+    }finally{
+        app.stopService(intent)
+        if(!granted)runCommand("appops set "+app.packageName+" SYSTEM_ALERT_WINDOW default")
     }
 }

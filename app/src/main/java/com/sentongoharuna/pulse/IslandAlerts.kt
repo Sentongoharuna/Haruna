@@ -50,6 +50,17 @@ internal object IslandAlerts {
     }
     internal var service:IslandNotificationService?=null
     private var alerts=emptyList<Item>()
+    private var readers=0
+    fun reading()=readers>0
+    fun enterReader(c:Context){
+        readers++
+        reload(c)
+    }
+    fun leaveReader(){
+        readers=(readers-1).coerceAtLeast(0)
+        if(readers==0 && alerts.any{it.title.isNotEmpty() || it.text.isNotEmpty()})
+            publish(alerts.map{it.copy(title="",text="")})
+    }
     private val subscribers=linkedSetOf<()->Unit>()
     fun subscribe(observer:()->Unit){subscribers.add(observer)}
     fun unsubscribe(observer:()->Unit){subscribers.remove(observer)}
@@ -90,6 +101,11 @@ internal object IslandAlerts {
     }
     fun activity(c:Context,tab:Int=0,pkg:String?=null)=Intent(c,IslandInboxActivity::class.java)
         .putExtra("inbox_tab",tab).putExtra("inbox_app",pkg)
+    fun age(time:Long):String{
+        val now=System.currentTimeMillis()
+        return if(now-time in 0L..59999L)"Just now"
+            else android.text.format.DateUtils.getRelativeTimeSpanString(time,now,60000L).toString()
+    }
     fun appTitle(c:Context,pkg:String)=runCatching {
         val pm=c.packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString().replace(Regex("[\\p{Cc}\\p{Cf}]")," ").trim().take(60)
@@ -132,7 +148,7 @@ class IslandNotificationService:NotificationListenerService(){
         handler.removeCallbacks(reload)
         if(IslandAlerts.service!==this)return
         if(!IslandAlerts.allowed(this)){IslandAlerts.publish(emptyList());return}
-        val details=IslandAlerts.on(this,"details")
+        val details=IslandAlerts.reading() && IslandAlerts.on(this,"details")
         val includeOngoing=IslandAlerts.on(this,"ongoing")
         val priorityOnly=IslandAlerts.on(this,"important")
         val names=mutableMapOf<String,String>()

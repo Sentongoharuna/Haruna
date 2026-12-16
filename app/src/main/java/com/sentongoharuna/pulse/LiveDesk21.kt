@@ -55,6 +55,12 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
     private fun ready(f:()->Unit){if(idle())f() else tell("Finish this take before changing the camera")}
     private fun go(next:String){trail.add(page);page=next;render()}
     private fun up(){if(trail.isEmpty())close() else{page=trail.removeAt(trail.lastIndex);render()}}
+    private fun notifications(){
+        val keys=row()
+        key(keys,"Inbox","inbox25"){ready{close();a.startActivity(IslandAlerts.activity(a))}}
+        key(keys,"Apps","apps25"){ready{close();a.startActivity(IslandAlerts.activity(a,1))}}
+        key(keys,"Display","display25"){ready{close();a.startActivity(IslandAlerts.activity(a,2))}}
+    }
     private fun branch(vararg pages:String){
         for(items in pages.asList().chunked(2)){
             val bar=row()
@@ -168,6 +174,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
                 key(first,"Modes","modes"){go("Modes")}
                 key(first,"Flip","flip"){flip()}
                 if(level==0){
+                    notifications()
                     branch("Zoom","Light")
                     key(row(),"My camera path","goWorkflow"){go("Workflow")}
                     key(row(),"See last photo or video","last"){close();command("Review")}
@@ -295,6 +302,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
                 if(stage==4)key(row(),"Open latest take","last"){close();command("Review")}
             }
             "Island"->{
+                notifications()
                 branch(*IslandOptions.stages.keys.map{"Island · "+it}.toTypedArray())
                 branch("Pins","Layout")
                 key(row(),"Restore shared Island settings","reset"){rules.restore();render()}

@@ -16,4 +16,4 @@ runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=co
 test -n "$runner"
 timeout 9m adb shell am instrument -w -e duCheck entry24 "$runner" | tee entry-checks/checks.txt
 grep -F 'OK (2 device tests)' entry-checks/checks.txt
-(cd entry-checks && bash ../ci/collect-workflow-screenshots.sh CompositionIsland25{Panel,Inbox,Apps,Display,Access}{Phone,Fold} CompositionCamera24{Main,Tint,Workflow}{Phone,Fold} Island17{LIVE,TIKTOK,STATUS,INTERVIEW}{Phone,Fold})
+(cd entry-checks && bash ../ci/collect-workflow-screenshots.sh CompositionIsland25{Panel,Floating,Inbox,Apps,Display,Access}{Phone,Fold} CompositionCamera24{Main,Tint,Workflow}{Phone,Fold} Island17{LIVE,TIKTOK,STATUS,INTERVIEW}{Phone,Fold})

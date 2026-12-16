@@ -50,6 +50,7 @@ internal class LiveIsland private constructor(
     private val reviewCard=IslandReview(a,page,flags){canLeave()}
     private val voice=IslandVoice(a,::message,::command)
     private var lastUse=SystemClock.elapsedRealtime()
+    private var lastNotification=0L
     private var nextHeadline=0L
     private var headline:String?=null
     private var previousWarning:String?=null
@@ -311,10 +312,11 @@ internal class LiveIsland private constructor(
         details.background=a.plate15(background,skin.border,skin.corners)
         bubble.background=a.plate15(background,skin.border,30)
         mini.background=a.plate15(background,skin.border,30)
-        meter.surface=skin.page;meter.rim=skin.border;meter.letters=skin.ink
+        meter.surface=skin.page;meter.rim=skin.border;meter.letters=skin.ink;meter.useFont(skin.font(false))
         for(btn in buttons.values){
             btn.setTextColor(skin.ink)
             btn.typeface=skin.font(false)
+            btn.textSize=13f*skin.size/100f
             btn.background=CameraLayout21.face(a,false,skin.corners,skin)
         }
         meter.alphaFill=flags.opacity
@@ -755,6 +757,13 @@ internal class LiveIsland private constructor(
         }
         if(now>=nextHeadline){
             headline=if(!rolling && !expanded && channel=="status" && IslandAlerts.on(a,"listen"))IslandAlerts.ticker(a,now,true) else null
+            if(headline!=null){
+                val newest=IslandAlerts.visible(a).firstOrNull()?.time ?:0L
+                if(newest>lastNotification){
+                    lastNotification=newest
+                    lastUse=now
+                }
+            }
             nextHeadline=now+950L
         }
         val notice=if(rolling || expanded || channel!="status" || warning!=null || hot || low || !hasWindowFocus())null else headline
@@ -859,10 +868,10 @@ internal class LiveIsland private constructor(
             val lines=mutableListOf<String>()
             studio.guide()?.let{lines+=it}
             val showNotices=!rolling && IslandAlerts.on(a,"finder")
-            button("inbox25",showNotices,can && !this@LiveIsland.engine.working)
+            button("inbox25",!rolling,can && !this@LiveIsland.engine.working)
             button("apps25",!rolling,can && !this@LiveIsland.engine.working)
             button("display25",!rolling,can && !this@LiveIsland.engine.working)
-            val inbox="Inbox  ·  "+IslandAlerts.visible(a).size
+            val inbox=if(showNotices)"Inbox  ·  "+IslandAlerts.visible(a).size else "Inbox"
             if(buttons["inbox25"]?.text!=inbox)buttons["inbox25"]?.text=inbox
             button("field19",!rolling,can)
             button("play19",!rolling && Studio19.on(a,page,10),can && VideoReport.lastUri(a,page)!=null)

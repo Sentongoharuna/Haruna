@@ -24,7 +24,7 @@ class IslandInboxActivity:Activity(){
     private var selected:String?=null
     private var player:TextToSpeech?=null
     private var voiceReady=false
-    private var spokenKey:String?=null
+    private var speaking:IslandAlerts.Item?=null
     private lateinit var screen:LinearLayout
     private lateinit var pageBody:LinearLayout
     private lateinit var pages:ScrollView
@@ -106,7 +106,7 @@ class IslandInboxActivity:Activity(){
     private val changed:()->Unit={
         if(active && ::pageBody.isInitialized){
             val items=IslandAlerts.visible(this)
-            if(spokenKey!=null && items.none{it.key==spokenKey})stopVoice()
+            if(speaking!=null && items.none{it==speaking})stopVoice()
             if(tab==0 || tab==3)render(true) else if(tab==1)appList()
             updateStatus()
         }
@@ -114,7 +114,7 @@ class IslandInboxActivity:Activity(){
     override fun onResume(){
         super.onResume()
         active=true
-        IslandAlerts.reload(this)
+        IslandAlerts.enterReader(this)
         build(false)
         IslandAlerts.subscribe(changed)
         handler.post(clock)
@@ -122,6 +122,7 @@ class IslandInboxActivity:Activity(){
     override fun onPause(){
         active=false
         IslandAlerts.unsubscribe(changed)
+        IslandAlerts.leaveReader()
         handler.removeCallbacks(clock)
         stopVoice()
         if(::pageBody.isInitialized)pageBody.removeAllViews()
@@ -134,19 +135,19 @@ class IslandInboxActivity:Activity(){
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
-    private fun stopVoice(){spokenKey=null;player?.stop()}
+    private fun stopVoice(){speaking=null;player?.stop()}
+    private fun speakCurrent(){
+        val item=speaking ?:return
+        if(!active || !voiceReady || !IslandAlerts.allowed(this) || !enabled("details") ||
+            !enabled("spoken") || !IslandAlerts.visible(this).contains(item))return
+        val phrase=listOf(item.app,item.title,item.text).filter{it.isNotBlank()}.joinToString(". ")
+        if(player?.speak(phrase,TextToSpeech.QUEUE_FLUSH,null,"island")!=TextToSpeech.SUCCESS)
+            info("Voice unavailable")
+    }
     private fun read(item:IslandAlerts.Item){
         if(!active || !enabled("details") || !enabled("spoken") || !IslandAlerts.allowed(this))return
-        val phrase=listOf(item.app,item.title,item.text).filter{it.isNotBlank()}.joinToString(". ")
-        fun speak(){
-            if(active && spokenKey==item.key && IslandAlerts.allowed(this) && enabled("spoken") &&
-                IslandAlerts.visible(this).contains(item) && voiceReady){
-                if(player?.speak(phrase,TextToSpeech.QUEUE_FLUSH,null,"island")!=TextToSpeech.SUCCESS)
-                    info("Voice unavailable")
-            }
-        }
-        stopVoice();spokenKey=item.key
-        if(player!=null){if(voiceReady)speak() else info("Choose an installed offline voice in Android settings");return}
+        stopVoice();speaking=item
+        if(player!=null){if(voiceReady)speakCurrent();return}
         player=TextToSpeech(this){status->handler.post{
             if(isDestroyed)return@post
             val tts=player ?:return@post
@@ -155,7 +156,10 @@ class IslandInboxActivity:Activity(){
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()}.sortedByDescending{it.locale.language==lang}
                 .firstOrNull{it.locale.language==lang || it.locale.language=="en"} else null
             voiceReady=voice!=null && tts.setVoice(voice)==TextToSpeech.SUCCESS
-            if(voiceReady)speak() else if(active)info("Install an offline speech voice in Android settings")
+            if(voiceReady)speakCurrent() else{
+                tts.shutdown();player=null;speaking=null
+                if(active)info("Install an offline speech voice in Android settings")
+            }
         }}
     }
     private fun navigate(which:Int,pkg:String?=null){
@@ -200,7 +204,8 @@ class IslandInboxActivity:Activity(){
     }
     private fun updateStatus(){
         val list=IslandAlerts.visible(this)
-        metrics.text=IslandAlerts.title(this)+"    /    "+list.distinctBy{it.pkg}.size+" apps"
+        val appCount=list.distinctBy{it.pkg}.size
+        metrics.text=IslandAlerts.title(this)+"    /    "+appCount+if(appCount==1)" app" else " apps"
         val s=SignalLights.read(this)
         val flags=s.flags(false,0)
         val time=SystemClock.elapsedRealtime()
@@ -208,8 +213,15 @@ class IslandInboxActivity:Activity(){
             list.distinctBy{it.pkg}.joinToString("     •     "){it.app}
         if(ticker.text!=line)ticker.text=line
         signals.visibility=if(enabled("signals"))View.VISIBLE else View.GONE
-        signals.text=flags.joinToString("    "){"● "+it.first}
-        signals.setTextColor(s.light(false,0).second.let{if(it==SignalLights.MINT)skin.accent else skin.ink})
+        signals.text=SpannableStringBuilder().apply{
+            for((flag,colour) in flags){
+                if(isNotEmpty())append("    ")
+                val start=length
+                append("● ").append(flag)
+                val tint=when(colour){SignalLights.GOLD,SignalLights.RED->colour;else->skin.accent}
+                setSpan(android.text.style.ForegroundColorSpan(tint),start,start+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
     }
     private fun render(keep:Boolean){
         val y=if(keep)pages.scrollY else 0
@@ -222,8 +234,19 @@ class IslandInboxActivity:Activity(){
         }
         if(y>0)pages.post{pages.scrollTo(0,y)}
     }
+    private fun columns(parent:LinearLayout=pageBody):Pair<LinearLayout,LinearLayout>{
+        if(resources.configuration.screenWidthDp<650)return parent to parent
+        val line=row(parent).apply{gravity=Gravity.TOP}
+        val gap=dp(skin.spacing)/2
+        val left=stack()
+        val right=stack()
+        line.addView(left,LinearLayout.LayoutParams(0,-2,1f).apply{marginEnd=gap})
+        line.addView(right,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=gap})
+        return left to right
+    }
     private fun access(){
-        val first=group("01   Notification access","Android can give DU Camera access to notification content. Choose the apps you want under Apps. Notifications are held in memory on this phone and cleared on lock, pause or disconnect.")
+        val (left,right)=columns()
+        val first=group("01   Notification access","Android can give DU Camera access to notification content. Choose the apps you want under Apps. Notifications are held in memory on this phone and cleared on lock, pause or disconnect.",left)
         setting(first,"Show notifications in the Island","listen")
         val grant=IslandAlerts.granted(this)
         key(row(first),if(grant)"Manage Android access" else "Allow notification access","permission",grant){
@@ -233,31 +256,32 @@ class IslandInboxActivity:Activity(){
             key(row(first),"Reconnect","rebind"){
                 android.service.notification.NotificationListenerService.requestRebind(ComponentName(this,IslandNotificationService::class.java))
             }
-        val privacy=group("02   Privacy","Private text appears only inside the unlocked inbox. Android can withhold protected content. Spoken reading starts only when you tap Read aloud.")
+        val privacy=group("02   Privacy","Private text appears only inside the unlocked inbox. Android can withhold protected content. Spoken reading starts only when you tap Read aloud.",right)
         setting(privacy,"Show private text in the inbox","details")
         setting(privacy,"Read aloud with an offline voice","spoken")
         setting(privacy,"Pause notifications","paused")
-        val show=group("03   Above other apps","Enable the floating Island separately to see alerts outside DU Camera. The camera Island works without overlay access.")
+        val show=group("03   Above other apps","Enable the floating Island separately to see alerts outside DU Camera. The camera Island works without overlay access.",right)
         key(row(show),"Floating Island settings","overlay"){IslandDesk.open(this,IslandDesk.page(this),0)}
         key(row(show),"Manage apps","manage"){navigate(1)}
     }
     private fun display(){
-        val box=group("Where to show alerts")
+        val (left,right)=columns()
+        val box=group("Where to show alerts",container=left)
         setting(box,"Floating Island","floating")
         setting(box,"In the viewfinder","finder")
         setting(box,"Rotating headlines","ticker")
         setting(box,"Device signal lights","signals")
-        val motion=group("Movement and touch")
+        val motion=group("Movement and touch",container=left)
         setting(motion,"Moving words and transitions","motion")
         setting(motion,"Haptic touch","touch")
         setting(motion,"Expand the latest apps","expand")
         key(row(motion),"Headline speed  ·  "+IslandAlerts.paceNames[IslandAlerts.pace(this)],"pace"){
             prefs.edit().putInt("speed",(IslandAlerts.pace(this)+1)%3).apply();build(true)
         }
-        val rules=group("Notification filters")
+        val rules=group("Notification filters",container=right)
         setting(rules,"Include ongoing activity","ongoing")
         setting(rules,"High importance only","important")
-        val appearance=group("Interface","The inbox uses your chosen app interface. The floating Island can also use its own finish.")
+        val appearance=group("Interface","The inbox uses your chosen app interface. The floating Island can also use its own finish.",right)
         key(row(appearance),"Match the app interface","match"){
             WorkflowSetup.prefs(this).edit().putInt("is15.skin21",0).apply()
             info("Floating Island now follows the app")
@@ -285,7 +309,7 @@ class IslandInboxActivity:Activity(){
         val controls=row(pageBody)
         if(filter!=null)key(controls,"All apps","all"){navigate(0)}
         key(controls,"Privacy","privacy"){navigate(3)}
-        key(controls,"Stop speech","stop"){stopVoice()}
+        if(enabled("spoken"))key(controls,"Stop speech","stop"){stopVoice()}
         if(list.isEmpty()){group("No active notifications","New alerts from your selected apps appear here. Review Apps and Display to change the filters.");return}
         val packs=list.groupBy{it.pkg}.values.toList()
         val start=page.coerceIn(0,(packs.size-1)/10)*10
@@ -317,9 +341,9 @@ class IslandInboxActivity:Activity(){
             }
             if(enabled("motion") && SignalLights.motion(this))box.animate().translationY(0f).setDuration(190).also{box.translationY=dp(6).toFloat()}.start()
         }
-        pagination(start,packs.size,10){render(false)}
+        pagination(start,packs.size,10){render(false);pages.scrollTo(0,0)}
     }
-    private fun stamp(item:IslandAlerts.Item)=android.text.format.DateUtils.getRelativeTimeSpanString(item.time,System.currentTimeMillis(),60000L).toString()
+    private fun stamp(item:IslandAlerts.Item)=IslandAlerts.age(item.time)
     private lateinit var rows:LinearLayout
     private fun apps(){
         val box=group("App directory","Choose whose notifications can appear. These switches affect only the Island.")
@@ -359,8 +383,10 @@ class IslandInboxActivity:Activity(){
         val counts=IslandAlerts.visible(this).groupingBy{it.pkg}.eachCount()
         val start=page.coerceIn(0,((all.size-1)/12).coerceAtLeast(0))*12
         rows.addView(type(if(dataLoaded)"${all.size} apps   ·   ${all.count{IslandAlerts.appOn(this,it.first)}} enabled" else "Loading apps…",13))
-        for((pkg,name) in all.drop(start).take(12)){
-            val r=row(rows)
+        val (left,right)=columns(rows)
+        for((index,app) in all.drop(start).take(12).withIndex()){
+            val (pkg,name)=app
+            val r=row(if(index%2==0)left else right)
             val b=IslandAlerts.appOn(this,pkg)
             val badge=ImageView(this)
             runCatching{badge.setImageDrawable(packageManager.getApplicationIcon(pkg))}

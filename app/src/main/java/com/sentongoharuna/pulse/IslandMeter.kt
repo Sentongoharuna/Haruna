@@ -16,6 +16,7 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         textSize=14f*d*resources.configuration.fontScale.coerceIn(1f,1.25f)
         color=Color.WHITE
     }
+    fun useFont(face:Typeface){label.typeface=face}
     private val arc=RectF()
     var line=""
     var hue=SignalLights.MINT
