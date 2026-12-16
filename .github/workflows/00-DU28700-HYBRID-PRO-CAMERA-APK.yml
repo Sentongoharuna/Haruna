@@ -109,14 +109,6 @@ jobs:
           unzip -p app/libs/contentauth.aar classes.jar >/tmp/c2pa.jar
           javap -classpath /tmp/c2pa.jar org.contentauth.c2pa.C2PA org.contentauth.c2pa.SignerInfo org.contentauth.c2pa.SigningAlgorithm
 
-      - name: Prepare a ten-second test excerpt of Mikhail Nilov's Pexels interview 8873211
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 'https://videos.pexels.com/video-files/8873211/8873211-hd_1080_1920_25fps.mp4' -o /tmp/source27.mp4
-          echo '7884960ea3eea2d29a1e25efccaf93894eec401b241ed29be64565f965cfd31c  /tmp/source27.mp4' | sha256sum -c -
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
-          ffmpeg -v error -ss 1 -i /tmp/source27.mp4 -t 10 -an -vf scale=720:1280 -c:v libx264 -g 6 -bf 0 -crf 16 -pix_fmt yuv420p app/src/androidTest/assets/fixture27.mp4
-
       - name: Build app, unit tests and instrumentation APK
         run: gradle --no-daemon -PduFieldStudio19=true :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
 
@@ -172,6 +164,16 @@ jobs:
           path: detail-evidence/
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Prepare a ten-second test excerpt of Mikhail Nilov's Pexels interview 8873211
+        run: |
+          set -euo pipefail
+          curl -fsSL --connect-timeout 15 --max-time 90 --retry 2 --retry-max-time 210 'https://videos.pexels.com/video-files/8873211/8873211-hd_1080_1920_25fps.mp4' -o /tmp/source27.mp4
+          echo '7884960ea3eea2d29a1e25efccaf93894eec401b241ed29be64565f965cfd31c  /tmp/source27.mp4' | sha256sum -c -
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
+          ffmpeg -v error -ss 1 -i /tmp/source27.mp4 -t 10 -an -vf scale=720:1280 -c:v libx264 -g 6 -bf 0 -crf 16 -pix_fmt yuv420p app/src/androidTest/assets/fixture27.mp4
+          # Only the Interview regression needs this stock clip. Keep APK delivery independent.
+          gradle --no-daemon -PduFieldStudio19=true :app:assembleDebugAndroidTest --stacktrace
 
       - name: Test interview tracking, timeline, burn-in and independent decoding
         timeout-minutes: 30
