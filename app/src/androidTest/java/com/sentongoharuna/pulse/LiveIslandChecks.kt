@@ -127,7 +127,7 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                     check(engine.p==profile.page)
                     ui{
                         val button=cam.window.decorView.findViewWithTag<View>("engine20_open")
-                        if(button!=null)check(button.performClick()) else check(cam.window.decorView.findViewWithTag<View>("is17_key_engine20").performClick())
+                        if(button!=null)check(button.performClick()) else check(requireNotNull(cam.window.decorView.findViewWithTag<View>("is17_key_engine20")).performClick())
                     }
                     waitFor("Engine over preview"){engine.visible && engine.list.isShown && engine.list.width>0}
                     shot("Engine"+profile.page.name)
@@ -137,26 +137,46 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                             shot("Engine"+EngineIndex.stages[stage])
                             for(i in EngineIndex.groups[stage]){
                                 ui{
-                                    check(engine.list.findViewWithTag<View>("engine20_card"+i).performClick())
+                                    check(requireNotNull(engine.list.findViewWithTag<View>("engine20_card"+i)).performClick())
                                     check(engine.n==i)
                                     val was=engine.on()
-                                    if(!was && i!=56)check(engine.list.findViewWithTag<View>("engine20_switch").performClick())
+                                    if(!was && i!=56)check(requireNotNull(engine.list.findViewWithTag<View>("engine20_switch")).performClick())
                                     check(engine.list.findViewWithTag<View>("engine20_restore")!=null)
                                 }
                                 if(i in listOf(42,46,51,53,60,68,69,74,78))shot("Engine"+i)
                                 ui{
                                     val key=Studio19.key(app,profile.page,"on"+i)
-                                    if(prefs.contains(key) && i!=56)engine.list.findViewWithTag<View>("engine20_restore").performClick()
+                                    if(prefs.contains(key) && i!=56)requireNotNull(engine.list.findViewWithTag<View>("engine20_restore")).performClick()
                                     engine.show(0)
                                 }
                             }
                         }
                         val value=engine.on(42)
                         val other=EngineIndex.on(app,Cam19.INTERVIEW,42)
-                        ui{engine.show(42);check(engine.list.findViewWithTag<View>("engine20_switch").performClick())}
+                        ui{engine.show(42);check(requireNotNull(engine.list.findViewWithTag<View>("engine20_switch")).performClick())}
                         check(value!=engine.on(42) && EngineIndex.on(app,Cam19.INTERVIEW,42)==other)
-                        ui{engine.list.findViewWithTag<View>("engine20_restore").performClick()}
+                        ui{requireNotNull(engine.list.findViewWithTag<View>("engine20_restore")).performClick()}
                         check(value==engine.on(42))
+                        if(!fold){
+                            val chart=java.io.File(cam.cacheDir,"engine20_chart.mp4")
+                            test.context.assets.open("clarity-chart.mp4").use{ins->chart.outputStream().use{out->ins.copyTo(out)}}
+                            val source=android.net.Uri.fromFile(chart)
+                            try{
+                                val rendered=EngineMedia.render(engine,source,EngineMedia.shadowGraph(.45,false),"TestClean",true)
+                                val copy=android.net.Uri.parse(engine.read("videoOut"))
+                                val measured=ClarityExport.info(app,copy)
+                                check(measured.audio && measured.duration in 1900L..2100L)
+                                check(EngineMedia.times(app,copy).size==EngineMedia.times(app,source).size)
+                                engine.put("clip0",source.toString());engine.put("clip1",copy.toString())
+                                ui{engine.show(74);requireNotNull(engine.list.findViewWithTag<View>("engine20_wipe")).performClick()}
+                                waitFor("Synchronous comparison reading"){!engine.working && engine.status.text.toString().contains("Detail")}
+                                shot("EngineCompare")
+                                android.util.Log.i("DU_Island","Engine 60 and 74 • "+rendered+" • "+measured.duration+" ms • all frames and audio retained")
+                                app.contentResolver.delete(copy,null,null)
+                            }finally{
+                                chart.delete();engine.put("clip0","");engine.put("clip1","");engine.put("videoOut","")
+                            }
+                        }
                     }
                     ui{engine.close()}
                     android.util.Log.i("DU_Island","Camera Engine "+profile.page.name+" • "+suffix+" opened and closed")

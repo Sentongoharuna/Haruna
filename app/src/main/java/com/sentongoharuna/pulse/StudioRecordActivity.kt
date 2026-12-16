@@ -46,6 +46,8 @@ internal object StudioStore19 {
 }
 
 class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListener {
+    @Volatile private var x20=50
+    @Volatile private var y20=50
     private val priority20 by lazy{intent.getBooleanExtra("priority20",false)}
     private val p by lazy{Cam19.entries[intent.getIntExtra("p",0).coerceIn(0,4)]}
     private val kind by lazy{intent.getIntExtra("n",23)}
@@ -98,6 +100,21 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
         val col=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xff07111e.toInt());setPadding(px15(14),px15(40),px15(14),px15(36))}
         info=TextView(this).apply{tag="fs19_status";setTextColor(0xff89ffe1.toInt());textSize=17f;text=Studio19.title(kind)+"   •   Checking hardware…"}
         preview=TextureView(this).apply{surfaceTextureListener=this@StudioRecordActivity}
+        if(priority20){
+            x20=Studio19.get(this,p,"e20.roiX").toIntOrNull() ?:50
+            y20=Studio19.get(this,p,"e20.roiY").toIntOrNull() ?:50
+            preview.setOnTouchListener{view,event->
+                if(event.actionMasked==android.view.MotionEvent.ACTION_UP){
+                    val x=(event.x*100/view.width.coerceAtLeast(1)).toInt().coerceIn(15,85)
+                    val y=(event.y*100/view.height.coerceAtLeast(1)).toInt().coerceIn(15,85)
+                    x20=when(rotation){90->y;180->100-x;270->100-y;else->x}
+                    y20=when(rotation){90->100-x;180->100-y;270->x;else->y}
+                    Toast.makeText(this,"Priority centre   "+x+"%   "+y+"%",Toast.LENGTH_SHORT).show()
+                    view.performClick()
+                }
+                true
+            }
+        }
         shutter=Button(this).apply{tag="fs19_shutter";isEnabled=false;text="Stand by";setOnClickListener{
             isEnabled=false
             if(kind==28 && text=="Record"){
@@ -197,7 +214,7 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
             (kind==19 && abs(it.width.toFloat()/it.height-ratio)<.018 || kind!=19 && it.width<=1920 && it.height<=1080) &&
                 map.getOutputMinFrameDuration(MediaCodec::class.java,it)<=34000000L
         }.sortedByDescending{it.width*it.height}
-        val size=sizes.firstOrNull{s->list.codecInfos.any{enc->enc.isEncoder && enc.supportedTypes.contains(mime) && runCatching{enc.getCapabilitiesForType(mime).videoCapabilities?.areSizeAndRateSupported(s.width,s.height,30.0)==true}.getOrDefault(false)}}
+        val size=sizes.firstOrNull{s->list.codecInfos.any{enc->enc.isEncoder && (!priority20 || enc.name in roiCodecs()) && enc.supportedTypes.contains(mime) && runCatching{enc.getCapabilitiesForType(mime).videoCapabilities?.areSizeAndRateSupported(s.width,s.height,30.0)==true}.getOrDefault(false)}}
         require(size!=null){if(kind==17)"No APV encoder for this camera" else "No compatible 30 fps sensor format"}
         bitrate=when(kind){17->120_000_000;19->48_000_000;else->16_000_000}
         val format=MediaFormat.createVideoFormat(mime,size.width,size.height).apply{
@@ -211,7 +228,7 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
             val names=roiCodecs()
             val chosen=list.codecInfos.firstOrNull{it.name in names && it.getCapabilitiesForType(mime).videoCapabilities?.areSizeAndRateSupported(size.width,size.height,30.0)==true}
             requireNotNull(chosen){"No ROI encoder for this size"}
-            format.setFeatureEnabled("roi",true)
+            format.setFeatureEnabled("region-of-interest",true)
             text+="   •   Priority ROI"
             MediaCodec.createByCodecName(chosen.name)
         }else MediaCodec.createEncoderByType(mime)
@@ -250,16 +267,18 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
                             val canWhite=chars[CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE]==true
                             // Meter once before arming. Never re-meter on a change in subject or scene.
                             fun value20(k:String,d:Int)=Studio19.get(this@StudioRecordActivity,p,"e20."+k).toIntOrNull() ?:d
-                            val cx=value20("roiX",50)*size.width/100
-                            val cy=value20("roiY",50)*size.height/100
                             val dx=size.width*14/100;val dy=size.height*14/100
-                            val rect20=""+(cy-dy)+","+(cx-dx)+"-"+(cy+dy)+","+(cx+dx)+"=-"+value20("roiQ",6)
+                            val reduction=value20("roiQ",6)
+                            fun rect20():String {
+                                val cx=x20*size.width/100;val cy=y20*size.height/100
+                                return ""+(cy-dy)+","+(cx-dx)+"-"+(cy+dy)+","+(cx+dx)+"=-"+reduction
+                            }
                             val first=object:CameraCaptureSession.CaptureCallback(){
                                 var settled=0
                                 override fun onCaptureCompleted(session19:CameraCaptureSession,request19:CaptureRequest,result:TotalCaptureResult){
                                     if(!active || s!==session)return
                                     if(priority20 && locked19){
-                                        try{encoder?.setParameters(Bundle().apply{putString("qp-offset-rects",rect20)})}
+                                        try{encoder?.setParameters(Bundle().apply{putString("qp-offset-rects",rect20())})}
                                         catch(ex:Exception){failure(ex)}
                                     }
                                     if(locked19)return

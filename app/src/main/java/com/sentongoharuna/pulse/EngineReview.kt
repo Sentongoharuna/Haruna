@@ -38,9 +38,12 @@ private fun Engine20.sample20(photo:Boolean,index:Int,ms:Long,w:Int,h:Int):Bitma
 }
 private fun Engine20.resources20()=a.resources.displayMetrics.densityDpi
 internal fun Engine20.compare20(photo:Boolean=false){
-    val v=DetailWipe20(this)
+    list.findViewWithTag<View>("divider20")?.let{list.removeView(it)}
+    list.findViewWithTag<View>("scrub20")?.let{list.removeView(it)}
+    list.findViewWithTag<View>("engine20_position")?.let{list.removeView(it)}
+    val v=DetailWipe20(this).apply{tag="divider20"}
     list.addView(v,0,LinearLayout.LayoutParams(-1,dp(176)))
-    val seek=SeekBar(a).apply{max=1000;progress=num("time20",500)}
+    val seek=SeekBar(a).apply{tag="scrub20";max=1000;progress=num("time20",500)}
     val stamp=label("Drag divider • original pixels","position",colour,13)
     list.addView(stamp,1)
     if(!photo)list.addView(seek,2)
@@ -67,7 +70,7 @@ internal fun Engine20.compare20(photo:Boolean=false){
         override fun onStopTrackingTouch(b:SeekBar){refresh()}
         override fun onProgressChanged(b:SeekBar,p:Int,user:Boolean){stamp.text="Position   "+p/10f+"%"}
     })
-    v.post{refresh()}
+    v.post{(list.parent as? ScrollView)?.scrollTo(0,0);refresh()}
 }
 internal fun diff20(x:Bitmap,y:Bitmap):String{
     val m=IslandAnalysis.read(x).detail;val n=IslandAnalysis.read(y).detail

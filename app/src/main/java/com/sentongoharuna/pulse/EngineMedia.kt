@@ -93,6 +93,11 @@ internal object EngineMedia{
             return name+" • "+saved.summary+" • "+if(saved.audio)"audio retained" else "silent"
         }catch(t:Throwable){IslandActivityCentre.end(job,"Export failed");throw t}finally{tmp.delete();script.delete()}
     }
+    fun shadowGraph(k:Double,align:Boolean):String{
+        val filter="atadenoise=0a="+fmt20(.01+k*.055)+":0b="+fmt20(.025+k*.105)+":1a=0.04:1b=0.08:2a=0.04:2b=0.08:s=5"
+        return "[0:v]"+(if(align)"deshake=rx=16:ry=16:edge=mirror," else "")+
+            "split=3[base][pre][light];[pre]"+filter+"[clean];[light]format=gray,lut=y='clip((185-val)*2,0,255)'[mask];[base][clean][mask]maskedmerge[out]"
+    }
     fun reframe(e:Engine20,u:Uri,vertical:Boolean):String{
         val v=ClarityExport.info(e.a,u)
         val ratio=if(vertical)9.0/16 else 16.0/9

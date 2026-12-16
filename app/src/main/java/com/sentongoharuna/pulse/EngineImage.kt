@@ -106,7 +106,7 @@ internal object EngineImage {
         }
         return Triple(dx,dy,best)
     }
-    fun motion(a:Bitmap,b:Bitmap):Double{val m=registration(a,b,.5f,.5f,.15f);return hypot(m.first.toDouble(),m.second.toDouble())}
+    fun motion(a:Bitmap,b:Bitmap,x:Float,y:Float):Double{val m=registration(a,b,x,y,.15f);return hypot(m.first.toDouble(),m.second.toDouble())}
     private fun save(e:Engine20,b:Bitmap):String{
         val u=StudioMedia19.savePhoto(e.a,b);e.put("imageOut",u.toString())
         return "Saved separately • "+b.width+" × "+b.height

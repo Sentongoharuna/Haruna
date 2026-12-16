@@ -647,8 +647,8 @@ internal class LiveIsland private constructor(
         vision.step(now,hot)
         detail=vision.reading(now)
         tracking=vision.tracking(now)
-        val engineReading=if(vision.hasTarget() && (engine.on(68) || engine.on(62)))engine.watch20(vision,now) else null
-        if(watch20!=tracking && engine.on(68) && tracking in listOf("Subject lost","Subject soft")){
+        val engineReading=if(vision.hasTarget() && (this@LiveIsland.engine.on(68) || this@LiveIsland.engine.on(62)))this@LiveIsland.engine.watch20(vision,now) else null
+        if(watch20!=tracking && this@LiveIsland.engine.on(68) && tracking in listOf("Subject lost","Subject soft")){
             StudioLive19.add(a,page,if(feed.recording)feed.elapsed() else 0L,tracking.orEmpty())
         }
         watch20=tracking
@@ -719,7 +719,7 @@ internal class LiveIsland private constructor(
             pick->"Tap a detail below"
             voice.listening->"Listening…"
             flashed->flash
-            engineReading!=null && engine.on(68)->engineReading
+            engineReading!=null && this@LiveIsland.engine.on(68)->engineReading
             rolling && EngineTrace.relieve(a)->"Gaps • lighter scopes"
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             channel=="status" && item!=null && !rolling->item

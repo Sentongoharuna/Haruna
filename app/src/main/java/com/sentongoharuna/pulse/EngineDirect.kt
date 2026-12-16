@@ -32,7 +32,7 @@ internal fun Engine20.watch20(vision:IslandVision,now:Long):String?{
         val px=point.exactCenterX()+o[0]-q[0];val py=point.exactCenterY()+o[1]-q[1]
         if(px in 0f..preview.width.toFloat() && py in 0f..preview.height.toFloat()){
             runCatching{
-                val at=preview.meteringPointFactory.createPoint(px,py)
+                val at=(preview as PreviewView).meteringPointFactory.createPoint(px,py)
                 val action=FocusMeteringAction.Builder(at,FocusMeteringAction.FLAG_AF).setAutoCancelDuration(num("repeatAF",1500)+num("waitAF",650).toLong(),java.util.concurrent.TimeUnit.MILLISECONDS).build()
                 camera()?.cameraControl?.startFocusAndMetering(action)
             }
@@ -209,6 +209,7 @@ internal fun Engine20.direct20(){
         }
         73->{
             sources()
+            action("Preview both crops"){frameGuides()}
             note("Follow uses the selected point in the first frame. Both exports use the same master. Verify framing after tracking.")
             for(vertical in listOf(false,true)){
                 val key=if(vertical)"portrait" else "wide"
@@ -219,5 +220,31 @@ internal fun Engine20.direct20(){
             }
             result()
         }
+    }
+}
+
+// Show both export windows over the same first frame without covering the record button.
+private fun Engine20.frameGuides(){
+    job{
+        val b=EngineMedia.frame(a,file(),0,880)
+        val bitmap=b.copy(Bitmap.Config.ARGB_8888,true);b.recycle()
+        val c=Canvas(bitmap);val w=bitmap.width;val h=bitmap.height
+        val line=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=max(w,h)*.005f}
+        for(vertical in listOf(false,true)){
+            val r=if(vertical)9f/16 else 16f/9
+            val cw=min(w.toFloat(),h*r);val ch=min(h.toFloat(),w/r)
+            val key=if(vertical)"portrait" else "wide"
+            val cx=num(key+"X",50)*w/100f;val cy=num(key+"Y",50)*h/100f
+            val x=(cx-cw/2).coerceIn(0f,max(0f,w-cw));val y=(cy-ch/2).coerceIn(0f,max(0f,h-ch))
+            line.color=if(vertical)mint else 0xffffbf79.toInt()
+            c.drawRect(x,y,x+cw,y+ch,line);c.drawCircle(cx,cy,2*line.strokeWidth,line)
+        }
+        a.runOnUiThread{
+            if(n==73 && visible){
+                list.findViewWithTag<View>("guide20")?.let{list.removeView(it)}
+                list.addView(ImageView(a).apply{tag="guide20";setImageBitmap(bitmap);scaleType=ImageView.ScaleType.FIT_CENTER},0,LinearLayout.LayoutParams(-1,dp(190)))
+            }else bitmap.recycle()
+        }
+        "Mint • vertical    /    Amber • wide"
     }
 }

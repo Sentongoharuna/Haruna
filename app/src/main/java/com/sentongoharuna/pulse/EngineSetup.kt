@@ -47,13 +47,13 @@ private fun Engine20.rehearse(){
     if(!press())return tell("Wait for the shutter")
     close()
     var began=0L;var requested=false
-    val seq=feed.serial20
+    var seq=if(feed.recording)feed.serial20 else -1
     val check=object:Runnable{
         override fun run(){
             val t=SystemClock.elapsedRealtime()
-            if(!host.isAttachedToWindow || a.isFinishing || a.isDestroyed || feed.serial20>seq+1)return
+            if(!host.isAttachedToWindow || a.isFinishing || a.isDestroyed || (seq>=0 && feed.serial20!=seq))return
             if(feed.recording){
-                if(began==0L)began=t
+                if(began==0L){began=t;seq=feed.serial20}
                 if(t-began>=20000 && !requested){requested=true;press()}
                 if(t-began>27000)return
             }else if(began>0){
@@ -63,6 +63,11 @@ private fun Engine20.rehearse(){
                         val info=ClarityExport.info(a,u)
                         val r=VideoReport.inspect(a,u,info.fps.roundToInt().coerceAtLeast(1))
                         if(r.decoded>0 && info.duration>=19000){
+                            val lens=JSONObject(setup).optString("optic","?")
+                            val optic=if(lens!="?")lens else JSONObject(setup).optString("lens","?")
+                            val targets=(read("testedLenses").split("|").filter{it!=""}+optic).distinct().joinToString("|")
+                            put("testedLenses",targets)
+                            put("tested."+optic,setup);put("testedDetail."+optic,info.summary+" • "+r.short)
                             put("tested",setup);put("testedUri",u.toString());put("testedDetail",info.summary+" • "+r.short)
                         }
                         "Recorded "+fmt20(info.duration/1000.0)+" s • "+r.body
@@ -81,9 +86,13 @@ internal fun Engine20.prepare20(){
     fun test(k:String)=read(k).ifBlank{"No sample yet"}
     when(n){
         41,43,44->{
-            val saved=read(if(n==44)"lastSetup" else "tested")
+            val lenses=read("testedLenses").split("|").filter{it.isNotBlank()}
+            if(n!=44 && lenses.isNotEmpty())option("testedLens","Saved optic",listOf("Latest")+lenses)
+            val optic=read("testedLens","Latest")
+            val suffix=if(optic=="Latest")"" else "."+optic
+            val saved=read(if(n==44)"lastSetup" else "tested"+suffix)
             note("Current\n"+snapshotText(snapshot()))
-            note((if(n==44)"Last take" else "Tested setup")+"\n"+snapshotText(saved)+"\n"+if(n!=44)read("testedDetail") else "")
+            note((if(n==44)"Last take" else "Tested setup")+"\n"+snapshotText(saved)+"\n"+if(n!=44)read("testedDetail"+suffix) else "")
             if(n==41)action("Run a 20 second recording test"){show(51)}
             if(n==44){
                 val u=latest(false)
@@ -99,6 +108,8 @@ internal fun Engine20.prepare20(){
             }
             if(saved.isNotBlank()){
                 action("Apply saved zoom and exposure compensation"){idle{put("undo",snapshot());applySetup(saved)}}
+                action("Apply measured ISO and shutter manually"){idle{put("undoMeasured",snapshot());applyMeasured(saved)}}
+                action("Restore prior ISO and shutter"){idle{applyMeasured(read("undoMeasured"))}}
                 action("Undo last recall"){idle{applySetup(read("undo"))}}
             }
             action("Recording details"){idle{VideoReport.show(a,p)}}
@@ -119,7 +130,20 @@ internal fun Engine20.prepare20(){
         45->{
             note("Use the same backlit subject, exposure and focus before and after wiping the lens.")
             fun sample(key:String){live{b->
-                val d=EngineImage.contrast(b);b.recycle();put(key,d.toString())
+                val d=EngineImage.contrast(b)
+                val thumb=Bitmap.createScaledBitmap(b,6,6,true)
+                val grid=List(36){EngineImage.luma(thumb.getPixel(it%6,it/6))}
+                val mean=grid.average();val norm=grid.map{((it-mean)*30/max(1.0,d)).toInt()}
+                if(thumb!==b)thumb.recycle()
+                val sharp=EngineImage.centre(b)
+                b.recycle()
+                put(key,d.toString())
+                if(key=="hazeA"){put("hazeGrid",norm.joinToString(","));put("hazeFocus",sharp.toString())}
+                val prior=read("hazeGrid").split(",").mapNotNull{it.toIntOrNull()}
+                if(key=="hazeB" && (prior.size!=36 || prior.indices.map{abs(prior[it]-norm[it])}.average()>18 || abs(num("hazeFocus",0)-sharp)>36)){
+                    tell("Inconclusive • match the original framing and focus, then retry.")
+                    return@live
+                }
                 val first=read("hazeA").toDoubleOrNull()
                 tell("Contrast "+fmt20(d)+if(key=="hazeB" && first!=null && first>1)" • change "+fmt20(100*(d/first-1))+"% • "+if(d>first*1.12)"possible flare or haze in A" else "no clear improvement" else "")
             }}
@@ -137,6 +161,9 @@ internal fun Engine20.prepare20(){
         47->{
             option("light","Lighting",listOf("Daylight","Shade","Night"))
             val k="optics"+read("light","Daylight")
+            val measurements=read(k).lines().filter{it.contains("centre ")}
+            val best=measurements.maxByOrNull{it.substringAfterLast("centre ").toIntOrNull() ?:0}
+            if(best!=null)note("Highest centre score for this target • "+best)
             note(test(k))
             action("Sample this zoom and lens"){live{b->
                 val f=a.exposureEngine()?.fresh
@@ -155,14 +182,16 @@ internal fun Engine20.prepare20(){
             result(true)
         }
         49->{
-            note("Place the moving subject in the centre. Measurement uses two live samples and the actual shutter time when available.")
+            note("Position the measurement box on a subject. The estimate uses two live samples and the shutter time when available.")
+            slider("motionX","Subject X",50,15,85)
+            slider("motionY","Subject Y",50,15,85)
             slider("shutter","Fallback shutter 1/",100,25,1000," s")
             action("Measure movement now"){live{b->
                 val at=SystemClock.elapsedRealtime()
                 host.postDelayed({live{c->
                     val elapsed=(SystemClock.elapsedRealtime()-at).coerceAtLeast(1)
                     job{
-                        val d=EngineImage.motion(b,c);b.recycle();c.recycle()
+                        val d=EngineImage.motion(b,c,num("motionX",50)/100f,num("motionY",50)/100f);b.recycle();c.recycle()
                         val speed=d*1000/elapsed
                         val seconds=sensor?.shutter?.div(1e9) ?: (1.0/num("shutter",100))
                         val blur=seconds*speed
@@ -174,6 +203,13 @@ internal fun Engine20.prepare20(){
         50->{
             note("Record A and B at different shutter times. At 25 fps under 50 Hz lighting try 1/50 and 1/100 s. No changes are automatic.")
             sources(false,2)
+            option("mains","Supply",listOf("50 Hz","60 Hz"))
+            action("Record two 3-second tests"){
+                idle{
+                    val hz=if(read("mains")=="60 Hz")60 else 50
+                    AlertDialog.Builder(a).setTitle("Record A and B?").setMessage("Use 1/"+hz+" and 1/"+(2*hz)+" s with the selected ISO and recording audio settings. Keep the camera open until the readings appear.").setNegativeButton("Cancel",null).setPositiveButton("Record both"){_,_->ledTest(hz,2*hz)}.show()
+                }
+            }
             action("Compare bands and pulsing"){job{
                 val x=EngineMedia.flicker(a,file());val y=EngineMedia.flicker(a,file(false,1))
                 "Flicker estimates • A "+fmt20(x)+"   B "+fmt20(y)+"\n"+when{min(x,y)>45->"Both show variation. Test a different shutter.";abs(x-y)<2->"Inconclusive";x<y->"A looks steadier";else->"B looks steadier"}
@@ -207,4 +243,86 @@ internal fun Engine20.prepare20(){
             action("Check both regions"){show(69)}
         }
     }
+}
+
+// Keep these tests opt-in. All timing changes pass through the existing manual controller.
+private fun Engine20.applyMeasured(raw:String){
+    val s=runCatching{JSONObject(raw)}.getOrNull() ?:return tell("Measure this setup first")
+    val engine=a.exposureEngine() ?:return tell("Manual exposure unavailable")
+    val cap=engine.limits ?:return tell("No active sensor")
+    val iso=s.optInt("ISO",0);val time=s.optLong("exposure µs",0L)*1000
+    if(iso<1 || time<1 || engine.filming || !engine.steadyAvailable)return tell("This take lacks sensor data or the camera is busy")
+    val value=SensorSetting.fit(cap,iso,time,engine.framePeriod) ?:return tell("Unsupported manual setting")
+    if(value.iso!=iso || value.shutter!=time)return tell("Outside this lens or frame rate. Original values retained.")
+    engine.manual(value)
+    tell("Requested ISO "+iso+" • "+time/1000+" µs. Check the camera readout.")
+}
+private fun Engine20.ledTest(first:Int,second:Int){
+    val engine=a.exposureEngine() ?:return tell("No sensor controls")
+    val caps=engine.limits ?:return tell("No active sensor")
+    val current=engine.fresh
+    val iso=current?.iso;val time=current?.shutter
+    if(mode().still || mode().motion || iso==null || time==null || !engine.steadyAvailable || !engine.manual)
+        return tell("Set manual ISO and shutter in Pro Video before a timed test, or compare two existing clips.")
+    val original=SensorSetting.fit(caps,iso,time,engine.framePeriod) ?:return tell("Manual exposure unavailable")
+    val times=listOf(first,second).map{1000000000L/it}
+    if(times.any{it>engine.framePeriod || caps.shutter?.contains(it)!=true})return tell("Shutter times unavailable at this frame rate.")
+    val handler=Handler(Looper.getMainLooper())
+    val created=mutableListOf<Uri>()
+    val until=SystemClock.elapsedRealtime()+25000
+    var step=0;var began=0L;var stopped=false;var previous:Uri?=null;var token=-1
+    fun finish(msg:String){
+        if(!host.isAttachedToWindow)return
+        if(engine.steadyAvailable)engine.manual(original)
+        show(50)
+        if(created.size==2){
+            created.forEachIndexed{i,u->put(slotKey(false,i),u.toString())}
+            show(50)
+            job{
+                val x=EngineMedia.flicker(a,created[0]);val y=EngineMedia.flicker(a,created[1])
+                "A "+fmt20(x)+" • B "+fmt20(y)+" • "+when{
+                    min(x,y)>45->"Both vary"
+                    abs(x-y)<2->"Inconclusive"
+                    x<y->"A looks steadier"
+                    else->"B looks steadier"
+                }+" • manual settings restored"
+            }
+        }else tell(msg)
+    }
+    val sequence=object:Runnable{
+        override fun run(){
+            if(!host.isAttachedToWindow || a.isFinishing || a.isDestroyed)return
+            val now=SystemClock.elapsedRealtime()
+            if(now>until || !on(50) || (token>=0 && token!=feed.serial20)){
+                if(!feed.recording)finish("Trial ended. Check the two saved clips.")
+                return
+            }
+            when(step){
+                0->if(engine.steadyAvailable && !feed.recording){
+                    if(created.size==2){finish("Ready");return}
+                    engine.manual(original.copy(shutter=times[created.size]))
+                    began=now;step=1
+                }
+                1->if(now-began>900){
+                    if(feed.recording || !engine.steadyAvailable)return finish("Camera busy")
+                    val actual=engine.fresh?.shutter
+                    if(actual==null || abs(actual-times[created.size])>500000L)return finish("Camera did not confirm this shutter")
+                    previous=latest(false);token=-1
+                    if(!press())return finish("Recorder unavailable")
+                    step=2
+                }
+                2->if(feed.recording){token=feed.serial20;began=now;step=3;stopped=false}
+                3->if(!feed.recording){
+                    if(!stopped)return finish("Stopped by operator")
+                    step=4
+                }else if(now-began>=3000 && !stopped){stopped=true;press()}
+                4->if(engine.steadyAvailable){
+                    val u=feed.event?.saved ?:latest(false)
+                    if(u!=null && u!=previous){created+=u;step=0;token=-1}
+                }
+            }
+            handler.postDelayed(this,150)
+        }
+    }
+    close();handler.post(sequence)
 }

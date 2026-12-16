@@ -115,9 +115,7 @@ internal fun Engine20.video20(){
             note("Temporal averaging rejects large changes. Handheld alignment compensates global shake and can crop edges. Creates an SDR review copy.")
             action("Render clean shadows"){idle{job{
                 val k=num("denoise",45)/100.0
-                val filter=(if(read("align")=="Handheld")"deshake=rx=16:ry=16:edge=mirror," else "")+
-                    "atadenoise=0a="+fmt20(.01+k*.055)+":0b="+fmt20(.025+k*.105)+":1a=0.04:1b=0.08:2a=0.04:2b=0.08:s=5"
-                EngineMedia.render(this,file(),filter,"Temporal")
+                EngineMedia.render(this,file(),EngineMedia.shadowGraph(k,read("align")=="Handheld"),"Temporal",true)
             }}}
             result()
         }
@@ -166,7 +164,7 @@ internal fun Engine20.video20(){
             result()
         }
         65->{
-            note("Uses a dedicated rear-camera AVC encoder. Choose the sensor-frame area to protect. The recorder checks ROI support before arming.")
+            note("Uses a dedicated rear-camera AVC encoder. Choose the sensor-frame area to protect. Tap a new priority point on the recorder preview. Hardware support is checked before arming.")
             slider("roiX","Priority X",50,15,85);slider("roiY","Priority Y",50,15,85)
             slider("roiQ","Quantiser reduction",6,1,12,"")
             val names=roiCodecs()
@@ -191,6 +189,6 @@ private fun Engine20.panPixels():Int{
 }
 internal fun roiCodecs():List<String> = if(Build.VERSION.SDK_INT<35)emptyList() else runCatching{
     MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter{
-        it.isEncoder && "video/avc" in it.supportedTypes && it.getCapabilitiesForType("video/avc").isFeatureSupported("roi")
+        it.isEncoder && "video/avc" in it.supportedTypes && it.getCapabilitiesForType("video/avc").isFeatureSupported("region-of-interest")
     }.map{it.name}
 }.getOrDefault(emptyList())

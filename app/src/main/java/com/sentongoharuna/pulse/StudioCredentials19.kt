@@ -28,7 +28,7 @@ internal object StudioCredentials19 {
                 val chain=ks.getCertificateChain(alias).joinToString(""){pem("CERTIFICATE",it.encoded)}
                 val signer=SignerInfo(SigningAlgorithm.ES256,chain,pem("PRIVATE KEY",key.encoded),null)
                 val action=if(a.get("claim")=="Captured")"c2pa.created" else "c2pa.edited"
-                val manifest="""{"claim_generator":"Develop_Uganda/298.29","assertions":[{"label":"c2pa.actions","data":{"actions":[{"action":"ACTION"}]}}]}""".replace("ACTION",action)
+                val manifest="""{"claim_generator":"Develop_Uganda/298.30","assertions":[{"label":"c2pa.actions","data":{"actions":[{"action":"ACTION"}]}}]}""".replace("ACTION",action)
                 C2PA.signFile(src.path,dst.path,manifest,signer)
             }
             val json=JSONObject(C2PA.readFile(if(credential==null)src.path else dst.path))

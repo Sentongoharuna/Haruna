@@ -42,7 +42,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     private val picker=owner?.activityResultRegistry?.register("engine20_"+System.identityHashCode(this),ActivityResultContracts.OpenDocument()){u->
         if(u!=null && slot.isNotEmpty()){
             runCatching{a.contentResolver.takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION)}
-            put(slot,u.toString());show(n)
+            put(slot,u.toString());put("result"+n,"");show(n)
         }
     }
     val motionTrace=EngineTrace(a)
@@ -61,7 +61,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
         owner?.onBackPressedDispatcher?.addCallback(owner,back)
         host.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
             override fun onViewAttachedToWindow(v:View){}
-            override fun onViewDetachedFromWindow(v:View){close();motionTrace.stop(null);EngineRelay.finish(this);folder?.unregister();picker?.unregister();back.remove();v.removeOnAttachStateChangeListener(this)}
+            override fun onViewDetachedFromWindow(v:View){close();motionTrace.stop(null);EngineRelay.finish(this@Engine20);folder?.unregister();picker?.unregister();back.remove();v.removeOnAttachStateChangeListener(this)}
         })
         if(a.intent.hasExtra("duEngine20")){
             val dest=a.intent.getIntExtra("duEngine20",0);a.intent.removeExtra("duEngine20")
@@ -93,15 +93,15 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
             AlertDialog.Builder(a).setTitle(title).setItems(items.toTypedArray()){_,i->put(k,items[i]);show(n)}.show()
         }
     }
-    fun slider(k:String,title:String,start:Int,min:Int,max:Int,unit:String="%"){
+    fun slider(k:String,title:String,start:Int,low:Int,high:Int,unit:String="%"){
         val text=label("","",light,14);list.addView(text)
         fun update(v:Int){text.text=title+"   "+v+unit}
-        val initial=num(k,start).coerceIn(min,max);update(initial)
-        list.addView(SeekBar(a).apply{this.max=max-min;progress=initial-min;tag="engine20_"+k;minHeight=dp(42)
+        val initial=num(k,start).coerceIn(low,high);update(initial)
+        list.addView(SeekBar(a).apply{this.max=high-low;progress=initial-low;tag="engine20_"+k;minHeight=dp(42)
             setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
                 override fun onStartTrackingTouch(s:SeekBar){}
-                override fun onStopTrackingTouch(s:SeekBar){put(k,(s.progress+min).toString())}
-                override fun onProgressChanged(s:SeekBar,v:Int,user:Boolean){update(v+min)}
+                override fun onStopTrackingTouch(s:SeekBar){put(k,(s.progress+low).toString())}
+                override fun onProgressChanged(s:SeekBar,v:Int,user:Boolean){update(v+low)}
             })})
     }
     fun tell(msg:String){
@@ -165,7 +165,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
         val key=Studio19.key(a,p,"on"+i)
         prefs.edit().apply{if(reset)remove(key) else putBoolean(key,!on(i))}.apply()
         if(i==56)main?.engineRebind()
-        if(i==71 && !on(71))EngineRelay.stop()
+        if(i==71 && !on(71)){approved=null;EngineRelay.stop()}
         show(n)
     }
     fun show(dest:Int){
@@ -200,7 +200,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
             }
             action("Change profile   /   "+Studio19.profiles[Studio19.profile(a,p)],"profile"){idle{
                 AlertDialog.Builder(a).setTitle("Camera profile").setItems(Studio19.profiles.toTypedArray()){_,i->
-                    prefs.edit().putInt("profile19."+p.name,i).apply();show(0)
+                    approved=null; prefs.edit().putInt("profile19."+p.name,i).apply();show(0)
                 }.show()
             }}
             action("Field Studio    /    01–40"){idle{Studio19.open(a,p)}}
