@@ -566,6 +566,25 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         return captureLensTracker.begin(logical,CaptureLens.Shot(requested,optics))
     }
 
+    private var engineBurstNumber=0
+    internal fun engineRebind(){
+        if(recording==null && !proPhotosPending && captureModes[captureModeIndex]=="PHOTO")bindCamera()
+    }
+    internal fun engineSequence(number:Int):String?{
+        if(!mainControlsEnabled() || captureModes[captureModeIndex]!="PHOTO")return "Open Main Photo to arm a sequence. You can merge saved frames in every camera."
+        if(recording!=null || proPhotosPending || operatorLocked || camera==null)return "Camera busy"
+        val format=if(number==53)ImageCapture.OUTPUT_FORMAT_RAW else ImageCapture.OUTPUT_FORMAT_JPEG
+        val formats=runCatching{ImageCapture.getImageCaptureCapabilities(camera!!.cameraInfo).supportedOutputFormats}.getOrNull()
+        if(number==53 && formats?.contains(format)!=true)return "RAW capture unavailable on this lens. You can still select three compatible DNGs."
+        if(boundPhoto.enabled && number!=0)return "Turn off the separate Photo Lab capture plan before this sequence."
+        proSeries=when(number){54->"Exposure bracket";55->"Focus shift";else->"Standard"}
+        proBurst=if(number==0)1 else 3
+        engineBurstNumber=number
+        proFlash=ImageCapture.FLASH_MODE_OFF
+        proPhotoFormat=format
+        bindCamera()
+        return null
+    }
     internal fun zoomBurstActive() = proSeries == ZoomBurst.mode && captureModes[captureModeIndex]=="PHOTO" && proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG
     internal fun toggleZoomBurst() {
         if (recording!=null || proPhotosPending || operatorLocked) { toast("Finish the current take first"); return }
@@ -13262,7 +13281,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 })
                 .setResolutionSelector(jpegSelector(boundPhoto.enabled || (photoTuning.high && (!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG))))
                 .setCaptureMode(
-                    ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+                    if(EngineIndex.on(this,ModeManager.identity(this,currentCameraPage()),56) &&
+                        !boundPhoto.enabled && proFlash==ImageCapture.FLASH_MODE_OFF && proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG &&
+                        proSeries=="Standard" && proBurst==1 && selectedCameraInfo?.isZslSupported==true)
+                        ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
                 )
                 .setJpegQuality(100)
                 .build()
@@ -17239,6 +17261,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     if (saved && index == count && evSteps.size == 3) {
                         val jpeg = proSavedPhotos.filter { contentResolver.getType(it) == "image/jpeg" }
                         if (jpeg.size == 3) lastSavedBracket = jpeg
+                    }
+                    if (saved && index==count && count==3 && engineBurstNumber!=0) {
+                        val task=engineBurstNumber
+                        engineBurstNumber=0
+                        val frames=proSavedPhotos.toList()
+                        uiHandler.post {
+                            window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.engine?.sequenceDone(task,frames)
+                            engineSequence(0)
+                        }
                     }
                     if (!saved || index==count) finish()
                     else uiHandler.postDelayed({ next(index+1) },proIntervalMs.toLong())

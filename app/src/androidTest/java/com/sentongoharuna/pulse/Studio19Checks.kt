@@ -49,6 +49,14 @@ internal fun studio19Checks(test:Instrumentation,app:Context,fold:Boolean)=with(
                 test.context.assets.open("clarity-chart.mp4").use{input->file.outputStream().use{out->input.copyTo(out)}}
                 val u=android.net.Uri.fromFile(file)
                 try{
+                    check(EngineIndex.items.size==40 && EngineIndex.groups.flatMap{it.toList()}==(41..80).toList())
+                    val f=EngineMedia.frame(a,u,500,288)
+                    val m=EngineImage.merge(listOf(f,f,f),55)
+                    check(m.width==f.width && m.height==f.height && m.getPixel(20,20)==f.getPixel(20,20))
+                    check(EngineImage.zones(m).lines().size==5)
+                    check(EngineMedia.times(a,u).size>=20)
+                    check(EngineMedia.flicker(a,u).isFinite())
+                    f.recycle();m.recycle()
                     StudioMedia19.scan(a,u,false)
                     StudioMedia19.proxy(a,u)
                     val proxy=requireNotNull(a.uri("proxy"))

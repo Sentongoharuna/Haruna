@@ -3369,7 +3369,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     }
 
     private fun openWorkflowMap(stage: String? = null) {
-        WorkflowMap.show(this,cards.map { it.route }.filter { it.stage in WorkflowSetup.stages }+Studio19.routes(this),::applyWorkflowSetup,stage)
+        WorkflowMap.show(this,cards.map { it.route }.filter { it.stage in WorkflowSetup.stages }+Studio19.routes(this)+EngineIndex.routes(this),::applyWorkflowSetup,stage)
     }
 
     private fun routeCard(

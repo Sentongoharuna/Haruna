@@ -360,6 +360,7 @@ internal class ExposureController(
                 existing.onCaptureCompleted(s,r,f)
                 if(r[R.CONTROL_CAPTURE_INTENT]==R.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return
                 val id=s.device.id
+                EngineTrace.readout(f)
                 val sample=ExposureFrame.read(r,f)
                 handler.post { if(ticket==generation && id==cameraId && cam!=null) accept(sample) }
             }

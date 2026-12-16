@@ -25,6 +25,7 @@ internal class LiveIsland private constructor(
             root.findViewWithTag<LiveIsland>("is17_layer")?.let{root.removeView(it)}
             val layer=LiveIsland(a,page,root,deck,preview,camera,busy,mode)
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
+            layer.engine.attach()
         }
     }
     private val flags=IslandOptions(WorkflowSetup.prefs(a),page)
@@ -37,6 +38,7 @@ internal class LiveIsland private constructor(
     private var preferredUntil=0L
     private val mini=TextView(a)
     private val vision=IslandVision(this,preview,flags,page)
+    internal val engine=Engine20(a,page,host,preview,camera,feed,mode,{fold(false)},{pick=true;removeCallbacks(endPick);postDelayed(endPick,12000);message("Tap a subject")})
     private val studio=StudioOverlay19(a,page,feed,host)
     fun remote19(event:KeyEvent)=studio.remote(event)
     private val reviewCard=IslandReview(a,page,flags){canLeave()}
@@ -52,6 +54,7 @@ internal class LiveIsland private constructor(
     private var lastFeedback=0L
     private var accessory=""
     private var pick=false
+    private var watch20:String?=null
     private var consumePick=false
     private var xShift=0
     private var tuningOnly=false
@@ -235,6 +238,7 @@ internal class LiveIsland private constructor(
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
         column.addView(readout);column.addView(report)
+        key(row(),"engine20","Camera Engine   •   41–80"){engine.show(0)}
         studio.panel(column)
         val tools=row()
         key(tools,"field19","Studio"){if(canLeave())Studio19.open(a,page)}
@@ -643,6 +647,11 @@ internal class LiveIsland private constructor(
         vision.step(now,hot)
         detail=vision.reading(now)
         tracking=vision.tracking(now)
+        val engineReading=if(vision.hasTarget() && (engine.on(68) || engine.on(62)))engine.watch20(vision,now) else null
+        if(watch20!=tracking && engine.on(68) && tracking in listOf("Subject lost","Subject soft")){
+            StudioLive19.add(a,page,if(feed.recording)feed.elapsed() else 0L,tracking.orEmpty())
+        }
+        watch20=tracking
         if(tracking!=previousTracking && tracking!=null){
             brief(requireNotNull(tracking),now)
             if(tracking=="Subject sharp")feedback("focus")
@@ -710,6 +719,8 @@ internal class LiveIsland private constructor(
             pick->"Tap a detail below"
             voice.listening->"Listening…"
             flashed->flash
+            engineReading!=null && engine.on(68)->engineReading
+            rolling && EngineTrace.relieve(a)->"Gaps • lighter scopes"
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             channel=="status" && item!=null && !rolling->item
             channel=="status" && primary19!=null && !rolling->primary19

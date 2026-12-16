@@ -82,6 +82,9 @@ internal class ShootingDial(
             }
         }
         bar.addView(dial,LayoutParams(dp(52),dp(52)))
+        bar.addView(key("Engine","engine20_open"){
+            host.window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.engine?.show(0)
+        },LayoutParams(-2,-2))
         bar.addView(label,LayoutParams(-2,-2).apply{marginEnd=dp(5)})
         if(resolution!=null)bar.addView(resolution,LayoutParams(-2,-2).apply{marginEnd=dp(5)})
         bar.addView(tools,LayoutParams(-2,-2))

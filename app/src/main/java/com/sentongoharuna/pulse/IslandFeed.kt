@@ -56,7 +56,11 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         private set
     private var sequence=0
     private val roll19=StudioRoll19(app)
+    var serial20=0
+    var engine20:java.lang.ref.WeakReference<Engine20>?=null
     fun begin(){
+        serial20++
+        engine20?.get()?.begin20()
         StudioLive19.begin(page);roll19.start(page)
         began=SystemClock.elapsedRealtime();duration=0;moments.clear();sound.reset();audioWarning=null;fps=null;gaps=null
         sequence++; recording=true; event=null; bytes=0;peakAt=0L;level=null;history.fill(0f)
@@ -76,6 +80,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     fun saving(){event=Event("Saving video",null,SystemClock.elapsedRealtime()+30000L)}
     fun video(uri:Uri?){
         val completed=recording
+        if(completed)engine20?.get()?.end20(uri)
         StudioLive19.finish(app,page,uri,duration);roll19.end(uri)
         recording=false
         event=outcome(uri,false)

@@ -123,6 +123,43 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                         }
                     }
                     shot(profile.page.name)
+                    val engine=ui{requireNotNull(cam.window.decorView.findViewWithTag<LiveIsland>("is17_layer")).engine}
+                    check(engine.p==profile.page)
+                    ui{
+                        val button=cam.window.decorView.findViewWithTag<View>("engine20_open")
+                        if(button!=null)check(button.performClick()) else check(cam.window.decorView.findViewWithTag<View>("is17_key_engine20").performClick())
+                    }
+                    waitFor("Engine over preview"){engine.visible && engine.list.isShown && engine.list.width>0}
+                    shot("Engine"+profile.page.name)
+                    if(profile.page==main){
+                        for(stage in 0..4){
+                            ui{engine.stage=stage;engine.show(0)}
+                            shot("Engine"+EngineIndex.stages[stage])
+                            for(i in EngineIndex.groups[stage]){
+                                ui{
+                                    check(engine.list.findViewWithTag<View>("engine20_card"+i).performClick())
+                                    check(engine.n==i)
+                                    val was=engine.on()
+                                    if(!was && i!=56)check(engine.list.findViewWithTag<View>("engine20_switch").performClick())
+                                    check(engine.list.findViewWithTag<View>("engine20_restore")!=null)
+                                }
+                                if(i in listOf(42,46,51,53,60,68,69,74,78))shot("Engine"+i)
+                                ui{
+                                    val key=Studio19.key(app,profile.page,"on"+i)
+                                    if(prefs.contains(key) && i!=56)engine.list.findViewWithTag<View>("engine20_restore").performClick()
+                                    engine.show(0)
+                                }
+                            }
+                        }
+                        val value=engine.on(42)
+                        val other=EngineIndex.on(app,Cam19.INTERVIEW,42)
+                        ui{engine.show(42);check(engine.list.findViewWithTag<View>("engine20_switch").performClick())}
+                        check(value!=engine.on(42) && EngineIndex.on(app,Cam19.INTERVIEW,42)==other)
+                        ui{engine.list.findViewWithTag<View>("engine20_restore").performClick()}
+                        check(value==engine.on(42))
+                    }
+                    ui{engine.close()}
+                    android.util.Log.i("DU_Island","Camera Engine "+profile.page.name+" • "+suffix+" opened and closed")
                     if(profile.page==main){
                         fun press(action:Int,t:Long,dx:Float=0f,dy:Float=0f)=ui{
                             val v=requireNotNull(find(pill))

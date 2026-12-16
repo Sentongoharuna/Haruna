@@ -153,6 +153,10 @@ object DevelopUgandaV242QualityMatchPro {
                 CameraControlInk.caption(this)
                 contentDescription = "Q Main. Open Main Camera quick controls"
                 setOnClickListener { setDrawer(true) }
+                setOnLongClickListener {
+                    activity.window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.engine?.show(43)
+                    true
+                }
             }
 
             root.addView(

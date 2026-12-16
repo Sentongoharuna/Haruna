@@ -46,6 +46,7 @@ internal object StudioStore19 {
 }
 
 class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListener {
+    private val priority20 by lazy{intent.getBooleanExtra("priority20",false)}
     private val p by lazy{Cam19.entries[intent.getIntExtra("p",0).coerceIn(0,4)]}
     private val kind by lazy{intent.getIntExtra("n",23)}
     private val seconds by lazy{(Studio19.get(this,p,"seconds","3").toIntOrNull() ?:3).coerceIn(3,10)}
@@ -206,7 +207,15 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
         }
         text=size.toString()+"   "+mime.substringAfter('/')+if(sound)"   •   MIC ON" else "   •   silent"
         display("Checking "+text,"")
-        val enc=MediaCodec.createEncoderByType(mime);encoder=enc
+        val enc=if(priority20){
+            val names=roiCodecs()
+            val chosen=list.codecInfos.firstOrNull{it.name in names && it.getCapabilitiesForType(mime).videoCapabilities?.areSizeAndRateSupported(size.width,size.height,30.0)==true}
+            requireNotNull(chosen){"No ROI encoder for this size"}
+            format.setFeatureEnabled("roi",true)
+            text+="   •   Priority ROI"
+            MediaCodec.createByCodecName(chosen.name)
+        }else MediaCodec.createEncoderByType(mime)
+        encoder=enc
         enc.configure(format,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
         input=enc.createInputSurface();enc.start()
         val texture=requireNotNull(preview.surfaceTexture)
@@ -240,16 +249,26 @@ class StudioRecordActivity:AppCompatActivity(),TextureView.SurfaceTextureListene
                             val canLock=chars[CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE]==true
                             val canWhite=chars[CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE]==true
                             // Meter once before arming. Never re-meter on a change in subject or scene.
+                            fun value20(k:String,d:Int)=Studio19.get(this@StudioRecordActivity,p,"e20."+k).toIntOrNull() ?:d
+                            val cx=value20("roiX",50)*size.width/100
+                            val cy=value20("roiY",50)*size.height/100
+                            val dx=size.width*14/100;val dy=size.height*14/100
+                            val rect20=""+(cy-dy)+","+(cx-dx)+"-"+(cy+dy)+","+(cx+dx)+"=-"+value20("roiQ",6)
                             val first=object:CameraCaptureSession.CaptureCallback(){
                                 var settled=0
                                 override fun onCaptureCompleted(session19:CameraCaptureSession,request19:CaptureRequest,result:TotalCaptureResult){
-                                    if(!active || s!==session || locked19)return
+                                    if(!active || s!==session)return
+                                    if(priority20 && locked19){
+                                        try{encoder?.setParameters(Bundle().apply{putString("qp-offset-rects",rect20)})}
+                                        catch(ex:Exception){failure(ex)}
+                                    }
+                                    if(locked19)return
                                     settled++
                                     if(settled<8 && result[CaptureResult.CONTROL_AE_STATE]!=CaptureResult.CONTROL_AE_STATE_CONVERGED)return
                                     if(canLock)request.set(CaptureRequest.CONTROL_AE_LOCK,true)
                                     if(canWhite)request.set(CaptureRequest.CONTROL_AWB_LOCK,true)
                                     runCatching{
-                                        session19.setRepeatingRequest(request.build(),null,worker)
+                                        session19.setRepeatingRequest(request.build(),if(priority20)this else null,worker)
                                         locked19=true
                                         ring.clear();used=0
                                         if(!canLock)text+=" • AE lock unavailable"

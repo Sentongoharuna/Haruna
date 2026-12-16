@@ -231,6 +231,7 @@ internal class ModeMonitor(
     private val sample=object:Runnable{
         override fun run(){
             if(!isAttachedToWindow || (!hist && edge==0))return
+            if(EngineTrace.relieve(host)){postDelayed(this,800);return}
             if(isShown && !busy && hasWindowFocus()){
                 val bitmap=runCatching {preview.bitmap}.getOrNull()
                 if(bitmap!=null){

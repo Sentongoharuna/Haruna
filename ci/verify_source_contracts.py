@@ -255,7 +255,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29829' in gradle and 'versionName = "298.29-field-studio"' in gradle,
+need('versionCode = 29830' in gradle and 'versionName = "298.30-camera-engine"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -872,18 +872,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".studio19"' in gradle and
-     'DU Studio 19' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.studio19' in recovery_workflow,
-     "Studio 19 must install beside Focus")
+need('applicationIdSuffix = ".engine20"' in gradle and
+     'DU Engine 20' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.engine20' in recovery_workflow,
+     "Engine 20 must install beside Studio 19")
 for anchor in (
-    "      - 'codex/du29829-field-studio'",
-    'versionCode = 29829',
-    'versionName = "298.29-field-studio"',
+    "      - 'codex/du29830-camera-engine'",
+    'versionCode = 29830',
+    'versionName = "298.30-camera-engine"',
     "Run all 188 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29829-FIELD-STUDIO-APK-",
+    "00-DOWNLOAD-DU29830-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1285,7 +1285,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.29-field-studio",
+    "release": "298.30-camera-engine",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

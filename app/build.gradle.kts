@@ -32,8 +32,8 @@ android {
         minSdk = 24
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29829
-        versionName = "298.29-field-studio"
+        versionCode = 29830
+        versionName = "298.30-camera-engine"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -41,8 +41,8 @@ android {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
-                applicationIdSuffix = ".studio19"
-                manifestPlaceholders["duLauncherName"] = "DU Studio 19"
+                applicationIdSuffix = ".engine20"
+                manifestPlaceholders["duLauncherName"] = "DU Engine 20"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"

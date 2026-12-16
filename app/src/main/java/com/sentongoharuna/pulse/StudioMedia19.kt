@@ -97,7 +97,9 @@ internal fun FieldStudioActivity.mediaTools(i:Int){
             action("Queue proxy to configured destination"){
                 val dest=DevelopUgandaDeliveryQueue.configuredDestination(this)
                 val u=uri("proxy")
-                if(dest==null || u==null || get("proxyFor")!=source()?.toString())status("Configure delivery and make a proxy for this clip first.")
+                if(EngineIndex.on(this,p,78) && get("copy35").isNotBlank() && get("proxyFor")==get("copy35") && get("e20.approved78")!=get("copy35"))
+                    status("Open Camera Engine 78 and review the mask export before delivery")
+                else if(dest==null || u==null || get("proxyFor")!=source()?.toString())status("Configure delivery and make a proxy for this clip first.")
                 else android.app.AlertDialog.Builder(this).setTitle("Send proxy?").setMessage(dest.label+" • "+get("network","Wi-Fi only")).setNegativeButton("Cancel",null).setPositiveButton("Queue"){_,_->
                     task{
                         val policy=if(get("network")=="Any connection")DevelopUgandaDeliveryNetworkPolicy.ANY_CONNECTION else DevelopUgandaDeliveryNetworkPolicy.WIFI_ONLY
@@ -444,6 +446,8 @@ internal object StudioMedia19{
         val meta=ClarityExport.info(a,u)
         val faces=a.get("mask","Faces")=="Faces"
         val detector=if(faces)FaceDetection.getClient(FaceDetectorOptions.Builder().enableTracking().build()) else null
+        val gaps20=mutableListOf<Long>()
+        var previousCount=0
         val point=a.get("rect","50,50,35,25").split(",").map{it.trim().toFloat().coerceIn(1f,100f)/100f}
         require(point.size==4)
         val graph=mutableListOf<String>()
@@ -458,6 +462,8 @@ internal object StudioMedia19{
                     val pos=if(tracker==null){tracker=ClipPointTracker(b,point[0],point[1]);point[0] to point[1]}else tracker.next(b)
                     if(pos==null)listOf(RectF(0f,0f,w.toFloat(),h.toFloat())) else listOf(RectF((pos.first-point[2]*.62f)*w,(pos.second-point[3]*.62f)*h,(pos.first+point[2]*.62f)*w,(pos.second+point[3]*.62f)*h))
                 }
+                if(areas.isEmpty() || areas.size<previousCount || (!faces && areas.any{it.width()>=w}))gaps20.add(ms)
+                previousCount=areas.size
                 b.recycle()
                 for(rect in areas){
                     rect.intersect(0f,0f,w.toFloat(),h.toFloat())
@@ -474,6 +480,9 @@ internal object StudioMedia19{
             file.writeText(filter)
             val args=if(blur)listOf("-/filter_complex",file.path,"-map","[out]","-map","0:a?") else listOf("-/filter:v",file.path)
             render(a,"copy35",listOf("-i",input(a,u))+args+encode,"DU_Redacted")
+            a.set("reviewGaps",if(gaps20.isEmpty())"" else gaps20.size.toString()+" uncertain samples • "+gaps20.take(30).joinToString("  "){StudioLive19.time(it)})
+            a.set("e20.approved78","")
+            a.set("e20.opened78","")
         }finally{file.delete()}
         return "Redacted copy saved • inspect every frame before sharing"
     }

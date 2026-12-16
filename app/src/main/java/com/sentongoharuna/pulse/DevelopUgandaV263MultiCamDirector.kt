@@ -389,6 +389,7 @@ class DevelopUgandaV263MultiCamDirectorActivity : AppCompatActivity() {
                 val latency = (System.currentTimeMillis() - started).coerceAtLeast(0L)
                 runOnUiThread {
                     if (!alive) return@runOnUiThread
+                    if(intent.getBooleanExtra("watch20",false))Remote20.ack(slot.index,result,latency)
                     slot.latencyMs = latency
                     slot.connected = result != null
                     slot.lastStatus = result.orEmpty()
@@ -396,7 +397,7 @@ class DevelopUgandaV263MultiCamDirectorActivity : AppCompatActivity() {
                     if (result != null) {
                         slot.connection.text = "${qualityLabel(latency)} • ${latency}ms${slot.clockOffsetMs?.let { " • Δ${signed(it)}ms" } ?: ""}"
                         slot.connection.setTextColor(if (latency < 600L) green else gold)
-                        slot.status.text = compactStatus(result)
+                        slot.status.text = if(intent.getBooleanExtra("watch20",false))Remote20.line(slot.index)+" • "+compactStatus(result) else compactStatus(result)
                     } else {
                         slot.connection.text = "RECONNECTING…"
                         slot.connection.setTextColor(red)
@@ -426,11 +427,15 @@ class DevelopUgandaV263MultiCamDirectorActivity : AppCompatActivity() {
             }
             if (!shouldPull) return@forEach
             io.execute {
+                val requested20=android.os.SystemClock.elapsedRealtime()
                 val bytes = requestJpeg(host, pin)
                 if (bytes != null && bytes.isNotEmpty()) {
                     val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                     runOnUiThread {
-                        if (alive && bitmap != null) slot.preview.setImageBitmap(bitmap)
+                        if (alive && bitmap != null){
+                            if(intent.getBooleanExtra("watch20",false))Remote20.preview(slot.index,requested20)
+                            slot.preview.setImageBitmap(bitmap)
+                        }
                     }
                 }
             }

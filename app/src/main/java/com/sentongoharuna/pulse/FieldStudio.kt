@@ -215,6 +215,7 @@ class FieldStudioActivity:AppCompatActivity(){
         bar.addView(chip(IslandDesk.name(p)+"  ▾","camera"){choose("Camera",IslandDesk.names){p=Cam19.entries[it];selected=null;selectedPhoto=null;render()}},LinearLayout.LayoutParams(0,-2,1f))
         bar.addView(chip(Studio19.profiles[profile()]+"  ▾","profile"){profiles()},LinearLayout.LayoutParams(0,-2,1.6f))
         first.addView(bar)
+        if(n==0)first.addView(chip("Camera Engine   /   41–80     ›","engine20"){EngineIndex.open(this,p,0)})
         val order=get("layout"+posture,"Console • Scopes • Tools").split(" • ")
         for(part in order)when(part){
             "Console"->if(wide)first.addView(chip("Open camera    ›    "+(Footage.latest(this,p) ?: "Video"),"shoot"){shoot()})

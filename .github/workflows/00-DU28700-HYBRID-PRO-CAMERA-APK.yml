@@ -1,5 +1,5 @@
-name: 00 - DU 298.29 FIELD-STUDIO APK
-# Builds V298.29 from the committed Android project.
+name: 00 - DU 298.30 CAMERA-ENGINE APK
+# Builds V298.30 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29829-field-studio'
+      - 'codex/du29830-camera-engine'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29829' app/build.gradle.kts
-          grep -F 'versionName = "298.29-field-studio"' app/build.gradle.kts
+          grep -F 'versionCode = 29830' app/build.gradle.kts
+          grep -F 'versionName = "298.30-camera-engine"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -98,7 +98,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29829-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29830-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -117,10 +117,10 @@ jobs:
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.studio19'" stage0-package.txt
-          grep -F "DU Studio 19" stage0-package.txt
-          grep -F "versionCode='29829'" stage0-package.txt
-          grep -F "versionName='298.29-field-studio'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.engine20'" stage0-package.txt
+          grep -F "DU Engine 20" stage0-package.txt
+          grep -F "versionCode='29830'" stage0-package.txt
+          grep -F "versionName='298.30-camera-engine'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           sha256sum "$apk" | tee island-apk.sha256
@@ -129,7 +129,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29829-FIELD-STUDIO-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29830-CAMERA-ENGINE-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -160,7 +160,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29829-FIELD-STUDIO-FIELD19-${{ github.run_number }}
+          name: DU29830-CAMERA-ENGINE-FIELD19-${{ github.run_number }}
           path: studio-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -185,7 +185,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29829-FIELD-STUDIO-PREVIEW-${{ github.run_number }}
+          name: DU29830-CAMERA-ENGINE-PREVIEW-${{ github.run_number }}
           path: island-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -210,7 +210,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29829-FIELD-STUDIO-SCREENSHOTS-${{ github.run_number }}
+          name: DU29830-CAMERA-ENGINE-SCREENSHOTS-${{ github.run_number }}
           path: steady-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -294,7 +294,7 @@ jobs:
       - name: Publish video, exposure and photo reports with phone and unfolded captures
         uses: actions/upload-artifact@v4
         with:
-          name: DU29829-FIELD-STUDIO-REPORT-${{ github.run_number }}
+          name: DU29830-CAMERA-ENGINE-REPORT-${{ github.run_number }}
           path: |
             DU-Mode-Faces.mp4
             Workflow-Six*.png
@@ -342,7 +342,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29829-FIELD-STUDIO-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29830-CAMERA-ENGINE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Stage0-Emulator.txt
@@ -402,7 +402,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29829-FIELD-STUDIO-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29830-CAMERA-ENGINE-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

@@ -92,6 +92,8 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
             else -> "Subject sharp"
         }
     }
+    fun ratio20()=if(subject==null || baseline<2)null else lastDetail*100/baseline
+    fun target20()=subject
     fun warning(now:Long):String?=when{
         flags.on("shake") && now<shakeUntil -> "Steady camera"
         !fresh(now)->null
@@ -133,7 +135,7 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
             gyro?.unregisterListener(this);listening=false;previous=null;jitter=0f
         }
         if(busy || now<next)return
-        next=now+if(hot)1400 else if(hasTarget())220 else 620
+        next=now+if(hot || (layer.context as? android.app.Activity)?.let{EngineTrace.relieve(it)}==true)1400 else if(hasTarget())220 else 620
         if(!listOf("clarity","light","lens","magnet").any{flags.on(it)} && !hasTarget())return
         if(preview is PreviewView && preview.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         val src=if(preview is PreviewView)(0 until preview.childCount).map{preview.getChildAt(it)}
