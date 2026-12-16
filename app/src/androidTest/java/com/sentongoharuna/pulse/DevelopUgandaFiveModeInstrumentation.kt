@@ -35,12 +35,14 @@ import java.util.concurrent.atomic.AtomicInteger
 class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private val app: Context get() = targetContext
     private var current = 0
+    private var clarityOnly=false
     private var studio19Only=false
     private var islandOnly = false
     private var steadyOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        clarityOnly = arguments?.getString("duCheck")=="clarity22"
         studio19Only = arguments?.getString("duCheck")=="studio19"
         islandOnly = arguments?.getString("duCheck") == "island15"
         steadyOnly = arguments?.getString("duCheck") == "graphite9"
@@ -56,6 +58,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     private fun runSuite() {
         val tests = listOf<Pair<String, () -> Unit>>(
+            "clarity22Phone" to {clarity22Checks(this,app,false)},
+            "clarity22Fold" to {clarity22Checks(this,app,true)},
             "islandPolicy" to {islandPolicy(app)},
             "island17Phone" to {liveIslandChecks(this,app,false)},
             "island17Fold" to {liveIslandChecks(this,app,true)},
@@ -249,7 +253,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if(studio19Only) listOf<Pair<String,()->Unit>>(
+            if(clarityOnly) roster.filter{it.first.startsWith("clarity22")} else if(studio19Only) listOf<Pair<String,()->Unit>>(
                 Pair("fieldStudioPhone",{studio19Checks(this,app,false)}),
                 Pair("fieldStudioFold",{studio19Checks(this,app,true)}),
                 Pair("finderAndVideoOnPhone",{checkFootageMenu(this,app,false)}),
@@ -298,6 +302,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name.startsWith("finderAndVideo") || name.startsWith("fieldStudio")) future.get(210L,TimeUnit.SECONDS)
                         // The two Island walks now open 40 Engine cards, take 19 extra screenshots
                         // and exercise the temporal render and A/B viewer in addition to five cameras.
+                        else if(name.startsWith("clarity22")) future.get(210L,TimeUnit.SECONDS)
                         else if(name.startsWith("island17")) future.get(420L,TimeUnit.SECONDS)
                         else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         // Four CameraX finalizations, a manual stop, and the exposure CSV.

@@ -28,6 +28,10 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     var n=0
     var screen=0
     var working=false
+    val scope22=ClarityScope22(this)
+    var take22=""
+    var clarity=false
+    fun overview()=if(clarity)-22 else 0
     private val wrap=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL;tag="engine20_sheet";isClickable=true}
     val list=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
     val status=TextView(a).apply{setTextColor(mint);textSize=14f;tag="engine20_result";setPadding(dp(9),dp(8),dp(9),dp(7));setTextIsSelectable(true)}
@@ -36,7 +40,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     val colour get()=colours[stage]
     private val owner=a as? ComponentActivity
     private val back=object:OnBackPressedCallback(false){
-        override fun handleOnBackPressed(){if(n>0&&!working)show(0) else close()}
+        override fun handleOnBackPressed(){if(n>0&&!working)show(overview()) else close()}
     }
     private var slot=""
     private val picker=owner?.activityResultRegistry?.register("engine20_"+System.identityHashCode(this),ActivityResultContracts.OpenDocument()){u->
@@ -106,7 +110,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     }
     fun tell(msg:String){
         if(Looper.myLooper()!=Looper.getMainLooper()){a.runOnUiThread{tell(msg)};return}
-        status.text=msg
+        status.text=msg;status.visibility=if(msg.isEmpty() && n>=81)View.GONE else View.VISIBLE
     }
     fun job(block:()->String){
         if(working)return
@@ -161,22 +165,24 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     }
     private var coach:View?=null
     fun close(){
-        screen++;back.isEnabled=false;host.removeView(wrap)
+        scope22.clear();screen++;back.isEnabled=false;host.removeView(wrap)
         coach?.visibility=View.VISIBLE;coach=null
     }
-    private fun change(i:Int,reset:Boolean=false){
+    fun change(i:Int,reset:Boolean=false){
         if(working)return
         val key=Studio19.key(a,p,"on"+i)
         prefs.edit().apply{if(reset)remove(key) else putBoolean(key,!on(i))}.apply()
         if(i==56)main?.engineRebind()
         if(i==71 && !on(71)){approved=null;EngineRelay.stop()}
-        show(n)
+        show(if(n==0)overview() else n)
     }
     fun show(dest:Int){
         if(working && dest!=n){Toast.makeText(a,"Wait for the current file",Toast.LENGTH_SHORT).show();return}
-        if(dest !in 41..80 && dest!=0)return
+        if(dest !in 41..100 && dest!=0 && dest != -22)return
+        scope22.clear()
+        clarity=dest == -22 || dest>=81
         host.findViewWithTag<LiveIsland>("is17_layer")?.desk?.close()
-        collapse();screen++;n=dest
+        collapse();screen++;n=dest.coerceAtLeast(0)
         if(n>0)stage=EngineIndex.group(n)
         val width=a.resources.configuration.screenWidthDp
         val wide=width>=600
@@ -185,18 +191,21 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
         (status.parent as? ViewGroup)?.removeView(status)
         wrap.setPadding(dp(8),dp(8),dp(8),dp(8));wrap.background=a.plate15(0xf2091421.toInt(),0xff52687d.toInt(),21)
         row(wrap).apply{
-            part(cell(if(n==0)"Engine  /  41–80" else "‹   "+EngineIndex.stages[stage],"home",colour){show(0)},2.2f)
+            part(cell(if(n==0)(if(clarity)"Clarity  /  81–100" else "Engine  /  41–80") else "‹   "+EngineIndex.stages[stage],"home",colour){show(overview())},2.2f)
             part(label(IslandDesk.name(p),"",white,14),1.4f)
             part(cell("Close","close"){close()})
         }
         val tabs=LinearLayout(a)
         for((i,name) in EngineIndex.stages.withIndex())tabs.addView(cell(name,"stage"+i,if(stage==i)colour else light){
-            if(!working){stage=i;show(0)}
+            if(!working){stage=i;show(overview())}
         }.apply{textSize=13f;if(stage==i)background=a.plate15(0x55335c80,colour,13)},LinearLayout.LayoutParams(-2,-2).apply{marginEnd=dp(4)})
         wrap.addView(HorizontalScrollView(a).apply{addView(tabs);isHorizontalScrollBarEnabled=false;post{if(stage>2)fullScroll(View.FOCUS_RIGHT)}})
         val scroll=ScrollView(a).apply{addView(list)}
         wrap.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
-        if(n==0){
+        if(n==0 && clarity){
+            Clarity22.home(this)
+        }else if(n==0){
+            action("Clarity    /    81–100      ›","clarity22"){show(-22)}
             list.addView(label(Studio19.profiles[Studio19.profile(a,p)]+"    /    "+mode().title+"    •    "+EngineIndex.stages[stage],"",light,14))
             for(i in EngineIndex.groups[stage]){
                 val item=row()
@@ -215,17 +224,23 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
                 part(cell(if(on())"ON" else "OFF","switch",if(on())mint else light){change(n)})
                 part(cell("Restore inherited","restore",light){change(n,true)},2f)
             }
-            if(!working)tell(read("result"+n))
+            if(!working)tell(if(n in 81..100)"" else read("result"+n))
+            status.visibility=if(n>=81 && status.text.isEmpty())View.GONE else View.VISIBLE
             list.addView(status)
+            if(n>=81 && !working && on()) {
+                val previous=read("result"+n)
+                if(previous.isNotBlank())action("Show previous result","previous22"){tell(previous)}
+            }
             if(on()){
                 when(n){
+                    in 81..100->tools22()
                     in 41..52->prepare20()
                     in 53..58,77,79->photo20()
                     in 59..67->video20()
                     in 68..73->direct20()
                     else->review20()
                 }
-            }else note("Off for "+IslandDesk.name(p)+" • "+Studio19.profiles[Studio19.profile(a,p)]+". Tap ON to use this control.")
+            }else note("Off for "+IslandDesk.name(p)+" • "+Studio19.profiles[Studio19.profile(a,p)]+". Tap OFF to enable.")
         }
         if(!visible)host.addView(wrap)
         val badge=a.window.decorView.findViewWithTag<View>("du.live.coach")
@@ -234,7 +249,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
             badge.visibility=View.INVISIBLE
         }
         wrap.layoutParams=FrameLayout.LayoutParams(if(wide)dp(375) else -1,
-            (height*(if(wide).84 else .66)).toInt(),Gravity.BOTTOM or Gravity.END).apply{
+            (height*(if(wide).84 else if(clarity).69 else .66)).toInt(),Gravity.BOTTOM or Gravity.END).apply{
             val x=dp(6);setMargins(x,x,x,dp(12))
         }
         wrap.bringToFront();back.isEnabled=true

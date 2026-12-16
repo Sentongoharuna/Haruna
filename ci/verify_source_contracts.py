@@ -255,7 +255,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29831' in gradle and 'versionName = "298.31-three-layouts"' in gradle,
+need('versionCode = 29832' in gradle and 'versionName = "298.32-clarity"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -877,18 +877,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera21"' in gradle and
-     'DU Camera 21' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera21' in recovery_workflow,
-     "Camera 21 must install beside Engine 20")
+need('applicationIdSuffix = ".camera22"' in gradle and
+     'DU Camera 22' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera22' in recovery_workflow,
+     "Camera 22 must install beside Camera 21")
 for anchor in (
-    "      - 'codex/du29831-three-layouts'",
-    'versionCode = 29831',
-    'versionName = "298.31-three-layouts"',
-    "Run all 188 bounded API 35 device tests",
+    "      - 'codex/du29832-clarity'",
+    'versionCode = 29832',
+    'versionName = "298.32-clarity"',
+    "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29831-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29832-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1252,7 +1252,7 @@ need(
     "global font-scale device test must remain last",
 )
 
-need(test_inventory.count('" to ') == 188, "Studio device-test roster incomplete")
+need(test_inventory.count('" to ') == 190, "Studio device-test roster incomplete")
 for file, tokens in {
     "MixedLight.kt": ("TONEMAP_MAX_CURVE_POINTS", "effective(v:MixedLook)", "colourFixed", "opticalAvailable"),
     "MixedPanel.kt": ("lens.effective(draft)", "ClarityExport.Task(", "SpotColour.liveFrame", "scope.neutral"),
@@ -1290,7 +1290,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.31-three-layouts",
+    "release": "298.32-clarity",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

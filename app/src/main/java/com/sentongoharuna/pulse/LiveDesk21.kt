@@ -119,8 +119,10 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
                 if(level==0){
                     branch("Zoom","Light")
                     key(row(),"See last photo or video","last"){close();command("Review")}
+                    key(row(),"Check brightness","easy22"){e.show(85)}
                 }else{
                     if(level==2)branch("Dials","Optics")
+                    key(row(),"Clarity     /     81–100","clarity22"){e.stage=0;e.show(-22)}
                     branch("Zoom","Light","Focus","Colour","Framing","Detail","Workflow","Island","Music","Widgets")
                     key(row(),"Camera Engine     /     41–80","engine"){e.show(0)}
                     key(row(),"All capture settings","capture"){press("m4_controls")}
@@ -159,6 +161,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
                     toggle("Exposure lock","hold",{sensor.wantAe}){ready{sensor.choose(it,sensor.wantWb)}}
                     toggle("White balance lock","white",{sensor.wantWb}){ready{sensor.whiteBalance(it)}}
                     if(level==2)branch("Dials","Optics")
+                    key(row(),"Clarity     /     81–100","clarity22"){e.stage=0;e.show(-22)}
                 }
                 val attrs=a.window.attributes
                 slider("Screen only","screen",0,100,if(attrs.screenBrightness<0)0 else (attrs.screenBrightness*100).toInt(),false,{if(it==0)"System" else "$it%"}){
@@ -210,6 +213,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
             in EngineIndex.stages->{
                 val stage=EngineIndex.stages.indexOf(page)
                 branch("Engine · "+page,"Studio · "+page,"Island · "+page)
+                key(row(),"Clarity   /   "+page,"clarityStage"+stage){e.stage=stage;e.show(-22)}
                 if(stage==0)branch("Layout","Music","Widgets")
                 if(stage==2)branch("Light","Zoom","Focus","Detail")
                 if(stage==4)key(row(),"Open latest take","last"){close();command("Review")}

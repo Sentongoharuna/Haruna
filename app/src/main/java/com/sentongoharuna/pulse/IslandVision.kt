@@ -124,7 +124,7 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
         faces=emptyList();subject=null;faceAt=0;streak=0;dim=0;veil=0
     }
     fun release(){pause();detector?.close();detector=null;clear()}
-    fun step(now:Long,hot:Boolean){
+    fun step(now:Long,hot:Boolean,scope:ClarityScope22?=null){
         if(!preview.isShown || !layer.hasWindowFocus()){pause();return}
         if(!flags.on("follow") && hasTarget())clear()
         if(!listening && flags.on("shake")){
@@ -136,7 +136,7 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
         }
         if(busy || now<next)return
         next=now+if(hot || (layer.context as? android.app.Activity)?.let{EngineTrace.relieve(it)}==true)1400 else if(hasTarget())220 else 620
-        if(!listOf("clarity","light","lens","magnet").any{flags.on(it)} && !hasTarget())return
+        if(!listOf("clarity","light","lens","magnet").any{flags.on(it)} && !hasTarget() && scope?.wants()!=true)return
         if(preview is PreviewView && preview.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         val src=if(preview is PreviewView)(0 until preview.childCount).map{preview.getChildAt(it)}
             .firstOrNull{it is TextureView || it is SurfaceView} ?:return else preview
@@ -177,6 +177,7 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
                 }.getOrNull()
                 main.post {
                     if(scan==null || token!=epoch || !layer.isAttachedToWindow){busy=false;frame.recycle();return@post}
+                    if(scope?.wants()==true)scope.accept(frame,matrix)
                     val s=scan.first
                     captured=now;scene=s
                     dim=if(s.covered)dim+1 else 0

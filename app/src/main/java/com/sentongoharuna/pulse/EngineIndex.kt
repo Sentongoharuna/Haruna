@@ -48,18 +48,18 @@ internal object EngineIndex {
         "79|Construction change view|Align visits, mask passing objects and highlight likely structural changes. Offer a swipe comparison with the original dates.",
         "80|Social upload comparison|Compare the master, local export and a copy you re-import after posting. Save the best tested export recipe for each destination.",
     )
-    fun name(n:Int)=items[n-41].split('|')[1]
-    fun hint(n:Int)=items[n-41].substringAfterLast('|')
-    fun group(n:Int)=groups.indexOfFirst{n in it}.coerceAtLeast(0)
+    fun name(n:Int)=if(n in 81..100)Clarity22.titles[n-81] else items[n-41].split('|')[1]
+    fun hint(n:Int)=if(n in 81..100)Clarity22.hints[n-81] else items[n-41].substringAfterLast('|')
+    fun group(n:Int)=if(n in 81..100)(n-81)/4 else groups.indexOfFirst{n in it}.coerceAtLeast(0)
     fun on(c:Context,p:Cam19,n:Int)=WorkflowSetup.prefs(c).getBoolean(Studio19.key(c,p,"on"+n),
         WorkflowSetup.prefs(c).getBoolean("engine.default."+n,n !in setOf(56,62,64,65,66,68,71)))
-    fun routes(a:Activity)=(41..80).map{n->
-        WorkflowRoute(stages[group(n).coerceAtLeast(1)],"$n  "+name(n),"Engine20",false){
+    fun routes(a:Activity)=(41..100).map{n->
+        WorkflowRoute(stages[group(n).coerceAtLeast(1)],(if(n>=81 && group(n)==0)"Home · " else "")+"$n  "+name(n),"Engine20",false){
             open(a,DevelopUgandaModeProfiles.selected(a).page,n)
         }
     }
     fun open(a:Activity,p:Cam19,n:Int){
-        val m=when(n){53,54,55,56,57,58,77 ->ShootMode.PHOTO;else->ShootMode.VIDEO}
+        val m=when(n){53,54,55,56,57,58,77,89,90,91,92,100 ->ShootMode.PHOTO;else->ShootMode.VIDEO}
         a.startActivity(ModeManager.intent(a,p,m).putExtra("duEngine20",n))
     }
 }

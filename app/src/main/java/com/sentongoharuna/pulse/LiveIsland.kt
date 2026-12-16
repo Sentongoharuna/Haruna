@@ -242,7 +242,9 @@ internal class LiveIsland private constructor(
         val nav=row()
         key(nav,"adjust21","Live controls   ▾"){desk.show()}
         key(nav,"level21","Layout   ▾"){desk.show("Layout")}
-        key(row(),"engine20","Camera Engine   •   41–80"){engine.show(0)}
+        val access=row()
+        key(access,"engine20","Engine  41–80"){engine.show(0)}
+        key(access,"clarity22","Clarity  81–100"){engine.stage=0;engine.show(-22)}
         studio.panel(column)
         val tools=row()
         key(tools,"field19","Studio"){if(canLeave())Studio19.open(a,page)}
@@ -649,7 +651,7 @@ internal class LiveIsland private constructor(
         val event=feed.event?.takeIf {it.until>now && (it.failed || if(it.saved==null)enabled("progress") else enabled("saved"))}
         currentEvent=event
         if(voice.listening && (rolling || !enabled("voice")))voice.stop()
-        vision.step(now,hot)
+        vision.step(now,hot,this@LiveIsland.engine.scope22)
         detail=vision.reading(now)
         tracking=vision.tracking(now)
         val engineReading=if(vision.hasTarget() && (this@LiveIsland.engine.on(68) || this@LiveIsland.engine.on(62)))this@LiveIsland.engine.watch20(vision,now) else null

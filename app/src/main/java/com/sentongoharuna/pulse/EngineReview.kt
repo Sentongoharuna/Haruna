@@ -25,8 +25,8 @@ internal class DetailWipe20(val e:Engine20):View(e.a){
         c.drawText("A",12f,ink.textSize+5,ink);c.drawText("B",width-ink.textSize*2,ink.textSize+5,ink)
     }
 }
-private fun Engine20.sample20(photo:Boolean,index:Int,ms:Long,w:Int,h:Int):Bitmap{
-    val u=file(photo,index)
+private fun Engine20.sample20(photo:Boolean,index:Int,ms:Long,w:Int,h:Int,source:Uri?=null):Bitmap{
+    val u=source ?: file(photo,index)
     val b=if(photo)StudioMedia19.photo(a,u,3000) else EngineMedia.frame(a,u,ms)
     val width=min(w,b.width);val height=min(h,b.height)
     val x=(b.width*num("cx",50)/100-width/2).coerceIn(0,b.width-width)
@@ -37,7 +37,7 @@ private fun Engine20.sample20(photo:Boolean,index:Int,ms:Long,w:Int,h:Int):Bitma
     return crop
 }
 private fun Engine20.resources20()=a.resources.displayMetrics.densityDpi
-internal fun Engine20.compare20(photo:Boolean=false){
+internal fun Engine20.compare20(photo:Boolean=false,pair:Pair<Uri,Uri>?=null){
     list.findViewWithTag<View>("divider20")?.let{list.removeView(it)}
     list.findViewWithTag<View>("scrub20")?.let{list.removeView(it)}
     list.findViewWithTag<View>("engine20_position")?.let{list.removeView(it)}
@@ -55,12 +55,12 @@ internal fun Engine20.compare20(photo:Boolean=false){
             val offset=if(photo)0 else num("shift",0)
             val duration=if(photo)0L else min(ClarityExport.info(a,file()).duration,ClarityExport.info(a,file(false,1)).duration-offset)
             val t=(max(0L,duration-40)*at/1000).coerceAtLeast(0)
-            val x=sample20(photo,0,t,width,h)
-            val y=sample20(photo,1,max(0L,t+offset),width,h)
+            val x=sample20(photo,0,t,width,h,pair?.first)
+            val y=sample20(photo,1,max(0L,t+offset),width,h,pair?.second)
             val report=diff20(x,y)
             a.runOnUiThread{
                 v.first=x;v.second=y;v.invalidate()
-                stamp.text=(if(photo)"Site • A / B" else StudioLive19.time(t)+"   ↔   "+StudioLive19.time(max(0L,t+offset)))+"    •   1∶1"
+                stamp.text=(if(photo)(if(pair!=null)"Original / correction" else "Photo A / B") else StudioLive19.time(t)+"   ↔   "+StudioLive19.time(max(0L,t+offset)))+"    •   1∶1"
             }
             report
         }

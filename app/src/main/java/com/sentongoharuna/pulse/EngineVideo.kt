@@ -56,6 +56,7 @@ internal class EngineTrace(val a:Activity):SensorEventListener{
     }
 }
 internal fun Engine20.begin20(){
+    take22=java.util.UUID.randomUUID().toString()
     put("lastSetup",snapshot())
     motionTrace.start(this)
     EngineRelay.begin(this)
