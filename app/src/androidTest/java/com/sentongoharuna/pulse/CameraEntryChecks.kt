@@ -46,10 +46,12 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
             waitFor("main viewfinder and Workflow") {
                 main.hasWindowFocus() && tabs()?.isShown == true && (root.findViewWithTag<View>("camera_open_workflow")?.width ?: 0) > 0
             }
+            android.os.SystemClock.sleep(1100L)
             ui { verifyColour(local.accent) }
             screen("Camera24Main$suffix")
             ui { local.advance("colour", IslandOptions.colours.size) }
             waitFor("live Island colour") { CameraPreviewStyle.accent(main) == local.accent }
+            android.os.SystemClock.sleep(1100L)
             ui { verifyColour(local.accent) }
             screen("Camera24Tint$suffix")
             ui { local.restore() }
@@ -73,3 +75,38 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
         DevelopUgandaModeProfiles.rememberSelected(app, DevelopUgandaCameraPage.MAIN)
     }
 }
+
+internal fun checkEntryOnDisplay(test: android.app.Instrumentation, app: android.content.Context, fold: Boolean) =
+    with(GuideChecks(test, app)) {
+        isolated {
+            val suffix = if (fold) "Fold" else "Phone"
+            size(if (fold) "1800x1920" else "1080x1920")
+            cameraEntryChecks(suffix)
+            for (profile in DevelopUgandaModeProfiles.all().drop(1)) {
+                val camera = start(profile.destination) {
+                    putExtra(ModeManager.PAGE, profile.page.name)
+                    putExtra(ModeManager.MODE, ShootMode.VIDEO.name)
+                }
+                try {
+                    val root = camera.window.decorView
+                    waitFor("Workflow on " + profile.page) {
+                        if (profile.page == DevelopUgandaCameraPage.INTERVIEW) {
+                            // Dismiss the notice without granting consent.
+                            for (w in android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                                val msg = w.findViewById<android.widget.TextView>(android.R.id.message)
+                                if (msg?.text?.startsWith("Tell the subject that they are being recorded") == true) {
+                                    val close = w.findViewById<android.widget.Button>(android.R.id.button2)
+                                    if (close?.isShown == true && close.text.toString().equals("Close",true)) close.performClick()
+                                    return@waitFor false
+                                }
+                            }
+                        }
+                        camera.hasWindowFocus() && root.findViewWithTag<View>("camera_open_workflow")?.isShown == true &&
+                            root.findViewWithTag<View>("camera_tab_"+profile.page.name)?.isSelected == true
+                    }
+                    android.os.SystemClock.sleep(1100L)
+                    saveWorkflowScreenshot(test,app,"Island17"+profile.page.name+suffix)
+                } finally { finish(camera) }
+            }
+        }
+    }

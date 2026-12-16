@@ -15,7 +15,7 @@ adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera24)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
-timeout 8m adb shell am instrument -w -e duCheck clarity22 "$runner" | tee studio-checks/clarity22.txt
+timeout 14m adb shell am instrument -w -e duCheck clarity22 "$runner" | tee studio-checks/clarity22.txt
 grep -F 'OK (2 device tests)' studio-checks/clarity22.txt
 (cd studio-checks && bash ../ci/collect-workflow-screenshots.sh Quality22{Dials0,Dials1,Dials2,Copies,Response,Path23,Entry,Home,Prepare,Shoot,Direct,Review,Off,Card81,Card85,Card88,Card91,Card94,Card97,Card98,Card99,Card100}{Phone,Fold})
 timeout 14m adb shell am instrument -w -e duCheck studio19 "$runner" | tee studio-checks/checks.txt

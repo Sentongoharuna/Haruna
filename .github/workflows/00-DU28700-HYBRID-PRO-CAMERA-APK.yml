@@ -140,8 +140,33 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Test Main launch, Workflow and Island icons on phone and unfolded screens
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            bash ci/check-entry.sh
+
+      - name: Publish camera launch and Workflow screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU29834-CAMERA-ENTRY-${{ github.run_number }}
+          path: entry-checks/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Check 3D picture dials, touch, Clarity and Field Studio on phones and unfolded displays
-        timeout-minutes: 28
+        timeout-minutes: 39
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
