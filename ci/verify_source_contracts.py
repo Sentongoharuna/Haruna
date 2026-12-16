@@ -821,6 +821,9 @@ need(instrument_source.count("setShadowLayer(") == 5 and
 need("markers[" not in read("WorkflowPageNavigation.kt") and
      'ring(mark)' in presentation and 'ring(line)' in presentation,
      "Page navigation must use a single ring with no marker below it")
+signal_phase=(ROOT / "app/src/main/res/layout/du_signal_phase.xml").read_text(encoding="utf-8")
+need('<android.widget.ImageView android:id="@+id/widget21_lamps"' in signal_phase,
+     "Android widget lamps require a framework ImageView even in an AppCompat host")
 hardware_shaders = {
     # Ceramic reflections are restricted to these cached UI shaders.
     "ConsoleStyle.kt": {"LinearGradient": 1, "SweepGradient": 1},

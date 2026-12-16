@@ -81,7 +81,14 @@ internal fun checkProductionRunSheet(test: Instrumentation, app: Context, hub: A
         ui { check(view("run_log").performClick()); check((view("run_mark_" + mark.id) as Button).text.contains(note)) }
         done("run_log")
         val widget = FieldWidgets.views(app,FieldWidgetKind.BUDGET,android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID)
-        ui { check(widget.apply(hub,null).findViewById<TextView>(R.id.widget_open).text == "Open run sheet") }
+        ui {
+            // AppCompat hosts must keep the same RemoteViews-compatible lamps as the launcher.
+            val tile=widget.apply(hub,null)
+            check(tile.findViewById<TextView>(R.id.widget_open).text == "Open run sheet")
+            tile.findViewById<android.widget.ImageView>(R.id.widget21_lamps)?.let {
+                check(it.javaClass==android.widget.ImageView::class.java)
+            }
+        }
     } finally {
         entryId?.let { db.remove(it) }
         val edit = prefs.edit()
