@@ -145,6 +145,10 @@ internal class ShootingDial(
     }
     fun choices21()=available()
     fun select21(m:ShootMode){if(m in available())select(m)}
+    override fun onWindowFocusChanged(hasWindowFocus:Boolean){
+        super.onWindowFocusChanged(hasWindowFocus)
+        if(hasWindowFocus && layoutLevel!=CameraLayout21.level(host))arrange()
+    }
     private fun select(m:ShootMode){
         rail.visibility=GONE
         if(m!=current())change(m)

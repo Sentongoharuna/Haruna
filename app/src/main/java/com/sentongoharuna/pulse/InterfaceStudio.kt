@@ -382,6 +382,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         if(!skin.basicLines)row("App buttons and cards","surface",listOf("3D","Flat"),if(StudioHardware.on(skin))"3D" else "Flat"){
             skin.setRaised(it=="3D")
         }
+        note("Camera buttons and workspace cards now use one surface. Changing either also changes the other.")
         row("Camera buttons","finder",listOf("Follow app","3D","Flat"),skin.cameraDepth){
             if(it=="Follow app")skin.chooseCameraDepth(it) else skin.setRaised(it=="3D")
         }

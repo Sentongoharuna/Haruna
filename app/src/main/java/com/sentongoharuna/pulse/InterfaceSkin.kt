@@ -92,7 +92,10 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         spec.put("unified21",true).put("cameraDepth","Follow app").put("lineCamera","Follow app")
         basic(false)
         spec.put("hardware",raised)
-        if(raised && depth==0)spec.put("relief",2)
+        if(raised){
+            if(depth==0)spec.put("relief",2)
+            for(k in listOf("cameraKeys","keyDepth","shells"))spec.put(k,true)
+        }
     }
     val type get()=string("family","System")
     val tintIcons get()=string("iconTone",if(graphite)"White" else "Colour")
@@ -145,7 +148,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         @Volatile private var cached:InterfaceSkin?=null
         fun active(c:Context):InterfaceSkin=cached ?: synchronized(this) {
             cached ?: (storage(c).getString("current",null)?.let { read(it) }
-                ?: InterfaceSkin().apply { pick(Finish.GRAPHITE) }).also { cached=it }
+                ?: InterfaceSkin().apply { pick(Finish.GRAPHITE);spec.put("unified21",true) }).also { cached=it }
         }
         @Synchronized fun install(c:Context,look:InterfaceSkin) {
             val next=look.copy()

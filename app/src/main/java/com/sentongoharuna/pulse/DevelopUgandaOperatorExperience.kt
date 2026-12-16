@@ -170,14 +170,15 @@ object DevelopUgandaOperatorExperience {
                 }
                 root.findViewWithTag<View>(GRADE_CHIP_TAG)?.let {
                     gradeBaseline = View.VISIBLE
-                    it.visibility = View.VISIBLE
+                    it.visibility = if(CameraLayout21.level(root.context)==0)View.INVISIBLE else View.VISIBLE
                 }
             } else {
                 tags.forEach { tag ->
                     root.findViewWithTag<View>(tag)?.visibility = baselineVisibility[tag] ?: View.GONE
                 }
                 root.findViewWithTag<View>(FIELD_CHIP_TAG)?.visibility = View.GONE
-                root.findViewWithTag<View>(GRADE_CHIP_TAG)?.visibility = View.VISIBLE
+                if (CameraLayout21.level(root.context)!=0) root.findViewWithTag<View>(GRADE_CHIP_TAG)?.visibility = View.VISIBLE
+                else root.findViewWithTag<View>(GRADE_CHIP_TAG)?.visibility = View.INVISIBLE
             }
             if (haptic) performTick()
             if (visible) scheduleAutoHide() else handler.removeCallbacks(autoHide)

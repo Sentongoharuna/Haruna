@@ -196,11 +196,11 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
                 check(StudioHardware.on(InterfaceSkin.active(app)) && !InterfaceSkin.active(app).defaultFit)
                 var applied=false
                 ui {InterfaceStudio(home){applied=true}.show()}
-                click("ui_tab_2");click("ui_surface_1");click("ui_finder_1");click("ui_framing_1")
+                click("ui_tab_2");click("ui_surface_1");click("ui_finder_2");click("ui_framing_1")
                 click("ui_apply");check(applied)
                 InterfaceSkin.restoreCache()
                 val skin=InterfaceSkin.active(app)
-                check(!StudioHardware.on(skin) && StudioHardware.on(skin.forCamera()) && skin.defaultFit)
+                check(!StudioHardware.on(skin) && !StudioHardware.on(skin.forCamera()) && skin.defaultFit)
             }finally{finish(home)}
             val plain=start(DevelopUgandaGeneralHubActivity::class.java)
             try{
@@ -209,6 +209,13 @@ internal fun graphiteLayouts(test:Instrumentation,app:Context,fold:Boolean)=with
                 shot("Flat")
                 click("home_widget_studio");waitFor("Flat switch"){(find("try_Home")?.width ?: 0)>0}
                 shot("FlatSwitches");close("try_Home")
+                var linked=false
+                ui{InterfaceStudio(plain){linked=true}.show()}
+                click("ui_tab_2");click("ui_finder_1");click("ui_apply")
+                check(linked)
+                InterfaceSkin.restoreCache()
+                val raisedLook=InterfaceSkin.active(app)
+                check(StudioHardware.on(raisedLook) && StudioHardware.on(raisedLook.forCamera()) && raisedLook.defaultFit)
             }finally{finish(plain)}
             fun camera()=start(DevelopUgandaAllProCameraActivity::class.java){
                 putExtras(ModeManager.intent(app,page,ShootMode.PRO_VIDEO))

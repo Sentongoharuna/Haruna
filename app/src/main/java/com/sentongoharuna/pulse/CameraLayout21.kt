@@ -38,7 +38,7 @@ internal object CameraLayout21 {
         WorkflowSetup.prefs(a).edit().putBoolean("switch.raised",up)
             .remove(ModeFaces.key(true)+"deck").remove(ModeFaces.key(false)+"deck").apply()
         InterfaceSkin.install(a,look)
-        sync(a.window.decorView,look)
+        sync(a.window.decorView,InterfaceSkin.active(a),true)
         a.window.decorView.findViewWithTag<ShootingDial>("m4_console")?.arrange()
         WidgetDeck.refreshHome(a)
     }
@@ -65,12 +65,19 @@ internal object CameraLayout21 {
         watchers[root]=listener;root.viewTreeObserver.addOnGlobalLayoutListener(listener)
     }
     // Keep meters, images, the viewfinder, shutter, text input and Android's own controls untouched.
-    private fun sync(v:View,s:InterfaceSkin){
+    private fun sync(v:View,s:InterfaceSkin,changed:Boolean=false){
         if(v is EditText || v is CompoundButton || v is androidx.camera.view.PreviewView || v is androidx.media3.ui.PlayerView)return
         val bg=v.background
-        val card=v.getTag(R.id.du_card_role)!=null ||
-            ((v is LinearLayout || (v is TextView && v.isClickable)) && (bg is GradientDrawable || bg is LayerDrawable))
-        if(card && v.tag!="gi4_professional_record_tally" && v.tag!="gi4_record_control_area"){
+        // Native actions own their ripple mask, icon tint and stateful face. Keep those layers
+        // and only ask their renderer for a refresh when the operator changes the shared style.
+        val bound=v.getTag(R.id.du_card_role)!=null
+        if(changed && bg is RippleDrawable){
+            if(v is TextView && v.getTag(R.id.du_camera_clear_edge)===bg)CameraPreviewStyle.action(v,s.accent,false)
+            else if(bound)StudioCardStyle.refresh(v)
+        }
+        val card=bg !is RippleDrawable && !bound &&
+            (v is LinearLayout || (v is TextView && v.isClickable)) && (bg is GradientDrawable || bg is LayerDrawable)
+        if(card && v.tag!="studio_section_tab" && v.tag!="gi4_professional_record_tally" && v.tag!="gi4_record_control_area"){
             val old=seen[v]
             val selected=v.isSelected || v.isActivated
             if(old==null || old.look!==s || old.selected!=selected || old.surface!==bg){
@@ -81,6 +88,6 @@ internal object CameraLayout21 {
                 seen[v]=Mark(s,selected,surface)
             }
         }
-        if(v is ViewGroup)for(i in 0 until v.childCount)sync(v.getChildAt(i),s)
+        if(v is ViewGroup)for(i in 0 until v.childCount)sync(v.getChildAt(i),s,changed)
     }
 }

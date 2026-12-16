@@ -49,7 +49,10 @@ internal object SwitchDesign {
     }
     fun speed(c:Context)=WorkflowSetup.prefs(c).getInt("switch.speed",220).coerceIn(100,500)
     fun travelLeft(c:Context)=WorkflowSetup.prefs(c).getBoolean("switch.left",!graphite(c))
-    fun raised(c:Context)=WorkflowSetup.prefs(c).getBoolean("switch.raised",true)
+    fun raised(c:Context):Boolean{
+        val s=InterfaceSkin.active(c)
+        return if(s.flag("unified21",false))s.depth>0 else WorkflowSetup.prefs(c).getBoolean("switch.raised",true)
+    }
     fun rotate(c:Context)=WorkflowSetup.prefs(c).getInt("monitor.seconds",4).coerceIn(2,15)
 }
 

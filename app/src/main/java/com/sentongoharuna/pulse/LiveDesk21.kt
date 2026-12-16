@@ -65,6 +65,9 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         if(a.isDestroyed)return
         val simple=level==0 && !e.mode().motion
         if(!simple && hidden.isNotEmpty()){
+            a.window.decorView.findViewWithTag<View>("develop_uganda_v235_live_grade_panel")?.let{
+                if(it.visibility==View.INVISIBLE)it.visibility=View.VISIBLE
+            }
             for(v in hidden)if(v.visibility==View.INVISIBLE)v.visibility=View.VISIBLE
             hidden.clear()
         }
@@ -158,7 +161,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
                     if(level==2)branch("Dials","Optics")
                 }
                 val attrs=a.window.attributes
-                slider("Screen only","screen",0,100,if(attrs.screenBrightness<0)50 else (attrs.screenBrightness*100).toInt(),false,{if(it==0)"System" else "$it%"}){
+                slider("Screen only","screen",0,100,if(attrs.screenBrightness<0)0 else (attrs.screenBrightness*100).toInt(),false,{if(it==0)"System" else "$it%"}){
                     val win=a.window.attributes;win.screenBrightness=if(it==0)-1f else it/100f;a.window.attributes=win
                 }
             }
