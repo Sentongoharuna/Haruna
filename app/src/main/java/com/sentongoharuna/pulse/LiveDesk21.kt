@@ -32,6 +32,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
     private val trail=mutableListOf<String>()
     private var page="Controls"
     private var side=false
+    private var coach23:View?=null
     private val back=object:OnBackPressedCallback(false){
         override fun handleOnBackPressed(){up()}
     }
@@ -92,7 +93,11 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         trail.clear();if(name!="Controls")trail.add("Controls")
         page=name;render()
     }
-    fun close(){back.isEnabled=false;root.removeView(box)}
+    fun close(){
+        back.isEnabled=false;root.removeView(box)
+        coach23?.let{if(it.visibility==View.INVISIBLE)it.visibility=View.VISIBLE}
+        coach23=null
+    }
     fun detach(){close();back.remove();hidden.clear()}
     private fun render(){
         box.removeAllViews();body.removeAllViews()
@@ -116,6 +121,9 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
             setMargins(dp(8),dp(28),dp(8),dp(12))
         }
         if(box.parent==null)root.addView(box,lp) else box.layoutParams=lp
+        a.window.decorView.findViewWithTag<View>("du.live.coach")?.let{
+            if(it.visibility==View.VISIBLE){coach23=it;it.visibility=View.INVISIBLE}
+        }
         box.bringToFront();back.isEnabled=true
         val sensor=a.exposureEngine()
         when(page){

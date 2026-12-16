@@ -11,8 +11,11 @@ internal object ClarityPixels22 {
         fun videoGraph():String {
             val fx=mutableListOf<String>()
             if(clean>0){
-                val c=fmt20(clean*.045)
-                fx+="hqdn3d=$c:$c:$c:$c"
+                // Share the five-frame temporal filter already shipped on both Android ABIs.
+                val k=clean/100.0
+                val a=String.format(java.util.Locale.US,"%.4f",.005+k*.055)
+                val b=String.format(java.util.Locale.US,"%.4f",.015+k*.105)
+                fx+="atadenoise=0a=$a:0b=$b:1a=$a:1b=$b:2a=$a:2b=$b:s=5"
             }
             if(shadow+roll>0){
                 val k=fmt20(shadow*.005)

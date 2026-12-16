@@ -19,6 +19,10 @@ internal class PicturePanel23(
     private val sensor=a.exposureEngine()
     private val lens=sensor?.mixed
     private val video=RecordingResolution.owner23(a)
+    private val openedIdle=idle()
+    private val limits=sensor?.limits
+    private val activeCamera=e.camera()
+    private val startMode=mode
     private val tint=when(page){
         Cam19.MAIN->0xff7ae6d3.toInt()
         Cam19.LIVE->0xffff9a95.toInt()
@@ -74,7 +78,7 @@ internal class PicturePanel23(
             s==null || s.limits==null->"No sensor"
             else->null
         }
-        val curve=missing ?: if(l==null)"Use copy" else l.reason
+        val curve=missing ?: if(l?.available!=true)"Use Copy" else null
         val four=(0..4).map{if(it==0)"OFF" else "$it / 4"}
         add("high","Highlights",four,v.shoulder,curve,true){n->mix{it.copy(shoulder=n)}}
         add("low","Shadows",four,v.lift,curve,true){n->mix{it.copy(lift=n)}}
@@ -137,7 +141,7 @@ internal class PicturePanel23(
         if(ok)value.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
         val knob=PictureDial23(a,p.title,max(1,p.labels.lastIndex),if(ok)p.initial else 0,tint,
             {p.unavailable ?: p.labels[it] },p.continuous,{value.text=p.labels[it]}){n->
-            val changed=allowed() && p.change(n)
+            val changed=(if(p.key.startsWith("copy"))!e.working else allowed()) && p.change(n)
             if(!changed)toast(if(!idle())"Finish this take first" else if(p.key=="focus")"Wait for steady autofocus" else "Setting unavailable on this lens")
             changed
         }.apply{
@@ -161,11 +165,25 @@ internal class PicturePanel23(
             override fun run(){
                 if(meter.parent!==body || !body.isAttachedToWindow)return
                 val s=a.exposureEngine()
+                // The home shortcut may open while the camera is still acquiring its first frame.
+                // Recreate controls only when the session changes, never for a meter sample.
+                if(s!==sensor || s?.mixed!==lens || s?.limits!==limits || idle()!=openedIdle ||
+                    video!==RecordingResolution.owner23(a) || activeCamera!==e.camera() || startMode!=e.mode()){
+                    refresh()
+                    return
+                }
                 val f=s?.fresh
                 val read=listOfNotNull(f?.iso?.let{"ISO $it"},f?.shutter?.takeIf{it>0}?.let{"1/"+(1e9/it).roundToInt()+" s"},
                     if(still)null else video?.range23()).joinToString("   ·   ")
-                val copy=if(idle())"" else "Recording   ·   "
-                val status=copy+read.ifEmpty{"Waiting for camera"}+if(level==2 && s!=null)"\n"+s.badge() else ""
+                val copy=if(e.feed.recording)"REC   ·   " else if(!idle())"Busy   ·   " else ""
+                val shown=when(page){
+                    Cam19.MAIN->read
+                    Cam19.LIVE->listOfNotNull(e.feed.dimensions,e.feed.mbps()?.let{fmt20(it)+" Mbps"},e.feed.fps?.let{fmt20(it)+" fps"}).joinToString("   ·   ").ifEmpty{read}
+                    Cam19.INTERVIEW->if(e.feed.recording && e.feed.level!=null) "Mic  "+(100*requireNotNull(e.feed.level)).roundToInt()+"%   ·   "+e.feed.moments.size+" marks" else read
+                    Cam19.STATUS->if(e.feed.recording)StudioLive19.time(e.feed.elapsed())+"   ·   "+read else read
+                    Cam19.TIKTOK->read
+                }
+                val status=copy+shown.ifEmpty{"Waiting for camera"}+if(level==2 && s!=null)"\n"+s.badge() else ""
                 if(meter.text.toString()!=status)meter.text=status
                 meter.postDelayed(this,480)
             }
@@ -187,7 +205,8 @@ internal class PicturePanel23(
         if(level==0){
             note("Drag up or right for more. Tap − or + for one step.")
             val slot="simple23"
-            val picks=if(still)listOf("edge","focus","hold") else listOf("low","high","edge","hold")
+            val base=if(still)listOf("edge","focus","hold") else listOf("low","high","edge","hold")
+            val picks=base.sortedBy{key->if(list.first{it.key==key}.unavailable==null)0 else 1}
             val key=e.read(slot,picks.first()).takeIf{it in picks} ?:picks.first()
             val current=list.first{it.key==key}
             val nav=row()
@@ -205,17 +224,55 @@ internal class PicturePanel23(
                 Cam19.STATUS->listOf("motion","steady","edge","hold","focus","warm","low","high","noise","hdr")
                 Cam19.INTERVIEW->listOf("focus","hold","warm","low","high","noise","edge","motion","steady","hdr")
             }
-            if(!still){
+            fun tones(){
+                if(still || lens?.available!=true || !idle())return
                 val r=row()
                 button(r,"Balanced","default"){preset(MixedLook(2,2,0))}
                 button(r,"Window","window"){preset(MixedLook.window)}
                 button(r,"Dim room","room"){preset(MixedLook(3,1,-1))}
             }
-            val pick=if(still)listOf("edge","focus","hold","motion") else ordered
+            val pick=(if(still)listOf("edge","focus","hold","motion") else ordered)
+                .sortedBy{key->if(list.first{it.key==key}.unavailable==null)0 else 1}
             val count=if(level==2 && a.resources.configuration.fontScale<=1.17f && a.resources.configuration.screenWidthDp>=352)3 else 2
-            for(group in pick.chunked(count)){
-                val r=row()
-                for(id in group)cell(r,list.first{it.key==id})
+            fun bank(ids:List<String>,cols:Int=count){
+                for(group in ids.chunked(cols)){
+                    val r=row()
+                    for(id in group)cell(r,list.first{it.key==id})
+                }
+            }
+            if(still)bank(pick,2) else when(page){
+                Cam19.MAIN->{
+                    tones()
+                    bank(pick)
+                }
+                Cam19.LIVE->{
+                    val broadcast=row()
+                    button(broadcast,"Stream readings","signals"){go("Pins")}
+                    button(broadcast,"Frame check","fps"){e.show(97)}
+                    bank(pick.take(2),2);tones();bank(pick.drop(2))
+                }
+                Cam19.TIKTOK->{
+                    val rail=row()
+                    button(rail,"9:16 crop","portrait"){e.show(82)}
+                    button(rail,"Guides","guides"){go("Framing")}
+                    button(rail,"Colour","colour"){go("Colour")}
+                    tones();bank(pick.take(1),1);bank(pick.drop(1))
+                }
+                Cam19.STATUS->{
+                    bank(pick.take(2),2)
+                    val delivery=row()
+                    button(delivery,"Compare upload","compare"){e.show(80)}
+                    button(delivery,"Review","last"){go("Review")}
+                    tones();bank(pick.drop(2))
+                }
+                Cam19.INTERVIEW->{
+                    val first=row()
+                    button(first,"Mark take","mark"){e.show(96)}
+                    button(first,"Match light","match"){e.show(93)}
+                    bank(pick.take(2),2)
+                    button(row(),"Subject focus","track"){go("Focus")}
+                    tones();bank(pick.drop(2))
+                }
             }
             if(still)note("Photo tone and noise controls are in Copy. Exposure, focus and detail apply to capture where supported.")
             else note("Shutter aim is a target. The meter shows the current reading. HDR changes the recording session. Manual settings take priority.")

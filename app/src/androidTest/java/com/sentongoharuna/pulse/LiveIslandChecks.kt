@@ -125,6 +125,14 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                     shot(profile.page.name)
                     val engine=ui{requireNotNull(cam.window.decorView.findViewWithTag<LiveIsland>("is17_layer")).engine}
                     check(engine.p==profile.page)
+                    val running=ui{engine.mode()}
+                    ui{check(requireNotNull(cam.window.decorView.findViewWithTag<View>("is17_key_picture23")).performClick())}
+                    waitFor("3D dials over "+profile.page){find("pic23_camera")?.isShown==true && engine.preview.isShown}
+                    shot("Picture23"+profile.page.name)
+                    ui{
+                        check(engine.mode()==running)
+                        check(requireNotNull(cam.window.decorView.findViewWithTag<View>("live21_close")).performClick())
+                    }
                     ui{
                         val button=cam.window.decorView.findViewWithTag<View>("engine20_open")
                         if(button!=null)check(button.performClick()) else check(requireNotNull(cam.window.decorView.findViewWithTag<View>("is17_key_engine20")).performClick())

@@ -82,7 +82,7 @@ internal object EngineMedia{
             val filters=if(complex)listOf("-filter_complex",graph,"-map","[out]") else listOf("-vf",graph,"-map","0:v:0")
             val session=FFmpegKit.executeWithArguments((listOf("-y","-hide_banner","-loglevel","error","-i",source)+filters+
                 listOf("-map","0:a?","-c:v","mpeg4","-q:v","2","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",tmp.path)).toTypedArray())
-            check(ReturnCode.isSuccess(session.returnCode)){"Filter unavailable • "+session.allLogsAsString.takeLast(300)}
+            check(ReturnCode.isSuccess(session.returnCode)){"Filter unavailable • "+session.allLogsAsString.take(650)}
             val saved=ClarityExport.info(e.a,Uri.fromFile(tmp))
             check(saved.duration>=v.duration-250 && (!v.audio || saved.audio)){"Copy failed duration or sound check"}
             val dest=ClarityExport.publish(e.a,tmp,"DU_"+name)
