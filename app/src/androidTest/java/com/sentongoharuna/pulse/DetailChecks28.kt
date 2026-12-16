@@ -35,12 +35,20 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     val patch=android.graphics.Bitmap.createBitmap(120,160,android.graphics.Bitmap.Config.ARGB_8888)
     patch.eraseColor(Color.rgb(89,89,89))
     check(Room29.inspect(patch).confidence==0f)
-    for(x in 0 until 120)for(y in 0 until 160)patch.setPixel(x,y,when {
-        x<4-> Color.WHITE
-        y<80-> Color.rgb(68,43,10)
-        else->Color.rgb(145,105,27)
-    })
-    check(Room29.inspect(patch).confidence==1f)
+    // A white strip pushes a 50/50 split into the bright band (median 108).
+    // Exercise both sides of the dark-room guard with the same swatches.
+    fun amberChart(darkRows:Int):Room29.Reading {
+        for(x in 0 until 120)for(y in 0 until 160)patch.setPixel(x,y,when {
+            x<4-> Color.WHITE
+            y<darkRows-> Color.rgb(68,43,10)
+            else->Color.rgb(145,105,27)
+        })
+        return Room29.inspect(patch)
+    }
+    val bright=amberChart(80)
+    val dim=amberChart(104)
+    check(bright.median==108 && bright.confidence==0f){bright.toString()}
+    check(dim.median==46 && dim.confidence==1f){dim.toString()}
     patch.eraseColor(Color.rgb(187,132,90))
     check(Room29.inspect(patch).confidence==0f)
     patch.recycle()
