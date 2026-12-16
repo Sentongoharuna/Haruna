@@ -1,5 +1,8 @@
 package com.sentongoharuna.pulse
 
+import android.app.Activity
+import android.content.Intent
+
 class DevelopUgandaFocusAssistCameraActivity :
     DevelopUgandaCameraActivity() {
     override fun defaultCameraExperienceId(): String =
@@ -32,6 +35,18 @@ class DevelopUgandaNightIntelligenceCameraActivity :
 
 class DevelopUgandaAllProCameraActivity :
     DevelopUgandaCameraActivity() {
+    companion object {
+        internal const val RECOVERY_CHECK = "du.pendingTakeReview"
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && intent.getBooleanExtra(RECOVERY_CHECK, false)) {
+            intent.removeExtra(RECOVERY_CHECK)
+            showInterruptedTakeReview()
+        }
+    }
+
     override fun defaultCameraExperienceId(): String =
         "V210_ALL_PRO"
 }
@@ -70,4 +85,21 @@ class DevelopUgandaSocialMediaCameraActivity :
     DevelopUgandaCameraActivity() {
     override fun defaultCameraExperienceId(): String =
         "V222_SOCIAL"
+}
+
+
+/** Both an explicit visit to Workflow and the launcher retain interrupted-take recovery. */
+internal fun Activity.showInterruptedTakeReview() {
+    if (isFinishing || isDestroyed) return
+    val detail = DevelopUgandaV276RecordingSafety.recoveryDetail(this)
+        ?: "INTERRUPTED TAKE • RECOVERY DETAIL UNKNOWN • OPEN RECOVERY CENTER"
+    val recoveryDialog = DevelopUgandaDialogStyler.PlatformPageBuilder(this)
+        .setTitle("RECOVERY CHECK")
+        .setMessage("$detail\n\nRAW FRAGMENTS ARE PRESERVED. NOTHING WAS OVERWRITTEN OR DELETED.")
+        .setNegativeButton("KEEP NOTICE", null)
+        .setPositiveButton("OPEN RECOVERY CENTER") { _, _ ->
+            startActivity(Intent(this, DevelopUgandaV276RecoveryCenterActivity::class.java))
+        }
+        .create()
+    DevelopUgandaDialogStyler.show(recoveryDialog)
 }

@@ -83,7 +83,7 @@ internal object LiveCoach {
             gravity=Gravity.CENTER;textSize=15f;setTextColor(theme.content);typeface=android.graphics.Typeface.DEFAULT_BOLD
             val pad=dp(a,8)
             val cameraSurface = CameraPreviewStyle.cameraContext(a)
-            val badgeOutline = if (cameraSurface) CameraPreviewStyle.outline(theme.accent, theme.accent)
+            val badgeOutline = if (cameraSurface) CameraPreviewStyle.accent(a).let { CameraPreviewStyle.outline(it, it) }
                 else DevelopUgandaBroadcastPresentation.workflowPanel(theme.surfaceRaised, theme.accent)
             background=android.graphics.drawable.InsetDrawable(badgeOutline,pad,pad,pad,pad)
             if (cameraSurface) CameraPreviewStyle.readable(this)
@@ -97,7 +97,7 @@ internal object LiveCoach {
         observeWindow(a, root)
         if (root.findViewWithTag<View>(badgeTag) != null) return
         val badge = badge(a, root)
-        val camera=a is DevelopUgandaCameraActivity && root===a.window.decorView
+        val camera=CameraPreviewStyle.cameraContext(a) && root===a.window.decorView
         val lp=FrameLayout.LayoutParams(dp(a,48),dp(a,48),(if(camera) Gravity.CENTER_VERTICAL else Gravity.BOTTOM) or Gravity.START)
         val main=root===a.window.decorView
         fun margins(){

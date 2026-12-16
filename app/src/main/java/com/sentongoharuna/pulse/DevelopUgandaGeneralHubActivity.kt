@@ -178,8 +178,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     // The camera service may take much longer than a display frame to enumerate
     // its streams. Read capabilities in the background and reuse them between
     // Home refreshes. Periodically rescan to detect external cameras.
-    private companion object {
-        val cameraSpecWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    companion object {
+        internal const val ACTION_WORKFLOW = "com.sentongoharuna.pulse.OPEN_WORKFLOW"
+        private val cameraSpecWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
     private var deviceSpec: String? = null
     private var deviceSpecAt = 0L
@@ -251,6 +252,20 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         }.onFailure {
             DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V276 STARTUP RECONCILE", it)
         }.getOrDefault(false)
+        // Only a launcher tap should take this path. Explicit Workflow and widget
+        // intents belong here, even when the last used camera was different.
+        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            val camera = Intent(this, DevelopUgandaAllProCameraActivity::class.java)
+                .putExtra(DevelopUgandaAllProCameraActivity.RECOVERY_CHECK, recoveryNeedsReview)
+            try {
+                startActivity(camera)
+                finish()
+                return
+            } catch (failure: android.content.ActivityNotFoundException) {
+                DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "OPEN MAIN CAMERA", failure)
+                // Keep the existing recovery dashboard reachable after a launch failure.
+            }
+        }
         try {
             setContentView(present(buildHome()))
             ModeFaces.handle(this)
@@ -281,26 +296,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 setContentView(fallback)
             }
         }
-        handler.postDelayed({
+        if (intent.action != ACTION_WORKFLOW) handler.postDelayed({
             runCatching { DevelopUgandaV270Guidance.maybeShowFirstUse(this) }
                 .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "FIRST USE GUIDE", it) }
         }, 450L)
-        if (recoveryNeedsReview) {
-            handler.post {
-                if (isFinishing || isDestroyed) return@post
-                val detail = DevelopUgandaV276RecordingSafety.recoveryDetail(this)
-                    ?: "INTERRUPTED TAKE • RECOVERY DETAIL UNKNOWN • OPEN RECOVERY CENTER"
-                val recoveryDialog = DevelopUgandaDialogStyler.PlatformPageBuilder(this)
-                    .setTitle("RECOVERY CHECK")
-                    .setMessage("$detail\n\nRAW FRAGMENTS ARE PRESERVED. NOTHING WAS OVERWRITTEN OR DELETED.")
-                    .setNegativeButton("KEEP NOTICE", null)
-                    .setPositiveButton("OPEN RECOVERY CENTER") { _, _ ->
-                        startActivity(Intent(this, DevelopUgandaV276RecoveryCenterActivity::class.java))
-                    }
-                    .create()
-                DevelopUgandaDialogStyler.show(recoveryDialog)
-            }
-        }
+        if (recoveryNeedsReview) handler.post { showInterruptedTakeReview() }
     }
 
     private fun present(view: View): View {
@@ -310,6 +310,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (isFinishing) return
         homeActive = true
         deviceSpecAt = 0L
         monitor?.reload()

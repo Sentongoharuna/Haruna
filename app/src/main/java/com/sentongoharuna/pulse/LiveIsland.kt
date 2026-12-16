@@ -173,6 +173,7 @@ internal class LiveIsland private constructor(
         return super.onInterceptTouchEvent(e)
     }
     override fun onTouchEvent(e:MotionEvent)=consumePick
+    internal fun canOpenWorkflow()=canLeave() && !engine.working
     private fun canLeave()=!busy() && !feed.recording && ModeFaces.session()==null
     private fun review(){
         if(!canLeave())return
@@ -298,6 +299,7 @@ internal class LiveIsland private constructor(
     }
     private fun style(){
         val accent=flags.accent
+        CameraPreviewStyle.islandColour(a,host,accent)
         val background=(flags.opacity shl 24) or 0x060f1b
         details.background=a.plate15(background,0xff536d85.toInt(),22)
         bubble.background=a.plate15(background,0xff536d85.toInt(),30)
@@ -452,8 +454,19 @@ internal class LiveIsland private constructor(
         }else details.visibility=GONE
         placeAt=0L;refresh()
     }
-    override fun onAttachedToWindow(){super.onAttachedToWindow();post(this)}
+    private val onPaletteChange = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == "is17.all.colour" || key == "is17.${page.name}.colour") {
+            style()
+            refresh()
+        }
+    }
+    override fun onAttachedToWindow(){
+        super.onAttachedToWindow()
+        WorkflowSetup.prefs(a).registerOnSharedPreferenceChangeListener(onPaletteChange)
+        post(this)
+    }
     override fun onDetachedFromWindow(){
+        WorkflowSetup.prefs(a).unregisterOnSharedPreferenceChangeListener(onPaletteChange)
         desk.detach();suspendUI();vision.release()
         visibleOwners.remove(this);removeCallbacks(this);shape?.cancel();details.animate().cancel()
         super.onDetachedFromWindow()

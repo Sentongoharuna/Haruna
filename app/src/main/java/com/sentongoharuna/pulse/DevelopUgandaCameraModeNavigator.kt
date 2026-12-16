@@ -3,7 +3,8 @@ package com.sentongoharuna.pulse
 import android.app.Activity
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
+import android.content.Intent
+import android.graphics.Path
 import android.os.Build
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -41,9 +42,9 @@ object DevelopUgandaCameraModeRoutes {
 }
 
 /**
- * The shared, icon-only selector. It is appended as the final child of every
+ * The shared camera selector and Workflow shortcut. It is appended as the final child of every
  * camera deck. Its lower safe-area padding is part of the strip, so no screen
- * furniture can render below the five mode glyphs.
+ * furniture can render below the camera strip.
  */
 object DevelopUgandaCameraModeNavigator {
 
@@ -102,7 +103,7 @@ object DevelopUgandaCameraModeNavigator {
             LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setPadding(dp(8), dp(4), dp(8), dp(4))
+                setPadding(dp(3), dp(4), dp(3), dp(4))
             }
         outer.addView(
             strip,
@@ -130,7 +131,7 @@ object DevelopUgandaCameraModeNavigator {
                     activity = activity,
                     glyph = destination.glyph,
                     active = active,
-                    accent = destination.chromeAccentColor,
+                    tagName = "camera_tab_" + destination.page.name,
                     label = if (destination.page == DevelopUgandaCameraPage.TIKTOK) "TikTok" else
                         destination.shortName.lowercase(java.util.Locale.ROOT).replaceFirstChar { it.uppercase() },
                 ).apply {
@@ -178,162 +179,151 @@ object DevelopUgandaCameraModeNavigator {
                         }
                     }
                 }
-            strip.addView(
-                tab,
-                LinearLayout.LayoutParams(
-                    0,
-                    dp(48),
-                    1f
-                ).apply {
-                    if (destination.page != DevelopUgandaCameraPage.MAIN) {
-                        marginStart = dp(8)
-                    }
-                }
-            )
+            strip.addView(tab, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
 
+        // Workflow is a destination, never a sixth capture mode. Keep the mode
+        // chooser, mode indices and camera hand-off unchanged.
+        val workflow = DevelopUgandaCameraModeGlyphView(
+            activity, null, false, "camera_open_workflow", "Workflow"
+        ).apply {
+            contentDescription = "Open Workflow"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = "Workflow"
+            isFocusable = true
+            WorkflowTouch.bind(this, WorkflowTouch.Group.ACTIONS)
+            setOnClickListener {
+                if (handoffInFlight || !activity.hasWindowFocus() || activity.isFinishing) return@setOnClickListener
+                val island = activity.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
+                if (!canNavigate() || island?.canOpenWorkflow() == false || ModeFaces.session() != null) {
+                    Toast.makeText(activity, "Finish the current camera task before opening Workflow", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                WorkflowTouch.action(it)
+                DevelopUgandaModeProfiles.rememberSelected(activity, ModeManager.identity(activity, current))
+                val intent = Intent(activity, DevelopUgandaGeneralHubActivity::class.java)
+                    .setAction(DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                // The camera's normal onPause/onResume releases and restores the
+                // lens, so Back returns to the same viewfinder and settings.
+                activity.startActivity(intent)
+            }
+        }
+        strip.addView(workflow, LinearLayout.LayoutParams(0, dp(48), 1f))
         return outer
     }
 }
 
-/** Drawn locally so the five glyphs do not add an icon-library dependency. */
+/** Each icon uses the same 24-unit coordinate system, independent of the
+ * width of the phone or unfolded screen. The surrounding hit area stays large. */
 private class DevelopUgandaCameraModeGlyphView(
     activity: Activity,
-    private val glyph: DevelopUgandaModeGlyph,
+    glyph: DevelopUgandaModeGlyph?,
     private val active: Boolean,
-    private val accent: Int,
+    tagName: String,
     private val label: String,
 ) : View(activity) {
-
-    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
+        style = Paint.Style.STROKE
     }
-    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val caption = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        typeface = android.graphics.Typeface.DEFAULT
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val symbol = Path().apply {
+        when (glyph) {
+            DevelopUgandaModeGlyph.MAIN_CAMERA -> {
+                moveTo(3f, 6.5f); lineTo(7f, 6.5f); lineTo(9f, 3.5f); lineTo(15f, 3.5f)
+                lineTo(17f, 6.5f); lineTo(21f, 6.5f); quadTo(23f, 6.5f, 23f, 9f)
+                lineTo(23f, 18f); quadTo(23f, 20.5f, 20f, 20.5f); lineTo(4f, 20.5f)
+                quadTo(1f, 20.5f, 1f, 18f); lineTo(1f, 9f); quadTo(1f, 6.5f, 3f, 6.5f)
+                close()
+                addCircle(12f, 13f, 4.2f, Path.Direction.CW)
+            }
+            DevelopUgandaModeGlyph.LIVE_CAMERA -> {
+                addRoundRect(1f, 5f, 15f, 19f, 3f, 3f, Path.Direction.CW)
+                moveTo(15f, 10f); lineTo(22.5f, 6f); lineTo(22.5f, 18f); lineTo(15f, 14f)
+                addCircle(8f, 12f, 2f, Path.Direction.CW)
+            }
+            DevelopUgandaModeGlyph.TIKTOK_NOTE -> {
+                addOval(3.5f, 13.5f, 12f, 21.5f, Path.Direction.CW)
+                moveTo(12f, 17.5f); lineTo(12f, 2.5f); quadTo(14f, 8f, 20f, 8f)
+            }
+            DevelopUgandaModeGlyph.STATUS_BUBBLE -> {
+                moveTo(5f, 17.5f); quadTo(2f, 16.5f, 2f, 13f); lineTo(2f, 8f)
+                quadTo(2f, 3.5f, 7f, 3.5f); lineTo(17f, 3.5f); quadTo(22f, 3.5f, 22f, 8f)
+                lineTo(22f, 13f); quadTo(22f, 17.5f, 17f, 17.5f); lineTo(11f, 17.5f)
+                lineTo(5f, 21.5f); close()
+                moveTo(7f, 10.5f); lineTo(17f, 10.5f)
+            }
+            DevelopUgandaModeGlyph.INTERVIEW_MIC -> {
+                addRoundRect(8f, 1.5f, 16f, 14f, 4f, 4f, Path.Direction.CW)
+                moveTo(4f, 10f); cubicTo(4f, 21f, 20f, 21f, 20f, 10f)
+                moveTo(12f, 18.25f); lineTo(12f, 22f)
+                moveTo(8f, 22f); lineTo(16f, 22f)
+            }
+            null -> {
+                addRoundRect(2f, 2f, 10f, 9f, 2f, 2f, Path.Direction.CW)
+                addRoundRect(14f, 15f, 22f, 22f, 2f, 2f, Path.Direction.CW)
+                moveTo(6f, 9f); lineTo(6f, 15.5f); quadTo(6f, 18.5f, 9f, 18.5f); lineTo(14f, 18.5f)
+            }
+        }
+    }
+    init {
+        tag = tagName
+        CameraControlInk.register(this)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        if (Build.VERSION.SDK_INT >= 26) setDefaultFocusHighlightEnabled(false)
     }
 
-    init { CameraControlInk.register(this) }
+    override fun getAccessibilityClassName(): CharSequence = android.widget.Button::class.java.name
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w,h,oldw,oldh)
+        val d = resources.displayMetrics.density
+        caption.textSize = minOf(11f * resources.displayMetrics.scaledDensity, h * .26f)
+        val available = (w - 4f*d).coerceAtLeast(1f)
+        val measured = caption.measureText(label)
+        if (measured > available) caption.textSize *= available / measured
+    }
 
     override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
         val unit = minOf(width, height).toFloat()
         if (unit <= 0f) return
-
-        val color =
-            if (active) {
-                accent
-            } else {
-                android.graphics.Color.WHITE
-            }
+        val hue = CameraPreviewStyle.accent(context)
         val edge = CameraControlInk.edge(this)
-        val thickness = 2f * edge.widthDp * resources.displayMetrics.density
-        drawGlyph(canvas, unit, edge.ink, thickness)
-        drawGlyph(canvas, unit, color, 0f)
-
-        if (active) {
-            val x = width * .5f
-            val y = height * .15f
-            val half = unit * .23f
-            val radius = unit * .025f
-            val inset = thickness / 2
-            backgroundPaint.color = edge.ink
-            canvas.drawRoundRect(x - half - inset, y - radius - inset, x + half + inset, y + radius + inset,
-                radius + inset, radius + inset, backgroundPaint)
-            backgroundPaint.color = accent
-            canvas.drawRoundRect(x - half, y - radius, x + half, y + radius, radius, radius, backgroundPaint)
+        // A fine dark keyline only over bright footage. Never paint a light
+        // underlay, blur, shadow or halo on a dark scene.
+        val keyline = if (edge == ControlOutline.DARK) minOf(.85f, edge.widthDp * .55f) else 0f
+        val scale = unit / 48f
+        val mid = width * .5f
+        canvas.save()
+        canvas.translate(mid, height * .415f)
+        canvas.scale(scale, scale)
+        canvas.translate(-12f, -12f)
+        fun symbolPass(colour: Int, extra: Float) {
+            ink.color = colour
+            ink.strokeWidth = 1.85f + extra
+            canvas.drawPath(symbol, ink)
+            if (active || isFocused) {
+                ink.strokeWidth = 2f + extra
+                canvas.drawLine(5f, -4.5f, 19f, -4.5f, ink)
+            }
         }
-        labelPaint.textSize = unit * .22f
-        val available = (width - thickness * 2).coerceAtLeast(1f)
-        val measured = labelPaint.measureText(label)
-        if (measured > available) labelPaint.textSize *= available / measured
-        val baseline = height - labelPaint.descent() - resources.displayMetrics.density
-        labelPaint.color = edge.ink
-        labelPaint.style = Paint.Style.STROKE
-        labelPaint.strokeWidth = minOf(thickness, resources.displayMetrics.density * 1.6f)
-        canvas.drawText(label, width * 0.5f, baseline, labelPaint)
-        labelPaint.color = color
-        labelPaint.style = Paint.Style.FILL
-        canvas.drawText(label, width * 0.5f, baseline, labelPaint)
-    }
-
-    private fun drawGlyph(canvas: Canvas, unit: Float, color: Int, extra: Float) {
-        iconPaint.color = color
-        iconPaint.style = Paint.Style.STROKE
-        iconPaint.strokeWidth = unit * .065f + extra
-        when (glyph) {
-            DevelopUgandaModeGlyph.MAIN_CAMERA -> drawCamera(canvas, unit, false)
-            DevelopUgandaModeGlyph.LIVE_CAMERA -> drawCamera(canvas, unit, true)
-            DevelopUgandaModeGlyph.TIKTOK_NOTE -> drawMusicNote(canvas, unit, extra)
-            DevelopUgandaModeGlyph.STATUS_BUBBLE -> drawStatusBubble(canvas, unit, extra)
-            DevelopUgandaModeGlyph.INTERVIEW_MIC -> drawMicrophone(canvas, unit)
+        if (keyline > 0f) symbolPass(edge.ink, 2f * keyline)
+        symbolPass(hue, 0f)
+        canvas.restore()
+        val baseline = height - caption.descent() - 1.5f * scale
+        if (keyline > 0f) {
+            caption.color = edge.ink
+            caption.style = Paint.Style.STROKE
+            caption.strokeWidth = 2f * keyline * scale
+            canvas.drawText(label, mid, baseline, caption)
         }
-    }
-
-    private fun drawCamera(canvas: Canvas, u: Float, live: Boolean) {
-        val body = RectF(width * 0.25f, height * 0.36f, width * 0.75f, height * 0.68f)
-        canvas.drawRoundRect(body, u * 0.07f, u * 0.07f, iconPaint)
-        canvas.drawCircle(width * 0.5f, height * 0.52f, u * 0.105f, iconPaint)
-        canvas.drawRoundRect(
-            RectF(width * 0.36f, height * 0.28f, width * 0.52f, height * 0.38f),
-            u * 0.025f,
-            u * 0.025f,
-            iconPaint
-        )
-        if (live) {
-            canvas.drawArc(
-                RectF(width * 0.62f, height * 0.22f, width * 0.94f, height * 0.54f),
-                -65f,
-                130f,
-                false,
-                iconPaint
-            )
-            canvas.drawArc(
-                RectF(width * 0.69f, height * 0.29f, width * 0.87f, height * 0.47f),
-                -65f,
-                130f,
-                false,
-                iconPaint
-            )
-        }
-    }
-
-    private fun drawMusicNote(canvas: Canvas, u: Float, extra: Float) {
-        iconPaint.style = Paint.Style.STROKE
-        iconPaint.strokeWidth = u * 0.075f + extra
-        canvas.drawLine(width * 0.60f, height * 0.25f, width * 0.60f, height * 0.66f, iconPaint)
-        canvas.drawLine(width * 0.60f, height * 0.25f, width * 0.79f, height * 0.31f, iconPaint)
-        iconPaint.style = Paint.Style.STROKE
-        canvas.drawOval(
-            RectF(width * 0.27f, height * 0.59f, width * 0.51f, height * 0.78f),
-            iconPaint
-        )
-    }
-
-    private fun drawStatusBubble(canvas: Canvas, u: Float, extra: Float) {
-        val bubble = RectF(width * 0.24f, height * 0.28f, width * 0.76f, height * 0.66f)
-        canvas.drawRoundRect(bubble, u * 0.14f, u * 0.14f, iconPaint)
-        iconPaint.style = Paint.Style.STROKE
-        canvas.drawLine(width * 0.39f, height * 0.66f, width * 0.34f, height * 0.78f, iconPaint)
-        canvas.drawLine(width * 0.34f, height * 0.78f, width * 0.49f, height * 0.69f, iconPaint)
-        iconPaint.strokeWidth = u * 0.048f + extra
-        canvas.drawLine(width * 0.35f, height * 0.47f, width * 0.65f, height * 0.47f, iconPaint)
-    }
-
-    private fun drawMicrophone(canvas: Canvas, u: Float) {
-        val mic = RectF(width * 0.40f, height * 0.22f, width * 0.60f, height * 0.57f)
-        canvas.drawRoundRect(mic, u * 0.12f, u * 0.12f, iconPaint)
-        iconPaint.style = Paint.Style.STROKE
-        canvas.drawArc(
-            RectF(width * 0.31f, height * 0.37f, width * 0.69f, height * 0.73f),
-            0f,
-            180f,
-            false,
-            iconPaint
-        )
-        canvas.drawLine(width * 0.50f, height * 0.73f, width * 0.50f, height * 0.82f, iconPaint)
-        canvas.drawLine(width * 0.38f, height * 0.82f, width * 0.62f, height * 0.82f, iconPaint)
+        caption.color = android.graphics.Color.WHITE
+        caption.style = Paint.Style.FILL
+        canvas.drawText(label, mid, baseline, caption)
     }
 }

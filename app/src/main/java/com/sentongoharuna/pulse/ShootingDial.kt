@@ -42,18 +42,18 @@ internal class ShootingDial(
         addView(line,FrameLayout.LayoutParams(-2,-2))
     }
     private fun frame(active:Boolean)=GradientDrawable().apply {
-        setColor(if(active)ColorUtils.blendARGB(0xff0b1b26.toInt(),skin.accent,.15f) else 0xdd091922.toInt())
+        setColor(if(active)ColorUtils.blendARGB(0xff0b1b26.toInt(),CameraPreviewStyle.accent(host),.15f) else 0xdd091922.toInt())
         cornerRadius=dp(14).toFloat()
-        setStroke(dp(1).coerceAtLeast(1),if(active)skin.accent else skin.border)
+        setStroke(dp(1).coerceAtLeast(1),if(active)CameraPreviewStyle.accent(host) else skin.border)
     }
     private fun key(label:String,id:String,active:Boolean=false,action:()->Unit)=TextView(host).apply {
         text=label;tag=id;gravity=Gravity.CENTER
-        setTextColor(if(active)skin.accent else Color.WHITE);textSize=13f
+        setTextColor(if(active)CameraPreviewStyle.accent(host) else Color.WHITE);textSize=13f
         isFocusable=true;minHeight=dp(48)
         background=if(StudioHardware.cameraRaised(host,skin) && skin.flag("cameraKeys")){
-            android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x29ffffff),
+            android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT),
                 frame(active),null).also { layers ->
-                val i=layers.addLayer(StudioHardware.plate(skin,StudioHardware.Part.KEY,d,dp(13).toFloat(),skin.accent,active))
+                val i=layers.addLayer(StudioHardware.plate(skin,StudioHardware.Part.KEY,d,dp(13).toFloat(),CameraPreviewStyle.accent(host),active))
                 layers.setLayerInset(i,dp(1),dp(1),dp(1),dp(1))
             }
         }else frame(active)
@@ -187,7 +187,7 @@ internal class ShootingDial(
     }
     private class Wheel(a:Activity,skin:InterfaceSkin):View(a){
         private val ink=Paint(Paint.ANTI_ALIAS_FLAG)
-        private val accent=skin.accent
+        private val accent get()=CameraPreviewStyle.accent(context)
         private val raised=StudioHardware.cameraRaised(a,skin) && skin.flag("cameraKeys")
         private val dark=skin.graphite
         private val steel=if(dark)0xff59595c.toInt() else when(skin.knob){"Silver"->0xffb1c8d6.toInt();"Brass"->0xffd2a865.toInt();else->0xff547281.toInt()}

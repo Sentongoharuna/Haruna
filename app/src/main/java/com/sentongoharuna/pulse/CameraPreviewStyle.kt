@@ -5,12 +5,7 @@ import android.content.ContextWrapper
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.Rect
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.method.TransformationMethod
 import android.text.TextPaint
-import android.text.style.CharacterStyle
 import android.view.ViewGroup
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
@@ -19,10 +14,39 @@ import android.view.View
 import android.widget.*
 
 internal object CameraPreviewStyle {
+    // One colour per camera window. Reading preferences inside onDraw allocates
+    // a full guarded preferences snapshot for every glyph on every frame.
+    private val colours = java.util.WeakHashMap<Context, Int>()
+    fun accent(context: Context): Int {
+        var c = context
+        while (c is ContextWrapper) {
+            colours[c]?.let { return it }
+            if (c is android.app.Activity) break
+            val next = c.baseContext ?: break
+            if (next === c) break
+            c = next
+        }
+        return SignalLights.MINT
+    }
+
+    fun islandColour(activity: android.app.Activity, host: View, colour: Int) {
+        if (colours.put(activity, colour) == colour) return
+        fun update(view: View) {
+            if (view is androidx.camera.view.PreviewView || view is LiveIsland) return
+            if (view is TextView && view.background != null &&
+                view.getTag(R.id.du_camera_clear_edge) === view.background) {
+                installEdge(view, colour)
+            }
+            if (view is ViewGroup) for (i in 0 until view.childCount) update(view.getChildAt(i))
+            else view.invalidate()
+        }
+        update(host)
+    }
+
     fun cameraContext(context: Context): Boolean {
         var current = context
         while (current is ContextWrapper) {
-            if (current is DevelopUgandaCameraActivity || current is DevelopUgandaLiveActivity) return true
+            if (current is DevelopUgandaCameraActivity || current is DevelopUgandaLiveActivity || current is MotionActivity) return true
             val base = current.baseContext ?: return false
             if (base === current) break
             current = base
@@ -39,11 +63,10 @@ internal object CameraPreviewStyle {
     }
 
     fun labelTree(view: View) {
-        if (view is QMainStateTag || view.tag=="engine20_sheet" || view.tag=="live21_sheet") return
+        if (view is LiveIsland || view is QMainStateTag || view.tag=="engine20_sheet" || view.tag=="live21_sheet") return
         if (view is TextView && view !is EditText) {
             if (view is Button || view.isClickable) {
                 clearControl(view)
-                protectPreviewLabel(view)
             }
             readable(view)
         }
@@ -52,40 +75,7 @@ internal object CameraPreviewStyle {
         }
     }
 
-    private class PreviewLabelContrast(
-        private val previous: TransformationMethod?,
-        private val label: TextView
-    ) : TransformationMethod {
-        override fun getTransformation(source: CharSequence?, view: View?): CharSequence? {
-            val display = previous?.getTransformation(source, view) ?: source
-            if (display.isNullOrEmpty()) return display
-            return SpannableString(display).apply {
-                setSpan(object : CharacterStyle() {
-                    override fun updateDrawState(paint: TextPaint) {
-                        val radius = label.resources.displayMetrics.density * ControlOutline.DARK.widthDp
-                        paint.setShadowLayer(radius, 0f, 0f, Color.BLACK)
-                    }
-                }, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
-
-        override fun onFocusChanged(view: View?, source: CharSequence?, focused: Boolean, direction: Int, oldBounds: Rect?) {
-            previous?.onFocusChanged(view, source, focused, direction, oldBounds)
-        }
-    }
-
-    // The display transformation follows changing labels without touching their values, hit areas or the camera image.
-    fun protectPreviewLabel(view: TextView) {
-        if (view.transformationMethod !is PreviewLabelContrast) {
-            view.transformationMethod = PreviewLabelContrast(view.transformationMethod, view)
-        }
-    }
-
     fun readable(view: TextView) {
-        when (view.tag) {
-            "camera_mode_settings", "v287_main_q_button", "develop_uganda_v235_live_grade_panel",
-            "numbered_tools_touch", "du.live.coach" -> protectPreviewLabel(view)
-        }
         regularLabel(view)
         if (view.currentTextColor != Color.WHITE || view.textColors.isStateful) {
             view.setTextColor(Color.WHITE)
@@ -107,8 +97,8 @@ internal object CameraPreviewStyle {
         fun shape(color: Int) = DevelopUgandaBroadcastPresentation.workflowPanel(Color.TRANSPARENT, color)
         val states = StateListDrawable().apply {
             addState(intArrayOf(-android.R.attr.state_enabled), shape(0x667E8793))
-            addState(intArrayOf(android.R.attr.state_pressed), shape(Color.WHITE))
-            addState(intArrayOf(android.R.attr.state_focused), shape(Color.WHITE))
+            addState(intArrayOf(android.R.attr.state_pressed), shape(accent))
+            addState(intArrayOf(android.R.attr.state_focused), shape(accent))
             addState(intArrayOf(android.R.attr.state_selected), shape(accent))
             addState(intArrayOf(android.R.attr.state_checked), shape(accent))
             addState(intArrayOf(), shape(edge))
@@ -119,13 +109,16 @@ internal object CameraPreviewStyle {
     private fun clearControl(view: TextView) {
         if (view.tag=="gi4_professional_record_tally")return
         if (view is CompoundButton || view.getTag(R.id.du_camera_clear_edge) === view.background && view.background != null) return
-        val accent = DevelopUgandaFivemods8Theme.accent
-        installEdge(view, accent, DevelopUgandaFivemods8Theme.outline)
+        installEdge(view, accent(view.context))
     }
 
-    private fun installEdge(view: TextView, accent: Int, edge: Int) {
+    private fun installEdge(view: TextView, accent: Int, primary: Boolean = false) {
         if(view.tag=="gi4_professional_record_tally")return
-        val clear = outline(accent, edge)
+        val outdoor = CameraButtonSetup.get(view.context, CameraButtonSetup.Option.LOOK) == "Outdoor"
+        val clear = outline(accent, if (outdoor && !primary) Color.WHITE else accent)
+        view.stateListAnimator = null
+        view.elevation = 0f
+        view.translationZ = 0f
         val skin=InterfaceSkin.active(view.context).forCamera()
         StudioHardware.layer(view,clear,accent,StudioHardware.Part.FINDER,
             DevelopUgandaFivemods8Theme.radiusPx.toFloat(),maxOf(1,view.resources.displayMetrics.density.toInt()),false,skin)
@@ -138,9 +131,7 @@ internal object CameraPreviewStyle {
 
     fun action(view: TextView, accent: Int, primary: Boolean) {
         WorkflowTouch.bind(view)
-        val outdoor = CameraButtonSetup.get(view.context, CameraButtonSetup.Option.LOOK) == "Outdoor"
-        val edge = if (outdoor) Color.WHITE else if (primary) accent else DevelopUgandaFivemods8Theme.outline
-        installEdge(view, accent, edge)
+        installEdge(view, if (cameraContext(view.context)) this.accent(view.context) else accent, primary)
         readable(view)
     }
 
@@ -193,7 +184,7 @@ internal class FinderKey(context: Context): Button(context) {
             contour.color=0xf20a121d.toInt()
             contour.style=android.graphics.Paint.Style.STROKE
             contour.strokeJoin=android.graphics.Paint.Join.ROUND
-            contour.strokeWidth=resources.displayMetrics.density*1.85f
+            contour.strokeWidth=resources.displayMetrics.density*1.05f
             canvas.save()
             canvas.translate(compoundPaddingLeft.toFloat(),totalPaddingTop.toFloat())
             for(i in 0 until lines.lineCount){

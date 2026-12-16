@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29833' in gradle and 'versionName = "298.33-picture"' in gradle,
+need('versionCode = 29834' in gradle and 'versionName = "298.34-camera-first"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -825,10 +825,22 @@ instrument_source = "\n".join(
 need(read("PhotoControls.kt").count("setShadowLayer(")==1 and
      "CameraPreviewStyle.cameraContext(v.context))return" in read("PhotoControls.kt") and
      'legend(s)!="Plain"' in read("PhotoControls.kt"), "optional workspace relief must exclude camera previews")
-need(instrument_source.count("setShadowLayer(") == 5 and
-     read("CameraPreviewStyle.kt").count("paint.setShadowLayer(radius, 0f, 0f, Color.BLACK)") == 1 and
+need(instrument_source.count("setShadowLayer(") == 4 and
+     "paint.setShadowLayer" not in read("CameraPreviewStyle.kt") and
      instrument_source.count("setShadowLayer(0f") == 3,
-     "only the neutral glyph edge may add preview contrast")
+     "Camera labels must remain free of shadows")
+need("CameraPreviewStyle.accent(context)" in navigator and "destination.chromeAccentColor" not in navigator
+     and "ControlOutline.DARK" in navigator and "ControlOutline.LIGHT" not in navigator
+     and "setShadowLayer" not in navigator and "BlurMaskFilter" not in navigator,
+     "Use the Island colour for all camera icons with no light underlay")
+need('tagName = "camera_tab_"' in navigator and '"camera_open_workflow"' in navigator and
+     "canOpenWorkflow()" in navigator and "DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW" in navigator,
+     "The camera strip needs a protected Workflow destination")
+entry = read("DevelopUgandaGeneralHubActivity.kt")
+need(entry.index("intent.hasCategory(Intent.CATEGORY_LAUNCHER)") < entry.index("startActivity(camera)") <
+     entry.index("setContentView(present(buildHome()))") and
+     "Intent(this, DevelopUgandaAllProCameraActivity::class.java)" in entry,
+     "Launch directly into the main camera before building Workflow")
 need("markers[" not in read("WorkflowPageNavigation.kt") and
      'ring(mark)' in presentation and 'ring(line)' in presentation,
      "Page navigation must use a single ring with no marker below it")
@@ -888,18 +900,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera23"' in gradle and
-     'DU Camera 23' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera23' in recovery_workflow,
-     "Camera 23 must install beside Camera 22")
+need('applicationIdSuffix = ".camera24"' in gradle and
+     'DU Camera 24' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera24' in recovery_workflow,
+     "Camera 24 must install beside Camera 23")
 for anchor in (
-    "      - 'codex/du29833-picture'",
-    'versionCode = 29833',
-    'versionName = "298.33-picture"',
+    "      - 'codex/du29834-camera-first'",
+    'versionCode = 29834',
+    'versionName = "298.34-camera-first"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29833-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29834-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1301,7 +1313,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.33-picture",
+    "release": "298.34-camera-first",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

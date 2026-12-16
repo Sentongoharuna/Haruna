@@ -70,8 +70,8 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
                     }
                     for (label in labels + (find("camera_mode_settings") as TextView) + (find("f12_identity_badge") as TextView)) {
                         check(label.currentTextColor == Color.WHITE && label.shadowRadius == 0f)
-                        val display = label.layout.text as android.text.Spanned
-                        check(display.getSpans(0, display.length, android.text.style.BackgroundColorSpan::class.java).isEmpty())
+                        val display = label.layout.text as? android.text.Spanned
+                        check(display == null || display.getSpans(0, display.length, android.text.style.BackgroundColorSpan::class.java).isEmpty())
                         if (label in labels || label.tag == "camera_mode_settings") {
                             checkCameraKeyFace(label,raised=true)
                         }

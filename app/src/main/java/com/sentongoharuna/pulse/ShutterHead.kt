@@ -35,18 +35,18 @@ internal class ShutterHead(look:InterfaceSkin){
         val d=v.resources.displayMetrics.density
         val size=minOf(v.width.toFloat(),v.height.toFloat(),84*d)
         val edge=CameraControlInk.edge(v)
-        render(c,v.width*.5f,v.height*.5f,size*.47f,state,v.isPressed,v.isEnabled,edge.ink,edge.widthDp*d)
+        render(c,v.width*.5f,v.height*.5f,size*.47f,state,v.isPressed,v.isEnabled,if(edge==ControlOutline.DARK)edge.ink else 0xff101318.toInt(),edge.widthDp*d,CameraPreviewStyle.accent(v.context))
         return true
     }
     fun render(c:Canvas,x:Float,y:Float,radius:Float,state:State,pressed:Boolean,enabled:Boolean,
-               outline:Int=Color.BLACK,weight:Float=1f){
+               outline:Int=Color.BLACK,weight:Float=1f,readyColour:Int=ready){
         if(radius<2f)return
         val push=if(pressed && skin.flag("travel3d"))1.5f+skin.depth else 0f
         val signal=when(state){
             State.STOP->0xffff453d.toInt()
             State.PHOTO->Color.WHITE
             State.WAIT,State.SAVING->0xffffbc56.toInt()
-            else->ready
+            else->readyColour
         }
         val lamp=if(enabled || state==State.SAVING)signal else 0xff9aa8b0.toInt()
         val unit=radius/50f
@@ -77,8 +77,7 @@ internal class ShutterHead(look:InterfaceSkin){
         }
         if(edgeOnly){
             // Continuous signal ring, a deep socket and a single moving graphite cap.
-            if(!ceramic)band(39.7f,ColorUtils.setAlphaComponent(lamp,38),8.6f)
-            else band(39.7f,0xff01060b.toInt(),7.1f)
+            band(39.7f,0xff01060b.toInt(),7.1f)
             band(39.7f,lamp,3.7f)
             disc(36f,0xff101012.toInt())
             c.save()

@@ -61,6 +61,7 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
             local.choose("audio",true);check(local.on("audio") && !live.on("audio"))
             local.restore();check(!local.on("audio"))
             shared.restore();check(local.on("audio"))
+            cameraEntryChecks(suffix)
             val setup=start(CameraIslandActivity::class.java){putExtra("tab15",4);putExtra("camera15","MAIN")}
             try{
                 waitFor("Live UI setup"){setup.hasWindowFocus() && find("is17_enabled")!=null}
@@ -122,6 +123,7 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                             other!=null && android.graphics.Rect.intersects(rect,other)
                         }
                     }
+                    ui { check(cam.window.decorView.findViewWithTag<View>("camera_open_workflow")?.isShown == true) }
                     shot(profile.page.name)
                     val engine=ui{requireNotNull(cam.window.decorView.findViewWithTag<LiveIsland>("is17_layer")).engine}
                     check(engine.p==profile.page)
