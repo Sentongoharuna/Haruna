@@ -145,6 +145,32 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
             }
             check(ui{find("float15_motion")?.isShown==true})
             shot("Expanded")
+            val clip=java.io.File(app.cacheDir,"Music-test.wav")
+            try{
+                val len=16000*30
+                val data=java.nio.ByteBuffer.allocate(44+len).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                data.put("RIFF".toByteArray()).putInt(len+36).put("WAVEfmt ".toByteArray()).putInt(16)
+                data.putShort(1).putShort(1).putInt(8000).putInt(16000).putShort(2).putShort(16)
+                data.put("data".toByteArray()).putInt(len)
+                for(sample in 0 until len/2)data.putShort((kotlin.math.sin(sample*0.345575)*450).toInt().toShort())
+                clip.writeBytes(data.array())
+                IslandMusic21.replace(app,listOf(android.net.Uri.fromFile(clip)))
+                waitFor("Track controls"){find("float15_play21")!=null}
+                click("float15_play21")
+                waitFor("Audio position advances"){(find("float15_seek21") as? android.widget.SeekBar)?.progress?.let{it>0}==true}
+                click("float15_skin21")
+                waitFor("Music skin"){store.getInt("is15.skin21",0)==1 && find("float15_height21")!=null}
+                click("float15_height21")
+                waitFor("Thinner floating bar"){find("float15_header")?.minimumHeight==app.px15(36)}
+                shot("Music21")
+                click("float15_play21")
+                waitFor("Pause control"){(find("float15_play21") as? android.widget.TextView)?.text?.toString()=="Play"}
+                android.util.Log.i("DU_Island","Floating music • WAV advanced and paused after skin and height change • "+kind)
+            }finally{
+                IslandMusic21.replace(app,emptyList())
+                store.edit().remove("is15.skin21").remove("is15.height21").apply()
+                clip.delete()
+            }
             val manager=app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             manager.appTasks.first { it.taskInfo.taskId==a.taskId }.moveToFront()
             waitFor("Back on setup"){a.hasWindowFocus()}
@@ -174,7 +200,8 @@ internal fun islandScreens(test:Instrumentation,app:Context,fold:Boolean)=with(G
             click("m4_face_signal")
             waitFor("Power, storage and heat"){
                 val lamp=find("m4_face_3")?.findViewById<ViewFlipper>(R.id.du_signal_right)
-                lamp?.findViewById<View>(R.id.du_bulb_c)?.isShown==true
+                lamp?.findViewById<android.widget.ImageView>(R.id.widget21_lamps)?.drawable!=null &&
+                    WidgetTools21.lamps(app,SignalLights.read(app),false).size==6
             }
             shot("Signals")
             close("m4_face_signal")

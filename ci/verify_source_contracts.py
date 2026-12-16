@@ -255,7 +255,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29830' in gradle and 'versionName = "298.30-camera-engine"' in gradle,
+need('versionCode = 29831' in gradle and 'versionName = "298.31-three-layouts"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -828,6 +828,8 @@ hardware_shaders = {
     "ShutterHead.kt": {"LinearGradient": 3, "RadialGradient": 3, "SweepGradient": 1},
     "StudioOptics.kt": {"SweepGradient": 1, "RadialGradient": 2},
     "StudioTracks.kt": {"LinearGradient": 1},
+    "LiveDesk21.kt": {"LinearGradient": 1},
+    "WidgetTools21.kt": {"RadialGradient": 1},
 }
 for src in PACKAGE.rglob("*.kt"):
     body = src.read_text(encoding="utf-8")
@@ -872,18 +874,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".engine20"' in gradle and
-     'DU Engine 20' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.engine20' in recovery_workflow,
-     "Engine 20 must install beside Studio 19")
+need('applicationIdSuffix = ".camera21"' in gradle and
+     'DU Camera 21' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera21' in recovery_workflow,
+     "Camera 21 must install beside Engine 20")
 for anchor in (
-    "      - 'codex/du29830-camera-engine'",
-    'versionCode = 29830',
-    'versionName = "298.30-camera-engine"',
+    "      - 'codex/du29831-three-layouts'",
+    'versionCode = 29831',
+    'versionName = "298.31-three-layouts"',
     "Run all 188 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29830-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29831-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1285,7 +1287,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.30-camera-engine",
+    "release": "298.31-three-layouts",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

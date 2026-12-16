@@ -443,6 +443,11 @@ internal class ExposureController(
         if(c.wb) b.setCaptureRequestOption(R.CONTROL_AWB_LOCK,!fixedWhite && wantWb && held)
         if(fixed==null && c.ev!=null) b.setCaptureRequestOption(R.CONTROL_AE_EXPOSURE_COMPENSATION,ev)
     }
+    fun previewOptics(){
+        if(cam==null || filming || pending)return
+        fixedWhite=tools?.fixed==true
+        submit()
+    }
     private fun submit(program:Boolean=false) {
         val camera=cam ?: return
         if(warning==rejected) warning=""

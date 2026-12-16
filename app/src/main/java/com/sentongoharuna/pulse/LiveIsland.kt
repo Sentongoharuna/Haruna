@@ -39,6 +39,7 @@ internal class LiveIsland private constructor(
     private val mini=TextView(a)
     private val vision=IslandVision(this,preview,flags,page)
     internal val engine=Engine20(a,page,host,preview,camera,feed,mode,{fold(false)},{pick=true;removeCallbacks(endPick);postDelayed(endPick,12000);message("Tap a subject")})
+    internal val desk=LiveDesk21(engine,::command,::canLeave)
     private val studio=StudioOverlay19(a,page,feed,host)
     fun remote19(event:KeyEvent)=studio.remote(event)
     private val reviewCard=IslandReview(a,page,flags){canLeave()}
@@ -238,6 +239,9 @@ internal class LiveIsland private constructor(
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
         column.addView(readout);column.addView(report)
+        val nav=row()
+        key(nav,"adjust21","Live controls   ▾"){desk.show()}
+        key(nav,"level21","Layout   ▾"){desk.show("Layout")}
         key(row(),"engine20","Camera Engine   •   41–80"){engine.show(0)}
         studio.panel(column)
         val tools=row()
@@ -413,6 +417,7 @@ internal class LiveIsland private constructor(
         pick=false;removeCallbacks(endPick);removeCallbacks(tap);tapAt=0L
     }
     private fun fold(show:Boolean){
+        if(show && CameraLayout21.level(a)==0 && !mode().motion){desk.show();return}
         if(show==expanded)return
         lastUse=SystemClock.elapsedRealtime()
         if(!show)studio.stop()
@@ -439,7 +444,7 @@ internal class LiveIsland private constructor(
     }
     override fun onAttachedToWindow(){super.onAttachedToWindow();post(this)}
     override fun onDetachedFromWindow(){
-        suspendUI();vision.release()
+        desk.detach();suspendUI();vision.release()
         visibleOwners.remove(this);removeCallbacks(this);shape?.cancel();details.animate().cancel()
         super.onDetachedFromWindow()
     }
@@ -618,7 +623,7 @@ internal class LiveIsland private constructor(
         visibleOwners[this]=true
         visibility=VISIBLE
         val now=SystemClock.elapsedRealtime()
-        studio.mount()
+        studio.mount();desk.tidy()
         if(now>=refreshAt){
             health=SignalLights.read(a)
             refreshAt=now+4000

@@ -24,6 +24,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         ConsoleStyle.entries.firstOrNull { it.name==spec.optString("console") && it!=ConsoleStyle.LINES } ?: ConsoleStyle.CERAMIC
     val customDeck get()=deck.hardware
     fun selectDeck(style:ConsoleStyle){
+        spec.put("unified21",true).put("cameraDepth","Follow app").put("lineCamera","Follow app")
         if(style==ConsoleStyle.LINES){ basic(true);return }
         // Keep layout, visibility, font size, individual camera overrides and finder framing.
         basic(false)
@@ -88,6 +89,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         }
     }
     fun setRaised(raised:Boolean) {
+        spec.put("unified21",true).put("cameraDepth","Follow app").put("lineCamera","Follow app")
         basic(false)
         spec.put("hardware",raised)
         if(raised && depth==0)spec.put("relief",2)

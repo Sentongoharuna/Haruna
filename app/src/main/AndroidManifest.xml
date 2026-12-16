@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
@@ -38,7 +39,7 @@
         <activity android:name=".StudioPairActivity" android:exported="false" />
         <activity android:name=".CameraIslandActivity" android:exported="false" android:screenOrientation="unspecified"/>
         <service android:name=".CameraIslandService" android:exported="false"
-            android:stopWithTask="true" android:foregroundServiceType="specialUse">
+            android:stopWithTask="true" android:foregroundServiceType="specialUse|mediaPlayback">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Explicitly started, visible floating camera shortcut and device status panel with a stop action. No capture."/>
         </service>

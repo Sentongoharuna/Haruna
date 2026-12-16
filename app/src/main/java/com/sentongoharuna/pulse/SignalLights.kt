@@ -52,7 +52,7 @@ internal object SignalLights {
         val k=ModeFaces.key(here)
         val source=p.getInt(k+"signal",0).coerceIn(options.indices)
         val light=sample.light(record,source)
-        val enabled=p.getBoolean(k+"lamps",true) && (source!=1 || light.second!=MUTED)
+        val enabled=p.getInt("widget21.count",0)!=2 && p.getBoolean(k+"lamps",true) && (source!=1 || light.second!=MUTED)
         val pulse=enabled && p.getBoolean(k+"blink",true) && motion(c)
         val right=p.getBoolean(k+"right",true)
         fun show(id:Int,on:Boolean)=v.setViewVisibility(id,if(on)View.VISIBLE else View.GONE)
@@ -63,17 +63,22 @@ internal object SignalLights {
             v.setContentDescription(lamp,light.first)
             v.removeAllViews(lamp)
             val flags=sample.flags(record,source)
-            val lights=if(source==0 && !record)flags.take(3).ifEmpty{listOf(light)} else listOf(light)
+            val lights=if(source==0)WidgetTools21.lamps(c,sample,record) else listOf(light)
+            if(source==0)v.setContentDescription(lamp,lights.joinToString(", "){it.first})
             fun phase(bright:Boolean) {
                 val dots=RemoteViews(c.packageName,R.layout.du_signal_phase)
                 for((i,dot) in listOf(R.id.du_bulb_a,R.id.du_bulb_b,R.id.du_bulb_c).withIndex()) {
-                    val item=lights.getOrNull(i)
+                    val item=if(source==0)null else lights.getOrNull(i)
                     dots.setViewVisibility(dot,if(item!=null)View.VISIBLE else View.GONE)
                     if(item!=null) {
                         val color=if(bright)item.second else (item.second and 0xffffff) or 0x61000000
                         dots.setTextColor(dot,color)
                         dots.setContentDescription(dot,item.first)
                     }
+                }
+                if(source==0){
+                    dots.setViewVisibility(R.id.widget21_lamps,View.VISIBLE)
+                    dots.setImageViewBitmap(R.id.widget21_lamps,WidgetTools21.draw(c,lights,bright))
                 }
                 v.addView(lamp,dots)
             }

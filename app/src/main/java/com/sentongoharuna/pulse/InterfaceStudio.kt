@@ -383,7 +383,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             skin.setRaised(it=="3D")
         }
         row("Camera buttons","finder",listOf("Follow app","3D","Flat"),skin.cameraDepth){
-            skin.chooseCameraDepth(it)
+            if(it=="Follow app")skin.chooseCameraDepth(it) else skin.setRaised(it=="3D")
         }
         row("Default camera view","framing",listOf("Fill screen","Fit whole frame"),if(skin.defaultFit)"Fit whole frame" else "Fill screen"){
             skin.spec.put("finderFit",it=="Fit whole frame")

@@ -175,6 +175,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     fun show(dest:Int){
         if(working && dest!=n){Toast.makeText(a,"Wait for the current file",Toast.LENGTH_SHORT).show();return}
         if(dest !in 41..80 && dest!=0)return
+        host.findViewWithTag<LiveIsland>("is17_layer")?.desk?.close()
         collapse();screen++;n=dest
         if(n>0)stage=EngineIndex.group(n)
         val width=a.resources.configuration.screenWidthDp

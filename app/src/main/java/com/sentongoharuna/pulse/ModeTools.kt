@@ -74,7 +74,7 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
             b.setCaptureRequestOption(R.TONEMAP_CURVE,curve)
         }
     }
-    fun addPanel(root:LinearLayout,refresh:()->Unit){
+    fun addPanel(root:LinearLayout,live:(()->Unit)?=null,refresh:()->Unit){
         fun slider(title:String,key:String,limit:Int,value:Int,text:(Int)->String,write:(Int)->Unit){
             val label=WorkflowSetup.title(a,title+"  ·  "+text(value));root.addView(label)
             val bar=SeekBar(a).apply {
@@ -84,7 +84,7 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
                     override fun onStartTrackingTouch(v:SeekBar){}
                     override fun onProgressChanged(v:SeekBar,x:Int,user:Boolean){
                         label.text=title+"  ·  "+text(x)
-                        if(user)write(x)
+                        if(user){write(x);live?.invoke()}
                     }
                     override fun onStopTrackingTouch(v:SeekBar){write(v.progress)}
                 })
@@ -110,13 +110,13 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
             btn.setOnClickListener {
                 val choice=list[(list.indexOf(wb)+1)%list.size]
                 p.edit().putInt(prefix+"wb",choice).apply()
-                btn.text="WB   ·   "+balances[choice]
+                live?.invoke();btn.text="WB   ·   "+balances[choice]
             }
             root.addView(btn)
             root.addView(WorkflowSetup.title(a,"Native Kelvin control unavailable. These are the lens’s white balance presets."))
         }
         if(sdr){
-            WorkflowSetup.toggle(a,root,"Flat SDR","m4_flat",{flag("flat")}){v->p.edit().putBoolean(prefix+"flat",v).apply()}
+            WorkflowSetup.toggle(a,root,"Flat SDR","m4_flat",{flag("flat")}){v->p.edit().putBoolean(prefix+"flat",v).apply();live?.invoke()}
             root.addView(WorkflowSetup.title(a,"Optional lower contrast for grading. Keeps SDR capture and does not add sensor range."))
         }else if(canFlatten)root.addView(WorkflowSetup.title(a,"Choose SDR in Video master and reopen Set to enable Flat."))
         for((id,title) in listOf("hist" to "Histogram","zebra" to "Zebras","peak" to "Focus peaking","grid" to "Grid","level" to "Level")){
@@ -153,7 +153,7 @@ internal object ModePanel {
         if(mode.pro){
             val caption=if(e?.limits?.manual==true)"Exposure   /   ISO, shutter and EV" else "Exposure   /   Locks and EV"
             button(caption,"exposure"){if(e!=null)ExposurePanel.show(a,e)}
-            if(kit!=null)kit.addPanel(root,assist)
+            if(kit!=null)kit.addPanel(root,refresh=assist)
             else root.addView(WorkflowSetup.title(a,"Sensor controls need an active standard camera session."))
         }
         e?.detail?.let {profile->

@@ -181,6 +181,59 @@ internal fun liveIslandChecks(test:Instrumentation,app:Context,fold:Boolean)=wit
                     ui{engine.close()}
                     android.util.Log.i("DU_Island","Camera Engine "+profile.page.name+" • "+suffix+" opened and closed")
                     if(profile.page==main){
+                        val desk=ui{requireNotNull(cam.window.decorView.findViewWithTag<LiveIsland>("is17_layer")).desk}
+                        fun touch21(id:String){ui{check(requireNotNull(cam.window.decorView.findViewWithTag<View>(id)){id}.performClick())}}
+                        val oldLevel=CameraLayout21.level(app)
+                        try{
+                            val original=engine.mode()
+                            for(i in 0..2){
+                                touch21("is17_key_level21")
+                                touch21("live21_level"+i)
+                                check(CameraLayout21.level(app)==i)
+                                waitFor("Layout "+i+" on the original camera"){
+                                    find(if(i==0)"layout21_tools" else if(i==1)"layout21_detail" else "engine20_open")?.isShown==true &&
+                                        original==engine.mode() && engine.preview.isShown
+                                }
+                                SystemClock.sleep(550)
+                                shot("Layout"+i)
+                                if(i==0){
+                                    touch21("layout21_tools");touch21("live21_goLight")
+                                    waitFor("Basic light control"){find("live21_screen")?.isShown==true}
+                                    shot("Light21");touch21("live21_close")
+                                }
+                                if(i==1){
+                                    touch21("layout21_more");touch21("live21_goWorkflow")
+                                    touch21("live21_goPrepare");touch21("live21_goEngine · Prepare")
+                                    shot("Nested21")
+                                    touch21("live21_engine46");check(engine.visible && engine.n==46)
+                                    ui{engine.close()}
+                                }
+                            }
+                            touch21("layout21_dials")
+                            waitFor("Dials above camera"){find("live21_sheet")?.isShown==true && engine.preview.isShown}
+                            shot("Dials21")
+                            touch21("live21_close")
+                            touch21("is17_key_adjust21")
+                            touch21("live21_goIsland");touch21("live21_goIsland · Prepare")
+                            val before=local.on("heat")
+                            touch21("live21_flagheat")
+                            check(before!=local.on("heat"))
+                            touch21("live21_flagheat")
+                            check(before==local.on("heat"))
+                            shot("Signals21");touch21("live21_close")
+                            val sample=FieldWidgets.views(app,FieldWidgetKind.CAMERA,android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID)
+                            val demo=ui{
+                                val host=android.widget.FrameLayout(cam)
+                                val widget=WidgetDeck.inflate(sample,host)
+                                check(widget.findViewById<View>(R.id.widget21_keys).visibility==View.VISIBLE)
+                                android.app.AlertDialog.Builder(cam).setTitle("Camera shortcuts").setView(widget).setPositiveButton("Done",null).show()
+                            }
+                            shot("Widget21")
+                            ui{demo.dismiss()}
+                            waitFor("Return from widget"){cam.hasWindowFocus()}
+                            android.util.Log.i("DU_Island","Three layouts share the same preview, Engine 46 opens and heat toggle restores • "+suffix)
+                        }finally{ui{desk.close();CameraLayout21.choose(cam,oldLevel)}}
+                        SystemClock.sleep(650)
                         fun press(action:Int,t:Long,dx:Float=0f,dy:Float=0f)=ui{
                             val v=requireNotNull(find(pill))
                             val e=MotionEvent.obtain(t,SystemClock.uptimeMillis(),action,v.width*.5f+dx,v.height*.5f+dy,0)

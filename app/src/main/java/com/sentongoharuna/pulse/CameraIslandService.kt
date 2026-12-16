@@ -41,6 +41,62 @@ class CameraIslandService:Service() {
     private var w=0
     private var h=0
     private var registered=false
+    private var musicType=false
+    private fun foreground(music:Boolean){
+        if(Build.VERSION.SDK_INT>=34){
+            val kind=android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                (if(music)android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
+            startForeground(15415,notification(),kind)
+        }else if(Build.VERSION.SDK_INT>=29)startForeground(15415,notification(),if(music)android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
+        else startForeground(15415,notification())
+        musicType=music
+    }
+    private val music by lazy{IslandPlayer21(this,{state->
+        if(visible && !stopped && musicType!=state)foreground(state)
+    },{if(visible && !stopped)loop.post{updatePlayer()}})}
+    private var playerTitle:TextView?=null
+    private var progress:SeekBar?=null
+    private var positionLabel:TextView?=null
+    private var moving=false
+    private var look=InterfaceSkin()
+    private fun updatePlayer(){
+        if(!visible || stopped)return
+        playerTitle?.text=music.heading
+        positionLabel?.text=music.clock()
+        if(!moving)progress?.let{it.max=music.duration.coerceAtLeast(1);it.progress=music.position}
+        shell.findViewWithTag<TextView>("float15_play21")?.text=if(music.playing || music.loading)"Pause" else "Play"
+    }
+    private fun player(parent:LinearLayout){
+        playerTitle=text(music.heading,15f,look.accent).apply{tag="float15_title21";maxLines=2}
+        parent.addView(playerTitle)
+        if(IslandMusic21.queue(this).isNotEmpty()){
+            if(option("time21")){
+                val time=row(parent)
+                progress=SeekBar(this).apply{
+                    tag="float15_seek21";contentDescription="Seek track"
+                    setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                        override fun onStartTrackingTouch(s:SeekBar){moving=true}
+                        override fun onStopTrackingTouch(s:SeekBar){moving=false;music.seek(s.progress);updatePlayer()}
+                        override fun onProgressChanged(s:SeekBar,v:Int,fromUser:Boolean){}
+                    })
+                }
+                time.addView(progress,LinearLayout.LayoutParams(0,px15(40),1f))
+                positionLabel=text("",12f,look.ink);time.addView(positionLabel)
+            }
+            val keys=row(parent)
+            key(keys,"Previous","prev21"){music.move(-1)}
+            key(keys,"Play","play21",true){if(music.playing || music.loading)music.pause() else music.play()}
+            key(keys,"Next","next21"){music.move(1)}
+        }
+        val options=row(parent)
+        key(options,"Choose songs","songs21"){launch(IslandDesk.intent(this,page,0).putExtra("pick21",true))}
+        key(options,"Skin  /  "+IslandMusic21.skins[IslandMusic21.idx(this,"skin21",IslandMusic21.skins)],"skin21"){IslandMusic21.next(this,"skin21",IslandMusic21.skins)}
+        val size=row(parent)
+        key(size,"Width","width21"){IslandMusic21.next(this,"width21",IslandMusic21.widths)}
+        key(size,"Open size","open21"){IslandMusic21.next(this,"open21",IslandMusic21.expanded)}
+        key(size,"Height","height21"){IslandMusic21.next(this,"height21",IslandMusic21.heights)}
+        updatePlayer()
+    }
     private val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
         if(key?.startsWith("is15.")==true && visible && !stopped){
             loop.removeCallbacks(rebuild)
@@ -57,6 +113,7 @@ class CameraIslandService:Service() {
     private val screen=object:BroadcastReceiver(){
         override fun onReceive(c:Context,i:Intent){
             if(!visible)return
+            if(i.action==android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY){music.pause();return}
             if(i.action==Intent.ACTION_SCREEN_OFF){
                 open=false;shell.visibility=View.GONE;loop.removeCallbacks(tick);pulses?.cancel()
             }else if(!keyguard.isKeyguardLocked){
@@ -91,7 +148,7 @@ class CameraIslandService:Service() {
         try{
             page=IslandDesk.page(this)
             position()
-            startForeground(15415,notification())
+            foreground(false)
             val kind=if(Build.VERSION.SDK_INT>=26)WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
             params=WindowManager.LayoutParams(-2,-2,kind,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{
@@ -106,7 +163,7 @@ class CameraIslandService:Service() {
             wm.addView(shell,params)
             visible=true
             prefs.registerOnSharedPreferenceChangeListener(listener)
-            val filter=IntentFilter(Intent.ACTION_SCREEN_OFF).apply{addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT)}
+            val filter=IntentFilter(Intent.ACTION_SCREEN_OFF).apply{addAction(Intent.ACTION_SCREEN_ON);addAction(Intent.ACTION_USER_PRESENT);addAction(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY)}
             if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED) else registerReceiver(screen,filter)
             registered=true
             drawBar()
@@ -119,6 +176,7 @@ class CameraIslandService:Service() {
     }
     private fun remove(){
         visible=false
+        music.release()
         loop.removeCallbacksAndMessages(null)
         pulses?.cancel()
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
@@ -160,8 +218,8 @@ class CameraIslandService:Service() {
         val item=text(s,13f,if(selected)SignalLights.MINT else 0xffe6f1ff.toInt()).apply{
             tag="float15_"+id
             isFocusable=true;isClickable=true
-            background=plate15(if(selected)0xff14392f.toInt() else 0xff142234.toInt(),
-                if(selected)0xff408971.toInt() else 0xff314960.toInt(),12)
+            background=CameraLayout21.face(this@CameraIslandService,selected,12,look)
+            setTextColor(if(selected)look.accent else look.ink)
             minimumHeight=px15(48);setPadding(px15(3),px15(5),px15(3),px15(5))
             setOnClickListener{if(IslandOptions(prefs,page).on("haptic"))performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}
         }
@@ -204,13 +262,17 @@ class CameraIslandService:Service() {
         val cfg=resources.configuration
         w=px15(cfg.screenWidthDp).coerceAtMost(resources.displayMetrics.widthPixels)
         h=(px15(cfg.screenHeightDp)-px15(64)).coerceAtLeast(px15(120))
-        params.width=minOf(px15(if(open)384 else 235),w-px15(12)).coerceAtLeast(1)
-        shell.background=plate15(0xff060e18.toInt(),0xff465d73.toInt(),if(open)24 else 36)
+        music.sync();look=IslandMusic21.skin(this)
+        playerTitle=null;progress=null;positionLabel=null;moving=false
+        val span=if(open)IslandMusic21.dim(this,"open21",IslandMusic21.expanded) else IslandMusic21.dim(this,"width21",IslandMusic21.widths)
+        val thickness=IslandMusic21.dim(this,"height21",IslandMusic21.heights)
+        params.width=minOf(px15(span),w-px15(12)).coerceAtLeast(1)
+        shell.background=plate15(look.page,look.border,IslandMusic21.dim(this,"radius21",IslandMusic21.corners))
         val pad=px15(if(open)10 else 4)
         shell.setPadding(pad,0,pad,if(open)pad else 0)
         val bar=row(shell)
         bar.tag="float15_header"
-        bar.minimumHeight=px15(50)
+        bar.minimumHeight=px15(thickness)
         bar.contentDescription=if(open)"Collapse Camera Island" else "Expand Camera Island"
         bar.isFocusable=true
         bar.setOnClickListener{
@@ -225,9 +287,12 @@ class CameraIslandService:Service() {
         drag(bar)
         light=text("●",16f)
         bar.addView(light,LinearLayout.LayoutParams(px15(34),-2))
-        heading=text("",14f).apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;maxLines=2}
+        heading=text("",if(thickness<45)12f else 14f,look.ink).apply{
+            gravity=Gravity.START or Gravity.CENTER_VERTICAL;maxLines=if(thickness<45)1 else 2
+            ellipsize=android.text.TextUtils.TruncateAt.END
+        }
         bar.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
-        bar.addView(text(if(open)"⌃" else "⌄",18f,SignalLights.ICE),LinearLayout.LayoutParams(px15(31),px15(48)))
+        bar.addView(text(if(open)"⌃" else "⌄",18f,SignalLights.ICE),LinearLayout.LayoutParams(px15(31),px15(thickness)))
         if(option("animate") && SignalLights.motion(this)){
             pulses=ValueAnimator.ofFloat(.55f,1f).apply{
                 duration=950;repeatMode=ValueAnimator.REVERSE;repeatCount=ValueAnimator.INFINITE
@@ -238,11 +303,12 @@ class CameraIslandService:Service() {
             val content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
             val scroll=object:ScrollView(this){
                 override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
-                    super.onMeasure(widthMeasureSpec,MeasureSpec.makeMeasureSpec((h-px15(82)).coerceAtLeast(px15(52)),MeasureSpec.AT_MOST))
+                    super.onMeasure(widthMeasureSpec,MeasureSpec.makeMeasureSpec((h-px15(thickness+26)).coerceAtLeast(px15(52)),MeasureSpec.AT_MOST))
                 }
             }
             scroll.addView(content)
             shell.addView(scroll,LinearLayout.LayoutParams(-1,-2))
+            if(option("player21"))player(content)
             if(option("readings")){
                 readings=text("",13f,SignalLights.ICE).apply{setPadding(0,0,0,px15(10))}
                 content.addView(readings)
@@ -284,6 +350,7 @@ class CameraIslandService:Service() {
             if(!Settings.canDrawOverlays(this@CameraIslandService)){close();return}
             if(keyguard.isKeyguardLocked){shell.visibility=View.GONE;pulses?.cancel();return}
             // During an active preview only the in-camera island should receive gestures.
+            if((LiveIsland.inViewfinder() || ModeFaces.session()!=null) && (music.playing || music.loading))music.pause()
             if(LiveIsland.inViewfinder()){
                 shell.visibility=View.INVISIBLE
                 loop.postDelayed(this,450L)
@@ -305,11 +372,12 @@ class CameraIslandService:Service() {
             if(rules.on("jobs") && rules.on("uploads") && !queueWorker.isShutdown)
                 queueWorker.execute{queueSnapshot=DevelopUgandaDeliveryQueue.items(applicationContext)}
             val tasks=IslandActivityCentre.lines(page,rules,queueSnapshot)+StudioLive19.dashboard(this@CameraIslandService,page,queueSnapshot,time)
-            heading.text=if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
+            updatePlayer()
+            heading.text=if(live==null && music.playing && option("name21"))"♫   "+music.heading else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(live==null && tasks.isNotEmpty())light.setTextColor(SignalLights.ICE)
             light.contentDescription=flag.first
             readings?.text="Power "+sample.power+"    /    "+sample.space+" free    /    "+sample.thermal+tasks.joinToString(""){"\n"+it}
-            loop.postDelayed(this,if(live!=null || tasks.isNotEmpty())1000L else 3000L)
+            loop.postDelayed(this,if(music.playing)500L else if(live!=null || tasks.isNotEmpty())1000L else 1200L)
         }
     }
 }

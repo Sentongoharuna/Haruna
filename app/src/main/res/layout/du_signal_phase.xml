@@ -2,4 +2,5 @@
     <TextView android:id="@+id/du_bulb_a" android:layout_width="10dp" android:layout_height="22dp" android:gravity="center" android:text="●" android:textSize="10dp" android:includeFontPadding="false"/>
     <TextView android:id="@+id/du_bulb_b" android:layout_width="10dp" android:layout_height="22dp" android:gravity="center" android:text="●" android:textSize="10dp" android:includeFontPadding="false"/>
     <TextView android:id="@+id/du_bulb_c" android:layout_width="10dp" android:layout_height="22dp" android:gravity="center" android:text="●" android:textSize="10dp" android:includeFontPadding="false"/>
+    <ImageView android:id="@+id/widget21_lamps" android:layout_width="72dp" android:layout_height="20dp" android:scaleType="fitCenter" android:visibility="gone"/>
 </LinearLayout>

@@ -20,4 +20,9 @@
         <android.widget.TextView android:id="@+id/widget_open" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" android:layout_marginHorizontal="1dp" android:layout_marginVertical="1dp"/>
         <android.widget.TextView android:id="@+id/widget_refresh" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:padding="3dp" android:textColor="#D3F4FF" android:textSize="13sp" android:layout_marginHorizontal="1dp" android:layout_marginVertical="1dp"/>
     </LinearLayout>
+    <LinearLayout android:id="@+id/widget21_keys" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone">
+        <android.widget.TextView android:id="@+id/widget21_first" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:layout_margin="2dp" android:textSize="13sp"/>
+        <android.widget.TextView android:id="@+id/widget21_second" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:layout_margin="2dp" android:textSize="13sp"/>
+        <android.widget.TextView android:id="@+id/widget21_third" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:layout_margin="2dp" android:textSize="13sp"/>
+    </LinearLayout>
 </LinearLayout>

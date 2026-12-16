@@ -61,6 +61,7 @@ internal object WidgetStudio {
         fun option(key:String,label:String,initial:Boolean=true)=WorkflowSetup.toggle(a,page,label,key,
             {p.getBoolean(key,initial)}) { on ->
             p.edit().putBoolean(key,on).apply()
+            if(key=="switch.raised") CameraLayout21.finish(a,on)
             if(key=="switch.alt" || key=="switch.left" || key=="switch.raised")refreshSurfaces(page)
         }
         val states=BooleanArray(SwitchDesign.stages.size) { it%2==0 }
@@ -163,6 +164,7 @@ internal object WidgetStudio {
                     }
                 }
                 else -> {
+                    WidgetTools21.controls(a,page){render(2);changed()}
                     page.addView(WorkflowSetup.button(a,"Customise mode monitor","widget_mode_options"){
                         ModeFaces.setup(a,false){changed()}
                     })

@@ -27,7 +27,7 @@ internal class ModeConsole(
         deck.addView(dial,LinearLayout.LayoutParams(-1,-2))
         if(m.pro){
             val scope=ModeMonitor(a,preview){a.exposureEngine()?.tools}
-            monitor=scope
+            scope.tag="m4_monitor";monitor=scope
             root.addView(scope,FrameLayout.LayoutParams(-1,-1))
         }
     }

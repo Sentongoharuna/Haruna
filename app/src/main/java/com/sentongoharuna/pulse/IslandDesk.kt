@@ -90,11 +90,16 @@ class CameraIslandActivity:Activity() {
         }
         setContentView(root)
         islandPage()
+        if(intent.getBooleanExtra("pick21",false)){intent.removeExtra("pick21");root.post{IslandMusic21.pick(this)}}
     }
     override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("p",page.name);out.putInt("t",tab);out.putBoolean("shared",shared)}
     override fun onResume(){
         super.onResume()
         if(tab==0 && ::list.isInitialized)render()
+    }
+    override fun onActivityResult(code:Int,result:Int,data:Intent?){
+        super.onActivityResult(code,result,data)
+        if(code==2107 && result==RESULT_OK && data!=null){IslandMusic21.result(this,data);render()}
     }
     private fun islandPage(){
         root.removeAllViews()
@@ -132,6 +137,8 @@ class CameraIslandActivity:Activity() {
                 reading.typeface=Typeface.MONOSPACE
                 reading.background=plate15(0xff050b13.toInt(),0xff44657a.toInt(),32)
                 panel.addView(reading)
+                panel.addView(action("Layout   /   "+CameraLayout21.names[CameraLayout21.level(this)],"layout21"){CameraLayout21.dialog(this){render()}})
+                panel.addView(action("Cards throughout the app   /   "+if(InterfaceSkin.active(this).depth>0)"3D" else "Outline","cards21"){CameraLayout21.surfaceDialog(this){render()}})
                 panel.addView(action("Live island   /   Viewfinder settings","live17"){tab=4;islandPage()})
                 panel.addView(note("The viewfinder island works inside all five cameras without additional permissions."))
                 panel.addView(note("Tap the floating bar to expand. Drag it by the header. Camera and microphone stay off until opened in the app."))
@@ -153,6 +160,8 @@ class CameraIslandActivity:Activity() {
                     }
                     root.postDelayed({if(!isFinishing && !isDestroyed && tab==0)render()},450)
                 }.apply{setTextColor(if(running)SignalLights.GOLD else SignalLights.MINT)})
+                val player=group(list)
+                IslandMusic21.controls(this,player,{IslandMusic21.pick(this)},{render()})
                 val options=group(list)
                 options.addView(label("Display",SignalLights.ICE,16))
                 val metric=store.getInt("is15.metric",4).coerceIn(IslandDesk.optics.indices)
@@ -165,8 +174,15 @@ class CameraIslandActivity:Activity() {
                 for((id,title) in IslandDesk.choices)WorkflowSetup.toggle(this,options,title,"is15_"+id,{store.getBoolean("is15."+id,true)}){
                     store.edit().putBoolean("is15."+id,it).apply()
                 }
+                options.addView(action("Widget keys and 3D lights","widget21"){
+                    val body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+                    fun redraw(){body.removeAllViews();WidgetTools21.controls(this,body){redraw()}}
+                    redraw()
+                    android.app.AlertDialog.Builder(this).setTitle("Home widgets").setView(ScrollView(this).apply{addView(body)}).setPositiveButton("Done",null).show()
+                })
                 options.addView(action("Widget lights and readings","widgets"){ModeFaces.setup(this,false){}})
                 options.addView(action("Restore island defaults","reset"){
+                    IslandMusic21.replace(this,emptyList())
                     store.edit().apply{store.all.keys.filter{it.startsWith("is15.")}.forEach{remove(it)};putLong("is15.reset",SystemClock.elapsedRealtime())}.apply()
                     render()
                 })

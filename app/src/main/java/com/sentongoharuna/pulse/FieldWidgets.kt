@@ -193,6 +193,7 @@ internal object FieldWidgets {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id))
             remote.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(c, id, intent, flags))
         }
+        WidgetTools21.decorate(c,remote,kind,id,deck)
         return remote
     }
 

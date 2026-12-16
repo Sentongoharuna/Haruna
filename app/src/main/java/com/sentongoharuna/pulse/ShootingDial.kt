@@ -31,7 +31,7 @@ internal class ShootingDial(
     private val available:()->List<ShootMode>, private val change:(ShootMode)->Unit,
     private val controls:()->Unit
 ):LinearLayout(host){
-    private val skin=InterfaceSkin.active(host).forCamera()
+    private val skin get()=InterfaceSkin.active(host).forCamera()
     private val d=resources.displayMetrics.density
     private fun dp(n:Int)=(d*n+.5f).toInt()
     private val dial=Wheel(host,skin)
@@ -62,6 +62,53 @@ internal class ShootingDial(
     }
     private val label=key("","m4_current"){expand()}
     private val tools=key("Set","m4_controls"){controls()}
+    private val modes=LinearLayout(host).apply{gravity=Gravity.CENTER;orientation=HORIZONTAL;tag="layout21_modes"}
+    private val shortcuts=LinearLayout(host).apply{orientation=VERTICAL;tag="layout21_quick"}
+    private val island get()=host.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
+    private var layoutLevel=-1
+    fun arrange(){
+        val level=CameraLayout21.level(host)
+        layoutLevel=level
+        val work=level==2 || current().motion
+        modes.visibility=if(work)VISIBLE else GONE
+        shortcuts.removeAllViews()
+        shortcuts.visibility=if(work)GONE else VISIBLE
+        rail.visibility=GONE
+        if(!work){
+            fun strip():LinearLayout {
+                val strip=LinearLayout(host).apply{gravity=Gravity.CENTER}
+                shortcuts.addView(strip,LayoutParams(-1,-2))
+                return strip
+            }
+            fun quick(row:LinearLayout,name:String,id:String,active:Boolean=false,f:()->Unit){
+                row.addView(key(name,"layout21_"+id,active,f).apply{
+                    setPadding(dp(2),dp(2),dp(2),dp(2));textSize=13f
+                    isSelected=active;background=CameraLayout21.face(host,active)
+                },LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
+            }
+            if(level==1){
+                val top=strip()
+                quick(top,"Zoom","zoom"){island?.desk?.show("Zoom")}
+                quick(top,"Light","ev"){island?.desk?.show("Light")}
+                quick(top,"Focus","focus"){island?.desk?.show("Focus")}
+                quick(top,"Detail","detail"){island?.desk?.show("Detail")}
+            }
+            val row=strip()
+            if(level==0){
+                for(m in listOf(ShootMode.PHOTO,ShootMode.VIDEO))if(m in available() || m==current())
+                    quick(row,m.title,m.name,m.still==current().still){select(m)}
+                quick(row,"Flip","flip"){island?.desk?.flip()}
+                quick(row,"Adjust","tools"){island?.desk?.show()}
+            }else{
+                quick(row,current().title+" ▴","modes"){expand()}
+                quick(row,"Looks","looks"){island?.desk?.show("Colour")}
+                quick(row,"Framing","frame"){island?.desk?.show("Framing")}
+                quick(row,"More","more"){island?.desk?.show()}
+            }
+        }
+        island?.desk?.tidy()
+        refresh()
+    }
     init{
         orientation=VERTICAL;tag="m4_console";gravity=Gravity.CENTER_HORIZONTAL
         // One translucent backing for the entire dial, preserving the clear individual controls.
@@ -71,7 +118,7 @@ internal class ShootingDial(
             setStroke(dp(1).coerceAtLeast(1),0x777d9fb5)
         }
         setPadding(dp(4),dp(2),dp(4),dp(2))
-        val bar=LinearLayout(host).apply{gravity=Gravity.CENTER;orientation=HORIZONTAL}
+        val bar=modes
         dial.apply {
             tag="m4_wheel";isFocusable=true;isClickable=true
             setOnClickListener {WorkflowTouch.action(it);expand()}
@@ -88,11 +135,16 @@ internal class ShootingDial(
         bar.addView(label,LayoutParams(-2,-2).apply{marginEnd=dp(5)})
         if(resolution!=null)bar.addView(resolution,LayoutParams(-2,-2).apply{marginEnd=dp(5)})
         bar.addView(tools,LayoutParams(-2,-2))
+        bar.addView(key("Dials","layout21_dials"){island?.desk?.show("Dials")},LayoutParams(-2,-2))
         addView(rail,LayoutParams(-1,-2))
+        addView(shortcuts,LayoutParams(-1,-2))
         val wrap=HorizontalScrollView(host).apply {isHorizontalScrollBarEnabled=false;isFillViewport=true;addView(bar)}
         addView(wrap,LayoutParams(-1,-2))
-        refresh()
+        arrange()
+        post{if(isAttachedToWindow && layoutLevel!=CameraLayout21.level(host))arrange()}
     }
+    fun choices21()=available()
+    fun select21(m:ShootMode){if(m in available())select(m)}
     private fun select(m:ShootMode){
         rail.visibility=GONE
         if(m!=current())change(m)
