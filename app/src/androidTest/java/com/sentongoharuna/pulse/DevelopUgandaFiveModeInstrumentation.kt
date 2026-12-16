@@ -307,10 +307,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name.startsWith("finderAndVideo") || name.startsWith("fieldStudio")) future.get(210L,TimeUnit.SECONDS)
                         // The two Island walks now open 40 Engine cards, take 19 extra screenshots
                         // and exercise the temporal render and A/B viewer in addition to five cameras.
-                        else if(name.startsWith("entry24")) future.get(240L,TimeUnit.SECONDS)
+                        else if(name.startsWith("entry24")) future.get(390L,TimeUnit.SECONDS)
                         // Includes 22 screenshots and frame decoding on the software GPU.
                         else if(name.startsWith("clarity22")) future.get(390L,TimeUnit.SECONDS)
-                        else if(name.startsWith("island17")) future.get(420L,TimeUnit.SECONDS)
+                        else if(name.startsWith("island17")) future.get(840L,TimeUnit.SECONDS)
                         else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         // Four CameraX finalizations, a manual stop, and the exposure CSV.
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)

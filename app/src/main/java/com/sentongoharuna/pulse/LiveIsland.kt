@@ -16,7 +16,7 @@ import kotlin.math.*
 /** Sibling of the preview. Only the pill, bubble and open panel consume touches. */
 internal class LiveIsland private constructor(
     private val a:Activity,private val page:DevelopUgandaCameraPage,private val host:FrameLayout,
-    private val deck:View,preview:View,private val camera:()->Camera?,private val busy:()->Boolean,private val mode:()->ShootMode
+    private val deck:View,private val preview:View,private val camera:()->Camera?,private val busy:()->Boolean,private val mode:()->ShootMode
 ):FrameLayout(a),Runnable {
     companion object {
         private val visibleOwners=java.util.WeakHashMap<LiveIsland,Boolean>()
@@ -26,6 +26,13 @@ internal class LiveIsland private constructor(
             val layer=LiveIsland(a,page,root,deck,preview,camera,busy,mode)
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
             layer.engine.attach()
+            if(a.intent.getBooleanExtra("island26camera",false)){
+                a.intent.removeExtra("island26camera")
+                layer.postDelayed({
+                    if(layer.isAttachedToWindow && layer.canOpenWorkflow() && !a.isFinishing)
+                        IslandHub26(a,preview,camera,layer.feed).show(4,2)
+                },950L)
+            }
             WorkflowTouch.camera(a.window.decorView,layer.flags)
             if(a.intent.getBooleanExtra("picture23",false)){
                 a.intent.removeExtra("picture23")
@@ -248,6 +255,12 @@ internal class LiveIsland private constructor(
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
         column.addView(readout);column.addView(report)
+        key(row(),"centre26","Island   /   Control centre   ▾"){
+            if(canOpenWorkflow()){
+                fold(false)
+                IslandHub26(a,preview,camera,feed).show(2,0)
+            }else message("Finish the take first")
+        }
         val notices=row()
         key(notices,"inbox25","Inbox"){if(canOpenWorkflow())a.startActivity(IslandAlerts.activity(a))}
         key(notices,"apps25","Apps"){if(canOpenWorkflow())a.startActivity(IslandAlerts.activity(a,1))}
@@ -867,6 +880,7 @@ internal class LiveIsland private constructor(
             if(readout.text!=title)readout.text=title
             val lines=mutableListOf<String>()
             studio.guide()?.let{lines+=it}
+            button("centre26",!rolling,can && !this@LiveIsland.engine.working)
             val showNotices=!rolling && IslandAlerts.on(a,"finder")
             button("inbox25",!rolling,can && !this@LiveIsland.engine.working)
             button("apps25",!rolling,can && !this@LiveIsland.engine.working)

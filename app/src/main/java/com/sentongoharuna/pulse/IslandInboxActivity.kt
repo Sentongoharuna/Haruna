@@ -20,6 +20,7 @@ class IslandInboxActivity:Activity(){
     private var filter:String?=null
     private var query=""
     private var page=0
+    private var brief=false
     private var active=false
     private var selected:String?=null
     private var player:TextToSpeech?=null
@@ -84,6 +85,7 @@ class IslandInboxActivity:Activity(){
     }
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
+        brief=intent.getBooleanExtra("brief26",false)
         tab=state?.getInt("tab") ?: intent.getIntExtra("inbox_tab",0).coerceIn(0,3)
         filter=if(state!=null)state.getString("pkg") else intent.getStringExtra("inbox_app")
         if(enabled("details"))window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -281,6 +283,10 @@ class IslandInboxActivity:Activity(){
         val rules=group("Notification filters",container=right)
         setting(rules,"Include ongoing activity","ongoing")
         setting(rules,"High importance only","important")
+        val msg=group("Message tools","The first translation uses Wi-Fi to download a language model. App vibrations follow the phone’s sound settings.",right)
+        setting(msg,"Use app vibration patterns","cent26.patterns")
+        setting(msg,"Translate expanded messages","cent26.translate")
+        key(row(msg),"Choose translation language","language26"){IslandText26.language(this)}
         val appearance=group("Interface","The inbox uses your chosen app interface. The floating Island can also use its own finish.",right)
         key(row(appearance),"Match the app interface","match"){
             WorkflowSetup.prefs(this).edit().putInt("is15.skin21",0).apply()
@@ -295,7 +301,7 @@ class IslandInboxActivity:Activity(){
     private fun inbox(){
         val all=IslandAlerts.visible(this)
         if(!enabled("listen") || !IslandAlerts.granted(this) || IslandAlerts.service==null){
-            val prompt=group("Connect your apps","Switch on notifications, then allow DU Camera 25 in Android notification access. The Island shows app names and counts by default.")
+            val prompt=group("Connect your apps","Switch on notifications, then allow DU Camera 26 in Android notification access. The Island shows app names and counts by default.")
             key(row(prompt),"Set up notifications","setup",true){navigate(3)}
             key(row(prompt),"Choose apps","choose"){navigate(1)}
             return
@@ -309,6 +315,13 @@ class IslandInboxActivity:Activity(){
         val controls=row(pageBody)
         if(filter!=null)key(controls,"All apps","all"){navigate(0)}
         key(controls,"Privacy","privacy"){navigate(3)}
+        if(enabled("details"))key(controls,"Summary","summary26",brief){brief=!brief;render(false)}
+        if(brief && enabled("details")){
+            val panel=group("Private summary","Top sentences ranked on this phone")
+            val lines=IslandText26.summary(list.map{it.text.ifBlank{it.title}})
+            if(lines.isEmpty())panel.addView(type("No readable text available"))
+            for(s in lines)panel.addView(type("•  "+s))
+        }else if(brief)group("Enable private text under Access for summaries.")
         if(enabled("spoken"))key(controls,"Stop speech","stop"){stopVoice()}
         if(list.isEmpty()){group("No active notifications","New alerts from your selected apps appear here. Review Apps and Display to change the filters.");return}
         val packs=list.groupBy{it.pkg}.values.toList()
@@ -318,7 +331,7 @@ class IslandInboxActivity:Activity(){
             val box=group("")
             val expanded=first.pkg==selected || filter!=null
             val h=row(box)
-            key(h,first.app+"  ·  "+items.size+if(expanded)"   ▴" else "   ▾","app_"+first.pkg,expanded){
+            key(h,(if(first.favourite)"★  " else "")+first.app+"  ·  "+items.sumOf{it.number}+if(expanded)"   ▴" else "   ▾","app_"+first.pkg,expanded){
                 stopVoice()
                 if(filter!=null){filter=null;selected=null}else selected=if(expanded)null else first.pkg
                 render(true)
@@ -334,10 +347,32 @@ class IslandInboxActivity:Activity(){
             if(!enabled("details"))key(row(box),"Enable private text","preview_"+first.pkg){navigate(3)}
             for((index,item) in items.withIndex()){
                 box.addView(type(stamp(item)+if(item.priority)"   ·   High importance" else if(item.ongoing)"   ·   Ongoing" else "",12,skin.accent))
-                if(item.title.isNotBlank())box.addView(type(item.title,15,skin.ink,true))
+                val notification=if(enabled("details") && item.title.isNotBlank())IslandText26.current(this,item) else null
+                if(item.title.isNotBlank()){
+                    val person=row(box)
+                    if(notification!=null && prefs.getBoolean("cent26.avatars",true)){
+                        val drawable=runCatching{notification.getLargeIcon()?.loadDrawable(this)}.getOrNull()
+                        if(drawable!=null)person.addView(ImageView(this).apply{setImageDrawable(drawable)},LinearLayout.LayoutParams(dp(42),dp(42)))
+                    }
+                    person.addView(type(item.title,15,skin.ink,true),LinearLayout.LayoutParams(0,-2,1f))
+                    if(item.conversation)key(person,if(item.favourite)"★" else "☆","priority26_"+index,item.favourite,.28f){
+                        IslandAlerts.set(this,IslandText26.pinKey(item.pkg,item.title),!item.favourite)
+                    }.contentDescription="Priority conversation"
+                }
                 if(item.text.isNotBlank())box.addView(type(item.text))
                 if(item.title.isBlank() && item.text.isBlank())box.addView(type(if(enabled("details"))"Content unavailable or protected" else "Private text hidden",13))
                 else if(enabled("spoken"))key(row(box),"Read aloud","speak_"+first.pkg+"_"+index){read(item)}
+                val buttons=row(box)
+                if(Build.VERSION.SDK_INT>=26 && !item.ongoing)
+                    key(buttons,"Snooze","snooze26_"+index){IslandText26.snooze(this,item)}
+                if(notification!=null && IslandText26.replyAction(notification,item.pkg)!=null)
+                    key(buttons,"Reply","reply26_"+index){stopVoice();IslandText26.reply(this,item)}
+                if(enabled("details") && (item.text.isNotBlank() || item.title.isNotBlank())){
+                    val out=type("",13,skin.accent)
+                    box.addView(out)
+                    key(buttons,"Translate","translate26_"+index){IslandText26.translate(this,item,out)}
+                    if(prefs.getBoolean("cent26.translate",false) && index<5)out.post{if(out.isAttachedToWindow)IslandText26.translate(this,item,out)}
+                }
             }
             if(enabled("motion") && SignalLights.motion(this))box.animate().translationY(0f).setDuration(190).also{box.translationY=dp(6).toFloat()}.start()
         }
@@ -346,7 +381,7 @@ class IslandInboxActivity:Activity(){
     private fun stamp(item:IslandAlerts.Item)=IslandAlerts.age(item.time)
     private lateinit var rows:LinearLayout
     private fun apps(){
-        val box=group("App directory","Choose whose notifications can appear. These switches affect only the Island.")
+        val box=group("App directory","★ pins an app. Tap ♫ to choose a vibration pattern. ON and OFF control Island alerts.")
         val search=EditText(this).apply{
             tag="in25_search";hint="Find an app";setText(query);setTextColor(skin.ink);setHintTextColor(skin.ink)
             isSingleLine=true;minHeight=dp(48);inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -388,6 +423,11 @@ class IslandInboxActivity:Activity(){
             val (pkg,name)=app
             val r=row(if(index%2==0)left else right)
             val b=IslandAlerts.appOn(this,pkg)
+            val fav=prefs.getStringSet("fav26",emptySet()).orEmpty()
+            val pinned=pkg in fav
+            key(r,if(pinned)"★" else "☆","pin26_"+pkg,pinned,.72f){
+                prefs.edit().putStringSet("fav26",if(pinned)fav-pkg else fav+pkg).apply();appList()
+            }.contentDescription="Favourite "+name
             val badge=ImageView(this)
             runCatching{badge.setImageDrawable(packageManager.getApplicationIcon(pkg))}
             r.addView(badge,LinearLayout.LayoutParams(dp(28),dp(28)))
@@ -395,6 +435,7 @@ class IslandInboxActivity:Activity(){
             key(r,if(b)"ON" else "OFF","allow_"+pkg,b){
                 IslandAlerts.set(this,"app."+pkg,!b);appList()
             }.contentDescription="$name notifications "+if(b)"on" else "off"
+            key(r,"♫","haptic26_"+pkg,prefs.getInt("tap26."+pkg,0)>0,.72f){Haptics26.choose(this,pkg)}.contentDescription="Haptic for "+name
         }
         pagination(start,all.size,12,rows){appList();pages.scrollTo(0,0)}
     }

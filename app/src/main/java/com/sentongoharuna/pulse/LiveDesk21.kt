@@ -56,6 +56,11 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
     private fun go(next:String){trail.add(page);page=next;render()}
     private fun up(){if(trail.isEmpty())close() else{page=trail.removeAt(trail.lastIndex);render()}}
     private fun notifications(){
+        key(row(),"Island   /   Control centre","centre26"){ready{
+            close()
+            val button=a.window.decorView.findViewWithTag<View>("is17_key_centre26")
+            if(button!=null)button.performClick() else a.startActivity(IslandHub26.intent(a))
+        }}
         val keys=row()
         key(keys,"Inbox","inbox25"){ready{close();a.startActivity(IslandAlerts.activity(a))}}
         key(keys,"Apps","apps25"){ready{close();a.startActivity(IslandAlerts.activity(a,1))}}

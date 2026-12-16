@@ -10,14 +10,15 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 
-/** Only active notifications. No history, files, analytics, network or notification writes. */
+/** Only active notifications. Text and sender images belong to the unlocked reader. */
 internal object IslandAlerts {
     data class Item(val key:String,val pkg:String,val app:String,val time:Long,
-                    val title:String,val text:String,val ongoing:Boolean,val priority:Boolean)
+                    val title:String,val text:String,val ongoing:Boolean,val priority:Boolean,
+                    val number:Int=1,val favourite:Boolean=false,val conversation:Boolean=false)
     val speeds=listOf(8000L,5000L,3200L)
     val paceNames=listOf("Relaxed","Steady","Fast")
     fun prefs(c:Context)=c.duSharedPreferences("island_local_25",Context.MODE_PRIVATE)
-    private val offByDefault=setOf("listen","details","spoken","important","paused")
+    private val offByDefault=setOf("listen","details","spoken","important","paused","cent26.patterns","cent26.translate")
     fun on(c:Context,k:String)=prefs(c).getBoolean(k,k !in offByDefault)
     fun pace(c:Context)=prefs(c).getInt("speed",1).coerceIn(0,2)
     fun granted(c:Context):Boolean {
@@ -86,8 +87,9 @@ internal object IslandAlerts {
         if(slot%3==2)return null
         val group=groups[(slot-slot/3)%groups.size]
         val entry=group.first()
-        return if(compact) "${group.size}  ·  ${entry.app}" else
-            "${entry.app}   ·   ${group.size} active    /    ${items.size} total"
+        val count=group.sumOf{it.number}
+        return if(compact) "$count  ·  ${entry.app}" else
+            "${entry.app}   ·   $count active    /    ${items.size} total"
     }
     fun moving(v:TextView,enabled:Boolean){
         v.isSingleLine=true
@@ -141,7 +143,33 @@ class IslandNotificationService:NotificationListenerService(){
         if(!IslandAlerts.on(this,"listen") || IslandAlerts.on(this,"paused"))return
         if(!scheduled)scheduled=handler.postDelayed(reload,180L)
     }
-    override fun onNotificationPosted(sbn:StatusBarNotification){schedule()}
+    private var lastPulse=0L
+    override fun onNotificationPosted(sbn:StatusBarNotification){
+        schedule()
+        val prefs=IslandAlerts.prefs(this)
+        if(!prefs.getBoolean("cent26.patterns",false) || !IslandAlerts.allowed(this) ||
+            !IslandAlerts.appOn(this,sbn.packageName) || sbn.isOngoing ||
+            sbn.user!=android.os.Process.myUserHandle() || sbn.notification.visibility==Notification.VISIBILITY_SECRET)return
+        val manager=getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if(manager.currentInterruptionFilter!=NotificationManager.INTERRUPTION_FILTER_ALL)return
+        val audio=getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        if(audio.ringerMode==android.media.AudioManager.RINGER_MODE_SILENT)return
+        val now=SystemClock.elapsedRealtime()
+        if(now-lastPulse<1800L)return
+        val pkg=sbn.packageName
+        val opt=prefs.getInt("tap26."+pkg,0)
+        val rank=NotificationListenerService.Ranking()
+        if(currentRanking?.getRanking(sbn.key,rank)==true &&
+            rank.importance<(if(IslandAlerts.on(this,"important"))NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT))return
+        val priority=if(IslandAlerts.on(this,"details") && sbn.notification.category==Notification.CATEGORY_MESSAGE){
+            val title=IslandAlerts.clean(sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE))
+            title.isNotEmpty() && prefs.getBoolean(IslandText26.pinKey(pkg,title),false)
+        }else false
+        if(opt>0 || priority){
+            lastPulse=now
+            Haptics26.play(this,if(priority)3 else opt)
+        }
+    }
     override fun onNotificationRemoved(sbn:StatusBarNotification){schedule()}
     internal fun refresh(){
         scheduled=false
@@ -171,11 +199,21 @@ class IslandNotificationService:NotificationListenerService(){
                     text=IslandAlerts.clean(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
                         ?: n.extras.getCharSequence(Notification.EXTRA_TEXT)
                         ?: n.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString(" · "))
+                    val messages=n.extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.filterIsInstance<Bundle>().orEmpty()
+                    val thread=messages.takeLast(12).mapNotNull{message->
+                        val sender=IslandAlerts.clean(message.getCharSequence("sender"))
+                        val body=IslandAlerts.clean(message.getCharSequence("text"))
+                        if(body.isBlank() || !IslandAlerts.safe(sender,body))null else if(sender.isEmpty())body else "$sender  ·  $body"
+                    }
+                    if(thread.isNotEmpty())text=thread.joinToString("\n").takeLast(3500)
                     if(!IslandAlerts.safe(title,text)){title="";text=""}
                 }
-                IslandAlerts.Item(entry.key,pkg,names.getOrPut(pkg){IslandAlerts.appTitle(this,pkg)},entry.postTime,title,text,entry.isOngoing,important)
+                val chat=n.category==Notification.CATEGORY_MESSAGE || n.extras.containsKey(Notification.EXTRA_MESSAGES)
+                val pinned=chat && title.isNotEmpty() && IslandAlerts.prefs(this).getBoolean(IslandText26.pinKey(pkg,title),false)
+                IslandAlerts.Item(entry.key,pkg,names.getOrPut(pkg){IslandAlerts.appTitle(this,pkg)},entry.postTime,title,text,entry.isOngoing,important,
+                    if(chat)n.number.coerceAtLeast(1) else 1,pinned,chat)
             }.getOrNull()
-        }.sortedByDescending{it.time}
+        }.sortedWith(compareByDescending<IslandAlerts.Item>{it.favourite}.thenByDescending{it.time})
         IslandAlerts.publish(items)
     }
     private fun disconnect(){

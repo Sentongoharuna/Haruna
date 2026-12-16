@@ -385,6 +385,10 @@ class CameraIslandService:Service() {
             if(IslandAlerts.on(this,"signals")){
                 signalLine=text("",13f,look.accent).also{content.addView(it)}
             }
+            val sizes=row(content)
+            key(sizes,"Mini","mini26"){launch(IslandHub26.intent(this,2))}
+            key(sizes,"Half","half26"){launch(IslandHub26.intent(this,3))}
+            key(sizes,"Full","full26"){launch(IslandHub26.intent(this,4))}
             alertHost=LinearLayout(this).apply{
                 orientation=LinearLayout.VERTICAL
                 background=plate15(look.panel,look.border,look.corners)
@@ -435,7 +439,7 @@ class CameraIslandService:Service() {
             if(!IslandAlerts.unlocked(this@CameraIslandService)){shell.visibility=View.GONE;pulses?.cancel();return}
             // During an active preview only the in-camera island should receive gestures.
             if((LiveIsland.inViewfinder() || ModeFaces.session()!=null) && (music.playing || music.loading))music.pause()
-            if(LiveIsland.inViewfinder()){
+            if(LiveIsland.inViewfinder() || IslandHub26.showing>0){
                 shell.visibility=View.INVISIBLE
                 loop.postDelayed(this,450L)
                 return

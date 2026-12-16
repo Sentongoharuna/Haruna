@@ -186,7 +186,7 @@ class DevelopUgandaFivemods8Application : Application() {
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
                 // The notification reader owns its skin. Never collect its labels into Coach or live digits.
-                if(activity is IslandInboxActivity)return
+                if(activity is IslandInboxActivity || activity is IslandCentreActivity)return
                 val content = activity.findViewById<View>(android.R.id.content) ?: return
                 runOptionalStartupStep("PAGE CHROME") {
                     DevelopUgandaBroadcastPresentation.flattenChrome(content)

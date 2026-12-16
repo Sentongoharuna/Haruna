@@ -79,6 +79,11 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
             ui { check(requireNotNull(find("is17_pill")).performLongClick()) }
             waitFor("Inbox shortcut") {find("is17_key_inbox25")?.isShown==true}
             screen("Island25Panel$suffix")
+            click("is17_key_centre26")
+            centre26Checks(suffix)
+            waitFor("Back in Main after centre"){main.hasWindowFocus() && find("is17_pill")?.isShown==true}
+            ui{check(requireNotNull(find("is17_pill")).performLongClick())}
+            waitFor("Reopen island after centre"){find("is17_key_inbox25")?.isShown==true}
             val monitor25=test.addMonitor(IslandInboxActivity::class.java.name,null,false)
             try {
                 click("is17_key_inbox25")
@@ -156,15 +161,27 @@ private fun GuideChecks.checkInbox25(suffix:String,inbox:android.app.Activity) {
         click("in25_app_"+source)
         waitFor("Private body hidden") {find("in25_preview_"+source)?.isShown==true}
         screen("Island25Inbox$suffix")
+        check(ui{find("in25_snooze26_0")!=null})
         click("in25_tab1")
         waitFor("App list") {find("in25_search")?.isShown==true}
         screen("Island25Apps$suffix")
+        val star="in25_pin26_"+source
+        ui{(find("in25_search") as android.widget.EditText).setText(source)}
+        waitFor("App star"){find(star)!=null}
+        click(star)
+        check(ui{find(star)?.isSelected==true})
+        click(star)
+        ui{(find("in25_search") as android.widget.EditText).setText("")}
         click("in25_tab2")
         screen("Island25Display$suffix")
         click("in25_tab3")
         screen("Island25Access$suffix")
         click("in25_details")
         waitFor("Opt-in text") { sample().any{it.title=="Studio" || it.text=="Ready"} }
+        click("in25_tab0")
+        click("in25_summary26")
+        check(ui{find("in25_summary26")?.isSelected==true})
+        click("in25_tab3")
         click("in25_spoken")
         click("in25_details")
         ui {
@@ -217,4 +234,54 @@ private fun GuideChecks.checkFloating25(suffix:String,inbox:android.app.Activity
         app.stopService(intent)
         if(!granted)runCommand("appops set "+app.packageName+" SYSTEM_ALERT_WINDOW default")
     }
+}
+
+private fun GuideChecks.centre26Checks(suffix:String){
+    check(Maths26.compute("250","5","%")=="12.5")
+    check(Maths26.compute("33","3","÷")=="11")
+    check(IslandText26.summary(listOf("Camera ready. Check camera. Camera steady. Studio ready. Preview clear.")).size==3)
+    val src=Bitmap.createBitmap(30,20,Bitmap.Config.ARGB_8888)
+    src.eraseColor(Color.RED)
+    val trial=Frame26.assess(src,50)
+    check(trial.bins[0][63]==600 && trial.bins[2][0]==600 && trial.score in 0..100)
+    src.recycle();trial.processed.recycle()
+    fun stage(i:Int){
+        waitFor("Island stage "+i){
+            val t=find("hub26_title") as? android.widget.TextView
+            t!=null && t.isShown && t.hasWindowFocus() && (if(i==0)find("hub26_less")==null else t.text.startsWith(IslandHub26.stages[i]))
+        }
+        screen("Centre26Stage"+i+suffix)
+    }
+    waitFor("Island control centre opens"){find("hub26_tab2")?.isShown==true}
+    click("hub26_less");click("hub26_less")
+    stage(0)
+    for(i in 1..4){click("hub26_more");stage(i)}
+    click("hub26_section1");click("hub26_section4")
+    check(ui{find("hub26_open1")!=null && find("hub26_open4")!=null && find("hub26_open2")!=null})
+    click("hub26_section1");click("hub26_section4")
+    for(i in 1..7){
+        click("hub26_tab"+i)
+        waitFor("Centre page "+i){find("hub26_tab"+i)?.isSelected==true}
+        if(i==2){
+            waitFor("Real viewfinder sampled in Island"){
+                (find("hub26_original") as? android.widget.ImageView)?.drawable!=null &&
+                    (find("hub26_processed") as? android.widget.ImageView)?.drawable!=null
+            }
+            ui{check((find("hub26_dialDetail") as PictureDial23).adjust(60))}
+            click("hub26_best");click("hub26_live")
+            android.os.SystemClock.sleep(1200)
+        }
+        if(i==4)android.os.SystemClock.sleep(1800)
+        if(i==7){
+            click("hub26_direction")
+            check(IslandAlerts.prefs(app).getBoolean("reverse26",false))
+            click("hub26_direction")
+            click("hub26_detect")
+            check(!IslandAlerts.prefs(app).getBoolean("cent26.detect",true))
+            click("hub26_detect")
+        }
+        screen("Centre26Page"+i+suffix)
+    }
+    click("hub26_close")
+    waitFor("Island centre closed"){find("hub26_title")==null}
 }

@@ -137,6 +137,7 @@ class CameraIslandActivity:Activity() {
                 reading.typeface=Typeface.MONOSPACE
                 reading.background=plate15(0xff050b13.toInt(),0xff44657a.toInt(),32)
                 panel.addView(reading)
+                panel.addView(action("Island control centre","centre26"){startActivity(IslandHub26.intent(this))})
                 panel.addView(action("Notifications   /   "+IslandAlerts.title(this),"inbox25"){
                     startActivity(IslandAlerts.activity(this,if(IslandAlerts.on(this,"listen"))0 else 3))
                 })

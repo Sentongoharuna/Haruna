@@ -90,7 +90,9 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         if(marquee && space>1 && label.measureText(line)>space){
             canvas.clipRect(left,0f,left+space,height.toFloat())
             val stride=label.measureText(line)+28*d
-            val shift=(max(0L,time-changed-650L)*.035f*d)%stride
+            val reverse=IslandAlerts.prefs(context).getBoolean("reverse26",false)
+            val distance=(max(0L,time-changed-650L)*listOf(.02f,.035f,.052f)[IslandAlerts.pace(context)]*d)%stride
+            val shift=if(reverse)stride-distance else distance
             canvas.drawText(line,left-shift,baseline,label)
             canvas.drawText(line,left-shift+stride,baseline,label)
             postInvalidateDelayed(33L)
