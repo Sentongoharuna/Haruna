@@ -32,8 +32,9 @@ internal fun uiSkins30(test:Instrumentation,app:Context,fold:Boolean)=with(Guide
             waitFor("Main camera"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
             SystemClock.sleep(950)
             open()
-            hit("sk30_ORBIT"); hit("sk30_meters"); hit("sk30_island")
+            hit("sk30_ORBIT")
             snap("Picker")
+            hit("sk30_meters"); hit("sk30_island")
             hit("sk30_cancel")
             waitFor("Dismiss draft"){cam.hasWindowFocus()}
             check(InterfaceSkin.active(app).spec.toString()==initial.spec.toString())
@@ -70,5 +71,57 @@ internal fun uiSkins30(test:Instrumentation,app:Context,fold:Boolean)=with(Guide
             check(InterfaceSkin.active(app).spec.toString()==initial.spec.toString())
             check(Detail28.read(app,page)==recipe)
         }finally{finish(cam);InterfaceSkin.install(app,initial)}
+    }
+}
+
+// Start the other camera activities with a stored skin to cover cold launches and
+// Live's independent shutter host. Never accept a disclosure in an automated test.
+internal fun skinRoutes30(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
+    isolated {
+        val suffix=if(fold)"Fold" else "Phone"
+        size(if(fold)"1800x1920" else "1080x1920")
+        val initial=InterfaceSkin.active(app).copy()
+        try{
+            val styles=mapOf(
+                DevelopUgandaCameraPage.LIVE to Instrument30.RELAY,
+                DevelopUgandaCameraPage.INTERVIEW to Instrument30.BRASS,
+                DevelopUgandaCameraPage.STATUS to Instrument30.MATRIX,
+                DevelopUgandaCameraPage.TIKTOK to Instrument30.ORBIT)
+            for((page,style) in styles){
+                val selected=initial.copy()
+                style.applyTo(selected)
+                InterfaceSkin.install(app,selected)
+                val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
+                    putExtra(ModeManager.PAGE,page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+                }
+                try{
+                    SystemClock.sleep(1200)
+                    val shutter=if(page==DevelopUgandaCameraPage.LIVE)"du_live_shutter" else "gi4_professional_record_tally"
+                    waitFor(page.name+" controls"){
+                        if(page==DevelopUgandaCameraPage.INTERVIEW){
+                            for(w in android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                                val msg=w.findViewById<android.widget.TextView>(android.R.id.message)
+                                if(msg?.text?.startsWith("Tell the subject that they are being recorded")!=true)continue
+                                val close=w.findViewById<android.widget.Button>(android.R.id.button2)
+                                if(close!=null && close.text.toString().equals("Close",true) && close.isShown){
+                                    close.performClick()
+                                    return@waitFor false
+                                }
+                            }
+                        }
+                        if(!cam.hasWindowFocus())return@waitFor false
+                        val areas=listOf("sk30_zoom",shutter,"sk30_ev").map {id->
+                            val v=cam.window.decorView.findViewWithTag<android.view.View>(id) ?:return@waitFor false
+                            val box=android.graphics.Rect()
+                            if(!v.isShown || !v.getGlobalVisibleRect(box) || box.width()<=1)return@waitFor false
+                            box
+                        }
+                        areas[0].right<=areas[1].left && areas[1].right<=areas[2].left
+                    }
+                    check(InterfaceSkin.active(app).instrument30==style)
+                    saveWorkflowScreenshot(test,app,"Skin30"+page.name+suffix)
+                }finally{finish(cam)}
+            }
+        }finally{InterfaceSkin.install(app,initial)}
     }
 }

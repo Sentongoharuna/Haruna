@@ -263,7 +263,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         ).let { roster ->
             if(skinsOnly) listOf<Pair<String,()->Unit>>(
                 Pair("skins30Phone",{uiSkins30(this,app,false)}),
-                Pair("skins30Fold",{uiSkins30(this,app,true)}))
+                Pair("skins30Fold",{uiSkins30(this,app,true)}),
+                Pair("skins30CamerasPhone",{skinRoutes30(this,app,false)}),
+                Pair("skins30CamerasFold",{skinRoutes30(this,app,true)}))
             else if(detailOnly) listOf<Pair<String,()->Unit>>(
                 Pair("detail28Export",{checkDetail28(this,app)}),
                 Pair("detail28Phone",{uiDetail28(this,app,false)}),
@@ -981,7 +983,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             requireNotNull(menu)
             val entries = (0 until menu.count).map { menu.getItemAtPosition(it).toString() }
             require(entries == listOf("Focus and framing", "Readings and graphs", "Preview layout",
-                "Open last graph video", "More settings", "Speaker and answer marks", "Replay last interview")) {
+                "Open last graph video", "More settings", "Speaker and answer marks", "Replay last interview", "Interview Intelligence")) {
                 "Interview settings lost an existing route or a new replay control: $entries"
             }
             dialog.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK))

@@ -14,4 +14,4 @@ adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera30)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 timeout 17m adb shell am instrument -w -e duCheck skins30 "$runner" | tee skin-evidence/instrumentation.txt
-grep -F 'OK (2 device tests)' skin-evidence/instrumentation.txt
+grep -F 'OK (4 device tests)' skin-evidence/instrumentation.txt

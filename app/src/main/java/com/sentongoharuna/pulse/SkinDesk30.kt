@@ -106,7 +106,7 @@ internal object SkinDesk30 {
             val r=row(body);r.isBaselineAligned=false
             for(m in group){
                 val tile=stack().apply{
-                    tag="sk30_"+m.name;isFocusable=true;minHeight=dp(112)
+                    tag="sk30_"+m.name;isFocusable=true;minimumHeight=dp(112)
                     setPadding(dp(5),dp(6),dp(5),dp(7))
                     setOnClickListener{IslandAlerts.haptic(it);now=m;mark()}
                 }
