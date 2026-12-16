@@ -83,7 +83,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val brandTelemetry: List<BrandTelemetryCue> = emptyList(),
         val interviewSpeaker: String = "",
         val interviewTitleBurnIn: Boolean = false,
-        val interviewMarkers: List<InterviewTakeMarker> = emptyList()
+        val interviewMarkers: List<InterviewTakeMarker> = emptyList(),
+        val interviewPlan: Plan27? = null
     )
 
     data class Outcome(
@@ -357,6 +358,11 @@ class DevelopUgandaFivemods9DualOutputExporter(
                                 previous.copy(recognitionUri = uri, detail = previous.detail + " • BOXES AND NAMES SAVED")
                             } else {
                                 val brandUri = publish(temp, request.take.takeId)
+                                overlays.filterIsInstance<InterviewExport27>().forEach { report ->
+                                    runCatching { report.publish(brandUri) }.onFailure {
+                                        android.util.Log.e("DU27","Interview report unavailable",it)
+                                    }
+                                }
                                 Outcome(
                                     request.take,
                                     request.cleanUri,
@@ -600,6 +606,15 @@ class DevelopUgandaFivemods9DualOutputExporter(
 
         if (request.take.interviewDisclaimer) {
             val take = request.take
+            val plan = take.interviewPlan
+            if (plan != null) {
+                if(plan.on("Burn into video")) {
+                    overlays.add(0,InterviewExport27(context.applicationContext, request.cleanUri, plan))
+                } else if(take.interviewTitleBurnIn) {
+                    overlays += InterviewTitleOverlay(take.interviewSpeaker,take.interviewMarkers)
+                }
+                return overlays
+            }
             if (take.interviewTitleBurnIn && (take.interviewSpeaker.isNotBlank() || take.interviewMarkers.isNotEmpty())) {
                 overlays += InterviewTitleOverlay(take.interviewSpeaker, take.interviewMarkers)
             }

@@ -1,0 +1,263 @@
+package com.sentongoharuna.pulse
+
+import android.content.Context
+import android.graphics.*
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
+import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
+import java.util.Locale
+import kotlin.math.*
+
+data class Pick27(val ms:Long, val x:Float, val y:Float, val aspect:Float, val mirror:Boolean, val fill:Boolean)
+data class Plan27(
+    val style:Int=0, val tint:Int=0xff5be9e1.toInt(), val opacity:Int=94, val size:Int=100,
+    val sensitivity:Int=50, val pace:Int=100, val density:Int=2, val baseMs:Int=1200,
+    val off:Set<String> = emptySet(), val picks:List<Pick27> = emptyList(), val requireTap:Boolean=false,
+    val speaker:String="",val marks:List<Long> = emptyList()
+) {
+    fun on(key:String)=key !in off
+    companion object {
+        val looks=listOf("Cinematic Intelligence","Biometric Precision","Scientific Analysis","Broadcast Professional","Minimal Intelligence")
+        val features=listOf("Live preview","Burn into video","Auto bookmarks","Local report","Multi-person","Subject lock",
+            "Face brackets","Landmarks","Leader lines","Crosshairs","Scan","Movement heat","Direction arrows",
+            "History","Detail zoom","Event captions","Timestamps","Tracking status","Interview title","Shoulder line")
+        val colours=listOf("Island","Ice","Mint","Amber","White")
+        val palette=listOf(0,0xff63d9ff.toInt(),0xff5af5bf.toInt(),0xffffc56c.toInt(),Color.WHITE)
+    }
+}
+internal fun display27(value:Float?,unit:String="")=if(value==null || !value.isFinite()) "—" else String.format(Locale.US,"%.1f%s",value,unit)
+internal fun clock27(ms:Long)=String.format(Locale.US,"%02d:%02d.%d",ms/60000,ms/1000%60,ms/100%10)
+
+internal enum class Signal27(val title:String,val point:Int,val unit:String,val scale:Float,val threshold:Float) {
+    EYE("Eye opening",159,"%",45f,11f), IRIS("Iris offset",468,"%",30f,10f),
+    BLINK("Blinks",386,"/min",50f,1000f), BROW("Brow lift",105,"%",22f,2f),
+    ASYM("Brow difference",334,"%",15f,2f), FOREHEAD("Forehead shift",10,"%",18f,3f),
+    GAP("Lip opening",13,"%",16f,3f), LIP("Lip thickness",17,"%",20f,3f), MOUTH("Lip travel",61,"%",18f,4f),
+    SPEECH("Mouth activity",291,"/s",6f,2f), CHIN("Chin travel",152,"%",22f,3.5f),
+    SIDE("Chin sideways",152,"%",18f,4f), JAW("Jaw range",172,"%",22f,5f), CYCLE("Jaw cycles",397,"/s",6f,2f),
+    YAW("Head yaw",1,"°",65f,10f), PITCH("Head pitch",6,"°",50f,8f), ROLL("Head roll",263,"°",40f,7f),
+    SLOPE("Shoulder tilt",479,"°",30f,5f), LIFT("Shoulder lift",478,"%",15f,3f),
+    NECK("Neck lean",480,"°",45f,8f), BODY("Body motion",480,"%/s",40f,12f),
+    POSTURE("Torso lean",481,"°",40f,8f), VIS("Shoulders visible",479,"%",100f,1000f)
+}
+internal data class Note27(val ms:Long,val signal:Signal27,val from:Float,val to:Float) {
+    val message get()=signal.title+"   "+display27(from,signal.unit)+"  →  "+display27(to,signal.unit)
+}
+internal data class Sample27(val ms:Long,val track:Int,val values:Map<Signal27,Float>)
+internal data class Frame27(val ms:Long,val boxes:List<RectF>,val active:Int,val track:Int,
+    val dots:List<PointF>,val values:Map<Signal27,Float>,val history:List<Sample27>,
+    val heat:Map<Int,Float>,val delta:Map<Int,PointF>,val event:Note27?,val status:String,val detail:Bitmap?=null)
+
+/** Single worker owns both Tasks instances. Coordinates are fractions of the upright source frame. */
+internal class Motion27(private val context:Context):AutoCloseable {
+    private fun model(name:String)=BaseOptions.builder().setModelAssetPath("interview-$name.task").build()
+    private val detector=lazy { FaceLandmarker.createFromOptions(context.applicationContext,
+        FaceLandmarker.FaceLandmarkerOptions.builder().setBaseOptions(model("face")).setNumFaces(4)
+            .setMinFaceDetectionConfidence(.48f).setMinFacePresenceConfidence(.55f)
+            .setOutputFacialTransformationMatrixes(true).build()) }
+    private val skeleton=lazy { PoseLandmarker.createFromOptions(context.applicationContext,
+        PoseLandmarker.PoseLandmarkerOptions.builder().setBaseOptions(model("pose")).setNumPoses(2)
+            .setMinPoseDetectionConfidence(.46f).build()) }
+    override fun close(){if(detector.isInitialized())detector.value.close();if(skeleton.isInitialized())skeleton.value.close()}
+    private var previous:List<PointF>?=null
+    private var lastBox:RectF?=null
+    private var lastAt=-1L
+    private var start=0L
+    private var track=0
+    private var pick:Pick27?=null
+    private var lost=false
+    private var blinks=0
+    private var closedAt=-1L
+    private var hadOpen=false
+    private val baseline=mutableMapOf<Signal27,Float>()
+    private val count=mutableMapOf<Signal27,Int>()
+    private val history=ArrayDeque<Sample27>()
+    private var event:Note27?=null
+    private var resetAt=-1L
+    private var mouthOpen=false
+    private var jawLow=false
+    private val openings=ArrayDeque<Long>()
+    private val cycles=ArrayDeque<Long>()
+    private var lastPose=-1L
+    private var poseDots=listOf<PointF>()
+    private var poseScore:Float?=null
+    fun reset(){
+        previous=null;lastBox=null;lastAt=-1L;lost=false;pick=null
+        baseline.clear();count.clear();history.clear();openings.clear();cycles.clear()
+        blinks=0;closedAt=-1;hadOpen=false;event=null;mouthOpen=false;jawLow=false
+        lastPose=-1L;poseDots=emptyList();poseScore=null;resetAt=-1L
+    }
+    private fun degrees(y:Float,x:Float)=Math.toDegrees(atan2(y,x).toDouble()).toFloat()
+    private fun box(p:List<PointF>)=RectF(p.minOf{it.x},p.minOf{it.y},p.maxOf{it.x},p.maxOf{it.y})
+    private fun point(x:Float,y:Float)=PointF(x.coerceIn(0f,1f),y.coerceIn(0f,1f))
+    private fun blend(p:PointF,q:PointF,a:Float)=PointF(p.x+(q.x-p.x)*a,p.y+(q.y-p.y)*a)
+    private fun distance(a:PointF,b:PointF,aspect:Float)=hypot(a.x-b.x,(a.y-b.y)/aspect)
+    private fun empty(ms:Long,boxes:List<RectF>,title:String)=Frame27(ms,boxes,-1,track,emptyList(),emptyMap(),emptyList(),emptyMap(),emptyMap(),null,title)
+    fun read(input:Bitmap,ms:Long,plan:Plan27):Frame27 {
+        if(ms<lastAt)reset()
+        val aspect=input.width.toFloat()/input.height
+        val next=plan.picks.lastOrNull{it.ms<=ms}
+        if(next!=pick){reset();pick=next}
+        if(next==null && plan.requireTap)return empty(ms,emptyList(),"Tap a face to measure")
+        val frame=BitmapImageBuilder(input.copy(Bitmap.Config.ARGB_8888,false)).build()
+        try {
+            val found=detector.value.detect(frame)
+            val faces=found.faceLandmarks().map{f->f.map{point(it.x(),it.y())}}
+            val boxes=faces.map(::box)
+            val locked=plan.on("Subject lock") || next!=null
+            val old=lastBox
+            if(old!=null && ms-lastAt>850L){
+                if(locked)lost=true else reset()
+            }
+            if(lost)return empty(ms,boxes,"Lock lost  /  Tap to reacquire")
+            if(faces.isEmpty())return empty(ms,boxes,"Waiting for a face")
+            val active=when {
+                lastBox!=null -> {
+                    val anchor=requireNotNull(lastBox)
+                    val ranked=boxes.indices.map{i->
+                        val b=boxes[i]
+                        val d=hypot((b.centerX()-anchor.centerX())/anchor.width().coerceAtLeast(.04f),
+                            (b.centerY()-anchor.centerY())/anchor.height().coerceAtLeast(.04f))
+                        i to d+abs(ln((b.width()/anchor.width().coerceAtLeast(.01f)).coerceAtLeast(.01f)))*.48f
+                    }.sortedBy{it.second}
+                    if(ranked.first().second>.67f || (ranked.size>1 && ranked[1].second-ranked[0].second<.20f)){
+                        if(locked)return empty(ms,boxes,"Uncertain match  /  tracking paused")
+                        reset();boxes.indices.maxBy{boxes[it].width()}
+                    }else ranked.first().first
+                }
+                next!=null -> {
+                    val u=next.aspect/aspect
+                    val fx=if(next.fill)min(1f,u) else max(1f,u)
+                    val fy=if(next.fill)min(1f,1f/u) else max(1f,1f/u)
+                    val x=.5f+(next.x-.5f)*fx*(if(next.mirror)-1 else 1)
+                    val y=.5f+(next.y-.5f)*fy
+                    val hit=boxes.indices.filter{boxes[it].contains(x,y)}
+                    if(hit.size!=1)return empty(ms,boxes,"Select a visible face")
+                    hit.first()
+                }
+                else -> boxes.indices.maxBy{boxes[it].width()*boxes[it].height()}
+            }
+            val face=faces[active]
+            if(face.size<478 || boxes[active].width()*input.width < 46f)return empty(ms,boxes,"Move closer")
+            if(lastBox==null){start=ms;track++}
+            val dt=(ms-lastAt).coerceAtLeast(1L)
+            val oldDots=previous?.takeIf{dt<=330}
+            val smooth=if(oldDots==null)1f else (1f-exp(-dt/(100f-plan.sensitivity*.72f))).coerceIn(.35f,.98f)
+            val points=face.mapIndexed{i,v->if(oldDots==null)v else blend(oldDots[i],v,smooth)}.toMutableList()
+            lastBox=box(points)
+            val v=linkedMapOf<Signal27,Float>()
+            fun add(s:Signal27,x:Float){if(x.isFinite())v[s]=x}
+            fun dist(i:Int,j:Int)=distance(points[i],points[j],aspect)
+            val width=dist(234,454).coerceAtLeast(.035f)
+            fun units(i:Int,j:Int)=100f*dist(i,j)/width
+            fun first(s:Signal27,x:Float):Float {
+                if(ms-start<=plan.baseMs || s !in baseline){
+                    val n=(count[s]?:0)+1
+                    count[s]=n;baseline[s]=(baseline[s]?:0f)*(n-1f)/n+x/n
+                }
+                return baseline.getValue(s)
+            }
+            val eye=(dist(159,145)/dist(33,133).coerceAtLeast(.005f)+dist(386,374)/dist(362,263).coerceAtLeast(.005f))*50
+            add(Signal27.EYE,eye)
+            if(dt>330){closedAt=-1;hadOpen=false}
+            if(eye>20){
+                if(closedAt>=0 && ms-closedAt in 25L..470L)blinks++
+                closedAt=-1;hadOpen=true
+            }else if(eye<13 && hadOpen){closedAt=ms;hadOpen=false}
+            if(ms-start>=5000)add(Signal27.BLINK,blinks*60000f/(ms-start))
+            if(eye>15){
+                fun iris(i:Int,l:Int,r:Int):Float {
+                    val a=points[l];val b=points[r];val c=points[i]
+                    val x=b.x-a.x;val y=(b.y-a.y)/aspect
+                    return 100*(((c.x-a.x)*x+(c.y-a.y)/aspect*y)/(x*x+y*y).coerceAtLeast(.00001f)-.5f)
+                }
+                val offset=(iris(468,33,133)+iris(473,362,263))/2
+                if(abs(offset)<50)add(Signal27.IRIS,offset)
+            }
+            val l=units(105,159);val r=units(334,386)
+            add(Signal27.BROW,(l+r)*.5f);add(Signal27.ASYM,abs(l-r))
+            val forehead=units(10,9)
+            add(Signal27.FOREHEAD,forehead-first(Signal27.FOREHEAD,forehead))
+            val gap=units(13,14)
+            add(Signal27.GAP,gap);add(Signal27.LIP,units(0,13)+units(14,17))
+            val lip=units(61,1)
+            add(Signal27.MOUTH,lip-first(Signal27.MOUTH,lip))
+            val chin=(points[152].y-points[1].y)*100/aspect/width
+            val side=(points[152].x-points[1].x)*100/width
+            val travel=chin-first(Signal27.CHIN,chin)
+            add(Signal27.CHIN,travel);add(Signal27.SIDE,side-first(Signal27.SIDE,side))
+            val window=history.filter{ms-it.ms<=2000}.mapNotNull{it.values[Signal27.CHIN]}+travel
+            if(window.size>2)add(Signal27.JAW,window.max()-window.min())
+            if(gap>3.6f)mouthOpen=true
+            if(gap<1.8f && mouthOpen){openings.addLast(ms);mouthOpen=false}
+            if(travel>2.4f)jawLow=true
+            if(travel<.8f && jawLow){cycles.addLast(ms);jawLow=false}
+            for(q in listOf(openings,cycles))while(q.isNotEmpty() && ms-q.first()>2000L)q.removeFirst()
+            if(ms-start>=2000){add(Signal27.SPEECH,openings.size/2f);add(Signal27.CYCLE,cycles.size/2f)}
+            val matrix=found.facialTransformationMatrixes().orElse(emptyList()).getOrNull(active)
+            if(matrix!=null && matrix.size==16){
+                add(Signal27.YAW,degrees(-matrix[2],hypot(matrix[0],matrix[1])))
+                add(Signal27.PITCH,degrees(matrix[6],matrix[10]))
+                add(Signal27.ROLL,degrees(-matrix[1],matrix[0]))
+            }
+            if(lastPose<0 || ms-lastPose>=145){
+                poseDots=emptyList();poseScore=null;lastPose=ms
+                val pose=skeleton.value.detect(frame).landmarks().filter{p->
+                    p.size>24 && boxes[active].contains(p[0].x(),p[0].y()) &&
+                        listOf(11,12).all{j->p[j].visibility().orElse(0f)>.55f && p[j].x() in 0f..1f && p[j].y() in 0f..1f}
+                }.singleOrNull()
+                if(pose!=null) {
+                    poseScore=min(pose[11].visibility().orElse(0f),pose[12].visibility().orElse(0f))*100
+                    val a=point(pose[12].x(),pose[12].y());val b=point(pose[11].x(),pose[11].y())
+                    val mid=blend(a,b,.5f)
+                    poseDots=listOf(a,b,mid)
+                    if(listOf(23,24).all{pose[it].visibility().orElse(0f)>.6f && pose[it].y() in 0f..1f})
+                        poseDots+=point((pose[23].x()+pose[24].x())/2,(pose[23].y()+pose[24].y())/2)
+                    val prev=oldDots?.getOrNull(480)
+                    if(prev!=null && dt<=320 && resetAt>=0 && ms>resetAt)
+                        add(Signal27.BODY,100000f*distance(prev,mid,aspect)/(ms-resetAt))
+                    resetAt=ms
+                }
+            }
+            if(poseDots.isNotEmpty()){
+                points.addAll(poseDots)
+                val a=points[478];val b=points[479];val m=points[480]
+                add(Signal27.SLOPE,degrees((b.y-a.y)/aspect,abs(b.x-a.x)))
+                add(Signal27.LIFT,first(Signal27.LIFT,m.y*100)-m.y*100)
+                add(Signal27.NECK,degrees(points[152].x-m.x,(m.y-points[152].y)/aspect))
+                points.getOrNull(481)?.let{add(Signal27.POSTURE,degrees(m.x-it.x,(it.y-m.y)/aspect))}
+                poseScore?.let{add(Signal27.VIS,it)}
+            }
+            val enabled=v.filterKeys{plan.on(it.name)}
+            val back=history.lastOrNull{ms-it.ms>=300}?.takeIf{ms-it.ms<620}
+            if(ms-start>=plan.baseMs && back!=null && ms-(event?.ms?:-2000L)>1250){
+                val high=enabled.keys.maxByOrNull{s->abs(enabled.getValue(s)-(back.values[s]?:enabled.getValue(s)))/s.threshold}
+                if(high!=null) {
+                    val before=back.values[high]
+                    val after=enabled.getValue(high)
+                    if(before!=null && abs(after-before)>high.threshold*(1.45f-.009f*plan.sensitivity))event=Note27(ms,high,before,after)
+                }
+            }
+            val heat=mutableMapOf<Int,Float>();val delta=mutableMapOf<Int,PointF>()
+            if(oldDots!=null)for(i in (enabled.keys.map{it.point}+listOf(50,280,9,1,234,454)).distinct()){
+                val q=oldDots.getOrNull(i)?:continue
+                val p=points.getOrNull(i)?:continue
+                heat[i]=(distance(p,q,aspect)*2200f/dt/width).coerceIn(0f,1f)
+                delta[i]=PointF(p.x-q.x,p.y-q.y)
+            }
+            history.addLast(Sample27(ms,track,enabled))
+            while(ms-history.first().ms>5000L)history.removeFirst()
+            previous=points;lastAt=ms
+            val detail=if(plan.on("Detail zoom") && plan.density>=2 && plan.style!=4){
+                val center=points[13]
+                val w=(width*input.width*.55f).roundToInt().coerceIn(8,input.width)
+                val h=(w*.54f).toInt().coerceIn(4,input.height)
+                Bitmap.createBitmap(input,(center.x*input.width-w/2).toInt().coerceIn(0,input.width-w),
+                    (center.y*input.height-h/2).toInt().coerceIn(0,input.height-h),w,h)
+            }else null
+            return Frame27(ms,boxes,active,track,points,enabled,history.toList(),heat,delta,
+                event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail)
+        }finally{frame.close()}
+    }
+}

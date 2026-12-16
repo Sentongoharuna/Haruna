@@ -1,0 +1,72 @@
+package com.sentongoharuna.pulse
+
+import android.content.Context
+import android.graphics.*
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import androidx.media3.effect.CanvasOverlay
+import java.io.File
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Read upright frames at source timestamps. Preview crop, delays and dropped preview frames
+ * cannot change encoded positions. Only publish the report after the output passes verification. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal class InterviewExport27(private val app:Context,private val source:Uri,private val plan:Plan27):CanvasOverlay(true) {
+    private var reader:MediaMetadataRetriever?=null
+    private val tracking=Motion27(app)
+    private val art=Graphics27()
+    private var last:Frame27?=null
+    private val events=JSONArray()
+    private val file=File(app.cacheDir,"take-"+UUID.randomUUID()+".csv")
+    private var out:java.io.BufferedWriter?=null
+    private var count=0
+    private var eventAt=-1L
+    private var released=false
+    override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
+        val now=presentationTimeUs.coerceAtLeast(0)/1000
+        val past=last
+        if(past==null || now<past.ms || now-past.ms>=62 || plan.picks.any{it.ms>past.ms && it.ms<=now}){
+            val input=reader?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,source)}
+            val bitmap=requireNotNull(input.readRecognitionFrame(presentationTimeUs,820)){"Interview frame unavailable"}
+            val frame=try{tracking.read(bitmap,now,plan)}finally{bitmap.recycle()}
+            last=frame
+            if(frame.active>=0)count++
+            if(plan.on("Local report")){
+                val writer=out?:file.bufferedWriter().also{
+                    out=it;it.write("elapsed_ms,track,faces,state,"+Signal27.entries.joinToString(","){s->s.title+" ("+s.unit+")"}+",event\n")
+                }
+                writer.write("$now,${if(frame.active>=0)frame.track else ""},${frame.boxes.size},${frame.status},")
+                writer.write(Signal27.entries.joinToString(","){s->frame.values[s]?.let{display27(it)}?:""})
+                writer.write(","+(frame.event?.takeIf{it.ms==now}?.message?:"")+"\n")
+            }
+            frame.event?.let{e->
+                if(plan.on("Auto bookmarks") && e.ms>eventAt){
+                    events.put(JSONObject().put("t",e.ms).put("text",e.message));eventAt=e.ms
+                }
+            }
+        }
+        canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
+        art.draw(canvas,requireNotNull(last),plan,now)
+    }
+    @Synchronized fun publish(uri:Uri) {
+        out?.flush()
+        val dir=File(app.filesDir,"interviews27").apply{mkdirs()}
+        val report=if(plan.on("Local report") && file.exists()) {
+            val safe=File(dir,UUID.randomUUID().toString()+".csv")
+            file.copyTo(safe);file.delete();safe.name
+        }else ""
+        val meta=JSONObject().put("uri",uri.toString()).put("source",source.toString()).put("count",count)
+            .put("events",events).put("report",report).put("time",System.currentTimeMillis())
+        val saved=app.duSharedPreferences("interview27.takes",0)
+        saved.edit().putString(uri.toString(),meta.toString()).putString("last",uri.toString()).apply()
+    }
+    override fun release(){
+        if(!released){
+            released=true
+            synchronized(this){out?.close();out=null}
+            try{tracking.close()}finally{reader?.release();reader=null;super.release()}
+        }
+    }
+}

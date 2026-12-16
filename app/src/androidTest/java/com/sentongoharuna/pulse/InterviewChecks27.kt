@@ -1,0 +1,88 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.graphics.*
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import java.io.File
+import java.util.concurrent.*
+import org.json.JSONObject
+
+/** CI-only stock interview, installed with run-as. No footage is packaged with the application. */
+internal fun checkExport27(test:Instrumentation,app:Context) {
+    val src=File(app.filesDir,"fixture27.mp4")
+    check(src.length()>100000)
+    val dir=File(app.filesDir,"evidence27").apply{mkdirs()}
+    val plan=Plan27(0,0xff6eeadd.toInt(),density=3,speaker="DU   /   INTERVIEW CAM")
+    val before=src.length()
+    val result=CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
+    val input=Uri.fromFile(src)
+    val meta=DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("DU27_Interview","INTERVIEW",System.currentTimeMillis(),
+        "",null,null,null,null,null,null,null,true,brandSelection=DevelopUgandaBrandMetadataStore.Snapshot("","","","",false,emptySet()),interviewPlan=plan)
+    test.runOnMainSync {
+        DevelopUgandaFivemods9DualOutputExporter(app,{false}){result.complete(it)}.enqueue(input,meta)
+    }
+    val outcome=result.get(520,TimeUnit.SECONDS)
+    val uri=requireNotNull(outcome.brandUri){outcome.detail}
+    check(src.length()==before)
+    val output=File(dir,"Interview.mp4")
+    app.contentResolver.openInputStream(uri)!!.use{f->output.outputStream().use{f.copyTo(it)}}
+    val record=JSONObject(requireNotNull(app.duSharedPreferences("interview27.takes",0).getString(uri.toString(),null)))
+    val file=File(app.filesDir,"interviews27/"+record.getString("report"))
+    file.copyTo(File(dir,"Readings.csv"),true)
+    val rows=file.readLines()
+    val timed=rows.drop(1).map{it.split(",")}
+    val columns=rows.first().split(",")
+    for(s in listOf("Eye opening","Lip opening","Chin travel","Head yaw")){
+        val column=columns.indexOfFirst{it.startsWith(s)}
+        check(timed.mapNotNull{it[column].toFloatOrNull()}.distinct().size>=4){"Missing changing $s"}
+    }
+    check(record.getInt("count")>30)
+    check(record.getJSONArray("events").length()>0)
+    val clean=MediaMetadataRetriever()
+    val burn=MediaMetadataRetriever()
+    try{
+        clean.setDataSource(src.absolutePath);burn.setDataSource(output.absolutePath)
+        val duration=burn.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+        check(duration in 9800..10200)
+        check(clean.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)==burn.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT))
+        for(ms in listOf(1000L,4450L,8050L)){
+            val a=requireNotNull(clean.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST))
+            val b=requireNotNull(burn.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST))
+            check(a.width==b.width && a.height==b.height)
+            var marks=0;var data=0
+            for(y in 0 until b.height step 2)for(x in 0 until b.width step 2){
+                val q=a.getPixel(x,y);val k=b.getPixel(x,y)
+                if(kotlin.math.abs(Color.red(q)-Color.red(k))>45){
+                    if(y in b.height/4..b.height*2/3 && Color.green(k)-Color.red(k)>35)marks++
+                    if(y>b.height*4/5)data++
+                }
+            }
+            File(dir,"Decoded-$ms.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
+            check(marks>30 && data>1500){"No encoded graphics at $ms / $marks / $data"}
+            a.recycle();b.recycle()
+        }
+        Motion27(app).use{m->
+            var frame:Frame27?=null
+            for(i in 0..24){
+                val image=requireNotNull(clean.readRecognitionFrame(3200000L+i*80000L,820))
+                frame=m.read(image,i*80L,plan);image.recycle()
+            }
+            val selected=requireNotNull(frame)
+            check(selected.active>=0)
+            val renderer=Graphics27()
+            for(i in 0..4){
+                val image=requireNotNull(clean.getFrameAtTime(5120000,MediaMetadataRetriever.OPTION_CLOSEST)).copy(Bitmap.Config.ARGB_8888,true)
+                renderer.draw(Canvas(image),selected,plan.copy(style=i),selected.ms)
+                File(dir,"Style-$i.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+                image.recycle()
+            }
+            val blank=Bitmap.createBitmap(320,480,Bitmap.Config.ARGB_8888).apply{eraseColor(Color.GRAY)}
+            check(m.read(blank,3060,plan).values.isEmpty())
+            check(m.read(blank,3200,plan.copy(requireTap=true)).values.isEmpty())
+            blank.recycle()
+        }
+        File(dir,"checks.txt").writeText("Verified Android export, clean source, independent decode and changing metrics.\nFrames with tracking: "+record.getInt("count")+"\nBookmarks: "+record.getJSONArray("events").length())
+    }finally{clean.release();burn.release()}
+}

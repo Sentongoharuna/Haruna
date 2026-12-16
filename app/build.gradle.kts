@@ -32,8 +32,8 @@ android {
         minSdk = 24
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29836
-        versionName = "298.36-island-control"
+        versionCode = 29837
+        versionName = "298.37-interview"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -41,8 +41,8 @@ android {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
-                applicationIdSuffix = ".camera26"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 26"
+                applicationIdSuffix = ".camera27"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 27"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -190,3 +190,23 @@ tasks.named("preBuild") { dependsOn(prepareTypedTracker) }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }.configureEach {
     dependsOn(prepareTypedTrackerTest)
 }
+
+// Versioned CPU models packaged for offline Interview Cam. Verify the bytes before bundling.
+val interviewAssets = layout.buildDirectory.dir("generated/interview27/assets")
+val prepareInterviewModels by tasks.registering {
+    val assets = listOf(
+        Triple("face", "face_landmarker/face_landmarker", "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"),
+        Triple("pose", "pose_landmarker/pose_landmarker_lite", "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a")
+    )
+    outputs.dir(interviewAssets)
+    inputs.property("checksums", assets.joinToString())
+    doLast {
+        for ((name, path, sha) in assets) {
+            val file = path.substringAfter('/') + ".task"
+            prepareTrackerAsset(interviewAssets.get().file("interview-$name.task").asFile,
+                temporaryDir.resolve(file), "https://storage.googleapis.com/mediapipe-models/$path/float16/1/$file", sha)
+        }
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(interviewAssets)
+tasks.named("preBuild") { dependsOn(prepareInterviewModels) }
