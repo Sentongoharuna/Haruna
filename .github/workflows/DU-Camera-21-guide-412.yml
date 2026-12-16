@@ -1,0 +1,157 @@
+name: Illustrated camera guide for build 412
+on:
+  push:
+    branches:
+      - 'codex/du29831-illustrated-guide-412'
+    paths:
+      - '.github/workflows/DU-Camera-21-guide-412.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            app/src/main/java/com/sentongoharuna/pulse/EngineIndex.kt
+      - uses: actions/download-artifact@v4
+        with:
+          name: DU29831-CAMERA-ENGINE-PREVIEW-412
+          path: island-checks
+          run-id: 49705791646
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: DU29831-CAMERA-ENGINE-FIELD19-412
+          path: studio-checks
+          run-id: 49705791646
+          github-token: ${{ github.token }}
+      - name: Verify camera checks and embed the screenshots from build 412
+        run: |
+          python3 - <<'PY'
+          """Build an offline field manual from the screenshots produced by camera run 412."""
+          from pathlib import Path
+          from html import escape
+          from base64 import b64encode
+          import csv, hashlib, os, re
+          
+          run="49705791646"
+          num="412"
+          directory=Path("island-checks")
+          studio=Path("studio-checks")
+          out=Path("guide21")
+          out.mkdir(exist_ok=True)
+          source=Path("app/src/main/java/com/sentongoharuna/pulse/EngineIndex.kt").read_text()
+          items={int(n):(t,hint) for n,t,hint in re.findall(r'"(\d+)\|([^|]+)\|([^"]+)"',source)}
+          assert sorted(items)==list(range(41,81))
+          names=[]
+          def picture(prefix,label,fold=False):
+              suffix="Fold" if fold else "Phone"
+              path=studio/("Workflow-Studio19Home"+suffix+".png") if prefix=="Studio" else directory/("Workflow-Island"+prefix+suffix+".png")
+              if not path.is_file():
+                  print("No screenshot available",path)
+                  return ""
+              raw=path.read_bytes()
+              assert raw.startswith(b"\x89PNG\r\n\x1a\n")
+              names.append(path.name)
+              caption=escape(label+" · "+("Unfolded" if fold else "Phone"))
+              return f'<figure><figcaption>{caption}</figcaption><img loading="lazy" alt="{caption}" src="data:image/png;base64,{b64encode(raw).decode()}"></figure>'
+          def pair(name,label):
+              return '<div class="grid">'+picture(name,label)+picture(name,label,True)+'</div>'
+          def panel(text,name):
+              return '<details><summary>'+escape(text)+'</summary>'+pair(name,text)+'</details>'
+          page="""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Camera 21 · Field guide</title>
+          <style>
+          *{box-sizing:border-box}html{color-scheme:dark;scroll-padding-top:72px}body{background:#091521;color:#f5f7ff;font:16px/1.53 system-ui,sans-serif;max-width:1120px;margin:auto;padding:22px clamp(12px,3vw,40px)}p,li{color:#cbd9e8}h1,h2{letter-spacing:-.04em;line-height:1.1;margin:14px 0}h1{font-size:clamp(40px,7vw,68px)}h2{font-size:clamp(26px,4vw,40px)}h3{margin-bottom:7px}a,summary{color:#aad6ff}strong{color:white}small,b{color:#8de9cd;letter-spacing:.06em;font:600 14px monospace}b{margin-right:10px}section{margin:36px 0}figure,article,aside{border:1px solid #516b82;border-radius:18px;padding:14px;background:#0d1d2e;margin:0;min-width:0}img{max-height:78vh;margin:auto;display:block;width:100%;object-fit:contain}figcaption{margin-bottom:10px;color:#bbd3ea;font-size:14px}details{margin-top:12px}summary{cursor:pointer;padding:10px 0;font-weight:600}nav{display:flex;gap:4px;position:sticky;top:0;background:#091521;padding:10px 0;z-index:1}nav a{font-size:clamp(11px,3vw,15px);color:white;border:1px solid #516b82;border-radius:10px;text-align:center;flex:1;text-decoration:none;padding:8px 2px}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));margin:12px 0}article p{margin:5px 0}span{word-break:break-all}footer{font-size:14px;border-top:1px solid #536d82;padding:14px 0}
+          </style></head><body>"""
+          page+=f'<small>DEVELOP UGANDA &nbsp; / &nbsp; V298.31</small><h1>DU Camera 21</h1><a href="https://github.com/Sentongoharuna/Haruna/actions/runs/{run}">GitHub Actions #{num}</a>'
+          page+="""<p>Install the APK from this run. DU Camera 21 includes the Engine 20 upgrades and has its own private settings. You can keep DU Engine 20 installed.</p>
+          <nav><a href="#Layouts">Layouts</a><a href="#Live">Live</a><a href="#Music">Music</a><a href="#Widgets">Widgets</a><a href="#Engine">Engine</a></nav>
+          <section id="Layouts"><small>01 &nbsp; / &nbsp; CAMERA LAYOUT</small><h2>Choose your controls</h2>
+          <p>From Home, open Field Studio and select Layout, then choose your level. In Main, Live, TikTok, Status or Interview, tap the Island at the top and choose Layout. From Beginner you can also tap Adjust, then Layout. Changing layout keeps the current capture mode.</p>"""
+          page+=panel("Where to find Layout, Island and music","Studio")
+          for i,(name,text) in enumerate([
+           ("Beginner","Choose Photo or Video, flip the lens or open Adjust. Zoom, Light and the latest take are one menu away."),
+           ("Enthusiast","The first row gives you Zoom, Light, Focus and Detail. The next row has modes, Looks, Framing and More."),
+           ("Pro","The default console keeps Q Main, LUT and the mode wheel. Scroll the bottom strip to Dials. Choose a Pro or Expert capture mode for supported manual lens settings.")]):
+              page+=f"<h3>{name}</h3><p>{text}</p>"+pair("17Layout"+str(i),name)
+          page+="""<aside><strong>One card style</strong><p>Open Layout and scroll down to select Outline or Raised 3D. The card style follows you through the app. Use Match camera to link the music player palette.</p></aside></section>
+          <section id="Live"><small>02 &nbsp; / &nbsp; LIVE CONTROLS</small><h2>Adjust while you watch</h2>
+          <p>In Enthusiast or Pro, expand the Island and tap Live controls. Step back using the top left key. Move shifts the panel so you can see another part of the picture. Close restores the full picture.</p>"""
+          page+=panel("Expanded Island","17Open")
+          for code,name,detail in [
+           ("Light21","Light and brightness","Exposure compensation changes the picture when available. Screen only controls display brightness. Return it to System to remove the override."),
+           ("Dials21","Pro dials","Drag up or right to increase and down or left to decrease. Use − or + for a single step. ISO and shutter need an idle lens with manual sensor support. Select Meter again to leave manual exposure."),
+           ("Nested21","Open a camera check","Tap Workflow, Prepare, Engine and 46 to compare sharpness across a chart photo. Follow the same route to all 40 Engine tools."),
+           ("Signals21","Island readings","Open Island and select a stage. Turn local readings on or off or open Pins to choose three compact readings. Restore shared Island settings removes local overrides.")]:
+              page+=f"<h3>{name}</h3><p>{detail}</p>"+pair("17"+code,name)
+          page+="""<p>File pickers, specialised editors, permissions and some capture settings use separate screens. Finish a take before changing mode. Options vary by camera and device.</p></section>
+          <section id="Music"><small>03 &nbsp; / &nbsp; FLOATING ISLAND</small><h2>Music above other apps</h2>
+          <ol><li>Open Field Studio, select Layout and scroll to Floating Island.</li><li>Tap Choose music on this phone. Select one or more audio files in the Android picker.</li>
+          <li>Tap Allow display over other apps and enable it for DU Camera 21. Return and tap Start above other apps.</li><li>Go to the phone home screen. Tap the floating bar and press Play. Drag the header to reposition it. Use the progress bar to seek.</li></ol>
+          <p>Set closed width, open width, height, corner radius and skin. Choose Play through, Repeat queue, Repeat track or Shuffle. Clearing selected music forgets the queue and leaves the files intact. Playback pauses when the viewfinder opens. Stop Island closes the floating bar and player.</p>"""
+          page+=pair("Music21","Music above the Android launcher")
+          page+="""</section><section id="Widgets"><small>04 &nbsp; / &nbsp; HOME SCREEN</small><h2>Set up a widget</h2>
+          <p>Long-press a blank part of the Android home screen. Choose Widgets and find DU Camera 21. Add a widget and drag its edge to make room for more controls.</p>
+          <p>In Live controls, tap Widgets. Choose Camera, Readiness, Budget or Next shot. Select Expanded and choose a camera. Tap the three key settings to cycle through actions.</p>
+          <p>The Glass, Pin lights and Bars options show up to six readings at refresh. From left to right these are battery, storage, heat, charging, recording and floating Island status. Grey means inactive or unavailable.</p>"""
+          page+=pair("17Widget21","Camera shortcuts widget")
+          page+="""</section><section id="Engine"><small>05 &nbsp; / &nbsp; CAMERA ENGINE</small><h2>All 40 camera upgrades</h2>
+          <p>Tap Engine on the Pro dial or expand the Island and tap Camera Engine. Select a stage and a numbered card. ON or OFF sets a local choice for this camera and profile. Restore inherited removes the local choice. The first 40 tools remain in Field Studio.</p>
+          <aside><strong>Try a recording</strong><p>Run Prepare 51 as a rehearsal. For a noisy shot, use Shoot 60 to render a separate copy. Open Review 74 to compare the copy with the original. For a building project, try Direct 72 and compare two dates in Review 79.</p></aside>
+          <p>Keep the original files. RAW detail burst uses a central 1600 × 1200 crop of supported uncompressed 16-bit Bayer DNGs. Several effects process saved copies. Lens support determines whether manual settings can be applied.</p></section>"""
+          stages=["Home","Prepare","Shoot","Direct","Review"]
+          page+='<nav>'+''.join(f'<a href="#{s}">{s}</a>' for s in stages)+'</nav>'
+          bounds=[41,45,53,68,74,81]
+          for i,name in enumerate(stages):
+              page+=f'<section id="{name}"><small>{bounds[i]}–{bounds[i+1]-1} &nbsp; / &nbsp; CAMERA ENGINE</small><h2>{name}</h2>'
+              page+=pair("17Engine"+name,name)+'<div class="grid">'
+              for k in range(bounds[i],bounds[i+1]):
+                  title,hint=items[k]
+                  page+=f'<article><b>{k}</b><strong>{escape(title)}</strong><p>{escape(hint)}</p></article>'
+              page+='</div>'
+              for k in (42,46,51,53,60,68,69,74,78):
+                  if k in range(bounds[i],bounds[i+1]):
+                      page+=panel(str(k)+" · "+items[k][0],"17Engine"+str(k))
+              page+='</section>'
+          page+='<details><summary>All five cameras</summary>'
+          for name in ["MAIN","LIVE","TIKTOK","STATUS","INTERVIEW"]:
+              page+=pair("17"+name,name.title())
+          page+='</details>'
+          assert len(set(names))>=53
+          assert 'OK (8 device tests)' in (directory/'checks.txt').read_text()
+          assert 'OK (4 device tests)' in (studio/'checks.txt').read_text()
+          logs=(directory/'android.log').read_text(errors='replace')
+          for sample in ['Three layouts share the same preview','Engine 60 and 74','Floating music • WAV advanced']:
+              print(sample, logs.count(sample))
+          if logs.count('Three layouts share the same preview')>=2 and logs.count('Floating music • WAV advanced')>=2:
+              page+='<aside><strong>Emulator checks</strong><p>The three layouts used the same preview and the nested shortcut opened Engine 46. A WAV test file played above the Android launcher and paused after resizing and changing the skin. Both tests passed on phone and unfolded layouts.</p></aside>'
+          page+='<footer><strong>Android 15 emulator · '+str(len(names))+' screenshots</strong>'
+          csv_file=directory/"live.csv"
+          if csv_file.is_file():
+              data=csv_file.read_text()
+              readings=list(csv.DictReader(line for line in data.splitlines() if not line.startswith("#")))
+              print("Logged readings",len(readings),"AE and AWB locked",sum(r.get('ae_lock')==r.get('awb_lock')=='true' for r in readings))
+              print("Recording time", re.findall('recorded_ns=[0-9]+',data)[:1])
+              if readings and all(r.get("ae_lock")==r.get("awb_lock")=="true" for r in readings):
+                  page+=f'<p>Exposure and white balance were locked across {len(readings):,} logged readings in the Live test.</p>'
+          page+='<p>Test screens use simulated cameras. Verify focus, low-light detail and supported formats on the phone you will use. The music test checks playback position. Speaker sound still needs a phone test.</p></footer></body></html>'
+          target=out/("DU-Camera-21-"+num+"-Guide.html")
+          target.write_text(page,encoding="utf-8")
+          print("Camera guide",target,len(names),"screenshots",len(items),"tools",hashlib.sha256(target.read_bytes()).hexdigest())
+          
+          PY
+      - name: Upload illustrated camera guide
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU-Camera-21-412-Guide
+          path: guide21/DU-Camera-21-412-Guide.html
+          if-no-files-found: error
+          retention-days: 14
