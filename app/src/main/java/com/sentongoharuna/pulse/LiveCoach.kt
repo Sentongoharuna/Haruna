@@ -93,7 +93,7 @@ internal object LiveCoach {
         }
 
     fun attachWindow(a:Activity,root:FrameLayout){
-        if(root.findViewWithTag<View>("hub26_title")!=null)return
+        if(root.findViewWithTag<View>("hub26_title")!=null || root.findViewWithTag<View>("i27_close")!=null)return
         if (a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(guideTag) != null) return
         observeWindow(a, root)
         if (root.findViewWithTag<View>(badgeTag) != null) return

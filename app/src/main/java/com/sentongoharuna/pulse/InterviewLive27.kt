@@ -31,6 +31,7 @@ internal class InterviewLive27(
     private var failure:String?=null
     var sheet:InterviewDesk27?=null
     val rolling get()=take!=null
+    val rendering get()=enabled && current.on("Live preview") && sample()?.active?.let{it>=0}==true
     @Volatile var allowed=false
         private set
     val enabled get()=allowed && prefs.getBoolean("readings",true)

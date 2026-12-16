@@ -1631,6 +1631,7 @@ class DevelopUgandaDirectorOverlayView(
             gridPaint
         )
 
+        val motionGraphics = (context as? DevelopUgandaCameraActivity)?.readings27?.rendering == true
         if (peopleMode && detectionBoxesEnabled) {
             val now = SystemClock.uptimeMillis()
             val safeTop = if (interviewObservationsEnabled) resources.displayMetrics.density * 68f else 0f
@@ -1639,7 +1640,7 @@ class DevelopUgandaDirectorOverlayView(
             } else {
                 h
             }
-            val boxes = synchronized(detectionLock) {
+            val boxes = if (motionGraphics) emptyList() else synchronized(detectionLock) {
                 if (lastDetectionAtMs == 0L || now - lastDetectionAtMs >
                     DevelopUgandaFivemods8Theme.motionDurationMs * 10L) {
                     detectionBoxes = emptyList()

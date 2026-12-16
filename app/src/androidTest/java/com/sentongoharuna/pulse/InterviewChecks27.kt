@@ -79,8 +79,20 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
                 File(dir,"Style-$i.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
                 image.recycle()
             }
+            // Calibrate from a user-selected target, respect disabled channels and confirm both
+            // the live renderer and lost-lock handling use the same source landmarks.
+            val sample=requireNotNull(clean.readRecognitionFrame(5120000L,820))
+            val r=selected.boxes[selected.active]
+            val tap=Pick27(0,r.centerX(),r.centerY(),sample.width.toFloat()/sample.height,false,true)
+            val choice=plan.copy(requireTap=true,off=setOf("GAP"),picks=listOf(tap))
+            val retarget=m.read(sample,1990L,choice)
+            check(retarget.active>=0 && Signal27.GAP !in retarget.values && Signal27.EYE in retarget.values)
+            val preview=sample.copy(Bitmap.Config.ARGB_8888,true)
+            renderer.draw(Canvas(preview),retarget,choice,1990L,true)
+            check(!preview.sameAs(sample))
+            preview.recycle();sample.recycle()
             val blank=Bitmap.createBitmap(320,480,Bitmap.Config.ARGB_8888).apply{eraseColor(Color.GRAY)}
-            check(m.read(blank,3060,plan).values.isEmpty())
+            check(m.read(blank,3060,choice).values.isEmpty())
             check(m.read(blank,3200,plan.copy(requireTap=true)).values.isEmpty())
             blank.recycle()
         }

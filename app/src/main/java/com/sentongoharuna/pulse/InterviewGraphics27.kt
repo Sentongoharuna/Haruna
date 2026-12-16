@@ -84,9 +84,62 @@ internal class Graphics27 {
                 }
             }
         }
-        for((i,b) in boxes.withIndex())if(plan.on("Face brackets") && (i==f.active || plan.on("Multi-person")))bracket(b,i==f.active)
+        for((i,b) in boxes.withIndex())if(plan.on("Face brackets") && (i==f.active || plan.on("Multi-person"))){
+            bracket(b,i==f.active)
+            if(i!=f.active && i in f.guests.indices && boxes.size>1){
+                val x0=b.left.coerceIn(edge,w-165f)
+                val y0=max(top+116f,b.top-62f)
+                panel(x0,y0,x0+122,y0+38)
+                text("G "+f.guests[i],x0+12,y0+28,23f,dim,code,95f)
+            }
+        }
         val header=if(style==3)"INTERVIEW   /   ON RECORD" else if(style==2)"DU   /   KINEMATICS" else "DU   /   INTERVIEW"
-        if(!preview && (plan.on("Interview title") || plan.on("Tracking status") || plan.on("Timestamps"))){
+        val lab=style==2
+        val rings=style==1
+        val broadcast=style==3
+        val status=plan.on("Tracking status")
+        val clock=plan.on("Timestamps")
+        val titleOn=plan.on("Interview title")
+        val answerIndex=plan.marks.indexOfLast{it<=now}
+        val guest=plan.speaker.ifBlank{"Interview Cam"}.take(38)
+        val trackText=if(a==null)"SEARCH" else f.status.uppercase()+"   /   "+f.track
+        val timeLabel=if(clock)clock27(now) else ""
+        val trackLabel=if(status)trackText else ""
+        val phase=((now*plan.pace*(if(rings)1.4 else 1.0)/320000.0)%1).toFloat()
+        if(!preview && broadcast) {
+            if(titleOn){
+                val y0=if(a!=null && a.bottom<bottom-257f)bottom-228f else top
+                val b=if(answerIndex>=0)"ANSWER  "+(answerIndex+1) else "INTERVIEW"
+                panel(edge,y0,edge+234,y0+48,accent,0,0f)
+                text(b,edge+19,y0+33,25f,0xff071625.toInt(),nums,205f)
+                panel(edge,y0+48,w*.69f,y0+126,0xf5081930.toInt(),0,0f)
+                line(edge,y0+48,edge,y0+126,accent,8f)
+                text(guest,edge+23,y0+101,41f,white,nums,w*.69f-edge-42)
+            }
+            if(clock || status){
+                panel(w-edge-253,top,w-edge,top+82f,0xe909162a.toInt(),0,4f)
+                text(timeLabel,w-edge-19,top+39,31f,white,code,210f,Paint.Align.RIGHT)
+                text(trackLabel,w-edge-19,top+66,20f,accent,nums,214f,Paint.Align.RIGHT)
+            }
+        }else if(!preview && (lab || rings || minimal) && (titleOn || clock || status)){
+            val rh=if(minimal)60f else 79f
+            val margin=if(rings)w*.11f else edge
+            panel(margin,top,w-margin,top+rh,if(lab)0xef081b28.toInt() else dark,fine,if(lab)0f else rh/2)
+            val y0=top+rh*.5f+9
+            val k=if(titleOn)guest+(if(answerIndex>=0)"  /  "+(answerIndex+1) else "") else ""
+            text(k,margin+28,y0,if(lab)24f else 27f,white,if(lab)code else font,w*.39f-margin)
+            if(status){
+                line(w*.49f,top+17,w*.49f,top+rh-17,fine)
+                text(trackLabel,w*.49f+18,y0,22f,accent,code,w*.23f)
+            }
+            text(timeLabel,w-margin-24,y0,24f,dim,code,w*.25f-margin,Paint.Align.RIGHT)
+            if(lab){
+                for(j in 0..40){
+                    val xx=margin+(w-margin*2)*j/40f
+                    line(xx,top+rh,xx,top+rh+if(j%5==0)17f else 7f,dark,1.9f)
+                }
+            }
+        }else if(!preview && (plan.on("Interview title") || plan.on("Tracking status") || plan.on("Timestamps"))){
             val y=top
             val showTitle=plan.on("Interview title")
             val title=if(plan.speaker.isNotBlank())plan.speaker.take(38) else header
@@ -112,8 +165,31 @@ internal class Graphics27 {
         }else {
             fun x(i:Int)=f.dots[i].x*w
             fun y(i:Int)=f.dots[i].y*h
-            val grid=if(minimal)0 else plan.density
-            if(plan.on("Landmarks") && grid>0){
+            val grid=if(minimal)0 else if(broadcast)1 else plan.density
+            if(rings && plan.on("Face brackets")){
+                val cx=a.centerX();val cy=a.centerY()
+                val rr=max(a.width(),a.height())*.57f
+                val arc=RectF(cx-rr,cy-rr,cx+rr,cy+rr)
+                circle(cx,cy,rr,alpha(dark,135),3f)
+                for(k in 0..71){
+                    val angle=k*PI.toFloat()/36f
+                    val dx=cos(angle);val dy=sin(angle)
+                    val r0=rr+(if(k%6==0)21f else 7f)
+                    line(cx+rr*dx,cy+rr*dy,cx+r0*dx,cy+r0*dy,if(k%6==0)accent else alpha(dark,150),2.3f)
+                }
+                if(plan.on("Scan")){
+                    ink(accent,4f)
+                    for(k in 0..3)c.drawArc(arc,phase*90+k*90,39f,false,p)
+                }
+            }
+            if(lab && plan.on("Landmarks")){
+                for(j in 0..8){
+                    val fy=a.top+a.height()*j/8;val fx=a.left+a.width()*j/8
+                    line(a.left,fy,a.right,fy,alpha(accent,59),1.5f)
+                    line(fx,a.top,fx,a.bottom,alpha(accent,59),1.5f)
+                }
+            }
+            if(plan.on("Landmarks") && grid>0 && !broadcast){
                 for((n,curve) in curves.withIndex()){
                     if(n>7 && grid<3 || n==0 && grid<2)continue
                     val col=alpha(accent,if(style==1)188 else if(n<=7)112 else 79)
@@ -123,7 +199,7 @@ internal class Graphics27 {
                     }
                 }
             }
-            if(plan.on("Crosshairs") && grid>0){
+            if(plan.on("Crosshairs") && grid>0 && !broadcast){
                 for(k in listOf(468,473,1,152)){
                     val u=x(k);val v=y(k)
                     circle(u,v,9f,alpha(accent,205),1.8f)
@@ -137,8 +213,8 @@ internal class Graphics27 {
                 if(f.dots.size>481)line(x(480),y(480),x(481),y(481),alpha(accent,154))
                 for(k in 478..480){circle(x(k),y(k),9f,accent,2f);circle(x(k),y(k),3f,white)}
             }
-            val phase=((now*plan.pace*(if(style==1)1.4 else 1.0)/320000.0)%1).toFloat()
-            if(plan.on("Scan") && grid>0 && style!=3){
+
+            if(plan.on("Scan") && grid>0 && !broadcast && !rings){
                 val sy=a.top+a.height()*phase
                 line(a.left,sy,a.right,sy,alpha(accent,65),1.6f)
                 for(u in listOf(a.left-13f,a.right+13f))line(u-8,sy,u+8,sy,accent,5f)
@@ -162,16 +238,23 @@ internal class Graphics27 {
                 circle(x(i),y(i),19f+phase*13,gold,3f)
             }
             val start=if(preview)top else top+110f
-            val floor=bottom-102f
-            val slots=when{minimal->2;grid==1->3;grid==2->5;else->8}
+            val lowerThird=broadcast && !preview && titleOn && a.bottom<bottom-257f
+            val floor=bottom-if(lowerThird)244f else 102f
+            val slots=when{minimal->2;broadcast->3;rings->4;grid==1->3;grid==2->5;else->8}
             val primary=listOf(Signal27.EYE,Signal27.GAP,Signal27.CHIN,Signal27.SLOPE,Signal27.BROW,
                 Signal27.YAW,Signal27.IRIS,Signal27.NECK)
-            val queue=(listOfNotNull(signal)+primary+Signal27.entries).distinct().filter{it in f.values && it.point<f.dots.size}
+            val priorities=when(style){
+                1->listOf(Signal27.EYE,Signal27.GAP,Signal27.IRIS,Signal27.ROLL)
+                2->listOf(Signal27.YAW,Signal27.BROW,Signal27.EYE,Signal27.GAP,Signal27.PITCH,Signal27.CHIN,Signal27.SLOPE)
+                3->listOf(Signal27.YAW,Signal27.GAP,Signal27.SLOPE)
+                else->primary
+            }
+            val queue=(priorities+listOfNotNull(signal)+primary+Signal27.entries).distinct().filter{it in f.values && it.point<f.dots.size}
             val used=mutableListOf<RectF>()
             if(plan.on("Leader lines")){
                 val pad=20f
-                val boxW=if(mono)239f else 216f
-                val boxH=86f
+                val boxW=when(style){1->210f;2->254f;3->255f;4->182f;else->216f}
+                val boxH=when(style){1->138f;2->108f;3->72f;else->86f}
                 for(s in queue){
                     if(used.size>=slots)break
                     val u=x(s.point);val v=y(s.point)
@@ -184,7 +267,12 @@ internal class Graphics27 {
                     val available=sequence {
                         for(gap in 0..5)for(left in listOf(preferLeft,!preferLeft))for(sign in listOf(-1,1)){
                             val x0=if(left)pad else w-pad-boxW
-                            val y0=(v-boxH/2+gap*sign*99).coerceIn(start,max(start,floor-boxH))
+                            val anchor=when{
+                                rings->a.centerY()+if(s==Signal27.EYE || s==Signal27.IRIS)-a.height()*.39f else a.height()*.39f
+                                lab->a.centerY()+((used.size/2)-1.5f)*(boxH+22)
+                                else->v
+                            }
+                            val y0=(anchor-boxH/2+gap*sign*(boxH+15)).coerceIn(start,max(start,floor-boxH))
                             yield(RectF(x0,y0,x0+boxW,y0+boxH))
                         }
                     }.firstOrNull {r->used.none{RectF.intersects(it,r)} && boxes.none{RectF.intersects(it,r)}}
@@ -201,19 +289,56 @@ internal class Graphics27 {
                         line(u,v,mid,r.centerY(),colour,sw);line(mid,r.centerY(),end,r.centerY(),colour,sw)
                     }
                     circle(u,v,6f,dark);circle(u,v,4f,col)
-                    panel(r.left,r.top,r.right,r.bottom,dark,alpha(col,150))
-                    text(s.title.uppercase(),r.left+15,r.top+29,22f,dim,font,boxW-27)
-                    text(display27(f.values[s],s.unit),r.left+15,r.top+68,34f*plan.size/100,col,number,boxW-30)
+                    val value=f.values.getValue(s)
+                    val label=display27(value,s.unit)
+                    val fraction=(abs(value)/s.scale).coerceIn(0f,1f)
+                    if(rings){
+                        panel(r.left,r.top,r.right,r.bottom,dark,alpha(col,173),53f)
+                        val mx=r.centerX();val my=r.top+58
+                        val dial=RectF(mx-70,my-44,mx+70,my+44)
+                        ink(fine,4f);c.drawArc(dial,191f,158f,false,p)
+                        ink(col,6f);c.drawArc(dial,191f,158f*fraction,false,p)
+                        text(label,mx,my+15,32f*plan.size/100,col,number,boxW-27,Paint.Align.CENTER)
+                        text(s.title.uppercase(),mx,r.bottom-23,22f,white,font,boxW-29,Paint.Align.CENTER)
+                    }else if(broadcast){
+                        panel(r.left,r.top,r.right,r.bottom,0xf3091930.toInt(),0,0f)
+                        line(r.left,r.bottom-3,r.left+boxW*fraction,r.bottom-3,col,5f)
+                        text(s.title.uppercase(),r.left+12,r.top+26,21f,white,nums,boxW-29)
+                        text(label,r.left+12,r.top+57,28f*plan.size/100,col,medium,boxW-27)
+                    }else{
+                        panel(r.left,r.top,r.right,r.bottom,dark,alpha(col,150))
+                        text(s.title.uppercase(),r.left+15,r.top+29,22f,dim,font,boxW-27)
+                        text(label,r.left+15,r.top+68,34f*plan.size/100,col,number,boxW-30)
+                        if(lab && plan.on("History")){
+                            val cy=r.bottom-20
+                            line(r.left+14,cy,r.right-14,cy,fine,1.3f)
+                            var prev:PointF?=null
+                            for(sample in f.history){
+                                val t=(now-sample.ms)/2000f
+                                if(t>1)continue
+                                val reading=sample.values[s]?:continue
+                                val q=PointF(r.right-14-t*(boxW-28),cy-15f*(reading/s.scale).coerceIn(-1f,1f))
+                                prev?.let{line(it.x,it.y,q.x,q.y,col,2.6f)}
+                                prev=q
+                            }
+                        }
+                    }
                 }
             }
-            val chartKeys=(listOf(Signal27.GAP,Signal27.YAW,Signal27.EYE,Signal27.SLOPE,Signal27.PITCH)+queue).distinct().filter{it in f.values}
+            val gauges=when(style){
+                1->listOf(Signal27.IRIS,Signal27.EYE,Signal27.BROW)
+                2->listOf(Signal27.GAP,Signal27.CHIN,Signal27.PITCH)
+                3->listOf(Signal27.YAW,Signal27.PITCH,Signal27.ROLL)
+                else->listOf(Signal27.GAP,Signal27.YAW,Signal27.EYE,Signal27.SLOPE,Signal27.PITCH)
+            }
+            val chartKeys=(gauges+queue).distinct().filter{it in f.values}
             if(!preview || h>1280){
                 val note=if(plan.on("Event captions"))f.event else null
                 if(note!=null || plan.on("Tracking status")){
                     panel(edge,bottom-82,w-edge,bottom-16)
                     val accent0=if(note!=null)gold else accent
                     text(if(note!=null)"CHANGE" else "TRACK  "+f.track,edge+21,bottom-40,23f,accent0,code,164f)
-                    val caption=note?.message ?: (f.status+"   /   "+f.values.size+" readings   ·   "+f.boxes.size+(if(f.boxes.size==1)" face" else " faces"))
+                    val caption=note?.message ?: (f.coverage+"   /   "+f.values.size+" readings   ·   "+f.boxes.size+(if(f.boxes.size==1)" face" else " faces"))
                     text(caption,edge+210,bottom-38,28f,white,font,w-edge*2-244)
                 }
             }
@@ -222,12 +347,13 @@ internal class Graphics27 {
                 val chartEnd=w-edge-(if(detail!=null)240 else 0)
                 val n=min(chartKeys.size,if(landscape)5 else if(minimal)2 else 3)
                 val cell=(chartEnd-edge)/n
-                if(!minimal || plan.on("History"))panel(edge,bottom,chartEnd,base,if(style==3)0xf40b2137.toInt() else dark)
+                if(!rings)panel(edge,bottom,chartEnd,base,if(style==3)0xf40b2137.toInt() else dark)
                 for((k,s) in chartKeys.take(n).withIndex()){
                     val u=edge+cell*k+19f;val end=u+cell-40
                     val col=if(s==signal)gold else accent
                     val value=f.values.getValue(s)
-                    if(k>0)line(u-19,bottom+21,u-19,base-21,fine,1.5f)
+                    if(rings)panel(u-13,bottom,end+13,base,dark,alpha(col,138),40f)
+                    if(k>0 && !rings)line(u-19,bottom+21,u-19,base-21,fine,1.5f)
                     text(s.title.uppercase(),u,bottom+if(minimal)33 else 42,23f,dim,font,cell-44)
                     text(display27(value,s.unit),u,bottom+when{minimal->69;landscape->82;else->100},(if(minimal || landscape)32f else 43f)*plan.size/100,
                         col,number,cell-if(minimal)48 else 102)

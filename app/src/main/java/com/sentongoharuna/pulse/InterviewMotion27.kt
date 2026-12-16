@@ -47,7 +47,8 @@ internal data class Note27(val ms:Long,val signal:Signal27,val from:Float,val to
 internal data class Sample27(val ms:Long,val track:Int,val values:Map<Signal27,Float>)
 internal data class Frame27(val ms:Long,val boxes:List<RectF>,val active:Int,val track:Int,
     val dots:List<PointF>,val values:Map<Signal27,Float>,val history:List<Sample27>,
-    val heat:Map<Int,Float>,val delta:Map<Int,PointF>,val event:Note27?,val status:String,val detail:Bitmap?=null)
+    val heat:Map<Int,Float>,val delta:Map<Int,PointF>,val event:Note27?,val status:String,val detail:Bitmap?=null,
+    val guests:List<Int> = emptyList(),val coverage:String="")
 
 /** Single worker owns both Tasks instances. Coordinates are fractions of the upright source frame. */
 internal class Motion27(private val context:Context):AutoCloseable {
@@ -60,6 +61,30 @@ internal class Motion27(private val context:Context):AutoCloseable {
         PoseLandmarker.PoseLandmarkerOptions.builder().setBaseOptions(model("pose")).setNumPoses(2)
             .setMinPoseDetectionConfidence(.46f).build()) }
     override fun close(){if(detector.isInitialized())detector.value.close();if(skeleton.isInitialized())skeleton.value.close()}
+    // Follow the secondary brackets spatially. No appearance vectors or names are retained.
+    private var guestId=0
+    private var known=emptyList<Pair<Int,RectF>>()
+    private var guestTime=-1L
+    private val recent=ArrayDeque<Pair<Long,Boolean>>()
+    private fun follow(boxes:List<RectF>,ms:Long):List<Int>{
+        val remaining=if(ms-guestTime in 0L..450L)known.toMutableList() else mutableListOf()
+        known=boxes.map { box ->
+            val match=remaining.map{(n,b)->
+                val d=hypot(box.centerX()-b.centerX(),box.centerY()-b.centerY())
+                n to (d/max(.02f,b.width()) + abs(b.width()-box.width()))
+            }.sortedBy{it.second}
+            val hit=match.firstOrNull()?.takeIf{best->best.second<.56f && (match.size==1 || match[1].second-best.second>.14f)}
+            val n=if(hit==null)++guestId else hit.first.also{key->remaining.removeAll{it.first==key}}
+            n to box
+        }
+        guestTime=ms
+        return known.map{it.first}
+    }
+    private fun coverage(ms:Long,matched:Boolean):String{
+        recent.addLast(ms to matched)
+        while(recent.first().first<ms-2000)recent.removeFirst()
+        return "Lock "+recent.count{it.second}+"/"+recent.size
+    }
     private var previous:List<PointF>?=null
     private var lastBox:RectF?=null
     private var lastAt=-1L
@@ -83,6 +108,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var poseDots=listOf<PointF>()
     private var poseScore:Float?=null
     fun reset(){
+        recent.clear();known=emptyList();guestTime=-1L
         previous=null;lastBox=null;lastAt=-1L;lost=false;pick=null
         baseline.clear();count.clear();history.clear();openings.clear();cycles.clear()
         blinks=0;closedAt=-1;hadOpen=false;event=null;mouthOpen=false;jawLow=false
@@ -93,7 +119,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private fun point(x:Float,y:Float)=PointF(x.coerceIn(0f,1f),y.coerceIn(0f,1f))
     private fun blend(p:PointF,q:PointF,a:Float)=PointF(p.x+(q.x-p.x)*a,p.y+(q.y-p.y)*a)
     private fun distance(a:PointF,b:PointF,aspect:Float)=hypot(a.x-b.x,(a.y-b.y)/aspect)
-    private fun empty(ms:Long,boxes:List<RectF>,title:String)=Frame27(ms,boxes,-1,track,emptyList(),emptyMap(),emptyList(),emptyMap(),emptyMap(),null,title)
+    private fun empty(ms:Long,boxes:List<RectF>,title:String)=Frame27(ms,boxes,-1,track,emptyList(),emptyMap(),emptyList(),emptyMap(),emptyMap(),null,title,guests=known.map{it.first},coverage=coverage(ms,false))
     fun read(input:Bitmap,ms:Long,plan:Plan27):Frame27 {
         if(ms<lastAt)reset()
         val aspect=input.width.toFloat()/input.height
@@ -104,6 +130,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
             val found=detector.value.detect(frame)
             val faces=found.faceLandmarks().map{f->f.map{point(it.x(),it.y())}}
             val boxes=faces.map(::box)
+            val ids=follow(boxes,ms)
             if(next==null && plan.requireTap)return empty(ms,boxes,"Tap a face to measure")
             val locked=plan.on("Subject lock") || next!=null
             val old=lastBox
@@ -257,7 +284,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
                     (center.y*input.height-h/2).toInt().coerceIn(0,input.height-h),w,h)
             }else null
             return Frame27(ms,boxes,active,track,points,enabled,history.toList(),heat,delta,
-                event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail)
+                event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail,ids,coverage(ms,true))
         }finally{frame.close()}
     }
 }

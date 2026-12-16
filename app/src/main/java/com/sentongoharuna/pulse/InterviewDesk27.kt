@@ -138,7 +138,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val b=group("01   /   Select and follow")
         toggle(b,"Multi-person","Show other face brackets")
         toggle(b,"Subject lock","Keep the selected guest")
-        line(b,"Tap a face in the viewfinder to choose a guest. A lost lock pauses readings until you tap again. Only one guest is measured.")
+        line(b,"Tap a face in the viewfinder to choose a guest. A lost lock pauses readings until you tap again. One guest is measured at a time. Lock shows matched samples out of all samples in the last two seconds.")
         button(row(b),"Release lock and return","unlock"){if(live.rolling)tip("Tap another guest to switch") else {live.reset();close()}}
         val base=group("02   /   Reference pose")
         val p=live.plan()
@@ -168,10 +168,12 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         Plan27.looks.forEachIndexed{i,title->
             button(row(b),('A'+i)+"     "+title,"look"+i,p.style==i){change{prefs.edit().putInt("style",i).apply()}}
         }
-        val r=row(b)
-        Plan27.colours.forEachIndexed{i,s->button(r,s,"colour"+i,prefs.getInt("colour",0)==i){
+        for(ids in Plan27.colours.indices.chunked(3)){
+            val row=row(b)
+            ids.forEach{i->button(row,Plan27.colours[i],"colour"+i,prefs.getInt("colour",0)==i){
             change{prefs.edit().putInt("colour",i).apply()}
-        }.apply{textSize=11f;setPadding(1,1,1,1)}}
+            }}
+        }
         val adjust=group("02   /   Appearance",1)
         slider(adjust,"opacity","Opacity",35,100,p.opacity,"%")
         slider(adjust,"size","Numbers",75,116,p.size,"%")
@@ -181,7 +183,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             val section=group(if(i==0)"03   /   Tracking graphics" else "04   /   Information")
             keys.forEach{toggle(section,it)}
         }
-        line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. The lip crop appears on portrait frames with detail level 2 or 3.")
+        line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. The lip crop appears on portrait frames at level 2 or 3 outside Minimal.")
     }
     private fun record(){
         val b=group("01   /   Recording")
