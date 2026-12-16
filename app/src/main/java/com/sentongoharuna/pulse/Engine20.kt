@@ -78,7 +78,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     }
     fun cell(s:String,id:String,ink:Int=white,fn:()->Unit)=label(s,id,ink,14).apply{
         gravity=Gravity.CENTER;isFocusable=true;minHeight=dp(44)
-        background=a.plate15(0x42132539,0xff506880.toInt(),13)
+        background=a.plate15(0x18132539,0xff506880.toInt(),13)
         setOnClickListener{WorkflowTouch.action(it);fn()}
     }
     fun row(parent:LinearLayout=list)=LinearLayout(a).also{it.gravity=Gravity.CENTER_VERTICAL;parent.addView(it,-1,-2)}
@@ -159,7 +159,11 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
         val b=runCatching{previewFrame()}.getOrNull()
         if(b==null)tell("Wait for the live camera image") else fn(b)
     }
-    fun close(){screen++;back.isEnabled=false;host.removeView(wrap)}
+    private var coach:View?=null
+    fun close(){
+        screen++;back.isEnabled=false;host.removeView(wrap)
+        coach?.visibility=View.VISIBLE;coach=null
+    }
     private fun change(i:Int,reset:Boolean=false){
         if(working)return
         val key=Studio19.key(a,p,"on"+i)
@@ -187,7 +191,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
         val tabs=LinearLayout(a)
         for((i,name) in EngineIndex.stages.withIndex())tabs.addView(cell(name,"stage"+i,if(stage==i)colour else light){
             if(!working){stage=i;show(0)}
-        }.apply{textSize=13f;if(stage==i)background=a.plate15(0x33335c80,colour,13)},LinearLayout.LayoutParams(-2,-2).apply{marginEnd=dp(4)})
+        }.apply{textSize=13f;if(stage==i)background=a.plate15(0x55335c80,colour,13)},LinearLayout.LayoutParams(-2,-2).apply{marginEnd=dp(4)})
         wrap.addView(HorizontalScrollView(a).apply{addView(tabs);isHorizontalScrollBarEnabled=false;post{if(stage>2)fullScroll(View.FOCUS_RIGHT)}})
         val scroll=ScrollView(a).apply{addView(list)}
         wrap.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -223,6 +227,11 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
             }else note("Off for "+IslandDesk.name(p)+" • "+Studio19.profiles[Studio19.profile(a,p)]+". Tap ON to use this control.")
         }
         if(!visible)host.addView(wrap)
+        val badge=a.window.decorView.findViewWithTag<View>("du.live.coach")
+        if(badge!=null && badge.visibility==View.VISIBLE){
+            coach=badge
+            badge.visibility=View.INVISIBLE
+        }
         wrap.layoutParams=FrameLayout.LayoutParams(if(wide)dp(375) else -1,
             (height*(if(wide).84 else .66)).toInt(),Gravity.BOTTOM or Gravity.END).apply{
             val x=dp(6);setMargins(x,x,x,dp(12))

@@ -458,7 +458,7 @@ object DevelopUgandaBroadcastPresentation {
 
     private fun walk(view: View, action: (View) -> Unit) {
         // Media3 draws the skip arrows in its button backgrounds and the duration as text.
-        if (view is androidx.media3.ui.PlayerView) return
+        if (view is androidx.media3.ui.PlayerView || view.tag=="engine20_sheet") return
         action(view)
         if (view is ViewGroup) for (index in 0 until view.childCount) walk(view.getChildAt(index), action)
     }

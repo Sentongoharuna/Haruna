@@ -472,18 +472,16 @@ internal object StudioMedia19{
             }
         }finally{r.release();detector?.close()}
         require(graph.isNotEmpty()){"No faces found. Use a manual region."}
-        val file=File.createTempFile("mask",".txt",a.cacheDir)
-        try{
+        run{
             val blur=a.get("maskStyle")=="Blur"
             val filter=if(blur)"[0:v]split=3[base][copy][m];[copy]boxblur=luma_radius=24:luma_power=3:chroma_radius=12[soft];[m]format=gray,lut=y=0,"+
                 graph.joinToString(",").replace("color=black","color=white")+"[matte];[base][soft][matte]maskedmerge[out]" else graph.joinToString(",")
-            file.writeText(filter)
-            val args=if(blur)listOf("-/filter_complex",file.path,"-map","[out]","-map","0:a?") else listOf("-/filter:v",file.path)
+            val args=if(blur)listOf("-filter_complex",filter,"-map","[out]","-map","0:a?") else listOf("-vf",filter)
             render(a,"copy35",listOf("-i",input(a,u))+args+encode,"DU_Redacted")
             a.set("reviewGaps",if(gaps20.isEmpty())"" else gaps20.size.toString()+" uncertain samples • "+gaps20.take(30).joinToString("  "){StudioLive19.time(it)})
             a.set("e20.approved78","")
             a.set("e20.opened78","")
-        }finally{file.delete()}
+        }
         return "Redacted copy saved • inspect every frame before sharing"
     }
     fun level(a:FieldStudioActivity,u:Uri,apply:Boolean):String{

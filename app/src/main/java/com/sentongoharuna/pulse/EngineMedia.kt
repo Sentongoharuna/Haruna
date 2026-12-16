@@ -75,13 +75,11 @@ internal object EngineMedia{
     }
     fun render(e:Engine20,u:Uri,graph:String,name:String,complex:Boolean=false):String{
         val tmp=File.createTempFile("engine20",".mp4",e.a.cacheDir)
-        val script=File.createTempFile("filter20",".txt",e.a.cacheDir)
         val v=ClarityExport.info(e.a,u)
         val job=IslandActivityCentre.begin("Rendering "+name,e.p)
         try{
             val source=if(u.scheme=="content")FFmpegKitConfig.getSafParameterForRead(e.a,u) else requireNotNull(u.path)
-            script.writeText(graph)
-            val filters=if(complex)listOf("-/filter_complex",script.path,"-map","[out]") else listOf("-/filter:v",script.path,"-map","0:v:0")
+            val filters=if(complex)listOf("-filter_complex",graph,"-map","[out]") else listOf("-vf",graph,"-map","0:v:0")
             val session=FFmpegKit.executeWithArguments((listOf("-y","-hide_banner","-loglevel","error","-i",source)+filters+
                 listOf("-map","0:a?","-c:v","mpeg4","-q:v","2","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",tmp.path)).toTypedArray())
             check(ReturnCode.isSuccess(session.returnCode)){"Filter unavailable • "+session.allLogsAsString.takeLast(300)}
@@ -91,7 +89,7 @@ internal object EngineMedia{
             e.put("videoOut",dest.toString())
             IslandActivityCentre.end(job,"Copy saved")
             return name+" • "+saved.summary+" • "+if(saved.audio)"audio retained" else "silent"
-        }catch(t:Throwable){IslandActivityCentre.end(job,"Export failed");throw t}finally{tmp.delete();script.delete()}
+        }catch(t:Throwable){IslandActivityCentre.end(job,"Export failed");throw t}finally{tmp.delete()}
     }
     fun shadowGraph(k:Double,align:Boolean):String{
         val filter="atadenoise=0a="+fmt20(.01+k*.055)+":0b="+fmt20(.025+k*.105)+":1a=0.04:1b=0.08:2a=0.04:2b=0.08:s=5"
