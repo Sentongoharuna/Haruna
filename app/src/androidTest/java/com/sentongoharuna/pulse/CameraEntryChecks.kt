@@ -79,7 +79,7 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
             ui { check(requireNotNull(find("is17_pill")).performLongClick()) }
             waitFor("Inbox shortcut") {find("is17_key_inbox25")?.isShown==true}
             screen("Island25Panel$suffix")
-            click("is17_key_centre26")
+            ui{check(requireNotNull(find("is17_key_centre26")).performClick())}
             centre26Checks(suffix)
             waitFor("Back in Main after centre"){main.hasWindowFocus() && find("is17_pill")?.isShown==true}
             ui{check(requireNotNull(find("is17_pill")).performLongClick())}
@@ -245,6 +245,12 @@ private fun GuideChecks.centre26Checks(suffix:String){
     val trial=Frame26.assess(src,50)
     check(trial.bins[0][63]==600 && trial.bins[2][0]==600 && trial.score in 0..100)
     src.recycle();trial.processed.recycle()
+    // Animated signals and live camera analysis intentionally keep the renderer active.
+    // Check the actual target on the UI thread and let screen() await its committed frame.
+    fun tapCentre(tag:String){
+        waitFor(tag){find(tag)?.let{it.isShown && it.isEnabled && it.hasWindowFocus()}==true}
+        ui{check(requireNotNull(find(tag)).performClick())}
+    }
     fun stage(i:Int){
         waitFor("Island stage "+i){
             val t=find("hub26_title") as? android.widget.TextView
@@ -253,14 +259,14 @@ private fun GuideChecks.centre26Checks(suffix:String){
         screen("Centre26Stage"+i+suffix)
     }
     waitFor("Island control centre opens"){find("hub26_tab2")?.isShown==true}
-    click("hub26_less");click("hub26_less")
+    tapCentre("hub26_less");tapCentre("hub26_less")
     stage(0)
-    for(i in 1..4){click("hub26_more");stage(i)}
-    click("hub26_section1");click("hub26_section4")
+    for(i in 1..4){tapCentre("hub26_more");stage(i)}
+    tapCentre("hub26_section1");tapCentre("hub26_section4")
     check(ui{find("hub26_open1")!=null && find("hub26_open4")!=null && find("hub26_open2")!=null})
-    click("hub26_section1");click("hub26_section4")
+    tapCentre("hub26_section1");tapCentre("hub26_section4")
     for(i in 1..7){
-        click("hub26_tab"+i)
+        tapCentre("hub26_tab"+i)
         waitFor("Centre page "+i){find("hub26_tab"+i)?.isSelected==true}
         if(i==2){
             waitFor("Real viewfinder sampled in Island"){
@@ -268,20 +274,27 @@ private fun GuideChecks.centre26Checks(suffix:String){
                     (find("hub26_processed") as? android.widget.ImageView)?.drawable!=null
             }
             ui{check((find("hub26_dialDetail") as PictureDial23).adjust(60))}
-            click("hub26_best");click("hub26_live")
+            tapCentre("hub26_best");tapCentre("hub26_live")
             android.os.SystemClock.sleep(1200)
         }
         if(i==4)android.os.SystemClock.sleep(1800)
         if(i==7){
-            click("hub26_direction")
+            tapCentre("hub26_direction")
             check(IslandAlerts.prefs(app).getBoolean("reverse26",false))
-            click("hub26_direction")
-            click("hub26_detect")
+            tapCentre("hub26_direction")
+            tapCentre("hub26_detect")
             check(!IslandAlerts.prefs(app).getBoolean("cent26.detect",true))
-            click("hub26_detect")
+            tapCentre("hub26_detect")
+        }
+        if(i==2){
+            waitFor("Original and processed after returning to live"){
+                val original=(find("hub26_original") as? android.widget.ImageView)?.drawable
+                val processed=(find("hub26_processed") as? android.widget.ImageView)?.drawable
+                original!=null && processed!=null && original!==processed
+            }
         }
         screen("Centre26Page"+i+suffix)
     }
-    click("hub26_close")
+    tapCentre("hub26_close")
     waitFor("Island centre closed"){find("hub26_title")==null}
 }

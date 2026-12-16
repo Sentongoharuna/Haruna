@@ -73,6 +73,7 @@ private class Horizon26(c:Context,val accent:Int):View(c),SensorEventListener{
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=2.5f;textAlign=Paint.Align.CENTER;textSize=13*resources.displayMetrics.scaledDensity}
     private val manager=c.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private var tilt:Float?=null
+    private var nextDraw=0L
     override fun onAttachedToWindow(){
         super.onAttachedToWindow()
         val sensor=manager.getDefaultSensor(Sensor.TYPE_GRAVITY) ?:manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -81,9 +82,14 @@ private class Horizon26(c:Context,val accent:Int):View(c),SensorEventListener{
     override fun onDetachedFromWindow(){manager.unregisterListener(this);super.onDetachedFromWindow()}
     override fun onAccuracyChanged(sensor:Sensor?,accuracy:Int){}
     override fun onSensorChanged(e:SensorEvent){
+        if(e.timestamp<nextDraw)return
+        nextDraw=e.timestamp+85_000_000L
         val x=e.values[0];val y=e.values[1]
         val angle=Math.toDegrees(atan2(x,y).toDouble()).toFloat()
-        tilt=if(hypot(x,y)<2)null else ((angle+225)%90)-45
+        val next=if(hypot(x,y)<2)null else ((angle+225)%90)-45
+        val old=tilt
+        if(old==next || (old!=null && next!=null && abs(old-next)<.1f))return
+        tilt=next
         invalidate()
     }
     override fun onDraw(canvas:Canvas){
