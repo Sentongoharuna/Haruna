@@ -72,6 +72,11 @@ internal class ShootingDial(
         val work=level==2 || current().motion
         modes.visibility=if(work)VISIBLE else GONE
         shortcuts.removeAllViews()
+        background=GradientDrawable().apply{
+            cornerRadius=dp(when(level){0->28;1->18;else->10}).toFloat()
+            setColor(when(level){0->0x9911202b.toInt();1->0xb5081c26.toInt();else->0xc7091019.toInt()})
+            setStroke(dp(1).coerceAtLeast(1),0x887d9fb5.toInt())
+        }
         shortcuts.visibility=if(work)GONE else VISIBLE
         rail.visibility=GONE
         if(!work){
@@ -91,7 +96,7 @@ internal class ShootingDial(
                 quick(top,"Zoom","zoom"){island?.desk?.show("Zoom")}
                 quick(top,"Light","ev"){island?.desk?.show("Light")}
                 quick(top,"Focus","focus"){island?.desk?.show("Focus")}
-                quick(top,"Detail","detail"){island?.desk?.show("Detail")}
+                quick(top,"Picture","detail"){island?.desk?.show("Picture")}
             }
             val row=strip()
             if(level==0){
@@ -99,6 +104,7 @@ internal class ShootingDial(
                     quick(row,m.title,m.name,m.still==current().still){select(m)}
                 quick(row,"Flip","flip"){island?.desk?.flip()}
                 quick(row,"Adjust","tools"){island?.desk?.show()}
+                quick(row,"3D","picture"){island?.desk?.show("Picture")}
             }else{
                 quick(row,current().title+" ▴","modes"){expand()}
                 quick(row,"Looks","looks"){island?.desk?.show("Colour")}
@@ -129,6 +135,9 @@ internal class ShootingDial(
             }
         }
         bar.addView(dial,LayoutParams(dp(52),dp(52)))
+        bar.addView(key("3D","picture23_open"){island?.desk?.show("Picture")}.apply{
+            contentDescription="3D picture controls"
+        },LayoutParams(dp(48),-2))
         bar.addView(key("Engine","engine20_open"){
             host.window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.engine?.show(0)
         },LayoutParams(-2,-2))

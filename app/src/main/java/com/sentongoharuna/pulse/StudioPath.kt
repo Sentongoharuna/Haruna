@@ -23,6 +23,10 @@ internal object StudioPath {
         val desk=WorkflowSetup.button(a,"Shot desk   ·   assign a tool to each step","path_plan") {}
         desk.studioMark("workflow",InterfaceSkin.active(a).accent)
         body.addView(desk)
+        body.addView(WorkflowSetup.button(a,"3D picture controls   /   "+IslandDesk.name(page),"path_picture23"){
+            a.startActivity(ModeManager.intent(a,page,ShootMode.VIDEO).putExtra("picture23",true))
+        })
+        body.addView(WorkflowSetup.button(a,"Choose camera layout","path_layout23"){CameraLayout21.dialog(a,changed)})
         body.addView(WorkflowSetup.button(a,"Camera Island   /   Clarity path","path_island15"){IslandDesk.open(a,page,2)})
         body.addView(WorkflowSetup.button(a,"Live island   /   Home to Review","path_live17"){IslandDesk.open(a,page,4)})
         val chooser=StudioTileGrid(a,125,3)

@@ -68,12 +68,36 @@ internal object WorkflowTouch {
         view.post { if (observer != null) observer.feltPress = false }
     }
 
+    private val cameraWindows=java.util.WeakHashMap<View,IslandOptions>()
+    fun camera(root:View,options:IslandOptions){
+        val decor=root.rootView
+        val fresh=cameraWindows.put(decor,options)==null
+        fun visit(v:View){
+            if(v is android.widget.EditText || v is androidx.camera.view.PreviewView ||
+                v is androidx.media3.ui.PlayerView || v is android.view.SurfaceView || v is android.view.TextureView)return
+            if((v.isClickable || v.isLongClickable) && v !is android.widget.ScrollView &&
+                v !is android.widget.HorizontalScrollView && v !is android.widget.AbsSeekBar &&
+                (v !is android.view.ViewGroup || v.hasOnClickListeners()) &&
+                v.getTag(R.id.du_workflow_touch)==null)bind(v)
+            if(v is android.view.ViewGroup)for(i in 0 until v.childCount)visit(v.getChildAt(i))
+        }
+        if(fresh){
+            decor.viewTreeObserver.addOnGlobalLayoutListener{visit(decor)}
+            visit(decor)
+        }
+    }
+    fun detent(v:View)=vibrate(v,group(v),HapticFeedbackConstants.CLOCK_TICK)
     private fun vibrate(view: View, group: Group, kind: Int) {
+        val options=cameraWindows[view.rootView]
+        if(options?.on("haptic")==false)return
         if (!view.isEnabled || CameraButtonSetup.get(view.context, CameraButtonSetup.Option.FEEDBACK) == "Off") return
         val pattern = when (value(view.context, group, Setting.HAPTIC)) {
             "Off" -> return
             "Button click" -> HapticFeedbackConstants.VIRTUAL_KEY
-            else -> if (kind == HapticFeedbackConstants.CLOCK_TICK && Build.VERSION.SDK_INT >= 34)
+            else -> if(options!=null && view !is PictureDial23 && kind==HapticFeedbackConstants.CLOCK_TICK &&
+                options.index("feedback",3)!=1) {
+                if(options.index("feedback",3)==2)HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.VIRTUAL_KEY
+            } else if (kind == HapticFeedbackConstants.CLOCK_TICK && Build.VERSION.SDK_INT >= 34)
                 HapticFeedbackConstants.SEGMENT_TICK else kind
         }
         view.performHapticFeedback(pattern)
@@ -92,6 +116,15 @@ internal object WorkflowTouch {
         private var baseX = 1f
         private var baseY = 1f
         private var factor = 1f
+        private var stroke:android.graphics.Paint?=null
+        private var islandSpring:Float?=null
+        override fun draw(canvas:android.graphics.Canvas){
+            val line=stroke ?:return
+            if(!down || bounds.isEmpty)return
+            val inset=line.strokeWidth
+            val radius=(bounds.height()*.45f).coerceAtMost(24*view.resources.displayMetrics.density)
+            canvas.drawRoundRect(bounds.left+inset,bounds.top+inset,bounds.right-inset,bounds.bottom-inset,radius,radius,line)
+        }
         override fun isStateful() = true
 
         override fun onStateChange(states: IntArray): Boolean {
@@ -103,8 +136,24 @@ internal object WorkflowTouch {
                 feltPress = false
                 val target = WorkflowTouch.group(view)
                 val c = view.context
+                val options=cameraWindows[view.rootView]
+                if(options!=null){
+                    // Native pressed state leaves click, scroll, focus and hold recognisers intact.
+                    if(view.tag!="is17_pill" && view.tag!="is17_bubble" && view.tag!="is18_mini"){
+                        feltPress=true
+                        vibrate(view,target,HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    if(view !is PictureDial23){
+                        stroke=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
+                            color=options.accent;alpha=210;style=android.graphics.Paint.Style.STROKE
+                            strokeWidth=1.4f*view.resources.displayMetrics.density
+                        }
+                        invalidateSelf()
+                    }
+                }
+                islandSpring=options?.spring
                 motion = value(c, target, Setting.MOTION)
-                if (motion == "Still" || !DevelopUgandaMotionPreferences.animationAllowed(c) ||
+                if (motion == "Still" || options?.on("motion")==false || !DevelopUgandaMotionPreferences.animationAllowed(c) ||
                     Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) {
                     settle()
                     return false
@@ -112,7 +161,7 @@ internal object WorkflowTouch {
                 speed = when (value(c, target, Setting.SPEED)) {
                     "Quick" -> 125L
                     "Relaxed" -> 255L
-                    else -> 185L
+                    else -> options?.duration?.let{it*2/3} ?:185L
                 }
                 if (!engaged) {
                     baseX = view.scaleX
@@ -120,8 +169,9 @@ internal object WorkflowTouch {
                     engaged = true
                 }
                 animator?.cancel()
-                animateScale(if (motion == "Firm bounce") .956f else .976f, 70L, DecelerateInterpolator(1.6f))
+                animateScale(if (motion == "Firm bounce") .943f else if(options!=null).961f else .976f, 70L, DecelerateInterpolator(1.6f))
             } else {
+                if(stroke!=null){stroke=null;invalidateSelf()}
                 view.post { if (!down) feltPress = false }
                 if (engaged) {
                     animator?.cancel()
@@ -129,7 +179,7 @@ internal object WorkflowTouch {
                         duration = speed
                         interpolator = when (motion) {
                             "Firm bounce" -> OvershootInterpolator(2.4f)
-                            "Soft bounce" -> OvershootInterpolator(1.45f)
+                            "Soft bounce" -> OvershootInterpolator(islandSpring ?:1.45f)
                             else -> DecelerateInterpolator()
                         }
                         addUpdateListener {
@@ -168,6 +218,7 @@ internal object WorkflowTouch {
         override fun onViewAttachedToWindow(v: View) = Unit
         override fun onViewDetachedFromWindow(v: View) {
             down = false
+            stroke=null
             feltPress = false
             settle()
         }

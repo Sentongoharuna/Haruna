@@ -56,6 +56,68 @@ internal fun clarity22Checks(test:Instrumentation,app:Context,fold:Boolean)=with
             }
             fun key(id:String)=tap("engine20_"+id)
             SystemClock.sleep(2700)
+            val originalLevel=CameraLayout21.level(cam)
+            val oldMode=engine.mode()
+            val oldRules=IslandOptions(prefs,camera)
+            val startHaptic=oldRules.on("haptic")
+            val hapticKey="is17."+camera.name+".haptic"
+            val hadHaptic=prefs.contains(hapticKey)
+            try{
+                for(i in 0..2){
+                    ui{CameraLayout21.choose(cam,i)}
+                    tap("is17_key_picture23")
+                    waitFor("Picture level "+i){find("pic23_sensor")?.isShown==true && engine.preview.isShown}
+                    check(ui{engine.mode()==oldMode})
+                    val count=ui{listOf("high","low","warm","motion","noise","edge","steady","hdr","focus","hold")
+                        .count{cam.window.decorView.findViewWithTag<View>("pic23_dial_"+it)!=null}}
+                    check(count==if(i==0)1 else 10){"Picture controls "+count}
+                    snap("Dials"+i)
+                    if(i==0){tap("pic23_next");tap("pic23_prev")}
+                    if(i!=2)tap("live21_close")
+                }
+                tap("pic23_copy")
+                waitFor("Copy preview knobs"){find("pic23_dial_copy89")?.isShown==true}
+                val prior=Clarity22.recipe(engine).shadow
+                snap("Copies")
+                tap("pic23_copy89_more")
+                check(Clarity22.recipe(engine).shadow==prior+1)
+                tap("pic23_copy89_less")
+                check(Clarity22.recipe(engine).shadow==prior)
+                ui{
+                    val dial=requireNotNull(cam.window.decorView.findViewWithTag<PictureDial23>("pic23_dial_copy89"))
+                    val t=SystemClock.uptimeMillis()
+                    fun event(action:Int,x:Float){
+                        val event=android.view.MotionEvent.obtain(t,SystemClock.uptimeMillis(),action,x,30f,0)
+                        try{check(dial.dispatchTouchEvent(event))}finally{event.recycle()}
+                    }
+                    event(0,10f);event(2,145f)
+                    check(Clarity22.recipe(engine).shadow>prior)
+                    event(3,145f)
+                    check(Clarity22.recipe(engine).shadow==prior)
+                    val args=android.os.Bundle().apply{putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,42f)}
+                    check(dial.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,args))
+                    check(Clarity22.recipe(engine).shadow==42)
+                }
+                tap("pic23_tag89");check(!engine.on(89));tap("pic23_tag89")
+                tap("pic23_restore")
+                check(Clarity22.recipe(engine).shadow==Clarity22.presets.getValue("Natural")[0])
+                tap("live21_close")
+                tap("is17_key_touch23")
+                tap("live21_haptic");check(oldRules.on("haptic")!=startHaptic)
+                tap("live21_haptic");check(oldRules.on("haptic")==startHaptic)
+                snap("Response")
+                check(ui{find("live21_try")?.getTag(R.id.du_workflow_touch)!=null})
+                tap("live21_close")
+                tap("is17_key_adjust21");tap("live21_goWorkflow")
+                snap("Path23")
+                tap("live21_fast232")
+                check(ui{find("pic23_camera")?.isShown==true && engine.preview.isShown})
+                tap("live21_close")
+                android.util.Log.i("DU_Screen","3 layouts, ten controls, copy step, drag, cancel, TalkBack, touch, path verified "+suffix)
+            }finally{
+                ui{island.desk.close();CameraLayout21.choose(cam,originalLevel)}
+                if(hadHaptic)oldRules.choose("haptic",startHaptic) else prefs.edit().remove(hapticKey).apply()
+            }
             tap("is17_key_clarity22")
             waitFor("Clarity starts on Home"){engine.visible && find("engine20_card81")?.isShown==true}
             val other=EngineIndex.on(app,Cam19.LIVE,85)

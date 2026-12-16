@@ -69,7 +69,7 @@ internal object ClarityPixels22 {
                 val u=EngineImage.luma(above[x]);val d=EngineImage.luma(below[x])
                 val localMin=min(min(l,q),min(u,d));val localMax=max(max(l,q),max(u,d))
                 val delta=lum-(l+q+u+d)*.25
-                val flat=(1.0-max(localMax-localMin,abs(delta)*2.0)/34.0).coerceIn(0.0,1.0)
+                val flat=(1.0-max((localMax-localMin).toDouble(),abs(delta)*2.0)/34.0).coerceIn(0.0,1.0)
                 val soften=-delta*(r.clean*.008)*flat
                 val boost=(delta*r.edge*.009*(1-flat)).coerceIn(-9.0,9.0)
                     .coerceIn((min(lum,localMin)-lum-2).toDouble(),(max(lum,localMax)-lum+2).toDouble())

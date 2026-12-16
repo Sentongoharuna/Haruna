@@ -12,7 +12,7 @@ import java.util.WeakHashMap
 /** Layout sets the amount of equipment on screen. It never changes capture mode or sensor settings. */
 internal object CameraLayout21 {
     val names=listOf("Beginner","Enthusiast","Pro")
-    val captions=listOf("Photo and video, light, zoom and flip","Quick tools, focus, colour and framing","Full console, sensor controls, dials and scopes")
+    val captions=listOf("One large dial, photo, video and flip","Paired dials, framing, looks and focus","Precision grid, live telemetry, ISO and shutter")
     fun level(c:Context)=WorkflowSetup.prefs(c).getInt("layout21.level",2).coerceIn(0,2)
     fun choose(a:Activity,i:Int){
         WorkflowSetup.prefs(a).edit().putInt("layout21.level",i.coerceIn(0,2)).apply()

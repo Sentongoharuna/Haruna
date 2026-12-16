@@ -26,6 +26,11 @@ internal class LiveIsland private constructor(
             val layer=LiveIsland(a,page,root,deck,preview,camera,busy,mode)
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
             layer.engine.attach()
+            WorkflowTouch.camera(a.window.decorView,layer.flags)
+            if(a.intent.getBooleanExtra("picture23",false)){
+                a.intent.removeExtra("picture23")
+                root.post{if(layer.isAttachedToWindow)layer.desk.show("Picture")}
+            }
         }
     }
     private val flags=IslandOptions(WorkflowSetup.prefs(a),page)
@@ -222,7 +227,7 @@ internal class LiveIsland private constructor(
             isFocusable=true;gravity=Gravity.CENTER;minimumHeight=dp(48);textSize=13f
             setTextColor(0xfff3f8ff.toInt());setPadding(dp(2),0,dp(2),0)
             background=a.plate15(0x301e4057,0xff415970.toInt(),14)
-            setOnClickListener{lastUse=SystemClock.elapsedRealtime();sound();action();refresh()}
+            setOnClickListener{lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);action();refresh()}
         }
         buttons[id]=item
         r.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
@@ -242,6 +247,9 @@ internal class LiveIsland private constructor(
         val nav=row()
         key(nav,"adjust21","Live controls   ▾"){desk.show()}
         key(nav,"level21","Layout   ▾"){desk.show("Layout")}
+        val picture=row()
+        key(picture,"picture23","3D picture controls"){desk.show("Picture")}
+        key(picture,"touch23","Touch"){desk.show("Touch")}
         val access=row()
         key(access,"engine20","Engine  41–80"){engine.show(0)}
         key(access,"clarity22","Clarity  81–100"){engine.stage=0;engine.show(-22)}

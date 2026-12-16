@@ -18,6 +18,11 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
     private val level get()=CameraLayout21.level(a)
     private val names=CameraLayout21.names
     private val accent get()=InterfaceSkin.active(a).accent
+    private fun picture23()=PicturePanel23(e,body,idle,::go){
+        if(box.parent!=null){
+            val y=scroll.scrollY;render();scroll.post{scroll.scrollTo(0,y)}
+        }
+    }
     private val dial get()=a.window.decorView.findViewWithTag<ShootingDial>("m4_console")
     private val rules=IslandOptions(prefs,p)
     private val box=column().apply{tag="live21_sheet";isClickable=true}
@@ -93,7 +98,10 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         box.removeAllViews();body.removeAllViews()
         val wide=a.resources.configuration.screenWidthDp>=600
         box.setPadding(dp(7),dp(6),dp(7),dp(7))
-        box.background=a.plate15(0xf2091420.toInt(),0xff5c7489.toInt(),21)
+        val hardware=page in setOf("Picture","Copy","Dials","Touch","Check")
+        val shape=when(level){0->28;1->19;else->12}
+        val fill=when(level){0->0xf10a1d28.toInt();1->0xf10c1a24.toInt();else->0xf108121d.toInt()}
+        box.background=a.plate15(fill,0xff5c7489.toInt(),shape)
         val bar=row(box)
         key(bar,if(trail.isEmpty())names[level]+" ▾" else "‹  "+page,"back",true,2f){
             if(trail.isEmpty())go("Layout") else up()
@@ -103,21 +111,57 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         box.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val h=root.height.takeIf{it>0} ?:a.resources.displayMetrics.heightPixels
         val gravity=(if(side)Gravity.TOP else Gravity.BOTTOM) or (if(wide && side)Gravity.START else Gravity.END)
-        val lp=FrameLayout.LayoutParams(if(wide)dp(365) else -1,
-            (h*(if(wide).78 else if(level==0).39 else .48)).toInt(),gravity).apply{
+        val lp=FrameLayout.LayoutParams(if(wide)dp(if(level==2 && hardware)416 else 365) else -1,
+            (h*(if(wide).79 else if(hardware)when(level){0->.61;1->.57;else->.64} else if(level==0).42 else .50)).toInt(),gravity).apply{
             setMargins(dp(8),dp(28),dp(8),dp(12))
         }
         if(box.parent==null)root.addView(box,lp) else box.layoutParams=lp
         box.bringToFront();back.isEnabled=true
         val sensor=a.exposureEngine()
         when(page){
+            "Picture"->picture23().build()
+            "Copy"->picture23().corrections()
+            "Check"->{
+                note("Live checks  /  "+IslandDesk.name(p))
+                for(i in listOf(85,86,87,88,94,95,97,98,99,100)){
+                    val r=row()
+                    key(r,EngineIndex.name(i),"check"+i,false,3.5f){e.show(i)}
+                    key(r,if(e.on(i))"ON" else "OFF","toggle"+i,e.on(i)){
+                        val y=scroll.scrollY
+                        prefs.edit().putBoolean(Studio19.key(a,p,"on"+i),!e.on(i)).apply()
+                        render();scroll.post{scroll.scrollTo(0,y)}
+                    }
+                }
+            }
+            "Touch"->{
+                note("Button response   /   "+IslandDesk.name(p))
+                for((id,title) in listOf("haptic" to "Touch feedback","motion" to "Spring motion","patterns" to "Event patterns")){
+                    toggle(title,id,{rules.on(id)}){rules.choose(id,it)}
+                }
+                for((id,title,values) in listOf(
+                    Triple("feedback","Haptic",listOf("Click","Tick","Firm")),
+                    Triple("spring","Return",listOf("Soft","Direct","Elastic")),
+                    Triple("speed","Speed",listOf("Normal","Quick","Slow")))){
+                    key(row(),title+"    /    "+values[rules.index(id,3)],id){
+                        rules.advance(id,3);render()
+                    }
+                }
+                key(row(),"Try touch feedback","try"){
+                    tell("Feedback tested")
+                }
+                note("System vibration, reduced motion and app feedback settings still apply.")
+            }
             "Controls"->{
+                val entry=row()
+                key(entry,"3D picture","picture",true,1.7f){go("Picture")}
+                key(entry,"Touch","touch"){go("Touch")}
                 val first=row()
                 key(first,"Layout","layout"){go("Layout")}
                 key(first,"Modes","modes"){go("Modes")}
                 key(first,"Flip","flip"){flip()}
                 if(level==0){
                     branch("Zoom","Light")
+                    key(row(),"My camera path","goWorkflow"){go("Workflow")}
                     key(row(),"See last photo or video","last"){close();command("Review")}
                     key(row(),"Check brightness","easy22"){e.show(85)}
                 }else{
@@ -169,6 +213,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
                 }
             }
             "Dials"->{
+                key(row(),"3D picture controls","pictures"){go("Picture")}
                 note("Drag a dial up or right to increase. Drag left to reduce. Tap − or + for a single step.")
                 zoom(true);manual();ev(true)
             }
@@ -209,12 +254,35 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
                 }
                 for(i in listOf(45,46,49,59,60,61))key(row(),EngineIndex.name(i),"engine"+i){e.show(i)}
             }
-            "Workflow"->branch(*EngineIndex.stages.toTypedArray())
+            "Workflow"->{
+                val titles=listOf("Choose layout","Check light","Turn dials","Match scene","Check take")
+                for((i,name) in EngineIndex.stages.withIndex()){
+                    val r=row()
+                    key(r,"0"+(i+1)+"   "+name,"go"+name,true,1.2f){go(name)}
+                    key(r,titles[i],"fast23"+i){when(i){
+                        0->go("Layout");1->go("Check");2->go("Picture");3->e.show(93);else->e.show(97)
+                    }}
+                }
+            }
             in EngineIndex.stages->{
                 val stage=EngineIndex.stages.indexOf(page)
+                when(stage){
+                    0->branch("Layout","Touch")
+                    1->branch("Check","Light")
+                    2->key(row(),"3D picture and capture","stagePicture",true){go("Picture")}
+                    3->{
+                        val row=row()
+                        for((i,title) in listOf("Light","Detail","Colour").withIndex())key(row,title,"match"+i){e.show(93+i)}
+                    }
+                    4->{
+                        val r=row()
+                        key(r,"Save a copy","save23"){go("Copy")}
+                        key(r,"Timing","timing23"){e.show(97)}
+                    }
+                }
                 branch("Engine · "+page,"Studio · "+page,"Island · "+page)
                 key(row(),"Clarity   /   "+page,"clarityStage"+stage){e.stage=stage;e.show(-22)}
-                if(stage==0)branch("Layout","Music","Widgets")
+                if(stage==0)branch("Music","Widgets")
                 if(stage==2)branch("Light","Zoom","Focus","Detail")
                 if(stage==4)key(row(),"Open latest take","last"){close();command("Review")}
             }
@@ -343,11 +411,15 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         val bar=SeekBar(a).apply{tag="live21_"+id;max=high-low;progress=initial.coerceIn(low,high)-low;contentDescription=title;minimumHeight=dp(44)}
         val copy=column()
         val text=label(title+"    "+format(low+bar.progress),15f,accent)
+        var display23:PictureDial23?=null
         fun set(v:Int){
             val n=v.coerceIn(0,high-low)
-            if(bar.progress!=n){bar.progress=n;change(low+n)}
+            if(bar.progress!=n){bar.progress=n;display23?.sync(n);change(low+n)}
         }
-        val wheel=if(knob)Rotary21(a,bar,accent,::set) else null
+        val wheel=if(knob)PictureDial23(a,title,bar.max,bar.progress,accent,{format(it+low)},true,{}){
+            set(it);true
+        }.apply{tag="live23_dial_"+id} else null
+        display23=wheel
         if(wheel!=null)r.addView(wheel,LinearLayout.LayoutParams(dp(78),dp(78)))
         r.addView(copy,LinearLayout.LayoutParams(0,-2,1f))
         copy.addView(text);val track=row(copy)
@@ -358,40 +430,9 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
             override fun onStartTrackingTouch(v:SeekBar){}
             override fun onStopTrackingTouch(v:SeekBar){}
             override fun onProgressChanged(v:SeekBar,x:Int,user:Boolean){
-                text.text=title+"    "+format(low+x);wheel?.invalidate()
+                text.text=title+"    "+format(low+x);if(user)wheel?.sync(x) else wheel?.invalidate()
                 if(user)change(low+x)
             }
         })
-    }
-}
-
-private class Rotary21(a:android.app.Activity,val range:SeekBar,val accent:Int,val write:(Int)->Unit):View(a){
-    private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
-    private var start=0f
-    private var value=0
-    init{contentDescription=range.contentDescription.toString()+" dial";isClickable=true}
-    override fun onTouchEvent(ev:MotionEvent):Boolean{
-        when(ev.actionMasked){
-            MotionEvent.ACTION_DOWN->{parent.requestDisallowInterceptTouchEvent(true);start=ev.rawX-ev.rawY;value=range.progress}
-            MotionEvent.ACTION_MOVE->write(value+((ev.rawX-ev.rawY-start)*range.max/(width*2.8f)).roundToInt())
-            MotionEvent.ACTION_UP->{parent.requestDisallowInterceptTouchEvent(false);performClick()}
-            MotionEvent.ACTION_CANCEL->parent.requestDisallowInterceptTouchEvent(false)
-        }
-        return true
-    }
-    override fun performClick():Boolean{super.performClick();return true}
-    override fun onDraw(c:Canvas){
-        val r=min(width,height)*.44f
-        if(r<=0)return
-        c.translate(width*.5f,height*.5f)
-        pen.style=Paint.Style.FILL;pen.color=0xff0c1725.toInt()
-        if(InterfaceSkin.active(context).depth>0)pen.shader=LinearGradient(0f,-r,0f,r,0xff64778c.toInt(),0xff060c15.toInt(),Shader.TileMode.CLAMP)
-        c.drawCircle(0f,0f,r,pen);pen.shader=null
-        pen.strokeWidth=r*.033f;pen.color=0xff9cb2ca.toInt()
-        pen.style=Paint.Style.STROKE;c.drawCircle(0f,0f,r,pen)
-        c.rotate(-135f)
-        for(i in 0..36){c.drawLine(0f,-r*.92f,0f,-r*(if(i%6==0).72f else .82f),pen);if(i<36)c.rotate(7.5f)}
-        c.rotate(-270f+270f*range.progress/range.max.coerceAtLeast(1))
-        pen.color=accent;pen.strokeCap=Paint.Cap.ROUND;pen.strokeWidth=r*.1f;c.drawLine(0f,-r*.23f,0f,-r*.68f,pen)
     }
 }

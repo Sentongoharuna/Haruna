@@ -107,6 +107,17 @@ need(profiles.count("DevelopUgandaStageAvailability.ABSENT") == 10,
 for required in ("STREAM_KEY", "CONNECTION", "SEGMENT", "SHARE", "SUBJECT_LOCK", "MARKERS"):
     need(f'"{required}"' in profiles, f"per-mode stage missing: {required}")
 
+for name, checks in {
+    "PicturePanel23.kt": ("setMixed(", "setMotion(", "setDetail(", "holdFocus()", "s?.choose(", "switch23(", "tone22"),
+    "PictureDial23.kt": ("SweepGradient", "ACTION_CANCEL", "ACTION_SET_PROGRESS", "WorkflowTouch.detent"),
+    "LiveDesk21.kt": ("PicturePanel23", "3D picture", "Touch feedback"),
+    "WorkflowTouch.kt": ("cameraWindows", "options?.on(\"haptic\")", "options?.on(\"motion\")"),
+    "PictureHome23.kt": ("CameraLayout21.level", "ShootMode.PRO_VIDEO", "ShootMode.PHOTO")
+}.items():
+    module=read(name)
+    for mark in checks:
+        need(mark in module, "Missing picture control in "+name+" / "+mark)
+
 presentation = read("DevelopUgandaBroadcastPresentation.kt")
 need("enum class DevelopUgandaButtonWeight" in presentation,
      "shared button system missing")
@@ -255,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29832' in gradle and 'versionName = "298.32-clarity"' in gradle,
+need('versionCode = 29833' in gradle and 'versionName = "298.33-picture"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -831,7 +842,7 @@ hardware_shaders = {
     "ShutterHead.kt": {"LinearGradient": 3, "RadialGradient": 3, "SweepGradient": 1},
     "StudioOptics.kt": {"SweepGradient": 1, "RadialGradient": 2},
     "StudioTracks.kt": {"LinearGradient": 1},
-    "LiveDesk21.kt": {"LinearGradient": 1},
+    "PictureDial23.kt": {"LinearGradient": 1, "RadialGradient": 1, "SweepGradient": 1},
     "WidgetTools21.kt": {"RadialGradient": 1},
 }
 for src in PACKAGE.rglob("*.kt"):
@@ -877,18 +888,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera22"' in gradle and
-     'DU Camera 22' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera22' in recovery_workflow,
-     "Camera 22 must install beside Camera 21")
+need('applicationIdSuffix = ".camera23"' in gradle and
+     'DU Camera 23' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera23' in recovery_workflow,
+     "Camera 23 must install beside Camera 22")
 for anchor in (
-    "      - 'codex/du29832-clarity'",
-    'versionCode = 29832',
-    'versionName = "298.32-clarity"',
+    "      - 'codex/du29833-picture'",
+    'versionCode = 29833',
+    'versionName = "298.33-picture"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29832-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29833-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1290,7 +1301,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.32-clarity",
+    "release": "298.33-picture",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

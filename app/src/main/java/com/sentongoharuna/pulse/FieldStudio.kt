@@ -216,6 +216,9 @@ class FieldStudioActivity:AppCompatActivity(){
         bar.addView(chip(Studio19.profiles[profile()]+"  ▾","profile"){profiles()},LinearLayout.LayoutParams(0,-2,1.6f))
         first.addView(bar)
         if(n==0){
+            first.addView(chip("3D picture controls   /   "+CameraLayout21.names[CameraLayout21.level(this)],"picture23"){
+                startActivity(ModeManager.intent(this,p,ShootMode.VIDEO).putExtra("picture23",true))
+            })
             val engines=LinearLayout(this)
             engines.addView(chip("Engine  41–80","engine20"){EngineIndex.open(this,p,0)},LinearLayout.LayoutParams(0,-2,1f))
             engines.addView(chip("Clarity  81–100","clarity22"){EngineIndex.open(this,p,-22)},LinearLayout.LayoutParams(0,-2,1f))

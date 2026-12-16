@@ -225,7 +225,7 @@ internal fun Engine20.tools22(){
         }
         in 89..92->{
             slider("tone22"+tool,"Strength",Clarity22.presets.getValue("Natural")[tool-89],0,100)
-            note("Release the slider to update. All four enabled corrections combine on a new copy. The live split estimates the photo effect.")
+            note("Turn the dial or release the slider. The split previews a photo copy with all enabled corrections.")
             val tabs=row()
             for((i,label) in listOf("Lift","Roll","Edge","Clean").withIndex()){
                 val id=89+i

@@ -524,6 +524,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
             val home = this@DevelopUgandaGeneralHubActivity
             if(skin.flag("rail") && !skin.customDeck)addView(session.rail,LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=dp(9)})
+            addView(PictureHome23(home){session.current.page},LinearLayout.LayoutParams(-1,-2))
             val profiles = DevelopUgandaModeProfiles.all()
             val capture = FilledHomeColumn(home)
             val workspace = FilledHomeColumn(home)

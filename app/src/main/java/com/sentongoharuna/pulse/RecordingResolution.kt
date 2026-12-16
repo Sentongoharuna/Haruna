@@ -27,6 +27,8 @@ internal class RecordingResolution(
     private val recording: () -> Boolean, private val rebind: () -> Unit, private val preview: () -> androidx.camera.view.PreviewView
 ) {
     companion object {
+        private val active23=java.util.WeakHashMap<Activity,java.lang.ref.WeakReference<RecordingResolution>>()
+        fun owner23(a:Activity)=active23[a]?.get()
         val profiles = linkedMapOf("4K" to Quality.UHD, "1440p" to Quality.QHD, "1080p" to Quality.FHD, "720p" to Quality.HD)
         const val OPEN = "open_recording_resolution"
         fun launch(a: Activity, mode: DevelopUgandaCameraPage = DevelopUgandaModeProfiles.selected(a).page) {
@@ -37,6 +39,16 @@ internal class RecordingResolution(
         fun dimensions(size: Size?) = size?.let { "${it.width} × ${it.height}" } ?: "Unknown"
         fun sameSize(a: Size?, b: Size?): Boolean = a!=null && b!=null &&
             maxOf(a.width,a.height)==maxOf(b.width,b.height) && minOf(a.width,a.height)==minOf(b.width,b.height)
+    }
+    init{active23[host]=java.lang.ref.WeakReference(this)}
+    fun supports23()=lens.isNotEmpty() && supported(DynamicRange.HLG_10_BIT).isNotEmpty()
+    fun wants23()=requestedHdr(nativeHdr)
+    fun range23()=rangeLabel
+    fun switch23(hdr:Boolean):Boolean{
+        if(recording() || lens.isEmpty() || (hdr && !supports23()))return false
+        selectHdr(if(hdr)"HLG HDR" else "SDR")
+        rebind()
+        return true
     }
     private val prefs = WorkflowSetup.prefs(host)
     private var info: CameraInfo? = null

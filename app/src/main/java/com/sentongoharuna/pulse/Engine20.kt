@@ -101,12 +101,21 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
         val text=label("","",light,14);list.addView(text)
         fun update(v:Int){text.text=title+"   "+v+unit}
         val initial=num(k,start).coerceIn(low,high);update(initial)
-        list.addView(SeekBar(a).apply{this.max=high-low;progress=initial-low;tag="engine20_"+k;minHeight=dp(42)
+        val track=row()
+        var wheel:PictureDial23?=null
+        val bar=SeekBar(a).apply{this.max=high-low;progress=initial-low;tag="engine20_"+k;minHeight=dp(42)
             setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
                 override fun onStartTrackingTouch(s:SeekBar){}
                 override fun onStopTrackingTouch(s:SeekBar){put(k,(s.progress+low).toString())}
-                override fun onProgressChanged(s:SeekBar,v:Int,user:Boolean){update(v+low)}
-            })})
+                override fun onProgressChanged(s:SeekBar,v:Int,user:Boolean){update(v+low);if(user)wheel?.sync(v)}
+            })}
+        if(n in 81..100 && high>low){
+            val dial=PictureDial23(a,title,high-low,initial-low,colour,{(it+low).toString()+unit},true,{}){
+                bar.progress=it;put(k,(low+it).toString());true
+            }.apply{tag="engine23_dial_"+k}
+            wheel=dial;track.addView(dial,LinearLayout.LayoutParams(dp(82),dp(82)))
+        }
+        track.addView(bar,LinearLayout.LayoutParams(0,-2,1f))
     }
     fun tell(msg:String){
         if(Looper.myLooper()!=Looper.getMainLooper()){a.runOnUiThread{tell(msg)};return}

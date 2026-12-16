@@ -100,8 +100,12 @@ internal class MixedLens(
     val colourFixed get()=e.fixedWhite || e.tools?.fixed==true || manual?.kelvin!=null ||
         manual?.awb?.let{it!=R.CONTROL_AWB_MODE_AUTO}==true
     val available get()=reason==null
-    private val inherited=ClearBase.read(host,page).look(mode==ShootMode.VIDEO,
-        opticalAvailable && (host as? DevelopUgandaCameraActivity)?.v254StabilizationPolicy().let{it==null || it=="DEVICE"})
+    private val base23=ClearBase.read(host,page)
+    private val inherited=base23.look(mode==ShootMode.VIDEO,
+        opticalAvailable && (host as? DevelopUgandaCameraActivity)?.v254StabilizationPolicy().let{it==null || it=="DEVICE"}).let{
+        // The normal video profile uses a gentle shoulder and shadow lift. Keep colour neutral.
+        if(mode==ShootMode.VIDEO && base23.tone)it.copy(lift=2,shoulder=2) else it
+    }
     var look=if(WorkflowSetup.prefs(host).contains(key))MixedLook.read(host,key) else inherited
         private set
     fun effective(v:MixedLook):MixedLook {
