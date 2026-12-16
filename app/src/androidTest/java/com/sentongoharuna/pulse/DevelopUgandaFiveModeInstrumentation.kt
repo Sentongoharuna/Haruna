@@ -296,7 +296,10 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // records a clip on phone, verifies its sensor trace and restores the lens.
                         else if(name=="mixedLightPhone" || name=="mixedLightFold") future.get(180L,TimeUnit.SECONDS)
                         else if(name.startsWith("finderAndVideo") || name.startsWith("fieldStudio")) future.get(210L,TimeUnit.SECONDS)
-                        else if(ceramicLayout || name.startsWith("shootMode") || name.startsWith("island17")) future.get(180L,TimeUnit.SECONDS)
+                        // The two Island walks now open 40 Engine cards, take 19 extra screenshots
+                        // and exercise the temporal render and A/B viewer in addition to five cameras.
+                        else if(name.startsWith("island17")) future.get(420L,TimeUnit.SECONDS)
+                        else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         // Four CameraX finalizations, a manual stop, and the exposure CSV.
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)
                         else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)

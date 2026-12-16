@@ -166,7 +166,7 @@ jobs:
           retention-days: 14
 
       - name: Check motion, frame detail and Camera Island on phone and unfolded displays
-        timeout-minutes: 19
+        timeout-minutes: 27
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
