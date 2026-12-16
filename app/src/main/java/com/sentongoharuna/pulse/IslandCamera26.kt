@@ -139,6 +139,13 @@ internal fun IslandHub26.camera26(){
         }
         return
     }
+    val interview=(a as? DevelopUgandaCameraActivity)?.readings27
+    if(interview!=null){
+        val b=card("Interview Intelligence",0)
+        val live=line(b,interview.summary())
+        every{live.text=interview.summary()}
+        key(row(b),"Open readings and review","interview27"){close();interview.show()}
+    }
     val pair=card("01   Live preview   /   Detail test",0)
     val images=row(pair)
     fun previewImage(tagName:String)=ImageView(a).apply{

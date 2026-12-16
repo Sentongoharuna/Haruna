@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="reports" path="camera-reports/" />
     <files-path name="motion" path="motion/" />
+    <files-path name="interview" path="interview-originals/" />
 </paths>

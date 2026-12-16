@@ -1,0 +1,365 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.content.*
+import android.graphics.*
+import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import android.os.*
+import android.view.*
+import android.widget.*
+import androidx.core.content.FileProvider
+import java.io.File
+import java.util.Locale
+import org.json.JSONObject
+import kotlin.math.*
+
+/** Controls are scoped to Interview. All visual choices are frozen at the start of a take. */
+internal class InterviewDesk27(private val live:InterviewLive27) {
+    private val a=live.host
+    private val skin=InterfaceSkin.active(a).forCamera()
+    private val prefs=live.prefs
+    private val dialog=Dialog(a,android.R.style.Theme_Material_Dialog_NoActionBar)
+    private val panel=stack()
+    private val main=stack()
+    private val scroll=ScrollView(a)
+    private val tabs=stack()
+    private val status=label("",13)
+    private val wide=a.resources.configuration.screenWidthDp>=650
+    private val stages=listOf("Home","Setup","Measure","Graphics","Record","Review")
+    private var page=0
+    private var players=mutableListOf<VideoView>()
+    private var reads=mutableMapOf<Signal27,TextView>()
+    private var opened:String?=null
+    private var generation=0
+    private val ink get()=live.plan().tint
+    private val metricInk=0xffb9ccde.toInt()
+    private val archive=a.duSharedPreferences("interview27.takes",Context.MODE_PRIVATE)
+    private fun dp(d:Int)=a.px15(d)
+    private fun stack()=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+    private fun row(box:LinearLayout)=LinearLayout(a).apply{gravity=Gravity.CENTER_VERTICAL;box.addView(this,-1,-2)}
+    private fun label(s:String,size:Int=14,tint:Int=skin.ink,bold:Boolean=false)=TextView(a).apply{
+        text=s;setTextColor(tint);typeface=skin.font(bold);textSize=size*skin.size/100f
+        setPadding(dp(7),dp(5),dp(7),dp(5));gravity=Gravity.CENTER_VERTICAL
+    }
+    private fun line(box:LinearLayout,s:String,size:Int=13,tint:Int=metricInk)=label(s,size,tint).also{box.addView(it,-1,-2)}
+    private fun cell(r:LinearLayout,v:View,weight:Float=1f){
+        r.addView(v,LinearLayout.LayoutParams(0,-2,weight).apply{setMargins(dp(3),dp(3),dp(3),dp(3))})
+    }
+    private fun button(r:LinearLayout,s:String,id:String,active:Boolean=false,weight:Float=1f,call:()->Unit):TextView{
+        val v=label(s,if(s.length>15)13 else 14,if(active)ink else skin.ink,active)
+        v.apply{
+            tag="i27_"+id;gravity=Gravity.CENTER;minHeight=dp(43);isSelected=active
+            background=a.plate15(if(active)(ink and 0xffffff) or 0x1b000000 else 0x181b3448,if(active)ink else skin.border,minOf(15,skin.corners))
+            setOnClickListener{IslandAlerts.haptic(it);call()}
+        }
+        cell(r,v,weight);return v
+    }
+    private var left=main
+    private var right=main
+    private var counter=0
+    private fun group(s:String,side:Int=counter++%2):LinearLayout{
+        val box=stack()
+        box.background=a.plate15(skin.panel,skin.border,skin.corners)
+        box.setPadding(dp(7),dp(7),dp(7),dp(9))
+        (if(side==0)left else right).addView(box,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(4),dp(5),dp(4),dp(5))})
+        box.addView(label(s,15,ink,true))
+        return box
+    }
+    private fun tip(s:String)=Toast.makeText(a,s,Toast.LENGTH_SHORT).show()
+    private fun change(reset:Boolean=false,fn:()->Unit){
+        if(live.rolling){tip("Finish this take to change its settings");return}
+        fn();live.update(reset);draw(false)
+    }
+    private fun toggle(box:LinearLayout,key:String,title:String=key,s:Signal27?=null){
+        val r=row(box)
+        val checked=live.plan().on(key)
+        cell(r,label(title,14),2.7f)
+        if(s!=null)cell(r,label("—",13,ink).also{reads[s]=it},1.45f)
+        val b=button(r,if(checked)"ON" else "OFF","toggle_"+key,checked){
+            change(key=="Subject lock"){
+                val disabled=live.plan().off.toMutableSet()
+                if(checked)disabled+=key else disabled-=key
+                prefs.edit().putStringSet("off",disabled).apply()
+            }
+        }
+        b.contentDescription=title+if(checked)" on" else " off"
+    }
+    private fun slider(box:LinearLayout,key:String,title:String,min:Int,max:Int,value:Int,unit:String){
+        val caption=line(box,"$title    $value$unit",14,skin.ink)
+        val seek=SeekBar(a).apply{
+            tag="i27_"+key;this.max=max-min;progress=value-min;isEnabled=!live.rolling
+            progressTintList=android.content.res.ColorStateList.valueOf(ink)
+            thumbTintList=android.content.res.ColorStateList.valueOf(ink)
+        }
+        seek.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+            override fun onStartTrackingTouch(b:SeekBar){}
+            override fun onProgressChanged(b:SeekBar,n:Int,user:Boolean){caption.text="$title    "+(n+min)+unit}
+            override fun onStopTrackingTouch(b:SeekBar){prefs.edit().putInt(key,b.progress+min).apply();live.update(key=="base")}
+        })
+        box.addView(seek,-1,dp(36))
+    }
+    private fun step(next:Int){page=next;draw(true)}
+    private fun access(b:LinearLayout){
+        val allowed=live.enabled
+        button(row(b),if(allowed)"Guest consent granted   ·   Turn off" else "Enable readings with consent","consent",allowed){
+            if(live.rolling)tip("Stop recording before changing consent")
+            else if(allowed)change(true){live.permit(false)}
+            else AlertDialog.Builder(a).setTitle("Guest permission")
+                .setMessage("Get permission from everyone in view. The phone measures visible movements. Enabled graphics are permanently visible on the annotated copy. Reports stay on this phone until you share them.")
+                .setPositiveButton("I have permission"){_,_->live.permit(true);draw(false)}
+                .setNegativeButton("Cancel",null).show()
+        }
+    }
+    private fun home(){
+        val b=group("01   /   Interview Cam",0)
+        access(b)
+        val p=live.plan()
+        line(b,Plan27.looks[p.style]+"   ·   "+Signal27.entries.count{p.on(it.name)}+" channels",14,skin.ink)
+        line(b,if(!live.enabled)"Readings are off. You can still record."
+            else if(p.on("Burn into video"))"Clean master + video with permanent graphics" else "No movement graphics in the saved video")
+        val r=row(b)
+        button(r,"Set up","setup"){step(1)}
+        button(r,"Return to camera","finder",true,1.5f){close()}
+        val state=group("02   /   Live readings",1)
+        listOf(Signal27.EYE,Signal27.GAP,Signal27.YAW,Signal27.CHIN,Signal27.SLOPE).forEach{s->
+            val r0=row(state)
+            cell(r0,label(s.title,14),2f)
+            cell(r0,label("—",15,ink,true).also{reads[s]=it})
+        }
+        line(state,"A dash means a reading is off or unavailable.")
+        val shortcuts=group("03   /   During the interview",0)
+        line(shortcuts,"Tap a guest to lock. Use Mark answer while recording. After export, open Review to inspect changes.")
+        val r1=row(shortcuts)
+        button(r1,"Calibrate","calibrate"){live.update(true);tip("Hold a reference pose")}
+        button(r1,"Review","last"){step(5)}
+    }
+    private fun setup(){
+        val b=group("01   /   Select and follow")
+        toggle(b,"Multi-person","Show other face brackets")
+        toggle(b,"Subject lock","Keep the selected guest")
+        line(b,"Tap a face in the viewfinder to choose a guest. A lost lock pauses readings until you tap again. Only one guest is measured.")
+        button(row(b),"Release lock and return","unlock"){if(live.rolling)tip("Tap another guest to switch") else {live.reset();close()}}
+        val base=group("02   /   Reference pose")
+        val p=live.plan()
+        slider(base,"base","Calibration",400,5000,p.baseMs," ms")
+        slider(base,"sensitivity","Sensitivity",0,100,p.sensitivity,"%")
+        button(row(base),"Recalibrate now","reference",true){live.update(true);close()}
+        line(base,"Hold still for the selected time. Recorded changes use the beginning of each guest’s track as its reference.")
+        val privacy=group("03   /   Consent and local storage")
+        access(privacy);toggle(privacy,"Local report","Keep a private CSV")
+        toggle(privacy,"Auto bookmarks","Bookmark larger changes")
+        line(privacy,"Reports use track numbers. No face template is saved by this tool. Clear reports on the Review page.")
+    }
+    private fun measures(){
+        val groups=listOf("Eyes and brows" to (0..5),"Mouth and chin" to (6..13),"Head orientation" to (14..16),"Shoulders and posture" to (17..22))
+        groups.forEachIndexed{i,(title,range)->
+            val b=group("0"+(i+1)+"   /   "+title)
+            for(n in range){val s=Signal27.entries[n];toggle(b,s.name,s.title,s)}
+        }
+        val b=group("Reading guide")
+        line(b,"Eye opening and iris offset use eye width. Iris position is a visual direction cue. Blinks per minute start after five seconds. Facial distances use projected face width. Signed changes use the reference pose.")
+        line(b,"Mouth activity counts open and close cycles over two seconds. Lip thickness is a compression cue. Jaw range is the recent chin excursion. Neither measures sound or intent.")
+        line(b,"Shoulder lift uses frame height. Motion uses frame widths per second. Angles are estimates in degrees. Shoulder visibility is the lower of the two pose model visibility scores. A moving camera also changes these readings.")
+    }
+    private fun style(){
+        val b=group("01   /   Visual style",0)
+        val p=live.plan()
+        Plan27.looks.forEachIndexed{i,title->
+            button(row(b),('A'+i)+"     "+title,"look"+i,p.style==i){change{prefs.edit().putInt("style",i).apply()}}
+        }
+        val r=row(b)
+        Plan27.colours.forEachIndexed{i,s->button(r,s,"colour"+i,prefs.getInt("colour",0)==i){
+            change{prefs.edit().putInt("colour",i).apply()}
+        }.apply{textSize=11f;setPadding(1,1,1,1)}}
+        val adjust=group("02   /   Appearance",1)
+        slider(adjust,"opacity","Opacity",35,100,p.opacity,"%")
+        slider(adjust,"size","Numbers",75,116,p.size,"%")
+        slider(adjust,"pace","Scan speed",30,200,p.pace,"%")
+        slider(adjust,"density","Detail level",1,3,p.density," / 3")
+        for((i,keys) in Plan27.features.drop(6).chunked(7).withIndex()){
+            val section=group(if(i==0)"03   /   Tracking graphics" else "04   /   Information")
+            keys.forEach{toggle(section,it)}
+        }
+        line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. The lip crop appears on portrait frames with detail level 2 or 3.")
+    }
+    private fun record(){
+        val b=group("01   /   Recording")
+        access(b)
+        toggle(b,"Live preview")
+        toggle(b,"Burn into video","Permanent movement graphics")
+        toggle(b,"Clean copy in Gallery")
+        line(b,"When off, only the annotated copy goes to Gallery. Its original stays in app storage for replay and recovery until the app is removed. With graphics off, normal camera saving applies.")
+        toggle(b,"Include brand panel","Additional brand telemetry")
+        toggle(b,"Local report","CSV with annotated copy")
+        toggle(b,"Auto bookmarks")
+        line(b,"The clean camera master stays untouched. With permanent graphics on, the app renders a second video after Stop. Wait for the export to finish. Use Review to choose which copy to share.")
+        val controls=group("02   /   Ready to shoot")
+        line(controls,if(live.rolling)"Recording. Changes are locked for this take." else "Return to Interview Cam and press Record. Use Mark answer to add a chapter.")
+        button(row(controls),"Return to Interview Cam","record",true){close()}
+        if(!live.rolling)button(row(controls),"Speaker name and answer titles","speaker"){close();a.title27()}
+        val defaults=group("03   /   Restore")
+        button(row(defaults),"Restore Interview defaults","reset"){
+            change(true){
+                prefs.edit().clear().apply()
+                live.reset()
+            }
+        }
+    }
+    private fun send(u:Uri,type:String){
+        val send=Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM,u)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching{a.startActivity(Intent.createChooser(send,"Share a copy"))}.onFailure{tip("No sharing app available")}
+    }
+    private fun review(){
+        val all=archive.all.filterKeys{it!="last"}.values.mapNotNull{runCatching{JSONObject(it.toString())}.getOrNull()}.sortedByDescending{it.optLong("time")}
+        val item=all.firstOrNull{it.optString("uri")==opened}?:all.firstOrNull()
+        val b=group("01   /   Movement replay",0)
+        if(item==null){
+            line(b,"No annotated takes yet. Enable permanent graphics before recording, then wait for the graph video to finish.")
+            button(row(b),"Recording settings","goRecord"){step(4)};return
+        }
+        val uri=Uri.parse(item.getString("uri"))
+        val clean=Uri.parse(item.getString("source"))
+        val data=item.getJSONArray("events")
+        val vid=VideoView(a).apply{tag="i27_video";setBackgroundColor(Color.TRANSPARENT)}
+        val frame=FrameLayout(a).apply{setBackgroundColor(Color.BLACK);addView(vid,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))}
+        b.addView(frame,-1,dp(if(wide)300 else 240));players+=vid
+        var slow=1f
+        var media:android.media.MediaPlayer?=null
+        fun rate(){runCatching{media?.let{it.playbackParams=it.playbackParams.setSpeed(slow)}}.onFailure{tip("Speed unavailable")}}
+        vid.setOnPreparedListener{media=it;vid.seekTo(1)}
+        vid.setOnErrorListener{_,_,_->tip("Video removed or unavailable");true}
+        vid.setVideoURI(uri)
+        val ctrl=row(b)
+        button(ctrl,"Play / pause","play"){if(vid.isPlaying)vid.pause() else{vid.start();rate()}}
+        for(n in listOf(1f,.5f,.25f))button(ctrl,"${n}×","speed"+n){slow=n;vid.start();rate()}
+        val scrub=SeekBar(a).apply{max=1000}
+        scrub.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+            override fun onStartTrackingTouch(s:SeekBar){}
+            override fun onStopTrackingTouch(s:SeekBar){}
+            override fun onProgressChanged(s:SeekBar,n:Int,user:Boolean){if(user && vid.duration>0)vid.seekTo((vid.duration.toLong()*n/1000).toInt())}
+        })
+        b.addView(scrub,-1,dp(32))
+        val id=generation
+        scrub.post(object:Runnable{override fun run(){
+            if(generation!=id || !dialog.isShowing)return
+            if(!scrub.isPressed && vid.duration>0)scrub.progress=(vid.currentPosition.toLong()*1000/vid.duration).toInt()
+            scrub.postDelayed(this,250)
+        }})
+        val share=row(b)
+        button(share,"Share annotated","share",true){send(uri,"video/mp4")}
+        button(share,"Share clean","clean"){
+            runCatching{
+                val u=if(clean.scheme=="file")FileProvider.getUriForFile(a,a.packageName+".camera.report",File(requireNotNull(clean.path))) else clean
+                send(u,"video/mp4")
+            }.onFailure{tip("Source unavailable")}
+        }
+        val name=item.optString("report")
+        if(name.isNotBlank())button(row(b),"Export measurements   /   CSV","csv"){
+            runCatching{
+                val file=File(a.filesDir,"interviews27/"+name)
+                val dest=File(a.cacheDir,"camera-reports").apply{mkdirs()}
+                val out=file.copyTo(File(dest,"Interview-"+name),true)
+                send(FileProvider.getUriForFile(a,a.packageName+".camera.report",out),"text/csv")
+            }.onFailure{tip("Report unavailable")}
+        }
+        val compare=group("02   /   Before and after",1)
+        val comparison=row(compare)
+        val photos=(0..1).map{ImageView(a).also{v->comparison.addView(v,LinearLayout.LayoutParams(0,dp(165),1f))}}
+        val timing=line(compare,"Select a movement below to compare frames.")
+        var latest=-1L
+        fun compareAt(t:Long){
+            latest=t
+            val first=max(0L,t-320)
+            timing.text="Before  "+clock27(first)+"        After  "+clock27(t)
+            Thread {
+                val images=runCatching{
+                    val read=android.media.MediaMetadataRetriever()
+                    try{read.setDataSource(a,clean);listOf(first,t).map{read.readRecognitionFrame(it*1000,480)}}finally{read.release()}
+                }.getOrNull()
+                a.runOnUiThread{
+                    if(id==generation && latest==t && images!=null)images.forEachIndexed{i,bm->photos[i].setImageBitmap(bm)}
+                }
+            }.start()
+        }
+        button(row(compare),"Compare at playhead","compare"){compareAt(vid.currentPosition.toLong())}
+        val events=group("03   /   "+data.length()+" movement bookmarks",1)
+        if(item.optInt("count")==0)line(events,"No usable face samples in this take.")
+        if(data.length()>0)compareAt(data.getJSONObject(0).getLong("t"))
+        var offset=0
+        fun showEvents(){
+            val end=min(offset+12,data.length())
+            while(offset<end){
+                val n=offset++
+                val note=data.getJSONObject(n);val at=note.getLong("t")
+                button(row(events),clock27(at)+"     "+note.getString("text"),"event"+n){
+                    vid.seekTo(max(0,at.toInt()-400));vid.start();rate();compareAt(at)
+                }
+            }
+            if(offset<data.length()){
+                val more=row(events)
+                button(more,"More bookmarks","more"){events.removeView(more);showEvents()}
+            }
+        }
+        showEvents()
+        val list=group("04   /   Recorded takes",0)
+        for((i,obj) in all.withIndex()){
+            val label=java.text.SimpleDateFormat("d MMM   HH:mm:ss",Locale.UK).format(java.util.Date(obj.optLong("time")))
+            button(row(list),label,"take"+i,item==obj){opened=obj.getString("uri");draw(true)}
+        }
+        button(row(list),"Forget this report","forget"){
+            AlertDialog.Builder(a).setTitle("Clear this report and its bookmarks?").setMessage("Your saved videos are unchanged.")
+                .setPositiveButton("Clear"){_,_->
+                    if(name.isNotBlank()){File(a.filesDir,"interviews27/"+name).delete();File(a.cacheDir,"camera-reports/Interview-"+name).delete()}
+                    archive.edit().remove(uri.toString()).apply();opened=null;draw(true)
+                }.setNegativeButton("Cancel",null).show()
+        }
+    }
+    private fun clear(){
+        generation++;players.forEach{it.stopPlayback()};players.clear();reads.clear()
+    }
+    private fun draw(reset:Boolean){
+        clear()
+        val previous=if(reset)0 else scroll.scrollY
+        tabs.removeAllViews()
+        for(line in stages.indices.chunked(if(wide)6 else 3)){
+            val r=row(tabs)
+            line.forEach{i->button(r,stages[i],"page"+i,i==page){step(i)}}
+        }
+        main.removeAllViews();counter=0;left=main;right=main
+        if(wide){
+            val r=row(main);r.gravity=Gravity.TOP;left=stack();right=stack()
+            cell(r,left);cell(r,right)
+        }
+        when(page){0->home();1->setup();2->measures();3->style();4->record();5->review()}
+        scroll.post{scroll.scrollTo(0,previous)}
+        tick()
+    }
+    private fun tick(){
+        val frame=live.sample()
+        status.text=if(page==5)"Saved on this phone   /   Private review" else live.summary()
+        status.setTextColor(ink)
+        reads.forEach{(s,v)->v.text=display27(frame?.values?.get(s),s.unit)}
+    }
+    private val refresh=object:Runnable{override fun run(){
+        if(dialog.isShowing){tick();panel.postDelayed(this,300)}
+    }}
+    fun open(){
+        panel.background=a.plate15(skin.page,skin.border,skin.corners)
+        panel.setPadding(dp(8),dp(8),dp(8),dp(9))
+        val title=row(panel)
+        cell(title,label("Interview Intelligence",19,skin.ink,true),3.2f)
+        button(title,"Close","close"){close()}
+        panel.addView(status,-1,-2);panel.addView(tabs,-1,-2)
+        scroll.addView(main);panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        dialog.setContentView(panel)
+        dialog.window?.apply{setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));setGravity(Gravity.BOTTOM)}
+        dialog.setOnDismissListener{panel.removeCallbacks(refresh);clear();live.sheet=null}
+        dialog.show()
+        val size=a.resources.displayMetrics
+        dialog.window?.setLayout(min(size.widthPixels-dp(10),dp(1080)),(size.heightPixels*.88f).toInt())
+        draw(true);panel.post(refresh)
+    }
+    fun close(){dialog.dismiss()}
+}

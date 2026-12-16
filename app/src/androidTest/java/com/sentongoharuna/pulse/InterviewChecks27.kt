@@ -9,9 +9,10 @@ import java.io.File
 import java.util.concurrent.*
 import org.json.JSONObject
 
-/** CI-only stock interview, installed with run-as. No footage is packaged with the application. */
+/** CI-only stock interview, installed in androidTest assets. No footage is packaged with the application. */
 internal fun checkExport27(test:Instrumentation,app:Context) {
     val src=File(app.filesDir,"fixture27.mp4")
+    test.context.assets.open("fixture27.mp4").use{input->src.outputStream().use{input.copyTo(it)}}
     check(src.length()>100000)
     val dir=File(app.filesDir,"evidence27").apply{mkdirs()}
     val plan=Plan27(0,0xff6eeadd.toInt(),density=3,speaker="DU   /   INTERVIEW CAM")
@@ -85,4 +86,67 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
         }
         File(dir,"checks.txt").writeText("Verified Android export, clean source, independent decode and changing metrics.\nFrames with tracking: "+record.getInt("count")+"\nBookmarks: "+record.getJSONArray("events").length())
     }finally{clean.release();burn.release()}
+}
+internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
+    isolated {
+        val end=if(fold)"Fold" else "Phone"
+        size(if(fold)"1800x1920" else "1080x1920")
+        val cam=start(DevelopUgandaInterviewCameraActivity::class.java){
+            putExtra(ModeManager.PAGE,DevelopUgandaCameraPage.INTERVIEW.name)
+            putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+        }
+        try {
+            fun hit(tag:String){
+                waitFor(tag){find(tag)?.isEnabled==true}
+                ui{check(requireNotNull(find(tag)).performClick())}
+            }
+            waitFor("Interview consent notice"){
+                android.view.inspector.WindowInspector.getGlobalWindowViews().any{w->
+                    w.findViewById<android.widget.TextView>(android.R.id.message)?.text?.startsWith("Tell the subject that they are being recorded")==true
+                }
+            }
+            saveWorkflowScreenshot(test,app,"Interview27Consent"+end)
+            ui{
+                for(w in android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                    val b=w.findViewById<android.widget.Button>(android.R.id.button2)
+                    if(b?.text.toString().equals("Close",true))b.performClick()
+                }
+            }
+            waitFor("Interview live Island"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true && find("interview27_layer")?.isAttachedToWindow==true}
+            android.os.SystemClock.sleep(950)
+            saveWorkflowScreenshot(test,app,"Interview27Finder"+end)
+            ui{check(requireNotNull(find("is17_pill")).performLongClick())}
+            waitFor("Interview shortcut"){find("is17_key_interview27")?.isShown==true}
+            android.os.SystemClock.sleep(470)
+            saveWorkflowScreenshot(test,app,"Interview27Island"+end)
+            hit("is17_key_interview27")
+            waitFor("Interview desk"){find("i27_page0")?.isShown==true}
+            val live=ui{requireNotNull((cam as DevelopUgandaCameraActivity).readings27)}
+            check(!live.enabled)
+            for(i in 0..5){
+                hit("i27_page"+i)
+                waitFor("Section $i"){find("i27_page"+i)?.isSelected==true}
+                if(i==2){
+                    hit("i27_toggle_GAP");check(!live.plan().on("GAP"))
+                    hit("i27_toggle_GAP");check(live.plan().on("GAP"))
+                }
+                if(i==3)for(k in listOf(1,2,3,4,0)){
+                    hit("i27_look"+k);check(live.plan().style==k)
+                }
+                if(i==4){
+                    hit("i27_toggle_Burn into video");check(!live.plan().on("Burn into video"))
+                    hit("i27_toggle_Burn into video");check(live.plan().on("Burn into video"))
+                }
+                if(i==5){
+                    waitFor("Review playback"){(find("i27_video") as? android.widget.VideoView)?.duration?.let{it>9000}==true}
+                    hit("i27_event0");hit("i27_speed0.5");android.os.SystemClock.sleep(750)
+                }
+                android.os.SystemClock.sleep(370)
+                saveWorkflowScreenshot(test,app,"Interview27Page"+i+end)
+            }
+            hit("i27_close")
+            waitFor("Interview return"){cam.hasWindowFocus() && find("i27_close")==null}
+            check(!live.enabled)
+        }finally{finish(cam)}
+    }
 }

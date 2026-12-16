@@ -99,12 +99,12 @@ internal class Motion27(private val context:Context):AutoCloseable {
         val aspect=input.width.toFloat()/input.height
         val next=plan.picks.lastOrNull{it.ms<=ms}
         if(next!=pick){reset();pick=next}
-        if(next==null && plan.requireTap)return empty(ms,emptyList(),"Tap a face to measure")
         val frame=BitmapImageBuilder(input.copy(Bitmap.Config.ARGB_8888,false)).build()
         try {
             val found=detector.value.detect(frame)
             val faces=found.faceLandmarks().map{f->f.map{point(it.x(),it.y())}}
             val boxes=faces.map(::box)
+            if(next==null && plan.requireTap)return empty(ms,boxes,"Tap a face to measure")
             val locked=plan.on("Subject lock") || next!=null
             val old=lastBox
             if(old!=null && ms-lastAt>850L){

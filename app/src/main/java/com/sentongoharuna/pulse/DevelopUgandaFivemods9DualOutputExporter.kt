@@ -572,7 +572,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
     private fun brandOverlays(request: Request, cleanProbe: Probe, confirmedCues: List<DevelopUgandaCaptionCue>?): List<TextureOverlay> {
         val overlays = mutableListOf<TextureOverlay>()
         val selection = request.take.brandSelection
-        if (selection != null) {
+        val plan27=request.take.interviewPlan
+        if(plan27!=null && plan27.on("Burn into video") && !plan27.on("Include brand panel")) {
+            // Reserve the full frame for the face anchors, calibrated chart and speaker title.
+        } else if (selection != null) {
             if (selection.enabled.isNotEmpty() || selection.creditLine().isNotBlank()) {
                 overlays += TimedBrandPanel(
                     selectedBrandFields(request, cleanProbe), selection.enabled,
