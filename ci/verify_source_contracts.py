@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29834' in gradle and 'versionName = "298.34-camera-first"' in gradle,
+need('versionCode = 29835' in gradle and 'versionName = "298.35-island-inbox"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -326,6 +326,9 @@ for inset_anchor in (
 manifest_path = ROOT / "app/src/main/AndroidManifest.xml"
 need(manifest_path.is_file(), "Android manifest missing")
 manifest = manifest_path.read_text(encoding="utf-8")
+need('android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"' in manifest
+     and 'android:name=".IslandInboxActivity" android:exported="false"' in manifest
+     and 'android.permission.QUERY_ALL_PACKAGES' not in manifest, "Island permission boundary")
 need('android:resizeableActivity="true"' in manifest,
      "application is not resizable on folding displays")
 for activity_name in (
@@ -900,18 +903,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera24"' in gradle and
-     'DU Camera 24' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera24' in recovery_workflow,
-     "Camera 24 must install beside Camera 23")
+need('applicationIdSuffix = ".camera25"' in gradle and
+     'DU Camera 25' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera25' in recovery_workflow,
+     "Camera 25 must install beside Camera 24")
 for anchor in (
-    "      - 'codex/du29834-camera-first'",
-    'versionCode = 29834',
-    'versionName = "298.34-camera-first"',
+    "      - 'codex/du29835-island-inbox'",
+    'versionCode = 29835',
+    'versionName = "298.35-island-inbox"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29834-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29835-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1313,7 +1316,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.34-camera-first",
+    "release": "298.35-island-inbox",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

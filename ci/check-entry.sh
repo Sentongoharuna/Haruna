@@ -12,8 +12,8 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera24)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera25)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
-timeout 7m adb shell am instrument -w -e duCheck entry24 "$runner" | tee entry-checks/checks.txt
+timeout 9m adb shell am instrument -w -e duCheck entry24 "$runner" | tee entry-checks/checks.txt
 grep -F 'OK (2 device tests)' entry-checks/checks.txt
-(cd entry-checks && bash ../ci/collect-workflow-screenshots.sh CompositionCamera24{Main,Tint,Workflow}{Phone,Fold} Island17{LIVE,TIKTOK,STATUS,INTERVIEW}{Phone,Fold})
+(cd entry-checks && bash ../ci/collect-workflow-screenshots.sh CompositionIsland25{Panel,Inbox,Apps,Display,Access}{Phone,Fold} CompositionCamera24{Main,Tint,Workflow}{Phone,Fold} Island17{LIVE,TIKTOK,STATUS,INTERVIEW}{Phone,Fold})

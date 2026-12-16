@@ -50,6 +50,8 @@ internal class LiveIsland private constructor(
     private val reviewCard=IslandReview(a,page,flags){canLeave()}
     private val voice=IslandVoice(a,::message,::command)
     private var lastUse=SystemClock.elapsedRealtime()
+    private var nextHeadline=0L
+    private var headline:String?=null
     private var previousWarning:String?=null
     private var previousTracking:String?=null
     private var tracking:String?=null
@@ -93,7 +95,7 @@ internal class LiveIsland private constructor(
     private var jet=0
     private val pad get()=dp(8)
     private fun dp(n:Int)=a.px15(n)
-    private fun enabled(id:String)=flags.on(id)
+    private fun enabled(id:String)=flags.on(id) && (id!="haptic" || IslandAlerts.on(a,"touch"))
     private fun motion()=enabled("motion") && SignalLights.motion(a)
     private fun sound(){
         if(enabled("haptic"))performHapticFeedback(when(flags.index("feedback",3)){
@@ -228,7 +230,7 @@ internal class LiveIsland private constructor(
             isFocusable=true;gravity=Gravity.CENTER;minimumHeight=dp(48);textSize=13f
             setTextColor(0xfff3f8ff.toInt());setPadding(dp(2),0,dp(2),0)
             background=a.plate15(0x301e4057,0xff415970.toInt(),14)
-            setOnClickListener{lastUse=SystemClock.elapsedRealtime();WorkflowTouch.action(it);action();refresh()}
+            setOnClickListener{lastUse=SystemClock.elapsedRealtime();IslandAlerts.haptic(it);action();refresh()}
         }
         buttons[id]=item
         r.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
@@ -245,6 +247,10 @@ internal class LiveIsland private constructor(
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
         column.addView(readout);column.addView(report)
+        val notices=row()
+        key(notices,"inbox25","Inbox"){if(canOpenWorkflow())a.startActivity(IslandAlerts.activity(a))}
+        key(notices,"apps25","Apps"){if(canOpenWorkflow())a.startActivity(IslandAlerts.activity(a,1))}
+        key(notices,"display25","Display"){if(canOpenWorkflow())a.startActivity(IslandAlerts.activity(a,2))}
         val nav=row()
         key(nav,"adjust21","Live controls   ▾"){desk.show()}
         key(nav,"level21","Layout   ▾"){desk.show("Layout")}
@@ -300,10 +306,17 @@ internal class LiveIsland private constructor(
     private fun style(){
         val accent=flags.accent
         CameraPreviewStyle.islandColour(a,host,accent)
-        val background=(flags.opacity shl 24) or 0x060f1b
-        details.background=a.plate15(background,0xff536d85.toInt(),22)
-        bubble.background=a.plate15(background,0xff536d85.toInt(),30)
-        mini.background=a.plate15(background,0xff536d85.toInt(),30)
+        val skin=InterfaceSkin.active(a)
+        val background=(flags.opacity shl 24) or (skin.page and 0x00ffffff)
+        details.background=a.plate15(background,skin.border,skin.corners)
+        bubble.background=a.plate15(background,skin.border,30)
+        mini.background=a.plate15(background,skin.border,30)
+        meter.surface=skin.page;meter.rim=skin.border;meter.letters=skin.ink
+        for(btn in buttons.values){
+            btn.setTextColor(skin.ink)
+            btn.typeface=skin.font(false)
+            btn.background=CameraLayout21.face(a,false,skin.corners,skin)
+        }
         meter.alphaFill=flags.opacity
         readout.setTextColor(accent)
         buttons["close"]?.setTextColor(accent)
@@ -473,7 +486,7 @@ internal class LiveIsland private constructor(
     }
     override fun onWindowFocusChanged(hasWindowFocus:Boolean){
         super.onWindowFocusChanged(hasWindowFocus)
-        if(hasWindowFocus){style();placeAt=0L;post(this)}
+        if(hasWindowFocus){headline=null;nextHeadline=0L;style();placeAt=0L;post(this)}
         else {
             // A modal window can arrive between the first preview and the final LUT layout.
             suspendUI();alpha=0f;meter.motion=false;meter.invalidate();removeCallbacks(this)
@@ -740,6 +753,11 @@ internal class LiveIsland private constructor(
             "Storage"->if(enabled("storage"))sample?.space else null
             else->null
         }
+        if(now>=nextHeadline){
+            headline=if(!rolling && !expanded && channel=="status" && IslandAlerts.on(a,"listen"))IslandAlerts.ticker(a,now,true) else null
+            nextHeadline=now+950L
+        }
+        val notice=if(rolling || expanded || channel!="status" || warning!=null || hot || low || !hasWindowFocus())null else headline
         val primary19=reading19(studio.pin(0))
         val displayed=when{
             (hot || low) && Studio19.on(a,page,7)->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
@@ -750,10 +768,12 @@ internal class LiveIsland private constructor(
             engineReading!=null && this@LiveIsland.engine.on(68)->engineReading
             rolling && EngineTrace.relieve(a)->"Gaps • lighter scopes"
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
+            notice!=null->notice
             channel=="status" && item!=null && !rolling->item
             channel=="status" && primary19!=null && !rolling->primary19
             else->primary
         }
+        meter.marquee=notice!=null && displayed==notice && motion() && IslandAlerts.on(a,"motion")
         meter.line=displayed
         val timeout=longArrayOf(8000,4000,15000,30000)[flags.index("timeout",4)]
         val tiny=enabled("idle") && !expanded && !hot && !low && !rolling && event==null && !pick &&
@@ -838,6 +858,12 @@ internal class LiveIsland private constructor(
             if(readout.text!=title)readout.text=title
             val lines=mutableListOf<String>()
             studio.guide()?.let{lines+=it}
+            val showNotices=!rolling && IslandAlerts.on(a,"finder")
+            button("inbox25",showNotices,can && !this@LiveIsland.engine.working)
+            button("apps25",!rolling,can && !this@LiveIsland.engine.working)
+            button("display25",!rolling,can && !this@LiveIsland.engine.working)
+            val inbox="Inbox  ·  "+IslandAlerts.visible(a).size
+            if(buttons["inbox25"]?.text!=inbox)buttons["inbox25"]?.text=inbox
             button("field19",!rolling,can)
             button("play19",!rolling && Studio19.on(a,page,10),can && VideoReport.lastUri(a,page)!=null)
             button("events19",Studio19.on(a,page,9))

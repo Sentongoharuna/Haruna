@@ -19,6 +19,10 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     private val arc=RectF()
     var line=""
     var hue=SignalLights.MINT
+    var surface=0xff040a11.toInt()
+    var rim=0xff536d85.toInt()
+    var letters=Color.WHITE
+    var marquee=false
     var alphaFill=240
     var rolling=false
     var pulse=false
@@ -44,10 +48,10 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         val morph=if(motion && liquid && !minimal)((time-changed)/230f).coerceIn(0f,1f) else 1f
         if(morph<1f)postInvalidateOnAnimation()
         ink.style=Paint.Style.FILL
-        ink.color=Color.argb(alphaFill,4,10,17)
+        ink.color=(alphaFill shl 24) or (surface and 0x00ffffff)
         canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
         ink.style=Paint.Style.STROKE;ink.strokeWidth=d
-        ink.color=0xff536d85.toInt()
+        ink.color=rim
         canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
         if(minimal && w<68*d){
             ink.color=hue;ink.strokeWidth=1.5f*d
@@ -80,8 +84,16 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         canvas.save()
         canvas.clipRect(left-2*d,edge,w-23*d,height-edge)
         canvas.translate(0f,8*d*(1f-morph))
+        label.color=letters
         label.alpha=(255*morph).toInt()
-        canvas.drawText(TextUtils.ellipsize(line,label,max(1f,space),TextUtils.TruncateAt.END).toString(),left,baseline,label)
+        if(marquee && space>1 && label.measureText(line)>space){
+            canvas.clipRect(left,0f,left+space,height.toFloat())
+            val stride=label.measureText(line)+28*d
+            val shift=(max(0L,time-changed-650L)*.035f*d)%stride
+            canvas.drawText(line,left-shift,baseline,label)
+            canvas.drawText(line,left-shift+stride,baseline,label)
+            postInvalidateDelayed(33L)
+        }else canvas.drawText(TextUtils.ellipsize(line,label,max(1f,space),TextUtils.TruncateAt.END).toString(),left,baseline,label)
         canvas.restore()
         if(wave){
             ink.color=hue;ink.strokeWidth=1.75f*d

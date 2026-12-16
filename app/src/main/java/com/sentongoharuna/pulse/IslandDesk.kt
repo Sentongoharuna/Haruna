@@ -137,6 +137,10 @@ class CameraIslandActivity:Activity() {
                 reading.typeface=Typeface.MONOSPACE
                 reading.background=plate15(0xff050b13.toInt(),0xff44657a.toInt(),32)
                 panel.addView(reading)
+                panel.addView(action("Notifications   /   "+IslandAlerts.title(this),"inbox25"){
+                    startActivity(IslandAlerts.activity(this,if(IslandAlerts.on(this,"listen"))0 else 3))
+                })
+                panel.addView(action("Apps   /   Choose notification sources","apps25"){startActivity(IslandAlerts.activity(this,1))})
                 panel.addView(action("Layout   /   "+CameraLayout21.names[CameraLayout21.level(this)],"layout21"){CameraLayout21.dialog(this){render()}})
                 panel.addView(action("Cards throughout the app   /   "+if(InterfaceSkin.active(this).depth>0)"3D" else "Outline","cards21"){CameraLayout21.surfaceDialog(this){render()}})
                 panel.addView(action("Live island   /   Viewfinder settings","live17"){tab=4;islandPage()})

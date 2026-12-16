@@ -68,6 +68,17 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
                     waitFor("return to the original camera") { main.hasWindowFocus() && tabs()?.isShown == true }
                 } finally { finish(workflow) }
             } finally { test.removeMonitor(hub) }
+            // Open the new page through the installed viewfinder on each display.
+            waitFor("Island ready for inbox") { find("is17_pill")?.isShown==true && main.hasWindowFocus() }
+            ui { check(requireNotNull(find("is17_pill")).performLongClick()) }
+            waitFor("Inbox shortcut") {find("is17_key_inbox25")?.isShown==true}
+            screen("Island25Panel$suffix")
+            val monitor25=test.addMonitor(IslandInboxActivity::class.java.name,null,false)
+            try {
+                click("is17_key_inbox25")
+                val inbox=requireNotNull(test.waitForMonitorWithTimeout(monitor25,14000))
+                try { checkInbox25(suffix) } finally { finish(inbox) }
+            } finally { test.removeMonitor(monitor25) }
         } finally { finish(main) }
     } finally {
         test.removeMonitor(monitor)
@@ -110,3 +121,61 @@ internal fun checkEntryOnDisplay(test: android.app.Instrumentation, app: android
             }
         }
     }
+
+/** Only exercised in the disposable, empty CI emulator. No real app data is used. */
+private fun GuideChecks.checkInbox25(suffix:String) {
+    check(android.os.Build.FINGERPRINT.contains("generic") || android.os.Build.MODEL.contains("sdk",true) ||
+        android.os.Build.HARDWARE in setOf("ranchu","goldfish")) { "Emulator-only notification test" }
+    val component=android.content.ComponentName(app,IslandNotificationService::class.java).flattenToString()
+    fun fixture(command:String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            test.uiAutomation.executeShellCommand("cmd notification "+command)
+        ).bufferedReader().use { it.readText() }
+    }
+    val prefs=IslandAlerts.prefs(app)
+    check(!IslandAlerts.on(app,"listen") && !IslandAlerts.on(app,"details") && !IslandAlerts.on(app,"spoken"))
+    check(!IslandAlerts.safe("Verification","123456"))
+    check(IslandAlerts.safe("Studio","Ready"))
+    click("in25_setup")
+    click("in25_listen")
+    try {
+        fixture("allow_listener $component")
+        waitFor("Android listener connected") { IslandAlerts.granted(app) && IslandAlerts.service!=null }
+        fixture("post -t Studio island25 Ready")
+        val source="com.android.shell"
+        fun sample()=IslandAlerts.visible(app).filter{it.pkg==source}
+        waitFor("Android sample notification") { sample().isNotEmpty() }
+        ui { check(sample().all{it.title.isEmpty() && it.text.isEmpty()}) }
+        click("in25_tab0")
+        click("in25_app_"+source)
+        waitFor("Private body hidden") {find("in25_preview_"+source)?.isShown==true}
+        screen("Island25Inbox$suffix")
+        click("in25_tab1")
+        waitFor("App list") {find("in25_search")?.isShown==true}
+        screen("Island25Apps$suffix")
+        click("in25_tab2")
+        screen("Island25Display$suffix")
+        click("in25_tab3")
+        screen("Island25Access$suffix")
+        click("in25_details")
+        waitFor("Opt-in text") { sample().any{it.title=="Studio" || it.text=="Ready"} }
+        click("in25_spoken")
+        click("in25_details")
+        ui {
+            check(!IslandAlerts.on(app,"spoken"))
+            check(sample().all{it.title.isBlank() && it.text.isBlank()})
+            IslandAlerts.set(app,"app."+source,false)
+            check(sample().isEmpty())
+            IslandAlerts.set(app,"app."+source,true)
+        }
+        waitFor("Source restored") {sample().isNotEmpty()}
+        click("in25_paused")
+        ui {check(IslandAlerts.visible(app).isEmpty())}
+        click("in25_paused")
+        waitFor("Inbox resumed") {sample().isNotEmpty()}
+    } finally {
+        ui {prefs.edit().clear().commit();IslandAlerts.reload(app)}
+        fixture("disallow_listener $component")
+        waitFor("Access revoked") {!IslandAlerts.granted(app) && IslandAlerts.visible(app).isEmpty()}
+    }
+}
