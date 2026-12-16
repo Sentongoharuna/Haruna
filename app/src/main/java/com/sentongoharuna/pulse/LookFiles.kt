@@ -67,7 +67,7 @@ internal class LookFiles(private val host:DevelopUgandaGeneralHubActivity) {
     }
     companion object {
         private const val limit=16384
-        private val names=("unified21 homeSwitches hardware cameraDepth finderFit keyDepth tabDepth shells pilots travel3d shutter3d shutterLegend knurl "+
+        private val names=("skin30 meters30 match30 unified21 homeSwitches hardware cameraDepth finderFit keyDepth tabDepth shells pilots travel3d shutter3d shutterLegend knurl "+
             "cameraKeys switchMetal sliders3d indexPlates meterBacking finderInk pilot releaseCap "+
             "finish family medium tracking fontScale icons iconTone gap grid pitch contrast knob track tabs radius weight relief "+
             "console ringWidth basicLines lineWeight lineCamera glaze keyFinish keyLegend photoDials ripple travel turn padStep columns split toolsFirst knobs reverseKnobs count hint captions order keepOverrides rail stepTool stepLines nodes spectrum").split(" ").toSet()

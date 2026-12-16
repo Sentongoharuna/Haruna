@@ -42,6 +42,11 @@ internal object CameraLayout21 {
         a.window.decorView.findViewWithTag<ShootingDial>("m4_console")?.arrange()
         WidgetDeck.refreshHome(a)
     }
+    fun refresh30(a:Activity){
+        sync(a.window.decorView,InterfaceSkin.active(a),true)
+        a.window.decorView.findViewWithTag<ShootingDial>("m4_console")?.arrange()
+        a.window.decorView.invalidate()
+    }
     fun face(c:Context,selected:Boolean=false,round:Int=14,skin:InterfaceSkin=InterfaceSkin.active(c)):Drawable{
         val edge=if(selected)skin.accent else 0xff60798c.toInt()
         val fill=if(selected)ColorUtils.blendARGB(skin.panel,skin.accent,.17f) else skin.panel
@@ -66,7 +71,7 @@ internal object CameraLayout21 {
     }
     // Keep meters, images, the viewfinder, shutter, text input and Android's own controls untouched.
     private fun sync(v:View,s:InterfaceSkin,changed:Boolean=false){
-        if(v is EditText || v is CompoundButton || v is androidx.camera.view.PreviewView || v is androidx.media3.ui.PlayerView)return
+        if(v is LiveIsland || v is Wing30 || v is EditText || v is CompoundButton || v is androidx.camera.view.PreviewView || v is androidx.media3.ui.PlayerView)return
         val bg=v.background
         // Native actions own their ripple mask, icon tint and stateful face. Keep those layers
         // and only ask their renderer for a refresh when the operator changes the shared style.
@@ -74,6 +79,9 @@ internal object CameraLayout21 {
         if(changed && bg is RippleDrawable){
             if(v is TextView && v.getTag(R.id.du_camera_clear_edge)===bg)CameraPreviewStyle.action(v,s.accent,false)
             else if(bound)StudioCardStyle.refresh(v)
+            else if(v is TextView && v.isClickable && v.parent is LinearLayout && (v.parent as LinearLayout).tag=="layout21_modes"){
+                v.background=face(v.context,v.isSelected,s.corners,s)
+            }
         }
         val card=bg !is RippleDrawable && !bound &&
             (v is LinearLayout || (v is TextView && v.isClickable)) && (bg is GradientDrawable || bg is LayerDrawable)

@@ -30,7 +30,23 @@ internal class ShutterHead(look:InterfaceSkin){
     private val glaze=LinearGradient(-22f,-27f,-14f,-9f,0x66faffff,0x00d6f2ff,Shader.TileMode.CLAMP)
     private val collar=SweepGradient(0f,0f,intArrayOf(0xff3c5265.toInt(),0xffbfdeef.toInt(),0xff263342.toInt(),
         0xff0c151d.toInt(),0xffb7cddc.toInt(),0xffeaf2fd.toInt(),0xff3c5265.toInt()),null)
+    private var fallback30:Pair<InterfaceSkin,ShutterHead>?=null
+    private var head30=skin.instrument30?.let{Face30(it)}
     fun draw(v:View,c:Canvas,state:State):Boolean{
+        val live=InterfaceSkin.active(v.context)
+        val k=live.instrument30
+        if(k!=null && live.cameraDepth!="Flat" && live.flag("shutter3d")){
+            val shape=head30?.takeIf{it.k==k} ?: Face30(k).also{head30=it}
+            val unit=minOf(v.width.toFloat(),v.height.toFloat(),84*v.resources.displayMetrics.density)/106f
+            c.save();c.translate(v.width*.5f,v.height*.5f);c.scale(unit,unit)
+            shape.shutter(c,state,if(v.isPressed)3f else 0f,v.isEnabled)
+            c.restore()
+            return true
+        }
+        if(skin.instrument30!=null && live.instrument30==null){
+            if(fallback30?.first!==live)fallback30=live to ShutterHead(live)
+            return fallback30?.second?.draw(v,c,state)==true
+        }
         if(!StudioHardware.cameraRaised(v.context,skin) || !skin.flag("shutter3d"))return false
         val d=v.resources.displayMetrics.density
         val size=minOf(v.width.toFloat(),v.height.toFloat(),84*d)
@@ -52,6 +68,7 @@ internal class ShutterHead(look:InterfaceSkin){
         val unit=radius/50f
         c.save()
         c.translate(x,y);c.scale(unit,unit)
+        if(skin.instrument30!=null){head30?.shutter(c,state,push,enabled);c.restore();return}
         if(custom!=null){
             custom.shutter(c,state,lamp,push,enabled,label,marked)
             c.restore()

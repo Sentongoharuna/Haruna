@@ -263,7 +263,9 @@ internal class LiveIsland private constructor(
             key(row(),"detail28","Vivid Detail    /    Video   ▾"){
                 if(canOpenWorkflow()){fold(false);DetailDesk28(a).show()}else message("Finish the take first")
             }
-        key(row(),"centre26","Island   /   Control centre   ▾"){
+        val controls30=row()
+        key(controls30,"skins30","UI skins   ▾"){openSkins30()}
+        key(controls30,"centre26","Control centre   ▾"){
             if(canOpenWorkflow()){
                 fold(false)
                 IslandHub26(a,preview,camera,feed).show(2,0)
@@ -325,10 +327,38 @@ internal class LiveIsland private constructor(
         details.isVerticalScrollBarEnabled=true
         addView(details,LayoutParams(1,1))
     }
+    private var seen30:InterfaceSkin?=null
+    private var tint30:Int?=null
+    private val hue30 get()=tint30 ?: flags.accent
+    internal fun openSkins30(){
+        if(!canOpenWorkflow()){message("Finish the take first");return}
+        fold(false)
+        SkinDesk30.show(a,::canOpenWorkflow){
+            if(isAttachedToWindow){style();refresh()}
+        }
+    }
     private fun style(){
-        val accent=flags.accent
-        CameraPreviewStyle.islandColour(a,host,accent)
         val skin=InterfaceSkin.active(a)
+        val instrument=skin.instrument30
+        tint30=if(instrument!=null && skin.flag("match30"))skin.accent else null
+        val accent=hue30
+        CameraPreviewStyle.islandColour(a,host,accent)
+        if(seen30!==skin){
+            val was=seen30
+            seen30=skin
+            post{
+                if(isAttachedToWindow && seen30===skin){
+                    if(instrument!=null || was?.instrument30!=null){
+                        Wings30.install(this,skin)
+                        CameraLayout21.refresh30(a)
+                        host.findViewWithTag<View>("gi4_professional_record_tally")?.invalidate()
+                        host.findViewWithTag<View>("du_live_shutter")?.invalidate()
+                    }
+                }
+            }
+        }
+        meter.model30=instrument
+        buttons["skins30"]?.text=if(instrument==null)"UI skins   ▾" else instrument.title+"   ▾"
         val background=(flags.opacity shl 24) or (skin.page and 0x00ffffff)
         details.background=a.plate15(background,skin.border,skin.corners)
         bubble.background=a.plate15(background,skin.border,30)
@@ -580,7 +610,7 @@ internal class LiveIsland private constructor(
             }
             mini.text=studio.pinned.ifBlank{value}
             mini.contentDescription="Open "+accessory+" "+value
-            mini.setTextColor(if(accessory=="audio")SignalLights.ICE else flags.accent)
+            mini.setTextColor(if(accessory=="audio")SignalLights.ICE else hue30)
             if(changed && motion() && enabled("liquid")){
                 mergeAt=SystemClock.elapsedRealtime();invalidate()
                 mini.scaleX=.25f;mini.scaleY=.6f
@@ -678,6 +708,7 @@ internal class LiveIsland private constructor(
             meter.motion=false
             postDelayed(this,350);return
         }
+        if(seen30!==InterfaceSkin.active(a))style()
         if(channel!="status" && !enabled(channel))channel="status"
         visibleOwners[this]=true
         visibility=VISIBLE
@@ -823,13 +854,13 @@ internal class LiveIsland private constructor(
         meter.loading=event!=null && event.saved==null && !event.failed
         meter.fraction=event?.fraction
         meter.hue=when{
-            !enabled("tints")->flags.accent
+            !enabled("tints")->hue30
             event?.failed==true || hot || low || (warning!=null && warning==displayed) -> 0xffffa351.toInt()
             event?.saved!=null->SignalLights.MINT
             meter.loading->0xff55dbee.toInt()
             rolling->SignalLights.RED
             tracking==displayed || item==displayed || voice.listening ->0xffc69aff.toInt()
-            else->flags.accent
+            else->hue30
         }
         val range=engine?.limits?.ev
         meter.aim=when{
@@ -876,7 +907,7 @@ internal class LiveIsland private constructor(
             enabled("battery") && companionChannel!="battery"->"battery"
             else->""
         }
-        bubble.setTextColor(when{hot || low->SignalLights.GOLD;side=="AF !"->SignalLights.GOLD;else->flags.accent})
+        bubble.setTextColor(when{hot || low->SignalLights.GOLD;side=="AF !"->SignalLights.GOLD;else->hue30})
         if(expanded){
             val can=canLeave()
             val bits=mutableListOf<String>()
@@ -890,6 +921,7 @@ internal class LiveIsland private constructor(
             if(page==DevelopUgandaCameraPage.INTERVIEW)(a as? DevelopUgandaCameraActivity)?.readings27?.summary()?.let{lines+=it}
             studio.guide()?.let{lines+=it}
             if(buttons.containsKey("detail28"))button("detail28",!rolling,can && !this@LiveIsland.engine.working)
+            button("skins30",!rolling,can && !this@LiveIsland.engine.working)
             button("centre26",!rolling,can && !this@LiveIsland.engine.working)
             val showNotices=!rolling && IslandAlerts.on(a,"finder")
             button("inbox25",!rolling,can && !this@LiveIsland.engine.working)

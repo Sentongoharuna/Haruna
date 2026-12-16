@@ -20,6 +20,7 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     private val arc=RectF()
     var line=""
     var hue=SignalLights.MINT
+    var model30:Instrument30?=null
     var surface=0xff040a11.toInt()
     var rim=0xff536d85.toInt()
     var letters=Color.WHITE
@@ -54,6 +55,16 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         ink.style=Paint.Style.STROKE;ink.strokeWidth=d
         ink.color=rim
         canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
+        val instrument=model30
+        if(instrument!=null && !minimal && w>95*d){
+            val y=height-edge-3.5f*d
+            ink.strokeWidth=1.15f*d
+            for(i in -5..5){
+                ink.color=if(i<=0)instrument.enamel or Color.BLACK else instrument.secondary or Color.BLACK
+                val pos=w*.5f+i*4.0f*d
+                canvas.drawLine(pos,y,pos,y-(if(i%5==0)2.8f else 1.4f)*d,ink)
+            }
+        }
         if(minimal && w<68*d){
             ink.color=hue;ink.strokeWidth=1.5f*d
             canvas.drawCircle(w/2,half,7*d,ink)

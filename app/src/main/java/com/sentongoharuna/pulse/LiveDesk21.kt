@@ -117,7 +117,9 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         val hardware=page in setOf("Picture","Copy","Dials","Touch","Check")
         val shape=when(level){0->28;1->19;else->12}
         val fill=when(level){0->0xf10a1d28.toInt();1->0xf10c1a24.toInt();else->0xf108121d.toInt()}
-        box.background=a.plate15(fill,0xff5c7489.toInt(),shape)
+        val metal=InterfaceSkin.active(a).instrument30
+        box.background=if(metal==null)a.plate15(fill,0xff5c7489.toInt(),shape)
+            else a.plate15(metal.tones[0],metal.tones[4],metal.radius)
         val bar=row(box)
         key(bar,if(trail.isEmpty())names[level]+" ▾" else "‹  "+page,"back",true,2f){
             if(trail.isEmpty())go("Layout") else up()
@@ -137,6 +139,10 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         }
         box.bringToFront();back.isEnabled=true
         val sensor=a.exposureEngine()
+        if(page=="Controls" || page=="Layout")
+            key(row(),"UI skins   /   "+(InterfaceSkin.active(a).instrument30?.title ?: "Choose"),"skins30"){
+                ready{close();root.findViewWithTag<LiveIsland>("is17_layer")?.openSkins30()}
+            }
         if(page=="Controls" && a is DevelopUgandaCameraActivity && Detail28.supports(p))
             key(row(),"Vivid Detail","detail28"){close();DetailDesk28(a).show()}
         if(page=="Controls" && p==DevelopUgandaCameraPage.INTERVIEW)

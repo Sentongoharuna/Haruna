@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29839' in gradle and 'versionName = "298.39-true-colour"' in gradle,
+need('versionCode = 29840' in gradle and 'versionName = "298.40-instruments"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -852,6 +852,7 @@ need('<android.widget.ImageView android:id="@+id/widget21_lamps"' in signal_phas
      "Android widget lamps require a framework ImageView even in an AppCompat host")
 hardware_shaders = {
     # Ceramic reflections are restricted to these cached UI shaders.
+    "Instruments30.kt": {"LinearGradient": 2, "RadialGradient": 3, "SweepGradient": 1},
     "ConsoleStyle.kt": {"LinearGradient": 1, "SweepGradient": 1},
     "StudioHardware.kt": {"LinearGradient": 3, "RadialGradient": 1},
     "ShutterHead.kt": {"LinearGradient": 3, "RadialGradient": 3, "SweepGradient": 1},
@@ -903,18 +904,18 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera29"' in gradle and
-     'DU Camera 29' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera29' in recovery_workflow,
-     "Camera 29 must install beside Camera 28")
+need('applicationIdSuffix = ".camera30"' in gradle and
+     'DU Camera 30' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera30' in recovery_workflow,
+     "Camera 30 must install beside Camera 29")
 for anchor in (
-    "      - 'codex/du29839-true-colour'",
-    'versionCode = 29839',
-    'versionName = "298.39-true-colour"',
+    "      - 'codex/du29840-instruments'",
+    'versionCode = 29840',
+    'versionName = "298.40-instruments"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29839-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29840-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1316,7 +1317,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.39-true-colour",
+    "release": "298.40-instruments",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

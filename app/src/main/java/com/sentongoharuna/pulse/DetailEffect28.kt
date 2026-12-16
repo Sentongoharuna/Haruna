@@ -17,7 +17,7 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             """precision highp float;
             uniform sampler2D frame;
             varying vec2 uv;
-            uniform float dx,dy,spacing,fine,body,colour,lift,guard,room,protect;
+            uniform float dx,dy,spacing,fine,body,colour,lift,guard,room,protect,rangeMix;
             const vec3 weights=vec3(.2126,.7152,.0722);
             float lum(vec2 v){return dot(texture2D(frame,clamp(v,0.,1.)).rgb,weights);}
             float ring(float r){
@@ -74,6 +74,16 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
                     vec3 corrected=fixedRoom+vec3(.18*lift*fy*(1.-fy)+diff*.7);
                     outputRGB=mix(outputRGB,corrected,room);
                 }
+                // A fixed SDR curve avoids exposure jumps during a pan. Taper out when
+                // the room correction has already recovered the lower part of the range.
+                if(rangeMix>0. && room<1.){
+                    float v=clamp(dot(outputRGB,weights),0.,1.);
+                    float low=smoothstep(.015,.14,v)*(1.-smoothstep(.19,.55,v));
+                    float high=smoothstep(.64,.975,y);
+                    float amt=rangeMix*(1.-room);
+                    vec3 raised=outputRGB+vec3(.061*amt*low);
+                    outputRGB=mix(raised,s.rgb,amt*high);
+                }
                 gl_FragColor=vec4(clamp(outputRGB,0.,1.),s.a);
             }"""
         )
@@ -90,6 +100,7 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             gl.setFloatUniform("colour",p.colour*.01f);gl.setFloatUniform("lift",p.light*.01f)
             gl.setFloatUniform("guard",if(p.guard)1f else 0f)
             gl.setFloatUniform("room",room29.coerceIn(0f,1f))
+            gl.setFloatUniform("rangeMix",if(useHdr)0f else p.balance30*.01f)
             gl.setFloatUniform("protect",if(p.protect29)1f else 0f)
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)

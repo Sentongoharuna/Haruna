@@ -58,6 +58,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
             tag="d28_"+id;minHeight=dp(43);gravity=Gravity.CENTER;isSelected=selected
             background=a.plate15(if(selected)(ink and 0xffffff) or 0x1e000000 else 0x101b3448,
                 if(selected)ink else skin.border,minOf(14,skin.corners))
+            if(skin.instrument30!=null)background=CameraLayout21.face(a,selected,skin.corners,skin)
             setOnClickListener{IslandAlerts.haptic(it);fn()}
         }
         cell(r,b);return b
@@ -216,6 +217,8 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
         line(b,"Interior lifts dim faces. Distance strengthens fine outlines and local contrast. All changes stay fixed throughout the take.")
         toggle(b,"guard","Protect smooth areas",plan.guard){plan.copy(guard=it)}
         line(b,"Limit noise on walls and in low light. Edge limits stay active in every style.")
+        slider(b,"balance30","Shadow and highlight balance",plan.balance30){plan.copy(balance30=it)}
+        line(b,"Open dark areas and soften bright edges on SDR copies. Set to zero to switch off. Original exposure stays fixed.")
         val o=card("02    Adjust the saved picture",true)
         slider(o,"edge","Fine detail",plan.fine){plan.copy(fine=it)}
         slider(o,"structure","Local contrast",plan.structure){plan.copy(structure=it)}

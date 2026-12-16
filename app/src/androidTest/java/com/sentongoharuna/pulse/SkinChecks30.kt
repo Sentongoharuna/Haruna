@@ -1,0 +1,74 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.os.SystemClock
+
+internal fun uiSkins30(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
+    isolated {
+        val suffix=if(fold)"Fold" else "Phone"
+        size(if(fold)"1800x1920" else "1080x1920")
+        val page=DevelopUgandaCameraPage.MAIN
+        val initial=InterfaceSkin.active(app).copy()
+        val recipe=Detail28.read(app,page)
+        val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
+            putExtra(ModeManager.PAGE,page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+        }
+        try{
+            fun snap(label:String){SystemClock.sleep(600);saveWorkflowScreenshot(test,app,"Skin30"+label+suffix)}
+            fun hit(id:String){
+                waitFor(id){find(id)?.isEnabled==true}
+                ui{check(requireNotNull(find(id)).performClick())}
+            }
+            fun hold(id:String){
+                waitFor(id){find(id)?.isShown==true && find(id)?.isEnabled==true}
+                ui{check(requireNotNull(find(id)).performLongClick())}
+            }
+            fun open(){
+                hold("is17_pill")
+                waitFor("UI skins in Island"){find("is17_key_skins30")?.isShown==true}
+                hit("is17_key_skins30")
+            }
+            waitFor("Main camera"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
+            SystemClock.sleep(950)
+            open()
+            hit("sk30_ORBIT"); hit("sk30_meters"); hit("sk30_island")
+            snap("Picker")
+            hit("sk30_cancel")
+            waitFor("Dismiss draft"){cam.hasWindowFocus()}
+            check(InterfaceSkin.active(app).spec.toString()==initial.spec.toString())
+            open()
+            for(k in Instrument30.entries){
+                hit("sk30_"+k.name)
+                hit("sk30_apply")
+                waitFor("Active "+k.name){cam.hasWindowFocus() && InterfaceSkin.active(app).instrument30==k &&
+                    find("sk30_zoom")?.isShown==true && (find("sk30_ev")?.width ?:0)>0}
+                check(Detail28.read(app,page)==recipe)
+                val stored=InterfaceSkin.read(InterfaceSkin.custom(app))
+                check(stored.instrument30==k && stored.flag("meters30") && stored.flag("match30"))
+                check(LookFiles.parse(LookFiles.encode(stored)).instrument30==k)
+                snap(k.name)
+                if(k==Instrument30.BRASS){
+                    hit("sk30_zoom")
+                    waitFor("Open zoom"){find("live21_close")?.isShown==true}
+                    snap("Zoom")
+                    hit("live21_close")
+                    SystemClock.sleep(450)
+                }
+                if(k==Instrument30.VALVE){
+                    hold("is17_pill")
+                    waitFor("Expanded island"){find("is17_key_skins30")?.isShown==true}
+                    snap("Island")
+                    hit("is17_key_skins30")
+                }else hold("sk30_zoom")
+            }
+            hit("sk30_meters");hit("sk30_island");hit("sk30_apply")
+            waitFor("Dials off"){cam.hasWindowFocus() && find("sk30_zoom")==null && !InterfaceSkin.active(app).flag("match30")}
+            open()
+            hit("sk30_restore")
+            waitFor("Previous UI"){cam.hasWindowFocus() && find("sk30_ev")==null && InterfaceSkin.active(app).instrument30==null}
+            check(InterfaceSkin.active(app).spec.toString()==initial.spec.toString())
+            check(Detail28.read(app,page)==recipe)
+        }finally{finish(cam);InterfaceSkin.install(app,initial)}
+    }
+}

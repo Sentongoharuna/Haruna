@@ -311,6 +311,7 @@ object DevelopUgandaAdaptiveFormatUi {
             area.layoutParams = lp
             for (i in 0 until area.childCount) {
                 val child = area.getChildAt(i)
+                if(child is Wing30)continue
                 val childLp = child.layoutParams as? FrameLayout.LayoutParams ?: continue
                 childLp.width = dp(buttonSizeDp)
                 childLp.height = dp(buttonSizeDp)

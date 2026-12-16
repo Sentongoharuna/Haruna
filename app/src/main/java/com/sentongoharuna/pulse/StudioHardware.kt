@@ -39,7 +39,7 @@ internal object StudioHardware {
               inset:Int,selected:Boolean=false,skin:InterfaceSkin=InterfaceSkin.active(v.context)):Boolean {
         if(part==Part.FINDER){
             if(!cameraRaised(v.context,skin))return false
-        }else if(!on(skin) || !SwitchDesign.raised(v.context))return false
+        }else if(!on(skin) || (skin.instrument30==null && !SwitchDesign.raised(v.context)))return false
         val key=when(part){
             Part.PANEL,Part.READOUT->"shells"
             Part.FINDER->"cameraKeys"
@@ -57,11 +57,11 @@ internal object StudioHardware {
     }
     fun plate(s:InterfaceSkin,part:Part,d:Float,round:Float,hue:Int,selected:Boolean=false)=
         KeyPlate(PlateSpec(part,d,round,s.depth,metal(s),accent(s,hue),selected,s.flag("pilots"),s.flag("travel3d"),s.ceramic,s.glaze,
-            s.deck.takeIf { it.hardware && s.surfaceFinish=="Interface" }))
+            s.deck.takeIf { it.hardware && s.surfaceFinish=="Interface" },s.instrument30))
 }
 
 internal class PlateSpec(val part:StudioHardware.Part,val d:Float,val radius:Float,val depth:Int,
-                         val metal:Int,val accent:Int,val lit:Boolean,val lamps:Boolean,val travel:Boolean,val ceramic:Boolean=false,val glaze:Boolean=true,val deck:ConsoleStyle?=null)
+                         val metal:Int,val accent:Int,val lit:Boolean,val lamps:Boolean,val travel:Boolean,val ceramic:Boolean=false,val glaze:Boolean=true,val deck:ConsoleStyle?=null,val instrument:Instrument30?=null)
     :Drawable.ConstantState(){
     override fun newDrawable():Drawable=KeyPlate(this)
     override fun getChangingConfigurations()=0
@@ -92,7 +92,8 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
     private val panel=part==StudioHardware.Part.PANEL || part==StudioHardware.Part.READOUT
     private val graphite=spec.metal==0xff595a5e.toInt()
     private val glass=part==StudioHardware.Part.FINDER
-    private val custom=spec.deck?.takeUnless { glass }?.let { ConsoleKey(it,spec) }
+    private val face30=spec.instrument?.takeUnless { glass }?.let{Finish30(it,spec)}
+    private val custom=spec.deck?.takeUnless { glass || face30!=null }?.let { ConsoleKey(it,spec) }
     private var down=false
     private var latched=spec.lit
     private var focused=false
@@ -121,6 +122,7 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
     override fun onBoundsChange(b:Rect){
         if(b.isEmpty)return
         val h=b.height().toFloat()
+        if(face30!=null){face30.size(b);return}
         if(custom!=null){custom.resize(b);return}
         val top=b.top.toFloat()
         val k=spec.depth
@@ -163,6 +165,7 @@ internal class KeyPlate(private val spec:PlateSpec):Drawable(){
     override fun draw(c:Canvas){
         val b=bounds
         if(b.width()<d*6 || b.height()<d*6 || opacity==0)return
+        if(face30!=null){face30.draw(c,b,down,latched,focused,enabled,opacity,p.colorFilter);return}
         if(custom!=null){custom.draw(c,b,down,latched,focused,enabled,opacity,p.colorFilter);return}
         // One shared raster per size, finish and state. Large panels, alpha animations
         // and filters use direct drawing. Never scale or stretch cached highlights.

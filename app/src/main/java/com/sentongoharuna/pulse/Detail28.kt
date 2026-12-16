@@ -13,15 +13,15 @@ data class Detail28(
     val enabled:Boolean=true, val nativeTone:Boolean=true, val auto:Boolean=true,
     val fine:Int=72,val structure:Int=58,val colour:Int=45,val light:Int=38,
     val guard:Boolean=true,val cadence:Boolean=true,val monitor:Boolean=true,
-    val recover29:Boolean=false,val roomStrength29:Int=90,val protect29:Boolean=false
+    val recover29:Boolean=false,val roomStrength29:Int=90,val protect29:Boolean=false,val balance30:Int=55
 ) {
-    val active get()=enabled && (fine+structure+colour+light)>0
+    val active get()=enabled && (fine+structure+colour+light+balance30)>0
     internal fun finish29(c:Colour29,allowAuto:Boolean=true)=copy(
         recover29=c.detect && allowAuto,roomStrength29=c.strength,protect29=c.enabled && c.skin)
     internal fun save(c:Context,p:DevelopUgandaCameraPage) {
         fun bit(b:Boolean)=if(b)1 else 0
         prefs(c,p).edit().putString("recipe",listOf(bit(enabled),bit(nativeTone),bit(auto),fine,
-            structure,colour,light,bit(guard),bit(cadence),bit(monitor)).joinToString(",")).apply()
+            structure,colour,light,bit(guard),bit(cadence),bit(monitor),balance30).joinToString(",")).apply()
     }
     companion object {
         internal val recipes=linkedMapOf("Natural" to Detail28(fine=50,structure=36,colour=26,light=20),
@@ -32,9 +32,9 @@ data class Detail28(
         internal fun read(c:Context,p:DevelopUgandaCameraPage):Detail28{
             if(!supports(p))return Detail28(enabled=false)
             val x=prefs(c,p).getString("recipe",null)?.split(",")?.mapNotNull {it.toIntOrNull()} ?: return Detail28()
-            if(x.size!=10)return Detail28()
+            if(x.size !in 10..11)return Detail28()
             return Detail28(x[0]==1,x[1]==1,x[2]==1,x[3].coerceIn(0,100),x[4].coerceIn(0,100),
-                x[5].coerceIn(0,100),x[6].coerceIn(0,100),x[7]==1,x[8]==1,x[9]==1)
+                x[5].coerceIn(0,100),x[6].coerceIn(0,100),x[7]==1,x[8]==1,x[9]==1,balance30=x.getOrNull(10)?.coerceIn(0,100) ?:55)
         }
         internal fun hdr(format:MediaFormat):Boolean {
             val transfer=runCatching{format.getInteger(MediaFormat.KEY_COLOR_TRANSFER)}.getOrNull()

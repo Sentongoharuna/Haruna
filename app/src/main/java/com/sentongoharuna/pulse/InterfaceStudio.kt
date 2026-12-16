@@ -75,6 +75,11 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
                 if(natural>limit)p.textSize*=(limit/natural).coerceAtLeast(.32f)
                 c.drawText(s,x,y,p)
             }
+            if(currentTab==0)skin.instrument30?.let{model30->
+                c.save();c.translate(gap+5f,13f)
+                Face30(model30).sample(c,w-2*gap-10f,69f,model)
+                c.restore();c.restore();return
+            }
             if(currentTab==0 && skin.customDeck && skin.depth>0){
                 val available=w-gap*2
                 val well=ConsoleArt(skin.deck)
@@ -167,7 +172,7 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
         preview.isFocusable=preview.isClickable
         preview.contentDescription=if(preview.isClickable)"Shutter preview, "+preview.model.word+". Tap to preview next state."
             else skin.finish.label+" preview, "+skin.size+"% text"
-        status.text=String.format(Locale.US,"%s   ·   %.1f:1   ·   %s",if(currentTab==0 || skin.customDeck)skin.deck.title else skin.finish.label,ratio,
+        status.text=String.format(Locale.US,"%s   ·   %.1f:1   ·   %s",skin.instrument30?.title ?: (if(currentTab==0 || skin.customDeck)skin.deck.title else skin.finish.label),ratio,
             if(ratio>=4.5)"Text contrast OK" else "Increase contrast to 4.5")
         status.setTextColor(if(ratio>=4.5)theme.contentDim else Color.rgb(255,163,128))
         if(::dialog.isInitialized)dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.isEnabled=ratio>=4.5
@@ -282,9 +287,9 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
     private fun interfaces(){
         val grid=StudioTileGrid(a,125,2)
         for(deck in ConsoleStyle.entries){
-            val chosen=skin.deck==deck
+            val chosen=skin.instrument30==null && skin.deck==deck
             val tile=action(deck.title,"deck_"+deck.name) {
-                if(skin.deck!=deck)skin.selectDeck(deck)
+                if(skin.deck!=deck || skin.instrument30!=null)skin.selectDeck(deck)
                 draw(0)
             }.apply {
                 minWidth=0;minimumWidth=0
@@ -301,7 +306,28 @@ internal class InterfaceStudio(private val a:Activity,private val applyChange:()
             grid.addView(tile)
         }
         add(grid)
-        note(skin.deck.description+"  Tap the preview to try the shutter. Apply saves your choice.")
+        note("UI skins   /   Tap the sample to try the shutter")
+        val instruments=StudioTileGrid(a,132,2)
+        for(k in Instrument30.entries){
+            val chosen=skin.instrument30==k
+            instruments.addView(action(k.title,"skin30_"+k.name){
+                k.applyTo(skin);draw(0,false)
+            }.apply{
+                minWidth=0;minimumWidth=0;isSelected=chosen
+                contentDescription=k.title+", "+k.detail+if(chosen)", selected" else ""
+                if(chosen)setTextColor(theme.accent)
+                setCompoundDrawablesRelative(GradientDrawable().apply{
+                    shape=GradientDrawable.OVAL;setColor(k.enamel or Color.BLACK);setStroke(px(4),k.case or Color.BLACK)
+                    setBounds(0,0,px(22),px(22))
+                },null,null,null)
+            })
+        }
+        add(instruments)
+        if(skin.instrument30!=null){
+            control("meters30","Dials beside the shutter")
+            control("match30","Match Island tint to skin")
+            note("Slide zoom or EV beside the shutter, or tap for precise controls. Apply saves this interface.")
+        }else note(skin.deck.description+"  Tap the preview to try the shutter. Apply saves your choice.")
         note("Colour palette")
     }
     private fun layoutChoice(){

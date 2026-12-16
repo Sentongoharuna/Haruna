@@ -145,6 +145,7 @@ internal class ShootingDial(
         if(resolution!=null)bar.addView(resolution,LayoutParams(-2,-2).apply{marginEnd=dp(5)})
         bar.addView(tools,LayoutParams(-2,-2))
         bar.addView(key("Dials","layout21_dials"){island?.desk?.show("Dials")},LayoutParams(-2,-2))
+        bar.addView(key("Skins","layout30_skins"){island?.openSkins30()},LayoutParams(-2,-2))
         addView(rail,LayoutParams(-1,-2))
         addView(shortcuts,LayoutParams(-1,-2))
         val wrap=HorizontalScrollView(host).apply {isHorizontalScrollBarEnabled=false;isFillViewport=true;addView(bar)}
@@ -213,7 +214,12 @@ internal class ShootingDial(
         override fun onDraw(c:Canvas){
             val unit=min(width,height)/110f
             c.save();c.translate(width/2f,height/2f);c.scale(unit,unit)
-            if(raised){
+            val instrument=InterfaceSkin.active(context).instrument30
+            if(instrument!=null){
+                ink.color=instrument.case or Color.BLACK;c.drawCircle(0f,0f,50f,ink)
+                ink.color=instrument.tones[0];c.drawCircle(0f,0f,43f,ink)
+                ink.color=instrument.enamel or Color.BLACK;c.drawCircle(0f,0f,19f,ink)
+            }else if(raised){
                 ink.shader=null;ink.color=0xb8000000.toInt();c.drawCircle(0f,3f,52f,ink)
                 rim.setBounds(-48,-48,48,48);rim.draw(c)
                 val dy=if(isPressed)2 else -1;face.setBounds(-43,-43+dy,43,43+dy);face.draw(c)

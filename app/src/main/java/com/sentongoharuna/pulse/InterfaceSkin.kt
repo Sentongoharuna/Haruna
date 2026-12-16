@@ -24,6 +24,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         ConsoleStyle.entries.firstOrNull { it.name==spec.optString("console") && it!=ConsoleStyle.LINES } ?: ConsoleStyle.CERAMIC
     val customDeck get()=deck.hardware
     fun selectDeck(style:ConsoleStyle){
+        spec.remove("skin30")
         spec.put("unified21",true).put("cameraDepth","Follow app").put("lineCamera","Follow app")
         if(style==ConsoleStyle.LINES){ basic(true);return }
         // Keep layout, visibility, font size, individual camera overrides and finder framing.
@@ -137,6 +138,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         ColorUtils.calculateContrast(ink,primary),ColorUtils.calculateContrast(accent,panel),ColorUtils.calculateContrast(accent,page))
     fun code(value:Int)=String.format(Locale.US,"#%06X",value and 0xffffff)
     fun pick(style:Finish) {
+        spec.remove("skin30")
         spec.put("finish",style.name)
         for(i in 0..5)spec.remove("tone.$i")
         for(key in listOf("radius","knob","grid"))spec.remove(key)
@@ -153,6 +155,7 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         @Synchronized fun install(c:Context,look:InterfaceSkin) {
             val next=look.copy()
             val old=active(c)
+            SkinDesk30.remember(c,old,next)
             storage(c).edit().putString("undo",old.spec.toString()).putString("current",next.spec.toString()).apply()
             cached=next
         }
