@@ -19,12 +19,14 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
     private var reader:MediaMetadataRetriever?=null
     private val tracking=Motion27(app)
     private val art=Graphics27()
+    private val board=if(plan.on("Full interview board"))BurnBoard49() else null
     private var last:Frame27?=null
     private val events=JSONArray()
     private val file=File(app.cacheDir,"take-"+UUID.randomUUID()+".csv")
     private var out:java.io.BufferedWriter?=null
     @Volatile private var count=0
-    fun verify48(){
+    fun verify48(encoded:File){
+        board?.verify(encoded,plan)
         check(count>0){if(plan.requireTap && plan.picks.isEmpty())"No guest selected. Use Rebuild last interview." else "No face tracked. Check the light and face angle."}
     }
     fun discard48(){
@@ -35,10 +37,17 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
     override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
         val now=presentationTimeUs.coerceAtLeast(0)/1000
         val past=last
-        if(past==null || plan.on("Every export frame") || now<past.ms || now-past.ms>=62 || plan.picks.any{it.ms>past.ms && it.ms<=now}){
+        if(board!=null || past==null || plan.on("Every export frame") || now<past.ms || now-past.ms>=62 || plan.picks.any{it.ms>past.ms && it.ms<=now}){
             val input=reader?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,source)}
-            val bitmap=requireNotNull(input.readRecognitionFrame(presentationTimeUs,820)){"Interview frame unavailable"}
-            val frame=try{tracking.read(bitmap,now,plan)}finally{bitmap.recycle()}
+            val bitmap=requireNotNull(input.readRecognitionFrame(presentationTimeUs,if(board==null)820 else maxOf(1080,minOf(1920,maxOf(canvas.width,canvas.height))))){"Interview frame unavailable"}
+            val frame=try{
+                val sample=tracking.read(bitmap,now,plan)
+                if(board!=null){
+                    canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
+                    board.draw(canvas,sample,plan,presentationTimeUs,bitmap)
+                }
+                sample
+            }finally{bitmap.recycle()}
             if(past?.detail!==frame.detail)past?.detail?.recycle()
             trace47.sample(frame)
             last=frame
@@ -57,6 +66,7 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
                 }
             }
         }
+        if(board!=null)return
         canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
         art.draw(canvas,requireNotNull(last),plan,now)
     }
@@ -68,6 +78,8 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
             file.copyTo(safe);file.delete();safe.name
         }else ""
         val doc=trace47.finish(duration47)
+        board?.let{doc.put("burn49",it.record())}
+        doc.put("marks49",JSONArray(plan.marks))
         doc.put("captions",JSONArray(captions47.map{JSONObject().put("start",it.startMs).put("end",it.endMs).put("text",it.text)}))
         doc.put("captionsEnabled",plan.on("Question captions"))
         doc.save47(app)

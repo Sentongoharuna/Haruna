@@ -53,6 +53,9 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     val doc=requireNotNull(Store47.read(app,record))
     check(doc.optInt("sampleRows")>100 && doc.notes47().isNotEmpty())
     check(doc.turns47()==plan.cues47)
+    val board=doc.getJSONObject("burn49")
+    check(board.getInt("crops")==board.getInt("frames")*10)
+    check(board.getJSONArray("keys").length()>=39)
     check(record.optString("review47")==third.toString())
     for(ext in listOf("pdf","csv","json")){
         val saved=Reports47.render(app,JSONObject(doc.toString()),ext)
@@ -252,6 +255,8 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 val old=prefs.getString("last",null)
                 val source48=ui{
                     live.permit(true)
+                    check(live.plan().on("Clean copy in Gallery") && live.plan().on("Full interview board"))
+                    live.prefs.edit().putStringSet("off",live.plan().off+setOf("Clean copy in Gallery")).apply()
                     val file=requireNotNull(live.cleanFile48("phone48"))
                     live.start()
                     val p=live.finish("",emptyList())

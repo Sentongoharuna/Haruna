@@ -147,10 +147,10 @@ internal class Motion27(private val context:Context):AutoCloseable {
             val boxes=faces.map(::box)
             val ids=follow(boxes,ms)
             if(next==null && plan.requireTap)return empty(ms,boxes,"Tap a face to measure")
-            val locked=plan.on("Subject lock") || next!=null
+            val locked=plan.requireTap || next!=null || (!plan.on("Automatic reacquisition") && plan.on("Subject lock"))
             val old=lastBox
             if(old!=null && ms-lastAt>850L){
-                if(locked)lost=true else reset()
+                if(locked)lost=true else {reset();known=boxes.mapIndexed{i,b->ids[i] to b};guestTime=ms}
             }
             if(lost)return empty(ms,boxes,"Lock lost  /  Tap to reacquire")
             if(faces.isEmpty())return empty(ms,boxes,"Waiting for a face")
@@ -165,7 +165,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
                     }.sortedBy{it.second}
                     if(ranked.first().second>.67f || (ranked.size>1 && ranked[1].second-ranked[0].second<.20f)){
                         if(locked)return empty(ms,boxes,"Uncertain match  /  tracking paused")
-                        reset();boxes.indices.maxBy{boxes[it].width()}
+                        reset();known=boxes.mapIndexed{i,b->ids[i] to b};guestTime=ms;boxes.indices.maxBy{boxes[it].width()}
                     }else ranked.first().first
                 }
                 next!=null -> {
@@ -327,3 +327,4 @@ internal class Motion27(private val context:Context):AutoCloseable {
         }finally{frame.close()}
     }
 }
+

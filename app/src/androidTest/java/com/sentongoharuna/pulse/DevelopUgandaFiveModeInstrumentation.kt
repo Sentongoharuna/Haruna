@@ -39,6 +39,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private var skinsOnly=false
     private var detailOnly=false
     private var interviewOnly=false
+    private var stopOnly=false
     private var clarityOnly=false
     private var studio19Only=false
     private var islandOnly = false
@@ -48,6 +49,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
         super.onCreate(arguments)
         skinsOnly = arguments?.getString("duCheck")=="skins30"
         detailOnly = arguments?.getString("duCheck")=="detail28"
+        stopOnly = arguments?.getString("duCheck")=="stop49"
         interviewOnly = arguments?.getString("duCheck")=="interview27"
         entryOnly = arguments?.getString("duCheck")=="entry24"
         clarityOnly = arguments?.getString("duCheck")=="clarity22"
@@ -274,6 +276,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 Pair("detail28HoldFold",{checkExposureLayout(this,app,true)}),
                 Pair("detail28SteadyPhone",{checkDetailPanel(this,app,false,DetailSuite.STEADY)}),
                 Pair("detail28SteadyFold",{checkDetailPanel(this,app,true,DetailSuite.STEADY)}))
+            else if(stopOnly) listOf<Pair<String,()->Unit>>(Pair("autoStop49",{checkStop49(this,app)}))
             else if(interviewOnly) listOf<Pair<String,()->Unit>>(Pair("interview27Export",{checkExport27(this,app)}),
                 Pair("interview27Phone",{uiInterview27(this,app,false)}),
                 Pair("interview27Fold",{uiInterview27(this,app,true)}))
@@ -329,6 +332,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name.startsWith("finderAndVideo") || name.startsWith("fieldStudio")) future.get(210L,TimeUnit.SECONDS)
                         // The two Island walks now open 40 Engine cards, take 19 extra screenshots
                         // and exercise the temporal render and A/B viewer in addition to five cameras.
+                        else if(name=="autoStop49" || name=="interview27Export") future.get(2380L,TimeUnit.SECONDS)
                         else if(name.startsWith("interview27") || name.startsWith("detail28") || name.startsWith("skins30")) future.get(615L,TimeUnit.SECONDS)
                         else if(name.startsWith("entry24")) future.get(540L,TimeUnit.SECONDS)
                         // Includes 22 screenshots and frame decoding on the software GPU.

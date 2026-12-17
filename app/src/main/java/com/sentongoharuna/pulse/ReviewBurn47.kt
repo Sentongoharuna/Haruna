@@ -38,6 +38,10 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
     private val caption=0xffd9e4ef.toInt()
     private var reader:MediaMetadataRetriever?=null
     private var still:Bitmap?=null
+    private var early:Bitmap?=null
+    private var late:Bitmap?=null
+    private var replay:Bitmap?=null
+    private var sampleAt=-1L
     private var at=-1L
     private var index=-1
     override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
@@ -67,16 +71,46 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
         val bottom=h-30f
         val top=bottom-if(w<h)332f else 258f
         panel(RectF(28f,top,w-28f,bottom))
+        val length=doc.optLong("duration").coerceAtLeast(1L)
+        val rail=top-22
+        fun axis(t:Long)=40+(w-80)*(t.toFloat()/length).coerceIn(0f,1f)
+        p.strokeWidth=6f;p.color=0xaa081828.toInt();canvas.drawLine(40f,rail,w-40,rail,p)
+        p.color=ink;canvas.drawLine(40f,rail,axis(ms),rail,p)
+        p.color=0xffffc669.toInt()
+        for(n in list)canvas.drawCircle(axis(n.getLong("t")),rail,5f,p)
+        p.color=0xff89bfff.toInt()
+        for(t in turns)for(v in listOf(t.q0,t.a0))if(v>=0)canvas.drawLine(axis(v),rail-9,axis(v),rail+9,p)
+        doc.optJSONArray("marks49")?.let{a->for(i in 0 until a.length())canvas.drawCircle(axis(a.getLong(i)),rail,7f,p)}
+        p.color=Color.WHITE;canvas.drawCircle(axis(ms),rail,9f,p)
         val cropSide=bottom-top-36
         var x=54f
         if(e!=null){
             if(at!=e.getLong("t")){
                 at=e.getLong("t")
+                early?.recycle();late?.recycle();replay?.recycle();replay=null;sampleAt=-1L
+                val rd=reader ?: MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
+                early=rd.readRecognitionFrame(max(0L,at-320)*1000,960)
+                late=rd.readRecognitionFrame(min(length-1,at+320)*1000,960)
                 still?.recycle()
                 still=runCatching{
                     val r=reader ?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
                     r.readRecognitionFrame(at*1000,1280)
                 }.getOrNull()
+            }
+            // A half-speed source window centred on the bookmark, with separately
+            // timed references. The source soundtrack and the movie clock never move.
+            val tt=(at-400L+(ms-at)/2).coerceIn(0L,length-1)
+            if(sampleAt<0L || abs(tt-sampleAt)>=55L){
+                replay?.recycle();replay=reader?.readRecognitionFrame(tt*1000,960);sampleAt=tt
+            }
+            val y=rail-152
+            val side=125f
+            panel(RectF(30f,y-36,60+3*side+20,rail-16))
+            for((j,pair) in listOf("BEFORE" to early,"0.5× REPLAY" to replay,"AFTER" to late).withIndex()){
+                val img=pair.second ?:continue
+                val left=44+j*(side+10)
+                label(left,y-10,pair.first,19f,side,ink)
+                p.color=Color.WHITE;canvas.drawBitmap(img,crop47(img,e),RectF(left,y,left+side,y+side),p)
             }
             still?.let{b->
                 val dest=RectF(46f,top+18,46f+cropSide,bottom-18)
@@ -109,7 +143,9 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
         canvas.restore()
     }
     override fun release(){
+        early?.recycle();late?.recycle();replay?.recycle()
         still?.recycle();still=null
         try{reader?.release()}finally{reader=null;super.release()}
     }
 }
+

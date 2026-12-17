@@ -90,6 +90,10 @@ internal class CameraTakeReview(
             ReviewSource.play(camera,uri,title.text.toString())
         })
         choices.addView(button("Share") {
+            if(waiting48 && camera.pending49()){
+                Toast.makeText(camera,"Video 2 is still saving. Choose Original explicitly to share the clean take.",Toast.LENGTH_LONG).show()
+                return@button
+            }
             val chosen = current ?: return@button
             val uri = if(chosen.scheme=="file")runCatching{
                 androidx.core.content.FileProvider.getUriForFile(camera,camera.packageName+".camera.report",java.io.File(requireNotNull(chosen.path)))

@@ -120,7 +120,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val p=live.plan()
         line(b,Plan27.looks[p.style]+"   ·   "+Signal27.entries.count{p.on(it.name)}+" channels",14,skin.ink)
         line(b,if(!live.enabled)"Readings off. Only the clean video will be recorded."
-            else if(p.on("Burn into video"))"Clean master + video with permanent graphics" else "No movement graphics in the saved video")
+            else if(p.on("Burn into video"))"01  Clean     02  Facial intelligence     03  Review" else "No movement graphics in the saved video")
         val r=row(b)
         button(r,"Set up","setup"){step(1)}
         button(r,"Return to camera","finder",true,1.5f){close()}
@@ -141,7 +141,8 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val b=group("01   /   Select and follow")
         toggle(b,"Multi-person","Show other face brackets")
         toggle(b,"Subject lock","Keep the selected guest")
-        line(b,"Tap a face in the viewfinder to choose a guest. A lost lock pauses readings until you tap again. One guest is measured at a time. Lock shows matched samples out of all samples in the last two seconds.")
+        toggle(b,"Automatic reacquisition","Resume when a face returns")
+        line(b,"Tap a face in the viewfinder to choose a guest. Automatic tracking resumes when a face returns. A manual guest lock waits for your tap. One guest is measured at a time. Lock shows matched samples out of all samples in the last two seconds.")
         button(row(b),"Release lock and return","unlock"){if(live.rolling)tip("Tap another guest to switch") else {live.reset();close()}}
         val base=group("02   /   Reference pose")
         val p=live.plan()
@@ -201,15 +202,18 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             val section=group(when(i){0->"03   /   Tracking graphics";1->"04   /   Information";else->"05   /   Movement indicators"})
             keys.forEach{toggle(section,it)}
         }
-        line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. The lip crop appears on portrait frames at level 2 or 3 outside Minimal.")
+        line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. Video 2 includes ten moving detail windows in portrait and landscape.")
     }
     private fun record(){
         val b=group("01   /   Recording")
         access(b)
+        line(b,"After Stop, open video 2 automatically. The original and event review have their own albums.")
+        toggle(b,"Auto playback","Open video 2 when ready")
+        toggle(b,"Full interview board","All readings and ten moving crops")
         toggle(b,"Live preview")
         toggle(b,"Burn into video","Permanent movement graphics")
         listOf("Review master","Every export frame","Baseline events","Question captions").forEach{toggle(b,it)}
-        line(b,"Enable permanent graphics to save the analysis master. Review adds a full-length video with selected event stills. Find the marked video in the DU Facial Analysis album and the review in DU Interview Review.")
+        line(b,"Enable permanent graphics to save the analysis master. Review adds before and after views, magnified replays and a timeline. Find the marked video in the DU Facial Analysis album and the review in DU Interview Review.")
         toggle(b,"Clean copy in Gallery")
         line(b,"When off, the clean master stays private. You can still replay it until the app is removed. With graphics off, normal camera saving applies.")
         toggle(b,"Include brand panel","Additional brand telemetry")

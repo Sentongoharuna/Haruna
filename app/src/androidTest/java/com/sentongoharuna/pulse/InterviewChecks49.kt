@@ -1,0 +1,122 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.graphics.*
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.SystemClock
+import android.view.inspector.WindowInspector
+import java.io.File
+import org.json.JSONObject
+
+/** No saved-video picker, direct export call or artificial measurement. The AVD camera
+ * is fed a looping interview, just as if a moving guest sat in front of the sensor. */
+internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test,app)){
+    isolated{
+        val dir=File(app.filesDir,"stop49").apply{mkdirs()}
+        fun log(s:String){File(dir,"record.txt").appendText(SystemClock.elapsedRealtime().toString()+"  "+s+"\n");android.util.Log.i("DU49",s)}
+        fun shot(name:String){
+            test.uiAutomation.takeScreenshot()?.let{image->
+                File(dir,name+".png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+                image.recycle()
+            }
+        }
+        size("1080x1920")
+        val cam=start(DevelopUgandaInterviewCameraActivity::class.java){
+            putExtra(ModeManager.PAGE,DevelopUgandaCameraPage.INTERVIEW.name)
+            putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+        }
+        try{
+            val host=cam as DevelopUgandaCameraActivity
+            val state=InterviewQueue49.state(app)
+            val old=state.getString("latest",null)
+            val tag="gi4_professional_record_tally"
+            fun click(){ui{val btn=requireNotNull(find(tag));check(btn.isEnabled && btn.performClick())}}
+            waitFor("Consent"){WindowInspector.getGlobalWindowViews().any{it.findViewById<android.widget.TextView>(android.R.id.message)?.text?.startsWith("Tell the subject")==true}}
+            shot("01-Consent")
+            ui{
+                val button=WindowInspector.getGlobalWindowViews().mapNotNull{it.findViewById<android.widget.Button>(android.R.id.button1)}.first{it.text.toString().equals("I have permission",true)}
+                check(button.performClick())
+            }
+            val live=ui{requireNotNull(host.readings27)}
+            val plan=live.plan()
+            check(live.enabled && !plan.requireTap && plan.density==3)
+            check(listOf("Burn into video","Full interview board","Review master","Clean copy in Gallery","Detail zoom","Auto playback","History").all{plan.on(it)})
+            check(Signal27.entries.all{plan.on(it.name)})
+            log("Consent granted · all "+Signal27.entries.size+" signals enabled by default")
+            waitFor("Record button"){cam.hasWindowFocus() && find(tag)?.isEnabled==true}
+            SystemClock.sleep(4600)
+            shot("02-Finder")
+            click();log("Pressed RECORD")
+            SystemClock.sleep(2000)
+            shot("03-Recording")
+            waitFor("CameraX record start"){host.studioRecording() && live.rolling}
+            SystemClock.sleep(5300)
+            click();log("Pressed STOP")
+            val deadline=SystemClock.elapsedRealtime()+1800000
+            var k=""
+            var pct=-99
+            while(SystemClock.elapsedRealtime()<deadline){
+                val key=state.getString("latest",null)
+                if(key!=null && key!=old){
+                    k=key
+                    val value=state.getInt(key+"percent",0)
+                    if(pct!=value){
+                        log("Progress $value  "+state.getString(key+"status",""))
+                        if(pct<0)shot("04-Saving")
+                        pct=value
+                    }
+                    if(value==100 || value<0)break
+                }else if(SystemClock.elapsedRealtime()>deadline-1740000)error("Stop did not schedule an export")
+                SystemClock.sleep(580)
+            }
+            val urls=listOf("source","two","three").map{state.getString(k+it,null)}
+            for((j,url)in urls.withIndex()){
+                if(url!=null){
+                    log("Video "+(j+1)+"   "+url)
+                    app.contentResolver.openInputStream(Uri.parse(url))!!.use{src->File(dir,"Video"+(j+1)+".mp4").outputStream().use{src.copyTo(it)}}
+                }
+            }
+            check(pct==100){state.getString(k+"status","No status").orEmpty()}
+            check(null !in urls && urls.distinct().size==3)
+            SystemClock.sleep(2200)
+            shot("05-AutomaticPlayback")
+            check(state.getBoolean(k+"seen",false)){"Playback was not dispatched"}
+            val meta=JSONObject(requireNotNull(app.duSharedPreferences("interview27.takes",0).getString(urls[1]!!,null)))
+            check(meta.getString("source")==urls[0] && meta.getString("review47")==urls[2])
+            val doc=requireNotNull(Store47.read(app,meta))
+            val board=doc.getJSONObject("burn49")
+            File(dir,"samples.json").writeText(doc.toString(2))
+            log("Measured board $board")
+            check(board.getInt("frames")>6 && board.getInt("crops")==10*board.getInt("frames"))
+            val csv=File(app.filesDir,"interviews27/"+meta.getString("report"))
+            csv.copyTo(File(dir,"Readings.csv"),true)
+            val records=csv.readLines()
+            val cols=records.first().split(",")
+            val rows=records.drop(1).map{it.split(",")}
+            val seen=board.getJSONArray("keys")
+            val keys=(0 until seen.length()).map{seen.getString(it)}.toSet()
+            val measured=Signal27.entries.filter{s->rows.any{it[4+s.ordinal].toFloatOrNull()!=null}}.map{it.name}.toSet()
+            check(keys==measured && measured.size>=28){"Available readings missing from the burn-in"}
+            for(signal in listOf(Signal27.EYE,Signal27.GAP,Signal27.YAW)){
+                val col=4+signal.ordinal
+                check(rows.mapNotNull{it[col].toFloatOrNull()}.distinct().size>2){"Static "+cols[col]}
+            }
+            for(i in 1..3){
+                val r=MediaMetadataRetriever()
+                try{
+                    r.setDataSource(File(dir,"Video$i.mp4").absolutePath)
+                    check(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")
+                    val duration=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+                    log("MP4 $i duration $duration ms · audio present")
+                    val sample=requireNotNull(r.readRecognitionFrame(board.getLong("inspectUs"),1080))
+                    File(dir,"Decoded$i.png").outputStream().use{sample.compress(Bitmap.CompressFormat.PNG,100,it)}
+                    sample.recycle()
+                }finally{r.release()}
+            }
+            log("PASS Record to Stop. 3 independent MP4s. All measured channels included. Automatic playback.")
+        }catch(e:Throwable){shot("Failure");log(e.stackTraceToString());throw e}
+        finally{finish(cam)}
+    }
+}

@@ -316,8 +316,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         }
     }
 
-    internal fun review47(clean:Uri,analysis:Uri,doc:org.json.JSONObject){
-        val take=TakeMetadata("DU47_"+System.currentTimeMillis(),"INTERVIEW",System.currentTimeMillis(),"",null,null,null,null,null,null,null,true)
+    internal fun review47(clean:Uri,analysis:Uri,doc:org.json.JSONObject,recovery:TakeMetadata?=null){
+        val take=recovery ?: TakeMetadata("DU47_"+System.currentTimeMillis(),"INTERVIEW",System.currentTimeMillis(),"",null,null,null,null,null,null,null,true)
         val req=Request(clean,take)
         val prior=Outcome(take,clean,analysis,"Originals preserved")
         if(recordingActive() || active){onFinished(prior.copy(detail="Finish recording or export first"));return}
@@ -420,13 +420,13 @@ class DevelopUgandaFivemods9DualOutputExporter(
                             val faceLayer=overlays.filterIsInstance<InterviewExport27>().firstOrNull()
                             val interview48=faceLayer!=null || reviewDoc47!=null
                             if(previous==null && request.take.interviewPlan?.on("Burn into video")==true)requireNotNull(faceLayer){"Missing facial graphics layer"}
-                            faceLayer?.verify48()
+                            faceLayer?.verify48(temp)
                             verifyFrameAlignment(cleanProbe,brandProbe,interview48)
                             if(interview48 && cleanProbe.audio48 && !brandProbe.audio48)error("Audio track missing")
                             if(reviewDoc47!=null && previous!=null){
                                 val uri=publish(temp, request.take.takeId,"INTERVIEW_REVIEW")
                                 previous.brandUri?.let{Store47.link(context,it,uri)}
-                                previous.copy(review47=uri,detail="Clean + facial analysis + review saved")
+                                previous.copy(review47=uri,detail="Clean + facial analysis + review saved"+(if(smaller48 || "FHD" in previous.detail)" · FHD fallback" else ""))
                             } else if (previous != null) {
                                 val variant = if (request.replayResult == null) "RECOGNITION" else "REPLAY_CORRECTED"
                                 val uri = publish(temp, request.take.takeId, variant)
@@ -450,7 +450,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
                                     request.take,
                                     request.cleanUri,
                                     brandUri,
-                                    if (confirmedCues.isNullOrEmpty()) {
+                                    if(faceLayer!=null) (if(smaller48)"Analysis FHD" else "Analysis ready")
+                                    else if (confirmedCues.isNullOrEmpty()) {
                                         "DUAL SAVED • CLEAN + BRAND • CAPTIONS NOT BURNED"
                                     } else {
                                         "DUAL SAVED • CLEAN + BRAND • REVIEWED CAPTIONS"
@@ -471,6 +472,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
                         main.post {
                             if (currentRequest !== request) return@post
                             val layer=overlays.filterIsInstance<InterviewExport27>().firstOrNull()
+                            if((outcome.brandUri==null || (reviewDoc47!=null && outcome.review47==null)) &&
+                                retry48(request,cleanProbe,confirmedCues,previous,reviewDoc47,smaller48))return@post
                             if(previous==null && outcome.brandUri!=null && layer!=null){
                                 onAnalysis48?.invoke(request.take.takeId,request.cleanUri,outcome.brandUri)
                             }
@@ -990,7 +993,11 @@ class DevelopUgandaFivemods9DualOutputExporter(
         if (!temp.exists() || temp.length() <= 0L) error("Brand render is empty")
         val safeId = takeId.replace(Regex("[^A-Za-z0-9_-]"), "_")
         val values = ContentValues().apply {
-            val name48=if(variant.startsWith("FACIAL_ANALYSIS"))"${variant}_${safeId}.mp4" else "${safeId}_${variant}.mp4"
+            val name48=when{
+                variant.startsWith("FACIAL_ANALYSIS")->"02_${variant}_${safeId}.mp4"
+                variant=="INTERVIEW_REVIEW"->"03_REVIEW_${safeId}.mp4"
+                else->"${safeId}_${variant}.mp4"
+            }
             put(MediaStore.Video.Media.DISPLAY_NAME,name48)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

@@ -3,6 +3,8 @@
     <uses-sdk tools:overrideLibrary="org.contentauth.c2pa"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -45,9 +47,11 @@
         android:resizeableActivity="true"
         android:supportsRtl="true">
 
+        <service android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="mediaProcessing|dataSync" tools:node="merge"/>
         <activity android:name=".IslandCentreActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="false" android:excludeFromRecents="true"/>
         <activity android:name=".IslandInboxActivity" android:exported="false"/>
-        <service android:name=".IslandNotificationService" android:label="DU Camera 48 · Island notifications"
+        <service android:name=".IslandNotificationService" android:label="DU Camera 49 · Island notifications"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>

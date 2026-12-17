@@ -41,7 +41,7 @@ internal class InterviewLive27(
         private set
     val enabled get()=allowed && prefs.getBoolean("readings",true)
     fun plan():Plan27{
-        val off=prefs.getStringSet("off",setOf("Include brand panel","Clean copy in Gallery"))?.toSet().orEmpty()
+        val off=prefs.getStringSet("off",setOf("Include brand panel"))?.toSet().orEmpty()
         val tint=prefs.getInt("colour",0)
         return Plan27(style=prefs.getInt("style",0),tint=Plan27.palette.getOrNull(tint)?.takeIf{it!=0}?:CameraPreviewStyle.accent(host),
             opacity=prefs.getInt("opacity",94),size=prefs.getInt("size",100),sensitivity=prefs.getInt("sensitivity",50),
@@ -129,6 +129,7 @@ internal class InterviewLive27(
     }
     override fun run(){
         if(permanent || !isAttachedToWindow)return
+        host.status49()
         val now=SystemClock.elapsedRealtime()
         if(!enabled || !ready() || !isShown || !current.on("Live preview") && sheet==null){
             if(last!=null){last=null;invalidate()}
