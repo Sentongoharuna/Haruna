@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 
 /** Persist the consented take, not an Activity or the next session's preferences. */
 internal object InterviewQueue49 {
-    fun state(c:Context)=c.getSharedPreferences("du.interview49.jobs",Context.MODE_PRIVATE)
+    fun state(c:Context)=c.duSharedPreferences("du.interview49.jobs",Context.MODE_PRIVATE)
     fun file(c:Context,key:String)=File(c.noBackupFilesDir,"interviews49").also{it.mkdirs()}.resolve("$key.json")
     fun enqueue(c:Context,source:Uri,t:DevelopUgandaFivemods9DualOutputExporter.TakeMetadata){
         val p=requireNotNull(t.interviewPlan)
