@@ -379,6 +379,7 @@ internal class ExposureController(
         explicit=null;fallback=null;shutterPlan=null;base=null;manual=false;fixedWhite=false
         warning=""
     }
+    @Volatile var skew43:Float?=null
     @Volatile var dioptres42:Float?=null
         private set
     fun callback(existing:CameraCaptureSession.CaptureCallback):CameraCaptureSession.CaptureCallback {
@@ -389,6 +390,7 @@ internal class ExposureController(
                 existing.onCaptureCompleted(s,r,f)
                 if(r[R.CONTROL_CAPTURE_INTENT]==R.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return
                 val id=s.device.id
+                skew43=f[F.SENSOR_ROLLING_SHUTTER_SKEW]?.let{it/1e9f}
                 dioptres42=f[F.LENS_FOCUS_DISTANCE]
                 EngineTrace.readout(f)
                 val sample=ExposureFrame.read(r,f)

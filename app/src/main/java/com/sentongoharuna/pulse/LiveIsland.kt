@@ -768,7 +768,7 @@ internal class LiveIsland private constructor(
         vision.step(now,hot || economy,this@LiveIsland.engine.scope22)
         detail=vision.reading(now)
         tracking=vision.tracking(now)
-        val engineReading=if(vision.hasTarget() && (this@LiveIsland.engine.on(68) || this@LiveIsland.engine.on(62)))this@LiveIsland.engine.watch20(vision,now) else null
+        val engineReading=if(vision.hasTarget() && (this@LiveIsland.engine.on(68) || this@LiveIsland.engine.on(62) || Studio41.on(a,page,43)))this@LiveIsland.engine.watch20(vision,now) else null
         if(watch20!=tracking && this@LiveIsland.engine.on(68) && tracking in listOf("Subject lost","Subject soft")){
             StudioLive19.add(a,page,if(feed.recording)feed.elapsed() else 0L,tracking.orEmpty())
         }
@@ -976,6 +976,8 @@ internal class LiveIsland private constructor(
             warning?.let{lines+=it}
             if(enabled("guide40"))vision.lighting40(now)?.let{lines+=it}
             if(economy)lines+="Reduced preview sampling"
+            vision.motion43()?.let{lines+=it}
+            if(Studio41.on(a,page,59) && engine?.dioptres42!=null)lines+=Studio41.distance43(engine.dioptres42)
             tracking?.let{lines+=it}
             detail?.let{lines+=it}
             remaining?.let{lines+=it}

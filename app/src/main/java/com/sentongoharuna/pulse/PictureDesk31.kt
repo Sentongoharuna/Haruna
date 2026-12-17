@@ -88,6 +88,7 @@ internal class PictureDesk31(private val engine:Engine20){
         val intro=when(section41){
             0->"Tap the subject in Scopes. Tracking follows the point in an adaptive SDR copy. Original files stay unchanged."
             1->"Detail changes apply to SDR copies. Use Scopes to measure edge strength. A high reading can also reflect noise. Temporal processing needs an additional frame buffer."
+            2->"Use Pick subject from the Island. The motion options correct the SDR copy with a small crop. Use one ride mode. Start a new recording to collect sensor readings."
             else->""
         }
         head.addView(text(intro,13))
@@ -98,11 +99,36 @@ internal class PictureDesk31(private val engine:Engine20){
                 val active=Studio41.on(a,p,id)
                 flag(box,"switch$id",names[i],active){v->
                     prefs.edit().putBoolean("switch$id",v).apply()
+                    if(id in 50..52 && v){
+                        val other=prefs.edit()
+                        (50..52).filter{it!=id}.forEach{other.putBoolean("switch$it",false)}
+                        other.apply()
+                    }
+                    if(id==43 && v)IslandOptions(WorkflowSetup.prefs(a),p).choose("follow",true)
                     if(id==14 && !v)prefs.edit().remove("manual41").apply()
                     draw(false)
                 }
                 if(!active)continue
                 when(id){
+                    43->key(row(box),"track43","Pick a moving subject"){
+                        dialog.dismiss();engine.track20()
+                    }
+                    47->(a as? DevelopUgandaCameraActivity)?.let{owner->
+                        box.addView(text(owner.v255FocusPullStatus(),12))
+                        val actions=row(box)
+                        for(ms in listOf(500,1200,2500))key(actions,"pull$ms","$ms ms",owner.v255FocusPullMs()==ms){
+                            owner.v255SetFocusPullMs(ms.toString());draw(false)}
+                        key(row(box),"arm43",if(owner.v255FocusPullEnabled())"Return to autofocus" else "Arm A / B focus"){
+                            owner.v255ToggleFocusPull();draw(false)}
+                        val directions=row(box)
+                        for(d in listOf("A>B","B>A"))key(directions,"go$d",d,ok=owner.v255FocusPullEnabled()){
+                            dialog.dismiss();owner.v255RunFocusPull(d)}
+                    }
+                    49->key(row(box),"action43","Fast Action   ·   up to 1/250 s",ok=e?.motionReady==true){
+                        if(e?.setMotion(MotionExposure.ACTION)==true)draw(false) else toast("Keep current exposure")}
+                    53->box.addView(text("Reopen the camera to apply hardware stabilisation. Verify OIS and EIS readings in Review."))
+                    59->box.addView(text(Studio41.distance43(e?.dioptres42)))
+                    60->key(row(box),"report43","Review recording"){page=3;draw()}
                     34->{
                         val cam=engine.camera()
                         val zoom=cam?.cameraInfo?.zoomState?.value
@@ -446,7 +472,8 @@ internal class PictureDesk31(private val engine:Engine20){
             key(row(c),"export","Save enhanced SDR copy",true,source!=null && x.on && x.plan(Detail28()).active){
                 if(source!=null){
                     val plan=Studio41.recipe(a,p,x.plan(Detail28(),e?.fixedWhite!=true && e?.mixed?.colourFixed!=true && (e?.mixed?.look?.warmth ?: 0)==0))
-                    val task=ClarityExport.Task(a,source,ClarityStyle(),detail=plan){result->
+                    val motion=if(plan.flags41.any{it in 50..52 || it==54 || it==55})Ride43.read(p,source.toString()) else emptyList()
+                    val task=ClarityExport.Task(a,source,ClarityStyle(),detail=plan.copy(ride43=motion)){result->
                         job=null
                         note=result.fold({uri->
                             val current=prefs.getString("last31",null) ?: prefs.getString("source",null)

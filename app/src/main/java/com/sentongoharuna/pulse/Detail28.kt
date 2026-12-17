@@ -15,6 +15,7 @@ data class Detail28(
     val guard:Boolean=true,val cadence:Boolean=true,val monitor:Boolean=true,
     val recover29:Boolean=false,val roomStrength29:Int=90,val protect29:Boolean=false,val balance30:Int=55,
     val toe31:Int=0,val roll31:Int=0,val tint31:Int=0,val smooth31:Int=0,val haze31:Int=0,val adapt31:Boolean=false,
+    val ride43:List<FloatArray> = emptyList(),
     val focus42:Float=-1f,val zoom42:Float=1f,val front42:Float=1f,val far42:Float=1f,
     val flags41:Set<Int> = emptySet(),val px41:Float=.5f,val py41:Float=.5f,val skin41:Float=.5f,val relief41:Float=0f,
     val field40:Boolean=false,val follow40:Boolean=false,val timeline40:List<Pair<Long,Detail28>> = emptyList()

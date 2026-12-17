@@ -67,6 +67,19 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
     private var busy=false
     private var epoch=0
     private var generation=0
+    private var dx43=0f;private var dy43=0f
+    private var lost43=0
+    private var speed43=0f
+    private var options43=emptySet<Int>()
+    fun motion43():String?{
+        if(!hasTarget() || subject==null)return null
+        val focus=if(58 in options43 && baseline>0)"Texture "+(100*lastDetail/baseline).coerceIn(0,150)+"%" else ""
+        val advice=if(48 !in options43)"" else when{
+            speed43>.63f->"Try 1/500 s"
+            speed43>.19f->"Try 1/250 s"
+            else->"Try 1/100 s"}
+        return listOf(focus,advice).filter{it.isNotEmpty()}.joinToString(" · ").ifEmpty{null}
+    }
     private var focusPoint:PointF?=null
     private val tracker=PreviewDetailTracker()
     private var detector:FaceDetector?=null
@@ -92,13 +105,19 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
         if(focusPoint==null || !flags.on("follow"))return null
         return when{
             !fresh(now) -> "Finding detail"
+            subject==null && 45 in options43 && lost43<=3 -> "Finding detail"
             subject==null -> "Subject lost"
             lastDetail<max(18,baseline*6/10) -> "Subject soft"
             else -> "Subject sharp"
         }
     }
     fun ratio20()=if(subject==null || baseline<2)null else lastDetail*100/baseline
-    fun target20()=subject
+    fun target20():Rect?{
+        val s=subject ?:return null
+        if(42 !in options43)return s
+        val lead=if(44 in options43).17f else .09f
+        return Rect(s).also{it.offset((dx43*lead).toInt(),(dy43*lead).toInt())}
+    }
     fun warning(now:Long):String?=when{
         flags.on("shake") && now<shakeUntil -> "Steady camera"
         !fresh(now)->null
@@ -108,6 +127,9 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
         else -> null
     }
     fun target(x:Float,y:Float) {
+        options43=Studio41.options(layer.context,page)
+        tracker.fast43=44 in options43;tracker.recover43=45 in options43
+        dx43=0f;dy43=0f;lost43=0;speed43=0f
         generation++;focusPoint=PointF(x,y);baseline=0;subject=null;captured=0;next=0
     }
     fun hasTarget()=focusPoint!=null
@@ -140,7 +162,7 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
             gyro?.unregisterListener(this);listening=false;previous=null;jitter=0f
         }
         if(busy || now<next)return
-        next=now+if(hot || (layer.context as? android.app.Activity)?.let{EngineTrace.relieve(it)}==true)1400 else if(hasTarget())220 else 620
+        next=now+if(hot || (layer.context as? android.app.Activity)?.let{EngineTrace.relieve(it)}==true)1400 else if(hasTarget() && 41 in options43)135 else if(hasTarget())220 else 620
         if(!flags.on("clarity") && !flags.on("light") && !flags.on("lens") && !flags.on("magnet") && !hasTarget() && scope?.wants()!=true)return
         if(preview is PreviewView && preview.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         val src=if(preview is PreviewView)(0 until preview.childCount).map{preview.getChildAt(it)}
@@ -184,6 +206,7 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
                     if(scan==null || token!=epoch || !layer.isAttachedToWindow){busy=false;frame.recycle();return@post}
                     if(scope?.wants()==true)scope.accept(frame,matrix)
                     val s=scan.first
+                    val dt43=(now-captured).coerceIn(60,1200)/1000f
                     captured=now;scene=s
                     dim=if(s.covered)dim+1 else 0
                     veil=if(s.lowContrast)veil+1 else 0
@@ -195,7 +218,15 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
                     } else s.clipped
                     streak=if(prompt==clipping)streak+1 else 1;clipping=prompt
                     if(id==generation){
-                        subject=scan.second?.let{mapped(it)}
+                        val old=subject
+                        val actual=scan.second?.let{mapped(it)}
+                        if(old!=null && actual!=null && lost43==0){
+                            dx43=dx43*.45f+.55f*(actual.centerX()-old.centerX())/dt43
+                            dy43=dy43*.45f+.55f*(actual.centerY()-old.centerY())/dt43
+                            speed43=hypot(dx43,dy43)/layer.width.coerceAtLeast(1)
+                        }else {dx43=0f;dy43=0f;speed43=0f}
+                        lost43=if(actual==null)lost43+1 else 0
+                        subject=actual
                         lastDetail=scan.third
                         if(subject!=null && baseline==0)baseline=lastDetail
                     }

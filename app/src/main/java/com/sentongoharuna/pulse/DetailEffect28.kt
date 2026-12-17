@@ -13,7 +13,14 @@ import androidx.media3.effect.GlEffect
 internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f):GlEffect {
     override fun toGlShaderProgram(context:Context,useHdr:Boolean)=object:BaseGlShaderProgram(useHdr,1) {
         private val gl=GlProgram(
-            "attribute vec2 position; varying vec2 uv; void main(){uv=(position+1.)*.5;gl_Position=vec4(position,0.,1.);}",
+            """attribute vec2 position; varying vec2 uv;
+            uniform float shiftX43,shiftY43,angle43,crop43,shear43,aspect43;
+            void main(){
+                float c=cos(angle43),s=sin(angle43);
+                vec2 pt=position*.5*crop43;
+                uv=vec2(c*pt.x-s*pt.y/aspect43+shiftX43+pt.y*shear43,s*pt.x*aspect43+c*pt.y+shiftY43)+.5;
+                gl_Position=vec4(position,0.,1.);
+            }""",
             """precision highp float;
             uniform sampler2D frame;
             varying vec2 uv;
@@ -245,6 +252,11 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             gl.setFloatUniform("near42",p.front42);gl.setFloatUniform("far42",p.far42)
             gl.setFloatUniform("prior42",if(full && presentationTimeUs-previousTime in 1L..120000L)1f else 0f)
             gl.setSamplerTexIdUniform("history42",if(full)history else inputTexId,1)
+            val motion43=Ride43.at(p.ride43,presentationTimeUs)
+            gl.setFloatUniform("shiftX43",motion43[0]);gl.setFloatUniform("shiftY43",motion43[1])
+            gl.setFloatUniform("angle43",motion43[2]);gl.setFloatUniform("shear43",motion43[3])
+            gl.setFloatUniform("aspect43",width42.toFloat()/height42)
+            gl.setFloatUniform("crop43",if(p.ride43.isEmpty())1f else .855f)
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
             if(full){

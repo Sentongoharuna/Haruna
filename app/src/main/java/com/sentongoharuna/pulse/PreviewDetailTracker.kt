@@ -6,6 +6,8 @@ import kotlin.math.abs
 
 /** Tracks an unnamed detail from its original luminance pattern on the analysis worker. */
 internal class PreviewDetailTracker {
+    var fast43=false
+    var recover43=false
     private var average=0
     private var misses=0
     private var epoch = -1
@@ -35,7 +37,7 @@ internal class PreviewDetailTracker {
         }
         val reference = samples ?: return null
         // Bulk-copy only the bounded search window to avoid thousands of JNI calls per frame.
-        val radiusMax=if(misses in 1..3)7 else 5
+        val radiusMax=when {recover43 && misses in 1..7->11;fast43->8;misses in 1..3->7;else->5}
         val half=(radiusMax+3)*stride
         val left = maxOf(0, cx - half)
         val top = maxOf(0, cy - half)

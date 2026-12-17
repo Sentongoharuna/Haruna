@@ -20,20 +20,22 @@ internal fun Engine20.track20(){
     close();pickSubject()
 }
 internal fun Engine20.watch20(vision:IslandVision,now:Long):String?{
+    val assist=Studio41.on(a,p,43)
+    val fast=Studio41.on(a,p,41)
     val point=vision.target20()
     if(point==null){
         lastRegion40=null
         if(lostAt==0L)lostAt=now
         return vision.tracking(now)
     }
-    if(lostAt!=0L){retryAt=now+num("waitAF",650);lostAt=0}
+    if(lostAt!=0L){retryAt=now+if(fast)180 else num("waitAF",650);lostAt=0}
     val sensor=a.exposureEngine()
-    if(on(62) && now>=retryAt && preview is PreviewView && sensor?.otherFocus!=true && sensor?.tracksManually!=true && vision.tracking(now)!="Finding detail"){
-        val threshold=max(4,host.width/42)
+    if((on(62) || assist) && now>=retryAt && preview is PreviewView && sensor?.otherFocus!=true && sensor?.tracksManually!=true && vision.tracking(now)!="Finding detail"){
+        val threshold=max(4,host.width/if(Studio41.on(a,p,46))26 else 42)
         if(lastRegion40?.let{abs(it.x-point.centerX())<threshold && abs(it.y-point.centerY())<threshold}==true &&
             sensor?.fresh?.focus in listOf("AF focused","AF locked"))return vision.tracking(now)
         lastRegion40=Point(point.centerX(),point.centerY())
-        retryAt=now+num("repeatAF",1500)
+        retryAt=now+if(fast)520 else num("repeatAF",1500)
         val o=IntArray(2);val q=IntArray(2);host.getLocationInWindow(o);preview.getLocationInWindow(q)
         val px=point.exactCenterX()+o[0]-q[0];val py=point.exactCenterY()+o[1]-q[1]
         if(px in 0f..preview.width.toFloat() && py in 0f..preview.height.toFloat()){

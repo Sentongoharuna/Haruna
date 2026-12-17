@@ -7,7 +7,7 @@ import kotlin.math.*
 
 /** Each option belongs to one viewfinder. Copy only settings, never the URI or an in-flight take. */
 internal object Studio41 {
-    const val stage=42
+    const val stage=43
     val titles=listOf("Light","Detail","Motion","Pro","Assist")
     val labels=listOf(
         listOf("Track the point tapped in Scopes","Lift dim warm tones","Open local shadows","Soft highlight roll-off",
@@ -17,10 +17,14 @@ internal object Studio41 {
         listOf("Sharpen by lens focus distance","Distant building contours","Fine foliage","Woven texture","Protect skin texture",
             "Clamp bright outlines","Reduce distant haze","Road grain","Small print","Reflective sign detail",
             "Reduce noise away from motion","Blend adjacent stable frames","Fine zoom edges","Nearest lens ratio","Suppress colour fringes",
-            "Near and far controls","Low light texture","Architectural lines","Construction surfaces","Live edge strength")
+            "Near and far controls","Low light texture","Architectural lines","Construction surfaces","Live edge strength"),
+        listOf("Quick focus updates","Predict a moving target","Tap to follow with AF","Fast road subjects","Recover after a brief obstruction",
+            "Avoid repeated AF","Timed focus pull","Shutter advice by motion","Action shutter shortcut","Walking correction",
+            "Motorcycle correction","Vehicle smoothing","Prefer supported OIS and EIS","Correct small horizon tilt","Rolling shutter correction",
+            "Preserve deliberate pans","Live frame gaps","Focus confidence","Lens focus distance","Smoothness report")
     )
     fun prefs(c:Context,p:Cam19)=Detail28.prefs(c,p)
-    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20,21,22,23,24,25,26,29,31,33,34,35,37,40)
+    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20,21,22,23,24,25,26,29,31,33,34,35,37,40,41,42,45,46,48,49,56,57,58,59,60)
     fun on(c:Context,p:Cam19,id:Int)=prefs(c,p).getBoolean("switch$id",default(id))
     fun value(c:Context,p:Cam19,id:Int,d:Int)=prefs(c,p).getInt("adjust$id",d).coerceIn(0,100)
     fun options(c:Context,p:Cam19)= (1..(stage-40)*20).filter{on(c,p,it)}.toSet()
@@ -33,6 +37,11 @@ internal object Studio41 {
             front42=if(36 in set)value(c,p,360,50)*.02f else 1f,far42=if(36 in set)value(c,p,361,50)*.02f else 1f,flags41=set,px41=f.getFloat("pointX",.5f),py41=f.getFloat("pointY",.5f),
             skin41=if(12 in set)value(c,p,12,55)/100f else .5f,
             follow40=q.follow40 || q.adapt31 && (10 in set || 1 in set))
+    }
+    fun distance43(d:Float?)=when{
+        d==null || !d.isFinite() || d<0f->"Lens distance unavailable"
+        d<.01f->"Focus near infinity"
+        else->"Lens setting ≈ %.2f m".format(java.util.Locale.US,1f/d)
     }
     fun native42(id:String?,requested:Float):Float?{
         val lenses=CameraDeviceProbe.latest ?: return null

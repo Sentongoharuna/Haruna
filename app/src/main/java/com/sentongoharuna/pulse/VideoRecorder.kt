@@ -37,6 +37,8 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     val single get()=plan.on && plan.continuous && page!=DevelopUgandaCameraPage.STATUS
     private var banner:TextView?=null
     private var notice=""
+    private val ride43=Ride43(host,page)
+    private var features43=emptySet<Int>()
     private var line41=""
     private var lastUpdate=0L
     private var storageAt=-5000L
@@ -55,6 +57,12 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     private var samples=0
     fun prepare(info:CameraInfo?,resolution:RecordingResolution,enabled:Boolean,proHz:Int?,again:()->Unit):Boolean{
         plan=if(enabled)MoviePlan.read(host,page) else MoviePlan()
+        if(plan.on && Studio41.on(app,page,53)){
+            val lens=info?.let{Camera2CameraInfo.from(it).cameraId}
+            val report=lens?.let{CameraDeviceProbe.latest?.lens(it)}
+            val best=listOf(4,3,2).firstOrNull{VideoEngine.supports(report,it)}
+            if(best!=null)plan=plan.copy(steady=best)
+        }
         val tier=Picture31.rateTier(host,page,plan)
         val adjusted=tier!=plan.rate
         if(adjusted)plan=plan.copy(rate=tier)
@@ -132,6 +140,8 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         if(now-start>=700_000_000L){actualFps=(samples-1)*1e9/(now-start);start=now;samples=1}
     }
     @Synchronized fun begin(root:FrameLayout) {
+        features43=Studio41.options(app,page)
+        ride43.begin()
         IslandFeed.forHost(host).begin()
         IslandFeed.forHost(host).picture31=Picture31.snapshot(host,page)
         IslandFeed.forHost(host).picture31?.let{
@@ -139,10 +149,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         }
         previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
         detail=DetailReadings()
-        readOis=null;readEis=null;target=format?.hz ?: 0;running=true
+        readOis=null;readEis=null;target=format?.hz ?: MoviePlan.speeds[plan.fps].toIntOrNull() ?: 0;running=true
         line41=if(Studio41.on(app,page,17) && plan.on)"Target · "+(format?.text ?: "device profile") else ""
         if(Studio41.on(app,page,18) && notice.isNotEmpty())line41=notice
-        if(!plan.on || (!plan.monitor && line41.isEmpty()))return
+        if((!plan.on || !plan.monitor) && line41.isEmpty() && 57 !in features43)return
         val d=host.resources.displayMetrics.density
         val meter=TextView(host).apply {
             tag="v3_meter";setTextColor(Color.rgb(167,248,223));textSize=12f;gravity=Gravity.CENTER
@@ -179,7 +189,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         val db=if(amp>0)(20*log10(amp)).coerceIn(-60.0,0.0) else -60.0
         val bars=((db+60)/6).toInt()
         val audio=if(!stats.audioStats.hasAudio())"No audio" else "Mic  "+"▰".repeat(bars)+"▱".repeat(10-bars)+"  "+(if(amp>0)db.roundToInt().toString()+" dBFS" else "quiet")
-        val gap=if(target==0)"Auto fps" else "Est. drops "+gaps
+        val gap=if(57 !in features43)"" else if(target==0)"Auto fps" else "Est. drops "+gaps
         live[page]=now to String.format(Locale.US,"REC  %02d:%02d  ·  %.1f fps  ·  %.1f Mbps\n",sec.toInt()/60,sec.toInt()%60,actualFps,mbps)+gap+"   /   "+audio
         banner?.let {v->
             v.setTextColor(if(low || hot)0xffffc17c.toInt() else 0xffa7f8df.toInt())
@@ -194,6 +204,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         }
     }
     @Synchronized fun finish(event:VideoRecordEvent.Finalize){
+        val ride=ride43.finish()
+        val feed43=IslandFeed.forHost(host)
+        feed43.picture31=feed43.picture31?.copy(ride43=ride)
+        if(!event.hasError())Ride43.keep(page,event.outputResults.outputUri.toString(),ride)
         IslandFeed.forHost(host).video(event.outputResults.outputUri.takeUnless {event.hasError()})
         running=false
         live.remove(page)
@@ -221,6 +235,11 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             appendLine(route?.label ?: "System input")
             host.exposureEngine()?.let { e-> appendLine("Shutter profile  ·  "+e.motionReading()) }
             appendLine(detail.report())
+            if(60 in features43){
+                appendLine("Camera timing · "+frames+" samples · "+gaps+" estimated gaps")
+                appendLine("Inertial correction samples · "+ride.size)
+                if(ride.isNotEmpty())appendLine("Peak correction · "+(ride.maxOf{kotlin.math.abs(it[3])}*57.296f*10).roundToInt()/10f+"°")
+            }
             appendLine("Camera callbacks  ·  "+frames)
             if(target>0)appendLine("Estimated camera gaps  ·  "+gaps)
             fun mode(v:Int?)=when(v){null->"unknown";0->"off";1->"on";2->"preview";else->v.toString()}
