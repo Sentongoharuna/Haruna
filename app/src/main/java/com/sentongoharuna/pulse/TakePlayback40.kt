@@ -227,6 +227,7 @@ internal class TakePlayback40(private val host: Activity, private val original: 
             }
         })
         setContentView(root)
+        LiveCoach.placeInHeader(host, window, sources)
         window?.setBackgroundDrawable(ColorDrawable(skin.page))
         window?.setLayout(MATCH_PARENT, MATCH_PARENT)
         root.setOnApplyWindowInsetsListener { v, i ->

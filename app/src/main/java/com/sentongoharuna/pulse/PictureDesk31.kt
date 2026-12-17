@@ -498,6 +498,7 @@ internal class PictureDesk31(private val engine:Engine20){
         key(h,"close","Done"){if(job==null)dialog.dismiss()else toast("Finish or cancel export first")}
         root.addView(nav,-1,-2);scroll.addView(body,-1,-2);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         dialog.setContentView(root)
+        LiveCoach.placeInHeader(a,dialog.window,h)
         dialog.setOnDismissListener{
             seq++;worker.shutdown();job?.cancel()
             if(!a.isDestroyed && !a.isFinishing && !rebound && (initial.budget!=x.budget || initial.on!=x.on || initialMovie!=MoviePlan.read(a,p)))res?.restart31()

@@ -143,6 +143,17 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
         }
         try{
             fun snap(label:String){SystemClock.sleep(500);saveWorkflowScreenshot(test,app,"Detail28"+label+suffix)}
+            fun headerCheck(id:String){
+                waitFor("Non-overlapping help on "+id){
+                    val done=find(id) ?:return@waitFor false
+                    val row=done.parent as? android.widget.LinearLayout ?:return@waitFor false
+                    val help=row.findViewWithTag<android.view.View>(LiveCoach.badgeTag) ?:return@waitFor false
+                    val a=android.graphics.Rect()
+                    val b=android.graphics.Rect()
+                    done.getGlobalVisibleRect(a) && help.getGlobalVisibleRect(b) &&
+                        !android.graphics.Rect.intersects(a,b) && help.isClickable && b.width()>0
+                }
+            }
             fun hit(id:String){
                 waitFor(id){find(id)?.isEnabled==true}
                 ui{check(requireNotNull(find(id)).performClick())}
@@ -173,6 +184,7 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             snap("Island")
             hit("is17_key_picture31")
             waitFor("Picture looks"){find("p31_NATURAL")?.isShown==true}
+            headerCheck("p31_close")
             hit("p31_SAMSUNG")
             check(Picture31.read(app,page).look==Look31.SAMSUNG)
             hit("p31_stage5")
@@ -269,6 +281,7 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
                 fun abTime()=(find("ab40_clock") as? android.widget.TextView)?.text?.toString().orEmpty()
                 fun abPoint()=(find("ab40_seek") as? android.widget.SeekBar)?.progress ?: -1
                 waitFor("Original video ready"){abTime().startsWith("A") && find("ab40_seek")?.isEnabled==true}
+                headerCheck("ab40_close")
                 hit("ab40_next")
                 waitFor("Original at one second"){abPoint() in 4670..5330}
                 hit("ab40_b")
@@ -295,6 +308,7 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             waitFor("Detail after Picture"){find("is17_key_detail28")?.isShown==true}
             hit("is17_key_detail28")
             waitFor("Capture controls"){find("d28_master")?.isShown==true}
+            headerCheck("d28_close")
             snap("Capture")
             hit("d28_master");check(!Detail28.read(app,page).enabled)
             hit("d28_restore");check(Detail28.read(app,page)==Detail28())

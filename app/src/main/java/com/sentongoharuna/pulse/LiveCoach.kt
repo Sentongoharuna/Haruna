@@ -92,6 +92,13 @@ internal object LiveCoach {
             setOnClickListener { open(a,root) }
         }
 
+    /** These full-screen dialogs have their own title rows, outside the scrolling controls. */
+    fun placeInHeader(a: Activity, window: Window?, row: LinearLayout) {
+        val root = window?.decorView as? FrameLayout ?: return
+        if (root.findViewWithTag<View>(badgeTag) != null) return
+        row.addView(badge(a, root), LinearLayout.LayoutParams(dp(a,48),dp(a,48)))
+    }
+
     fun attachWindow(a:Activity,root:FrameLayout){
         if(root.findViewWithTag<View>("hub26_title")!=null || root.findViewWithTag<View>("i27_close")!=null)return
         if (a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(guideTag) != null) return

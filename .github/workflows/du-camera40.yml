@@ -4,7 +4,7 @@ name: DU Camera 40 - Picture and recording
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29850-camera40-review']
+    branches: ['codex/du29850-camera40-layout']
 
 permissions:
   contents: read

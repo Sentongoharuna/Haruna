@@ -324,6 +324,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
         key(h,"close","Done"){dialog.dismiss()}
         root.addView(nav,-1,-2);scroll.addView(content,-1,-2);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         dialog.setContentView(root)
+        LiveCoach.placeInHeader(a,dialog.window,h)
         dialog.setOnDismissListener{
             exo?.release();exo=null;work?.cancel();work=null
             if(entry.enabled!=plan.enabled || entry.nativeTone!=plan.nativeTone || changedRange || atEntry!=colour)a.applyDetail28()
