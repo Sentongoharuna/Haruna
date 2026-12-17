@@ -21,8 +21,8 @@ jobs:
           java-version: "17"
       - uses: actions/download-artifact@v4
         with:
-          name: DU49-test-runner-${runner}
-          run-id: ${runner}
+          name: DU49-test-runner-50132895699
+          run-id: 50132895699
           github-token: ${{ github.token }}
           path: runner
       - name: Loop the interview through the emulator camera for the transport test
