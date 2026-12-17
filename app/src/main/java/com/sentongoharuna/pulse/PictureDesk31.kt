@@ -74,7 +74,13 @@ internal class PictureDesk31(private val engine:Engine20){
     private fun looks(){
         val b=card("01    /    "+IslandDesk.name(p)+"   ·   Video")
         flag(b,"on","Picture 31 processing",x.on){save(x.copy(on=it))}
-        b.addView(text(if(x.on)"Enhanced SDR copy   ·   Original kept" else "Using the previous camera recipe. Choose a look to enable Picture 31."))
+        val paired=MoviePlan.read(a,p).let{!it.on || !it.clean}
+        val delivery=when{
+            engine.mode()!=ShootMode.VIDEO->"Switch to standard Video to use these looks."
+            !paired || !Picture31.deliver(a,p)->"Manual copy only   ·   Export in Review"
+            else->"Enhanced SDR delivery   ·   Original kept"
+        }
+        b.addView(text(if(x.on)delivery else "Using the previous camera recipe. Choose a look to enable Picture 31."))
         Look31.values().toList().chunked(2).forEach{pair->
             val r=row(b)
             pair.forEach{v->key(r,v.name,v.title,x.on && x.look==v){save(x.copy(on=true,look=v,values=v.settings,bypass=0))}}
@@ -108,14 +114,14 @@ internal class PictureDesk31(private val engine:Engine20){
     }
     private fun scope(){
         val b=card("01    /    Viewfinder")
-        val monitor=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setBackgroundColor(0xff070e17.toInt())}
+        val monitor=ImageView(a).apply{tag="p31_frame";scaleType=ImageView.ScaleType.FIT_CENTER;setBackgroundColor(0xff070e17.toInt())}
         b.addView(monitor,-1,dp(if(a.resources.configuration.screenWidthDp>630)355 else 232))
         val status=text("Waiting for a live frame")
         b.addView(status)
         fun enabled(k:String)=prefs.getBoolean("scope31"+k,k!="peak")
         val split=enabled("split");val zebra=enabled("zebra");val peak=enabled("peak")
         val c=card("02    /    RGB histogram      ·      Luma waveform",true)
-        val graph=ImageView(a).apply{adjustViewBounds=true}
+        val graph=ImageView(a).apply{tag="p31_trace";adjustViewBounds=true}
         c.addView(graph,-1,-2)
         c.addView(text("Scopes use the source image. Amber stripes mark highlights. Mint edges show focus contrast."))
         for((id,title) in listOf("zebra" to "Zebras   ·   95%","peak" to "Focus peaking","split" to "Before   /   Estimated look")){
@@ -128,7 +134,7 @@ internal class PictureDesk31(private val engine:Engine20){
             val bitmap=runCatching{engine.previewFrame()}.getOrNull()
             if(bitmap==null){status.text="Waiting for preview access";root.postDelayed({sample()},650L);return}
             val profile=x
-            val autoWhite=e?.fixedWhite!=true && e?.mixed?.colourFixed!=true
+            val autoWhite=e?.fixedWhite!=true && e?.mixed?.colourFixed!=true && (e?.mixed?.look?.warmth ?: 0)==0
             worker.execute{
                 val output=runCatching{
                     val factor=minOf(1f,384f/maxOf(bitmap.width,bitmap.height))
@@ -168,7 +174,7 @@ internal class PictureDesk31(private val engine:Engine20){
                 }
             }
         }
-        flag(b,"budget","Reduce bitrate for heat or low space",x.budget){save(x.copy(budget=it))}
+        if(video && x.on)flag(b,"budget","Reduce bitrate for heat or low space",x.budget){save(x.copy(budget=it))}
         b.addView(text("Applied when the master recorder connects with Picture 31 enabled. FPS stays fixed where supported."))
         key(row(b),"format","Codec, bitrate and stabilisation   ›"){
             dialog.dismiss();VideoDesk.show(a,p){res?.restart31()}
@@ -194,6 +200,7 @@ internal class PictureDesk31(private val engine:Engine20){
         }
         key(row(c),"manual","Manual sensor controls   ›",sensor.manual){dialog.dismiss();ExposurePanel.show(a,sensor)}
         val d=card("03    /    Motion and focus",true)
+        d.addView(text("Tap the viewfinder to focus. Continuous autofocus stays in charge until you hold focus or start tracking."))
         d.addView(text("Use Fast Action for moving subjects in daylight. Use Indoor for mixed lighting."))
         key(row(d),"motionReset","Restore automatic shutter choice",ok=sensor.motionReady){
             if(sensor.restoreMotion())draw(false)
@@ -274,7 +281,7 @@ internal class PictureDesk31(private val engine:Engine20){
         if(job==null){
             key(row(c),"export","Save enhanced SDR copy",true,source!=null && x.on && x.plan(Detail28()).active){
                 if(source!=null){
-                    val plan=x.plan(Detail28(),e?.fixedWhite!=true && e?.mixed?.colourFixed!=true)
+                    val plan=x.plan(Detail28())
                     val task=ClarityExport.Task(a,source,ClarityStyle(),detail=plan){result->
                         job=null
                         note=result.fold({uri->prefs.edit().putString("copy31",uri.toString()).apply();"Enhanced video saved"},
@@ -321,7 +328,7 @@ internal class PictureDesk31(private val engine:Engine20){
         dialog.setContentView(root)
         dialog.setOnDismissListener{
             seq++;worker.shutdown();job?.cancel()
-            if(!rebound && (initial.budget!=x.budget || initial.on!=x.on || initialMovie!=MoviePlan.read(a,p)))res?.restart31()
+            if(!a.isDestroyed && !a.isFinishing && !rebound && (initial.budget!=x.budget || initial.on!=x.on || initialMovie!=MoviePlan.read(a,p)))res?.restart31()
         }
         dialog.show()
         dialog.window?.apply{setBackgroundDrawable(ColorDrawable(skin.page));setLayout(-1,-1)}

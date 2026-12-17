@@ -60,7 +60,7 @@ internal data class Picture31(
             val x=read(a,p)
             if(!x.on)return null
             val sensor=a.exposureEngine()
-            return x.plan(Detail28.read(a,p).copy(auto=deliver(a,p)),sensor?.fixedWhite!=true && sensor?.mixed?.colourFixed!=true)
+            return x.plan(Detail28.read(a,p).copy(auto=deliver(a,p)),sensor?.fixedWhite!=true && sensor?.mixed?.colourFixed!=true && (sensor?.mixed?.look?.warmth ?: 0)==0)
         }
         // Budget the next camera binding only. Do not mutate an active recording.
         fun rateTier(c:Context,p:Cam19,plan:MoviePlan):Int {

@@ -11,6 +11,9 @@ save27(){
   adb logcat -d -s DU27 DU_DESIGN AndroidRuntime MediaCodecVideoRenderer TransformerInternal > interview-evidence/log.txt || true
 }
 trap save27 EXIT
+timeout 90s adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk

@@ -30,8 +30,12 @@ internal data class Colour29(
             return Colour29(bit(0),bit(1),bit(2),bit(3),bit(4),bit(5),bit(6),bit(7),bit(8),
                 v.substringAfter(':').toIntOrNull()?.coerceIn(0,100) ?:90)
         }
-        fun video(c:Context,p:DevelopUgandaCameraPage)=
-            if(Detail28.regular(c,p)!=null)read(c,p) else off
+        fun video(c:Context,p:DevelopUgandaCameraPage):Colour29{
+            if((ModeManager.explicit(c) ?: ShootMode.VIDEO)!=ShootMode.VIDEO)return off
+            if(Detail28.supports(p))return if(Detail28.regular(c,p)!=null)read(c,p) else off
+            val look=Picture31.read(c,p)
+            return if(look.on)Colour29(rescue=false,shadows=look.has(6) && look.values[6]>0) else off
+        }
     }
     // Keep phone metering for static takes and dim rooms. Do not replace post-RAW gain
     // or HDR metering by multiplying ISO. A gyro pan is sampled once before recording.

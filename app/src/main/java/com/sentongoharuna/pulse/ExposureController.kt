@@ -311,7 +311,7 @@ internal class ExposureController(
             targetNs=motionTarget(shot.iso,shot.time,requireNotNull(startGyro))
         }
         if(automaticMotion && colour.usePhone(shot.iso,shot.time,startGyro,
-            main?.mixedSdr()==false,meteredBoost29))return
+            (main?.mixedSdr() ?: (activity as? DevelopUgandaLiveActivity)?.mixedSdr())==false,meteredBoost29))return
         if(automaticMotion && movingOnly && targetNs==motion.limitNs)return
         val budget=if(automaticMotion && gainInherited && shot.iso>=400)GainBudget.TWO else gain
         shutterPlan=motion.plan(c,shot.iso,shot.time,period,(ev-shot.ev)*c.step,budget,targetNs)
@@ -414,7 +414,7 @@ internal class ExposureController(
             .takeIf{it.available(limits)} ?: MotionExposure.BALANCED
         motion=MotionExposure.read(activity,cameraPage,mode,cameraId,inheritedMotion)
             .takeIf {it.available(limits)} ?: MotionExposure.BALANCED
-        colour=if(main!=null && mode==ShootMode.VIDEO)Colour29.video(activity,cameraPage) else Colour29.off
+        colour=if(mode==ShootMode.VIDEO)Colour29.video(activity,cameraPage) else Colour29.off
         continuous29=runCatching{info.getCameraCharacteristic(C.CONTROL_AF_AVAILABLE_MODES)
             ?.contains(R.CONTROL_AF_MODE_CONTINUOUS_VIDEO)==true}.getOrDefault(false)
         operatorHold29=false

@@ -48,7 +48,7 @@ internal class NaturalDetail(
     private val standardVideo=mode==ShootMode.VIDEO && !lowLight
     private var plannedIso:Int?=null
     private var cleanShadows=false
-    private val balance29=if(standardVideo && a is DevelopUgandaCameraActivity) Colour29.video(a,page) else Colour29.off
+    private val balance29=if(standardVideo) Colour29.video(a,page) else Colour29.off
     // Freeze denoise for the take. Explicit texture and operator NR always win.
     fun prepare(iso:Int?,night:Boolean){
         plannedIso=if(night)null else iso
