@@ -190,7 +190,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
     private fun capture(){
         val b=card("01    Camera picture")
         key(row(b),"colour29","True Colour   ›",colour.enabled && plan.enabled){page=3;draw()}
-        if(Picture31.read(a,p).on)line(b,"Picture 40 is active. Changing a Vivid Detail setting restores this recipe.")
+        if(Picture31.read(a,p).on)line(b,"Picture ${Studio41.stage} is active. Changing a Vivid Detail setting restores this recipe.")
         toggle(b,"master","Vivid Detail",plan.enabled){plan.copy(enabled=it)}
         line(b,"Standard video   /   "+IslandDesk.name(p)+"\n"+if(plan.enabled)"Active on your next SDR take. Your manual settings take priority." else "Off. The previous camera settings apply.")
         if(plan.enabled){

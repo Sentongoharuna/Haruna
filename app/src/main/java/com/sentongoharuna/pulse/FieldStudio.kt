@@ -216,7 +216,7 @@ class FieldStudioActivity:AppCompatActivity(){
         bar.addView(chip(Studio19.profiles[profile()]+"  ▾","profile"){profiles()},LinearLayout.LayoutParams(0,-2,1.6f))
         first.addView(bar)
         if(n==0){
-            first.addView(chip("Picture 40   /   Video looks and scopes","picture31"){
+            first.addView(chip("Picture ${Studio41.stage}   /   Video looks and scopes","picture31"){
                 startActivity(ModeManager.intent(this,p,ShootMode.VIDEO).putExtra("picture31",true))
             })
             first.addView(chip("3D picture controls   /   "+CameraLayout21.names[CameraLayout21.level(this)],"picture23"){

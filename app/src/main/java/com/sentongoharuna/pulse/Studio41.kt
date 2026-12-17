@@ -1,0 +1,89 @@
+package com.sentongoharuna.pulse
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Build
+import kotlin.math.*
+
+/** Each option belongs to one viewfinder. Copy only settings, never the URI or an in-flight take. */
+internal object Studio41 {
+    const val stage=41
+    val titles=listOf("Light","Detail","Motion","Pro","Assist")
+    val labels=listOf(
+        listOf("Track the point tapped in Scopes","Lift dim warm tones","Open local shadows","Soft highlight roll-off",
+            "Bright window guard","Interior shadow balance","Daylight contrast","Amber suppression","Neutral wall balance","Blend sun and shade",
+            "Backlit subject relief","Use skin brightness dial","Limit changes per second","Remember manual ISO and shutter","Lens HDR inventory",
+            "Verify saved HLG10","Recording format line","Persistent fallback warning","Preview light corrections","Compare saved files")
+    )
+    fun prefs(c:Context,p:Cam19)=Detail28.prefs(c,p)
+    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20)
+    fun on(c:Context,p:Cam19,id:Int)=prefs(c,p).getBoolean("switch$id",default(id))
+    fun value(c:Context,p:Cam19,id:Int,d:Int)=prefs(c,p).getInt("adjust$id",d).coerceIn(0,100)
+    fun options(c:Context,p:Cam19)= (1..(stage-40)*20).filter{on(c,p,it)}.toSet()
+    fun recipe(c:Context,p:Cam19,q:Detail28):Detail28{
+        val f=prefs(c,p)
+        val set=options(c,p)
+        return q.copy(flags41=set,px41=f.getFloat("pointX",.5f),py41=f.getFloat("pointY",.5f),
+            skin41=if(12 in set)value(c,p,12,55)/100f else .5f,
+            follow40=q.follow40 || q.adapt31 && (10 in set || 1 in set))
+    }
+    fun lenses():String{
+        if(Build.VERSION.SDK_INT<33)return "Lens HDR inventory needs Android 13 or later."
+        return CameraDeviceProbe.latest?.lenses?.joinToString("\n"){l->
+            "Lens "+l.id+"   ·   "+when {
+                l.dynamicRanges==null->"No profile data"
+                l.tenBitCandidate(android.hardware.camera2.params.DynamicRangeProfiles.HLG10)->"HLG10 advertised"
+                else->"HLG10 not advertised"
+            }+if(!l.publicId)"   ·   physical" else ""
+        } ?: "Open the camera to read its lens profiles."
+    }
+    fun verify(info:String,requested:Boolean):String=when{
+        info.contains("HLG HDR") && info.contains("10-bit") && info.contains("BT.2020")->"Verified HLG10 · BT.2020"
+        requested && info.contains("SDR")->"Requested HLG10 · saved SDR"
+        requested->"HLG10 not confirmed · check the file report"
+        else->info.lineSequence().firstOrNull {it.contains("-bit")} ?: "Format unconfirmed"
+    }
+}
+
+/** Small normalized patch matcher. A weak match reduces correction rather than moving to a bright object. */
+internal class LightTrack41(private val plan:Detail28) {
+    private var x=plan.px41
+    private var y=plan.py41
+    private var prior:IntArray?=null
+    fun sample(b:Bitmap,scene:Scene31):Scene31 {
+        val w=b.width;val h=b.height
+        fun luma(x:Int,y:Int):Int{
+            val c=b.getPixel(x.coerceIn(0,w-1),y.coerceIn(0,h-1))
+            return ((c shr 16 and 255)*54+(c shr 8 and 255)*183+(c and 255)*19) shr 8
+        }
+        fun patch(u:Float,v:Float):IntArray{
+            val a=IntArray(50)
+            for(i in 0..48){
+                a[i]=luma(((u+(i%7-3)*.021f)*w).roundToInt(),((v+(i/7-3)*.021f)*h).roundToInt())
+                a[49]+=a[i]
+            }
+            a[49]/=49
+            for(i in 0..48)a[i]-=a[49]
+            return a
+        }
+        var best=patch(x,y)
+        val old=prior
+        var score=0f
+        if(1 in plan.flags41 && old!=null) {
+            score=1000f
+            var u=x;var v=y
+            for(j in -5..5)for(i in -5..5){
+                val cx=x+i*.026f;val cy=y+j*.026f
+                if(cx !in .04f.. .96f || cy !in .04f.. .96f)continue
+                val a=patch(cx,cy)
+                var cost=0f
+                for(t in 0..48)cost+=abs(a[t]-old[t])
+                cost=cost/49f+.8f*(abs(i)+abs(j))+.05f*abs(a[49]-old[49])
+                if(cost<score){score=cost;best=a;u=cx;v=cy}
+            }
+            if(score<26f){x=u;y=v}
+        }
+        if(score<26f)prior=best
+        return scene.copy(px=x,py=y,subject=best[49]/255f,confidence=(1f-score/34f).coerceIn(0f,1f))
+    }
+}

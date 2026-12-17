@@ -268,7 +268,7 @@ internal class LiveIsland private constructor(
             (a as? DevelopUgandaCameraActivity)?.readings27?.show()
         }
         val video31=row()
-        key(video31,"picture31","Picture 40   ▾"){
+        key(video31,"picture31","Picture ${Studio41.stage}   ▾"){
             if(canOpenWorkflow()){fold(false);PictureDesk31(this@LiveIsland.engine).show()}else message("Finish the take first")
         }
         if(a is DevelopUgandaCameraActivity && Detail28.supports(page))

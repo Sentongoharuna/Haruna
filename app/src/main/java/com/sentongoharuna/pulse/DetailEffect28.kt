@@ -17,6 +17,7 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             """precision highp float;
             uniform sampler2D frame;
             varying vec2 uv;
+            uniform float face41,local41,roll41,glass41,amber41,white41,sx41,sy41,focus41;
             uniform float field40; uniform float dx,dy,spacing,fine,body,colour,lift,guard,room,protect,rangeMix;
             uniform float toe31,roll31,tint31,smooth31,haze31;
             const vec3 weights=vec3(.2126,.7152,.0722);
@@ -113,6 +114,16 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
                     float relief=mix(.14,.52,green40)*edge40*mask*weight*protect31;
                     // Limit ringing on railings, text and sky silhouettes. Do not grey out skin.
                     outputRGB+=vec3(lift40+relief)+chroma*min(.42,lift40/max(y,.125))*.62;
+                    float patch41=1.-smoothstep(.05,.39,distance(uv,vec2(sx41,sy41)));
+                    float neutral=1.-smoothstep(.016,.141,length(chroma));
+                    float zone=smoothstep(.028,.19,y)*(1.-smoothstep(.32,.68,y));
+                    float lift41=zone*(face41*warm*.078+local41*(1.-smoothstep(.14,.53,e))*.042+focus41*patch41*.086);
+                    outputRGB+=vec3(lift41)+chroma*lift41*.85;
+                    outputRGB+=vec3(-.018,-.002,.025)*amber41*amber31*protect31*neutral31*weight;
+                    outputRGB-=chroma*neutral*white41*.34*weight;
+                    float top41=smoothstep(.69,.98,y);
+                    outputRGB=mix(outputRGB,s.rgb,glass41*top41*smoothstep(.48,.85,e)*.45);
+                    outputRGB-=vec3(.024*top41*roll41);
                     float ceiling=1.-max(outputRGB.r,max(outputRGB.g,outputRGB.b));
                     outputRGB+=vec3(min(0.,ceiling));
                 }
@@ -149,6 +160,17 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             gl.setFloatUniform("tint31",p.tint31*.01f)
             gl.setFloatUniform("smooth31",(left.smooth31+(right.smooth31-left.smooth31)*blend)*.01f)
             gl.setFloatUniform("haze31",p.haze31*.01f)
+            fun enabled41(n:Int)=if(n in p.flags41)1f else 0f
+            fun mix41(a:Float,b:Float)=a+(b-a)*blend
+            gl.setFloatUniform("sx41",mix41(left.px41,right.px41))
+            gl.setFloatUniform("sy41",mix41(left.py41,right.py41))
+            gl.setFloatUniform("focus41",if(p.toe31==0)0f else mix41(left.relief41,right.relief41))
+            gl.setFloatUniform("face41",if(p.toe31==0)0f else enabled41(2)*p.skin41)
+            gl.setFloatUniform("local41",if(p.toe31==0)0f else enabled41(3))
+            gl.setFloatUniform("roll41",if(p.roll31==0)0f else enabled41(4))
+            gl.setFloatUniform("glass41",if(p.roll31==0)0f else enabled41(5))
+            gl.setFloatUniform("amber41",if(p.tint31==0)0f else enabled41(8))
+            gl.setFloatUniform("white41",if(p.tint31==0)0f else enabled41(9))
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
         }

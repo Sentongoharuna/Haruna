@@ -64,7 +64,7 @@ internal data class Picture31(
             val x=read(a,p)
             if(!x.on)return null
             val sensor=a.exposureEngine()
-            return x.plan(Detail28.read(a,p).copy(auto=deliver(a,p)),sensor?.fixedWhite!=true && sensor?.mixed?.colourFixed!=true && (sensor?.mixed?.look?.warmth ?: 0)==0)
+            return Studio41.recipe(a,p,x.plan(Detail28.read(a,p).copy(auto=deliver(a,p)),sensor?.fixedWhite!=true && sensor?.mixed?.colourFixed!=true && (sensor?.mixed?.look?.warmth ?: 0)==0))
         }
         // Budget the next camera binding only. Do not mutate an active recording.
         fun rateTier(c:Context,p:Cam19,plan:MoviePlan):Int {
@@ -83,7 +83,7 @@ internal data class Picture31(
 }
 
 /** Signals are proportions of sampled pixels. Avoid guessing the illuminant from one colourful object. */
-internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val cast:Float,val green:Float,val centre:Float=mean){
+internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val cast:Float,val green:Float,val centre:Float=mean,val px:Float=.5f,val py:Float=.5f,val subject:Float=centre,val confidence:Float=1f){
     val label get()=when{
         mean<.21f && dark>.52f -> "Low light"
         cast>.35f && bright<.12f -> "Warm interior"
@@ -111,10 +111,17 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
         val subject=((.36f-centre)*3.2f).coerceIn(0f,1f)
         val shade=maxOf(dark*1.25f,minOf(.74f,subject*.75f))
         val noise=maxOf(low,dark*.65f)
-        return p.copy(adapt31=false,tint31=p.tint31.adjust(.15f+cast+room*.6f),
-            toe31=p.toe31.adjust(.46f+shade+low*.21f+room*.78f),roll31=p.roll31.adjust(.62f+sky*.78f),
+        val flags=p.flags41
+        val interior=if(6 in flags && label=="Warm interior")10 else 0
+        val outside=if(7 in flags && label=="Daylight")10 else 0
+        val adjust41=if(9 in flags && p.tint31>0) (cast*8f).roundToInt() else 0
+        return p.copy(adapt31=false,tint31=(p.tint31.adjust(.15f+cast+room*.6f)+adjust41).coerceAtMost(100),
+            structure=if(p.structure>0)min(100,p.structure.adjust(1f-low*.32f)+outside) else 0,
+            px41=px,py41=py,relief41=if(11 in flags || 1 in flags)
+                ((.46f-this.subject)*2f).coerceIn(0f,1f)*confidence*max(if(1 in flags).54f else 0f,sky) else 0f,
+            toe31=p.toe31.adjust(.46f+shade+low*.21f+room*.78f+interior*.01f),roll31=p.roll31.adjust(.62f+sky*.78f),
             smooth31=p.smooth31.adjust(.62f+low+dark*.6f),fine=p.fine.adjust(1f-noise*.31f+texture*.12f),
-            structure=p.structure.adjust(1f-low*.32f),haze31=p.haze31.adjust(.7f+texture*.7f-low*.6f))
+            haze31=p.haze31.adjust(.7f+texture*.7f-low*.6f))
     }
     companion object{
         fun scan(b:Bitmap):Scene31{
@@ -146,12 +153,13 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
                 try{
                     r.setDataSource(c,u)
                     val ms=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?:return neutral
+                    val tracker=LightTrack41(p)
                     fun at(t:Long):Scene31{
                         val b=requireNotNull(r.getScaledFrameAtTime(t,MediaMetadataRetriever.OPTION_CLOSEST,240,240))
-                        return try{scan(b)}finally{b.recycle()}
+                        return try{val s=scan(b);if(p.flags41.isEmpty())s else tracker.sample(b,s)}finally{b.recycle()}
                     }
                     require(ms>0)
-                    val count=if(p.follow40)(ms/2000+2).toInt().coerceIn(5,18) else 5
+                    val count=if(1 in p.flags41)(ms/350+2).coerceIn(5,60).toInt() else if(p.follow40)(ms/2000+2).toInt().coerceIn(5,18) else 5
                     val samples=(0 until count).map { i ->
                         val t=ms*(50+900L*i/(count-1))
                         t to at(t)
@@ -160,11 +168,14 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
                     // illuminant so a brief pass over red brick cannot tint the rest of a take.
                     fun median(f:(Scene31)->Float)=samples.map{f(it.second)}.sorted()[count/2]
                     val overall=Scene31(median{it.mean},median{it.dark},samples.maxOf{it.second.bright},
-                        median{it.cast},median{it.green},median{it.centre}).resolve(p)
+                        median{it.cast},median{it.green},median{it.centre},p.px41,p.py41,median{it.subject}).resolve(p)
+                    var prior41=overall.toe31
                     if(!p.follow40)overall else overall.copy(timeline40=samples.mapIndexed{i,pair->
                         val q=samples[max(0,i-1)].second.combine(samples[min(count-1,i+1)].second)
-                            .combine(pair.second).resolve(p)
-                        pair.first to overall.copy(toe31=(q.toe31*2+overall.toe31)/3,
+                            .combine(pair.second).copy(px=pair.second.px,py=pair.second.py,subject=pair.second.subject,confidence=pair.second.confidence).resolve(p)
+                        val limit=if(13 in p.flags41)max(2,((pair.first-(samples.getOrNull(i-1)?.first ?: 0L))*12/1000000).toInt()) else 100
+                        prior41=((q.toe31*2+overall.toe31)/3).coerceIn(prior41-limit,prior41+limit)
+                        pair.first to overall.copy(toe31=prior41,px41=q.px41,py41=q.py41,relief41=q.relief41,
                             roll31=(q.roll31+overall.roll31)/2,smooth31=(q.smooth31+overall.smooth31)/2)
                     })
                 }finally{r.release()}

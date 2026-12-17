@@ -95,6 +95,12 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     patch.recycle()
     val raw=source28(test,app)
     val dir=File(app.filesDir,"evidence28").apply{mkdirs()}
+    check(Studio41.stage==41)
+    check(Studio41.labels.all { it.size==20 && it.toSet().size==20 })
+    check(Studio41.verify("HLG HDR · 10-bit · BT.2020",true).startsWith("Verified"))
+    check(Studio41.verify("SDR · 8-bit",true).contains("saved SDR"))
+    check(!Studio41.verify("HLG · Bit depth unknown",true).startsWith("Verified"))
+    File(dir,"Original.mp4").writeBytes(File(app.filesDir,"detail-chart.mp4").readBytes())
     val source=TakeCheck28.inspect(app,raw)
     val adaptive40=Scene31.resolveFile(app,raw,Picture31(look=Look31.WINDOW,follow=true).plan(Detail28()))
     check(adaptive40.timeline40.size>=5 && adaptive40.timeline40.zipWithNext().all{it.first.first<it.second.first})
@@ -104,7 +110,7 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     val result=CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
     val meta=DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("DU28_Detail","MAIN",System.currentTimeMillis(),
         "",null,null,null,null,null,null,null,false,brandSelection=DevelopUgandaBrandMetadataStore.Snapshot("","","","",false,emptySet()),
-        detail28=Picture31(look=Look31.SAMSUNG).plan(Detail28()))
+        detail28=Studio41.recipe(app,DevelopUgandaCameraPage.MAIN,Picture31(look=Look31.SAMSUNG).plan(Detail28())))
     test.runOnMainSync {
         DevelopUgandaFivemods9DualOutputExporter(app,{false}){result.complete(it)}.enqueue(raw,meta)
     }
@@ -185,6 +191,16 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             hit("is17_key_picture31")
             waitFor("Picture looks"){find("p31_NATURAL")?.isShown==true}
             headerCheck("p31_close")
+            hit("p31_studio")
+            val offset=(Studio41.stage-41)*20
+            val sid=offset+1
+            val prev41=Studio41.on(app,page,sid)
+            hit("p31_switch"+sid)
+            check(Studio41.on(app,page,sid)!=prev41)
+            snap("Studio"+Studio41.stage)
+            hit("p31_switch"+sid)
+            check(Studio41.on(app,page,sid)==prev41)
+            hit("p31_tab0")
             hit("p31_SAMSUNG")
             check(Picture31.read(app,page).look==Look31.SAMSUNG)
             hit("p31_stage5")

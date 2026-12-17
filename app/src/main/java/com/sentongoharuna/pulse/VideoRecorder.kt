@@ -37,6 +37,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     val single get()=plan.on && plan.continuous && page!=DevelopUgandaCameraPage.STATUS
     private var banner:TextView?=null
     private var notice=""
+    private var line41=""
     private var lastUpdate=0L
     private var storageAt=-5000L
     @Volatile private var free=-1L
@@ -101,6 +102,9 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             plan.steady>0 && f.stab!=plan.steady->"Stabilisation fallback"
             else->notice
         }
+        Detail28.prefs(app,page).edit().putString("bound41",
+            "Requested "+MoviePlan.ranges[plan.range]+" · Bound "+(f?.text ?: "system profile")+
+            (if(warning.isNotBlank())" · "+warning else "")).apply()
         notice=warning
         if(warning.isNotEmpty()) android.widget.Toast.makeText(host,warning,android.widget.Toast.LENGTH_LONG).show()
         if(f!=null && cam!=null)runCatching {
@@ -133,7 +137,9 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
         detail=DetailReadings()
         readOis=null;readEis=null;target=format?.hz ?: 0;running=true
-        if(!plan.on || !plan.monitor)return
+        line41=if(Studio41.on(app,page,17) && plan.on)"Target · "+(format?.text ?: "device profile") else ""
+        if(Studio41.on(app,page,18) && notice.isNotEmpty())line41=notice
+        if(!plan.on || (!plan.monitor && line41.isEmpty()))return
         val d=host.resources.displayMetrics.density
         val meter=TextView(host).apply {
             tag="v3_meter";setTextColor(Color.rgb(167,248,223));textSize=12f;gravity=Gravity.CENTER
@@ -178,6 +184,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
                 (if(low)"\nLow storage" else "")+(if(hot)"\nPhone warming" else "")+
                 (if(detail.hint.isNotEmpty())"\n"+detail.hint else "")+
                 if(route?.label?.startsWith("Rerouted")==true)"\nInput changed" else ""
+            if(line41.isNotEmpty())v.text=if(plan.monitor)v.text.toString()+"\n"+line41 else line41
             (v.parent as? FrameLayout)?.let { parent->
                 if(parent.getChildAt(parent.childCount-1)!==v) v.bringToFront()
             }
@@ -190,10 +197,21 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null
         if(event.hasError() || event.outputResults.outputUri==android.net.Uri.EMPTY)return
         Detail28.prefs(host,page).edit().putString("last31",event.outputResults.outputUri.toString()).remove("copy31").apply()
+        val details41=Detail28.prefs(host,page)
+        details41.edit().remove("hdr41").apply()
+        if(Studio41.on(app,page,16)){
+            val uri=event.outputResults.outputUri
+            val requested=plan.on && plan.range==2
+            storage.execute{
+                val description=Studio41.verify(HdrRecordingFile.inspect(app,uri),requested)
+                if(details41.getString("last31",null)==uri.toString())
+                    details41.edit().putString("hdr41",description).apply()
+            }
+        }
         val body=buildString {
             appendLine("Requested recording   /   "+Build.MANUFACTURER+" "+Build.MODEL)
             val look=Picture31.read(host,page)
-            if(look.on)appendLine("Picture 40   ·   "+look.look.title+"   ·   "+if(look.follow && look.adapt)"Changing light" else "Steady")
+            if(look.on)appendLine("Picture ${Studio41.stage}   ·   "+look.look.title+"   ·   "+if(look.follow && look.adapt)"Changing light" else "Steady")
             appendLine("Control   ·   "+(host.exposureEngine()?.readings() ?: "System"))
             appendLine(format?.text ?: "Device profile")
             if(notice.isNotBlank())appendLine(notice)

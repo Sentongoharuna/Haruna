@@ -1,10 +1,10 @@
-name: DU Camera 40 - Picture and recording
-# Builds V298.50 from the committed Android project.
+name: DU Camera 41 - Picture and recording
+# Builds V298.51 from the committed Android project.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29850-camera40-layout']
+    branches: ['codex/du29851-camera41-*']
 
 permissions:
   contents: read
@@ -31,8 +31,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29850' app/build.gradle.kts
-          grep -F 'versionName = "298.50-field"' app/build.gradle.kts
+          grep -F 'versionCode = 29851' app/build.gradle.kts
+          grep -F 'versionName = "298.51-field"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -73,10 +73,10 @@ jobs:
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.camera40'" stage0-package.txt
-          grep -F "DU Camera 40" stage0-package.txt
-          grep -F "versionCode='29850'" stage0-package.txt
-          grep -F "versionName='298.50-field'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.camera41'" stage0-package.txt
+          grep -F "DU Camera 41" stage0-package.txt
+          grep -F "versionCode='29851'" stage0-package.txt
+          grep -F "versionName='298.51-field'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           unzip -Z1 "$apk" | awk -F/ '/^lib\// {print $2}' | sort -u > /tmp/abi
@@ -88,7 +88,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-40-APK-${{ github.run_number }}
+          name: DU-Camera-41-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           compression-level: 6
           if-no-files-found: error
@@ -97,7 +97,7 @@ jobs:
       - name: Publish build details
         uses: actions/upload-artifact@v4
         with:
-          name: DU40-build-${{ github.run_number }}
+          name: DU41-build-${{ github.run_number }}
           path: |
             island-apk.sha256
             island-source.txt
@@ -121,7 +121,7 @@ jobs:
       - name: Stage Android test runner
         uses: actions/upload-artifact@v4
         with:
-          name: DU40-test-runner-${{ github.run_id }}
+          name: DU41-test-runner-${{ github.run_id }}
           path: runner/
           retention-days: 1
           if-no-files-found: error
@@ -129,7 +129,7 @@ jobs:
   android:
     needs: build-and-test
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 46
     strategy:
       fail-fast: false
       matrix:
@@ -142,7 +142,7 @@ jobs:
           java-version: "17"
       - uses: actions/download-artifact@v4
         with:
-          name: DU40-test-runner-${{ github.run_id }}
+          name: DU41-test-runner-${{ github.run_id }}
           path: runner
       - name: Install matching test package paths
         run: |
@@ -156,7 +156,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Test ${{ matrix.check }} on phone and unfolded screens
-        timeout-minutes: 30
+        timeout-minutes: 37
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -175,7 +175,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-40-${{ matrix.check }}-${{ github.run_number }}
+          name: DU-Camera-41-${{ matrix.check }}-${{ github.run_number }}
           path: |
             detail-evidence/
             interview-evidence/

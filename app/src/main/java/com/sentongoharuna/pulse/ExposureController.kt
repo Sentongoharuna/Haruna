@@ -437,6 +437,15 @@ internal class ExposureController(
             manual=explicit!=null
             fixedWhite=it.fixed
         }
+        if(tools==null && !manual && Studio41.on(activity,cameraPage,14)){
+            val m=Detail28.prefs(activity,cameraPage).getString("manual41",null)?.split("|")
+            if(m!=null && m.size==4 && m[0]==cameraId && m[1]==mode.name){
+                val iso=m[2].toIntOrNull();val ns=m[3].toLongOrNull()
+                if(iso!=null && ns!=null)limits?.let{SensorSetting.fit(it,iso,ns,period,still)}?.let{
+                    if(it.iso==iso && it.shutter==ns){explicit=it;manual=true;setProgram?.invoke(it)}
+                }
+            }
+        }
         ev=limits?.ev?.clamp(tools?.ev() ?: ev) ?: 0
         wantAe=true;wantWb=true
         watchMotion()
@@ -614,7 +623,7 @@ internal class ExposureController(
         val exitManual=manual && !lock
         wantAe=lock;wantWb=white
         val restore=exitManual || fallback!=null || shutterPlan!=null
-        if(exitManual) { tools?.save(null);manual=false;explicit=null;setProgram?.invoke(null) }
+        if(exitManual) { Detail28.prefs(activity,cameraPage).edit().remove("manual41").apply();tools?.save(null);manual=false;explicit=null;setProgram?.invoke(null) }
         watchMotion()
         resetMeter()
         val f=fresh
@@ -636,6 +645,8 @@ internal class ExposureController(
     fun manual(setting:SensorSetting) {
         if(filming || pending || limits?.manual!=true) return
         initialHold29=false
+        if(Studio41.on(activity,cameraPage,14))Detail28.prefs(activity,cameraPage).edit()
+            .putString("manual41",listOf(cameraId,mode.name,setting.iso,setting.shutter).joinToString("|")).apply()
         tools?.save(setting)
         manual=true;watchMotion();explicit=setting;fallback=null;shutterPlan=null;base=null
         wantAe=true;wantWb=true;held=true

@@ -6,7 +6,7 @@ import kotlin.math.*
 /** All measurements come from the ungraded viewfinder. Only the monitor's right half is simulated. */
 internal object Scope31 {
     data class Frame(val image:Bitmap,val graph:Bitmap,val caption:String)
-    fun render(b:Bitmap,x:Picture31,zebra:Boolean,peak:Boolean,split:Boolean,warm:Boolean,shadows:Boolean=false,channels:Boolean=false,zones:Boolean=false):Frame{
+    fun render(b:Bitmap,x:Picture31,zebra:Boolean,peak:Boolean,split:Boolean,warm:Boolean,shadows:Boolean=false,channels:Boolean=false,zones:Boolean=false,light:Detail28?=null):Frame{
         val w=b.width;val h=b.height
         val raw=IntArray(w*h);b.getPixels(raw,0,w,0,0,w,h)
         val out=raw.clone()
@@ -40,7 +40,16 @@ internal object Scope31 {
                 val lift=base-y+base*(1f-base/255)*.006f*q.toe31*shade
                 val sharp=(edge*q.fine*.009f).coerceIn(-6f,6f)*protect
                 val strength=if(abs(edge)<6) -edge*q.smooth31*.008f else sharp
-                val tone=y+lift+strength+(y-120)*(.00033f*q.structure+.0006f*q.haze31)
+                val local=if(light==null)0f else {
+                    val u=j.toFloat()/w-light.px41;val v=k.toFloat()/h-light.py41
+                    val patch=(1f-6f*(u*u+v*v)).coerceIn(0f,1f)
+                    val flags=light.flags41
+                    val skin=if(2 in flags && r>g && g>a)light.skin41*10 else 0f
+                    val shadowLift=if(3 in flags)7f else 0f
+                    val back=if(11 in flags && scene.bright>.045f)12f*patch else 0f
+                    (skin+shadowLift+back)*shadow-(if(4 in flags)sky*4f else 0f)
+                }
+                val tone=y+local+lift+strength+(y-120)*(.00033f*q.structure+.0006f*q.haze31)
                 fun channel(c:Int,t:Float)=(tone+(c-y)*(1+q.colour*.0032f*protect)+t).roundToInt().coerceIn(0,255)
                 out[i]=Color.rgb(channel(r,-cut*.64f),channel(g,cut*.08f),channel(a,cut))
             }

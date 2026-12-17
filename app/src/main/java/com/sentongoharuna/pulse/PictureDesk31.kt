@@ -72,16 +72,65 @@ internal class PictureDesk31(private val engine:Engine20){
     }
     private fun save(next:Picture31,redraw:Boolean=true){x=next;x.save(a,p);if(redraw)draw(false)}
     private fun toast(s:String)=Toast.makeText(a,s,Toast.LENGTH_SHORT).show()
+    private var section41=Studio41.stage-41
+    private fun control41(id:Int,block:LinearLayout,name:String,value:Int){
+        val label=text(name+"   "+value,14,ink,true)
+        block.addView(label)
+        val dial=PictureDial23(a,name,100,value,ink,{it.toString()},false,
+            {i->label.text=name+"   "+i},{i->prefs.edit().putInt("adjust$id",i).apply();true})
+        dial.tag="dial41_$id";block.addView(dial,-1,dp(106))
+    }
+    private fun switches41(){
+        val head=card("Camera "+(section41+41)+"   /   "+p.name)
+        val strip=row(head)
+        for(i in 0..(Studio41.stage-41))key(strip,"section"+i,Studio41.titles[i],section41==i){section41=i;draw()}
+        val names=Studio41.labels[section41]
+        val intro=when(section41){
+            0->"Tap the subject in Scopes. Tracking follows the point in an adaptive SDR copy. Original files stay unchanged."
+            else->""
+        }
+        head.addView(text(intro,13))
+        for(group in 0..3){
+            val box=card(Studio41.titles[section41]+"   /   "+(group*5+1+20*section41)+"–"+(group*5+5+20*section41),group>=2)
+            for(i in group*5 until group*5+5){
+                val id=section41*20+i+1
+                val active=Studio41.on(a,p,id)
+                flag(box,"switch$id",names[i],active){v->
+                    prefs.edit().putBoolean("switch$id",v).apply()
+                    if(id==14 && !v)prefs.edit().remove("manual41").apply()
+                    draw(false)
+                }
+                if(!active)continue
+                when(id){
+                    1->key(row(box),"resetFocus41","Return point to centre"){
+                        prefs.edit().remove("pointX").remove("pointY").apply();draw(false)
+                    }
+                    12->control41(12,box,"Warm tone lift",Studio41.value(a,p,12,55))
+                    14->box.addView(text("Remembers the next manual setting for this lens and mode. Auto clears it.",12))
+                    15->box.addView(text(Studio41.lenses(),12,ink))
+                    16->box.addView(text(prefs.getString("hdr41",null) ?: "Record a clip to inspect its colour tags.",12,ink))
+                    18->box.addView(text(prefs.getString("bound41",null) ?: "Waiting for camera",12))
+                }
+            }
+        }
+        val tail=card("Saved on this camera",true)
+        key(row(tail),"resetStage","Restore "+Studio41.titles[section41]+" defaults"){
+            val edit=prefs.edit()
+            for(i in (section41*20+1)..(section41*20+20))edit.remove("switch$i").remove("adjust$i")
+            if(section41==0)edit.remove("manual41").remove("pointX").remove("pointY")
+            edit.apply();draw()
+        }
+    }
     private fun looks(){
         val b=card("01    /    "+IslandDesk.name(p)+"   ·   Video")
-        flag(b,"on","Picture 40 processing",x.on){save(x.copy(on=it))}
+        flag(b,"on","Picture ${Studio41.stage} processing",x.on){save(x.copy(on=it))}
         val paired=MoviePlan.read(a,p).let{!it.on || !it.clean}
         val delivery=when{
             engine.mode()!=ShootMode.VIDEO->"Switch to standard Video to use these looks."
             !paired || !Picture31.deliver(a,p)->"Manual copy only   ·   Export in Review"
             else->"Enhanced SDR delivery   ·   Original kept"
         }
-        b.addView(text(if(x.on)delivery else "Using the previous camera recipe. Choose a look to enable Picture 40."))
+        b.addView(text(if(x.on)delivery else "Using the previous camera recipe. Choose a look to enable Picture ${Studio41.stage}."))
         Look31.values().toList().chunked(2).forEach{pair->
             val r=row(b)
             pair.forEach{v->key(r,v.name,v.title,x.on && x.look==v){save(x.copy(on=true,look=v,values=v.settings,bypass=0))}}
@@ -149,6 +198,7 @@ internal class PictureDesk31(private val engine:Engine20){
                     inv.mapPoints(pt)
                     val px=pt[0]/d.intrinsicWidth;val py=pt[1]/d.intrinsicHeight
                     if(px in 0f..1f && py in 0f..1f){
+                        prefs.edit().putFloat("pointX",px).putFloat("pointY",py).apply()
                         val ok=e?.meterAt40(px,py,engine.preview,prefs.getBoolean("focus40",true))==true
                         if(ok)IslandAlerts.haptic(v)
                         toast(if(ok)"Metering selected area" else "Region unavailable or manual exposure active")
@@ -165,20 +215,21 @@ internal class PictureDesk31(private val engine:Engine20){
             "shade" to "Blue stripes   ·   ≤9%","rgb" to "Channel limits   ·   ≥98%","zones" to "Nine brightness readings")){
             flag(c,id,title,enabled(id)){prefs.edit().putBoolean("scope31"+id,it).apply();draw(false)}
         }
-        c.addView(text(if(x.on)"Right side estimates "+x.look.title+". The saved clip uses the full GPU process. Guides stay off the recording." else "Picture 40 is off. Both sides show the source."))
+        c.addView(text(if(x.on)"Right side estimates "+x.look.title+". The saved clip uses the full GPU process. Guides stay off the recording." else "Picture ${Studio41.stage} is off. Both sides show the source."))
         val token=seq
         fun sample(){
             if(token!=seq || !dialog.isShowing)return
             val bitmap=runCatching{engine.previewFrame()}.getOrNull()
             if(bitmap==null){status.text="Waiting for preview access";root.postDelayed({sample()},650L);return}
             val profile=x
+            val lightPreview=if(Studio41.on(a,p,19))Studio41.recipe(a,p,profile.plan(Detail28())) else null
             val autoWhite=e?.fixedWhite!=true && e?.mixed?.colourFixed!=true && (e?.mixed?.look?.warmth ?: 0)==0
             worker.execute{
                 val output=runCatching{
                     val factor=minOf(1f,384f/maxOf(bitmap.width,bitmap.height))
                     val small=Bitmap.createScaledBitmap(bitmap,(bitmap.width*factor).roundToInt().coerceAtLeast(1),
                         (bitmap.height*factor).roundToInt().coerceAtLeast(1),true)
-                    try{Scope31.render(small,profile,zebra,peak,split,autoWhite,shade,rgb,zones)}
+                    try{Scope31.render(small,profile,zebra,peak,split,autoWhite,shade,rgb,zones,lightPreview)}
                     finally{if(small!==bitmap)small.recycle()}
                 }.getOrNull()
                 bitmap.recycle()
@@ -230,7 +281,7 @@ internal class PictureDesk31(private val engine:Engine20){
             }}
         }
         if(video && x.on)flag(b,"budget","Reduce bitrate for heat or low space",x.budget){save(x.copy(budget=it))}
-        b.addView(text("Applied when the master recorder connects with Picture 40 enabled. FPS stays fixed where supported."))
+        b.addView(text("Applied when the master recorder connects with Picture ${Studio41.stage} enabled. FPS stays fixed where supported."))
         key(row(b),"format","Codec, bitrate and stabilisation   ›"){
             dialog.dismiss();VideoDesk.show(a,p){res?.restart31()}
         }
@@ -358,6 +409,19 @@ internal class PictureDesk31(private val engine:Engine20){
         val source=(prefs.getString("last31",null) ?: prefs.getString("source",null))?.let{Uri.parse(it)}
         val copy=prefs.getString("copy31",null)?.let{Uri.parse(it)}
         c.addView(text(if(source==null)"Record a video with this camera first." else "Create a separate SDR video without titles or camera graphics."))
+        if(Studio41.on(a,p,16))prefs.getString("hdr41",null)?.let{c.addView(text(it,13,ink,true))}
+        if(Studio41.on(a,p,20) && source!=null && copy!=null){
+            val measure=text("Reading both files…",12,ink)
+            c.addView(measure)
+            worker.execute{
+                val readings=runCatching{listOf(source,copy).map{u->
+                    val summary=TakeCheck28.inspect(a,u)
+                    HdrRecordingFile.inspect(a,u).substringBefore('\n')+" · "+summary.count+" frames"
+                }}.getOrNull()
+                a.runOnUiThread{if(readings!=null && measure.isAttachedToWindow)
+                    measure.text="Original   "+readings[0]+"\nEnhanced   "+readings[1]}
+            }
+        }
         val latest=VideoReport.recent(a,p)
         if(latest!=null && VideoReport.lastUri(a,p)==source)c.addView(text("Saved file\n"+latest,13,ink))
         val status=text(note,13,ink)
@@ -365,7 +429,7 @@ internal class PictureDesk31(private val engine:Engine20){
         if(job==null){
             key(row(c),"export","Save enhanced SDR copy",true,source!=null && x.on && x.plan(Detail28()).active){
                 if(source!=null){
-                    val plan=x.plan(Detail28(),e?.fixedWhite!=true && e?.mixed?.colourFixed!=true && (e?.mixed?.look?.warmth ?: 0)==0)
+                    val plan=Studio41.recipe(a,p,x.plan(Detail28(),e?.fixedWhite!=true && e?.mixed?.colourFixed!=true && (e?.mixed?.look?.warmth ?: 0)==0))
                     val task=ClarityExport.Task(a,source,ClarityStyle(),detail=plan){result->
                         job=null
                         note=result.fold({uri->
@@ -489,12 +553,13 @@ internal class PictureDesk31(private val engine:Engine20){
             val columns=row(body);columns.gravity=Gravity.TOP
             left=col();right=col();cell(columns,left);cell(columns,right)
         }else{left=body;right=body}
-        when(page){0->looks();1->scope();2->capture();3->review();else->field()}
+        when(page){0->looks();1->scope();2->capture();3->review();5->switches41();else->field()}
         scroll.post{scroll.scrollTo(0,y)}
     }
     fun show(){
         root.setBackgroundColor(skin.page)
-        val h=row(root);cell(h,text("Picture 40",22,skin.ink,true),2.6f)
+        val h=row(root);cell(h,text("Picture ${Studio41.stage}",18,skin.ink,true),2.6f)
+        key(h,"studio","Studio",page==5){if(job==null){page=if(page==5)0 else 5;draw()}}
         key(h,"close","Done"){if(job==null)dialog.dismiss()else toast("Finish or cancel export first")}
         root.addView(nav,-1,-2);scroll.addView(body,-1,-2);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         dialog.setContentView(root)
