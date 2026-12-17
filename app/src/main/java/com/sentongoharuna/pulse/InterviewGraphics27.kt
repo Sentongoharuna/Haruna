@@ -162,7 +162,7 @@ internal class Graphics27 {
                 panel(w*.56f,y,w-edge,y+86f)
                 if(plan.on("Tracking status")){
                     circle(w*.56f+26,y+30,7f,if(a!=null)accent else gold)
-                    text(if(a!=null)f.status.uppercase()+"   /   "+f.track else "SEARCH",w*.56f+46,y+40,25f,white,font,w*.44f-103)
+                    text(if(a!=null)f.status.uppercase()+"   /   G"+(regional?.id ?:f.track) else "SEARCH",w*.56f+46,y+40,25f,white,font,w*.44f-103)
                 }
                 if(plan.on("Timestamps"))text(clock27(now),w*.56f+25,y+71,24f,dim,code)
             }
@@ -246,7 +246,7 @@ internal class Graphics27 {
                 val i=signal.point
                 circle(x(i),y(i),19f+phase*13,gold,3f)
             }
-            val start=if(preview)top else top+110f
+            val start=if(preview)top else if(plan.on("Question captions") && plan.cues47.isNotEmpty())top+if(broadcast)195f else 154f else top+110f
             val lowerThird=broadcast && !preview && titleOn && a.bottom<bottom-257f
             val floor=bottom-if(lowerThird)244f else 102f
             val slots=when{minimal->2;broadcast->3;rings->4;grid==1->3;grid==2->5;else->8}

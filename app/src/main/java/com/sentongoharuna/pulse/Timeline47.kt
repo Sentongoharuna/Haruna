@@ -20,7 +20,7 @@ data class Cue47(val q0:Long,val q1:Long,val a0:Long,val a1:Long,val question:St
     }
     fun caption(ms:Long):String=when{
         ms in q0 until q1->"Q   /   "+question.ifBlank{"Question"}
-        a0>=0 && ms in a0 until a1->"A   /   "+answer.ifBlank{question.ifBlank{"Answer"}}
+        a0>=0 && ms in a0 until a1->"A   /   "+answer.ifBlank{"Answer"}
         else->""
     }
     companion object{
@@ -114,7 +114,7 @@ internal class Trace47(private val app:Context,private val plan:Plan27){
                 rows++
             }
         }
-        if(!plan.on("Auto bookmarks"))return
+        if(!plan.on("Auto bookmarks") || !plan.on("Baseline events"))return
         for(r in f.regions47){
             val earlier=previous.put(r.id,now)
             if(earlier!=null && now-earlier>420)open.remove(r.id)

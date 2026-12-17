@@ -231,7 +231,7 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
         val list=doc.turns47().filter{it.a0>=0}
         if(list.size<2){line("Mark at least two answers for playback.");return}
         line(if(anchor==null)"Select the first answer" else "First   /   "+anchor?.question+"    ·    choose another answer")
-        for(q in list)button(row(),time47(q.a0)+"    "+q.question+"\n"+q.answer){
+        for(q in list)button(row(),time47(q.a0)+"    "+q.question+"\n"+q.answer,"choose"+q.a0){
             val first=anchor
             if(first==null){anchor=q;choose()}else if(first!=q){anchor=null;play(first,q)}
         }

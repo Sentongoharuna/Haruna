@@ -63,7 +63,9 @@ internal object Reports47{
                 }
                 if(src.exists())src.bufferedReader().use{r->r.readLine();r.forEachLine{w.appendLine(it+",sample"+",".repeat(keys.size))}}
             }
-            "pdf"->PdfDocument().use{pdf->
+            "pdf"->{
+                val pdf=PdfDocument()
+                try{
                 var page:PdfDocument.Page?=null
                 var num=0;var y=840f
                 val p=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -111,6 +113,7 @@ internal object Reports47{
                     line(e.measure47()+"     "+e.optString("phase")+"    "+e.optString("question"))
                 }
                 page?.let{pdf.finishPage(it)};out.outputStream().use{pdf.writeTo(it)}
+                }finally{pdf.close()}
             }
             else->error("Unsupported format")
         }

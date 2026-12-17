@@ -134,6 +134,31 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
             check(m.read(blank,3200,plan.copy(requireTap=true)).values.isEmpty())
             blank.recycle()
         }
+        // Spatial separation check using adjacent real images from two points in the same stock take.
+        // This exercises per-face assignment without involving identity recognition.
+        Motion27(app).use{m->
+            var dual=false
+            for(ms in listOf(3200L,4250L,5000L,6030L,7350L)){
+                val left=requireNotNull(clean.readRecognitionFrame(ms*1000,820))
+                val right=requireNotNull(clean.readRecognitionFrame((ms+460)*1000,820))
+                val pair=Bitmap.createBitmap(left.width*2,left.height,Bitmap.Config.ARGB_8888)
+                val canvas=Canvas(pair)
+                canvas.drawBitmap(left,0f,0f,null);canvas.drawBitmap(right,left.width.toFloat(),0f,null)
+                left.recycle();right.recycle()
+                m.reset()
+                val f=m.read(pair,ms,plan)
+                if(f.regions47.size==2){
+                    check(f.regions47.map{it.id}.distinct().size==2)
+                    check(f.regions47.all{it.dots.size>=478 && it.values.containsKey(Signal27.CORNER_B)})
+                    Graphics27().draw(canvas,f,plan.copy(speaker="TWO FRAME TEST",cues47=emptyList()),ms)
+                    File(dir,"TwoFrames47.png").outputStream().use{pair.compress(Bitmap.CompressFormat.PNG,100,it)}
+                    dual=true
+                }
+                pair.recycle()
+                if(dual)break
+            }
+            check(dual){"Two face tracking did not return two sets of readings"}
+        }
         File(dir,"checks.txt").writeText("Verified Android export, clean source, independent decode and changing metrics.\nFrames with tracking: "+record.getInt("count")+"\nBookmarks: "+record.getJSONArray("events").length())
     }finally{clean.release();burn.release()}
 }
@@ -200,10 +225,10 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 saveWorkflowScreenshot(test,app,"Interview27Page"+i+end)
             }
             hit("i27_work47")
-            for((tag,name)in listOf("timeline" to "Timeline","read0" to "Intervals","timeline" to "", "event0" to "Event","next" to "Step","timeline" to "","pair" to "Compare","speech" to "Speech","files" to "Files")){
+            for((tag,name)in listOf("timeline" to "Timeline","read0" to "Intervals","timeline" to "", "event0" to "Event","next" to "Step","timeline" to "","pair" to "Compare","choose2800" to "","choose17500" to "","playBoth" to "SideBySide","speech" to "Speech","files" to "Files")){
                 hit("i47_"+tag)
                 if(name.isNotEmpty()){
-                    android.os.SystemClock.sleep(if(name=="Event" || name=="Intervals")2100 else 650)
+                    android.os.SystemClock.sleep(if(name=="Event" || name=="Intervals" || name=="SideBySide")2100 else 650)
                     saveWorkflowScreenshot(test,app,"Interview47"+name+end)
                 }
             }
