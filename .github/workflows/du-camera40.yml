@@ -1,10 +1,10 @@
-name: DU Camera 50 - Automatic three-video Interview Cam
-# Builds V298.60 from the committed Android project.
+name: DU Camera 51 - Automatic three-video Interview Cam
+# Builds V298.61 from the committed Android project.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29860-camera50-*']
+    branches: ['codex/du29861-camera51-*']
 
 permissions:
   contents: read
@@ -31,8 +31,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29860' app/build.gradle.kts
-          grep -F 'versionName = "298.60-field"' app/build.gradle.kts
+          grep -F 'versionCode = 29861' app/build.gradle.kts
+          grep -F 'versionName = "298.61-field"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -73,10 +73,10 @@ jobs:
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.camera50'" stage0-package.txt
-          grep -F "DU Camera 50" stage0-package.txt
-          grep -F "versionCode='29860'" stage0-package.txt
-          grep -F "versionName='298.60-field'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.camera51'" stage0-package.txt
+          grep -F "DU Camera 51" stage0-package.txt
+          grep -F "versionCode='29861'" stage0-package.txt
+          grep -F "versionName='298.61-field'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           unzip -Z1 "$apk" | awk -F/ '/^lib\// {print $2}' | sort -u > /tmp/abi
@@ -88,7 +88,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-50-APK-${{ github.run_number }}
+          name: DU-Camera-51-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           compression-level: 6
           if-no-files-found: error
@@ -97,7 +97,7 @@ jobs:
       - name: Publish build details
         uses: actions/upload-artifact@v4
         with:
-          name: DU50-build-${{ github.run_number }}
+          name: DU51-build-${{ github.run_number }}
           path: |
             island-apk.sha256
             island-source.txt
@@ -128,7 +128,7 @@ jobs:
       - name: Stage Android test runner
         uses: actions/upload-artifact@v4
         with:
-          name: DU50-test-runner-${{ github.run_id }}
+          name: DU51-test-runner-${{ github.run_id }}
           path: runner/
           retention-days: 1
           if-no-files-found: error
@@ -140,7 +140,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [detail, interview, skins, entry, stop]
+        check: [stop, gaps, interview, front, landscape, resume, noface, detail, skins, entry]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -149,15 +149,25 @@ jobs:
           java-version: "17"
       - uses: actions/download-artifact@v4
         with:
-          name: DU50-test-runner-${{ github.run_id }}
+          name: DU51-test-runner-${{ github.run_id }}
           path: runner
       - name: Loop the interview through the emulator camera for the transport test
-        if: matrix.check == 'stop'
+        if: contains(fromJSON('["stop","landscape","front","gaps","resume","noface"]'), matrix.check)
         run: |
           set -euo pipefail
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
           unzip -p runner/test.apk assets/fixture27.mp4 > /tmp/fixture49.mp4
-          ffmpeg -v error -ss 12 -i /tmp/fixture49.mp4 -t 11.9 -vf 'fps=20,scale=270:480,pad=854:480:106:0,setsar=1' -an -pix_fmt yuv420p -c:v libx264 -profile:v baseline -g 15 -crf 17 /tmp/pass49.mp4
+          echo "${{ matrix.check }}" > /tmp/du-lens51
+          vf="fps=20,scale=270:480,pad=854:480:106:0,setsar=1"
+          case "${{ matrix.check }}" in
+            landscape) vf="fps=20,scale=270:480,transpose=clock,pad=854:480:0:106,setsar=1" ;;
+            gaps) vf="fps=20,scale=270:480,eq=brightness=-0.09:gamma=0.85,drawbox=color=gray:t=fill:enable='between(mod(t,5),2,3.25)',pad=854:480:106:0,setsar=1" ;;
+          esac
+          if [[ "${{ matrix.check }}" == "noface" ]]; then
+            ffmpeg -v error -f lavfi -i "testsrc2=size=854x480:rate=20:duration=12" -an -pix_fmt yuv420p -c:v libx264 -profile:v baseline -g 15 -crf 17 /tmp/pass49.mp4
+          else
+            ffmpeg -v error -ss 12 -i /tmp/fixture49.mp4 -t 11.9 -vf "$vf" -an -pix_fmt yuv420p -c:v libx264 -profile:v baseline -g 15 -crf 17 /tmp/pass49.mp4
+          fi
           ffmpeg -v error -stream_loop 20 -i /tmp/pass49.mp4 -c copy /tmp/guest49.mp4
       - name: Install matching test package paths
         run: |
@@ -180,7 +190,7 @@ jobs:
           cores: 2
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated ${{ matrix.check == 'stop' && '-camera-back videofile:/tmp/guest49.mp4' || '' }}
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim ${{ matrix.check == 'front' && '-camera-front videofile:/tmp/guest49.mp4 -camera-back emulated' || (contains(fromJSON('["stop","landscape","gaps","resume","noface"]'), matrix.check) && '-camera-front emulated -camera-back videofile:/tmp/guest49.mp4' || '-camera-front emulated') }}
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
@@ -190,7 +200,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-50-${{ matrix.check }}-${{ github.run_number }}
+          name: DU-Camera-51-${{ matrix.check }}-${{ github.run_number }}
           path: |
             detail-evidence/
             interview-evidence/

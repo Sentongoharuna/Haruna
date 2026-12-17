@@ -19,7 +19,7 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
     private var reader:MediaMetadataRetriever?=null
     private val tracking=Motion27(app)
     private val art=Graphics27()
-    private val board=if(plan.on("Full interview board"))BurnBoard49() else null
+    private val board=if(plan.on("Full interview board"))BurnBoard49(duration47) else null
     private var last:Frame27?=null
     private val events=JSONArray()
     private val file=File(app.cacheDir,"take-"+UUID.randomUUID()+".csv")
@@ -71,7 +71,7 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
         canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
         art.draw(canvas,requireNotNull(last),plan,now)
     }
-    @Synchronized fun publish(uri:Uri) {
+    @Synchronized fun publish(uri:Uri,speech:Speech51?=null,job51:String="") {
         out?.flush()
         val dir=File(app.filesDir,"interviews27").apply{mkdirs()}
         val report=if(plan.on("Local report") && file.exists()) {
@@ -79,22 +79,23 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
             file.copyTo(safe);file.delete();safe.name
         }else ""
         val doc=trace47.finish(duration47)
+        if(plan.speech51)speech?.attach(doc)
         Chapters50.prepare(doc,plan)
         board?.let{doc.put("burn49",it.record())}
         doc.put("marks49",JSONArray(plan.marks))
         doc.put("captions",JSONArray(captions47.map{JSONObject().put("start",it.startMs).put("end",it.endMs).put("text",it.text)}))
         doc.put("captionsEnabled",plan.on("Question captions"))
         doc.save47(app)
-        val meta=JSONObject().put("uri",uri.toString()).put("source",source.toString()).put("count",count)
+        val meta=JSONObject().put("job51",job51).put("uri",uri.toString()).put("source",source.toString()).put("count",count)
             .put("id47",trace47.id).put("events",if(plan.on("Baseline events"))trace47.events else events).put("report",report).put("time",System.currentTimeMillis())
         val saved=app.duSharedPreferences("interview27.takes",0)
-        saved.edit().putString(uri.toString(),meta.toString()).putString("last",uri.toString()).apply()
+        saved.edit().putString(uri.toString(),meta.toString()).putString("last",uri.toString()).commit()
     }
     override fun release(){
         if(!released){
             released=true
             synchronized(this){out?.close();out=null;trace47.close()}
-            try{tracking.close()}finally{reader?.release();reader=null;super.release()}
+            try{board?.release();tracking.close()}finally{reader?.release();reader=null;super.release()}
         }
     }
 }

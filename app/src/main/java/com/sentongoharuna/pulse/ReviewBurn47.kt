@@ -32,6 +32,8 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
     private val list=doc.notes47().filter{it.optBoolean("selected",true)}.sortedBy{it.getLong("t")}
     private val chapters=doc.optJSONArray("chapters50")?.objects47().orEmpty()
     private val turns=doc.turns47()
+    private val guesses=if(turns.isEmpty())doc.optJSONArray("possible51")?.objects47()?.map{Cue47.read(it)}.orEmpty()else emptyList()
+    private val summary=doc.line51()
     private val pts=doc.optJSONArray("captions")?.objects47().orEmpty()
     private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val ink=0xff86edd6.toInt()
@@ -63,7 +65,8 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
         val e=list.getOrNull(index)?.takeIf{ms-it.getLong("t")<=max(1900L,it.optLong("returnMs")) &&
             turns.none{q->q.q0>it.getLong("t") && q.q0<=ms}}
         val turn=turns.lastOrNull{it.phase(ms).isNotBlank()}
-        val q=turn?.phase(ms).orEmpty()
+        val guessed=guesses.lastOrNull{ms in it.q0 until it.a1}
+        val q=turn?.phase(ms) ?: guessed?.let{if(ms<it.q1)"Possible question" else "Possible response"}.orEmpty()
         val line=pts.firstOrNull{ms in it.optLong("start") until it.optLong("end")}?.optString("text").orEmpty()
         val phrase=if(doc.optBoolean("captionsEnabled",true))turn?.caption(ms).orEmpty().ifBlank{line} else ""
         panel(RectF(28f,28f,w-28f,112f))
@@ -83,10 +86,16 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
         for(n in list)canvas.drawCircle(axis(n.getLong("t")),rail,5f,p)
         p.color=0xff89bfff.toInt()
         for(t in turns)for(v in listOf(t.q0,t.a0))if(v>=0)canvas.drawLine(axis(v),rail-9,axis(v),rail+9,p)
+        p.color=0xffb59bf5.toInt()
+        for(t in guesses)for(v in listOf(t.q0,t.a0))canvas.drawLine(axis(v),rail-10,axis(v),rail+10,p)
         doc.optJSONArray("marks49")?.let{a->for(i in 0 until a.length())canvas.drawCircle(axis(a.getLong(i)),rail,7f,p)}
         p.color=ink
         for(n in chapters){val cx=axis(n.optLong("t"));canvas.drawLine(cx,rail-10,cx,rail+10,p)}
         p.color=Color.WHITE;canvas.drawCircle(axis(ms),rail,9f,p)
+        if(q.isNotBlank() || summary.isNotBlank()){
+            panel(RectF(28f,122f,w-28f,177f))
+            label(55f,159f,if(q.isBlank())summary else q+"    /    "+summary,25f,w-110,caption)
+        }
         val cropSide=bottom-top-36
         var x=54f
         if(e!=null){
@@ -104,18 +113,25 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
             }
             // A half-speed source window centred on the bookmark, with separately
             // timed references. The source soundtrack and the movie clock never move.
-            val tt=(at-400L+(ms-at)/2).coerceIn(0L,length-1)
+            val tt=(at-400L+min(550L,(ms-at)/2)).coerceIn(0L,length-1)
             if(sampleAt<0L || abs(tt-sampleAt)>=55L){
                 replay?.recycle();replay=reader?.readRecognitionFrame(tt*1000,960);sampleAt=tt
             }
-            val y=rail-152
-            val side=125f
+            val side=if(w<h)174f else 132f
+            val y=rail-27-side
+            val path=e.optJSONArray("path51")?.objects47().orEmpty()
             panel(RectF(30f,y-36,60+3*side+20,rail-16))
             for((j,pair) in listOf("BEFORE" to early,"0.5× REPLAY" to replay,"AFTER" to late).withIndex()){
                 val img=pair.second ?:continue
                 val left=44+j*(side+10)
                 label(left,y-10,pair.first,19f,side,ink)
-                p.color=Color.WHITE;canvas.drawBitmap(img,crop47(img,e),RectF(left,y,left+side,y+side),p)
+                val sourceTime=when(j){0->at-320L;1->sampleAt;else->at+320L}
+                val target=path.minByOrNull{abs(it.optLong("t")-sourceTime)}?.takeIf{abs(it.optLong("t")-sourceTime)<165L}
+                val sample=if(target==null && path.isNotEmpty()){
+                    val w0=min(img.width,img.height)
+                    Rect((img.width-w0)/2,(img.height-w0)/2,(img.width+w0)/2,(img.height+w0)/2)
+                }else crop47(img,target ?:e)
+                p.color=Color.WHITE;canvas.drawBitmap(img,sample,RectF(left,y,left+side,y+side),p)
             }
             still?.let{b->
                 val dest=RectF(46f,top+18,46f+cropSide,bottom-18)
@@ -137,7 +153,8 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
             label(x,top+scale*3,e.measure47(),23f,usable,caption)
             label(x,top+scale*4,e.description47().substringAfter(e.optString("direction")+" · "),23f,usable,caption)
         }else{
-            label(x,top+scale*3,"Physical movement only",25f,usable,caption)
+            label(x,top+scale*3,"Top change   "+doc.optJSONObject("summary51")?.optString("highlight").orEmpty(),25f,usable,caption)
+            label(x,top+scale*4,"Physical movement only",23f,usable,caption)
         }
         val cap=if(doc.optBoolean("captionsEnabled",true))phrase.ifBlank{turn?.question.orEmpty()} else ""
         val step=max(1,(usable/16).toInt())

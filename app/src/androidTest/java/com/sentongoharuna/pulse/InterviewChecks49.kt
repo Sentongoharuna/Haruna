@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 /** No saved-video picker, direct export call or artificial measurement. The AVD camera
  * is fed a looping interview, just as if a moving guest sat in front of the sensor. */
-internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test,app)){
+internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(GuideChecks(test,app)){
     isolated{
         val dir=File(app.filesDir,"stop49").apply{mkdirs()}
         fun log(s:String){File(dir,"record.txt").appendText(SystemClock.elapsedRealtime().toString()+"  "+s+"\n");android.util.Log.i("DU49",s)}
@@ -46,10 +46,21 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
             check(Chapters50.suggest(listOf(0L to "Where?",850L to "Here."),2000).single().a0==850L)
             check(Chapters50.suggest(emptyList(),2000).isEmpty())
             check(listOf("Burn into video","Full interview board","Review master","Clean copy in Gallery","Detail zoom","Auto playback","History").all{plan.on(it)})
-            check(Signal27.entries.all{plan.on(it.name)})
+            check(Signal27.entries.size==56 && Signal27.entries.all{plan.on(it.name)})
+            check(!plan.speech51)
+            check(listOf("Crop exposure","Fine detail","Stable crops","Exposure retry","Head relative readings","Adaptive framing","Scene stabilisation","Movement strip").all{plan.on(it)})
+            val draft=JSONObject().put("duration",3500).put("events",org.json.JSONArray().put(JSONObject().put("t",1200)))
+            Speech51.index(draft,"Where? Here.",listOf(0L to "Where?",850L to "Here."))
+            check(draft.getJSONArray("possible51").getJSONObject(0).getInt("movements")==1)
+            check(draft.getJSONArray("draftLines51").getJSONObject(0).getString("text")=="Where? Here.")
             log("Consent granted · all "+Signal27.entries.size+" signals enabled by default")
             waitFor("Record button"){cam.hasWindowFocus() && find(tag)?.isEnabled==true}
             SystemClock.sleep(4600)
+            if(lens51=="front"){
+                ui{host.islandFlip()}
+                log("Switched to front lens")
+                SystemClock.sleep(6000)
+            }
             shot("02-Finder")
             click();log("Pressed RECORD")
             SystemClock.sleep(2000)
@@ -77,7 +88,7 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
                     k=key
                     val value=state.getInt(key+"percent",0)
                     if(pct!=value){
-                        log("Progress $value  "+state.getString(key+"status",""))
+                        log("Progress $value  "+state.getString(key+"status","")+state.getString(key+"eta",""))
                         if(pct<0)shot("04-Saving")
                         pct=value
                     }
@@ -85,6 +96,8 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
                         played=true
                         log("Auto-open at "+value+"%")
                         shot("04b-EarlyPlayback")
+                        SystemClock.sleep(2450)
+                        shot("04c-Playback")
                     }
                     if(value==100 || value<0)break
                 }else if(SystemClock.elapsedRealtime()>deadline-1740000)error("Stop did not schedule an export")
@@ -111,6 +124,13 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
             check(doc.getJSONArray("chapters50").getJSONObject(0).getLong("t")==0L)
             log("Video path "+doc.optString("codec50","Media3 compatibility"))
             check(board.getInt("frames")>6 && board.getInt("crops")==12*board.getInt("frames"))
+            check(board.getInt("checked51")>=2)
+            check(board.getInt("stable51")>0)
+            val summary=doc.getJSONObject("summary51")
+            check(summary.getInt("measured")==board.getInt("frames"))
+            check(summary.getInt("channels")>=28 && summary.getJSONArray("ranges").length()>=28)
+            check(!doc.has("draftText51"))
+            log(doc.line51())
             val csv=File(app.filesDir,"interviews27/"+meta.getString("report"))
             csv.copyTo(File(dir,"Readings.csv"),true)
             val records=csv.readLines()
@@ -136,6 +156,25 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
                     File(dir,"Decoded$i.png").outputStream().use{sample.compress(Bitmap.CompressFormat.PNG,100,it)}
                     sample.recycle()
                 }finally{r.release()}
+            }
+            if(lens51=="gaps"){
+                val first=rows.indexOfFirst{it[1].isNotEmpty()}
+                val gap=rows.indices.firstOrNull{it>first && rows[it][1].isEmpty() && rows.drop(it+1).any{r->r[1].isNotEmpty()}}
+                check(gap!=null && board.getInt("resumed51")>0){"Expected a tracking gap followed by reacquisition"}
+                val whenUs=rows[gap][0].toLong()*1000
+                val r=MediaMetadataRetriever()
+                try{
+                    r.setDataSource(File(dir,"Video2.mp4").absolutePath)
+                    val proof=requireNotNull(r.readRecognitionFrame(whenUs,960))
+                    var visible=0
+                    for(y in proof.height/4 until proof.height*3/4 step 5)for(x in proof.width/4 until proof.width*3/4 step 5)
+                        if(Color.green(proof.getPixel(x,y))>24)visible++
+                    check(visible>100){"Original footage missing during tracking pause"}
+                    File(dir,"Gap51.png").outputStream().use{proof.compress(Bitmap.CompressFormat.PNG,100,it)}
+                    proof.recycle()
+                }finally{r.release()}
+                check(board.getInt("brightened51")>0)
+                log("PASS gap retained source picture at "+whenUs+" us, exposure assisted, tracking resumed")
             }
             log("PASS Record to Stop. 3 independent MP4s. All measured channels included. Automatic playback.")
         }catch(e:Throwable){shot("Failure");log(e.stackTraceToString());throw e}

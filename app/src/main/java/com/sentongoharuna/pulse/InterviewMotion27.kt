@@ -15,7 +15,7 @@ data class Plan27(
     val sensitivity:Int=50, val pace:Int=100, val density:Int=2, val baseMs:Int=1200,
     val off:Set<String> = emptySet(), val picks:List<Pick27> = emptyList(), val requireTap:Boolean=false,
     val speaker:String="",val marks:List<Long> = emptyList(),val sweep45:Boolean=true,val grid45:Boolean=true,
-    val thickness47:Int=100,val cues47:List<Cue47> = emptyList(),val draft50:String=""
+    val thickness47:Int=100,val cues47:List<Cue47> = emptyList(),val draft50:String="",val speech51:Boolean=false
 ) {
     fun on(key:String)=key !in off
     companion object {
@@ -54,7 +54,9 @@ internal enum class Signal27(val title:String,val point:Int,val unit:String,val 
     UPPER("Upper lip",0,"%",10f,.85f),LOWER("Lower lip",17,"%",10f,.85f),
     CORNER_A("Lip corner A",61,"%",28f,1.7f),CORNER_B("Lip corner B",291,"%",28f,1.7f),
     COMPRESS("Lip ratio",13,"%",40f,3f),MIRROR("Lip imbalance",291,"%",14f,1.5f),
-    JAW_A("Jaw A",172,"%",65f,2f),JAW_B("Jaw B",397,"%",65f,2f)
+    JAW_A("Jaw A",172,"%",65f,2f),JAW_B("Jaw B",397,"%",65f,2f),
+    PRESS("Lip press est.",13,"%",60f,12f), FLARE("Nasal span",2,"%",25f,1.2f),
+    DRIFT("Scene drift",168,"%/s",30f,1000f), TRAVEL("Face speed",168,"%/s",50f,12f)
 }
 internal data class Note27(val ms:Long,val signal:Signal27,val from:Float,val to:Float) {
     val message get()=signal.title+"   "+display27(from,signal.unit)+"  →  "+display27(to,signal.unit)
@@ -75,9 +77,10 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private val skeleton=lazy { PoseLandmarker.createFromOptions(context.applicationContext,
         PoseLandmarker.PoseLandmarkerOptions.builder().setBaseOptions(model("pose")).setNumPoses(2)
             .setMinPoseDetectionConfidence(.46f).build()) }
-    override fun close(){if(detector.isInitialized())detector.value.close();if(skeleton.isInitialized())skeleton.value.close()}
+    override fun close(){background.close();if(detector.isInitialized())detector.value.close();if(skeleton.isInitialized())skeleton.value.close()}
     // Follow the secondary brackets spatially. No appearance vectors or names are retained.
     private val regions47=Regions47()
+    private val background=Background51()
     private var guestId=0
     private var known=emptyList<Pair<Int,RectF>>()
     private var guestTime=-1L
@@ -122,7 +125,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var poseDots=listOf<PointF>()
     private var poseScore:Float?=null
     fun reset(){
-        regions47.clear()
+        regions47.clear();background.reset()
         recent.clear();known=emptyList();guestTime=-1L
         previous=null;lastBox=null;lastAt=-1L;lost=false;pick=null
         baseline.clear();count.clear();history.clear();openings.clear();cycles.clear()
@@ -134,7 +137,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private fun point(x:Float,y:Float)=PointF(x.coerceIn(0f,1f),y.coerceIn(0f,1f))
     private fun blend(p:PointF,q:PointF,a:Float)=PointF(p.x+(q.x-p.x)*a,p.y+(q.y-p.y)*a)
     private fun distance(a:PointF,b:PointF,aspect:Float)=hypot(a.x-b.x,(a.y-b.y)/aspect)
-    private fun empty(ms:Long,boxes:List<RectF>,title:String)=Frame27(ms,boxes,-1,track,emptyList(),emptyMap(),emptyList(),emptyMap(),emptyMap(),null,title,guests=known.map{it.first},coverage=coverage(ms,false))
+    private fun empty(ms:Long,boxes:List<RectF>,title:String):Frame27 { background.reset();return Frame27(ms,boxes,-1,track,emptyList(),emptyMap(),emptyList(),emptyMap(),emptyMap(),null,title,guests=known.map{it.first},coverage=coverage(ms,false))}
     fun read(input:Bitmap,ms:Long,plan:Plan27,boardOnly:Boolean=false):Frame27 {
         if(ms<lastAt)reset()
         val aspect=input.width.toFloat()/input.height
@@ -144,13 +147,15 @@ internal class Motion27(private val context:Context):AutoCloseable {
         // assistance is used for detection only, never for the clean or magnified views.
         var grey=0
         for(i in 1..8)for(j in 1..6)grey+=Color.green(input.getPixel(input.width*i/9,input.height*j/7))
-        val lift=grey/48<66 && plan.on("Low light assistance")
+        val target=lastBox
+        val brightness=if(target!=null)min(grey/48,exposure51(input,target.centerX(),target.centerY(),target.width()*.24f).roundToInt())else grey/48
+        val lift=brightness<66 && plan.on("Low light assistance")
         val scale=min(1f,1280f/max(input.width,input.height))
         val analysis=if(lift || scale<1f){
             Bitmap.createBitmap((input.width*scale).roundToInt().coerceAtLeast(1),(input.height*scale).roundToInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888).also{b->
                 val brush=Paint(Paint.FILTER_BITMAP_FLAG)
                 if(lift){
-                    val gain=(92f/max(30,grey/48)).coerceIn(1.08f,2.1f)
+                    val gain=(92f/max(30,brightness)).coerceIn(1.08f,2.1f)
                     brush.colorFilter=ColorMatrixColorFilter(floatArrayOf(gain,0f,0f,0f,7f,0f,gain,0f,0f,7f,0f,0f,gain,0f,7f,0f,0f,0f,1f,0f))
                 }
                 Canvas(b).drawBitmap(input,null,Rect(0,0,b.width,b.height),brush)
@@ -158,7 +163,21 @@ internal class Motion27(private val context:Context):AutoCloseable {
         }else input.copy(Bitmap.Config.ARGB_8888,false)
         val frame=BitmapImageBuilder(analysis).build()
         try {
-            val found=detector.value.detect(frame)
+            // A second exposure pass is only used to find a real face when the first
+            // pass returned no landmarks. A bright background can conceal a dark face.
+            val initial=detector.value.detect(frame)
+            val retry=initial.faceLandmarks().isEmpty() && plan.on("Low light assistance") &&
+                plan.on("Exposure retry") && grey/48<155
+            val found=if(retry){
+                val alt=Bitmap.createBitmap(analysis.width,analysis.height,Bitmap.Config.ARGB_8888)
+                val g=if(lift)1f else 1.85f
+                val brush=Paint(Paint.FILTER_BITMAP_FLAG).apply{
+                    colorFilter=ColorMatrixColorFilter(floatArrayOf(g,0f,0f,0f,12f,0f,g,0f,0f,12f,0f,0f,g,0f,12f,0f,0f,0f,1f,0f))
+                }
+                Canvas(alt).drawBitmap(input,null,Rect(0,0,alt.width,alt.height),brush)
+                val other=BitmapImageBuilder(alt).build()
+                try{detector.value.detect(other)}finally{other.close()}
+            }else initial
             val faces=found.faceLandmarks().map{f->f.map{point(it.x(),it.y())}}
             val boxes=faces.map(::box)
             val ids=follow(boxes,ms)
@@ -197,6 +216,9 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 else -> boxes.indices.maxBy{boxes[it].width()*boxes[it].height()}
             }
             val face=faces[active]
+            if(lastBox!=null && !locked && history.isNotEmpty() && ms-lastAt>450L){
+                reset();known=boxes.mapIndexed{i,b->ids[i] to b};guestTime=ms
+            }
             if(face.size<478 || boxes[active].width()*input.width < 46f)return empty(ms,boxes,"Move closer")
             if(lastBox==null){start=ms;track++}
             if(ms-lastAt>330L){
@@ -214,8 +236,16 @@ internal class Motion27(private val context:Context):AutoCloseable {
             val v=linkedMapOf<Signal27,Float>()
             fun add(s:Signal27,x:Float){if(x.isFinite())v[s]=x}
             fun dist(i:Int,j:Int)=distance(points[i],points[j],aspect)
+            val depth=found.faceLandmarks()[active].map{it.z()}.toFloatArray()
+            val axes=if(plan.on("Head relative readings"))Axes51.make(points,depth,aspect)else null
+            val shift=if(plan.on("Scene stabilisation"))background.sample(input,ms,boxes)else null
+            if(shift!=null && oldDots!=null){
+                add(Signal27.DRIFT,100000f*hypot(shift.x,shift.y/aspect)/dt)
+                add(Signal27.TRAVEL,100000f*hypot(points[168].x-oldDots[168].x-shift.x,
+                    (points[168].y-oldDots[168].y-shift.y)/aspect)/dt)
+            }
             val width=dist(234,454).coerceAtLeast(.035f)
-            fun units(i:Int,j:Int)=100f*dist(i,j)/width
+            fun units(i:Int,j:Int)=axes?.distance(i,j) ?: (100f*dist(i,j)/width)
             fun first(s:Signal27,x:Float):Float {
                 if(ms-start<=plan.baseMs || s !in baseline){
                     val n=(count[s]?:0)+1
@@ -247,8 +277,8 @@ internal class Motion27(private val context:Context):AutoCloseable {
             add(Signal27.GAP,gap);add(Signal27.LIP,units(0,13)+units(14,17))
             val lip=units(61,1)
             add(Signal27.MOUTH,lip-first(Signal27.MOUTH,lip))
-            val chin=(points[152].y-points[1].y)*100/aspect/width
-            val side=(points[152].x-points[1].x)*100/width
+            val chin=axes?.y(152,1) ?: (points[152].y-points[1].y)*100/aspect/width
+            val side=axes?.x(152,1) ?: (points[152].x-points[1].x)*100/width
             val travel=chin-first(Signal27.CHIN,chin)
             add(Signal27.CHIN,travel);add(Signal27.SIDE,side-first(Signal27.SIDE,side))
             val window=history.filter{ms-it.ms<=2000}.mapNotNull{it.values[Signal27.CHIN]}+travel
@@ -301,13 +331,13 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 poseScore?.let{add(Signal27.VIS,it)}
             }
             val regions=mutableListOf<Region47>()
-            val primary=regions47.read(input,ms,plan,ids[active],points,v.filterKeys{plan.on(it.name)},v[Signal27.YAW])
+            val primary=regions47.read(input,ms,plan,ids[active],points,v.filterKeys{plan.on(it.name)},v[Signal27.YAW],axes)
             regions.add(primary)
             if(plan.on("Multi-person"))for(j in faces.indices){
                 if(j==active || faces[j].size<478 || boxes[j].width()*input.width<46f)continue
                 val mat=found.facialTransformationMatrixes().orElse(emptyList()).getOrNull(j)
                 val yaw=if(mat!=null && mat.size==16)degrees(-mat[2],hypot(mat[0],mat[1])) else null
-                regions.add(regions47.read(input,ms,plan,ids[j],faces[j],emptyMap(),yaw))
+                regions.add(regions47.read(input,ms,plan,ids[j],faces[j],emptyMap(),yaw,if(plan.on("Head relative readings"))Axes51.make(faces[j],found.faceLandmarks()[j].map{it.z()}.toFloatArray(),aspect)else null))
             }
             val enabled=primary.values
             val candidate47=primary.peak()
@@ -328,8 +358,9 @@ internal class Motion27(private val context:Context):AutoCloseable {
             if(oldDots!=null)for(i in (enabled.keys.map{it.point}+listOf(50,280,9,1,234,454)).distinct()){
                 val q=oldDots.getOrNull(i)?:continue
                 val p=points.getOrNull(i)?:continue
-                heat[i]=(distance(p,q,aspect)*2200f/dt/width).coerceIn(0f,1f)
-                delta[i]=PointF(p.x-q.x,p.y-q.y)
+                val dx=p.x-q.x-(shift?.x ?:0f);val dy=p.y-q.y-(shift?.y ?:0f)
+                heat[i]=(hypot(dx,dy/aspect)*2200f/dt/width).coerceIn(0f,1f)
+                delta[i]=PointF(dx,dy)
             }
             history.addLast(Sample27(ms,track,enabled))
             while(ms-history.first().ms>5000L)history.removeFirst()
@@ -343,7 +374,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
             }else null
             return Frame27(ms,boxes,active,track,points,enabled,history.toList(),heat,delta,
                 event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail,ids,coverage(ms,true),regions,
-                found.faceLandmarks()[active].map{it.z()}.toFloatArray(),lift)
+                depth,lift || retry)
         }finally{frame.close()}
     }
 }

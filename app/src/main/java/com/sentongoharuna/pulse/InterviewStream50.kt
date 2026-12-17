@@ -20,6 +20,35 @@ internal object Planes50 {
     }
 }
 
+/** Prefer advertised flexible-YUV hardware codecs for this size and rate.
+ * Failed configuration falls back to the platform choice and, downstream, Media3. */
+internal object Codec51{
+    fun open(format:MediaFormat,encode:Boolean):MediaCodec{
+        val mime=requireNotNull(format.getString(MediaFormat.KEY_MIME))
+        val candidates=if(android.os.Build.VERSION.SDK_INT>=29)runCatching{
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter{info->
+                info.isEncoder==encode && !info.isAlias && info.isHardwareAccelerated &&
+                info.supportedTypes.any{it.equals(mime,true)} && runCatching{
+                    val cap=info.getCapabilitiesForType(mime)
+                    cap.colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible) &&
+                        cap.isFormatSupported(format)
+                }.getOrDefault(false)
+            }.sortedByDescending{it.name.contains("exynos",true) || it.name.contains("samsung",true)}
+        }.getOrNull().orEmpty() else emptyList()
+        fun begin(codec:MediaCodec):MediaCodec{
+            try{
+                codec.configure(format,null,null,if(encode)MediaCodec.CONFIGURE_FLAG_ENCODE else 0)
+                codec.start()
+                return codec
+            }catch(e:Exception){runCatching{codec.release()};throw e}
+        }
+        for(info in candidates)try{
+            return begin(MediaCodec.createByCodecName(info.name))
+        }catch(e:Exception){android.util.Log.w("DU51","Codec unavailable "+info.name,e)}
+        return begin(if(encode)MediaCodec.createEncoderByType(mime)else MediaCodec.createDecoderByType(mime))
+    }
+}
+
 /** A bounded, timestamp-driven AVC writer. The platform chooses its preferred codec. */
 internal class Writer50(val target:File,val w:Int,val h:Int,private val rate:Int):Closeable {
     private var codec:MediaCodec?=null
@@ -39,10 +68,8 @@ internal class Writer50(val target:File,val w:Int,val h:Int,private val rate:Int
         fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1)
         fmt.setInteger(MediaFormat.KEY_BIT_RATE,(w*h*6).coerceIn(2_000_000,26_000_000))
         mux=MediaMuxer(target.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        val c=MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val c=Codec51.open(fmt,true)
         codec=c;codecName=c.name
-        c.configure(fmt,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
-        c.start()
     }
     private fun drain(finish:Boolean){
         val c=requireNotNull(codec)
@@ -134,10 +161,8 @@ internal object Stream50 {
             }
             fmt.setInteger(MediaFormat.KEY_ROTATION,0)
             fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            val d=MediaCodec.createDecoderByType(mime)
+            val d=Codec51.open(fmt,false)
             decoder=d
-            d.configure(fmt,null,null,0)
-            d.start()
             val info=MediaCodec.BufferInfo()
             var fed=false
             var i=0

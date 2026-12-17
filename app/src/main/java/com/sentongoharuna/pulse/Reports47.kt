@@ -10,6 +10,7 @@ import kotlin.math.*
 
 internal object Reports47{
     fun render(c:Context,doc:JSONObject,ext:String):File{
+        doc.remove("draftText51");doc.remove("draftLines51");doc.remove("possible51")
         val id=doc.getString("id")
         val src=Store47.file(c,id,".samples")
         val out=File(File(c.cacheDir,"camera-reports").apply{mkdirs()},id+"."+ext)
@@ -75,7 +76,7 @@ internal object Reports47{
                     val canvas=page!!.canvas
                     p.color=0xff11293b.toInt();canvas.drawRect(0f,0f,595f,58f,p)
                     p.color=Color.WHITE;p.typeface=Typeface.DEFAULT_BOLD;p.textSize=15f
-                    canvas.drawText("DU     /     INTERVIEW    47                                     "+time47(doc.optLong("duration")),32f,36f,p)
+                    canvas.drawText("DU     /     INTERVIEW    51                                     "+time47(doc.optLong("duration")),32f,36f,p)
                     p.color=Color.DKGRAY;p.textSize=9f
                     canvas.drawText("Local review    /    "+id+"                                            "+num,32f,820f,p)
                     y=84f
@@ -95,6 +96,12 @@ internal object Reports47{
                 }
                 line("Interview record     /     "+turns.size+" questions     /     "+list.size+" movement events",true)
                 line(doc.optString("note")+" No truth, intention or emotion is inferred. All times are relative to the clean recording. Quality is an estimate out of 100.")
+                line(doc.line51(),true)
+                doc.optJSONObject("summary51")?.let{summary->
+                    line("Largest relative change   "+summary.optString("highlight"))
+                    line("Observed range, average and quality by track",true)
+                    for(item in summary.optJSONArray("ranges")?.objects47().orEmpty())line(item.range51())
+                }
                 line("Transcript and operator flags",true)
                 for((i,t)in turns.withIndex()){
                     line("Q"+(i+1)+"   "+time47(t.q0)+" - "+time47(t.q1)+"    "+t.question+if(t.flag)"   [FLAGGED FOR REVIEW]" else "",true)
@@ -120,3 +127,4 @@ internal object Reports47{
         return out
     }
 }
+

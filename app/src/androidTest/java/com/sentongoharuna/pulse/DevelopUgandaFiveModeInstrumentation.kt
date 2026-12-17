@@ -45,7 +45,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private var islandOnly = false
     private var steadyOnly = false
 
+    private var lens51=""
     override fun onCreate(arguments: Bundle?) {
+        lens51=arguments?.getString("duLens51").orEmpty()
         super.onCreate(arguments)
         skinsOnly = arguments?.getString("duCheck")=="skins30"
         detailOnly = arguments?.getString("duCheck")=="detail28"
@@ -276,7 +278,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 Pair("detail28HoldFold",{checkExposureLayout(this,app,true)}),
                 Pair("detail28SteadyPhone",{checkDetailPanel(this,app,false,DetailSuite.STEADY)}),
                 Pair("detail28SteadyFold",{checkDetailPanel(this,app,true,DetailSuite.STEADY)}))
-            else if(stopOnly) listOf<Pair<String,()->Unit>>(Pair("autoStop49",{checkStop49(this,app)}))
+            else if(stopOnly) listOf<Pair<String,()->Unit>>(Pair("autoStop49",{checkStop49(this,app,lens51)}))
             else if(interviewOnly) listOf<Pair<String,()->Unit>>(Pair("interview27Export",{checkExport27(this,app)}),
                 Pair("interview27Phone",{uiInterview27(this,app,false)}),
                 Pair("interview27Fold",{uiInterview27(this,app,true)}))

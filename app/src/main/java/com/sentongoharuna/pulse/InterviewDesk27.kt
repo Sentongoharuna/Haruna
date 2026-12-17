@@ -173,18 +173,29 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         }
         line(script,"Tracking quality estimates image detail, pose, visibility and continuity. Pupil centres require visible contrast. Face and shoulder readings depend on the view.")
         val privacy=group("03   /   Consent and local storage")
-        access(privacy);toggle(privacy,"Local report","Keep a private CSV")
+        access(privacy)
+        button(row(privacy),"Local transcript    "+if(live.speech51)"ON" else "OFF","speech51",live.speech51){
+            if(!live.enabled)tip("Confirm the interview permission first")
+            else if(live.speech51)change{live.speech51=false}
+            else AlertDialog.Builder(a).setTitle("Transcript permission")
+                .setMessage("Confirm everyone agrees to on-device transcription for this session. Search the private draft in Review. Only estimated question timings appear automatically.")
+                .setPositiveButton("I have permission"){_,_->change{live.speech51=true}}.setNegativeButton("Cancel",null).show()
+        }
+        line(privacy,"Automatic drafts need a compatible on-device speech model. Question detection also needs punctuation and word times.")
+        toggle(privacy,"Local report","Keep a private CSV")
         toggle(privacy,"Auto bookmarks","Bookmark larger changes")
         line(privacy,"Reports use track numbers. No face template is saved by this tool. Clear reports on the Review page.")
     }
     private fun measures(){
         val groups=listOf("Eyes and brows" to (0..5),"Mouth and chin" to (6..13),"Head orientation" to (14..16),"Shoulders and posture" to (17..22),"Detailed movement" to (23..28),
-            "Eyebrows, lids and iris" to (29..38),"Nose and cheeks" to (39..43),"Lip contours and jaw" to (44..51))
+            "Eyebrows, lids and iris" to (29..38),"Nose and cheeks" to (39..43),"Lip contours and jaw" to (44..51),"Compression, nose and scene" to (52..55))
         groups.forEachIndexed{i,(title,range)->
             val b=group("0"+(i+1)+"   /   "+title)
             for(n in range){val s=Signal27.entries[n];toggle(b,s.name,s.title,s)}
         }
         val b=group("Reading guide")
+        line(b,"Lip press estimates relative thinning with closed lips. Nasal span uses both wings. Scene drift is an estimate of background translation. Face speed subtracts that shift when a textured background is visible. Both speeds use frame widths per second.")
+        line(b,"Head-relative distances use the mesh depth and the eye axis. Q estimates usable image quality out of 100. Grey or amber labels flag weak readings. A dash means unavailable.")
         line(b,"Eye opening and iris offset use eye width. Iris position is a visual direction cue. Blinks per minute start after five seconds. Facial distances use projected face width. Signed changes use the reference pose.")
         line(b,"Mouth activity counts open and close cycles over two seconds. Lip thickness is a compression cue. Jaw range is the recent chin excursion. Neither measures sound or intent.")
         line(b,"A and B follow the same eye landmarks through the take. Lip tilt uses the image horizontal. Head speed combines pitch and yaw. Blink duration is estimated from sampled frames.")
@@ -214,6 +225,9 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         line(fine,"Blue tracking · green within reference · yellow moderate · orange significant · red large change · grey low quality. Colours describe movement only.")
         val focus50=group("Motion and depth")
         listOf("Rapid movement","Low light assistance","Auto face zoom","Depth contours","Channel traces","Event magnifier").forEach{toggle(focus50,it)}
+        val close=group("Close-ups and measurement quality")
+        for(key in listOf("Crop exposure","Fine detail","Stable crops","Adaptive framing","Exposure retry","Head relative readings","Scene stabilisation","Movement strip"))toggle(close,key)
+        line(close,"Shadow lift and fine detail apply to close-ups only. WIDER means the focus crop expanded for context. The three traces cover five seconds. Orange lines mark movement events.")
         for((i,keys) in Plan27.features.drop(6).chunked(7).withIndex()){
             val section=group(when(i){0->"03   /   Tracking graphics";1->"04   /   Information";else->"05   /   Movement indicators"})
             keys.forEach{toggle(section,it)}
@@ -246,7 +260,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         button(row(defaults),"Restore Interview defaults","reset"){
             change(true){
                 prefs.edit().clear().apply()
-                live.reset()
+                live.speech51=false;live.reset()
             }
         }
     }
@@ -270,6 +284,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val data=item.getJSONArray("events")
         val vid=VideoView(a).apply{tag="i27_video";setBackgroundColor(Color.TRANSPARENT)}
         val doc47=Store47.read(a,item)
+        if(doc47!=null)line(b,doc47.line51(),14,ink)
         if(doc47!=null)button(row(b),"Timeline   /   Questions   /   Reports","work47",true){
             vid.pause();Desk47(a,item,doc47,{live.rolling}){if(dialog.isShowing)draw(false)}.show()
         }

@@ -22,7 +22,7 @@ internal object InterviewQueue49 {
         val p=requireNotNull(t.interviewPlan)
         require(p.on("Burn into video") && t.interviewDisclaimer)
         val key=java.util.UUID.randomUUID().toString()
-        val data=JSONObject().put("source",source.toString()).put("draft",p.draft50).put("id",t.takeId).put("speaker",p.speaker)
+        val data=JSONObject().put("speech51",p.speech51).put("source",source.toString()).put("draft",p.draft50).put("id",t.takeId).put("speaker",p.speaker)
             .put("time",t.capturedAtMs).put("off",JSONArray(p.off.toList())).put("tint",p.tint)
             .put("style",p.style).put("density",p.density).put("opacity",p.opacity).put("size",p.size)
             .put("pace",p.pace).put("sensitivity",p.sensitivity).put("base",p.baseMs)
@@ -52,14 +52,14 @@ internal object InterviewQueue49 {
                     val key=f.nameWithoutExtension
                     if(!key.matches(Regex("[0-9a-f-]{36}")))return@forEach
                     val pending=wm.getWorkInfosByTag("interview-"+key).get()
-                    if(f.exists() && pending.isEmpty())schedule(app,key)
+                    if(f.exists() && pending.all{it.state.isFinished} && state(app).getInt(key+"percent",0) in 0..99)schedule(app,key)
                 }
             }.onFailure{android.util.Log.w("DU49","Recovery",it)}
         }.start()
     }
     fun plan(j:JSONObject):Plan27 {
         val off=j.getJSONArray("off");val marks=j.getJSONArray("marks");val picks=j.getJSONArray("picks")
-        return Plan27(draft50=j.optString("draft"),style=j.getInt("style"),tint=j.getInt("tint"),density=j.getInt("density"),
+        return Plan27(speech51=j.optBoolean("speech51"),draft50=j.optString("draft"),style=j.getInt("style"),tint=j.getInt("tint"),density=j.getInt("density"),
             size=j.getInt("size"),opacity=j.getInt("opacity"),pace=j.getInt("pace"),
             sensitivity=j.getInt("sensitivity"),baseMs=j.getInt("base"),thickness47=j.getInt("weight"),
             off=(0 until off.length()).map{off.getString(it)}.toSet(),
@@ -78,30 +78,35 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
     private val main=Handler(Looper.getMainLooper())
     @Volatile private var active:DevelopUgandaFivemods9DualOutputExporter?=null
     private val future=CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
-    private fun notification(title:String,percent:Int):ForegroundInfo{
+    private fun notification(title:String,percent:Int,eta:String=""):ForegroundInfo{
         val nm=app.getSystemService(NotificationManager::class.java)
         if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel("du49","Interview exports",NotificationManager.IMPORTANCE_LOW))
         val n=NotificationCompat.Builder(app,"du49").setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("DU Camera 50   /   Interview").setContentText("$title  ·  $percent%")
+            .setContentTitle("DU Camera 51   /   Interview").setContentText("$title  ·  $percent%$eta")
             .setProgress(100,percent,false).setOngoing(true).setOnlyAlertOnce(true).build()
         return if(Build.VERSION.SDK_INT>=29)ForegroundInfo(4921,n,if(Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else ForegroundInfo(4921,n)
     }
     private var last=-1
-    private var tick50=0L
-    private var base50=0
+    private val samples=ArrayDeque<Pair<Int,Long>>()
+    private var stage=""
     private fun update(title:String,percent:Int){
         val p=percent.coerceIn(0,100)
-        if(last==p && state.getString(key+"status","")==title)return
-        last=p
-        val now=android.os.SystemClock.elapsedRealtime()
-        if(tick50==0L || p<=base50 || (base50<75 && p>=75)){tick50=now;base50=p}
-        val eta=if(p-base50>=3 && p<100 && now-tick50>1800L){
-            val sec=((now-tick50)*(if(p<75 && state.getBoolean(key+"review",true))75-p else 100-p)/(p-base50)/1000).coerceAtLeast(1L)
-            "  ·  ~"+(if(sec<60)"$sec s" else "${(sec+30)/60} min")+" left in stage"
+        if(last==p && stage==title)return
+        if(p<last || stage!=title)samples.clear()
+        last=p;stage=title
+        val now=SystemClock.elapsedRealtime()
+        samples.addLast(p to now)
+        while(samples.size>14)samples.removeFirst()
+        val end=if(title.startsWith("2 ") && state.getBoolean(key+"review",true))75 else 100
+        val first=samples.first()
+        val eta=if(p-first.first>=3 && now-first.second>=1800 && p<end){
+            val msPerPoint=(now-first.second)/(p-first.first)
+            val secs=(msPerPoint*(end-p)/1000L).coerceAtLeast(1L)
+            "  ·  ~"+(if(secs<60)"$secs s" else "${secs/60}m ${secs%60}s")+" in stage"
         }else ""
         state.edit().putString(key+"status",title).putString(key+"eta",eta).putInt(key+"percent",p).apply()
-        if(!isStopped && p in 0..99)runCatching{setForegroundAsync(notification(title,p))}
+        if(!isStopped && p in 0..99)runCatching{setForegroundAsync(notification(title,p,eta))}
     }
     override fun onStopped(){
         super.onStopped()
@@ -117,10 +122,20 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             val p=InterviewQueue49.plan(j)
             val needReview=p.on("Review master")
             val snap=InterviewBurn48.saved(p).copy(takeId=j.getString("id"),capturedAtMs=j.getLong("time"),interviewPlan=p)
-            var second=state.getString(key+"two",null)?.let{Uri.parse(it)}
+            fun readable(u:Uri)=runCatching{app.contentResolver.openFileDescriptor(u,"r")?.use{it.statSize!=0L}==true}.getOrDefault(false)
+            var second=state.getString(key+"two",null)?.let{Uri.parse(it)}?.takeIf{readable(it)}
+            if(second==null){
+                val takes=app.duSharedPreferences("interview27.takes",0)
+                val uri=takes.getString("last",null)
+                val m=uri?.let{takes.getString(it,null)}?.let{runCatching{JSONObject(it)}.getOrNull()}
+                if(uri!=null && m!=null && m.optString("job51")==key && m.optString("source")==source.toString() && readable(Uri.parse(uri))){
+                    second=Uri.parse(uri)
+                    state.edit().putString(key+"two",uri).commit()
+                }else state.edit().remove(key+"two").remove(key+"three").commit()
+            }
             val saved=second?.let{app.duSharedPreferences("interview27.takes",0).getString(it.toString(),null)}?.let{JSONObject(it)}
             val doc=saved?.let{Store47.read(app,it)}
-            val existingReview=saved?.optString("review47")?.takeIf{it.isNotEmpty()}
+            val existingReview=saved?.optString("review47")?.takeIf{it.isNotEmpty() && readable(Uri.parse(it))}
             if(second!=null && (!needReview || existingReview!=null)){
                 state.edit().putString(key+"three",existingReview).apply()
                 update("Saved",100);file.delete();return Result.success()
@@ -134,6 +149,8 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
                 if(!isStopped)try{
                     val engine=DevelopUgandaFivemods9DualOutputExporter(app,{false}){future.complete(it)}
                     active=engine
+                    engine.job51=key
+                    if(p.speech51 && second==null)engine.speech51=Speech51(app,source)
                     engine.onAnalysis48={_,_,uri->
                         second=uri
                         LivePass50.draft(app,p.draft50)?.delete()
@@ -153,7 +170,11 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             }
             val outcome=future.get()
             val two=requireNotNull(outcome.brandUri){outcome.detail}
-            if(needReview)requireNotNull(outcome.review47){outcome.detail}
+            check(readable(two)){"Cannot reopen analysis master"}
+            if(needReview){
+                val review=requireNotNull(outcome.review47){outcome.detail}
+                check(review!=two && review!=source && readable(review)){"Cannot reopen interview review"}
+            }
             state.edit().putString(key+"two",two.toString()).putString(key+"three",outcome.review47?.toString())
                 .putString(key+"summary",outcome.detail).commit()
             update("Saved",100)

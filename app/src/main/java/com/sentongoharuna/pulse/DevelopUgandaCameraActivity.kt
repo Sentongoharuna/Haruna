@@ -16343,7 +16343,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val prefs = interviewCameraPrefs()
         if (prefs.getBoolean("consent_notice_seen", false) && readings27?.allowed==true) return
 
+        val speechChoice=android.widget.CheckBox(this).apply{
+            text="I also have permission for a private transcript and suggested question timings on this device."
+            isChecked=false
+            setPadding(paddingLeft+12,12,18,12)
+        }
         AlertDialog.Builder(this)
+            .setView(speechChoice)
             .setTitle("INTERVIEW CAM • CONSENT")
             .setMessage(
                 "Tell the subject that they are being recorded. Get permission from everyone in frame. " +
@@ -16355,6 +16361,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             )
             .setPositiveButton("I have permission") { _, _ ->
                 prefs.edit().putBoolean("consent_notice_seen", true).apply()
+                readings27?.speech51=speechChoice.isChecked
                 readings27?.permit(true)
             }
             .setNeutralButton("Saved video") { _, _ -> pickInterview48() }

@@ -163,6 +163,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
     )
 
     internal val working48 get()=active || queue.isNotEmpty()
+    internal var job51=""
+    internal var speech51:Speech51?=null
     internal var onAnalysis48:((String,Uri,Uri)->Unit)?=null
     var onGraphProgress: ((String, Int?) -> Unit)? = null
 
@@ -358,7 +360,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 if(currentRequest!==request)return@render50
                 val uri=publish(scratch,request.take.takeId,"FACIAL_ANALYSIS")
                 layer.doc47.put("codec50",engine)
-                try{layer.publish(uri)}catch(e:Exception){
+                try{layer.publish(uri,speech51,job51)}catch(e:Exception){
                     runCatching{app.contentResolver.delete(uri,null,null)}
                     throw e
                 }
@@ -491,8 +493,9 @@ class DevelopUgandaFivemods9DualOutputExporter(
                                     }
                                 }
                                 overlays.filterIsInstance<InterviewExport27>().forEach { report ->
-                                    runCatching { report.publish(brandUri) }.onFailure {
-                                        android.util.Log.e("DU27","Interview report unavailable",it)
+                                    try { report.publish(brandUri,speech51,job51) }catch(err:Exception){
+                                        runCatching{context.contentResolver.delete(brandUri,null,null)}
+                                        throw err
                                     }
                                 }
                                 Outcome(

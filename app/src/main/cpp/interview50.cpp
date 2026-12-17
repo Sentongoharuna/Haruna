@@ -51,3 +51,38 @@ Java_com_sentongoharuna_pulse_Planes50_transfer(JNIEnv *e,jobject,jobject image,
     AndroidBitmap_unlockPixels(e,image);
     return true;
 }
+
+#include <cmath>
+#include <vector>
+// Small insets only. Smooth pointwise shadow curve preserves endpoints and
+// a bounded luma high pass sharpens existing edges without changing geometry.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_sentongoharuna_pulse_CloseUp51_develop(JNIEnv *e,jobject,jobject bitmap,jfloat strength,jboolean crisp){
+    AndroidBitmapInfo info{};
+    if(AndroidBitmap_getInfo(e,bitmap,&info)!=0 || info.format!=ANDROID_BITMAP_FORMAT_RGBA_8888 || info.width>512 || info.height>512)return false;
+    const int w=info.width,h=info.height;
+    std::vector<int> gray(w*h);
+    void *mem=nullptr;
+    if(AndroidBitmap_lockPixels(e,bitmap,&mem)!=0)return false;
+    auto row=[&](int y){return static_cast<uint8_t*>(mem)+info.stride*y;};
+    int curve[256];
+    for(int i=0;i<256;++i)curve[i]=int(255*std::pow(i/255.f,1.f-.52f*std::clamp(strength,0.f,1.f))+.5f);
+    for(int y=0;y<h;++y){
+        auto p=row(y);
+        for(int x=0;x<w;++x,p+=4)gray[y*w+x]=(54*p[0]+183*p[1]+19*p[2])>>8;
+    }
+    for(int y=0;y<h;++y){
+        auto p=row(y);
+        for(int x=0;x<w;++x,p+=4){
+            const int i=y*w+x;
+            int add=0;
+            if(crisp && x && y && x+1<w && y+1<h){
+                const int hi=4*gray[i]-gray[i-w]-gray[i+w]-gray[i-1]-gray[i+1];
+                if(std::abs(hi)>12)add=std::clamp(hi/11,-9,9);
+            }
+            for(int k=0;k<3;++k)p[k]=static_cast<uint8_t>(std::clamp(curve[p[k]]+add,0,255));
+        }
+    }
+    AndroidBitmap_unlockPixels(e,bitmap);
+    return true;
+}

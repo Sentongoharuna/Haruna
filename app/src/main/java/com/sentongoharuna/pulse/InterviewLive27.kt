@@ -39,6 +39,7 @@ internal class InterviewLive27(
         if(rolling && enabled)turns47.tap(duration())
         return turns47.hint()
     }
+    var speech51=false
     private var current=plan()
     private var last:Frame27?=null
     private var lastFrame=0L
@@ -58,7 +59,7 @@ internal class InterviewLive27(
         return Plan27(style=prefs.getInt("style",5),tint=Plan27.palette.getOrNull(tint)?.takeIf{it!=0}?:CameraPreviewStyle.accent(host),
             opacity=prefs.getInt("opacity",94),size=prefs.getInt("size",100),sensitivity=prefs.getInt("sensitivity",50),
             pace=prefs.getInt("pace",100),density=prefs.getInt("density",3),thickness47=prefs.getInt("thickness47",100),baseMs=prefs.getInt("base",1200),
-            off=off,requireTap=twoShot(),sweep45=Studio41.on(host,Cam19.INTERVIEW,90),grid45=Studio41.on(host,Cam19.INTERVIEW,91))
+            speech51=speech51,off=off,requireTap=twoShot(),sweep45=Studio41.on(host,Cam19.INTERVIEW,90),grid45=Studio41.on(host,Cam19.INTERVIEW,91))
     }
     fun cleanFile48(name:String):java.io.File? {
         val p=plan()
@@ -71,7 +72,7 @@ internal class InterviewLive27(
         allowed=on
         prefs.edit().putBoolean("readings",on).apply()
         analysis(on)
-        if(!on){close50(false);livePick=null;events.clear();take=null}
+        if(!on){speech51=false;close50(false);livePick=null;events.clear();take=null}
         update(true)
     }
     fun update(reset:Boolean=false){

@@ -72,7 +72,7 @@ internal object Store47{
         val pref=c.duSharedPreferences("interview27.takes",0)
         val meta=JSONObject(pref.getString(analysis.toString(),null) ?:return)
         meta.put("review47",review.toString())
-        pref.edit().putString(analysis.toString(),meta.toString()).apply()
+        pref.edit().putString(analysis.toString(),meta.toString()).commit()
     }
     fun compare(a:String,b:String):String{
         if(a.isBlank() || b.isBlank())return "Enter both answers for comparison"
@@ -101,9 +101,21 @@ internal class Trace47(private val app:Context,private val plan:Plan27){
     private var writer:java.io.BufferedWriter?=null
     private var previousMs=-1L
     private var rows=0
+    private val summary=Summary51()
+    private val path=ArrayDeque<Pair<Long,List<Region47>>>()
+    private val activePaths=mutableListOf<JSONObject>()
+    private fun follow(e:JSONObject,ms:Long,regions:List<Region47>){
+        val region=regions.firstOrNull{it.id==e.optInt("track")} ?:return
+        val s=Signal27.valueOf(e.getString("key"))
+        val point=region.dots.getOrNull(s.point) ?:return
+        val span=region.dots.take(478).run{maxOf{it.x}-minOf{it.x}}
+        e.getJSONArray("path51").put(JSONObject().put("t",ms).put("width",span.toDouble())
+            .put("x",point.x.toDouble()).put("y",point.y.toDouble()))
+    }
     fun sample(f:Frame27){
         if(f.ms<=previousMs)return
         previousMs=f.ms
+        summary.accept(f)
         val now=f.ms
         if(plan.on("Local report")){
             val out=writer ?: Store47.file(app,id,".samples").bufferedWriter().also{writer=it}
@@ -115,6 +127,10 @@ internal class Trace47(private val app:Context,private val plan:Plan27){
             }
         }
         if(!plan.on("Auto bookmarks") || !plan.on("Baseline events"))return
+        while(path.isNotEmpty() && now-path.first().first>450L)path.removeFirst()
+        path.addLast(now to f.regions47)
+        activePaths.removeAll{now-it.optLong("t")>650L}
+        for(e in activePaths)follow(e,now,f.regions47)
         for(r in f.regions47){
             val earlier=previous.put(r.id,now)
             if(earlier!=null && now-earlier>420)open.remove(r.id)
@@ -151,13 +167,18 @@ internal class Trace47(private val app:Context,private val plan:Plan27){
                 .put("baseline",ref.toDouble()).put("change",(value-ref).toDouble()).put("ratio",ratio.toDouble())
                 .put("direction",direction).put("quality",r.quality[s]).put("selected",true).put("observedMs",0)
                 .put("text","G"+r.id+" · "+s.title+"   "+display27(was,s.unit)+" → "+display27(value,s.unit))
+            obj.put("path51",JSONArray())
+            for((at,regions) in path)follow(obj,at,regions)
+            activePaths.add(obj)
             open[r.id]=obj;events.put(obj)
         }
     }
     fun finish(ms:Long):JSONObject{
         writer?.close();writer=null
+        summary.finish(data)
         data.put("duration",ms).put("sampleRows",rows)
         return data
     }
     fun close(){writer?.close();writer=null}
 }
+

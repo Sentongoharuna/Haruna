@@ -8,7 +8,7 @@ internal object InterviewBurn48 {
     fun saved(current:Plan27):DevelopUgandaFivemods9DualOutputExporter.TakeMetadata {
         val now=System.currentTimeMillis()
         val settings=current.copy(
-            requireTap=false,picks=emptyList(),marks=emptyList(),cues47=emptyList(),speaker="",
+            speech51=false,requireTap=false,picks=emptyList(),marks=emptyList(),cues47=emptyList(),speaker="",
             style=0,density=3,opacity=maxOf(88,current.opacity),
             off=(current.off-setOf("Burn into video","Landmarks","Precision contours","Face brackets",
                 "Tracking status","Region targets","Leader lines","Eye indicators","Every export frame",

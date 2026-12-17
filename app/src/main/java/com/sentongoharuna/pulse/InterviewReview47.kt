@@ -83,7 +83,26 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
         val all=doc.notes47()
         start("Interview   /   "+time47(maxMs))
         line(all.size.toString()+" movement events     ·     "+doc.optInt("sampleRows")+" readings")
-        val field=input("Search questions, answers and regions",filter)
+        if(doc.has("summary51")){
+            line(doc.line51(),mint)
+            button(row(),"Measurement summary","summary51"){
+                start("Measurement summary")
+                button(row(),"Timeline"){timeline()}
+                val summary=doc.getJSONObject("summary51")
+                line(doc.line51(),white,16)
+                line("Largest change relative to baseline    "+summary.optString("highlight"),mint)
+                line(summary.optInt("lowLight").toString()+" tracked frames used exposure assistance. Track numbers may restart after a gap.")
+                line("Q is estimated image quality out of 100. Weak samples have Q below 50. Ranges include all observations.")
+                val items=summary.getJSONArray("ranges").objects47()
+                fun showRanges(i:Int){
+                    val next=min(i+56,items.size)
+                    for(j in i until next)line(items[j].range51(),if(items[j].optInt("quality")<50)0xffffc478.toInt() else white)
+                    if(next<items.size){val r=row();button(r,"More readings"){body.removeView(r);showRanges(next)}}
+                }
+                showRanges(0)
+            }
+        }
+        val field=input("Search speech, questions and regions",filter)
         val go=row()
         button(go,"Search","search"){filter=field.text.toString().trim();timeline()}
         button(go,"Add interval","add"){edit(null)}
@@ -116,6 +135,12 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
         }
         for(c in doc.optJSONArray("captions")?.objects47().orEmpty())if(c.optString("text").contains(filter,true)){
             val ms=c.optLong("start");list.add(ms to {button(row(),time47(ms)+"    "+c.optString("text")){clip(ms,c.optLong("end"))}})
+        }
+        if(filter.isNotBlank())for(c in doc.optJSONArray("draftLines51")?.objects47().orEmpty()){
+            if(c.optString("text").contains(filter,true)){
+                val ms=c.optLong("start")
+                list.add(ms to {button(row(),"Draft    "+time47(ms)+"    "+c.optString("text")){clip(ms,c.optLong("end"))}})
+            }
         }
         list.sortBy{it.first}
         if(list.isEmpty())line("No matching timed entries. Add a question interval or open Speech.")
@@ -191,6 +216,41 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
         start("Transcript   /   on this device")
         line("Time each question and answer while recording, or add the intervals in Timeline. Approve the draft before using captions. Timings depend on the installed recogniser.")
         val status=line("No recording leaves this device for transcription.",mint)
+        if(doc.has("speechStatus51"))line("Automatic transcript    "+doc.optString("speechStatus51"))
+        val text51=doc.optString("draftText51")
+        if(text51.isNotBlank()){
+            line("Private speech draft   /   review before use",mint)
+            val query=input("Search the draft")
+            val lines=doc.optJSONArray("draftLines51")?.objects47().orEmpty()
+            val hits=stack().also{body.addView(it,-1,-2)}
+            button(row(),"Find and play","find51"){
+                hits.removeAllViews()
+                val keyword=query.text.toString().trim()
+                val matches=lines.filter{it.optString("text").contains(keyword,true)}
+                if(matches.isEmpty())hits.addView(label(if(text51.contains(keyword,true))"Found in untimed text" else "No match",14,blue))
+                matches.take(30).forEach{part->
+                    val ms=part.optLong("start")
+                    button(row(hits),time47(ms)+"   "+part.optString("text")){clip(ms,part.optLong("end"))}
+                }
+            }
+            val corrected=input("Edit private draft",text51)
+            button(row(),"Save reviewed transcript"){doc.put("transcript",corrected.text.toString());save();speech()}
+            val guesses=doc.optJSONArray("possible51")?.objects47().orEmpty()
+            if(guesses.isNotEmpty()){
+                line("Estimated intervals from punctuation. Check the timing and wording.")
+                for(item in guesses){
+                    val turn=Cue47.read(item)
+                    button(row(),time47(turn.q0)+"    "+turn.question+"    ·    "+item.optInt("movements")+" events"){play(turn)}
+                }
+                if(doc.turns47().isEmpty())button(row(),"Accept reviewed intervals"){
+                    doc.put("turns",JSONArray(guesses.map{Cue47.read(it).json()}));save();timeline()
+                }
+            }
+            button(row(),"Clear private speech draft"){
+                listOf("draftText51","draftLines51","possible51","speechStatus51").forEach{doc.remove(it)}
+                save();speech()
+            }
+        }
         val ticket=generation
         button(row(),"Transcribe clean recording","transcribe"){
             status.text="Checking speech support…"

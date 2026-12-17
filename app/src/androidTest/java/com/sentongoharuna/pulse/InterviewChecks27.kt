@@ -145,7 +145,11 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
             val blank=Bitmap.createBitmap(320,480,Bitmap.Config.ARGB_8888).apply{eraseColor(Color.GRAY)}
             check(m.read(blank,3060,choice).values.isEmpty())
             check(m.read(blank,3200,plan.copy(requireTap=true)).values.isEmpty())
-            blank.recycle()
+            val out51=Bitmap.createBitmap(540,810,Bitmap.Config.ARGB_8888)
+            val board51=BurnBoard49(4000)
+            board51.draw(Canvas(out51),m.read(blank,3260L,plan),plan,3260000L,blank)
+            check(Color.green(out51.getPixel(270,405)) in 120..145){"Source image lost while waiting for face"}
+            out51.recycle();board51.release();blank.recycle()
         }
         // Spatial separation check using adjacent real images from two points in the same stock take.
         // This exercises per-face assignment without involving identity recognition.
@@ -216,7 +220,7 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 hit("i27_page"+i)
                 waitFor("Section $i"){find("i27_page"+i)?.isSelected==true}
                 if(i==2){
-                    for(signal in listOf("EYE_A","EYE_B","HEAD","SPAN","TIP","CLOSE","NOSTRIL_B","PUPIL_A","UP_A","CORNER_B","JAW_B")){
+                    for(signal in listOf("PRESS","FLARE","DRIFT","TRAVEL","EYE_A","EYE_B","HEAD","SPAN","TIP","CLOSE","NOSTRIL_B","PUPIL_A","UP_A","CORNER_B","JAW_B")){
                         val on=live.plan().on(signal)
                         hit("i27_toggle_"+signal);check(live.plan().on(signal)!=on)
                         hit("i27_toggle_"+signal);check(live.plan().on(signal)==on)
@@ -239,7 +243,7 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 saveWorkflowScreenshot(test,app,"Interview27Page"+i+end)
             }
             hit("i27_work47")
-            for((tag,name)in listOf("timeline" to "Timeline","read0" to "Intervals","timeline" to "", "event0" to "Event","next" to "Step","timeline" to "","pair" to "Compare","choose2800" to "","choose14500" to "","playBoth" to "SideBySide","speech" to "Speech","files" to "Files")){
+            for((tag,name)in listOf("timeline" to "Timeline","summary51" to "Summary","timeline" to "","read0" to "Intervals","timeline" to "", "event0" to "Event","next" to "Step","timeline" to "","pair" to "Compare","choose2800" to "","choose14500" to "","playBoth" to "SideBySide","speech" to "Speech","files" to "Files")){
                 hit("i47_"+tag)
                 if(name.isNotEmpty()){
                     android.os.SystemClock.sleep(if(name=="Event" || name=="Intervals" || name=="SideBySide")2100 else 650)

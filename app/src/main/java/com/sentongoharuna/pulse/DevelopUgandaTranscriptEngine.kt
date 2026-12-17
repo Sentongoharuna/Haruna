@@ -36,7 +36,8 @@ object DevelopUgandaTranscriptEngine {
     private data class PcmInfo(
         val file: File,
         val sampleRate: Int,
-        val channelCount: Int
+        val channelCount: Int,
+        val offsetMs:Long
     )
 
     private data class TimedWord(
@@ -148,6 +149,7 @@ object DevelopUgandaTranscriptEngine {
             codec.configure(sourceFormat, null, null, 0)
             codec.start()
 
+            val firstAudioMs=(extractor.sampleTime/1000L).coerceAtLeast(0L)
             var inputDone = false
             var outputDone = false
             val info = MediaCodec.BufferInfo()
@@ -247,8 +249,10 @@ object DevelopUgandaTranscriptEngine {
             return PcmInfo(
                 file = outputFile,
                 sampleRate = sampleRate,
-                channelCount = max(1, channels)
+                channelCount = max(1, channels),offsetMs=firstAudioMs
             )
+        } catch(e:Exception){
+            outputFile.delete();throw e
         } finally {
             try {
                 codec?.stop()
@@ -330,9 +334,9 @@ object DevelopUgandaTranscriptEngine {
                 )
 
                 parts?.forEach { part ->
-                    val raw = part.rawText.trim()
+                    val raw = (part.formattedText?.takeIf{it.isNotBlank()} ?: part.rawText).trim()
                     if (raw.isNotBlank()) {
-                        val item = TimedWord(part.timestampMillis, raw)
+                        val item = TimedWord(part.timestampMillis+pcm.offsetMs, raw)
                         if (timedWords.none {
                                 it.timeMs == item.timeMs && it.text == item.text
                             }) {
@@ -443,6 +447,7 @@ object DevelopUgandaTranscriptEngine {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING,RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pfd)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, pcm.channelCount)
             putExtra(
@@ -462,6 +467,8 @@ object DevelopUgandaTranscriptEngine {
 
         try {
             recognizer.startListening(intent)
+            val length=pcm.file.length()*1000L/maxOf(1L,pcm.sampleRate.toLong()*pcm.channelCount*2)
+            main.postDelayed({if(!completed.get())finish("TIME LIMIT","No final on-device recognition result.")},length*2+30000L)
         } catch (_: Exception) {
             finish(
                 "FAILED",
@@ -521,3 +528,4 @@ object DevelopUgandaTranscriptEngine {
             else -> "CODE $error"
         }
 }
+

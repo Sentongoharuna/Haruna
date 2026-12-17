@@ -36,6 +36,10 @@ internal class Regions47{
         var closing=-1L
         var blinks=0
         var blink=0L
+        var blinkQuality=0
+        var relaxed=0f
+        var relaxedN=0
+        var lastRatio=1f
         val openA=ArrayDeque<Float>()
         val openB=ArrayDeque<Float>()
     }
@@ -59,15 +63,15 @@ internal class Regions47{
         if(nc<4 || ne<6 || sum<50 || edge/ne-core/nc<9f)return null
         return PointF(dx/sum/b.width,dy/sum/b.height)
     }
-    fun read(b:Bitmap,ms:Long,plan:Plan27,id:Int,p:List<PointF>,original:Map<Signal27,Float>,yaw:Float?):Region47{
+    fun read(b:Bitmap,ms:Long,plan:Plan27,id:Int,p:List<PointF>,original:Map<Signal27,Float>,yaw:Float?,axes:Axes51?=null):Region47{
         tracks.entries.removeAll{ms-it.value.last>450 || ms<it.value.last}
         val t=tracks.getOrPut(id){Base().apply{start=ms}}
         val aspect=b.width.toFloat()/b.height
         fun d(i:Int,j:Int)=hypot(p[i].x-p[j].x,(p[i].y-p[j].y)/aspect)
         val span=max(.002f,d(234,454))
-        fun units(i:Int,j:Int)=d(i,j)*100/span
+        fun units(i:Int,j:Int)=axes?.distance(i,j) ?: d(i,j)*100/span
         val axis=atan2((p[263].y-p[33].y)/aspect,p[263].x-p[33].x)
-        fun vertical(i:Int,j:Int)=100*((p[i].y-p[j].y)*cos(axis)/aspect-(p[i].x-p[j].x)*sin(axis))/span
+        fun vertical(i:Int,j:Int)=axes?.y(i,j) ?: 100*((p[i].y-p[j].y)*cos(axis)/aspect-(p[i].x-p[j].x)*sin(axis))/span
         val v=original.toMutableMap()
         fun add(s:Signal27,a:Float){if(a.isFinite() && plan.on(s.name))v.putIfAbsent(s,a)}
         val eyeA=100*d(159,145)/max(.001f,d(33,133))
@@ -85,16 +89,38 @@ internal class Regions47{
         val relA=eyeA/openA;val relB=eyeB/openB
         if(abs(yaw ?: 0f)>58f || span*b.width<76f){t.wasOpen=false;t.closing=-1}
         else if(min(relA,relB)>.73f && eye>16f){
-            if(t.closing>=0 && ms-t.closing in 25L..470L){t.blinks++;t.blink=ms-t.closing}
+            if(t.closing>=0){
+                val end=if(t.lastRatio<.73f) t.last+((ms-t.last)*((.73f-t.lastRatio)/max(.001f,min(relA,relB)-t.lastRatio)).coerceIn(0f,1f)).roundToLong() else ms
+                val length=end-t.closing
+                if(length in 25L..470L){t.blinks++;t.blink=length;t.blinkQuality=min(t.blinkQuality,(110-(ms-t.last)/2).toInt())}
+            }
             t.wasOpen=true;t.closing=-1L
         }else if(t.wasOpen && t.openA.size>=6 && t.openB.size>=6 &&
-            max(relA,relB)<.66f && min(relA,relB)<.54f){t.closing=ms;t.wasOpen=false}
+            max(relA,relB)<.66f && min(relA,relB)<.54f){
+            val crossing=((t.lastRatio-.60f)/max(.001f,t.lastRatio-min(relA,relB))).coerceIn(0f,1f)
+            t.closing=if(t.lastRatio>.60f)t.last+((ms-t.last)*crossing).roundToLong() else ms
+            t.blinkQuality=(110-(ms-t.last)/2).toInt()
+            t.wasOpen=false
+        }
+        t.lastRatio=min(relA,relB)
         if(ms-t.start>=5000L)add(Signal27.BLINK,t.blinks*60000f/(ms-t.start))
         if(t.blink>0)add(Signal27.CLOSE,t.blink.toFloat())
         add(Signal27.UP_A,vertical(159,33));add(Signal27.LOW_A,vertical(145,33))
         add(Signal27.UP_B,vertical(386,263));add(Signal27.LOW_B,vertical(374,263))
-        add(Signal27.BROW_A,vertical(33,105));add(Signal27.BROW_B,vertical(263,334))
-        add(Signal27.CHEEK_A,vertical(50,33));add(Signal27.CHEEK_B,vertical(280,263))
+        val browA=(vertical(33,105)*2+vertical(33,107)+vertical(33,70))/4
+        val browB=(vertical(263,334)*2+vertical(263,336)+vertical(263,300))/4
+        add(Signal27.BROW_A,browA);add(Signal27.BROW_B,browB)
+        if(plan.on("BROW"))v[Signal27.BROW]=(browA+browB)/2
+        if(plan.on("ASYM"))v[Signal27.ASYM]=abs(browA-browB)
+        add(Signal27.FLARE,units(98,327))
+        // Visible vermilion thickness relative to this track's own closed-mouth reference.
+        // Do not infer pressure from an open mouth.
+        val thickness=(units(0,13)+units(14,17))*100/max(1f,units(61,291))
+        if(units(13,14)<2.2f && abs(yaw ?:0f)<40f && span*b.width>90f && thickness>0){
+            if(ms-t.start<plan.baseMs || t.relaxedN<4){t.relaxedN++;t.relaxed+=(thickness-t.relaxed)/t.relaxedN}
+            else add(Signal27.PRESS,(100*(1-thickness/t.relaxed)).coerceIn(0f,100f))
+        }
+        add(Signal27.CHEEK_A,(vertical(50,33)*2+vertical(101,33)+vertical(205,33))/4);add(Signal27.CHEEK_B,(vertical(280,263)*2+vertical(330,263)+vertical(425,263))/4)
         add(Signal27.NOSE,vertical(1,168));add(Signal27.NOSTRIL_A,units(98,2));add(Signal27.NOSTRIL_B,units(327,2))
         add(Signal27.UPPER,units(0,13));add(Signal27.LOWER,units(14,17))
         add(Signal27.CORNER_A,vertical(61,1));add(Signal27.CORNER_B,vertical(291,1))
@@ -124,6 +150,7 @@ internal class Regions47{
         val ratios=mutableMapOf<Signal27,Float>()
         val quality=mutableMapOf<Signal27,Int>()
         val pixels=span*b.width
+        val light=mutableMapOf<Int,Float>()
         for((s,x) in v){
             val pt=p.getOrNull(s.point) ?:continue
             // Observation quality measures available pixels, track continuity, pose and edge clipping.
@@ -133,6 +160,10 @@ internal class Regions47{
                 (1-((abs(yaw ?:0f)-35f)/65f).coerceIn(0f,.7f))*(.65f+.35f*min(t.count,5)/5)
             if(s.point>=478)score=min(score,original[Signal27.VIS] ?:score)
             if(s==Signal27.PUPIL_A || s==Signal27.PUPIL_B)score*=.75f
+            val luma=light.getOrPut(s.point){exposure51(b,pt.x,pt.y,span*.04f)}
+            val room=min(luma,255f-luma)
+            score*=(.4f+room/70f).coerceAtMost(1f)
+            if(s==Signal27.CLOSE)score=min(score,t.blinkQuality.toFloat())
             quality[s]=score.roundToInt()
             if(score<50)continue
             val n=t.hits[s] ?:0
@@ -150,3 +181,4 @@ internal class Regions47{
         return result
     }
 }
+

@@ -49,7 +49,7 @@ internal class LivePass50(c:Context,val id:String) {
         closed=true
         val w=enc
         val ok=w!=null && keep && frames>=2 && runCatching{w.write(null,w.end+160000)}.isSuccess
-        w?.close();enc=null;out?.recycle();out=null
+        board.release();w?.close();enc=null;out?.recycle();out=null
         if(!ok || !file.renameTo(done))file.delete()
     }
     companion object{
