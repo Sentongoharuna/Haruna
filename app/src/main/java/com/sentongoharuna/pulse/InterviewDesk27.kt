@@ -114,9 +114,12 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
     private fun home(){
         val b=group("01   /   Interview Cam",0)
         access(b)
+        button(row(b),"Burn into saved video","import48",true){close();a.pickInterview48()}
+        if(a.hasOriginal48())button(row(b),"Rebuild last interview","retry48"){close();a.rebuildInterview48()}
+        if(a.hasAnalysis48())button(row(b),"Play facial analysis","play48",true){close();a.playAnalysis48()}
         val p=live.plan()
         line(b,Plan27.looks[p.style]+"   ·   "+Signal27.entries.count{p.on(it.name)}+" channels",14,skin.ink)
-        line(b,if(!live.enabled)"Readings are off. You can still record."
+        line(b,if(!live.enabled)"Readings off. Only the clean video will be recorded."
             else if(p.on("Burn into video"))"Clean master + video with permanent graphics" else "No movement graphics in the saved video")
         val r=row(b)
         button(r,"Set up","setup"){step(1)}
@@ -206,7 +209,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         toggle(b,"Live preview")
         toggle(b,"Burn into video","Permanent movement graphics")
         listOf("Review master","Every export frame","Baseline events","Question captions").forEach{toggle(b,it)}
-        line(b,"Enable permanent graphics to save the analysis master. Review adds a full-length video with selected event stills. Both copies go to Gallery.")
+        line(b,"Enable permanent graphics to save the analysis master. Review adds a full-length video with selected event stills. Find the marked video in the DU Facial Analysis album and the review in DU Interview Review.")
         toggle(b,"Clean copy in Gallery")
         line(b,"When off, the clean master stays private. You can still replay it until the app is removed. With graphics off, normal camera saving applies.")
         toggle(b,"Include brand panel","Additional brand telemetry")
@@ -235,7 +238,9 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val item=all.firstOrNull{it.optString("uri")==opened}?:all.firstOrNull()
         val b=group("01   /   Movement replay",0)
         if(item==null){
-            line(b,"No annotated takes yet. Enable permanent graphics before recording, then wait for the graph video to finish.")
+            line(b,"No annotated takes yet. Enable permanent graphics before recording or choose an existing video.")
+            button(row(b),"Burn into saved video","recover48",true){close();a.pickInterview48()}
+            if(a.hasOriginal48())button(row(b),"Rebuild last interview","repeat48"){close();a.rebuildInterview48()}
             button(row(b),"Recording settings","goRecord"){step(4)};return
         }
         val uri=Uri.parse(item.getString("uri"))
@@ -278,7 +283,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             scrub.postDelayed(this,250)
         }})
         val share=row(b)
-        button(share,"Share annotated","share",true){send(uri,"video/mp4")}
+        button(share,"Share analysis","share",true){send(uri,"video/mp4")}
         button(share,"Share clean","clean"){
             runCatching{
                 val u=if(clean.scheme=="file")FileProvider.getUriForFile(a,a.packageName+".camera.report",File(requireNotNull(clean.path))) else clean

@@ -85,7 +85,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val interviewTitleBurnIn: Boolean = false,
         val interviewMarkers: List<InterviewTakeMarker> = emptyList(),
         val interviewPlan: Plan27? = null,
-        val detail28: Detail28? = null
+        val detail28: Detail28? = null,
+        val savedInterview48:Boolean=false
     )
 
     data class Outcome(
@@ -137,7 +138,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val lastVideoTimeUs: Long,
         val videoSamples: Long,
         val timelineFingerprint: Long,
-        val hdr28: Boolean = false
+        val hdr28: Boolean = false,
+        val timestamps48:LongArray=longArrayOf(),
+        val audio48:Boolean=false,
+        val portrait48:Boolean=false
     )
 
     private data class PreparedAssemblyClip(
@@ -157,6 +161,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val frameRate: Int,
     )
 
+    internal val working48 get()=active || queue.isNotEmpty()
+    internal var onAnalysis48:((String,Uri,Uri)->Unit)?=null
     var onGraphProgress: ((String, Int?) -> Unit)? = null
 
     private val main = Handler(Looper.getMainLooper())
@@ -172,7 +178,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
         }
         TakeReplayArchive.capture(context, cleanUri, TakeReplayData(take.takeId, take.mode,
             take.recognition, telemetry, take.interviewSpeaker, take.interviewMarkers))
-        val plan31=(context as? android.app.Activity)?.let{IslandFeed.forHost(it).picture31}
+        val plan31=if(take.savedInterview48)null else (context as? android.app.Activity)?.let{IslandFeed.forHost(it).picture31}
         queue.addLast(Request(cleanUri, if(plan31==null)take else take.copy(detail28=plan31)))
         main.post { startNext() }
     }
@@ -263,11 +269,11 @@ class DevelopUgandaFivemods9DualOutputExporter(
 
         Thread {
             val cleanProbe = runCatching { probeUri(request.cleanUri) }
-            val strength=request.take.detail28?.takeIf{it.active && it.auto && it.recover29 &&
-                cleanProbe.getOrNull()?.hdr28==false}?.let {Room29.amount(context,request.cleanUri,it)} ?:0f
-            val grade=if(cleanProbe.getOrNull()?.hdr28==false)request.take.detail28?.let{
+            val strength=runCatching{request.take.detail28?.takeIf{it.active && it.auto && it.recover29 &&
+                cleanProbe.getOrNull()?.hdr28==false}?.let {Room29.amount(context,request.cleanUri,it)} ?:0f}.getOrDefault(0f)
+            val grade=runCatching{if(cleanProbe.getOrNull()?.hdr28==false)request.take.detail28?.let{
                 Scene31.resolveFile(context,request.cleanUri,it)
-            } else request.take.detail28
+            } else request.take.detail28}.getOrNull()
             val verified29=request.copy(room29=strength,take=request.take.copy(detail28=grade))
             val prepared = if (request.take.brandSelection?.show(Tag.INTEGRITY) == true) {
                 verified29.copy(sourceHash = runCatching { cleanHash(request.cleanUri) }.getOrNull())
@@ -277,7 +283,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 cleanProbe.fold(
                     onSuccess = { probe ->
                         currentRequest = prepared
-                        if (prepared.replayResult == null) prepareReviewedCaptions(prepared, probe)
+                        if(prepared.take.savedInterview48)startTransform(prepared,probe,null)
+                        else if (prepared.replayResult == null) prepareReviewedCaptions(prepared, probe)
                         else startTransform(prepared, probe, null, Outcome(prepared.take, prepared.cleanUri, null, ""))
                     },
                     onFailure = {
@@ -325,11 +332,35 @@ class DevelopUgandaFivemods9DualOutputExporter(
     }
 
     private fun startTransform(
+        request:Request, cleanProbe:Probe, confirmedCues:List<DevelopUgandaCaptionCue>?,
+        previous:Outcome?=null, reviewDoc47:org.json.JSONObject?=null, smaller48:Boolean=false
+    ){
+        if(currentRequest!==request)return
+        try{
+            encode48(request,cleanProbe,confirmedCues,previous,reviewDoc47,smaller48)
+        }catch(ex:Exception){
+            android.util.Log.e("DU27","Cannot start video export",ex)
+            transformer=null
+            if(!retry48(request,cleanProbe,confirmedCues,previous,reviewDoc47,smaller48)){
+                complete(previous?.copy(detail=previous.detail+" • secondary export failed") ?:
+                    Outcome(request.take,request.cleanUri,null,"Could not start export: "+ex.message))
+            }
+        }
+    }
+    private fun retry48(request:Request,probe:Probe,cues:List<DevelopUgandaCaptionCue>?,previous:Outcome?,doc:org.json.JSONObject?,already:Boolean):Boolean{
+        if(already || request.take.interviewPlan?.on("Burn into video")!=true ||
+            (previous!=null && doc==null) || minOf(probe.width,probe.height)<=1080)return false
+        main.postDelayed({startTransform(request,probe,cues,previous,doc,true)},450L)
+        return true
+    }
+
+    private fun encode48(
         request: Request,
         cleanProbe: Probe,
         confirmedCues: List<DevelopUgandaCaptionCue>?,
         previous: Outcome? = null,
         reviewDoc47:org.json.JSONObject?=null,
+        smaller48:Boolean
     ) {
         val exportDirectory = File(context.cacheDir, "fivemods9_dual_output").apply { mkdirs() }
         val temp = File(exportDirectory, "${request.take.takeId}_${System.currentTimeMillis()}.mp4")
@@ -344,7 +375,11 @@ class DevelopUgandaFivemods9DualOutputExporter(
 
         val effects=mutableListOf<androidx.media3.common.Effect>()
         val detail=request.take.detail28?.takeIf{it.active && it.auto && previous==null && !cleanProbe.hdr28}
-        if(detail!=null)effects+=DetailEffect28(detail,request.room29)
+        if(smaller48){
+            val height=if(cleanProbe.portrait48) (1080L*maxOf(cleanProbe.width,cleanProbe.height)/minOf(cleanProbe.width,cleanProbe.height)).toInt()/2*2 else 1080
+            effects+=androidx.media3.effect.Presentation.createForHeight(height)
+        }
+        if(detail!=null && !smaller48)effects+=DetailEffect28(detail,request.room29)
         if(overlays.isNotEmpty())effects+=OverlayEffect(overlays)
         val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(request.cleanUri).build())
             // One full-size render. Captions, graphics and face readings stay above the grade.
@@ -359,11 +394,11 @@ class DevelopUgandaFivemods9DualOutputExporter(
             ?.coerceIn(2_000_000L, if(detail!=null)150_000_000L else 80_000_000L)
             ?.toInt()
             ?: 18_000_000
-        val videoMime = cleanProbe.mime?.takeIf { it.startsWith("video/") } ?: MimeTypes.VIDEO_H264
+        val videoMime = if(smaller48)MimeTypes.VIDEO_H264 else cleanProbe.mime?.takeIf { it.startsWith("video/") } ?: MimeTypes.VIDEO_H264
         val encoderFactory = DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(
                 VideoEncoderSettings.Builder()
-                    .setBitrate(videoBitrate)
+                    .setBitrate(if(smaller48)minOf(videoBitrate,20_000_000) else videoBitrate)
                     .setiFrameIntervalSeconds(2f)
                     .build()
             )
@@ -382,7 +417,12 @@ class DevelopUgandaFivemods9DualOutputExporter(
                     Thread {
                         val outcome = runCatching {
                             val brandProbe = probeFile(temp)
-                            verifyFrameAlignment(cleanProbe, brandProbe)
+                            val faceLayer=overlays.filterIsInstance<InterviewExport27>().firstOrNull()
+                            val interview48=faceLayer!=null || reviewDoc47!=null
+                            if(previous==null && request.take.interviewPlan?.on("Burn into video")==true)requireNotNull(faceLayer){"Missing facial graphics layer"}
+                            faceLayer?.verify48()
+                            verifyFrameAlignment(cleanProbe,brandProbe,interview48)
+                            if(interview48 && cleanProbe.audio48 && !brandProbe.audio48)error("Audio track missing")
                             if(reviewDoc47!=null && previous!=null){
                                 val uri=publish(temp, request.take.takeId,"INTERVIEW_REVIEW")
                                 previous.brandUri?.let{Store47.link(context,it,uri)}
@@ -392,7 +432,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
                                 val uri = publish(temp, request.take.takeId, variant)
                                 previous.copy(recognitionUri = uri, detail = previous.detail + " • BOXES AND NAMES SAVED")
                             } else {
-                                val brandUri = publish(temp, request.take.takeId,if(overlays.any{it is InterviewExport27})"FACIAL_ANALYSIS" else "BRAND")
+                                val brandUri = publish(temp, request.take.takeId,if(faceLayer!=null) (if(smaller48)"FACIAL_ANALYSIS_FHD" else "FACIAL_ANALYSIS") else "BRAND")
                                 if(detail!=null)main.post {
                                     for(page in Cam19.values()){
                                         val pref=Detail28.prefs(context,page)
@@ -418,6 +458,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
                                 )
                             }
                         }.getOrElse {
+                            android.util.Log.e("DU27","Render validation failed",it)
+                            overlays.filterIsInstance<InterviewExport27>().forEach{layer->layer.discard48()}
                             previous?.copy(detail = previous.detail + if(reviewDoc47!=null)" • REVIEW FAILED " + it.message else " • BOXES AND NAMES SAVE FAILED: " + it.message) ?: Outcome(
                                 request.take,
                                 request.cleanUri,
@@ -429,6 +471,9 @@ class DevelopUgandaFivemods9DualOutputExporter(
                         main.post {
                             if (currentRequest !== request) return@post
                             val layer=overlays.filterIsInstance<InterviewExport27>().firstOrNull()
+                            if(previous==null && outcome.brandUri!=null && layer!=null){
+                                onAnalysis48?.invoke(request.take.takeId,request.cleanUri,outcome.brandUri)
+                            }
                             if(previous==null && outcome.brandUri!=null && layer!=null && request.take.interviewPlan?.on("Review master")==true){
                                 startTransform(request,cleanProbe,null,outcome,layer.doc47)
                             }else if ((previous==null || reviewDoc47!=null) && request.take.recognition.isNotEmpty()) {
@@ -446,6 +491,9 @@ class DevelopUgandaFivemods9DualOutputExporter(
                     transformer = null
                     temp.delete()
                     if (currentRequest !== request) return
+                    android.util.Log.e("DU27","Render failed",exception)
+                    overlays.filterIsInstance<InterviewExport27>().forEach{it.discard48()}
+                    if(retry48(request,cleanProbe,confirmedCues,previous,reviewDoc47,smaller48))return
                     if (previous != null) {
                         val failed=previous.copy(detail = previous.detail + if(reviewDoc47!=null)" • REVIEW RENDER FAILED" else " • BOXES AND NAMES RENDER FAILED")
                         if(reviewDoc47!=null && request.take.recognition.isNotEmpty())startTransform(request,cleanProbe,null,failed) else complete(failed)
@@ -746,7 +794,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
             ?.let { append('\n').append("OP ").append(it) }
     }
 
-    private fun verifyFrameAlignment(clean: Probe, brand: Probe) {
+    private fun verifyFrameAlignment(clean: Probe, brand: Probe, interview48:Boolean=false) {
         if (clean.videoSamples <= 0L || brand.videoSamples <= 0L) error("No video samples")
         if (clean.videoSamples != brand.videoSamples) error("Video sample count differs")
         val fps = clean.frameRate?.takeIf { it > 0 } ?: 30
@@ -761,7 +809,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         if (abs(clean.lastVideoTimeUs - brand.lastVideoTimeUs) > frameToleranceUs) {
             error("Timeline end differs")
         }
-        if (clean.timelineFingerprint != brand.timelineFingerprint) {
+        if (clean.timelineFingerprint != brand.timelineFingerprint &&
+            !(interview48 && InterviewBurn48.aligned(clean.timestamps48,brand.timestamps48))) {
             error("Frame timestamp sequence differs")
         }
     }
@@ -899,6 +948,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
         var mime: String? = null
         var frameRate: Int? = null
         var hdr28=false
+        val audio48=(0 until extractor.trackCount).any{extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true}
         for (index in 0 until extractor.trackCount) {
             val format = extractor.getTrackFormat(index)
             val candidate = format.getString(MediaFormat.KEY_MIME)
@@ -928,7 +978,11 @@ class DevelopUgandaFivemods9DualOutputExporter(
             times.firstOrNull() ?: -1L,
             times.lastOrNull() ?: -1L,
             times.size.toLong(),
-            fingerprint, hdr28
+            fingerprint, hdr28,times,audio48,
+            extractor.getTrackFormat(track).let{fmt->
+                val swap=fmt.containsKey(MediaFormat.KEY_ROTATION) && fmt.getInteger(MediaFormat.KEY_ROTATION)%180!=0
+                if(swap)width>height else height>width
+            }
         )
     }
 
@@ -936,10 +990,15 @@ class DevelopUgandaFivemods9DualOutputExporter(
         if (!temp.exists() || temp.length() <= 0L) error("Brand render is empty")
         val safeId = takeId.replace(Regex("[^A-Za-z0-9_-]"), "_")
         val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, "${safeId}_${variant}.mp4")
+            val name48=if(variant.startsWith("FACIAL_ANALYSIS"))"${variant}_${safeId}.mp4" else "${safeId}_${variant}.mp4"
+            put(MediaStore.Video.Media.DISPLAY_NAME,name48)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/develop.uganda")
+                put(MediaStore.Video.Media.RELATIVE_PATH,when {
+                    variant.startsWith("FACIAL_ANALYSIS")->"Movies/DU Facial Analysis"
+                    variant=="INTERVIEW_REVIEW"->"Movies/DU Interview Review"
+                    else->"Movies/develop.uganda"
+                })
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
         }

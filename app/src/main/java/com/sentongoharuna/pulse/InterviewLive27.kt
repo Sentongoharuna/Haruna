@@ -41,12 +41,19 @@ internal class InterviewLive27(
         private set
     val enabled get()=allowed && prefs.getBoolean("readings",true)
     fun plan():Plan27{
-        val off=prefs.getStringSet("off",setOf("Include brand panel"))?.toSet().orEmpty()
+        val off=prefs.getStringSet("off",setOf("Include brand panel","Clean copy in Gallery"))?.toSet().orEmpty()
         val tint=prefs.getInt("colour",0)
         return Plan27(style=prefs.getInt("style",0),tint=Plan27.palette.getOrNull(tint)?.takeIf{it!=0}?:CameraPreviewStyle.accent(host),
             opacity=prefs.getInt("opacity",94),size=prefs.getInt("size",100),sensitivity=prefs.getInt("sensitivity",50),
             pace=prefs.getInt("pace",100),density=prefs.getInt("density",3),thickness47=prefs.getInt("thickness47",100),baseMs=prefs.getInt("base",1200),
             off=off,requireTap=twoShot(),sweep45=Studio41.on(host,Cam19.INTERVIEW,90),grid45=Studio41.on(host,Cam19.INTERVIEW,91))
+    }
+    fun cleanFile48(name:String):java.io.File? {
+        val p=plan()
+        if(!enabled || !p.on("Burn into video") || p.on("Clean copy in Gallery"))return null
+        val folder=java.io.File(host.filesDir,"interview-originals")
+        if(!folder.isDirectory && !folder.mkdirs())return null
+        return java.io.File(folder,"$name.mp4")
     }
     fun permit(on:Boolean){
         allowed=on

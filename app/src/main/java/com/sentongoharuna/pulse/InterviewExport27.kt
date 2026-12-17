@@ -23,7 +23,13 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
     private val events=JSONArray()
     private val file=File(app.cacheDir,"take-"+UUID.randomUUID()+".csv")
     private var out:java.io.BufferedWriter?=null
-    private var count=0
+    @Volatile private var count=0
+    fun verify48(){
+        check(count>0){if(plan.requireTap && plan.picks.isEmpty())"No guest selected. Use Rebuild last interview." else "No face tracked. Check the light and face angle."}
+    }
+    fun discard48(){
+        runCatching{file.delete();Store47.file(app,trace47.id,".samples").delete()}
+    }
     private var eventAt=-1L
     private var released=false
     override fun onDraw(canvas:Canvas,presentationTimeUs:Long){

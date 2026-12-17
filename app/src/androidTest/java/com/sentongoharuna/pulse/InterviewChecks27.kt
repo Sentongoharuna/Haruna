@@ -15,6 +15,11 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     test.context.assets.open("fixture27.mp4").use{input->src.outputStream().use{input.copyTo(it)}}
     check(src.length()>100000)
     val dir=File(app.filesDir,"evidence27").apply{mkdirs()}
+    val pts48=longArrayOf(0,33001,66661,100000)
+    check(InterviewBurn48.aligned(pts48,longArrayOf(0,33000,66667,100000)))
+    check(!InterviewBurn48.aligned(pts48,longArrayOf(0,33000,100000)))
+    check(!InterviewBurn48.aligned(pts48,longArrayOf(0,33000,78000,100000)))
+    check(!InterviewBurn48.aligned(pts48,longArrayOf(0,33000,33000,100000)))
     val taps=Turns47()
     taps.reset("Test marker 1 · original view\nTest marker 2 · cropped view of the same take\nTest marker 3 · two moments from the same take")
     for(ms in listOf(600L,2450L,2800L,10500L,12000L,14000L,14500L,22500L,24000L,25100L,25400L,30300L))taps.tap(ms)
@@ -202,7 +207,8 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
             hit("is17_key_interview27")
             waitFor("Interview desk"){find("i27_page0")?.isShown==true}
             val live=ui{requireNotNull((cam as DevelopUgandaCameraActivity).readings27)}
-            check(!live.enabled)
+            check(!live.enabled && live.cleanFile48("test")==null)
+            check(ui{find("i27_import48")!=null})
             for(i in 0..5){
                 hit("i27_page"+i)
                 waitFor("Section $i"){find("i27_page"+i)?.isSelected==true}
@@ -241,6 +247,51 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
             hit("i27_close")
             waitFor("Interview return"){cam.hasWindowFocus() && find("i27_close")==null}
             check(!live.enabled)
+            if(fold){
+                val prefs=app.duSharedPreferences("interview27.takes",0)
+                val old=prefs.getString("last",null)
+                val source48=ui{
+                    live.permit(true)
+                    val file=requireNotNull(live.cleanFile48("phone48"))
+                    live.start()
+                    val p=live.finish("",emptyList())
+                    check(p.on("Burn into video") && p.on("Landmarks") && !p.on("Clean copy in Gallery"))
+                    live.permit(false)
+                    check(!live.enabled)
+                    file
+                }
+                test.context.assets.open("portrait48.mp4").use{stream->source48.outputStream().use{stream.copyTo(it)}}
+                val input=Uri.fromFile(source48)
+                val length=source48.length()
+                ui{
+                    live.prefs.edit().putStringSet("off",live.plan().off+setOf("Review master","Burn into video")).apply()
+                    live.host.burnSaved48(input)
+                }
+                val until=android.os.SystemClock.elapsedRealtime()+240000L
+                while(prefs.getString("last",null)==old && android.os.SystemClock.elapsedRealtime()<until)android.os.SystemClock.sleep(500)
+                val item=requireNotNull(prefs.getString("last",null))
+                check(item!=old){"Saved video did not produce an analysis master"}
+                val result=JSONObject(prefs.getString(item,"")!!)
+                check(result.getString("source")==input.toString() && result.getInt("count")>24)
+                check(length==source48.length() && !live.enabled)
+                val folder=File(app.filesDir,"evidence27").apply{mkdirs()}
+                source48.copyTo(File(folder,"PhoneSource48.mp4"),true)
+                val saved=File(folder,"PhoneAnalysis48.mp4")
+                app.contentResolver.openInputStream(Uri.parse(item))!!.use{stream->saved.outputStream().use{stream.copyTo(it)}}
+                val reader=MediaMetadataRetriever()
+                try{
+                    reader.setDataSource(saved.path)
+                    check(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")
+                    check(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)=="36")
+                    val still=requireNotNull(reader.readRecognitionFrame(600000L,960))
+                    check(still.height>still.width)
+                    File(folder,"Decoded-portrait48.png").outputStream().use{still.compress(Bitmap.CompressFormat.PNG,100,it)}
+                    still.recycle()
+                }finally{reader.release()}
+                live.prefs.edit().remove("off").apply()
+                android.os.SystemClock.sleep(450)
+                saveWorkflowScreenshot(test,app,"Interview48ReadyFold")
+            }
         }finally{finish(cam)}
     }
 }

@@ -41,10 +41,15 @@ internal class CameraTakeReview(
     private lateinit var annotatedButton: Button
     private lateinit var boxesButton: Button
 
+    private var waiting48=false
     fun onExportReady(source: Uri, annotated: Uri?, boxes: Uri?) {
         if (source != originalTake || panel.parent == null) return
         annotatedUri = annotated ?: annotatedUri
         boxesUri = boxes ?: boxesUri
+        if(waiting48 && annotated!=null && current==originalTake){
+            waiting48=false
+            load(annotated,"Facial analysis",true)
+        }
         annotatedButton.visibility = if (annotatedUri != null) View.VISIBLE else View.GONE
         boxesButton.visibility = if (boxesUri != null) View.VISIBLE else View.GONE
     }
@@ -57,6 +62,7 @@ internal class CameraTakeReview(
         this.inspectFormat = inspectFormat
         originalTake = original
         annotatedUri = branded
+        waiting48=preferAnnotated && branded==null && video && camera.readings27!=null
         boxesUri = recognition
         originalParams = FrameLayout.LayoutParams(preview.layoutParams as FrameLayout.LayoutParams)
         isVideo = video
@@ -71,7 +77,7 @@ internal class CameraTakeReview(
         if (inspectFormat) panel.addView(format)
         panel.addView(picture,LinearLayout.LayoutParams(-1,0,1f))
         if (video && onReplay != null) choices.addView(button("Take Replay", onReplay))
-        choices.addView(button("Original") { load(original,"Original",video) })
+        choices.addView(button("Original") { waiting48=false; load(original,"Original",video) })
         annotatedButton = button("Camera burn-in") { annotatedUri?.let { load(it, "Camera burn-in", true) } }
         boxesButton = button("Boxes and names") { boxesUri?.let { load(it, "Boxes and names", true) } }
         annotatedButton.visibility = if (branded == null) View.GONE else View.VISIBLE
@@ -84,7 +90,10 @@ internal class CameraTakeReview(
             ReviewSource.play(camera,uri,title.text.toString())
         })
         choices.addView(button("Share") {
-            val uri = current ?: return@button
+            val chosen = current ?: return@button
+            val uri = if(chosen.scheme=="file")runCatching{
+                androidx.core.content.FileProvider.getUriForFile(camera,camera.packageName+".camera.report",java.io.File(requireNotNull(chosen.path)))
+            }.getOrElse{Toast.makeText(camera,"Open Interview → Review to share",Toast.LENGTH_SHORT).show();return@button} else chosen
             val share = Intent(Intent.ACTION_SEND).apply {
                 type = if (isVideo) "video/mp4" else "image/*"
                 putExtra(Intent.EXTRA_STREAM, uri)

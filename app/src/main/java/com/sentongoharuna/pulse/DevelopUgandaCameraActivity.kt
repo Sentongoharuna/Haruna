@@ -239,14 +239,70 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             recordingActive = { recording != null },
             onFinished = ::f9HandleDualOutput,
         ).also { exporter ->
+            exporter.onAnalysis48 = { id,clean,uri ->
+                if(studioPrefs.getString("original",null)==clean.toString()){
+                    studioPrefs.edit().putString("branded_copy",uri.toString()).apply()
+                    studioReview?.onExportReady(clean,uri,null)
+                }
+                if(id==graphTakeId){
+                    reviewing48=true
+                    interviewCameraPrefs().edit().putString("last_graph_video",uri.toString()).apply()
+                }
+            }
             exporter.onGraphProgress = { id, percent ->
                 if (id == graphTakeId && ::brandResultView.isInitialized) {
-                    brandResultView.setWorking(percent?.toLong(), 100L, "Saving graph video", "Your original recording is saved")
+                    brandResultView.setWorking(percent?.toLong(), 100L,
+                        if(reviewing48)"Saving review video" else "Saving interview video",
+                        if(reviewing48)"Facial analysis is ready in Gallery" else "Keep Interview Cam open until saving finishes")
                 }
             }
         }
     }
     private var graphTakeId: String? = null
+    private var reviewing48=false
+    private val savedInterview48=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null && !isDestroyed && !isFinishing){
+            runCatching{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+            confirmBurn48(uri)
+        }
+    }
+    private fun rememberInterview48(uri:Uri){
+        interviewCameraPrefs().edit().putString("last_interview_clean",uri.toString()).remove("last_graph_video").apply()
+    }
+    internal fun hasOriginal48()=interviewCameraPrefs().contains("last_interview_clean")
+    internal fun hasAnalysis48()=interviewCameraPrefs().contains("last_graph_video")
+    internal fun playAnalysis48(){
+        interviewCameraPrefs().getString("last_graph_video",null)?.let{openInterviewVideo(Uri.parse(it))}
+    }
+    internal fun rebuildInterview48(){
+        interviewCameraPrefs().getString("last_interview_clean",null)?.let{confirmBurn48(Uri.parse(it))}
+    }
+    internal fun pickInterview48(){
+        if(studioRecording() || f9DualOutputExporter.working48){toast("Finish recording or saving first");return}
+        savedInterview48.launch(arrayOf("video/*"))
+    }
+    private fun confirmBurn48(uri:Uri){
+        if(studioRecording() || f9DualOutputExporter.working48){toast("Finish recording or saving first");return}
+        AlertDialog.Builder(this).setTitle("Burn into saved video")
+            .setMessage("Confirm permission from everyone in the video. This phone will automatically track visible faces and save a new copy with facial lines and readings in DU Facial Analysis. The source stays untouched. Keep Interview Cam open while saving.")
+            .setPositiveButton("I have permission"){_,_->burnSaved48(uri)}
+            .setNegativeButton("Cancel",null).show()
+    }
+    internal fun burnSaved48(uri:Uri){
+        val live=readings27?:return
+        if(studioRecording() || f9DualOutputExporter.working48){toast("Finish recording or saving first");return}
+        val meta=InterviewBurn48.saved(live.plan())
+        rememberInterview48(uri)
+        rememberOriginal(uri,true)
+        graphTakeId=meta.takeId
+        reviewing48=false
+        if(::brandResultView.isInitialized){
+            brandResultGeneration++
+            brandResultView.setOnClickListener(null)
+            brandResultView.setWorking(null,null,"Burning facial analysis","Keep Interview Cam open")
+        }
+        f9DualOutputExporter.enqueue(uri,meta)
+    }
     private val participantDesk = ParticipantDesk(this)
     internal fun showParticipants() = participantDesk.showRoster()
     private val recognitionDesk = RecognitionReferenceDesk(this, participantDesk)
@@ -12484,6 +12540,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             else DevelopUgandaFivemods8Theme.warning
         )
         val currentGraph = outcome.take.interviewDisclaimer && graphTakeId == outcome.take.takeId
+        if(currentGraph && outcome.take.interviewPlan?.on("Burn into video")==true && !outcome.complete){
+            val reason=outcome.detail.substringAfterLast(": ").take(100)
+            if(::brandResultView.isInitialized){
+                brandResultGeneration++
+                brandResultView.setFailure("Analysis missing · tap to retry",reason)
+                brandResultView.isFocusable=true
+                brandResultView.setOnClickListener{rebuildInterview48()}
+            }
+            toast("Original kept • $reason")
+            return
+        }
         if (::brandResultView.isInitialized && (!outcome.take.interviewDisclaimer || currentGraph)) {
             val generation = ++brandResultGeneration
             if (outcome.complete) {
@@ -12522,10 +12589,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
         if (outcome.take.interviewDisclaimer && outcome.brandUri != null) {
-            interviewCameraPrefs().edit()
-                .putString("last_graph_video", outcome.brandUri.toString()).apply()
+            if(currentGraph && outcome.take.interviewPlan?.on("Burn into video")==true)
+                interviewCameraPrefs().edit().putString("last_graph_video", outcome.brandUri.toString()).apply()
             toast(if(outcome.take.interviewPlan?.on("Burn into video")==false)"Interview saved without movement graphics"
-                else "Interview ready • open Review in Interview Intelligence")
+                else "Facial analysis saved • Gallery → DU Facial Analysis")
         } else toast("${outcome.take.takeId}: CLEAN + BRAND saved to Gallery")
         when (outcome.take.mode) {
             "STATUS" -> outcome.brandUri?.let {
@@ -12579,11 +12646,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
     private fun f9ShowInterviewSettingsSheet() {
         val items = arrayOf("Focus and framing", "Readings and graphs", "Preview layout",
-            "Open last graph video", "More settings", "Speaker and answer marks", "Replay last interview", "Interview Intelligence")
+            "Play facial analysis", "More settings", "Speaker and answer marks", "Replay last interview", "Interview Intelligence",
+            "Burn into saved video", "Rebuild last interview")
         AlertDialog.Builder(this)
             .setTitle("Interview settings")
             .setItems(items) { _, which ->
                 when (which) {
+                    9 -> if(hasOriginal48())rebuildInterview48() else pickInterview48()
+                    8 -> pickInterview48()
                     7 -> readings27?.show()
                     0 -> interviewPictureControls()
                     1 -> f9ShowInterviewReadoutOptions()
@@ -16214,13 +16284,17 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .setTitle("INTERVIEW CAM • CONSENT")
             .setMessage(
                 "Tell the subject that they are being recorded. Get permission from everyone in frame. " +
-                    "Interview Cam measures visible movement on this phone. Analysis and review videos can include permanent graphics and captions. Reports are private. Selected video copies go to Gallery. " +
+                    "With permission, Interview Cam measures visible movement on this phone. " +
+                    (if(readings27?.plan()?.on("Burn into video")==true)"Facial lines and readings are saved in DU Facial Analysis. Wait for Play facial analysis before sharing. "
+                    else "Permanent graphics are OFF. Enable them in Interview Intelligence → Record. ") +
+                    "Close records a clean video only. " +
                     "These readings cannot establish intent or truthfulness. Open the Island → Interview Intelligence to customise or stop readings."
             )
             .setPositiveButton("I have permission") { _, _ ->
                 prefs.edit().putBoolean("consent_notice_seen", true).apply()
                 readings27?.permit(true)
             }
+            .setNeutralButton("Saved video") { _, _ -> pickInterview48() }
             .setNegativeButton("CLOSE") { _, _ -> readings27?.permit(false) }
             .setOnCancelListener { readings27?.permit(false) }
             .show()
@@ -16741,11 +16815,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             // replaces or rewrites CameraX's track.
             tabletop?.beforeRecording()
             // Keep a recoverable source for comparison even when Gallery should receive only the annotated take.
-            val original27=readings27?.let{live->
-                if(live.enabled && live.plan().on("Burn into video") && !live.plan().on("Clean copy in Gallery"))
-                    java.io.File(java.io.File(filesDir,"interview-originals").apply{mkdirs()}, "$diagnosticName.mp4")
-                else null
-            }
+            val original27=readings27?.cleanFile48(diagnosticName)
             val prepared = if(original27!=null)vc.output.prepareRecording(this,
                 androidx.camera.video.FileOutputOptions.Builder(original27).build())
                 else vc.output.prepareRecording(this, outputOptions)
@@ -16784,6 +16854,13 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             crashSafeTake?.onSegmentStarting(diagnosticName,original27?.absolutePath)
                             if (isInterviewCamera()) {
                                 readings27?.start()
+                                readings27?.let{live->
+                                    toast(when {
+                                        !live.enabled || !live.plan().on("Burn into video")->"Clean recording • permanent facial graphics off"
+                                        live.plan().requireTap->"Tap the guest to include facial graphics"
+                                        else->"Facial lines and readings will be added after Stop"
+                                    })
+                                }
                                 interviewTakeMarkers.clear()
                                 interviewStatusAtNs = SystemClock.elapsedRealtimeNanos()
                                 markRow47?.visibility=View.VISIBLE
@@ -16946,7 +17023,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 event.recordingStats.numBytesRecorded.coerceAtLeast(0L)
                             v255RecordedDurationNs = event.recordingStats.recordedDurationNanos
                             v255RecordedBytes = bytes
-                            val cleanUri = event.outputResults.outputUri
+                            val cleanUri = original27?.let { Uri.fromFile(it) } ?: event.outputResults.outputUri
+                            if(!hadError && isInterviewCamera())rememberInterview48(cleanUri)
                             if (!hadError) {
                                 ResolutionReceipt.save(this,cleanUri,resolutionRequest)
                                 rememberOriginal(cleanUri,true)
@@ -17045,7 +17123,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                         DevelopUgandaFivemods8Theme.warning
                                     }
                                 )
-                                toast(
+                                if(!isInterviewCamera())toast(
                                     if (safetyAudioFinal?.outputPath != null) {
                                         "CLEAN + limited primary / -12dB safety audio saved"
                                     } else {
@@ -17070,6 +17148,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 f9ActiveTake = null
                                 if(masterVideo.clean && f9Take?.interviewPlan?.on("Burn into video")!=true) {
                                     statusView.text="Original video saved · checking file"
+                                    if(isInterviewCamera())toast("Clean video only • use Burn into saved video to add readings")
                                 } else if (f9Take == null) {
                                     statusView.text = "CLEAN SAVED • BRAND MISSING • metadata hand-off failed"
                                     statusView.setTextColor(DevelopUgandaFivemods8Theme.warning)
@@ -17077,6 +17156,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 } else {
                                     statusView.text = "CLEAN SAVED • BRAND SAVING"
                                     if (::brandResultView.isInitialized) {
+                                        reviewing48=false
                                         graphTakeId = f9Take.takeId.takeIf { f9Take.interviewDisclaimer }
                                         brandResultView.setOnClickListener(null)
                                         brandResultView.isClickable = false
@@ -17085,14 +17165,14 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                         brandResultView.setWorking(
                                             null,
                                             null,
-                                            if (f9Take.interviewDisclaimer) "Saving graph video" else "BRAND EXPORT",
+                                            if (f9Take.interviewPlan?.on("Burn into video")==true) "Burning facial analysis" else "BRAND EXPORT",
                                             "Original recording saved",
                                         )
                                     }
                                     if (f9Take.interviewDisclaimer) {
                                         interviewCameraPrefs().edit().putString("last_interview_clean", cleanUri.toString()).apply()
                                     }
-                                    f9DualOutputExporter.enqueue(event.outputResults.outputUri, f9Take)
+                                    f9DualOutputExporter.enqueue(cleanUri, f9Take)
                                     // Keep TikTok's pre-existing delivery job independent of
                                     // BRAND success. STATUS is intentionally different: it
                                     // encodes only after its marked BRAND master is ready.
