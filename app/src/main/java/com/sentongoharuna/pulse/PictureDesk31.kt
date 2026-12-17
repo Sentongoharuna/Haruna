@@ -249,6 +249,8 @@ internal class PictureDesk31(private val engine:Engine20){
         key(row(tail),"resetStage","Restore "+Studio41.titles[section41]+" defaults"){
             val edit=prefs.edit()
             for(i in (section41*20+1)..(section41*20+20))edit.remove("switch$i").remove("adjust$i")
+            if(section41==1)edit.remove("adjust360").remove("adjust361")
+            if(section41==3)edit.remove("slow44").remove("lapse44")
             if(section41==0)edit.remove("manual41").remove("pointX").remove("pointY")
             edit.apply();draw()
         }

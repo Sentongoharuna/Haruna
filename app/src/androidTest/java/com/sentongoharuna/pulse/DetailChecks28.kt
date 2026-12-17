@@ -216,11 +216,37 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             snap("Studio"+Studio41.stage)
             hit("p31_switch"+sid)
             check(Studio41.on(app,page,sid)==prev41)
+            val audit=File(app.filesDir,"evidence28").also{it.mkdirs()}
+            val report45=File(audit,"controls"+suffix+".txt")
+            report45.writeText("Main / "+suffix+" / Studio switch round trips\n")
             for(s in 0..4){
                 hit("p31_section"+s)
                 check(find("p31_switch"+(20*s+1))!=null)
                 if(s!=4)snap("Studio"+(41+s))
+                for(i in 1..20){
+                    val no=s*20+i
+                    val before=Studio41.on(app,page,no)
+                    val tag="p31_switch"+no
+                    hit(tag)
+                    check(Studio41.on(app,page,no)!=before){"No change for "+tag}
+                    check(prefs.getBoolean("switch"+no,before)!=before)
+                    hit(tag)
+                    check(Studio41.on(app,page,no)==before){"Second press failed for "+tag}
+                    check(prefs.getBoolean("switch"+no,!before)==before)
+                    report45.appendText(no.toString()+"  "+Studio41.labels[s][i-1]+"   "+before+" -> "+(!before)+" -> "+before+"\n")
+                }
             }
+            val saved=Setup45.encode(app)
+            val main45=page.name
+            check(saved.getJSONObject(main45).has("switch100"))
+            val keep=prefs.getBoolean("switch100",false)
+            prefs.edit().putBoolean("switch100",!keep).apply()
+            Setup45.apply45(app,org.json.JSONObject(saved.toString()))
+            check(prefs.getBoolean("switch100",!keep)==keep)
+            check(prefs.getString("source",null)==u.toString())
+            check(DevelopUgandaCameraPage.entries.size==5)
+            for(c in DevelopUgandaCameraPage.entries)check(saved.has(c.name))
+            report45.appendText("100 switches restored. Five profile records validated. Source link retained.\n")
             hit("p31_tab0")
             hit("p31_SAMSUNG")
             check(Picture31.read(app,page).look==Look31.SAMSUNG)

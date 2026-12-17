@@ -105,10 +105,12 @@ internal class Setup45(private val a:Activity){
                 }
                 edit.apply()
             }
-            val look=InterfaceSkin().apply{pick(InterfaceSkin.Finish.valueOf(doc.getString("finish")))}
+            val look=InterfaceSkin.active(c).copy()
+            val saved=InterfaceSkin.Finish.valueOf(doc.getString("finish"))
+            if(look.finish!=saved || look.instrument30?.name.orEmpty()!=doc.optString("instrument",""))look.pick(saved)
             val instrument=doc.optString("instrument","")
-            if(instrument.isNotEmpty())Instrument30.entries.first{it.name==instrument}.applyTo(look)
-            InterfaceSkin.install(c,look)
+            if(instrument.isNotEmpty() && look.instrument30?.name!=instrument)Instrument30.entries.first{it.name==instrument}.applyTo(look)
+            if(look.spec.toString()!=InterfaceSkin.active(c).spec.toString())InterfaceSkin.install(c,look)
         }
         fun record(c:Context,p:Cam19,step:Int){
             if(!Studio41.on(c,p,100))return

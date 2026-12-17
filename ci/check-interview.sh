@@ -3,6 +3,7 @@ set -euo pipefail
 pkg=com.sentongoharuna.pulse.camera45
 mkdir -p interview-evidence
 save27(){
+  if [[ -n "${observer:-}" ]]; then kill "$observer" 2>/dev/null || true; fi
   for filename in $(adb shell run-as "$pkg" ls files/evidence27 | tr -d '\r'); do
     [[ "$filename" =~ ^[a-zA-Z0-9._-]+$ ]] || continue
     adb exec-out run-as "$pkg" cat "files/evidence27/$filename" > "interview-evidence/$filename"
@@ -12,13 +13,30 @@ save27(){
 }
 trap save27 EXIT
 timeout 90s adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+adb shell wm size 1080x1920
+adb shell wm density 400
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
+sleep 10
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera45)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
+# Only handle an ANR belonging to the emulator launcher. Leave any app
+# failure in place so the screen capture and exit status still report it.
+(
+  while sleep 3; do
+    current=$(timeout 6s adb shell dumpsys window windows | grep 'mCurrentFocus=' || true)
+    if [[ "$current" == *"Application Not Responding: com.google.android.apps.nexuslauncher"* ]] ||
+       [[ "$current" == *"Application Not Responding: com.android.launcher3"* ]]; then
+      echo "Restarting hung emulator launcher"
+      timeout 5s adb shell am force-stop com.google.android.apps.nexuslauncher || true
+      timeout 5s adb shell am force-stop com.android.launcher3 || true
+    fi
+  done
+) &
+observer=$!
 timeout 17m adb shell am instrument -w -e duCheck interview27 "$runner" | tee interview-evidence/instrumentation.txt
 grep -F 'OK (3 device tests)' interview-evidence/instrumentation.txt
