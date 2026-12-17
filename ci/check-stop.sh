@@ -42,3 +42,9 @@ test -n "$runner"
 observer=$!
 timeout 43m adb shell am instrument -w -e duCheck stop49 "$runner" | tee stop-evidence/instrumentation.txt
 grep -F 'OK (1 device tests)' stop-evidence/instrumentation.txt
+# The test image is new. Inspect all Movies folders, including the older automatic colour export.
+adb shell 'find /sdcard/Movies/ -iname "*.mp4"' | tr -d '\r' | tee stop-evidence/movies.txt
+test "$(wc -l <stop-evidence/movies.txt)" -eq 3
+grep -F 'DU Interview Clean/' stop-evidence/movies.txt
+grep -F 'DU Facial Analysis/' stop-evidence/movies.txt
+grep -F 'DU Interview Review/' stop-evidence/movies.txt

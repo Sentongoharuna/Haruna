@@ -17187,7 +17187,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 // now renders a separate rich Pro Color Master
                                 // in the background; a failure never replaces
                                 // or damages the original clip.
-                                if(!masterVideo.clean)runCatching {
+                                // Interview Cam owns its complete set of outputs. A default
+                                // colour profile must not quietly publish a fourth movie.
+                                if(!masterVideo.clean && !isInterviewCamera())runCatching {
                                     scheduleV233ColorMaster(
                                         event.outputResults.outputUri,
                                         diagnosticName
