@@ -1,10 +1,10 @@
-name: DU Camera 45 - Picture and recording
-# Builds V298.55 from the committed Android project.
+name: DU Camera 46 - Picture and recording
+# Builds V298.56 from the committed Android project.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29855-camera45-*']
+    branches: ['codex/du29856-camera46-*']
 
 permissions:
   contents: read
@@ -31,8 +31,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29855' app/build.gradle.kts
-          grep -F 'versionName = "298.55-field"' app/build.gradle.kts
+          grep -F 'versionCode = 29856' app/build.gradle.kts
+          grep -F 'versionName = "298.56-field"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -73,10 +73,10 @@ jobs:
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.camera45'" stage0-package.txt
-          grep -F "DU Camera 45" stage0-package.txt
-          grep -F "versionCode='29855'" stage0-package.txt
-          grep -F "versionName='298.55-field'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.camera46'" stage0-package.txt
+          grep -F "DU Camera 46" stage0-package.txt
+          grep -F "versionCode='29856'" stage0-package.txt
+          grep -F "versionName='298.56-field'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           unzip -Z1 "$apk" | awk -F/ '/^lib\// {print $2}' | sort -u > /tmp/abi
@@ -88,7 +88,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-45-APK-${{ github.run_number }}
+          name: DU-Camera-46-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           compression-level: 6
           if-no-files-found: error
@@ -97,7 +97,7 @@ jobs:
       - name: Publish build details
         uses: actions/upload-artifact@v4
         with:
-          name: DU45-build-${{ github.run_number }}
+          name: DU46-build-${{ github.run_number }}
           path: |
             island-apk.sha256
             island-source.txt
@@ -112,6 +112,8 @@ jobs:
           echo '7884960ea3eea2d29a1e25efccaf93894eec401b241ed29be64565f965cfd31c  /tmp/source27.mp4' | sha256sum -c -
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
           ffmpeg -v error -ss 1 -i /tmp/source27.mp4 -t 10 -an -vf scale=720:1280 -c:v libx264 -g 6 -bf 0 -crf 16 -pix_fmt yuv420p app/src/androidTest/assets/fixture27.mp4
+          # A synthetic Main 10 stream exercises the HLG header reader. It is not camera footage.
+          ffmpeg -v error -f lavfi -i 'testsrc2=size=320x240:rate=30' -frames:v 30 -pix_fmt yuv420p10le -c:v libx265 -x265-params 'pools=2:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc' -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc -tag:v hvc1 app/src/androidTest/assets/hlg46.mp4
           # Only the instrumentation package includes the clip.
           gradle --no-daemon -PduFieldStudio19=true -PduAbi40=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
           mkdir -p runner
@@ -121,7 +123,7 @@ jobs:
       - name: Stage Android test runner
         uses: actions/upload-artifact@v4
         with:
-          name: DU45-test-runner-${{ github.run_id }}
+          name: DU46-test-runner-${{ github.run_id }}
           path: runner/
           retention-days: 1
           if-no-files-found: error
@@ -142,7 +144,7 @@ jobs:
           java-version: "17"
       - uses: actions/download-artifact@v4
         with:
-          name: DU45-test-runner-${{ github.run_id }}
+          name: DU46-test-runner-${{ github.run_id }}
           path: runner
       - name: Install matching test package paths
         run: |
@@ -175,7 +177,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-45-${{ matrix.check }}-${{ github.run_number }}
+          name: DU-Camera-46-${{ matrix.check }}-${{ github.run_number }}
           path: |
             detail-evidence/
             interview-evidence/

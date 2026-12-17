@@ -55,9 +55,13 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     @Volatile private var target=0
     private var start=0L
     @Volatile private var actualFps=0.0
+    private var wanted46=0
+    @Volatile private var slow46=0
     private var samples=0
     fun prepare(info:CameraInfo?,resolution:RecordingResolution,enabled:Boolean,proHz:Int?,again:()->Unit):Boolean{
+        wanted46=if(enabled)resolution.fps ?: proHz ?: 0 else 0
         plan=if(enabled)MoviePlan.read(host,page) else MoviePlan()
+        if(wanted46==0 && plan.on)wanted46=MoviePlan.speeds[plan.fps].toIntOrNull() ?: 0
         if(plan.on && Studio41.on(app,page,53)){
             val lens=info?.let{Camera2CameraInfo.from(it).cameraId}
             val report=lens?.let{CameraDeviceProbe.latest?.lens(it)}
@@ -86,12 +90,14 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             budget44>0->(budget44*multiplier44).roundToInt()
             multiplier44!=1f && plan.rate==1->(VideoEngine.bitrate(if(resolution.wanted=="4K")2160 else 1080,hz ?: 30,1,1,150000000)/1e6*multiplier44).roundToInt()
             else->0}
-        val key=listOf(mbps44,Camera2CameraInfo.from(info).cameraId,plan,q,hz,finder,CameraDeviceProbe.latest?.measuredAt).joinToString("/")
+        val hold30=Studio41.on(app,page,102)
+        val efficient=Studio41.on(app,page,106) && mbps44==0
+        val key=listOf(hold30,efficient,mbps44,Camera2CameraInfo.from(info).cameraId,plan,q,hz,finder,CameraDeviceProbe.latest?.measuredAt).joinToString("/")
         if(ready==key) {format=cached;return true}
         if(inFlight!=key){
             inFlight=key
             val id=++token
-            VideoEngine.compute(host,info,plan,q,hz,finder,mbps44) {result->
+            VideoEngine.compute(host,info,plan,q,hz,finder,mbps44,hold30,efficient) {result->
                 if(token==id){
                     ready=key;inFlight=null;cached=result
                     if(host.window.decorView.isAttachedToWindow)again()
@@ -120,6 +126,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         val warning=when {
             f==null->notice.ifEmpty {"Camera profile · check file"}
             plan.range==2 && !f.hdr->"HLG unavailable · SDR"
+            wanted46>0 && wanted46!=f.hz->"Requested $wanted46 fps · bound ${f.hz} fps"
             plan.codec==0 && f.mime!="video/hevc"->"HEVC unavailable · H.264"
             plan.steady>0 && f.stab!=plan.steady->"Stabilisation fallback"
             else->notice
@@ -151,7 +158,11 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         previous=now;frames++
         if(start==0L){start=now;samples=0}
         samples++
-        if(now-start>=700_000_000L){actualFps=(samples-1)*1e9/(now-start);start=now;samples=1}
+        if(now-start>=700_000_000L){
+            actualFps=(samples-1)*1e9/(now-start)
+            slow46=if(target>0 && actualFps<target*.91 && now-start<1_400_000_000L)slow46+1 else 0
+            start=now;samples=1
+        }
     }
     @Synchronized fun begin(root:FrameLayout) {
         initialHeat44=if(Build.VERSION.SDK_INT>=29)power.currentThermalStatus else 0
@@ -164,10 +175,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         }
         previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
         detail=DetailReadings()
-        readOis=null;readEis=null;target=format?.hz ?: MoviePlan.speeds[plan.fps].toIntOrNull() ?: 0;running=true
+        slow46=0;readOis=null;readEis=null;target=format?.hz ?: wanted46;running=true
         line41=if(Studio41.on(app,page,17) && plan.on)"Target · "+(format?.text ?: "device profile") else ""
         if(Studio41.on(app,page,18) && notice.isNotEmpty())line41=notice
-        if((!plan.on || !plan.monitor) && line41.isEmpty() && 57 !in features43)return
+        if((!plan.on || !plan.monitor) && line41.isEmpty() && 57 !in features43 && (107 !in features43 || target==0))return
         val d=host.resources.displayMetrics.density
         val meter=TextView(host).apply {
             tag="v3_meter";setTextColor(Color.rgb(167,248,223));textSize=12f;gravity=Gravity.CENTER
@@ -188,7 +199,15 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             it.fps=actualFps.takeIf{v->v>0}
             it.gaps=gaps.takeIf{target>0 && frames>1}
         }
-        if(!running || !plan.on)return
+        if(!running)return
+        val slow=107 in features43 && slow46>=2
+        if(!plan.on){
+            banner?.apply{
+                visibility=if(slow)View.VISIBLE else View.GONE
+                text="Sensor below $target fps · check saved video"
+            }
+            return
+        }
         val now=SystemClock.elapsedRealtime()
         if(now-lastUpdate<250)return
         lastUpdate=now
@@ -207,12 +226,13 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         val gap=if(57 !in features43)"" else if(target==0)"Auto fps" else "Est. drops "+gaps
         live[page]=now to String.format(Locale.US,"REC  %02d:%02d  ·  %.1f fps  ·  %.1f Mbps\n",sec.toInt()/60,sec.toInt()%60,actualFps,mbps)+gap+"   /   "+audio
         banner?.let {v->
-            v.setTextColor(if(low || hot)0xffffc17c.toInt() else 0xffa7f8df.toInt())
+            v.setTextColor(if(slow || low || hot)0xffffc17c.toInt() else 0xffa7f8df.toInt())
             v.text=String.format(Locale.US,"%02d:%02d   %.1f fps   %.1f Mbps   %s\n",sec.toInt()/60,sec.toInt()%60,actualFps,mbps,gap)+audio+
                 (if(low)"\nLow storage" else "")+(if(hot)"\nPhone warming" else "")+
                 (if(detail.hint.isNotEmpty())"\n"+detail.hint else "")+
                 if(route?.label?.startsWith("Rerouted")==true)"\nInput changed" else ""
             if(line41.isNotEmpty())v.text=if(plan.monitor)v.text.toString()+"\n"+line41 else line41
+            if(slow)v.text=v.text.toString()+"\nSensor below $target fps · check saved video"
             if(77 in features43 && Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>initialHeat44)
                 v.text=v.text.toString()+"\nThermal status rising · "+initialHeat44+" → "+power.currentThermalStatus
             (v.parent as? FrameLayout)?.let { parent->
@@ -233,11 +253,12 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         Detail28.prefs(host,page).edit().putString("last31",event.outputResults.outputUri.toString()).remove("copy31").apply()
         val details41=Detail28.prefs(host,page)
         details41.edit().remove("hdr41").apply()
-        if(Studio41.on(app,page,16)){
+        if(16 in features43 || 109 in features43){
+            val verify46=109 in features43
             val uri=event.outputResults.outputUri
             val requested=plan.on && plan.range==2
             storage.execute{
-                val description=Studio41.verify(HdrRecordingFile.inspect(app,uri),requested)
+                val description=Studio41.verify(HdrRecordingFile.inspect(app,uri,verify46),requested)
                 if(details41.getString("last31",null)==uri.toString())
                     details41.edit().putString("hdr41",description).apply()
             }
@@ -262,7 +283,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             fun mode(v:Int?)=when(v){null->"unknown";0->"off";1->"on";2->"preview";else->v.toString()}
             appendLine("Last camera reading  ·  OIS "+mode(readOis)+" / EIS "+mode(readEis))
         }
-        VideoReport.queue(app,page,event.outputResults.outputUri,target,body)
+        VideoReport.queue(app,page,event.outputResults.outputUri,target,body,features43,if(plan.on && plan.codec==0)"HEVC" else if(plan.on)"H.264" else "",wanted46)
     }
     companion object {
         private val storage=Executors.newSingleThreadExecutor()

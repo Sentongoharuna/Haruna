@@ -62,7 +62,7 @@ internal object VideoReport {
         return Timing(delta.size*1e6/elapsed,missed,delta.last()/1e3,delta.count{it==0L},tick)
     }
     data class Result(val short:String,val body:String,val samples:Int,val seconds:Double,val audio:Boolean,val decoded:Int,val format44:List<String> = emptyList())
-    fun inspect(c:Context,uri:Uri,target:Int):Result {
+    fun inspect(c:Context,uri:Uri,target:Int,flags:Set<Int> = emptySet(),expected:String="",wanted:Int=target):Result {
         val media=MediaExtractor()
         try {
             media.setDataSource(c,uri,null)
@@ -94,7 +94,7 @@ internal object VideoReport {
                         }
                     }
             }.getOrNull() ?: num(f,MediaFormat.KEY_PROFILE)?.let{"profile code "+it} ?: "profile unknown"
-            val color=HdrRecordingFile.inspect(c,uri)
+            val color=HdrRecordingFile.inspect(c,uri,109 in flags)
             media.selectTrack(index)
             var count=0
             var stamps=LongArray(2048)
@@ -146,7 +146,11 @@ internal object VideoReport {
                 num(a,MediaFormat.KEY_CHANNEL_COUNT)?.let { append("  ·  "+it+" ch") }
                 num(a,MediaFormat.KEY_BIT_RATE)?.let {append("  ·  "+it/1000+" kbps")}
             }
-            val summary=""+w+" × "+h+"  ·  "+fmt(data.fps)+" fps\n"+codec+"  ·  "+mbps+"  ·  "+color.substringBefore('\n')
+            val extra46=buildList<String>{
+                if(108 in flags)add(Indoor46.transitions(presentation))
+                if(110 in flags)add(Indoor46.audit(codec,expected,wanted,data.fps,color))
+            }
+            val summary=""+w+" × "+h+"  ·  "+fmt(data.fps)+" fps\n"+codec+"  ·  "+mbps+"  ·  "+color.substringBefore('\n')+extra46.joinToString("",transform={"\n"+it})
             val minimum=min(w,h)
             val document=buildString {
                 appendLine(summary)
@@ -176,14 +180,14 @@ internal object VideoReport {
             return Result(summary,document,count,sec,a!=null,decoded,(62..64).map{Studio41.check44(w,h,data.fps,it,color)})
         }finally {media.release()}
     }
-    fun queue(c:Context,page:DevelopUgandaCameraPage,uri:Uri,target:Int,signal:String){
+    fun queue(c:Context,page:DevelopUgandaCameraPage,uri:Uri,target:Int,signal:String,flags:Set<Int> = emptySet(),expected:String="",wanted:Int=target){
         if(uri==Uri.EMPTY)return
         val app=c.applicationContext
         val key=page.name
         prefs(app).edit().putString(key+".uri",uri.toString()).putString(key+".summary","Checking saved file…").remove(key+".text").apply()
         val job=IslandActivityCentre.begin("Checking video",page)
         worker.execute {
-            val result=runCatching { inspect(app,uri,target) }.getOrNull()
+            val result=runCatching { inspect(app,uri,target,flags,expected,wanted) }.getOrNull()
             IslandActivityCentre.end(job,if(result==null)"Video check failed" else "Video checked")
             if(lastUri(app,page)==uri) {
                 result?.format44?.forEachIndexed{i,v->if(Studio41.on(app,page,62+i))Detail28.prefs(app,page).edit().putString("check"+(62+i),v).apply()}

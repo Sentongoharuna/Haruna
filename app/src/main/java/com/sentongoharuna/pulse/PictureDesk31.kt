@@ -83,26 +83,30 @@ internal class PictureDesk31(private val engine:Engine20){
     }
     private fun switches41(){
         val head=card("Camera "+(section41+41)+"   /   "+p.name)
-        val strip=row(head)
-        for(i in 0..(Studio41.stage-41))key(strip,"section"+i,Studio41.titles[i],section41==i){section41=i;draw()}
+        for(line in Studio41.titles.indices.chunked(3)){
+            val strip=row(head)
+            for(i in line)key(strip,"section"+i,Studio41.titles[i],section41==i){section41=i;draw()}
+        }
         val names=Studio41.labels[section41]
         val intro=when(section41){
             0->"Tap the subject in Scopes. Tracking follows the point in an adaptive SDR copy. Original files stay unchanged."
             1->"Detail changes apply to SDR copies. Use Scopes to measure edge strength. A high reading can also reflect noise. Temporal processing needs an additional frame buffer."
             2->"Use Pick subject from the Island. The motion options correct the SDR copy with a small crop. Use one ride mode. Start a new recording to collect sensor readings."
             3->"Capture controls depend on the selected lens. Gain and wind filtering affect the SDR copy only. Record a test and check its file report."
+            5->"101–106 control capture. 107–110 check the original. 111–119 grade the SDR copy only. Manual ISO, shutter and colour take priority."
             4->"Live advice uses preview samples. Interview graphics require consent. Configure tools, GPS and launch options on Main."
             else->""
         }
         head.addView(text(intro,13))
         for(group in 0..3){
-            val box=card(Studio41.titles[section41]+"   /   "+(group*5+1+20*section41)+"–"+(group*5+5+20*section41),group>=2)
+            val groupTitle=if(section41==5)listOf("Capture","File checks","Light","Colour and motion")[group] else Studio41.titles[section41]
+            val box=card(groupTitle+"   /   "+(group*5+1+20*section41)+"–"+(group*5+5+20*section41),group>=2)
             for(i in group*5 until group*5+5){
                 val id=section41*20+i+1
                 val active=Studio41.on(a,p,id)
                 flag(box,"switch$id",names[i],active){v->
                     prefs.edit().putBoolean("switch$id",v).apply()
-                    if(id in listOf(53,66,67,78))rebind44=true
+                    if(id in listOf(53,66,67,78,102,103,104,105,106))rebind44=true
                     if(id in 50..52 && v){
                         val other=prefs.edit()
                         (50..52).filter{it!=id}.forEach{other.putBoolean("switch$it",false)}
@@ -114,6 +118,32 @@ internal class PictureDesk31(private val engine:Engine20){
                 }
                 if(!active)continue
                 when(id){
+                    101->{
+                        val best=if(engine.mode()==ShootMode.VIDEO)listOf(androidx.camera.video.Quality.UHD,androidx.camera.video.Quality.FHD).firstOrNull{res?.possible31(true,30,it)==true} else null
+                        val name=when(best){
+                            androidx.camera.video.Quality.UHD->"Request 4K HLG10  ·  30"
+                            androidx.camera.video.Quality.FHD->"Request Full HD HLG10  ·  30"
+                            else->if(engine.mode()==ShootMode.VIDEO)"HLG30 unavailable on this lens" else "Switch to Video for HLG30"
+                        }
+                        key(row(box),"best46",name,ok=best!=null){
+                            if(best!=null && res?.apply31(true,30,best)==true){rebound=true;dialog.dismiss()}
+                            else toast("Profile unavailable. Check Capture.")
+                        }
+                        box.addView(text("Requests HEVC. Check the original in Review after recording.",12))
+                    }
+                    102->box.addView(text("Prefer a supported fixed 30 when requested. Explicit 24 and 60 remain available.",12))
+                    103->box.addView(text("Use a fixed sensor range when the lens advertises Full HD 30.",12))
+                    104->box.addView(text("Requests 50 Hz anti-banding during automatic metering on supported lenses.",12))
+                    105->box.addView(text("At record start, use measured motion and available ISO headroom.",12))
+                    106->box.addView(text("Save up to 18% of the High SDR budget. Custom bitrate and HDR stay unchanged.",12))
+                    107->box.addView(text("Warn after two slow camera readings. Check file timing in Review.",12))
+                    108->key(row(box),"timing46","Open last recording report"){page=3;draw()}
+                    109->box.addView(text(prefs.getString("hdr41",null) ?: "Compare the original file tags and video headers after recording.",12,ink))
+                    110->box.addView(text(VideoReport.recent(a,p) ?: "Record a clip to check the codec and colour tags.",12))
+                    111,112,113,117,118->control41(id,box,"Strength",Studio41.value(a,p,id,50))
+                    115,116->box.addView(text("Uses low-saturation samples in adaptive mode. Fixed white balance bypasses correction.",12))
+                    119->box.addView(text("Reject moving pixels in the stable-frame blend when Detail 32 is on.",12))
+                    120->key(row(box),"scope46","Show split in Scopes"){prefs.edit().putBoolean("scope31split",true).apply();page=1;draw()}
                     61->{
                         val remembered=Studio41.fold44(a,p)
                         box.addView(text(android.os.Build.MODEL+" · "+Studio41.panel44(a).substringAfterLast('.')+" · "+(remembered ?: "No format saved"),12))
@@ -249,6 +279,7 @@ internal class PictureDesk31(private val engine:Engine20){
         key(row(tail),"resetStage","Restore "+Studio41.titles[section41]+" defaults"){
             val edit=prefs.edit()
             for(i in (section41*20+1)..(section41*20+20))edit.remove("switch$i").remove("adjust$i")
+            if(section41==5)rebind44=true
             if(section41==1)edit.remove("adjust360").remove("adjust361")
             if(section41==3)edit.remove("slow44").remove("lapse44")
             if(section41==0)edit.remove("manual41").remove("pointX").remove("pointY")
@@ -557,7 +588,7 @@ internal class PictureDesk31(private val engine:Engine20){
         val source=(prefs.getString("last31",null) ?: prefs.getString("source",null))?.let{Uri.parse(it)}
         val copy=prefs.getString("copy31",null)?.let{Uri.parse(it)}
         c.addView(text(if(source==null)"Record a video with this camera first." else "Create a separate SDR video without titles or camera graphics."))
-        if(Studio41.on(a,p,16))prefs.getString("hdr41",null)?.let{c.addView(text(it,13,ink,true))}
+        if(Studio41.on(a,p,16) || Studio41.on(a,p,109))prefs.getString("hdr41",null)?.let{c.addView(text(it,13,ink,true))}
         if(Studio41.on(a,p,20) && source!=null && copy!=null){
             val measure=text("Reading both files…",12,ink)
             c.addView(measure)

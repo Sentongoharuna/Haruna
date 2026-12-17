@@ -25,6 +25,7 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             uniform sampler2D frame;
             varying vec2 uv;
             uniform sampler2D history42;
+            uniform float mid46,black46,top46,lamps46,wb46,tint46,yellow46,edge46,reject46;
             uniform float bits42,depth42,near42,far42,zoom42,prior42;
             float option42(float i){return mod(floor(bits42/exp2(i)),2.);}
             uniform float face41,local41,roll41,glass41,amber41,white41,sx41,sy41,focus41;
@@ -166,11 +167,31 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
                         float fringe=smoothstep(.03,.15,abs(chroma.r-chroma.b))*smoothstep(.08,.22,span);
                         outputRGB+=((nc-vec3(dot(nc,weights)))-chroma)*.31*fringe;
                     }
+                    // Extra work for SDR deliveries only. Evaluate the masks on the
+                    // source so that adjacent controls do not feed back into one another.
+                    float midBand=smoothstep(.12,.38,y)*(1.-smoothstep(.44,.79,y));
+                    float deepBand=smoothstep(.016,.082,y)*(1.-smoothstep(.105,.27,y));
+                    float midLift=.039*mid46*midBand*(1.-.55*warm*protect);
+                    float shadowLift=.026*black46*deepBand*(.60+.40*flatness);
+                    outputRGB+=vec3(midLift+shadowLift);
+                    float neutral46=1.-smoothstep(.043,.18,length(chroma));
+                    float gate46=neutral46*smoothstep(.045,.23,y)*(1.-smoothstep(.80,.965,y));
+                    outputRGB+=vec3(-wb46+tint46,-tint46,wb46+tint46)*gate46*.78;
+                    float yellowMask=smoothstep(.09,.43,min(s.r,s.g)-s.b)*(1.-smoothstep(.04,.21,abs(s.r-s.g)));
+                    outputRGB-=chroma*.135*yellowMask*yellow46;
+                    // Compress only the bright shoulder, preserving the pure white endpoint.
+                    float h46=clamp((y-.67)/.33,0.,1.);
+                    outputRGB-=vec3(.031*top46*h46*(1.-h46)*4.);
+                    float lampMask=smoothstep(.8,.985,y)*neutral46*lamps46;
+                    outputRGB=mix(outputRGB,vec3(dot(outputRGB,weights)),lampMask*.48);
                     if(prior42>.5){
                         vec3 prev=texture2D(history42,uv).rgb;
                         float steady=1.-smoothstep(.017,.093,length(prev-outputRGB));
                         float gate=mix(1.,steady,option42(10.));
-                        float blend42=option42(11.)*gate*steady*mix(.17,.41,dim);
+                        float moving46=smoothstep(.04,.14,abs(dot(prev,weights)-dot(outputRGB,weights)));
+                        float edgeMask46=smoothstep(.026,.109,span)*(1.-smoothstep(.33,.70,span));
+                        outputRGB+=vec3(clamp((y-a)*.35,-.013,.013)*moving46*edgeMask46*edge46*protect31);
+                        float blend42=option42(11.)*gate*steady*mix(.17,.41,dim)*(1.-reject46*smoothstep(.016,.055,length(prev-outputRGB)));
                         outputRGB=mix(outputRGB,prev,blend42);
                         outputRGB+=vec3((a-y)*flatness*dim*.25*steady*option42(10.));
                     }
@@ -194,7 +215,7 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
         override fun configure(inputWidth:Int,inputHeight:Int):Size{
             release42()
             width42=inputWidth;height42=inputHeight
-            if(!useHdr && p.field40 && (31 in p.flags41 || 32 in p.flags41) && inputWidth.toLong()*inputHeight<=9_000_000L){
+            if(!useHdr && p.field40 && (31 in p.flags41 || 32 in p.flags41 || (118 in p.flags41 && p.fine>0)) && inputWidth.toLong()*inputHeight<=9_000_000L){
                 val name=IntArray(1)
                 GLES20.glGenTextures(1,name,0);history=name[0]
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,history)
@@ -245,6 +266,18 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             gl.setFloatUniform("glass41",if(p.roll31==0)0f else enabled41(5))
             gl.setFloatUniform("amber41",if(p.tint31==0)0f else enabled41(8))
             gl.setFloatUniform("white41",if(p.tint31==0)0f else enabled41(9))
+            val scene46=p.indoor46
+            val light46=if(p.toe31>0)1f else 0f
+            val high46=if(p.roll31>0)1f else 0f
+            gl.setFloatUniform("mid46",enabled41(111)*scene46.mid*light46)
+            gl.setFloatUniform("black46",enabled41(112)*scene46.shadow*light46)
+            gl.setFloatUniform("top46",enabled41(113)*scene46.window*high46)
+            gl.setFloatUniform("lamps46",enabled41(114)*high46)
+            gl.setFloatUniform("wb46",if(p.tint31==0)0f else scene46.temperature)
+            gl.setFloatUniform("tint46",if(p.tint31==0)0f else scene46.tint)
+            gl.setFloatUniform("yellow46",if(p.colour==0)0f else enabled41(117)*scene46.yellow)
+            gl.setFloatUniform("edge46",if(p.fine==0)0f else enabled41(118)*scene46.edge)
+            gl.setFloatUniform("reject46",enabled41(119))
             val mask42=p.flags41.filter{it in 21..39}.fold(0){a,n->a or (1 shl (n-21))}
             gl.setFloatUniform("bits42",mask42.toFloat())
             gl.setFloatUniform("depth42",if(p.focus42<0f)1f else (1.42f-.13f*p.focus42).coerceIn(.69f,1.42f))

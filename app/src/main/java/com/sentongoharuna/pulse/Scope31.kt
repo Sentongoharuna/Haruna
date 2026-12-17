@@ -15,7 +15,15 @@ internal object Scope31 {
         val luma=IntArray(w*h)
         var white=0;var black=0
         val scene=Scene31.scan(b)
-        val q=scene.resolve(x.plan(Detail28(),warm))
+        val basePlan=x.plan(Detail28(),warm)
+        val preview46=light!=null && 120 in light.flags41
+        val q=scene.resolve(if(preview46 && light!=null)basePlan.copy(flags41=light.flags41,indoor46=light.indoor46) else basePlan)
+        val flags46=if(preview46)q.flags41 else emptySet()
+        val adjust46=q.indoor46
+        fun ramp46(a:Float,b:Float,v:Float):Float{
+            val f=((v-a)/(b-a)).coerceIn(0f,1f)
+            return f*f*(3f-2f*f)
+        }
         for(i in raw.indices){
             val v=raw[i];val r=v shr 16 and 255;val g=v shr 8 and 255;val a=v and 255
             hist[0][r]++;hist[1][g]++;hist[2][a]++
@@ -51,7 +59,25 @@ internal object Scope31 {
                 }
                 val tone=y+local+lift+strength+(y-120)*(.00033f*q.structure+.0006f*q.haze31)
                 fun channel(c:Int,t:Float)=(tone+(c-y)*(1+q.colour*.0032f*protect)+t).roundToInt().coerceIn(0,255)
-                out[i]=Color.rgb(channel(r,-cut*.64f),channel(g,cut*.08f),channel(a,cut))
+                if(!preview46){
+                    out[i]=Color.rgb(channel(r,-cut*.64f),channel(g,cut*.08f),channel(a,cut))
+                }else{
+                    val l=y/255f
+                    val span46=(maxOf(r,g,a)-minOf(r,g,a))/255f
+                    val neutral=1f-ramp46(.05f,.22f,span46)
+                    val wb=neutral*ramp46(.045f,.23f,l)*(1f-ramp46(.80f,.965f,l))*199f
+                    val temp=adjust46.temperature*wb
+                    val tint=adjust46.tint*wb
+                    var delta=0f
+                    if(111 in flags46 && q.toe31>0)delta+=9.95f*adjust46.mid*ramp46(.12f,.38f,l)*(1f-ramp46(.44f,.79f,l))*protect
+                    if(112 in flags46 && q.toe31>0)delta+=6.63f*adjust46.shadow*ramp46(.016f,.082f,l)*(1f-ramp46(.105f,.27f,l))
+                    val top=((l-.67f)/.33f).coerceIn(0f,1f)
+                    if(113 in flags46 && q.roll31>0)delta-=31.62f*adjust46.window*top*(1f-top)
+                    var desat=if(114 in flags46 && q.roll31>0)neutral*.48f*ramp46(.8f,.985f,l) else 0f
+                    if(117 in flags46 && q.colour>0)desat+=.135f*adjust46.yellow*ramp46(.09f,.43f,(min(r,g)-a)/255f)*(1f-ramp46(.04f,.21f,abs(r-g)/255f))
+                    fun match(c:Int,t:Float)=channel(c,t+delta-(c-y)*desat)
+                    out[i]=Color.rgb(match(r,-cut*.64f-temp+tint),match(g,cut*.08f-tint),match(a,cut+temp+tint))
+                }
             }
             if(shadows && y<=22 && ((j-k) and 7)<3)out[i]=0xff506cfa.toInt()
             if(channels && (j+k)%6<2){

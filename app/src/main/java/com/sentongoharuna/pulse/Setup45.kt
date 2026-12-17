@@ -50,9 +50,9 @@ internal class Setup45(private val a:Activity){
     fun close(){restore?.unregister();export?.unregister()}
     companion object{
         private val io=Executors.newSingleThreadExecutor()
-        private val toggles=(1..100).map{"switch$it"}+listOf("focus40","auto31")+
+        private val toggles=(1..120).map{"switch$it"}+listOf("focus40","auto31")+
             listOf("peak","shade","split","zebra","rgb","zones").map{"scope31$it"}
-        private val dials=listOf(12,66,75,76,89,92,93,360,361).map{"adjust$it"}
+        private val dials=listOf(12,66,75,76,89,92,93,111,112,113,117,118,360,361).map{"adjust$it"}
         private val looks=listOf("profile31","personal44A","personal44B","personal44C")
         fun encode(c:Context):JSONObject{
             val doc=JSONObject().put("schema","DU45-1")

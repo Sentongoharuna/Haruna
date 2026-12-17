@@ -82,7 +82,7 @@ internal object HdrRecordingFile {
         } catch (_: Exception) { null } finally { extractor.release() }
     }
 
-    fun inspect(context: Context, uri: Uri): String = runCatching {
+    fun inspect(context: Context, uri: Uri, strict46:Boolean=false): String = runCatching {
         val source = when (uri.scheme) {
             "content" -> FFmpegKitConfig.getSafParameterForRead(context, uri)
             "file" -> requireNotNull(uri.path)
@@ -92,8 +92,9 @@ internal object HdrRecordingFile {
         val video = streams.firstOrNull { it.type == "video" && it.allProperties.optJSONObject("disposition")?.optInt("attached_pic") != 1 }
         val tags = video?.allProperties ?: return unavailable
         fun missing(key: String) = tags.optString(key) in listOf("", "unknown", "unspecified", "reserved")
+        val sps46=if(strict46)readStreamColor(context, uri, tags.optInt("index",-1), tags.optString("codec_name")) else null
         if (missing("color_transfer") || missing("color_primaries") || missing("pix_fmt")) {
-            val sps = readStreamColor(context, uri, tags.optInt("index", -1), tags.optString("codec_name"))
+            val sps = sps46 ?: readStreamColor(context, uri, tags.optInt("index", -1), tags.optString("codec_name"))
             if (sps != null) {
                 if (missing("pix_fmt") && tags.optInt("bits_per_raw_sample") <= 0) tags.put("bits_per_raw_sample", sps.bits)
                 if (missing("color_transfer")) when (sps.transfer) {
@@ -107,6 +108,13 @@ internal object HdrRecordingFile {
                 }
             }
         }
-        describe(tags)
+        val label=describe(tags)
+        if(!strict46 || !label.startsWith("HLG HDR"))label
+        else when{
+            sps46==null->"HLG tags only · stream header unavailable"
+            sps46.bits!=10 || sps46.transfer!=C.COLOR_TRANSFER_HLG || sps46.primaries!=C.COLOR_SPACE_BT2020->
+                "HLG not confirmed · header depth or colour mismatch"
+            else->"$label · header checked"
+        }
     }.getOrDefault(unavailable)
 }

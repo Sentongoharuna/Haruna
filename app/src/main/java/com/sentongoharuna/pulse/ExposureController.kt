@@ -111,7 +111,9 @@ internal class ExposureController(
         // HD and Full HD keep AE lock for a steady start. Switch to manual
         // shutter only on a measured pan, as in the original Live recorder.
         if(movingOnly && gyro>=10_000_000L)return motion.limitNs
-        return if(mode==ShootMode.VIDEO)street.target(iso,ns,gyro,prior) else prior
+        val standard=if(mode==ShootMode.VIDEO)street.target(iso,ns,gyro,prior) else prior
+        if(!pan46 || operatorHold29 || manual || !automaticMotion)return standard
+        return Indoor46.pan(standard,iso,ns,gyro)
     }
     private var baseSettings:ClearBase?=null
     private var automaticMotion=false
@@ -137,6 +139,8 @@ internal class ExposureController(
     private val samplePan get()=motion==MotionExposure.NIGHT || (automaticMotion && motion==MotionExposure.MOTION)
     private fun watchMotion(){pan.watch(samplePan && !mode.still && !manual && !filming && cam!=null)}
     private var inheritedMotion=MotionExposure.BALANCED
+    private var antiBand46=false
+    private var pan46=false
     private var stableRate:Range<Int>?=null
     var motion=MotionExposure.BALANCED
         private set
@@ -429,8 +433,13 @@ internal class ExposureController(
         movingOnly=shortSide<2160
         automaticMotion=motion==MotionExposure.MOTION && !MotionExposure.saved(activity,cameraPage,mode,cameraId)
         targetNs=motion.limitNs
-        // Apply only an advertised fixed rate for the bound UHD stream. Auto, 24 and photos stay independent.
-        stableRate=if(!still && (fps==30 || fps==60) && shortSide>=2160)
+        // Request only advertised fixed rates on supported streams.
+        val video46=!still && mode==ShootMode.VIDEO
+        antiBand46=video46 && Studio41.on(activity,cameraPage,104) &&
+            info.getCameraCharacteristic(C.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES)?.contains(R.CONTROL_AE_ANTIBANDING_MODE_50HZ)==true
+        pan46=video46 && Studio41.on(activity,cameraPage,105)
+        val full46=video46 && shortSide in 1080..2159 && fps==30 && Studio41.on(activity,cameraPage,103)
+        stableRate=if(!still && (fps==30 || fps==60) && (shortSide>=2160 || full46))
             info.getCameraCharacteristic(C.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
                 ?.firstOrNull{it.lower==fps && it.upper==fps} else null
         detail=runCatching{NaturalDetail(activity,info,cameraPage,mode)}.getOrNull()
@@ -489,6 +498,8 @@ internal class ExposureController(
         if(otherFocus && pinned)focus.release()
         focus.overlay(b)
         fixed?.apply(b)
+        if(antiBand46 && fixed==null && !manual && !operatorHold29)
+            b.setCaptureRequestOption(R.CONTROL_AE_ANTIBANDING_MODE,R.CONTROL_AE_ANTIBANDING_MODE_50HZ)
         if(c.ae) b.setCaptureRequestOption(R.CONTROL_AE_LOCK,fixed==null && wantAe && held)
         if(c.wb) b.setCaptureRequestOption(R.CONTROL_AWB_LOCK,!fixedWhite && wantWb && held)
         if(fixed==null && c.ev!=null) b.setCaptureRequestOption(R.CONTROL_AE_EXPOSURE_COMPENSATION,ev)

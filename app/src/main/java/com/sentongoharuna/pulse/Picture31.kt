@@ -83,7 +83,7 @@ internal data class Picture31(
 }
 
 /** Signals are proportions of sampled pixels. Avoid guessing the illuminant from one colourful object. */
-internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val cast:Float,val green:Float,val centre:Float=mean,val px:Float=.5f,val py:Float=.5f,val subject:Float=centre,val confidence:Float=1f){
+internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val cast:Float,val green:Float,val centre:Float=mean,val px:Float=.5f,val py:Float=.5f,val subject:Float=centre,val confidence:Float=1f,val temp46:Float=0f,val tint46:Float=0f){
     val label get()=when{
         mean<.21f && dark>.52f -> "Low light"
         cast>.35f && bright<.12f -> "Warm interior"
@@ -115,7 +115,7 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
         val interior=if(6 in flags && label=="Warm interior")10 else 0
         val outside=if(7 in flags && label=="Daylight")10 else 0
         val adjust41=if(9 in flags && p.tint31>0) (cast*8f).roundToInt() else 0
-        return p.copy(adapt31=false,tint31=(p.tint31.adjust(.15f+cast+room*.6f)+adjust41).coerceAtMost(100),
+        return p.copy(adapt31=false,indoor46=p.indoor46.estimate(this,p),tint31=(p.tint31.adjust(.15f+cast+room*.6f)+adjust41).coerceAtMost(100),
             structure=if(p.structure>0)min(100,p.structure.adjust(1f-low*.32f)+outside) else 0,
             px41=px,py41=py,relief41=if(11 in flags || 1 in flags)
                 ((.46f-this.subject)*2f).coerceIn(0f,1f)*confidence*max(if(1 in flags).54f else 0f,sky) else 0f,
@@ -126,6 +126,8 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
     companion object{
         fun scan(b:Bitmap):Scene31{
             var core=0L;var area=0;var n=0;var sum=0L;var black=0;var white=0;var amber=0;var mid=0;var green=0
+            var wbCount=0;var rb=0L;var gm=0L
+            var quadrants=0
             val step=max(1,min(b.width,b.height)/88)
             for(y in 0 until b.height step step) for(x in 0 until b.width step step){
                 val rgb=b.getPixel(x,y)
@@ -133,6 +135,13 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
                 val l=(54*r+183*g+19*v) shr 8
                 n++;sum+=l
                 if(x in b.width/4..3*b.width/4 && y in b.height/4..3*b.height/4){core+=l;area++}
+                // Ignore clipped lamps, black fabric and coloured items. Do not infer
+                // white balance from a small area or from a single bright package.
+                if(l in 62..218 && maxOf(r,g,v)-minOf(r,g,v)<=24){
+                    rb+=r-v;gm+=2*g-r-v;wbCount++
+                    val area46=(if(2*x>=b.width)1 else 0)+(if(2*y>=b.height)2 else 0)
+                    quadrants=quadrants or (1 shl area46)
+                }
                 if(l<54)black++
                 if(l>215)white++
                 if(l in 20..210){
@@ -141,8 +150,11 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
                     if(g>r*1.09 && g>v*1.18)green++
                 }
             }
+            val trust=if(Integer.bitCount(quadrants)<3)0f else ((wbCount.toFloat()/n-.06f)*4f).coerceIn(0f,1f)
+            val temp=(rb.toFloat()/max(1,wbCount)/510f).coerceIn(-.028f,.028f)*trust
+            val tint=(gm.toFloat()/max(1,wbCount)/1020f).coerceIn(-.018f,.018f)*trust
             return Scene31(sum/(255f*n),black.toFloat()/n,white.toFloat()/n,
-                ((amber.toFloat()/max(mid,n/3).coerceAtLeast(1)-.13f)*1.65f).coerceIn(0f,1f),green.toFloat()/n,core/(255f*max(1,area)))
+                ((amber.toFloat()/max(mid,n/3).coerceAtLeast(1)-.13f)*1.65f).coerceIn(0f,1f),green.toFloat()/n,core/(255f*max(1,area)),temp46=temp,tint46=tint)
         }
         fun resolveFile(c:Context,u:Uri,p:Detail28):Detail28{
             if(!p.active || !p.adapt31)return p
@@ -168,7 +180,7 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
                     // illuminant so a brief pass over red brick cannot tint the rest of a take.
                     fun median(f:(Scene31)->Float)=samples.map{f(it.second)}.sorted()[count/2]
                     val overall=Scene31(median{it.mean},median{it.dark},samples.maxOf{it.second.bright},
-                        median{it.cast},median{it.green},median{it.centre},p.px41,p.py41,median{it.subject}).resolve(p)
+                        median{it.cast},median{it.green},median{it.centre},p.px41,p.py41,median{it.subject},temp46=median{it.temp46},tint46=median{it.tint46}).resolve(p)
                     var prior41=overall.toe31
                     if(!p.follow40)overall else overall.copy(timeline40=samples.mapIndexed{i,pair->
                         val q=samples[max(0,i-1)].second.combine(samples[min(count-1,i+1)].second)

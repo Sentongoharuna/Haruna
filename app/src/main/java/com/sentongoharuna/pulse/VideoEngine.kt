@@ -109,7 +109,7 @@ internal object VideoEngine {
         }
         return null
     }
-    fun resolve(info:CameraInfo,plan:MoviePlan,preferred:Quality?,explicitHz:Int?,finder:FinderPlan,lens:LensReport?):MasterFormat? {
+    fun resolve(info:CameraInfo,plan:MoviePlan,preferred:Quality?,explicitHz:Int?,finder:FinderPlan,lens:LensReport?,hold30:Boolean=false,efficient:Boolean=false):MasterFormat? {
         val cc=lens?.characteristics ?: return null
         val hdr=plan.range!=1 && plan.codec==0 && canHdr(lens)
         val options=mutableListOf<MasterFormat>()
@@ -146,7 +146,8 @@ internal object VideoEngine {
                         if(rate !in 1..60 || rate !in fixed || (duration!=null && rate*duration>1_010_000_000L))continue
                         if(lens.regularFps?.none {rate in it.lower..it.upper}==true)continue
                         val limit=ceiling(size,rate,mime,ten) ?: continue
-                        val bits=bitrate(minOf(size.width,size.height),rate,plan.rate,limit.lower,limit.upper)
+                        val high=bitrate(minOf(size.width,size.height),rate,plan.rate,limit.lower,limit.upper)
+                        val bits=limit.clamp(Indoor46.budget(high,efficient && plan.rate==1,mime,ten))
                         options.add(MasterFormat(q,size,rate,ten,mime,bits,stab,lens.id,R.LENS_OPTICAL_STABILIZATION_MODE in keys,R.CONTROL_VIDEO_STABILIZATION_MODE in keys))
                         break
                     }
@@ -154,15 +155,18 @@ internal object VideoEngine {
                 }
             }
         }
-        return choose(options,plan,preferred,requested)
+        return choose(options,plan,preferred,requested,hold30)
     }
     fun rate44(format:MasterFormat,mbps:Int):MasterFormat {
         if(mbps<=0)return format
         val range=ceiling(format.size,format.hz,format.mime,format.hdr) ?:return format
         return format.copy(bitrate=range.clamp(mbps.coerceIn(8,150)*1000000))
     }
-    fun choose(options:List<MasterFormat>,plan:MoviePlan,preferred:Quality?,requested:Int?):MasterFormat? {
-        return options.maxWithOrNull(compareBy<MasterFormat>(
+    fun choose(options:List<MasterFormat>,plan:MoviePlan,preferred:Quality?,requested:Int?,hold30:Boolean=false):MasterFormat? {
+        // Preserve an explicit HLG preference when no HLG 30 profile exists.
+        val compatible=if(plan.range==2 && options.any{it.hdr})options.filter{it.hdr} else options
+        val choices=if(hold30 && requested==30)compatible.filter{it.hz==30}.ifEmpty{options} else options
+        return choices.maxWithOrNull(compareBy<MasterFormat>(
             {plan.priority==1 && plan.range!=1 && it.hdr},
             {plan.priority==2 && (if(requested==null)it.hz==60 else it.hz==requested)},
             {it.quality==preferred},
@@ -171,13 +175,13 @@ internal object VideoEngine {
             {it.size.width.toLong()*it.size.height},{it.hz},{it.hdr},{it.mime==HEVC}))
     }
     /** Prepare supported combinations off the UI thread. Session binding still happens on main. */
-    fun compute(host:Activity,info:CameraInfo,plan:MoviePlan,q:Quality?,hz:Int?,finder:FinderPlan,mbps44:Int=0,done:(MasterFormat?)->Unit){
+    fun compute(host:Activity,info:CameraInfo,plan:MoviePlan,q:Quality?,hz:Int?,finder:FinderPlan,mbps44:Int=0,hold30:Boolean=false,efficient:Boolean=false,done:(MasterFormat?)->Unit){
         val app=host.applicationContext
         worker.execute {
             val selected=runCatching {
                 val id=Camera2CameraInfo.from(info).cameraId
                 val lens=(CameraDeviceProbe.latest ?: CameraDeviceProbe.scan(app)).lens(id)
-                resolve(info,plan,q,hz,finder,lens)?.let{rate44(it,mbps44)}
+                resolve(info,plan,q,hz,finder,lens,hold30,efficient)?.let{rate44(it,mbps44)}
             }.onFailure { android.util.Log.w("DU_Video","Video combination unavailable",it) }.getOrNull()
             host.runOnUiThread {if(!host.isFinishing && !host.isDestroyed)done(selected)}
         }

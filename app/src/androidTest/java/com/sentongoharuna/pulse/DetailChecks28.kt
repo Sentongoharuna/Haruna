@@ -95,7 +95,39 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     patch.recycle()
     val raw=source28(test,app)
     val dir=File(app.filesDir,"evidence28").apply{mkdirs()}
-    check(Studio41.stage==45)
+    // Mixed 30/24 timestamps with no long gaps, plus a brief timing disturbance.
+    val pts46=LongArray(343){if(it<=146)it*33_319L else 146*33_319L+(it-146)*41_650L}
+    val transitions46=Indoor46.transitions(pts46)
+    check(VideoReport.timing(pts46,30).missing==0L && transitions46.contains("4.86 s · 24 fps"))
+    check(!Indoor46.transitions(LongArray(60){it*33367L+if(it>15)8333L else 0L}).contains("24 fps"))
+    check(Indoor46.transitions(LongArray(5){it*33330L}).contains("No sustained"))
+    val hlg24=full.copy(hz=24,quality=target.quality,size=target.size)
+    check(VideoEngine.choose(listOf(hlg24,full),MoviePlan(range=2,priority=1),target.quality,30,true)==full)
+    check(VideoEngine.choose(listOf(hlg24,full),MoviePlan(range=2,priority=1),target.quality,24,true)==hlg24)
+    check(Indoor46.budget(76000000,true,"video/hevc",false)==62320000)
+    check(Indoor46.budget(76000000,true,"video/hevc",true)==76000000)
+    check(Indoor46.budget(76000000,true,"video/avc",false)==76000000)
+    check(Indoor46.pan(8000000L,100,10000000L,4000000L)==3125000L)
+    check(Indoor46.pan(8000000L,640,10000000L,4000000L)==8000000L)
+    val neutral46=android.graphics.Bitmap.createBitmap(100,100,android.graphics.Bitmap.Config.ARGB_8888)
+    neutral46.eraseColor(Color.rgb(158,147,141))
+    val warm46=Scene31.scan(neutral46)
+    val auto46=Picture31().plan(Detail28()).copy(flags41=setOf(115,116))
+    check(warm46.resolve(auto46).indoor46.temperature>0f)
+    check(warm46.resolve(auto46.copy(tint31=0)).indoor46.temperature==0f)
+    check(warm46.resolve(auto46.copy(flags41=emptySet())).indoor46.tint==0f)
+    neutral46.eraseColor(Color.rgb(250,230,25))
+    check(Scene31.scan(neutral46).temp46==0f)
+    neutral46.recycle()
+    val sample46=File(app.filesDir,"hlg46.mp4")
+    test.context.assets.open("hlg46.mp4").use{input->sample46.outputStream().use{input.copyTo(it)}}
+    val verified46=HdrRecordingFile.inspect(app,Uri.fromFile(sample46),true)
+    val sdr46=HdrRecordingFile.inspect(app,raw,true)
+    File(dir,"IndoorChecks.txt").writeText(listOf(transitions46,verified46,sdr46,
+        "Profiles, shutter guard, HEVC bounds, neutral sample and manual bypass passed.").joinToString("\n"))
+    check(verified46.contains("header checked")){verified46}
+    check(!Studio41.verify(sdr46,true).startsWith("Verified"))
+    check(Studio41.stage==46)
     check(Studio41.labels.all { it.size==20 && it.toSet().size==20 })
     check(Studio41.verify("HLG HDR · 10-bit · BT.2020",true).startsWith("Verified"))
     check(Studio41.verify("SDR · 8-bit",true).contains("saved SDR"))
@@ -213,18 +245,25 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             val prev41=Studio41.on(app,page,sid)
             hit("p31_switch"+sid)
             check(Studio41.on(app,page,sid)!=prev41)
-            snap("Studio"+Studio41.stage)
             hit("p31_switch"+sid)
+            snap("Studio"+Studio41.stage)
             check(Studio41.on(app,page,sid)==prev41)
             val audit=File(app.filesDir,"evidence28").also{it.mkdirs()}
             val report45=File(audit,"controls"+suffix+".txt")
             report45.writeText("Main / "+suffix+" / Studio switch round trips\n")
-            for(s in 0..4){
+            for(s in Studio41.labels.indices){
                 hit("p31_section"+s)
                 check(find("p31_switch"+(20*s+1))!=null)
-                if(s!=4)snap("Studio"+(41+s))
+                if(s!=5)snap("Studio"+(41+s))
                 for(i in 1..20){
                     val no=s*20+i
+                    if(no in listOf(106,111,116,120)){
+                        ui {
+                            val v=requireNotNull(find("p31_switch"+no))
+                            v.requestRectangleOnScreen(android.graphics.Rect(0,0,v.width,v.height),true)
+                        }
+                        SystemClock.sleep(250);snap("Indoor"+no)
+                    }
                     val before=Studio41.on(app,page,no)
                     val tag="p31_switch"+no
                     hit(tag)
@@ -238,7 +277,7 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             }
             val saved=Setup45.encode(app)
             val main45=page.name
-            check(saved.getJSONObject(main45).has("switch100"))
+            check((1..120).all{saved.getJSONObject(main45).has("switch"+it)})
             val keep=prefs.getBoolean("switch100",false)
             prefs.edit().putBoolean("switch100",!keep).apply()
             Setup45.apply45(app,org.json.JSONObject(saved.toString()))
@@ -246,7 +285,7 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             check(prefs.getString("source",null)==u.toString())
             check(DevelopUgandaCameraPage.entries.size==5)
             for(c in DevelopUgandaCameraPage.entries)check(saved.has(c.name))
-            report45.appendText("100 switches restored. Five profile records validated. Source link retained.\n")
+            report45.appendText("120 switches restored. Five profile records validated. Source link retained.\n")
             hit("p31_tab0")
             hit("p31_SAMSUNG")
             check(Picture31.read(app,page).look==Look31.SAMSUNG)

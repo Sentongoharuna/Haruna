@@ -18,6 +18,7 @@ data class Detail28(
     val gain44:Int=0,val wind44:Int=0,val ride43:List<FloatArray> = emptyList(),
     val focus42:Float=-1f,val zoom42:Float=1f,val front42:Float=1f,val far42:Float=1f,
     val flags41:Set<Int> = emptySet(),val px41:Float=.5f,val py41:Float=.5f,val skin41:Float=.5f,val relief41:Float=0f,
+    val indoor46:Indoor46=Indoor46(),
     val field40:Boolean=false,val follow40:Boolean=false,val timeline40:List<Pair<Long,Detail28>> = emptyList()
 ) {
     val active get()=enabled && (fine+structure+colour+light+balance30+toe31+roll31+tint31+smooth31+haze31)>0
