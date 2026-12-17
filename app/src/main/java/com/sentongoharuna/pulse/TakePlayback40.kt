@@ -141,7 +141,7 @@ internal class TakePlayback40(private val host: Activity, private val original: 
         if (p.duration > 0L) p.seekTo((p.currentPosition + amount).coerceIn(0L,p.duration-1))
     }
     override fun onStart() {
-        super.onStart()
+        super<Dialog>.onStart()
         val p = ExoPlayer.Builder(host).build()
         engine = p
         surface.player = p
@@ -175,7 +175,7 @@ internal class TakePlayback40(private val host: Activity, private val original: 
         engine = null
         surface.player = null
         p?.release()
-        super.onStop()
+        super<Dialog>.onStop()
     }
     override fun onDestroy(owner: LifecycleOwner) { dismiss() }
     init {
