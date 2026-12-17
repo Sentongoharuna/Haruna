@@ -46,6 +46,8 @@ internal class InterviewLive27(
     private var failure:String?=null
     var sheet:InterviewDesk27?=null
     val rolling get()=take!=null
+    val continuous50 get()=take?.on("Burn into video")==true
+    val recordedMs50 get()=if(rolling)duration() else 0L
     val rendering get()=enabled && current.on("Live preview") && sample()?.active?.let{it>=0}==true
     @Volatile var allowed=false
         private set

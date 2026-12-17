@@ -16926,7 +16926,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                     toast(when {
                                         !live.enabled || !live.plan().on("Burn into video")->"Clean recording • permanent facial graphics off"
                                         live.plan().requireTap->"Tap the guest to include facial graphics"
-                                        else->"Facial lines and readings will be added after Stop"
+                                        else->"Tracking on  ·  Video 2 opens automatically after processing"
                                     })
                                 }
                                 interviewTakeMarkers.clear()
@@ -17035,6 +17035,9 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             if (
                                 !f12ProtectionStopRequested &&
                                 !crashSafeSegmentStopRequested && !masterVideo.single &&
+                                // All three outputs share a single clock. Splitting a take here
+                                // resets the guest baseline and queues extra masters every 15 s.
+                                !(isInterviewCamera() && readings27?.continuous50==true) &&
                                 v255RecordedDurationNs >= DevelopUgandaCrashSafeTake.SEGMENT_DURATION_MS * 1_000_000L
                             ) {
                                 // The Recorder Status callback already drives this check; no

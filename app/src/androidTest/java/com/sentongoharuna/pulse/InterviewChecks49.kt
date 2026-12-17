@@ -58,6 +58,14 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
             SystemClock.sleep(7200)
             log("Private preview frames submitted during recording "+ui{live.encoded50})
             shot("03b-Live")
+            val limit50=SystemClock.elapsedRealtime()+85000L
+            while(ui{live.recordedMs50}<16500L && SystemClock.elapsedRealtime()<limit50){
+                check(ui{live.continuous50 && host.studioRecording()}){"Unexpected segment before Stop"}
+                SystemClock.sleep(300)
+            }
+            val ms50=ui{live.recordedMs50}
+            log("CameraX continuous recording before Stop ${ms50} ms")
+            check(ms50>=16500L && state.getString("latest",null)==old){"Camera began exporting before Stop"}
             click();log("Pressed STOP")
             val deadline=SystemClock.elapsedRealtime()+1800000
             var k=""
@@ -100,6 +108,8 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
             val board=doc.getJSONObject("burn49")
             File(dir,"samples.json").writeText(doc.toString(2))
             log("Measured board $board")
+            check(doc.getJSONArray("chapters50").getJSONObject(0).getLong("t")==0L)
+            log("Video path "+doc.optString("codec50","Media3 compatibility"))
             check(board.getInt("frames")>6 && board.getInt("crops")==12*board.getInt("frames"))
             val csv=File(app.filesDir,"interviews27/"+meta.getString("report"))
             csv.copyTo(File(dir,"Readings.csv"),true)
@@ -120,6 +130,7 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
                     r.setDataSource(File(dir,"Video$i.mp4").absolutePath)
                     check(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")
                     val duration=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+                    check(duration>=16000L){"Output unexpectedly split"}
                     log("MP4 $i duration $duration ms · audio present")
                     val sample=requireNotNull(r.readRecognitionFrame(board.getLong("inspectUs"),1080))
                     File(dir,"Decoded$i.png").outputStream().use{sample.compress(Bitmap.CompressFormat.PNG,100,it)}
