@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: du40-complete-${{ github.ref }}
+  group: du40-arm64-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -81,6 +81,7 @@ jobs:
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           unzip -Z1 "$apk" | awk -F/ '/^lib\// {print $2}' | sort -u > /tmp/abi
           test "$(cat /tmp/abi)" = arm64-v8a
+          python3 ci/arm64-40.py "$apk" | tee Stage40-Alignment.txt
           sha256sum "$apk" | tee island-apk.sha256
           printf '%s  %s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" > island-source.txt
 

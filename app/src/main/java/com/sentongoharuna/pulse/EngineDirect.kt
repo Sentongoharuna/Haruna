@@ -50,7 +50,7 @@ internal fun Engine20.watch20(vision:IslandVision,now:Long):String?{
 internal object Remote20{
     data class State(var ping:Long=0,var stamp:Long=0,var confirmed:Boolean=false,var recording:Boolean=false,var since:Long=0,var picture:Long=0,var latency:Long=0)
     val slots=java.util.concurrent.ConcurrentHashMap<Int,State>()
-    fun ack(slot:Int,value:String?,ping:Long){
+    @Synchronized fun ack(slot:Int,value:String?,ping:Long){
         val s=slots.getOrPut(slot){State()};val time=SystemClock.elapsedRealtime()
         s.confirmed=value!=null;s.ping=ping
         if(s.confirmed)s.stamp=time
@@ -58,10 +58,10 @@ internal object Remote20{
         if(on && !s.recording)s.since=time
         s.recording=on
     }
-    fun preview(slot:Int,requested:Long){
+    @Synchronized fun preview(slot:Int,requested:Long){
         val s=slots.getOrPut(slot){State()};s.picture=SystemClock.elapsedRealtime();s.latency=s.picture-requested
     }
-    fun line(i:Int):String{
+    @Synchronized fun line(i:Int):String{
         val s=slots[i] ?:return "Pending";val now=SystemClock.elapsedRealtime()
         val state=when{!s.confirmed || now-s.stamp>6000L->"UNCONFIRMED";s.recording->"REC "+StudioLive19.time(now-s.since);else->"Idle"}
         if(s.stamp==0L)return "Awaiting first confirmation"

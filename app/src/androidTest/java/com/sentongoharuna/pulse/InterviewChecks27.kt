@@ -140,6 +140,11 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 hit("i27_page"+i)
                 waitFor("Section $i"){find("i27_page"+i)?.isSelected==true}
                 if(i==2){
+                    for(signal in listOf("EYE_A","EYE_B","HEAD","SPAN","TIP","CLOSE")){
+                        val on=live.plan().on(signal)
+                        hit("i27_toggle_"+signal);check(live.plan().on(signal)!=on)
+                        hit("i27_toggle_"+signal);check(live.plan().on(signal)==on)
+                    }
                     hit("i27_toggle_GAP");check(!live.plan().on("GAP"))
                     hit("i27_toggle_GAP");check(live.plan().on("GAP"))
                 }

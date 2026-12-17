@@ -24,7 +24,6 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     val light=0xffc1d2e7.toInt()
     val mint=0xff86ead4.toInt()
     val colours=intArrayOf(0xff98c5ff.toInt(),mint,0xffffd099.toInt(),0xffc8baff.toInt(),0xfface9b2.toInt())
-    var lastRegion40:Point?=null
     var stage=0
     var n=0
     var screen=0

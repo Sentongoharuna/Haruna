@@ -212,7 +212,7 @@ internal class PictureDesk31(private val engine:Engine20){
                 }
             }
         }
-        b.addView(text("Full HD   /   Match the staircase test at 30 fps",13,ink,true))
+        b.addView(text("Full HD   /   30 fps   ·   Lower storage use",13,ink,true))
         val matched=row(b)
         for(hdr in listOf(false,true)){
             val q=androidx.camera.video.Quality.FHD
@@ -378,6 +378,7 @@ internal class PictureDesk31(private val engine:Engine20){
             val h=row(c)
             key(h,"source","Play original",ok=source!=null){source?.let{ReviewSource.play(a,it,"Original")}}
             key(h,"copy","Play copy",ok=copy!=null){copy?.let{ReviewSource.play(a,it,"Enhanced SDR")}}
+            if(source!=null && copy!=null && !engine.on(74))c.addView(text("Enable Engine 74 to use the comparison divider.",12))
             key(row(c),"compare40","Compare   /   drag divider at 1∶1",copy!=null,source!=null && copy!=null){
                 if(source!=null && copy!=null){
                     dialog.dismiss()
@@ -404,7 +405,7 @@ internal class PictureDesk31(private val engine:Engine20){
         val f=engine.feed
         val m=MoviePlan.read(a,p)
         val copies=if(m.on && m.clean)1 else 2
-        val rate=if(f.targetBits>0)(f.targetBits/1000000).coerceAtLeast(1) else plan.target
+        val rate=if(f.targetBits>0)(f.targetBits/1000000).coerceAtLeast(1) else plan.manualRate.takeIf{it>0} ?: plan.target
         val minutes=ProductionRunSheet.minutes(plan.bytes,plan.reserve,rate,copies)
         b.addView(text((f.dimensions ?: "Request pending")+"    "+f.format40+"\n"+
             (minutes?.let{"≈ $it min   /   $copies file(s)   /   "+plan.reserve+" GB reserve"} ?: plan.reading),14,ink))
@@ -417,7 +418,10 @@ internal class PictureDesk31(private val engine:Engine20){
             if(frame==null){hint.text="No preview yet. Check camera access.";return}
             worker.execute{
                 val advice=try{
-                    val scene=Scene31.scan(frame)
+                    val ratio=minOf(1f,360f/maxOf(frame.width,frame.height))
+                    val small=Bitmap.createScaledBitmap(frame,(frame.width*ratio).roundToInt().coerceAtLeast(1),
+                        (frame.height*ratio).roundToInt().coerceAtLeast(1),true)
+                    val scene=try{Scene31.scan(small)}finally{if(small!==frame)small.recycle()}
                     scene.label+"   ·   Centre "+(100*scene.centre).roundToInt()+"%\n"+scene.advice40()
                 }finally{frame.recycle()}
                 a.runOnUiThread{if(token==seq && dialog.isShowing)hint.text=advice}

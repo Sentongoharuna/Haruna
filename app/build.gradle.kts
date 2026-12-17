@@ -117,7 +117,7 @@ dependencies {
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.mlkit:object-detection:17.0.2")
     implementation("com.google.mediapipe:tasks-vision:0.10.35")

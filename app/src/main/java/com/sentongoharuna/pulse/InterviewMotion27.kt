@@ -173,6 +173,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
             if(face.size<478 || boxes[active].width()*input.width < 46f)return empty(ms,boxes,"Move closer")
             if(lastBox==null){start=ms;track++}
             if(ms-lastAt>330L){
+                blinkMs=0L
                 lastPose=-1L;poseDots=emptyList();poseScore=null
                 mouthOpen=false;jawLow=false;event=null;openings.clear();cycles.clear()
             }
@@ -245,7 +246,9 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 val yaw=prior?.values?.get(Signal27.YAW)
                 val pitch=prior?.values?.get(Signal27.PITCH)
                 if(prior!=null && yaw!=null && pitch!=null && Signal27.YAW in v && Signal27.PITCH in v)
-                    add(Signal27.HEAD,1000f*hypot(v.getValue(Signal27.YAW)-yaw,v.getValue(Signal27.PITCH)-pitch)/(ms-prior.ms))
+                    add(Signal27.HEAD,1000f*hypot(
+                        (v.getValue(Signal27.YAW)-yaw+540f)%360f-180f,
+                        (v.getValue(Signal27.PITCH)-pitch+540f)%360f-180f)/(ms-prior.ms))
             }
             if(lastPose<0 || ms-lastPose>=145){
                 poseDots=emptyList();poseScore=null;lastPose=ms

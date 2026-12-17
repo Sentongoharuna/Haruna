@@ -31,7 +31,7 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
             val input=reader?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,source)}
             val bitmap=requireNotNull(input.readRecognitionFrame(presentationTimeUs,820)){"Interview frame unavailable"}
             val frame=try{tracking.read(bitmap,now,plan)}finally{bitmap.recycle()}
-            past?.detail?.recycle()
+            if(past?.detail!==frame.detail)past?.detail?.recycle()
             last=frame
             if(frame.active>=0)count++
             if(plan.on("Local report")){

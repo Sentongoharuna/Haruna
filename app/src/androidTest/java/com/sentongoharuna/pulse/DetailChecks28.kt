@@ -18,6 +18,20 @@ private fun source28(test:Instrumentation,app:Context):Uri{
 }
 
 internal fun checkDetail28(test:Instrumentation,app:Context){
+    videoTimeChecks()
+    val target=MasterFormat(androidx.camera.video.Quality.UHD,android.util.Size(3840,2160),30,false,"video/avc",70000000,0,"0",false,false)
+    val full=target.copy(quality=androidx.camera.video.Quality.FHD,size=android.util.Size(1920,1080),hdr=true,mime="video/hevc")
+    val formats=listOf(target,full)
+    check(VideoEngine.choose(formats,MoviePlan(priority=1),target.quality,30)==full)
+    check(VideoEngine.choose(formats,MoviePlan(priority=0),target.quality,30)==target)
+    check(VideoEngine.choose(formats,MoviePlan(priority=2),full.quality,30)==full)
+    // The bundled local recognition runtime must load with the same model as prior versions.
+    val runtime=ai.onnxruntime.OrtEnvironment.getEnvironment()
+    ai.onnxruntime.OrtSession.SessionOptions().use{opts->
+        runtime.createSession(app.assets.open("participant-sface.onnx").use{it.readBytes()},opts).use{session->
+            check(session.inputNames.isNotEmpty() && session.outputNames.isNotEmpty())
+        }
+    }
     val steady=Settle29()
     for(i in 0..4)check(!steady.observe(i*40L,"rear",true,120,10_000_000,2f,1.5f))
     check(!steady.observe(230,"rear",true,120,10_000_000,2f,2f))
@@ -51,6 +65,19 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     check(dim.median==46 && dim.confidence==1f){dim.toString()}
     patch.eraseColor(Color.rgb(187,132,90))
     check(Room29.inspect(patch).confidence==0f)
+    val target40=PreviewDetailTracker()
+    fun corner(step:Int,level:Int){
+        patch.eraseColor(Color.rgb(35,35,35))
+        for(y in 77..83)for(x in 57..63){
+            val n=((x*19+y*29+x*y*7)%117)+level
+            patch.setPixel(x+step,y,Color.rgb(n,n,n))
+        }
+    }
+    corner(0,50)
+    check(target40.update(patch,1,.5f,.5f,emptyList())!=null)
+    corner(3,79)
+    check(target40.update(patch,1,null,null,emptyList())?.bounds?.centerX()==63)
+    patch.eraseColor(Color.rgb(187,132,90))
     val picture=Picture31()
     val auto=picture.plan(Detail28())
     val amber=Scene31.scan(patch)
@@ -120,6 +147,16 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
                 waitFor(id){find(id)?.isEnabled==true}
                 ui{check(requireNotNull(find(id)).performClick())}
             }
+            ui{
+                val ledger=ShotPlan(cam,CameraSwitches(cam,page))
+                ledger.clearArchive()
+                ledger.annotate(0,"Bench test","North entrance")
+                ledger.mark(0)
+                ledger.newShot()
+                check(ledger.history().getString(0).contains("North entrance") && ledger.note(0).isEmpty())
+                ledger.clearArchive()
+                check(ledger.history().length()==0)
+            }
             val u=source28(test,app)
             prefs.edit().putString("source",u.toString()).putString("report",TakeCheck28.inspect(app,u).display()).apply()
             waitFor("Main camera"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
@@ -134,6 +171,11 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             hit("p31_stage5")
             check(!Picture31.read(app,page).has(5))
             hit("p31_stage5")
+            for(look in Look31.values()){
+                hit("p31_"+look.name)
+                val applied=Picture31.read(app,page)
+                check(applied.look==look && applied.values==look.settings)
+            }
             hit("p31_WINDOW")
             hit("p31_follow40")
             check(Picture31.read(app,page).follow && Picture31.read(app,page).look==Look31.WINDOW)
@@ -162,7 +204,49 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             snap("Motion31")
             hit("p31_tab4")
             hit("p31_level40")
+            val island=IslandOptions(WorkflowSetup.prefs(app),page)
+            check(island.on("level40"))
+            hit("p31_pace40")
+            check(island.index("pattern40",4)==1)
+            hit("p31_restore40")
+            check(!island.on("level40") && island.index("pattern40",4)==0)
+            for(k in listOf("ticker40","wave40","guide40","eco40")){
+                val before=island.on(k)
+                hit("p31_"+k)
+                check(island.on(k)!=before)
+                hit("p31_"+k)
+            }
             snap("Field40")
+            ui{
+                val v=requireNotNull(find("p31_shots40"))
+                v.requestRectangleOnScreen(android.graphics.Rect(0,0,v.width,v.height),true)
+            }
+            snap("Tools40")
+            hit("p31_all40")
+            val setups=WorkflowSetup.prefs(app)
+            for((section,ids) in listOf("Scene" to listOf(1,2,3,10),"Tracking" to listOf(4,5,6,7),"Capture" to listOf(8,9,11,12))){
+                click("directory_"+section)
+                for(n in ids){
+                    click("directory_edit_$n")
+                    waitFor("Check available for tool $n"){find("tools.check.$n")?.isEnabled==true}
+                    click("tools.verified.$n")
+                    check(setups.getBoolean("tools.verified.$n",false))
+                    if(n==6){
+                        click("tools.precise.6")
+                        check(setups.getBoolean("tools.precise.6",false))
+                        snap("Recognition40")
+                    }
+                    click("tools.defaults.$n")
+                    check(!setups.contains("tools.verified.$n") && !setups.contains("tools.precise.$n"))
+                    close("tools.check.$n")
+                }
+            }
+            close("directory_Scene")
+            waitFor("Field controls restored"){find("p31_shots40")?.isEnabled==true}
+            hit("p31_shots40")
+            waitFor("Shot notes editor"){find("plan_note")!=null}
+            snap("Shots40")
+            close("plan_note")
             hit("p31_tab3")
             snap("Output31")
             if(!fold){
