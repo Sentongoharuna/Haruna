@@ -36,7 +36,8 @@ internal class Regions47{
         var closing=-1L
         var blinks=0
         var blink=0L
-        var priorY:Float?=null
+        val openA=ArrayDeque<Float>()
+        val openB=ArrayDeque<Float>()
     }
     private val tracks=mutableMapOf<Int,Base>()
     fun clear()=tracks.clear()
@@ -73,10 +74,21 @@ internal class Regions47{
         val eyeB=100*d(386,374)/max(.001f,d(362,263))
         val eye=(eyeA+eyeB)/2
         add(Signal27.EYE_A,eyeA);add(Signal27.EYE_B,eyeB);add(Signal27.EYE,eye)
-        if(eye>20f){
+        // Use separate open-eye references because perspective and anatomy differ on each side.
+        // A closure requires a bilateral dip, a visible reopening, and continuous observations.
+        if(t.last>=0 && ms-t.last>175L){t.wasOpen=false;t.closing=-1}
+        fun reference(q:ArrayDeque<Float>,v:Float):Float{
+            if(v in 10f..105f){q.addLast(v);if(q.size>72)q.removeFirst()}
+            return if(q.size<6)max(24f,v) else q.sorted()[((q.size-1)*.72f).roundToInt()]
+        }
+        val openA=reference(t.openA,eyeA);val openB=reference(t.openB,eyeB)
+        val relA=eyeA/openA;val relB=eyeB/openB
+        if(abs(yaw ?: 0f)>58f || span*b.width<76f){t.wasOpen=false;t.closing=-1}
+        else if(min(relA,relB)>.73f && eye>16f){
             if(t.closing>=0 && ms-t.closing in 25L..470L){t.blinks++;t.blink=ms-t.closing}
             t.wasOpen=true;t.closing=-1L
-        }else if(eye<13f && t.wasOpen){t.closing=ms;t.wasOpen=false}
+        }else if(t.wasOpen && t.openA.size>=6 && t.openB.size>=6 &&
+            max(relA,relB)<.66f && min(relA,relB)<.54f){t.closing=ms;t.wasOpen=false}
         if(ms-t.start>=5000L)add(Signal27.BLINK,t.blinks*60000f/(ms-t.start))
         if(t.blink>0)add(Signal27.CLOSE,t.blink.toFloat())
         add(Signal27.UP_A,vertical(159,33));add(Signal27.LOW_A,vertical(145,33))
@@ -97,9 +109,9 @@ internal class Regions47{
             val a=if(side==0)33 else 362;val z=if(side==0)133 else 263
             val opening=if(side==0)eyeA else eyeB
             val flag=if(side==0)Signal27.PUPIL_A else Signal27.PUPIL_B
-            val pt=if(plan.on(flag.name))pupil(b,p,i,opening) else null
+            val pt=if(t.closing<0 && plan.on(flag.name))pupil(b,p,i,opening) else null
             pupils+=pt
-            if(opening>15){
+            if(t.closing<0 && opening>15){
                 val dx=p[z].x-p[a].x;val dy=(p[z].y-p[a].y)/aspect
                 fun offset(u:PointF)=100*(((u.x-p[a].x)*dx+(u.y-p[a].y)/aspect*dy)/max(.000001f,dx*dx+dy*dy)-.5f)
                 val x=offset(p[i])

@@ -249,7 +249,7 @@ internal class Graphics27 {
             val start=if(preview)top else if(plan.on("Question captions") && plan.cues47.isNotEmpty())top+if(broadcast)195f else 154f else top+110f
             val lowerThird=broadcast && !preview && titleOn && a.bottom<bottom-257f
             val floor=bottom-if(lowerThird)244f else 102f
-            val slots=when{minimal->2;broadcast->3;rings->4;grid==1->3;grid==2->5;else->8}
+            val slots=when{minimal->2;boxes.size>1->4;broadcast->3;rings->4;grid==1->3;grid==2->5;else->8}
             val primary=listOf(Signal27.EYE,Signal27.GAP,Signal27.CHIN,Signal27.SLOPE,Signal27.BROW,
                 Signal27.YAW,Signal27.IRIS,Signal27.NECK)
             val priorities=when(style){
@@ -279,13 +279,14 @@ internal class Graphics27 {
                     if(used.size>=slots)break
                     val u=x(s.point);val v=y(s.point)
                     if(v<start-80 || v>floor+122)continue
-                    val preferLeft=when(s){
+                    val preferLeft=if(boxes.size>1 && abs(a.centerX()-w/2)>.18f*w)a.centerX()<w/2 else when(s){
                         Signal27.BROW,Signal27.GAP,Signal27.SLOPE,Signal27.PITCH->false
                         Signal27.EYE,Signal27.CHIN,Signal27.YAW->true
                         else->u<w/2
                     }
                     val available=sequence {
                         for(gap in 0..5)for(left in listOf(preferLeft,!preferLeft))for(sign in listOf(-1,1)){
+                            if(boxes.size>1 && left!=preferLeft && abs(a.centerX()-w/2)>.18f*w)continue
                             val x0=if(left)pad else w-pad-boxW
                             val anchor=when{
                                 rings->a.centerY()+if(s==Signal27.EYE || s==Signal27.IRIS)-a.height()*.39f else a.height()*.39f

@@ -55,7 +55,8 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
         }
         while(index>=0 && list[index].getLong("t")>ms)index--
         while(index+1<list.size && list[index+1].getLong("t")<=ms)index++
-        val e=list.getOrNull(index)?.takeIf{ms-it.getLong("t")<=max(1900L,it.optLong("returnMs"))}
+        val e=list.getOrNull(index)?.takeIf{ms-it.getLong("t")<=max(1900L,it.optLong("returnMs")) &&
+            turns.none{q->q.q0>it.getLong("t") && q.q0<=ms}}
         val turn=turns.lastOrNull{it.phase(ms).isNotBlank()}
         val q=turn?.phase(ms).orEmpty()
         val line=pts.firstOrNull{ms in it.optLong("start") until it.optLong("end")}?.optString("text").orEmpty()

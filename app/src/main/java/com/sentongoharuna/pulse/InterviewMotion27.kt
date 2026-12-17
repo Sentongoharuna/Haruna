@@ -83,6 +83,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var guestTime=-1L
     private val recent=ArrayDeque<Pair<Long,Boolean>>()
     private fun follow(boxes:List<RectF>,ms:Long):List<Int>{
+        if(boxes.isEmpty())return emptyList()
         val remaining=if(ms-guestTime in 0L..450L)known.toMutableList() else mutableListOf()
         known=boxes.map { box ->
             val match=remaining.map{(n,b)->
@@ -108,10 +109,6 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var track=0
     private var pick:Pick27?=null
     private var lost=false
-    private var blinkMs=0L
-    private var blinks=0
-    private var closedAt=-1L
-    private var hadOpen=false
     private val baseline=mutableMapOf<Signal27,Float>()
     private val count=mutableMapOf<Signal27,Int>()
     private val history=ArrayDeque<Sample27>()
@@ -129,7 +126,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
         recent.clear();known=emptyList();guestTime=-1L
         previous=null;lastBox=null;lastAt=-1L;lost=false;pick=null
         baseline.clear();count.clear();history.clear();openings.clear();cycles.clear()
-        blinkMs=0;blinks=0;closedAt=-1;hadOpen=false;event=null;mouthOpen=false;jawLow=false
+        event=null;mouthOpen=false;jawLow=false
         lastPose=-1L;poseDots=emptyList();poseScore=null;resetAt=-1L
     }
     private fun degrees(y:Float,x:Float)=Math.toDegrees(atan2(y,x).toDouble()).toFloat()
@@ -187,7 +184,6 @@ internal class Motion27(private val context:Context):AutoCloseable {
             if(face.size<478 || boxes[active].width()*input.width < 46f)return empty(ms,boxes,"Move closer")
             if(lastBox==null){start=ms;track++}
             if(ms-lastAt>330L){
-                blinkMs=0L
                 lastPose=-1L;poseDots=emptyList();poseScore=null
                 mouthOpen=false;jawLow=false;event=null;openings.clear();cycles.clear()
             }
@@ -215,13 +211,6 @@ internal class Motion27(private val context:Context):AutoCloseable {
             add(Signal27.SPAN,units(61,291))
             add(Signal27.TIP,degrees((points[291].y-points[61].y)/aspect,abs(points[291].x-points[61].x)))
             add(Signal27.EYE,eye)
-            if(dt>330){closedAt=-1;hadOpen=false}
-            if(eye>20){
-                if(closedAt>=0 && ms-closedAt in 25L..470L){blinks++;blinkMs=ms-closedAt}
-                closedAt=-1;hadOpen=true
-            }else if(eye<13 && hadOpen){closedAt=ms;hadOpen=false}
-            if(blinkMs>0)add(Signal27.CLOSE,blinkMs.toFloat())
-            if(ms-start>=5000)add(Signal27.BLINK,blinks*60000f/(ms-start))
             if(eye>15){
                 fun iris(i:Int,l:Int,r:Int):Float {
                     val a=points[l];val b=points[r];val c=points[i]

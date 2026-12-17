@@ -129,7 +129,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         }
         line(state,"A dash means a reading is off or unavailable.")
         val shortcuts=group("03   /   During the interview",0)
-        line(shortcuts,"Tap a guest to lock. Use Mark answer while recording. After export, open Review to inspect changes.")
+        line(shortcuts,"Tap a guest to lock. Tap Start question, End question, Start answer and End answer as you record. After export, open Review to inspect changes.")
         val r1=row(shortcuts)
         button(r1,"Calibrate","calibrate"){live.update(true);tip("Hold a reference pose")}
         button(r1,"Review","last"){step(5)}
@@ -206,13 +206,13 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         toggle(b,"Live preview")
         toggle(b,"Burn into video","Permanent movement graphics")
         listOf("Review master","Every export frame","Baseline events","Question captions").forEach{toggle(b,it)}
-        line(b,"Permanent graphics creates the facial analysis master. Review adds a separate full-length video with selected event stills. These two copies go to Gallery.")
+        line(b,"Enable permanent graphics to save the analysis master. Review adds a full-length video with selected event stills. Both copies go to Gallery.")
         toggle(b,"Clean copy in Gallery")
-        line(b,"When off, only the annotated copy goes to Gallery. Its original stays in app storage for replay and recovery until the app is removed. With graphics off, normal camera saving applies.")
+        line(b,"When off, the clean master stays private. You can still replay it until the app is removed. With graphics off, normal camera saving applies.")
         toggle(b,"Include brand panel","Additional brand telemetry")
         toggle(b,"Local report","CSV with annotated copy")
         toggle(b,"Auto bookmarks")
-        line(b,"The clean camera master stays untouched. With permanent graphics on, the app renders a second video after Stop. Wait for the export to finish. Use Review to choose which copy to share.")
+        line(b,"The clean camera master stays untouched. After Stop, wait for the selected copies to finish rendering. Use Review to choose which copy to share.")
         val controls=group("02   /   Ready to shoot")
         line(controls,if(live.rolling)"Recording. Changes are locked for this take." else "Return to Interview Cam and press Record. Use Mark answer to add a chapter.")
         button(row(controls),"Return to Interview Cam","record",true){close()}

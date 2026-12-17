@@ -16,13 +16,15 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     check(src.length()>100000)
     val dir=File(app.filesDir,"evidence27").apply{mkdirs()}
     val taps=Turns47()
-    taps.reset("Silent test · question marker 1\nSilent test · question marker 2")
-    for(ms in listOf(600L,2450L,2800L,11900L,15000L,17000L,17500L,27900L))taps.tap(ms)
+    taps.reset("Test marker 1 · original view\nTest marker 2 · cropped view of the same take\nTest marker 3 · two moments from the same take")
+    for(ms in listOf(600L,2450L,2800L,10500L,12000L,14000L,14500L,22500L,24000L,25100L,25400L,30300L))taps.tap(ms)
     val turns=taps.finish(30400L)
-    check(turns.size==2 && turns.first().a0-turns.first().q1==350L)
+    check(turns.size==3 && turns.first().a0-turns.first().q1==350L)
     check(Store47.compare("I counted 42","I counted 45").startsWith("Different numbers"))
     check(Store47.compare("I did","I did not").startsWith("Negation"))
-    val plan=Plan27(0,0xff6eeadd.toInt(),density=3,speaker="DU   /   SILENT CAMERA TEST",cues47=turns.map{it.copy(answer="Silent test · answer marker")})
+    val plan=Plan27(0,0xff6eeadd.toInt(),density=3,speaker="DU   /   SILENT CAMERA TEST",cues47=turns.mapIndexed{i,q->q.copy(answer=listOf("Test answer interval · original view","Test answer interval · closer view","Two views of one guest · test interval")[i])},
+        // The fixture is edited. Mark the subject on the incoming image at each cut, as with a live tap.
+        picks=listOf(Pick27(12000L,.46f,.44f,.5625f,false,true),Pick27(24000L,.46f,.24f,.5625f,false,true)))
     val before=src.length()
     val result=CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
     val input=Uri.fromFile(src)
@@ -61,7 +63,10 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
         val column=columns.indexOfFirst{it.startsWith(s)}
         check(timed.mapNotNull{it[column].toFloatOrNull()}.distinct().size>=4){"Missing changing $s"}
     }
-    check(record.getInt("count")>30)
+    check(record.getInt("count")>650){"Unexpected loss of lock · "+record.getInt("count")}
+    check(timed.last().first().toLong()>=30000)
+    check(timed.count{it.first().toLong()>=24000 && it[2].toInt()>1}>20){"Second face unavailable in paired view"}
+    check(timed.any{it[columns.indexOfFirst{c->c.startsWith("Last blink")}].toFloatOrNull()?.let{v->v in 25f..470f}==true}){"Bilateral closure and reopening missing"}
     check(record.getJSONArray("events").length()>0)
     val clean=MediaMetadataRetriever()
     val burn=MediaMetadataRetriever()
@@ -85,7 +90,7 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
             rv.recycle();raw.recycle()
         }finally{ref.release()}
         check(clean.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)==burn.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT))
-        for(ms in listOf(1000L,4450L,8050L)){
+        for(ms in listOf(1000L,4450L,8050L,15500L,21700L,25900L,29800L)){
             val a=requireNotNull(clean.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST))
             val b=requireNotNull(burn.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST))
             check(a.width==b.width && a.height==b.height)
@@ -225,7 +230,7 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 saveWorkflowScreenshot(test,app,"Interview27Page"+i+end)
             }
             hit("i27_work47")
-            for((tag,name)in listOf("timeline" to "Timeline","read0" to "Intervals","timeline" to "", "event0" to "Event","next" to "Step","timeline" to "","pair" to "Compare","choose2800" to "","choose17500" to "","playBoth" to "SideBySide","speech" to "Speech","files" to "Files")){
+            for((tag,name)in listOf("timeline" to "Timeline","read0" to "Intervals","timeline" to "", "event0" to "Event","next" to "Step","timeline" to "","pair" to "Compare","choose2800" to "","choose14500" to "","playBoth" to "SideBySide","speech" to "Speech","files" to "Files")){
                 hit("i47_"+tag)
                 if(name.isNotEmpty()){
                     android.os.SystemClock.sleep(if(name=="Event" || name=="Intervals" || name=="SideBySide")2100 else 650)
