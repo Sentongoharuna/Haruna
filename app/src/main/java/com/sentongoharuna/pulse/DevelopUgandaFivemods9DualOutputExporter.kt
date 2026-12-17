@@ -141,7 +141,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val hdr28: Boolean = false,
         val timestamps48:LongArray=longArrayOf(),
         val audio48:Boolean=false,
-        val portrait48:Boolean=false
+        val portrait48:Boolean=false,
+        val audioMime49:String?=null
     )
 
     private data class PreparedAssemblyClip(
@@ -416,9 +417,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
                     transformer = null
                     Thread {
                         val outcome = runCatching {
-                            val brandProbe = probeFile(temp)
                             val faceLayer=overlays.filterIsInstance<InterviewExport27>().firstOrNull()
                             val interview48=faceLayer!=null || reviewDoc47!=null
+                            if(interview48 && cleanProbe.audio48) originalSound49(request.cleanUri,cleanProbe,temp)
+                            val brandProbe = probeFile(temp)
                             if(previous==null && request.take.interviewPlan?.on("Burn into video")==true)requireNotNull(faceLayer){"Missing facial graphics layer"}
                             faceLayer?.verify48(temp)
                             verifyFrameAlignment(cleanProbe,brandProbe,interview48)
@@ -797,6 +799,38 @@ class DevelopUgandaFivemods9DualOutputExporter(
             ?.let { append('\n').append("OP ").append(it) }
     }
 
+    // The composition encoder can pad a short microphone track to the end of the
+    // picture. Use the actual take instead. Preserve AAC packets and original A/V
+    // offsets. Legacy AMR capture needs AAC encoding for a standard MP4 container.
+    private fun originalSound49(source:Uri, clean:Probe, picture:File) {
+        val result=File(picture.parentFile,picture.nameWithoutExtension+"_sound.mp4")
+        val audio=if(clean.audioMime49=="audio/mp4a-latm")listOf("-c:a","copy")
+            else listOf("-c:a","aac","-ar","48000","-b:a","128000")
+        fun merge(path:String):Boolean {
+            val args=listOf("-nostdin","-v","error","-y","-copyts","-i",picture.absolutePath,"-i",path,
+                "-map","0:v:0","-map","1:a:0","-map_metadata","0","-c:v","copy")+
+                audio+listOf("-avoid_negative_ts","disabled","-movflags","+faststart",result.absolutePath)
+            val session=com.arthenica.ffmpegkit.FFmpegKit.executeWithArguments(args.toTypedArray())
+            return com.arthenica.ffmpegkit.ReturnCode.isSuccess(session.returnCode) && result.length()>0L
+        }
+        try {
+            val done=context.contentResolver.openFileDescriptor(source,"r")?.use{pfd->
+                merge("/proc/self/fd/"+pfd.fd)
+            }==true
+            if(!done) {
+                // Some document providers do not allow a second open of the fd.
+                val copy=File.createTempFile("take49-",".mp4",picture.parentFile)
+                try {
+                    requireNotNull(context.contentResolver.openInputStream(source)).use{input->
+                        copy.outputStream().use{output->input.copyTo(output)}
+                    }
+                    check(merge(copy.absolutePath)){"Could not attach original interview sound"}
+                } finally {copy.delete()}
+            }
+            check(result.renameTo(picture)){"Could not finalise interview sound"}
+        } finally {result.delete()}
+    }
+
     private fun verifyFrameAlignment(clean: Probe, brand: Probe, interview48:Boolean=false) {
         if (clean.videoSamples <= 0L || brand.videoSamples <= 0L) error("No video samples")
         if (clean.videoSamples != brand.videoSamples) error("Video sample count differs")
@@ -951,7 +985,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
         var mime: String? = null
         var frameRate: Int? = null
         var hdr28=false
-        val audio48=(0 until extractor.trackCount).any{extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/")==true}
+        val audioMime49=(0 until extractor.trackCount).firstNotNullOfOrNull{index->
+            extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.takeIf{it.startsWith("audio/")}
+        }
+        val audio48=audioMime49!=null
         for (index in 0 until extractor.trackCount) {
             val format = extractor.getTrackFormat(index)
             val candidate = format.getString(MediaFormat.KEY_MIME)
@@ -985,7 +1022,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
             extractor.getTrackFormat(track).let{fmt->
                 val swap=fmt.containsKey(MediaFormat.KEY_ROTATION) && fmt.getInteger(MediaFormat.KEY_ROTATION)%180!=0
                 if(swap)width>height else height>width
-            }
+            }, audioMime49
         )
     }
 
