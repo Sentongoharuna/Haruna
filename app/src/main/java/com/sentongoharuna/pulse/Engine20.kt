@@ -60,6 +60,8 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     var approved:Uri?=null
     var lostAt=0L
     var retryAt=0L
+    // Remember the last autofocus target only for the lifetime of this camera session.
+    var lastRegion40:Point?=null
     fun attach(){
         feed.engine20=java.lang.ref.WeakReference(this)
         owner?.onBackPressedDispatcher?.addCallback(owner,back)
