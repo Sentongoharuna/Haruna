@@ -1,0 +1,46 @@
+name: DU Camera 31 - Download package
+on:
+  push:
+    branches: ['codex/du29841-camera31-delivery']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50009361405
+          artifact-ids: '17095161700'
+          merge-multiple: true
+          path: verified
+      - name: Verify exact signed APK and prepare compressed copies
+        run: |
+          set -eu
+          mv verified/app-debug.apk DU-Camera-31-V298.41.apk
+          echo '9b797128feadb384d19742c2e72b0c9a96088d4b7bc9f87b3d168265401d1767  DU-Camera-31-V298.41.apk' | sha256sum --check
+          mkdir -p parts
+          zip -q -6 - DU-Camera-31-V298.41.apk | split -b 115M -d - parts/du31-
+          test -s parts/du31-00
+          test -s parts/du31-01
+          test ! -f parts/du31-02
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DU-Camera-31-V298.41
+          path: DU-Camera-31-V298.41.apk
+          compression-level: 6
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DU31-transfer-00
+          path: parts/du31-00
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DU31-transfer-01
+          path: parts/du31-01
+          compression-level: 0
+          retention-days: 1
