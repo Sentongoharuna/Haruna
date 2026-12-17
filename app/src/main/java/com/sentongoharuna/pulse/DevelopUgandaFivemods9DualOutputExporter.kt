@@ -171,7 +171,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         }
         TakeReplayArchive.capture(context, cleanUri, TakeReplayData(take.takeId, take.mode,
             take.recognition, telemetry, take.interviewSpeaker, take.interviewMarkers))
-        queue.addLast(Request(cleanUri, take))
+        val plan31=(context as? android.app.Activity)?.let{IslandFeed.forHost(it).picture31}
+        queue.addLast(Request(cleanUri, if(plan31==null)take else take.copy(detail28=plan31)))
         main.post { startNext() }
     }
 
@@ -263,7 +264,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
             val cleanProbe = runCatching { probeUri(request.cleanUri) }
             val strength=request.take.detail28?.takeIf{it.active && it.auto && it.recover29 &&
                 cleanProbe.getOrNull()?.hdr28==false}?.let {Room29.amount(context,request.cleanUri,it)} ?:0f
-            val verified29=request.copy(room29=strength)
+            val grade=if(cleanProbe.getOrNull()?.hdr28==false)request.take.detail28?.let{
+                Scene31.resolveFile(context,request.cleanUri,it)
+            } else request.take.detail28
+            val verified29=request.copy(room29=strength,take=request.take.copy(detail28=grade))
             val prepared = if (request.take.brandSelection?.show(Tag.INTEGRITY) == true) {
                 verified29.copy(sourceHash = runCatching { cleanHash(request.cleanUri) }.getOrNull())
             } else verified29

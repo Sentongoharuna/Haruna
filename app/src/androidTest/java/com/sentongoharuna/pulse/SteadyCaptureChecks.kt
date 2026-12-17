@@ -52,9 +52,15 @@ internal fun GuideChecks.steadyPanelChecks(e:ExposureController,kind:String){
         e.motion==MotionExposure.INDOOR && e.planned!=null && e.fresh?.manual==true &&
             e.fresh?.requestShutter==e.planned?.shutter && find("s6_INDOOR")?.isSelected==true
     }
-    val pin=ui{e.canPin && find("s6_pin")?.isEnabled==true}
+    // Eligibility and the tap must refer to the same metering sample.
+    val pin=ui{
+        val control=find("s6_pin")
+        if(!e.canPin || control?.isEnabled!=true)false else {
+            check(control.performClick() && e.pinned)
+            true
+        }
+    }
     if(pin){
-        click("s6_pin")
         waitFor("Lens confirmation"){e.focus.confirmed(e.fresh)}
     }
     SystemClock.sleep(460)

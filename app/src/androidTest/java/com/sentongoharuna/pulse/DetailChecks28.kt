@@ -51,6 +51,20 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     check(dim.median==46 && dim.confidence==1f){dim.toString()}
     patch.eraseColor(Color.rgb(187,132,90))
     check(Room29.inspect(patch).confidence==0f)
+    val picture=Picture31()
+    val auto=picture.plan(Detail28())
+    val amber=Scene31.scan(patch)
+    patch.eraseColor(Color.rgb(89,89,89))
+    val grey=Scene31.scan(patch)
+    check(amber.resolve(auto).tint31>grey.resolve(auto).tint31)
+    check(amber.combine(grey).cast==0f && amber.resolve(picture.plan(Detail28(),false)).tint31==0)
+    check(!picture.copy(bypass=255).plan(Detail28()).active)
+    patch.eraseColor(Color.rgb(16,18,23))
+    check(Scene31.scan(patch).resolve(auto).fine<grey.resolve(auto).fine)
+    patch.eraseColor(Color.rgb(255,255,255))
+    val frame=Scope31.render(patch,picture,true,true,true,true)
+    check(frame.image.getPixel(0,0)!=Color.WHITE && frame.image.getPixel(7,0)==Color.WHITE)
+    frame.image.recycle();frame.graph.recycle()
     patch.recycle()
     val raw=source28(test,app)
     val dir=File(app.filesDir,"evidence28").apply{mkdirs()}
@@ -61,7 +75,7 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     val result=CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
     val meta=DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("DU28_Detail","MAIN",System.currentTimeMillis(),
         "",null,null,null,null,null,null,null,false,brandSelection=DevelopUgandaBrandMetadataStore.Snapshot("","","","",false,emptySet()),
-        detail28=Detail28().finish29(c))
+        detail28=Picture31(look=Look31.SAMSUNG).plan(Detail28()))
     test.runOnMainSync {
         DevelopUgandaFivemods9DualOutputExporter(app,{false}){result.complete(it)}.enqueue(raw,meta)
     }
@@ -111,6 +125,34 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             ui{check(requireNotNull(find("is17_pill")).performLongClick())}
             waitFor("Video shortcut"){find("is17_key_detail28")?.isShown==true}
             snap("Island")
+            hit("is17_key_picture31")
+            waitFor("Picture looks"){find("p31_NATURAL")?.isShown==true}
+            hit("p31_SAMSUNG")
+            check(Picture31.read(app,page).look==Look31.SAMSUNG)
+            hit("p31_stage5")
+            check(!Picture31.read(app,page).has(5))
+            hit("p31_stage5")
+            snap("Looks31")
+            hit("p31_tab1")
+            hit("p31_peak")
+            SystemClock.sleep(1300)
+            snap("Scopes31")
+            hit("p31_tab2")
+            snap("Capture31")
+            hit("p31_tab3")
+            snap("Output31")
+            if(!fold){
+                hit("p31_export")
+                val deadline=SystemClock.elapsedRealtime()+120000L
+                while(!prefs.contains("copy31") && SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(250)
+                check(prefs.contains("copy31")){"Picture copy not saved"}
+                val saved=Uri.parse(prefs.getString("copy31",null)!!)
+                check(TakeCheck28.inspect(app,saved).count==48)
+            }
+            hit("p31_close")
+            waitFor("Camera restored"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
+            ui{check(requireNotNull(find("is17_pill")).performLongClick())}
+            waitFor("Detail after Picture"){find("is17_key_detail28")?.isShown==true}
             hit("is17_key_detail28")
             waitFor("Capture controls"){find("d28_master")?.isShown==true}
             snap("Capture")

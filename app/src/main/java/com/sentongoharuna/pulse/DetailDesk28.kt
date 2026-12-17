@@ -71,7 +71,12 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
         (if(right)second else first).addView(box,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(3),dp(5),dp(3),dp(5))})
         return box
     }
+    private fun legacy31(){
+        val picture=Picture31.read(a,p)
+        if(picture.on)picture.copy(on=false).save(a,p)
+    }
     private fun change(x:Detail28){
+        legacy31()
         plan=x;plan.save(a,p);draw(false)
     }
     private fun toggle(b:LinearLayout,id:String,title:String,on:Boolean,action:(Boolean)->Detail28){
@@ -90,12 +95,13 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
         }
         bar.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
             override fun onStartTrackingTouch(v:SeekBar){}
-            override fun onProgressChanged(v:SeekBar,z:Int,user:Boolean){value.text=z.toString();if(user){plan=fn(z);plan.save(a,p)}}
+            override fun onProgressChanged(v:SeekBar,z:Int,user:Boolean){value.text=z.toString();if(user){legacy31();plan=fn(z);plan.save(a,p)}}
             override fun onStopTrackingTouch(v:SeekBar){draw(false)}
         })
         b.addView(bar,-1,dp(36))
     }
     private fun updateColour(v:Colour29){
+        legacy31()
         colour=v;v.save(a,p);draw(false)
     }
     private fun switch29(b:LinearLayout,id:String,s:String,on:Boolean,fn:(Boolean)->Colour29){
@@ -184,6 +190,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
     private fun capture(){
         val b=card("01    Camera picture")
         key(row(b),"colour29","True Colour   ›",colour.enabled && plan.enabled){page=3;draw()}
+        if(Picture31.read(a,p).on)line(b,"Picture 31 is active. Changing a Vivid Detail setting restores this recipe.")
         toggle(b,"master","Vivid Detail",plan.enabled){plan.copy(enabled=it)}
         line(b,"Standard video   /   "+IslandDesk.name(p)+"\n"+if(plan.enabled)"Active on your next SDR take. Your manual settings take priority." else "Off. The previous camera settings apply.")
         if(plan.enabled){
@@ -238,7 +245,7 @@ internal class DetailDesk28(private val a:DevelopUgandaCameraActivity,private va
             line(b,prefs.getString("report",null) ?: "Timing check unavailable")
             prefs.getString("notice",null)?.let{line(b,it,0xffffb269.toInt())}
         }else line(b,"The selected file stays unchanged. Your last camera take is still available.")
-        val render29=plan.finish29(colour)
+        val render29=Picture31.snapshot(a,p) ?: plan.finish29(colour)
         if(render29.recover29 && work==null){
             val note=line(b,"Checking indoor colour…",ink)
             Thread{

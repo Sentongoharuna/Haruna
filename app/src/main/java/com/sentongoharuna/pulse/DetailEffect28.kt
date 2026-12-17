@@ -18,6 +18,7 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             uniform sampler2D frame;
             varying vec2 uv;
             uniform float dx,dy,spacing,fine,body,colour,lift,guard,room,protect,rangeMix;
+            uniform float toe31,roll31,tint31,smooth31,haze31;
             const vec3 weights=vec3(.2126,.7152,.0722);
             float lum(vec2 v){return dot(texture2D(frame,clamp(v,0.,1.)).rgb,weights);}
             float ring(float r){
@@ -84,6 +85,23 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
                     vec3 raised=outputRGB+vec3(.061*amt*low);
                     outputRGB=mix(raised,s.rgb,amt*high);
                 }
+                // A small flat-field filter fades out at edges. Keep skin and saturated colours restrained.
+                float flatness=1.-smoothstep(.005,.045,abs(y-a)+abs(a-b));
+                float dim=1.-smoothstep(.12,.52,y);
+                float neutral31=1.-smoothstep(.18,.53,max(abs(chroma.r),abs(chroma.b)));
+                float protect31=1.-.58*protect*warm;
+                float amber31=smoothstep(.025,.21,s.r-s.b)*smoothstep(-.015,.09,s.g-s.b);
+                float cool31=tint31*amber31*neutral31*protect31*smoothstep(.015,.12,y)*(1.-smoothstep(.76,.99,y));
+                outputRGB+=vec3(-.055,.007,.092)*cool31;
+                outputRGB+=vec3((a-y)*flatness*smooth31*(.32+.65*dim));
+                float micro31=clamp(y-e,-.056,.056)*(1.-smoothstep(.1,.31,abs(y-e)));
+                outputRGB+=vec3(haze31*protect31*(micro31*.50+(y-.45)*.066)*weight);
+                float value31=clamp(dot(outputRGB,weights),0.,1.);
+                float low31=smoothstep(.006,.11,value31)*(1.-smoothstep(.14,.58,value31));
+                outputRGB+=vec3(.095*toe31*low31);
+                float sky31=smoothstep(.62,.99,y);
+                outputRGB=mix(outputRGB,s.rgb,sky31*roll31*.92);
+                outputRGB-=vec3(.056*roll31*smoothstep(.62,1.,clamp(dot(outputRGB,weights),0.,1.)));
                 gl_FragColor=vec4(clamp(outputRGB,0.,1.),s.a);
             }"""
         )
@@ -102,6 +120,11 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             gl.setFloatUniform("room",room29.coerceIn(0f,1f))
             gl.setFloatUniform("rangeMix",if(useHdr)0f else p.balance30*.01f)
             gl.setFloatUniform("protect",if(p.protect29)1f else 0f)
+            gl.setFloatUniform("toe31",p.toe31*.01f)
+            gl.setFloatUniform("roll31",p.roll31*.01f)
+            gl.setFloatUniform("tint31",p.tint31*.01f)
+            gl.setFloatUniform("smooth31",p.smooth31*.01f)
+            gl.setFloatUniform("haze31",p.haze31*.01f)
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
         }

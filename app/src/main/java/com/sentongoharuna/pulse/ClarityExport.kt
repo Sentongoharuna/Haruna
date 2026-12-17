@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 @androidx.annotation.OptIn(UnstableApi::class)
 internal object ClarityExport {
     private val io=Executors.newSingleThreadExecutor()
-    data class Info(val w:Int,val h:Int,val rate:Int,val fps:Float,val audio:Boolean,val duration:Long,val room29:Float=0f) {
+    data class Info(val w:Int,val h:Int,val rate:Int,val fps:Float,val audio:Boolean,val duration:Long,val room29:Float=0f,val plan31:Detail28?=null) {
         val summary:String get()=listOfNotNull("$w × $h",
             if(rate>0) String.format(Locale.US,"%.1f Mbps file",rate/1e6) else null,
             if(fps>0) String.format(Locale.US,"%.1f fps",fps) else null).joinToString(" · ")
@@ -45,7 +45,7 @@ internal object ClarityExport {
         io.execute {
             val meta=runCatching {
                 val info=info(c.applicationContext,u)
-                if(detail!=null)info.copy(room29=Room29.amount(c.applicationContext,u,detail)) else info
+                if(detail!=null)info.copy(room29=Room29.amount(c.applicationContext,u,detail),plan31=Scene31.resolveFile(c.applicationContext,u,detail)) else info
             }.getOrNull()
             c.runOnUiThread { if(!c.isDestroyed && !c.isFinishing) done(meta) }
         }
@@ -104,7 +104,7 @@ internal object ClarityExport {
                     val tmp=File.createTempFile("clarity-", ".mp4",host.cacheDir)
                     file=tmp
                     val effects=mutableListOf<androidx.media3.common.Effect>()
-                    if(detail!=null)effects.add(DetailEffect28(detail,meta.room29)) else effects.add(ClarityEffect(settings))
+                    if(detail!=null)effects.add(DetailEffect28(meta.plan31 ?: detail,meta.room29)) else effects.add(ClarityEffect(settings))
                     if(light?.graded==true)effects.add(MixedEffect(light))
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
                         Effects(emptyList(),effects)).build()

@@ -259,8 +259,12 @@ internal class LiveIsland private constructor(
             fold(false)
             (a as? DevelopUgandaCameraActivity)?.readings27?.show()
         }
+        val video31=row()
+        key(video31,"picture31","Picture 31   ▾"){
+            if(canOpenWorkflow()){fold(false);PictureDesk31(this@LiveIsland.engine).show()}else message("Finish the take first")
+        }
         if(a is DevelopUgandaCameraActivity && Detail28.supports(page))
-            key(row(),"detail28","Vivid Detail    /    Video   ▾"){
+            key(video31,"detail28","Vivid Detail   ▾"){
                 if(canOpenWorkflow()){fold(false);DetailDesk28(a).show()}else message("Finish the take first")
             }
         val controls30=row()
@@ -920,6 +924,7 @@ internal class LiveIsland private constructor(
             val lines=mutableListOf<String>()
             if(page==DevelopUgandaCameraPage.INTERVIEW)(a as? DevelopUgandaCameraActivity)?.readings27?.summary()?.let{lines+=it}
             studio.guide()?.let{lines+=it}
+            button("picture31",!rolling,can && !this@LiveIsland.engine.working)
             if(buttons.containsKey("detail28"))button("detail28",!rolling,can && !this@LiveIsland.engine.working)
             button("skins30",!rolling,can && !this@LiveIsland.engine.working)
             button("centre26",!rolling,can && !this@LiveIsland.engine.working)
@@ -946,6 +951,11 @@ internal class LiveIsland private constructor(
             if(enabled("battery") && sample?.percent!=null)lines+="Power "+sample.power
             if(enabled("storage") && sample?.free!=null)lines+=sample.space+" free"
             if(rolling && enabled("marks") && feed.moments.isNotEmpty())lines+="Marks  "+feed.moments.size
+            if(rolling && feed.picture31!=null){
+                feed.fps?.let{lines+=String.format(Locale.US,"%.1f fps",it)}
+                feed.mbps()?.let{lines+=String.format(Locale.US,"%.1f Mb/s",it)}
+                feed.gaps?.takeIf{it>0}?.let{lines+="Long intervals  "+it}
+            }
             val stats=lines.joinToString("   /   ")
             report.setTextColor(if(warning!=null)SignalLights.GOLD else 0xffb7cde3.toInt())
             button("mark",feed.recording && enabled("marks"))

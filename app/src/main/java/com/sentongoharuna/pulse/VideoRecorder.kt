@@ -54,7 +54,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     private var samples=0
     fun prepare(info:CameraInfo?,resolution:RecordingResolution,enabled:Boolean,proHz:Int?,again:()->Unit):Boolean{
         plan=if(enabled)MoviePlan.read(host,page) else MoviePlan()
-        format=null;route=null;notice=""
+        val tier=Picture31.rateTier(host,page,plan)
+        val adjusted=tier!=plan.rate
+        if(adjusted)plan=plan.copy(rate=tier)
+        format=null;route=null;notice=if(adjusted)"Heat or storage · "+MoviePlan.rates[tier] else ""
         if(!plan.on || info==null){
             ++token;inFlight=null
             return true
@@ -95,7 +98,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             plan.range==2 && !f.hdr->"HLG unavailable · SDR"
             plan.codec==0 && f.mime!="video/hevc"->"HEVC unavailable · H.264"
             plan.steady>0 && f.stab!=plan.steady->"Stabilisation fallback"
-            else->""
+            else->notice
         }
         notice=warning
         if(warning.isNotEmpty()) android.widget.Toast.makeText(host,warning,android.widget.Toast.LENGTH_LONG).show()
@@ -125,6 +128,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     }
     @Synchronized fun begin(root:FrameLayout) {
         IslandFeed.forHost(host).begin()
+        IslandFeed.forHost(host).picture31=Picture31.snapshot(host,page)
         previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
         detail=DetailReadings()
         readOis=null;readEis=null;target=format?.hz ?: 0;running=true
@@ -184,6 +188,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         live.remove(page)
         banner?.let{(it.parent as? FrameLayout)?.removeView(it)};banner=null
         if(event.hasError() || event.outputResults.outputUri==android.net.Uri.EMPTY)return
+        Detail28.prefs(host,page).edit().putString("last31",event.outputResults.outputUri.toString()).remove("copy31").apply()
         val body=buildString {
             appendLine("Requested recording")
             appendLine(format?.text ?: "Device profile")

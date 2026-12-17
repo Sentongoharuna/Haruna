@@ -271,7 +271,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                 Pair("detail28Phone",{uiDetail28(this,app,false)}),
                 Pair("detail28Fold",{uiDetail28(this,app,true)}),
                 Pair("detail28HoldPhone",{checkExposureLayout(this,app,false)}),
-                Pair("detail28HoldFold",{checkExposureLayout(this,app,true)}))
+                Pair("detail28HoldFold",{checkExposureLayout(this,app,true)}),
+                Pair("detail28SteadyPhone",{checkDetailPanel(this,app,false,DetailSuite.STEADY)}),
+                Pair("detail28SteadyFold",{checkDetailPanel(this,app,true,DetailSuite.STEADY)}))
             else if(interviewOnly) listOf<Pair<String,()->Unit>>(Pair("interview27Export",{checkExport27(this,app)}),
                 Pair("interview27Phone",{uiInterview27(this,app,false)}),
                 Pair("interview27Fold",{uiInterview27(this,app,true)}))

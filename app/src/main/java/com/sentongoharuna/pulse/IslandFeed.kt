@@ -11,6 +11,7 @@ import kotlin.math.log10
 /** Main-thread state owned by one viewfinder. Never opens a mic, camera or file. */
 internal class IslandFeed private constructor(private val app:android.content.Context) {
     var page=DevelopUgandaCameraPage.MAIN
+    var picture31:Detail28?=null
     var dimensions:String?=null
     var targetBits=0
     var gaps:Long?=null
