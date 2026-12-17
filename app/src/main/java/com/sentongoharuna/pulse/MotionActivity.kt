@@ -177,7 +177,8 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
                     IslandFeed.forHost(this).video(uri)
                     Toast.makeText(this,"Saved  ·  "+mode.title,Toast.LENGTH_SHORT).show()
                 }}
-            })
+            },if(Studio41.on(this,page,73))Detail28.prefs(this,page).getInt("slow44",0) else 0,
+                if(Studio41.on(this,page,74))Detail28.prefs(this,page).getInt("lapse44",0) else 0)
             capture=engine
             worker.post {engine.open()}
         }
@@ -188,6 +189,17 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         val cams=CameraDeviceProbe.latest?.lenses.orEmpty().filter {MotionFormats.available(it,mode)}
         var changed=false
         root.addView(WorkflowSetup.title(this,if(mode==ShootMode.SLOW)"Uses the fastest fixed frame rate the lens and encoder accept. Playback is 30 fps without sound." else "The recorder skips frames while capturing. A 4× setting turns 40 seconds into about 10 seconds. Audio is off."))
+        val tune44=Detail28.prefs(this,page)
+        if(mode==ShootMode.SLOW && Studio41.on(this,page,73) || mode==ShootMode.LAPSE && Studio41.on(this,page,74)){
+            val slow=mode==ShootMode.SLOW
+            val key44=if(slow)"slow44" else "lapse44"
+            for(choice in if(slow)listOf(0,120,240) else listOf(0,10,15,30)){
+                val title=if(choice==0)"Device default" else if(slow)"Prefer $choice fps where supported" else "Stop after $choice s of playback"
+                root.addView(WorkflowSetup.button(this,title,"select44_"+choice){
+                    tune44.edit().putInt(key44,choice).apply();changed=true;Toast.makeText(this,title,Toast.LENGTH_SHORT).show()
+                })
+            }
+        }
         if(mode==ShootMode.LAPSE){
             val estimate=WorkflowSetup.title(this,"")
             root.addView(estimate)

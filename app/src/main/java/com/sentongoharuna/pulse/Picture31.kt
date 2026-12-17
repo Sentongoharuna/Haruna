@@ -60,7 +60,7 @@ internal data class Picture31(
         }
         fun deliver(c:Context,p:Cam19)=Detail28.prefs(c,p).getBoolean("auto31",Detail28.read(c,p).auto)
         fun snapshot(a:Activity,p:Cam19):Detail28?{
-            if((ModeManager.explicit(a) ?: ShootMode.VIDEO)!=ShootMode.VIDEO)return null
+            if(!Studio41.grade44(a,p,ModeManager.explicit(a) ?: ShootMode.VIDEO))return null
             val x=read(a,p)
             if(!x.on)return null
             val sensor=a.exposureEngine()
@@ -159,7 +159,7 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
                         return try{val s=scan(b);if(p.flags41.isEmpty())s else tracker.sample(b,s)}finally{b.recycle()}
                     }
                     require(ms>0)
-                    val count=if(1 in p.flags41)(ms/350+2).coerceIn(5,60).toInt() else if(p.follow40)(ms/2000+2).toInt().coerceIn(5,18) else 5
+                    val count=if(79 in p.flags41 && 1 !in p.flags41 && !p.follow40)3 else if(1 in p.flags41)(ms/350+2).coerceIn(5,60).toInt() else if(p.follow40)(ms/2000+2).toInt().coerceIn(5,18) else 5
                     val samples=(0 until count).map { i ->
                         val t=ms*(50+900L*i/(count-1))
                         t to at(t)

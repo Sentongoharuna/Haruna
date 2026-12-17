@@ -95,7 +95,7 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     patch.recycle()
     val raw=source28(test,app)
     val dir=File(app.filesDir,"evidence28").apply{mkdirs()}
-    check(Studio41.stage==43)
+    check(Studio41.stage==44)
     check(Studio41.labels.all { it.size==20 && it.toSet().size==20 })
     check(Studio41.verify("HLG HDR · 10-bit · BT.2020",true).startsWith("Verified"))
     check(Studio41.verify("SDR · 8-bit",true).contains("saved SDR"))
@@ -108,6 +108,9 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     check(abs(Ride43.at(pair43,500)[0]-.01f)<.0001f)
     check(Ride43.at(emptyList(),0).all{it==0f})
     check(Studio41.distance43(null).contains("unavailable"))
+    check(Studio41.check44(2160,3840,29.97,62,"HLG HDR · 10-bit · BT.2020").contains("verified"))
+    check(Studio41.check44(2160,3840,30.0,63,"HLG HDR · 10-bit · BT.2020").contains("not met"))
+    Detail28.prefs(app,DevelopUgandaCameraPage.MAIN).edit().putBoolean("switch76",true).apply()
     val source=TakeCheck28.inspect(app,raw)
     val adaptive40=Scene31.resolveFile(app,raw,Picture31(look=Look31.WINDOW,follow=true).plan(Detail28()))
     check(adaptive40.timeline40.size>=5 && adaptive40.timeline40.zipWithNext().all{it.first.first<it.second.first})

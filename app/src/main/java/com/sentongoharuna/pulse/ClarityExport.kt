@@ -107,17 +107,17 @@ internal object ClarityExport {
                     if(detail!=null)effects.add(DetailEffect28(meta.plan31 ?: detail,meta.room29)) else effects.add(ClarityEffect(settings))
                     if(light?.graded==true)effects.add(MixedEffect(light))
                     val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(
-                        Effects(emptyList(),effects)).build()
+                        Effects(Sound44.list(detail),effects)).build()
                     val sequence=if(meta.audio) EditedMediaItemSequence.withAudioAndVideoFrom(listOf(item))
                         else EditedMediaItemSequence.withVideoFrom(listOf(item))
                     val composition=Composition.Builder(sequence)
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build()
                     val bits=maxOf(meta.rate,(meta.w.toLong()*meta.h*maxOf(30f,meta.fps)*.42f).toInt())
                         .coerceIn(4_000_000,150_000_000)
-                    val codec=DefaultEncoderFactory.Builder(host).setEnableFallback(false)
+                    val codec=DefaultEncoderFactory.Builder(host).setEnableFallback(detail?.flags41?.contains(65)==true)
                         .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bits).build()).build()
                     transformer=Transformer.Builder(host).setEncoderFactory(codec)
-                        .setVideoMimeType(MimeTypes.VIDEO_H264)
+                        .setVideoMimeType(if(detail?.flags41?.contains(65)==true)MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264)
                         .addListener(object:Transformer.Listener {
                             override fun onCompleted(composition:Composition,result:ExportResult) {
                                 transformer=null

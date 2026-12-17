@@ -47,6 +47,10 @@ internal class RecordingResolution(
     }
     fun apply31(hdr:Boolean,hz:Int,q:Quality=Quality.UHD):Boolean{
         if(recording() || hz !in listOf(30,60) || !possible31(hdr,hz,q))return false
+        if(Studio41.on(host,page,61)){
+            val saved=(if(q==Quality.FHD)"1080p" else "4K")+"/"+(if(hdr)"HLG" else "SDR")+"/"+hz
+            Detail28.prefs(host,page).edit().putString(Studio41.panel44(host),saved).apply()
+        }
         selectRate(hz);selectHdr(if(hdr)"HLG HDR" else "SDR")
         write("size",if(q==Quality.FHD)"1080p" else "4K")
         val v=MoviePlan.read(host,page)

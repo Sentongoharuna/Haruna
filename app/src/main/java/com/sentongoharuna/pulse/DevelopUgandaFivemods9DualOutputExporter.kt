@@ -330,7 +330,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
         if(overlays.isNotEmpty())effects+=OverlayEffect(overlays)
         val edited = EditedMediaItem.Builder(MediaItem.Builder().setUri(request.cleanUri).build())
             // One full-size render. Captions, graphics and face readings stay above the grade.
-            .setEffects(Effects(emptyList(),effects))
+            .setEffects(Effects(Sound44.list(detail),effects))
             .build()
         val composition = Composition.Builder(
             listOf(EditedMediaItemSequence.withAudioAndVideoFrom(listOf(edited)))

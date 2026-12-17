@@ -40,6 +40,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     private val ride43=Ride43(host,page)
     private var features43=emptySet<Int>()
     private var line41=""
+    private var initialHeat44=0
     private var lastUpdate=0L
     private var storageAt=-5000L
     @Volatile private var free=-1L
@@ -64,6 +65,13 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
             if(best!=null)plan=plan.copy(steady=best)
         }
         val tier=Picture31.rateTier(host,page,plan)
+        val look44=Picture31.read(host,page).look
+        val budget44=if(tier<plan.rate)0 else if(Studio41.on(host,page,66))20+Studio41.value(host,page,66,55) else 0
+        val multiplier44=if(!Studio41.on(host,page,67))1f else when(look44){
+            Look31.STREET,Look31.SITE,Look31.LANDSCAPE->1.18f
+            Look31.INTERIOR,Look31.NIGHT->.9f
+            else->1f
+        }
         val adjusted=tier!=plan.rate
         if(adjusted)plan=plan.copy(rate=tier)
         format=null;route=null;notice=if(adjusted)"Heat or storage · "+MoviePlan.rates[tier] else ""
@@ -74,12 +82,16 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         val finder=FinderPlan.read(app,page)
         val hz=resolution.fps ?: proHz
         val q=RecordingResolution.profiles[resolution.wanted]
-        val key=listOf(Camera2CameraInfo.from(info).cameraId,plan,q,hz,finder,CameraDeviceProbe.latest?.measuredAt).joinToString("/")
+        val mbps44=if(tier<plan.rate)0 else when{
+            budget44>0->(budget44*multiplier44).roundToInt()
+            multiplier44!=1f && plan.rate==1->(VideoEngine.bitrate(if(resolution.wanted=="4K")2160 else 1080,hz ?: 30,1,1,150000000)/1e6*multiplier44).roundToInt()
+            else->0}
+        val key=listOf(mbps44,Camera2CameraInfo.from(info).cameraId,plan,q,hz,finder,CameraDeviceProbe.latest?.measuredAt).joinToString("/")
         if(ready==key) {format=cached;return true}
         if(inFlight!=key){
             inFlight=key
             val id=++token
-            VideoEngine.compute(host,info,plan,q,hz,finder) {result->
+            VideoEngine.compute(host,info,plan,q,hz,finder,mbps44) {result->
                 if(token==id){
                     ready=key;inFlight=null;cached=result
                     if(host.window.decorView.isAttachedToWindow)again()
@@ -93,7 +105,9 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         notice="Camera declined combination · device SDR"
     }
     fun configure(b:Recorder.Builder){
+        val reserve44=Studio41.on(app,page,78)
         route=VideoEngine.configure(app,b,plan,format)
+        if(reserve44)b.setRequiredFreeStorageBytes(384_000_000L)
     }
     fun bound(cam:Camera?,size:android.util.Size?) {
         IslandFeed.forHost(host).apply{
@@ -140,6 +154,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         if(now-start>=700_000_000L){actualFps=(samples-1)*1e9/(now-start);start=now;samples=1}
     }
     @Synchronized fun begin(root:FrameLayout) {
+        initialHeat44=if(Build.VERSION.SDK_INT>=29)power.currentThermalStatus else 0
         features43=Studio41.options(app,page)
         ride43.begin()
         IslandFeed.forHost(host).begin()
@@ -198,6 +213,8 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
                 (if(detail.hint.isNotEmpty())"\n"+detail.hint else "")+
                 if(route?.label?.startsWith("Rerouted")==true)"\nInput changed" else ""
             if(line41.isNotEmpty())v.text=if(plan.monitor)v.text.toString()+"\n"+line41 else line41
+            if(77 in features43 && Build.VERSION.SDK_INT>=29 && power.currentThermalStatus>initialHeat44)
+                v.text=v.text.toString()+"\nThermal status rising · "+initialHeat44+" → "+power.currentThermalStatus
             (v.parent as? FrameLayout)?.let { parent->
                 if(parent.getChildAt(parent.childCount-1)!==v) v.bringToFront()
             }

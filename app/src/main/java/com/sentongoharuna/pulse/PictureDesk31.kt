@@ -35,6 +35,7 @@ internal class PictureDesk31(private val engine:Engine20){
     private var job:ClarityExport.Task?=null
     private var note=""
     private var rebound=false
+    private var rebind44=false
     private val worker=Executors.newSingleThreadExecutor()
     private fun dp(v:Int)=a.px15(v)
     private fun col()=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
@@ -77,7 +78,7 @@ internal class PictureDesk31(private val engine:Engine20){
         val label=text(name+"   "+value,14,ink,true)
         block.addView(label)
         val dial=PictureDial23(a,name,100,value,ink,{it.toString()},false,
-            {i->label.text=name+"   "+i},{i->prefs.edit().putInt("adjust$id",i).apply();true})
+            {i->label.text=name+"   "+i},{i->prefs.edit().putInt("adjust$id",i).apply();if(id==66)rebind44=true;true})
         dial.tag="dial41_$id";block.addView(dial,-1,dp(106))
     }
     private fun switches41(){
@@ -89,6 +90,7 @@ internal class PictureDesk31(private val engine:Engine20){
             0->"Tap the subject in Scopes. Tracking follows the point in an adaptive SDR copy. Original files stay unchanged."
             1->"Detail changes apply to SDR copies. Use Scopes to measure edge strength. A high reading can also reflect noise. Temporal processing needs an additional frame buffer."
             2->"Use Pick subject from the Island. The motion options correct the SDR copy with a small crop. Use one ride mode. Start a new recording to collect sensor readings."
+            3->"Capture controls depend on the selected lens. Gain and wind filtering affect the SDR copy only. Record a test and check its file report."
             else->""
         }
         head.addView(text(intro,13))
@@ -99,6 +101,7 @@ internal class PictureDesk31(private val engine:Engine20){
                 val active=Studio41.on(a,p,id)
                 flag(box,"switch$id",names[i],active){v->
                     prefs.edit().putBoolean("switch$id",v).apply()
+                    if(id in listOf(53,66,67,78))rebind44=true
                     if(id in 50..52 && v){
                         val other=prefs.edit()
                         (50..52).filter{it!=id}.forEach{other.putBoolean("switch$it",false)}
@@ -110,6 +113,51 @@ internal class PictureDesk31(private val engine:Engine20){
                 }
                 if(!active)continue
                 when(id){
+                    61->{
+                        val remembered=Studio41.fold44(a,p)
+                        box.addView(text(android.os.Build.MODEL+" · "+Studio41.panel44(a).substringAfterLast('.')+" · "+(remembered ?: "No format saved"),12))
+                        key(row(box),"restore44","Recall format for this screen",ok=remembered!=null){
+                            val fields=remembered.orEmpty().split("/")
+                            if(fields.size==3 && res?.apply31(fields[1]=="HLG",fields[2].toIntOrNull() ?: 0,
+                                if(fields[0]=="4K")androidx.camera.video.Quality.UHD else androidx.camera.video.Quality.FHD)==true){
+                                rebound=true;dialog.dismiss()
+                            }else toast("Choose a supported combination in Capture")
+                        }
+                    }
+                    62,63,64->{
+                        val quality=if(id==64)androidx.camera.video.Quality.FHD else androidx.camera.video.Quality.UHD
+                        val fps=if(id==62)30 else 60
+                        val available=res?.possible31(true,fps,quality)==true
+                        key(row(box),"check$id",if(available)"Request HLG10 · "+fps else "Unavailable on current lens",ok=available && !engine.mode().still && !engine.mode().motion){
+                            if(res?.apply31(true,fps,quality)==true){rebound=true;dialog.dismiss()}
+                        }
+                        box.addView(text(prefs.getString("check$id",null) ?: "Awaiting a recorded file",12))
+                    }
+                    66->control41(66,box,"Mbps above 20",Studio41.value(a,p,66,55))
+                    67->box.addView(text("Uses the selected Video look to budget the next take. Heat and low space take priority.",12))
+                    68->for(bank in listOf("A","B","C")){
+                        val r=row(box);val k="personal44"+bank
+                        key(r,"save"+bank,"Save "+bank){x.save(a,p);prefs.edit().putString(k,prefs.getString("profile31",null)).apply();draw(false)}
+                        key(r,"load"+bank,"Recall "+bank,ok=prefs.contains(k)){
+                            prefs.edit().putString("profile31",prefs.getString(k,null)).apply();x=Picture31.read(a,p);page=0;draw()
+                        }
+                    }
+                    71,72->box.addView(text("Applies on supported lenses when opening this photo mode.",12))
+                    73->{
+                        val r=row(box)
+                        for(hz in listOf(0,120,240))key(r,"slow$hz",if(hz==0)"Fastest" else "$hz fps",prefs.getInt("slow44",0)==hz){
+                            prefs.edit().putInt("slow44",hz).apply();draw(false)}
+                    }
+                    74->{
+                        val r=row(box)
+                        for(sec in listOf(0,10,15,30))key(r,"lapse$sec",if(sec==0)"Free" else "$sec s",prefs.getInt("lapse44",0)==sec){
+                            prefs.edit().putInt("lapse44",sec).apply();draw(false)}
+                    }
+                    75->{control41(75,box,"Gain · 0 to 100",Studio41.value(a,p,75,50))
+                        box.addView(text("0 is −12 dB, 50 is unity, 100 is +12 dB. The original microphone track stays untouched.",12))}
+                    76->{control41(76,box,"Hz above 65",Studio41.value(a,p,76,40))}
+                    78->box.addView(text("Reserve at least 384 MB for finishing the recording.",12))
+                    80->box.addView(text(prefs.getString("recent44",null) ?: "Last three file checks appear here.",12))
                     43->key(row(box),"track43","Pick a moving subject"){
                         dialog.dismiss();engine.track20()
                     }
@@ -168,7 +216,7 @@ internal class PictureDesk31(private val engine:Engine20){
         flag(b,"on","Picture ${Studio41.stage} processing",x.on){save(x.copy(on=it))}
         val paired=MoviePlan.read(a,p).let{!it.on || !it.clean}
         val delivery=when{
-            engine.mode()!=ShootMode.VIDEO->"Switch to standard Video to use these looks."
+            !Studio41.grade44(a,p,engine.mode())->"Choose Video or enable this Pro mode in Studio."
             !paired || !Picture31.deliver(a,p)->"Manual copy only   ·   Export in Review"
             else->"Enhanced SDR delivery   ·   Original kept"
         }
@@ -314,6 +362,11 @@ internal class PictureDesk31(private val engine:Engine20){
                 if(r?.apply31(hdr,30,q)==true){rebound=true;dialog.dismiss()}else toast("Unavailable")
             }
         }
+        if(video && Studio41.on(a,p,64)){
+            val q=androidx.camera.video.Quality.FHD
+            key(row(b),"fhd60","Full HD   ·   HLG10   ·   60 fps",ok=r?.possible31(true,60,q)==true){
+                if(r?.apply31(true,60,q)==true){rebound=true;dialog.dismiss()}}
+        }
         if(video){
             val codecs=row(b)
             MoviePlan.codecs.forEachIndexed{i,name->key(codecs,"codec40"+i,name,m.on && m.codec==i){
@@ -439,7 +492,7 @@ internal class PictureDesk31(private val engine:Engine20){
         val m=MoviePlan.read(a,p)
         b.addView(text("Standard video keeps the original file. Interview burn-in follows its own switch."))
         b.addView(text("HDR preserves the native master. Use the manual SDR export for a graded version. Special recording modes keep their own delivery rules."))
-        if(engine.mode()==ShootMode.VIDEO){
+        if(Studio41.grade44(a,p,engine.mode())){
             flag(b,"pair","Original + automatic delivery",!m.on || !m.clean){
                 m.copy(on=true,clean=!it).save(a,p);draw(false)
             }
@@ -609,7 +662,7 @@ internal class PictureDesk31(private val engine:Engine20){
         LiveCoach.placeInHeader(a,dialog.window,h)
         dialog.setOnDismissListener{
             seq++;worker.shutdown();job?.cancel()
-            if(!a.isDestroyed && !a.isFinishing && !rebound && (initial.budget!=x.budget || initial.on!=x.on || initialMovie!=MoviePlan.read(a,p)))res?.restart31()
+            if(!a.isDestroyed && !a.isFinishing && !rebound && (rebind44 || initial.budget!=x.budget || initial.on!=x.on || initialMovie!=MoviePlan.read(a,p)))res?.restart31()
         }
         dialog.show()
         dialog.window?.apply{setBackgroundDrawable(ColorDrawable(skin.page));setLayout(-1,-1)}

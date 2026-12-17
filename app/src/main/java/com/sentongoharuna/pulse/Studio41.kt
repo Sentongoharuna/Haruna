@@ -7,7 +7,7 @@ import kotlin.math.*
 
 /** Each option belongs to one viewfinder. Copy only settings, never the URI or an in-flight take. */
 internal object Studio41 {
-    const val stage=43
+    const val stage=44
     val titles=listOf("Light","Detail","Motion","Pro","Assist")
     val labels=listOf(
         listOf("Track the point tapped in Scopes","Lift dim warm tones","Open local shadows","Soft highlight roll-off",
@@ -21,10 +21,14 @@ internal object Studio41 {
         listOf("Quick focus updates","Predict a moving target","Tap to follow with AF","Fast road subjects","Recover after a brief obstruction",
             "Avoid repeated AF","Timed focus pull","Shutter advice by motion","Action shutter shortcut","Walking correction",
             "Motorcycle correction","Vehicle smoothing","Prefer supported OIS and EIS","Correct small horizon tilt","Rolling shutter correction",
-            "Preserve deliberate pans","Live frame gaps","Focus confidence","Lens focus distance","Smoothness report")
+            "Preserve deliberate pans","Live frame gaps","Focus confidence","Lens focus distance","Smoothness report"),
+        listOf("Fold format memory","4K HLG30 check","4K HLG60 check","Full HD HLG60","HEVC delivery preference",
+            "Video bitrate dial","Budget by scene","Personal colour banks","Pro Video looks","Expert Video looks",
+            "Pro Photo noise quality","Expert Photo aberration control","Slow motion target","Timed hyperlapse","Copy audio gain",
+            "Wind rumble filter","Thermal trend","Long take reserve","Quick clip analysis","Keep recent diagnostics")
     )
     fun prefs(c:Context,p:Cam19)=Detail28.prefs(c,p)
-    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20,21,22,23,24,25,26,29,31,33,34,35,37,40,41,42,45,46,48,49,56,57,58,59,60)
+    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20,21,22,23,24,25,26,29,31,33,34,35,37,40,41,42,45,46,48,49,56,57,58,59,60,61,62,63,64,68,69,70,73,74,77,78,80)
     fun on(c:Context,p:Cam19,id:Int)=prefs(c,p).getBoolean("switch$id",default(id))
     fun value(c:Context,p:Cam19,id:Int,d:Int)=prefs(c,p).getInt("adjust$id",d).coerceIn(0,100)
     fun options(c:Context,p:Cam19)= (1..(stage-40)*20).filter{on(c,p,it)}.toSet()
@@ -33,10 +37,22 @@ internal object Studio41 {
         val set=options(c,p)
         val lens=if(c is android.app.Activity)c.exposureEngine()?.dioptres42 else null
         val ratio=(c as? DevelopUgandaCameraActivity)?.v273ZoomRatio() ?: 1f
-        return q.copy(focus42=lens ?: f.getFloat("lens42",-1f),zoom42=if(c is android.app.Activity)ratio else f.getFloat("zoom42",1f),
+        return q.copy(gain44=if(75 in set)(value(c,p,75,50)*.24f-12).roundToInt() else 0,
+            wind44=if(76 in set)65+value(c,p,76,40) else 0,focus42=lens ?: f.getFloat("lens42",-1f),zoom42=if(c is android.app.Activity)ratio else f.getFloat("zoom42",1f),
             front42=if(36 in set)value(c,p,360,50)*.02f else 1f,far42=if(36 in set)value(c,p,361,50)*.02f else 1f,flags41=set,px41=f.getFloat("pointX",.5f),py41=f.getFloat("pointY",.5f),
             skin41=if(12 in set)value(c,p,12,55)/100f else .5f,
             follow40=q.follow40 || q.adapt31 && (10 in set || 1 in set))
+    }
+    fun grade44(c:Context,p:Cam19,mode:ShootMode):Boolean=
+        mode==ShootMode.VIDEO || (mode.pro && !mode.still && !mode.motion && on(c,p,if(mode.expert)70 else 69))
+    fun panel44(c:Context)="fold44."+android.os.Build.MODEL+"."+if(c.resources.configuration.smallestScreenWidthDp>=600)"inside" else "cover"
+    fun fold44(c:Context,p:Cam19)=prefs(c,p).getString(panel44(c),null)
+    fun check44(width:Int,height:Int,fps:Double,target:Int,colour:String):String{
+        val size=if(target==64)1080 else 2160
+        val speed=if(target==62)30 else 60
+        val ok=min(width,height)>=size && max(width,height)>=(if(size==2160)3840 else 1920) &&
+            abs(fps-speed)<speed*.025 && verify(colour,true).startsWith("Verified")
+        return (if(size==2160)"4K" else "1080p")+" HLG"+speed+" · "+(if(ok)"file verified" else "target not met")
     }
     fun distance43(d:Float?)=when{
         d==null || !d.isFinite() || d<0f->"Lens distance unavailable"

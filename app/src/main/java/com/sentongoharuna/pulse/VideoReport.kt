@@ -61,7 +61,7 @@ internal object VideoReport {
         val missed=delta.sumOf { if(it>tick*1.55)(it/tick).roundToLong()-1 else 0L }
         return Timing(delta.size*1e6/elapsed,missed,delta.last()/1e3,delta.count{it==0L},tick)
     }
-    data class Result(val short:String,val body:String,val samples:Int,val seconds:Double,val audio:Boolean,val decoded:Int)
+    data class Result(val short:String,val body:String,val samples:Int,val seconds:Double,val audio:Boolean,val decoded:Int,val format44:List<String> = emptyList())
     fun inspect(c:Context,uri:Uri,target:Int):Result {
         val media=MediaExtractor()
         try {
@@ -173,7 +173,7 @@ internal object VideoReport {
                 appendLine()
                 append("Timing uses all video sample timestamps. Pauses, variable frame rates and slow shutters can leave gaps. Check playback for sound and motion.")
             }
-            return Result(summary,document,count,sec,a!=null,decoded)
+            return Result(summary,document,count,sec,a!=null,decoded,(62..64).map{Studio41.check44(w,h,data.fps,it,color)})
         }finally {media.release()}
     }
     fun queue(c:Context,page:DevelopUgandaCameraPage,uri:Uri,target:Int,signal:String){
@@ -186,6 +186,12 @@ internal object VideoReport {
             val result=runCatching { inspect(app,uri,target) }.getOrNull()
             IslandActivityCentre.end(job,if(result==null)"Video check failed" else "Video checked")
             if(lastUri(app,page)==uri) {
+                result?.format44?.forEachIndexed{i,v->if(Studio41.on(app,page,62+i))Detail28.prefs(app,page).edit().putString("check"+(62+i),v).apply()}
+                if(result!=null && Studio41.on(app,page,80)){
+                    val history=Detail28.prefs(app,page)
+                    val prior=history.getString("recent44","").orEmpty().lines().filter{it.isNotEmpty()}.take(2)
+                    history.edit().putString("recent44",(listOf(result.short.replace("\n"," · ")) + prior).joinToString("\n")).apply()
+                }
                 val short=result?.short ?: "File details unavailable"
                 prefs(app).edit().putString(key+".summary",short)
                     .putString(key+".text",(result?.body ?: short)+"\n\n"+signal).apply()

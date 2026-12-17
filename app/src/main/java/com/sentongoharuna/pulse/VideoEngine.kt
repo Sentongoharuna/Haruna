@@ -156,6 +156,11 @@ internal object VideoEngine {
         }
         return choose(options,plan,preferred,requested)
     }
+    fun rate44(format:MasterFormat,mbps:Int):MasterFormat {
+        if(mbps<=0)return format
+        val range=ceiling(format.size,format.hz,format.mime,format.hdr) ?:return format
+        return format.copy(bitrate=range.clamp(mbps.coerceIn(8,150)*1000000))
+    }
     fun choose(options:List<MasterFormat>,plan:MoviePlan,preferred:Quality?,requested:Int?):MasterFormat? {
         return options.maxWithOrNull(compareBy<MasterFormat>(
             {plan.priority==1 && plan.range!=1 && it.hdr},
@@ -166,13 +171,13 @@ internal object VideoEngine {
             {it.size.width.toLong()*it.size.height},{it.hz},{it.hdr},{it.mime==HEVC}))
     }
     /** Prepare supported combinations off the UI thread. Session binding still happens on main. */
-    fun compute(host:Activity,info:CameraInfo,plan:MoviePlan,q:Quality?,hz:Int?,finder:FinderPlan,done:(MasterFormat?)->Unit){
+    fun compute(host:Activity,info:CameraInfo,plan:MoviePlan,q:Quality?,hz:Int?,finder:FinderPlan,mbps44:Int=0,done:(MasterFormat?)->Unit){
         val app=host.applicationContext
         worker.execute {
             val selected=runCatching {
                 val id=Camera2CameraInfo.from(info).cameraId
                 val lens=(CameraDeviceProbe.latest ?: CameraDeviceProbe.scan(app)).lens(id)
-                resolve(info,plan,q,hz,finder,lens)
+                resolve(info,plan,q,hz,finder,lens)?.let{rate44(it,mbps44)}
             }.onFailure { android.util.Log.w("DU_Video","Video combination unavailable",it) }.getOrNull()
             host.runOnUiThread {if(!host.isFinishing && !host.isDestroyed)done(selected)}
         }

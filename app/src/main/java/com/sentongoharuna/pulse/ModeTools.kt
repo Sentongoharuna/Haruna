@@ -61,6 +61,12 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
         else if(wb in balances && p.contains(prefix+"wb"))setting.awb=wb
         if(focusLimit!=null)setting.focus=p.getFloat(prefix+"focus",-1f).takeIf {it>=0}?.coerceAtMost(focusLimit)
         setting.apply(b,sensor,30,mode.still)
+        if(mode.still && !mode.expert && Studio41.on(a,page,71) &&
+            R.NOISE_REDUCTION_MODE in keys && sensor[C.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES]?.contains(R.NOISE_REDUCTION_MODE_HIGH_QUALITY)==true)
+            b.setCaptureRequestOption(R.NOISE_REDUCTION_MODE,R.NOISE_REDUCTION_MODE_HIGH_QUALITY)
+        if(mode.still && mode.expert && Studio41.on(a,page,72) &&
+            R.COLOR_CORRECTION_ABERRATION_MODE in keys && sensor[C.COLOR_CORRECTION_AVAILABLE_ABERRATION_MODES]?.contains(R.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY)==true)
+            b.setCaptureRequestOption(R.COLOR_CORRECTION_ABERRATION_MODE,R.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY)
         if(sdr && flag("flat")){
             // A shared, monotonic SDR curve. Give the shadow end more sampling points.
             val points=FloatArray(curvePoints*2)

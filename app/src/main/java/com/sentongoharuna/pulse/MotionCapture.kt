@@ -69,7 +69,8 @@ internal class MotionCapture(
     private val lens:LensReport, private val texture:SurfaceTexture, private val rotation:Int,
     private val multiplier:Int, private val stabilise:Boolean,
     private val update:(String,MotionFormat?,Boolean)->Unit,
-    private val saved:(Uri,String)->Unit
+    private val saved:(Uri,String)->Unit,
+    private val slow44:Int=0,private val lapse44:Int=0
 ){
     private val slow=mode==ShootMode.SLOW
     private var device:CameraDevice?=null
@@ -102,7 +103,7 @@ internal class MotionCapture(
     fun open(){
         if(closed)return
         runCatching {
-            options=MotionFormats.choices(lens,slow)
+            options=MotionFormats.choices(lens,slow).sortedByDescending{slow && it.rate.upper==slow44}
             if(options.isEmpty())return fail("No compatible encoder on lens "+lens.id)
             val manager=app.getSystemService(CameraManager::class.java)
             manager.openCamera(lens.id,object:CameraDevice.StateCallback(){
@@ -240,6 +241,7 @@ internal class MotionCapture(
             if(free in 0..96000000L || heat>=4){stop(if(heat>=4)"Thermal stop" else "Storage stop");return}
             val seconds=(SystemClock.elapsedRealtime()-at)/1000
             val output=if(slow)seconds*(current?.rate?.upper ?: 30)/30 else seconds/multiplier.coerceAtLeast(1)
+            if(!slow && lapse44>0 && seconds>=lapse44*multiplier){stop("Timed hyperlapse complete");return}
             announce(String.format(java.util.Locale.US,"REC  %02d:%02d  /  Play ≈ %02d:%02d",seconds/60,seconds%60,output/60,output%60)+when{
                 heat>=2->"  ·  Phone warming"
                 free in 0..512000000L->"  ·  Low storage"
