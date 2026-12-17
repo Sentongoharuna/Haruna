@@ -38,6 +38,7 @@ internal object StudioToolActions {
             if(ids.isEmpty())list.addView(WorkflowSetup.title(a,"Star a tool in Scene, Tracking or Capture. Your shortcuts appear here."))
             for(n in ids) {
                 val heading=WorkflowSetup.title(a,n.toString().padStart(2,'0')+"   "+NumberedToolSetup.titles[n-1])
+                if(p.getBoolean("tools.verified.$n",false))heading.append("   ✓")
                 heading.setPadding(6,22,6,12)
                 heading.setTypeface(heading.typeface,android.graphics.Typeface.BOLD)
                 val header=LinearLayout(a).apply {gravity=android.view.Gravity.CENTER_VERTICAL}

@@ -69,6 +69,8 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     val raw=source28(test,app)
     val dir=File(app.filesDir,"evidence28").apply{mkdirs()}
     val source=TakeCheck28.inspect(app,raw)
+    val adaptive40=Scene31.resolveFile(app,raw,Picture31(look=Look31.WINDOW,follow=true).plan(Detail28()))
+    check(adaptive40.timeline40.size>=5 && adaptive40.timeline40.zipWithNext().all{it.first.first<it.second.first})
     check(source.count==48 && source.audioEnd!=null && !source.early && !source.hdr)
     check(source.copy(audioEnd=500000L).early)
     check(source.copy(gaps=2).alert!=null)
@@ -132,6 +134,10 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             hit("p31_stage5")
             check(!Picture31.read(app,page).has(5))
             hit("p31_stage5")
+            hit("p31_WINDOW")
+            hit("p31_follow40")
+            check(Picture31.read(app,page).follow && Picture31.read(app,page).look==Look31.WINDOW)
+            hit("p31_SAMSUNG")
             snap("Looks31")
             ui {
                 val v=requireNotNull(find("p31_dial0"))
@@ -143,6 +149,8 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             hit("p31_SAMSUNG")
             hit("p31_tab1")
             hit("p31_peak")
+            hit("p31_zones")
+            hit("p31_shade")
             SystemClock.sleep(1300)
             snap("Scopes31")
             hit("p31_tab2")
@@ -152,6 +160,9 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
                 v.requestRectangleOnScreen(android.graphics.Rect(0,0,v.width,v.height),true)
             }
             snap("Motion31")
+            hit("p31_tab4")
+            hit("p31_level40")
+            snap("Field40")
             hit("p31_tab3")
             snap("Output31")
             if(!fold){
@@ -161,6 +172,8 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
                 check(prefs.contains("copy31")){"Picture copy not saved"}
                 val saved=Uri.parse(prefs.getString("copy31",null)!!)
                 check(TakeCheck28.inspect(app,saved).count==48)
+                hit("p31_tab3")
+                snap("Review40")
             }
             hit("p31_close")
             waitFor("Camera restored"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}

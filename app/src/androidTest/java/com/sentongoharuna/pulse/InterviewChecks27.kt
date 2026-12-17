@@ -36,7 +36,7 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     val rows=file.readLines()
     val timed=rows.drop(1).map{it.split(",")}
     val columns=rows.first().split(",")
-    for(s in listOf("Eye opening","Lip opening","Chin travel","Head yaw")){
+    for(s in listOf("Eye opening","Eye A","Eye B","Lip width","Lip opening","Chin travel","Head yaw")){
         val column=columns.indexOfFirst{it.startsWith(s)}
         check(timed.mapNotNull{it[column].toFloatOrNull()}.distinct().size>=4){"Missing changing $s"}
     }

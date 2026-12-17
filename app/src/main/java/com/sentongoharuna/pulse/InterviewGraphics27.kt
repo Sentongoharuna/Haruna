@@ -249,7 +249,18 @@ internal class Graphics27 {
                 3->listOf(Signal27.YAW,Signal27.GAP,Signal27.SLOPE)
                 else->primary
             }
-            val queue=(priorities+listOfNotNull(signal)+primary+Signal27.entries).distinct().filter{it in f.values && it.point<f.dots.size}
+            if(plan.on("Eye indicators") && !minimal && !broadcast && grid>=2){
+                for(s in listOf(Signal27.EYE_A,Signal27.EYE_B)){
+                    val v=f.values[s] ?:continue
+                    val cx=x(s.point);val cy=y(s.point)
+                    val rr=(a.width()*.061f).coerceIn(17f,41f)
+                    val bounds=RectF(cx-rr,cy-rr,cx+rr,cy+rr)
+                    ink(alpha(dark,189),5f);c.drawArc(bounds,194f,152f,false,p)
+                    ink(accent,3.4f);c.drawArc(bounds,194f,152f*(v/45f).coerceIn(0f,1f),false,p)
+                }
+            }
+            val preferred=if(plan.on("Event priority"))listOfNotNull(signal)+priorities else priorities+listOfNotNull(signal)
+            val queue=(preferred+primary+Signal27.entries).distinct().filter{it in f.values && it.point<f.dots.size}
             val used=mutableListOf<RectF>()
             if(plan.on("Leader lines")){
                 val pad=20f
@@ -331,7 +342,7 @@ internal class Graphics27 {
                 3->listOf(Signal27.YAW,Signal27.PITCH,Signal27.ROLL)
                 else->listOf(Signal27.GAP,Signal27.YAW,Signal27.EYE,Signal27.SLOPE,Signal27.PITCH)
             }
-            val chartKeys=(gauges+queue).distinct().filter{it in f.values}
+            val chartKeys=((if(plan.on("Event priority"))listOfNotNull(signal) else emptyList())+gauges+queue).distinct().filter{it in f.values}
             if(!preview || h>1280){
                 val note=if(plan.on("Event captions"))f.event else null
                 if(note!=null || plan.on("Tracking status")){
@@ -368,6 +379,10 @@ internal class Graphics27 {
                             ink(fine,5f);c.drawArc(arc,128f,284f,false,p)
                             ink(col,5f);c.drawArc(arc,128f,284f*amount,false,p)
                         }
+                        if(!landscape && plan.on("Show peaks") && plan.on("History")){
+                            val hi=f.history.mapNotNull{it.values[s]}.maxOrNull()
+                            if(hi!=null)text("MAX "+display27(hi,s.unit),end,base-14,18f,dim,code,cell-95,Paint.Align.RIGHT)
+                        }
                         if(plan.on("History")){
                             val center=base-if(landscape)33 else 58
                             val scale=if(landscape)19f else 35f
@@ -381,6 +396,13 @@ internal class Graphics27 {
                                 val from=prev
                                 if(from!=null && sample.ms-last<460L)line(from.x,from.y,tx,ty,col,3.1f)
                                 prev=PointF(tx,ty);last=sample.ms
+                            }
+                            if(plan.on("Change trace")){
+                                val whenMs=f.event?.takeIf{it.signal==s}?.ms
+                                if(whenMs!=null){
+                                    val xx=end-(now-whenMs)*(end-u)/5000f
+                                    if(xx in u..end)line(xx,center-scale,xx,center+scale,gold,2.6f)
+                                }
                             }
                             prev?.let{circle(it.x,it.y,4.8f,col)}
                             if(!landscape)text("5 s",u,base-14,17f,dim,code)

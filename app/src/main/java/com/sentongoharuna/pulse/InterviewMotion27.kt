@@ -21,7 +21,7 @@ data class Plan27(
         val looks=listOf("Cinematic Intelligence","Biometric Precision","Scientific Analysis","Broadcast Professional","Minimal Intelligence")
         val features=listOf("Live preview","Burn into video","Auto bookmarks","Local report","Multi-person","Subject lock",
             "Face brackets","Landmarks","Leader lines","Crosshairs","Scan","Movement heat","Direction arrows",
-            "History","Detail zoom","Event captions","Timestamps","Tracking status","Interview title","Shoulder line")
+            "History","Detail zoom","Event captions","Timestamps","Tracking status","Interview title","Shoulder line","Event priority","Change trace","Eye indicators","Show peaks")
         val colours=listOf("Island","Ice","Mint","Amber","White")
         val palette=listOf(0,0xff63d9ff.toInt(),0xff5af5bf.toInt(),0xffffc56c.toInt(),Color.WHITE)
     }
@@ -39,7 +39,10 @@ internal enum class Signal27(val title:String,val point:Int,val unit:String,val 
     YAW("Head yaw",1,"°",65f,10f), PITCH("Head pitch",6,"°",50f,8f), ROLL("Head roll",263,"°",40f,7f),
     SLOPE("Shoulder tilt",479,"°",30f,5f), LIFT("Shoulder lift",478,"%",15f,3f),
     NECK("Neck lean",480,"°",45f,8f), BODY("Body motion",480,"%/s",40f,12f),
-    POSTURE("Torso lean",481,"°",40f,8f), VIS("Shoulders visible",479,"%",100f,1000f)
+    POSTURE("Torso lean",481,"°",40f,8f), VIS("Shoulders visible",479,"%",100f,1000f),
+    EYE_A("Eye A",159,"%",45f,12f), EYE_B("Eye B",386,"%",45f,12f),
+    SPAN("Lip width",291,"%",52f,4f),TIP("Lip tilt",61,"°",24f,6f),
+    HEAD("Head speed",1,"°/s",120f,38f),CLOSE("Last blink",145," ms",480f,1000f)
 }
 internal data class Note27(val ms:Long,val signal:Signal27,val from:Float,val to:Float) {
     val message get()=signal.title+"   "+display27(from,signal.unit)+"  →  "+display27(to,signal.unit)
@@ -92,6 +95,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var track=0
     private var pick:Pick27?=null
     private var lost=false
+    private var blinkMs=0L
     private var blinks=0
     private var closedAt=-1L
     private var hadOpen=false
@@ -111,7 +115,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
         recent.clear();known=emptyList();guestTime=-1L
         previous=null;lastBox=null;lastAt=-1L;lost=false;pick=null
         baseline.clear();count.clear();history.clear();openings.clear();cycles.clear()
-        blinks=0;closedAt=-1;hadOpen=false;event=null;mouthOpen=false;jawLow=false
+        blinkMs=0;blinks=0;closedAt=-1;hadOpen=false;event=null;mouthOpen=false;jawLow=false
         lastPose=-1L;poseDots=emptyList();poseScore=null;resetAt=-1L
     }
     private fun degrees(y:Float,x:Float)=Math.toDegrees(atan2(y,x).toDouble()).toFloat()
@@ -168,6 +172,10 @@ internal class Motion27(private val context:Context):AutoCloseable {
             val face=faces[active]
             if(face.size<478 || boxes[active].width()*input.width < 46f)return empty(ms,boxes,"Move closer")
             if(lastBox==null){start=ms;track++}
+            if(ms-lastAt>330L){
+                lastPose=-1L;poseDots=emptyList();poseScore=null
+                mouthOpen=false;jawLow=false;event=null;openings.clear();cycles.clear()
+            }
             val dt=(ms-lastAt).coerceAtLeast(1L)
             val oldDots=previous?.takeIf{dt<=330}
             val smooth=if(oldDots==null)1f else (1f-exp(-dt/(100f-plan.sensitivity*.72f))).coerceIn(.35f,.98f)
@@ -185,13 +193,19 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 }
                 return baseline.getValue(s)
             }
-            val eye=(dist(159,145)/dist(33,133).coerceAtLeast(.005f)+dist(386,374)/dist(362,263).coerceAtLeast(.005f))*50
+            val eyeA=100*dist(159,145)/dist(33,133).coerceAtLeast(.005f)
+            val eyeB=100*dist(386,374)/dist(362,263).coerceAtLeast(.005f)
+            val eye=(eyeA+eyeB)*.5f
+            add(Signal27.EYE_A,eyeA);add(Signal27.EYE_B,eyeB)
+            add(Signal27.SPAN,units(61,291))
+            add(Signal27.TIP,degrees((points[291].y-points[61].y)/aspect,abs(points[291].x-points[61].x)))
             add(Signal27.EYE,eye)
             if(dt>330){closedAt=-1;hadOpen=false}
             if(eye>20){
-                if(closedAt>=0 && ms-closedAt in 25L..470L)blinks++
+                if(closedAt>=0 && ms-closedAt in 25L..470L){blinks++;blinkMs=ms-closedAt}
                 closedAt=-1;hadOpen=true
             }else if(eye<13 && hadOpen){closedAt=ms;hadOpen=false}
+            if(blinkMs>0)add(Signal27.CLOSE,blinkMs.toFloat())
             if(ms-start>=5000)add(Signal27.BLINK,blinks*60000f/(ms-start))
             if(eye>15){
                 fun iris(i:Int,l:Int,r:Int):Float {
@@ -227,6 +241,11 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 add(Signal27.YAW,degrees(-matrix[2],hypot(matrix[0],matrix[1])))
                 add(Signal27.PITCH,degrees(matrix[6],matrix[10]))
                 add(Signal27.ROLL,degrees(-matrix[1],matrix[0]))
+                val prior=history.lastOrNull{ms-it.ms in 110L..360L}
+                val yaw=prior?.values?.get(Signal27.YAW)
+                val pitch=prior?.values?.get(Signal27.PITCH)
+                if(prior!=null && yaw!=null && pitch!=null && Signal27.YAW in v && Signal27.PITCH in v)
+                    add(Signal27.HEAD,1000f*hypot(v.getValue(Signal27.YAW)-yaw,v.getValue(Signal27.PITCH)-pitch)/(ms-prior.ms))
             }
             if(lastPose<0 || ms-lastPose>=145){
                 poseDots=emptyList();poseScore=null;lastPose=ms

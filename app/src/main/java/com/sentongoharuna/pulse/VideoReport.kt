@@ -118,6 +118,7 @@ internal object VideoReport {
             val mbps=if(known)fmt(bytes*8.0/duration)+" Mbps" else num(f,MediaFormat.KEY_BIT_RATE)?.let { Footage.rate(it)+" declared" } ?: "rate unknown"
             var decoded=0
             val highlights=mutableListOf<String>()
+            val centres=mutableListOf<Int>()
             val retriever=MediaMetadataRetriever()
             try {
                 retriever.setDataSource(c,uri)
@@ -131,6 +132,7 @@ internal object VideoReport {
                                 if(color.startsWith("SDR")) {
                                     val scan=HighlightMap().measure(b,98)
                                     highlights.add(scan.percent(scan.bright))
+                                    centres.add((Scene31.scan(b).centre*100).roundToInt())
                                 }
                             } finally {b.recycle()}
                         }
@@ -144,7 +146,7 @@ internal object VideoReport {
                 num(a,MediaFormat.KEY_CHANNEL_COUNT)?.let { append("  ·  "+it+" ch") }
                 num(a,MediaFormat.KEY_BIT_RATE)?.let {append("  ·  "+it/1000+" kbps")}
             }
-            val summary=""+w+" × "+h+"  ·  "+fmt(data.fps)+" fps\n"+codec+"  ·  "+mbps
+            val summary=""+w+" × "+h+"  ·  "+fmt(data.fps)+" fps\n"+codec+"  ·  "+mbps+"  ·  "+color.substringBefore('\n')
             val minimum=min(w,h)
             val document=buildString {
                 appendLine(summary)
@@ -155,6 +157,11 @@ internal object VideoReport {
                 cadence(presentation)?.let { appendLine(it) }
                 appendLine("Estimated missing frames  ·  "+data.missing)
                 appendLine("Largest gap  ·  "+fmt(data.maxMs)+" ms")
+                val firstGaps=(1 until count).asSequence().filter{presentation[it]-presentation[it-1]>data.period*1.55}.take(6).map{
+                    fmt(presentation[it-1]/1e6)+" s  ("+fmt((presentation[it]-presentation[it-1])/1e3)+" ms)"
+                }.toList()
+                if(firstGaps.isNotEmpty())appendLine("Review motion at  "+firstGaps.joinToString("  /  "))
+                if(centres.size==3)appendLine("Centre brightness  ·  "+centres.joinToString(" / "){"$it%"}+"   start / middle / end")
                 appendLine("Repeated timestamps  ·  "+data.duplicates)
                 appendLine("Timing basis  ·  "+(if(target>0)"requested "+target+" fps" else "median interval "+fmt(data.period/1000)+" ms"))
                 appendLine("Playback samples decoded  ·  "+decoded+" / 3")

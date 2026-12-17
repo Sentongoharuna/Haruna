@@ -129,7 +129,7 @@ internal class ExposureController(
     private fun retry29(f:ExposureFrame){
         if(!continuous29 || !colour.enabled || !colour.focus || !street.retry || !focusStart.missedRepeatedly ||
            !filming || betweenSegments || manual || pinned || otherFocus || f.at-lastTap29<2500L ||
-           f.at-lastRetry29<4500L || f.lensState==F.LENS_STATE_MOVING)return
+           f.at-lastRetry29<(if(street.speed>=2)3200L else 4500L) || f.lensState==F.LENS_STATE_MOVING)return
         lastRetry29=f.at
         street.recover(cam)
     }
@@ -566,6 +566,28 @@ internal class ExposureController(
         val request=androidx.camera.core.FocusMeteringAction.Builder(point,metering)
             .setAutoCancelDuration(6,java.util.concurrent.TimeUnit.SECONDS).build()
         return request.takeIf{camera.cameraInfo.isFocusMeteringSupported(it)}
+    }
+    fun meterAt40(px:Float,py:Float,preview:android.view.View,focusToo:Boolean):Boolean {
+        val camera=cam ?:return false
+        if(preview !is androidx.camera.view.PreviewView || preview.width<2 || preview.height<2 ||
+            manual || filming || pending || limits?.ae!=true || !steadyAvailable)return false
+        return runCatching {
+            val point=preview.meteringPointFactory.createPoint(px*preview.width,py*preview.height,.19f)
+            val af=focusToo && !tracksManually && !otherFocus
+            val flags=androidx.camera.core.FocusMeteringAction.FLAG_AE or
+                (if(af)androidx.camera.core.FocusMeteringAction.FLAG_AF else 0)
+            val request=androidx.camera.core.FocusMeteringAction.Builder(point,flags)
+                .setAutoCancelDuration(5,java.util.concurrent.TimeUnit.SECONDS).build()
+            if(!camera.cameraInfo.isFocusMeteringSupported(request))return false
+            val token=generation
+            val result=camera.cameraControl.startFocusAndMetering(request)
+            choose(true,wantWb,true)
+            after=SystemClock.elapsedRealtime()+250
+            result.addListener({
+                if(generation==token && runCatching{result.get()}.isFailure)tell("Region unavailable · check the exposure reading")
+            },ContextCompat.getMainExecutor(activity))
+            true
+        }.getOrDefault(false)
     }
     fun canMeterPoint()=runCatching{subjectRequest()!=null}.getOrDefault(false)
     fun meterPoint(){

@@ -14,7 +14,8 @@ data class Detail28(
     val fine:Int=72,val structure:Int=58,val colour:Int=45,val light:Int=38,
     val guard:Boolean=true,val cadence:Boolean=true,val monitor:Boolean=true,
     val recover29:Boolean=false,val roomStrength29:Int=90,val protect29:Boolean=false,val balance30:Int=55,
-    val toe31:Int=0,val roll31:Int=0,val tint31:Int=0,val smooth31:Int=0,val haze31:Int=0,val adapt31:Boolean=false
+    val toe31:Int=0,val roll31:Int=0,val tint31:Int=0,val smooth31:Int=0,val haze31:Int=0,val adapt31:Boolean=false,
+    val field40:Boolean=false,val follow40:Boolean=false,val timeline40:List<Pair<Long,Detail28>> = emptyList()
 ) {
     val active get()=enabled && (fine+structure+colour+light+balance30+toe31+roll31+tint31+smooth31+haze31)>0
     internal fun finish29(c:Colour29,allowAuto:Boolean=true)=copy(

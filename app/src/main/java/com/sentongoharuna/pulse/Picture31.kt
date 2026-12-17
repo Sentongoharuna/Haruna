@@ -13,30 +13,34 @@ import kotlin.math.*
 internal enum class Look31(val title:String,val settings:List<Int>){
     NATURAL("DU Natural",listOf(58,42,22,54,67,70,35,15)),
     VIVID("Vivid",listOf(74,58,65,48,65,54,28,28)),
-    SAMSUNG("Samsung Style",listOf(73,54,45,70,82,78,43,20)),
+    SAMSUNG("Samsung Style",listOf(70,42,39,88,86,59,35,19)),
     CINEMA("Cinema",listOf(35,45,10,32,90,32,40,12)),
     LANDSCAPE("Landscape",listOf(81,73,42,46,83,65,21,57)),
     NIGHT("Night",listOf(34,23,15,68,76,44,84,0)),
     INTERIOR("Interior",listOf(50,35,20,76,77,94,61,9)),
+    WINDOW("Backlit subject",listOf(58,32,32,100,95,33,43,10)),
+    STREET("Moving traffic",listOf(74,52,41,57,73,52,26,29)),
+    SITE("Construction",listOf(76,64,26,55,82,52,26,42)),
+    SKY("Bright skyline",listOf(68,48,34,49,96,44,30,51)),
     PRO("Professional",listOf(32,20,0,0,0,0,0,0))
 }
 
 internal data class Picture31(
     val on:Boolean=true,val look:Look31=Look31.NATURAL,val adapt:Boolean=true,
     val values:List<Int> = look.settings,val bypass:Int=0,val skin:Boolean=true,
-    val budget:Boolean=true,val guard:Boolean=true
+    val budget:Boolean=true,val guard:Boolean=true,val follow:Boolean=false
 ){
     fun has(i:Int)=bypass and (1 shl i)==0
     fun set(i:Int,v:Int)=copy(values=values.toMutableList().apply{this[i]=v.coerceIn(0,100)})
     fun save(c:Context,p:Cam19){
-        Detail28.prefs(c,p).edit().putString("profile31",listOf(on,look.name,adapt,bypass,skin,budget,guard,values.joinToString(",")).joinToString("|")).apply()
+        Detail28.prefs(c,p).edit().putString("profile31",listOf(on,look.name,adapt,bypass,skin,budget,guard,values.joinToString(","),follow).joinToString("|")).apply()
     }
     fun plan(base:Detail28,wb:Boolean=true):Detail28 {
         fun value(i:Int)=if(has(i))values[i] else 0
         return base.copy(enabled=on,fine=value(0),structure=value(1),colour=value(2),light=0,
             guard=guard,protect29=skin,balance30=0,recover29=false,
             toe31=value(3),roll31=value(4),tint31=if(wb)value(5) else 0,
-            smooth31=value(6),haze31=value(7),adapt31=adapt)
+            smooth31=value(6),haze31=value(7),adapt31=adapt,field40=true,follow40=adapt && follow)
     }
     companion object {
         val controls=listOf("Detail","Contrast","Colour","Shadows","Highlights","Amber cut","Denoise","Dehaze")
@@ -51,7 +55,7 @@ internal data class Picture31(
                 val d=s[7].split(',').map{it.toInt().coerceIn(0,100)}
                 require(d.size==8)
                 Picture31(s[0].toBooleanStrict(),Look31.valueOf(s[1]),s[2].toBooleanStrict(),d,s[3].toInt(),
-                    s[4].toBooleanStrict(),s[5].toBooleanStrict(),s[6].toBooleanStrict())
+                    s[4].toBooleanStrict(),s[5].toBooleanStrict(),s[6].toBooleanStrict(),s.getOrNull(8)=="true")
             }.getOrDefault(fallback)
         }
         fun deliver(c:Context,p:Cam19)=Detail28.prefs(c,p).getBoolean("auto31",Detail28.read(c,p).auto)
@@ -64,7 +68,7 @@ internal data class Picture31(
         }
         // Budget the next camera binding only. Do not mutate an active recording.
         fun rateTier(c:Context,p:Cam19,plan:MoviePlan):Int {
-            if(!plan.on || plan.rate==0 || ModeManager.explicit(c)?.let{it!=ShootMode.VIDEO}==true)return plan.rate
+            if(!plan.on || plan.rate==0 || ModeManager.explicit(c)?.let{it.still || it.motion}==true)return plan.rate
             val recipe=read(c,p)
             if(!recipe.on || !recipe.budget)return plan.rate
             val space=runCatching{(c.getExternalFilesDir(null) ?: c.filesDir).usableSpace}.getOrDefault(0L)
@@ -79,7 +83,7 @@ internal data class Picture31(
 }
 
 /** Signals are proportions of sampled pixels. Avoid guessing the illuminant from one colourful object. */
-internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val cast:Float,val green:Float){
+internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val cast:Float,val green:Float,val centre:Float=mean){
     val label get()=when{
         mean<.21f && dark>.52f -> "Low light"
         cast>.35f && bright<.12f -> "Warm interior"
@@ -87,7 +91,15 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
         green>.12f || mean>.53f -> "Daylight"
         else -> "Mixed light"
     }
-    fun combine(o:Scene31)=Scene31((mean+o.mean)/2,(dark+o.dark)/2,max(bright,o.bright),min(cast,o.cast),(green+o.green)/2)
+    fun advice40()=when{
+        centre<.32f && bright>.045f -> "Meter the subject in Scopes. Check the sky stripes before locking."
+        bright>.15f -> "Bright sky. Try HLG10 or reduce EV before recording."
+        centre<.25f -> "Dim subject. Try Backlit subject and check the exposure."
+        cast>.35f -> "Warm light. Check a neutral surface before holding white balance."
+        green>.15f -> "Foliage. Check edges in Landscape before adding detail."
+        else -> "Check focus on the subject and hold the exposure when ready."
+    }
+    fun combine(o:Scene31)=Scene31((mean+o.mean)/2,(dark+o.dark)/2,max(bright,o.bright),min(cast,o.cast),(green+o.green)/2,(centre+o.centre)/2)
     fun resolve(p:Detail28):Detail28{
         if(!p.adapt31)return p
         fun Int.adjust(f:Float)=(this*f).roundToInt().coerceIn(0,100)
@@ -96,20 +108,24 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
         val texture=(green*3f).coerceIn(0f,1f)
         // Stronger correction in a warm interior. The sky weight reduces this outdoors.
         val room=cast*(1f-sky)
+        val subject=((.36f-centre)*3.2f).coerceIn(0f,1f)
+        val shade=maxOf(dark*1.25f,minOf(.74f,subject*.75f))
+        val noise=maxOf(low,dark*.65f)
         return p.copy(adapt31=false,tint31=p.tint31.adjust(.15f+cast+room*.6f),
-            toe31=p.toe31.adjust(.42f+dark*1.45f+low*.24f+room*1.22f),roll31=p.roll31.adjust(.62f+sky*.78f),
-            smooth31=p.smooth31.adjust(.62f+low+dark*.6f),fine=p.fine.adjust(1f-low*.42f+texture*.12f),
+            toe31=p.toe31.adjust(.46f+shade+low*.21f+room*.78f),roll31=p.roll31.adjust(.62f+sky*.78f),
+            smooth31=p.smooth31.adjust(.62f+low+dark*.6f),fine=p.fine.adjust(1f-noise*.31f+texture*.12f),
             structure=p.structure.adjust(1f-low*.32f),haze31=p.haze31.adjust(.7f+texture*.7f-low*.6f))
     }
     companion object{
         fun scan(b:Bitmap):Scene31{
-            var n=0;var sum=0L;var black=0;var white=0;var amber=0;var mid=0;var green=0
+            var core=0L;var area=0;var n=0;var sum=0L;var black=0;var white=0;var amber=0;var mid=0;var green=0
             val step=max(1,min(b.width,b.height)/88)
             for(y in 0 until b.height step step) for(x in 0 until b.width step step){
                 val rgb=b.getPixel(x,y)
                 val r=rgb shr 16 and 255;val g=rgb shr 8 and 255;val v=rgb and 255
                 val l=(54*r+183*g+19*v) shr 8
                 n++;sum+=l
+                if(x in b.width/4..3*b.width/4 && y in b.height/4..3*b.height/4){core+=l;area++}
                 if(l<54)black++
                 if(l>215)white++
                 if(l in 20..210){
@@ -119,7 +135,7 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
                 }
             }
             return Scene31(sum/(255f*n),black.toFloat()/n,white.toFloat()/n,
-                ((amber.toFloat()/max(mid,n/3).coerceAtLeast(1)-.13f)*1.65f).coerceIn(0f,1f),green.toFloat()/n)
+                ((amber.toFloat()/max(mid,n/3).coerceAtLeast(1)-.13f)*1.65f).coerceIn(0f,1f),green.toFloat()/n,core/(255f*max(1,area)))
         }
         fun resolveFile(c:Context,u:Uri,p:Detail28):Detail28{
             if(!p.active || !p.adapt31)return p
@@ -134,7 +150,23 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
                         val b=requireNotNull(r.getScaledFrameAtTime(t,MediaMetadataRetriever.OPTION_CLOSEST,240,240))
                         return try{scan(b)}finally{b.recycle()}
                     }
-                    at(ms*140).combine(at(ms*660)).resolve(p)
+                    require(ms>0)
+                    val count=if(p.follow40)(ms/2000+2).toInt().coerceIn(5,18) else 5
+                    val samples=(0 until count).map { i ->
+                        val t=ms*(50+900L*i/(count-1))
+                        t to at(t)
+                    }
+                    // Keep whites and black levels stable through a pan. Use a median for the
+                    // illuminant so a brief pass over red brick cannot tint the rest of a take.
+                    fun median(f:(Scene31)->Float)=samples.map{f(it.second)}.sorted()[count/2]
+                    val overall=Scene31(median{it.mean},median{it.dark},samples.maxOf{it.second.bright},
+                        median{it.cast},median{it.green},median{it.centre}).resolve(p)
+                    if(!p.follow40)overall else overall.copy(timeline40=samples.mapIndexed{i,pair->
+                        val q=samples[max(0,i-1)].second.combine(samples[min(count-1,i+1)].second)
+                            .combine(pair.second).resolve(p)
+                        pair.first to overall.copy(toe31=(q.toe31*2+overall.toe31)/3,
+                            roll31=(q.roll31+overall.roll31)/2,smooth31=(q.smooth31+overall.smooth31)/2)
+                    })
                 }finally{r.release()}
             }.getOrDefault(neutral)
         }

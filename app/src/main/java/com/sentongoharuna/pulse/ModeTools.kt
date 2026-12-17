@@ -153,6 +153,25 @@ internal object ModePanel {
         if(mode.pro){
             val caption=if(e?.limits?.manual==true)"Exposure   /   ISO, shutter and EV" else "Exposure   /   Locks and EV"
             button(caption,"exposure"){if(e!=null)ExposurePanel.show(a,e)}
+            if(e!=null && e.limits?.manual==true && !mode.still){
+                root.addView(WorkflowSetup.title(a,"Manual shutter   /   Match the current brightness and hold white balance"))
+                for(rate in listOf(50,60,100,120))button("1/"+rate+" s   ·   Match ISO","match40_"+rate){
+                    val now=e.fresh
+                    val cap=e.limits
+                    val iso=now?.iso
+                    val ns=now?.shutter
+                    val target=1_000_000_000L/rate
+                    val match=if(iso!=null && ns!=null && ns>0)(iso.toDouble()*ns/target).roundToInt() else 0
+                    val setting=if(cap?.manual==true && e.steadyAvailable && match>0)
+                        SensorSetting.fit(cap,match,target,e.framePeriod) else null
+                    val msg=when{
+                        setting==null->"Wait for a live reading while the camera is idle"
+                        setting.shutter!=target || setting.iso!=match->"Outside this lens or frame rate’s range. Settings unchanged."
+                        else->{ e.manual(setting); "Requested 1/"+rate+" s   ·   ISO "+match }
+                    }
+                    Toast.makeText(a,msg,Toast.LENGTH_SHORT).show()
+                }
+            }
             if(kit!=null)kit.addPanel(root,refresh=assist)
             else root.addView(WorkflowSetup.title(a,"Sensor controls need an active standard camera session."))
         }

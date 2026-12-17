@@ -15,7 +15,7 @@ import kotlin.math.*
 
 /** Estimates texture and clipping on a reduced preview. Never changes exposure or writes frames. */
 internal object IslandAnalysis {
-    data class Scene(val detail:Int, val lowContrast:Boolean, val covered:Boolean, val clipped:String?)
+    data class Scene(val detail:Int, val lowContrast:Boolean, val covered:Boolean, val clipped:String?,val middle:Int=0,val bright:Int=0)
     fun read(b:Bitmap, area:Rect?=null):Scene {
         val r=Rect(0,0,b.width,b.height)
         if(area!=null)r.intersect(area)
@@ -23,11 +23,13 @@ internal object IslandAnalysis {
         if(w<3 || h<3)return Scene(0,false,false,null)
         val pixels=IntArray(w*h)
         b.getPixels(pixels,0,w,r.left,r.top,w,h)
+        var centre=0L;var total=0
         var sum=0L;var square=0L;var high=0;var low=0
         for(i in pixels.indices){
             val v=pixels[i]
             val l=((v shr 16 and 255)*77+(v shr 8 and 255)*150+(v and 255)*29) shr 8
             pixels[i]=l;sum+=l;square+=l*l
+            if(i%w in w/4..w*3/4 && i/w in h/4..h*3/4){centre+=l;total++}
             if(l<=9)low++
             if(l>=246)high++
         }
@@ -46,7 +48,7 @@ internal object IslandAnalysis {
             high/n>.22 -> "Bright highlights"
             low/n>.42 -> "Deep shadows"
             else -> null
-        })
+        },(100*centre/(255L*total.coerceAtLeast(1))).toInt(),(100*high/n).roundToInt())
     }
 }
 
@@ -81,6 +83,9 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
     fun obstacles(now:Long):List<Rect>{
         if(!fresh(now) || !flags.on("magnet"))return emptyList()
         return (if(now-faceAt<2500)faces else emptyList())+listOfNotNull(subject)
+    }
+    fun lighting40(now:Long)=scene?.takeIf{fresh(now) && flags.on("light")}?.let{
+        "Centre "+it.middle+"%  ·  Whites "+it.bright+"%"
     }
     fun reading(now:Long)=scene?.takeIf{fresh(now) && flags.on("clarity")}?.let{"Detail  "+it.detail+"/100"}
     fun tracking(now:Long):String? {
@@ -136,7 +141,7 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
         }
         if(busy || now<next)return
         next=now+if(hot || (layer.context as? android.app.Activity)?.let{EngineTrace.relieve(it)}==true)1400 else if(hasTarget())220 else 620
-        if(!listOf("clarity","light","lens","magnet").any{flags.on(it)} && !hasTarget() && scope?.wants()!=true)return
+        if(!flags.on("clarity") && !flags.on("light") && !flags.on("lens") && !flags.on("magnet") && !hasTarget() && scope?.wants()!=true)return
         if(preview is PreviewView && preview.previewStreamState.value!=PreviewView.StreamState.STREAMING)return
         val src=if(preview is PreviewView)(0 until preview.childCount).map{preview.getChildAt(it)}
             .firstOrNull{it is TextureView || it is SurfaceView} ?:return else preview
@@ -182,7 +187,13 @@ internal class IslandVision(private val layer:View,private val preview:View,priv
                     captured=now;scene=s
                     dim=if(s.covered)dim+1 else 0
                     veil=if(s.lowContrast)veil+1 else 0
-                    streak=if(s.clipped==clipping)streak+1 else 1;clipping=s.clipped
+                    val prompt=if(flags.on("guide40"))when{
+                        s.middle<25 && s.bright>=3 -> "Backlit subject"
+                        s.bright>=10 -> "Check sky detail"
+                        s.middle<16 -> "Dark centre"
+                        else ->s.clipped
+                    } else s.clipped
+                    streak=if(prompt==clipping)streak+1 else 1;clipping=prompt
                     if(id==generation){
                         subject=scan.second?.let{mapped(it)}
                         lastDetail=scan.third

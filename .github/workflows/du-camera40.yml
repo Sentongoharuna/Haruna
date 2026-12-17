@@ -1,0 +1,185 @@
+name: DU Camera 40 - Picture and recording
+# Builds V298.50 from the committed Android project.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/du29850-camera40']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: du40-complete-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --dns-result-order=ipv4first
+    timeout-minutes: 65
+
+    steps:
+      - name: Check out ordinary committed source
+        uses: actions/checkout@v6
+
+      - name: Identify unified instrument source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f ci/verify_source_contracts.py
+          grep -F 'versionCode = 29850' app/build.gradle.kts
+          grep -F 'versionName = "298.50-field"' app/build.gradle.kts
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.13"
+
+      - name: Verify protected source contracts
+        run: python3 ci/verify_source_contracts.py
+
+      - name: Check native registration, motion and detail on two known targets
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -O3 ci/stack-test.cpp -o /tmp/stack-test
+          /tmp/stack-test | tee Stage2-Reference.txt
+          g++ -std=c++17 -Wall -Wextra -O3 ci/detail-test.cpp -o /tmp/detail-test
+          /tmp/detail-test | tee Stage5-Texture.txt
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - name: Verify Content Authenticity SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 ci/studio-sdk.py
+          unzip -p app/libs/contentauth.aar classes.jar >/tmp/c2pa.jar
+          javap -classpath /tmp/c2pa.jar org.contentauth.c2pa.C2PA org.contentauth.c2pa.SignerInfo org.contentauth.c2pa.SigningAlgorithm
+
+      - name: Build app and run unit tests
+        run: gradle --no-daemon -PduFieldStudio19=true -PduAbi40=arm64-v8a :app:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - name: Verify side-by-side package and launcher label
+        run: |
+          set -euo pipefail
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
+          "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.camera40'" stage0-package.txt
+          grep -F "DU Camera 40" stage0-package.txt
+          grep -F "versionCode='29850'" stage0-package.txt
+          grep -F "versionName='298.50-field'" stage0-package.txt
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
+          unzip -Z1 "$apk" | awk -F/ '/^lib\// {print $2}' | sort -u > /tmp/abi
+          test "$(cat /tmp/abi)" = arm64-v8a
+          sha256sum "$apk" | tee island-apk.sha256
+          printf '%s  %s\n' "$GITHUB_SHA" "$GITHUB_REF_NAME" > island-source.txt
+
+      - name: Upload compiled APK immediately
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU-Camera-40-APK-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish build details
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU40-build-${{ github.run_number }}
+          path: |
+            island-apk.sha256
+            island-source.txt
+            stage0-package.txt
+            Stage*.txt
+            app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 7
+      - name: Prepare a ten-second test excerpt of Mikhail Nilov's Pexels interview 8873211
+        run: |
+          set -euo pipefail
+          curl -fsSL --connect-timeout 15 --max-time 90 --retry 2 --retry-max-time 210 'https://videos.pexels.com/video-files/8873211/8873211-hd_1080_1920_25fps.mp4' -o /tmp/source27.mp4
+          echo '7884960ea3eea2d29a1e25efccaf93894eec401b241ed29be64565f965cfd31c  /tmp/source27.mp4' | sha256sum -c -
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
+          ffmpeg -v error -ss 1 -i /tmp/source27.mp4 -t 10 -an -vf scale=720:1280 -c:v libx264 -g 6 -bf 0 -crf 16 -pix_fmt yuv420p app/src/androidTest/assets/fixture27.mp4
+          # Only the instrumentation package includes the clip.
+          gradle --no-daemon -PduFieldStudio19=true -PduAbi40=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+          mkdir -p runner
+          cp app/build/outputs/apk/debug/app-debug.apk runner/device.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk runner/test.apk
+
+      - name: Stage Android test runner
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU40-test-runner-${{ github.run_id }}
+          path: runner/
+          retention-days: 1
+          if-no-files-found: error
+
+  android:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [detail, interview, skins, entry]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: DU40-test-runner-${{ github.run_id }}
+          path: runner
+      - name: Install matching test package paths
+        run: |
+          mkdir -p app/build/outputs/apk/{debug,androidTest/debug}
+          mv runner/device.apk app/build/outputs/apk/debug/app-debug.apk
+          mv runner/test.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      - name: Enable KVM for the bounded device gate
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test ${{ matrix.check }} on phone and unfolded screens
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            bash ci/check-${{ matrix.check }}.sh
+
+      - name: Publish picture checks and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU-Camera-40-${{ matrix.check }}-${{ github.run_number }}
+          path: |
+            detail-evidence/
+            interview-evidence/
+            skin-evidence/
+            entry-evidence/
+            entry-checks/
+          if-no-files-found: error
+          retention-days: 14

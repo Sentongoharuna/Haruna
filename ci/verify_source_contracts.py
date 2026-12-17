@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29841' in gradle and 'versionName = "298.41-picture"' in gradle,
+need('versionCode = 29850' in gradle and 'versionName = "298.50-field"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -901,8 +901,8 @@ need("base64" not in workflow.lower() and "F12_OVERLAY" not in workflow,
 need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
      "source_hash was not updated for the packaged ordinary source")
 
-picture_workflow = (ROOT / ".github/workflows/du-camera31.yml").read_text()
-for marker in ("codex/du29841-camera31", "check: [detail, interview, skins]", "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.41-picture", ":app:assembleDebugAndroidTest"):
+picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
+for marker in ("codex/du29850-camera40", "check: [detail, interview, skins, entry]", "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.50-field", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -912,18 +912,18 @@ for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "va
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera31"' in gradle and
-     'DU Camera 31' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera31' in recovery_workflow,
-     "Camera 31 must install beside Camera 30")
+need('applicationIdSuffix = ".camera40"' in gradle and
+     'DU Camera 40' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera40' in recovery_workflow,
+     "Camera 40 must install beside Camera 31")
 for anchor in (
-    "      - 'codex/du29841-regression'",
-    'versionCode = 29841',
-    'versionName = "298.41-picture"',
+    "      - 'codex/du29850-regression'",
+    'versionCode = 29850',
+    'versionName = "298.50-field"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29841-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29850-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1325,7 +1325,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.41-picture",
+    "release": "298.50-field",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),

@@ -150,14 +150,17 @@ internal object VideoEngine {
                         options.add(MasterFormat(q,size,rate,ten,mime,bits,stab,lens.id,R.LENS_OPTICAL_STABILIZATION_MODE in keys,R.CONTROL_VIDEO_STABILIZATION_MODE in keys))
                         break
                     }
-                    if(options.lastOrNull()?.let{it.mime==mime && it.hdr==ten && (if(requested!=null)requested==it.hz else plan.priority!=2 || it.hz==60)}==true)break
+                    if(options.lastOrNull()?.let{it.quality==q && it.mime==mime && it.hdr==ten && (if(requested!=null)requested==it.hz else plan.priority!=2 || it.hz==60)}==true)break
                 }
             }
         }
         return choose(options,plan,preferred,requested)
     }
     fun choose(options:List<MasterFormat>,plan:MoviePlan,preferred:Quality?,requested:Int?):MasterFormat? {
-        return options.maxWithOrNull(compareBy<MasterFormat>({it.quality==preferred},
+        return options.maxWithOrNull(compareBy<MasterFormat>(
+            {plan.priority==1 && plan.range!=1 && it.hdr},
+            {plan.priority==2 && (if(requested==null)it.hz==60 else it.hz==requested)},
+            {it.quality==preferred},
             {(plan.range==2 || (plan.range==0 && plan.priority==1)) && it.hdr},
             {it.hz==requested},{if(plan.priority==2)it.hz else 0},
             {it.size.width.toLong()*it.size.height},{it.hz},{it.hdr},{it.mime==HEVC}))

@@ -14,7 +14,7 @@ internal data class MotionFormat(val lens:LensReport,val size:Size,val rate:Rang
     val summary get()=size.toString()+"  ·  "+rate.upper+" fps  ·  "+codec
 }
 internal object MotionFormats {
-    val factors=listOf(2,4,8,12,16,30)
+    val factors=listOf(2,3,4,6,8,10,12,16,20,24,30,40)
     const val playback=30
     private val codecs by lazy { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter {it.isEncoder} }
     fun highPairs(lens:LensReport):List<Pair<Size,Range<Int>>> {
@@ -46,7 +46,7 @@ internal object MotionFormats {
                         if(v.areSizeAndRateSupported(size.width,size.height,rate.upper.toDouble()))v.bitrateRange else null
                     }.getOrNull()
                 } ?:continue
-                val bits=VideoEngine.bitrate(minOf(size.width,size.height),playback,1,range.lower,range.upper)
+                val bits=VideoEngine.bitrate(minOf(size.width,size.height),if(slow)rate.upper else playback,1,range.lower,range.upper)
                 choices.add(MotionFormat(lens,size,rate,mime,bits))
             }
         }

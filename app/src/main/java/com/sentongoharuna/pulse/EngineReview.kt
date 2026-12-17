@@ -16,6 +16,9 @@ internal class DetailWipe20(val e:Engine20):View(e.a){
         if(event.actionMasked==MotionEvent.ACTION_DOWN)parent?.requestDisallowInterceptTouchEvent(true)
         split=(event.x/width.coerceAtLeast(1)).coerceIn(0f,1f);invalidate();return true
     }
+    override fun onDetachedFromWindow(){
+        first?.recycle();second?.recycle();first=null;second=null;super.onDetachedFromWindow()
+    }
     override fun onDraw(c:Canvas){
         c.drawColor(0xff050b11.toInt())
         fun draw(b:Bitmap?){if(b!=null)c.drawBitmap(b,((width-b.width)/2).toFloat(),((height-b.height)/2).toFloat(),null)}
@@ -52,13 +55,14 @@ internal fun Engine20.compare20(photo:Boolean=false,pair:Pair<Uri,Uri>?=null){
         val width=v.width.coerceAtLeast(300);val h=v.height.coerceAtLeast(160)
         val at=seek.progress;put("time20",at.toString())
         job{
-            val offset=if(photo)0 else num("shift",0)
-            val duration=if(photo)0L else min(ClarityExport.info(a,file()).duration,ClarityExport.info(a,file(false,1)).duration-offset)
+            val offset=if(photo || pair!=null)0 else num("shift",0)
+            val duration=if(photo)0L else min(ClarityExport.info(a,pair?.first ?: file()).duration,ClarityExport.info(a,pair?.second ?: file(false,1)).duration-offset)
             val t=(max(0L,duration-40)*at/1000).coerceAtLeast(0)
             val x=sample20(photo,0,t,width,h,pair?.first)
             val y=sample20(photo,1,max(0L,t+offset),width,h,pair?.second)
             val report=diff20(x,y)
             a.runOnUiThread{
+                v.first?.recycle();v.second?.recycle()
                 v.first=x;v.second=y;v.invalidate()
                 stamp.text=(if(photo)(if(pair!=null)"Original / correction" else "Photo A / B") else StudioLive19.time(t)+"   ↔   "+StudioLive19.time(max(0L,t+offset)))+"    •   1∶1"
             }

@@ -69,7 +69,7 @@ private class Rgb26(c:Context):View(c){
     }
 }
 
-private class Horizon26(c:Context,val accent:Int):View(c),SensorEventListener{
+internal class Horizon26(c:Context,val accent:Int):View(c),SensorEventListener{
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=2.5f;textAlign=Paint.Align.CENTER;textSize=13*resources.displayMetrics.scaledDensity}
     private val manager=c.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private var tilt:Float?=null
@@ -89,7 +89,7 @@ private class Horizon26(c:Context,val accent:Int):View(c),SensorEventListener{
         val next=if(hypot(x,y)<2)null else ((angle+225)%90)-45
         val old=tilt
         if(old==next || (old!=null && next!=null && abs(old-next)<.1f))return
-        tilt=next
+        tilt=if(old!=null && next!=null && abs(old-next)<9f)old*.53f+next*.47f else next
         invalidate()
     }
     override fun onDraw(canvas:Canvas){

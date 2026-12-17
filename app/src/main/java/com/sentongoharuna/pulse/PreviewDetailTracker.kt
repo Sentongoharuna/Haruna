@@ -6,6 +6,8 @@ import kotlin.math.abs
 
 /** Tracks an unnamed detail from its original luminance pattern on the analysis worker. */
 internal class PreviewDetailTracker {
+    private var average=0
+    private var misses=0
     private var epoch = -1
     private var samples: IntArray? = null
     private var cx = 0
@@ -28,31 +30,37 @@ internal class PreviewDetailTracker {
             if (!inside(cx, cy)) return null
             val patch = IntArray(49) { sample(frame, cx, cy, it) }
             if (patch.max() - patch.min() < 24) return null
+            average=patch.sum()/49;misses=0
             samples = patch
         }
         val reference = samples ?: return null
         // Bulk-copy only the bounded search window to avoid thousands of JNI calls per frame.
-        val left = maxOf(0, cx - 7 * stride)
-        val top = maxOf(0, cy - 7 * stride)
-        val w = minOf(width, cx + 7 * stride + 1) - left
-        val h = minOf(height, cy + 7 * stride + 1) - top
+        val radiusMax=if(misses in 1..3)7 else 5
+        val half=(radiusMax+3)*stride
+        val left = maxOf(0, cx - half)
+        val top = maxOf(0, cy - half)
+        val w = minOf(width, cx + half + 1) - left
+        val h = minOf(height, cy + half + 1) - top
         val pixels = IntArray(w * h)
         frame.getPixels(pixels, 0, w, left, top, w, h)
         var best = Int.MAX_VALUE
         var bestX = cx
         var bestY = cy
         // Prefer the prior position when repeated textures give equal scores.
-        for (radius in 0..4) {
+        for (radius in 0..radiusMax) {
             for (dy in -radius..radius) for (dx in -radius..radius) {
                 if (maxOf(abs(dx), abs(dy)) != radius) continue
                 val tx = cx + dx * stride
                 val ty = cy + dy * stride
                 if (!inside(tx, ty)) continue
-                var error = 0
+                var mean=0
+                for(i in reference.indices)mean+=luminance(pixels[(ty-top+(i/7-3)*stride)*w+tx-left+(i%7-3)*stride])
+                val change=(mean/49-average).coerceIn(-32,32)
+                var error=abs(change)*5
                 for (i in reference.indices) {
                     val px = tx - left + (i % 7 - 3) * stride
                     val py = ty - top + (i / 7 - 3) * stride
-                    error += abs(luminance(pixels[py * w + px]) - reference[i])
+                    error += abs(luminance(pixels[py * w + px]) - reference[i] - change)
                     if (error >= best) break
                 }
                 if (error < best) {
@@ -62,7 +70,8 @@ internal class PreviewDetailTracker {
                 }
             }
         }
-        if (best > 49 * 18) return null
+        if (best > 49 * 18) {misses++;return null}
+        misses=0
         cx = bestX
         cy = bestY
         val r = 3 * stride

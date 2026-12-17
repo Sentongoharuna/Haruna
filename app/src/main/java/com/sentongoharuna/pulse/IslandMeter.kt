@@ -114,6 +114,7 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
             for(i in feed.history.indices){
                 val cx=w-(62-2.6f*i)*d
                 val h=(1+9*feed.history[i])*d
+                ink.color=if(feed.history[i]>.975f)0xffff805e.toInt() else hue
                 canvas.drawLine(cx,half-h,cx,half+h,ink)
             }
         }

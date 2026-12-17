@@ -36,16 +36,17 @@ internal class DevelopUgandaTypedDetector(private val context: Context) : AutoCl
         if (mode == ParticipantRoster.MODE) return participants.value.detect(bitmap, exportIds)
         if (mode == "CONSTRUCTION") return detectMaterials(bitmap)
         if (mode == ObjectReferenceMemory.MODE) return detectReferences(bitmap, exportIds)
-        return detectObjects(bitmap)
+        return detectObjects(bitmap,WorkflowSetup.prefs(context).getBoolean("tools.precise.6",false))
     }
 
-    private fun detectObjects(bitmap: Bitmap): List<Subject> {
+    private fun detectObjects(bitmap: Bitmap, precise:Boolean=false): List<Subject> {
         val image = BitmapImageBuilder(bitmap).build()
         try {
             return general.value.detect(image).detections().mapNotNull { detection ->
                 val category = detection.categories().firstOrNull() ?: return@mapNotNull null
                 val label = category.categoryName()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val score = category.score().takeIf { it.isFinite() && it in 0f..1f } ?: return@mapNotNull null
+                if(precise && score<.60f)return@mapNotNull null
                 val bounds = Rect()
                 detection.boundingBox().roundOut(bounds)
                 if (!bounds.intersect(0, 0, bitmap.width, bitmap.height)) return@mapNotNull null

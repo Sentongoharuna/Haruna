@@ -23,7 +23,7 @@ internal object StudioPath {
         val desk=WorkflowSetup.button(a,"Shot desk   ·   assign a tool to each step","path_plan") {}
         desk.studioMark("workflow",InterfaceSkin.active(a).accent)
         body.addView(desk)
-        body.addView(WorkflowSetup.button(a,"Picture 31   /   Looks to Review","path_picture31"){
+        body.addView(WorkflowSetup.button(a,"Picture 40   /   Looks to Review","path_picture31"){
             a.startActivity(ModeManager.intent(a,page,ShootMode.VIDEO).putExtra("picture31",true))
         })
         body.addView(WorkflowSetup.button(a,"3D picture controls   /   "+IslandDesk.name(page),"path_picture23"){

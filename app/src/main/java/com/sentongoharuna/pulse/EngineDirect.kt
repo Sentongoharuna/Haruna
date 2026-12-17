@@ -22,11 +22,17 @@ internal fun Engine20.track20(){
 internal fun Engine20.watch20(vision:IslandVision,now:Long):String?{
     val point=vision.target20()
     if(point==null){
+        lastRegion40=null
         if(lostAt==0L)lostAt=now
         return vision.tracking(now)
     }
     if(lostAt!=0L){retryAt=now+num("waitAF",650);lostAt=0}
-    if(on(62) && now>=retryAt && preview is PreviewView && a.exposureEngine()?.otherFocus!=true && a.exposureEngine()?.pinned!=true){
+    val sensor=a.exposureEngine()
+    if(on(62) && now>=retryAt && preview is PreviewView && sensor?.otherFocus!=true && sensor?.tracksManually!=true && vision.tracking(now)!="Finding detail"){
+        val threshold=max(4,host.width/42)
+        if(lastRegion40?.let{abs(it.x-point.centerX())<threshold && abs(it.y-point.centerY())<threshold}==true &&
+            sensor?.fresh?.focus in listOf("AF focused","AF locked"))return vision.tracking(now)
+        lastRegion40=Point(point.centerX(),point.centerY())
         retryAt=now+num("repeatAF",1500)
         val o=IntArray(2);val q=IntArray(2);host.getLocationInWindow(o);preview.getLocationInWindow(q)
         val px=point.exactCenterX()+o[0]-q[0];val py=point.exactCenterY()+o[1]-q[1]
@@ -34,7 +40,7 @@ internal fun Engine20.watch20(vision:IslandVision,now:Long):String?{
             runCatching{
                 val at=(preview as PreviewView).meteringPointFactory.createPoint(px,py)
                 val action=FocusMeteringAction.Builder(at,FocusMeteringAction.FLAG_AF).setAutoCancelDuration(num("repeatAF",1500)+num("waitAF",650).toLong(),java.util.concurrent.TimeUnit.MILLISECONDS).build()
-                camera()?.cameraControl?.startFocusAndMetering(action)
+                camera()?.let{if(it.cameraInfo.isFocusMeteringSupported(action))it.cameraControl.startFocusAndMetering(action)}
             }
         }
     }
@@ -43,7 +49,7 @@ internal fun Engine20.watch20(vision:IslandVision,now:Long):String?{
 }
 internal object Remote20{
     data class State(var ping:Long=0,var stamp:Long=0,var confirmed:Boolean=false,var recording:Boolean=false,var since:Long=0,var picture:Long=0,var latency:Long=0)
-    val slots=mutableMapOf<Int,State>()
+    val slots=java.util.concurrent.ConcurrentHashMap<Int,State>()
     fun ack(slot:Int,value:String?,ping:Long){
         val s=slots.getOrPut(slot){State()};val time=SystemClock.elapsedRealtime()
         s.confirmed=value!=null;s.ping=ping
@@ -58,6 +64,7 @@ internal object Remote20{
     fun line(i:Int):String{
         val s=slots[i] ?:return "Pending";val now=SystemClock.elapsedRealtime()
         val state=when{!s.confirmed || now-s.stamp>6000L->"UNCONFIRMED";s.recording->"REC "+StudioLive19.time(now-s.since);else->"Idle"}
+        if(s.stamp==0L)return "Awaiting first confirmation"
         return state+" • status "+(now-s.stamp)/1000+"s ago • "+s.ping+" ms • "+(if(now-s.picture>4500 || s.picture==0L)"stale preview" else "preview "+s.latency+" ms")
     }
 }
@@ -186,6 +193,17 @@ internal fun Engine20.direct20(){
         70->{
             note("Status and preview timings are measured on this device. REC starts at the first confirmed recording response.")
             action("Open linked cameras"){idle{a.startActivity(Intent(a,DevelopUgandaV263MultiCamDirectorActivity::class.java).putExtra("watch20",true))}}
+            val summary=label("","ack40",light,14)
+            list.addView(summary)
+            val token=screen
+            summary.post(object:Runnable{
+                override fun run(){
+                    if(!visible || token!=screen || !summary.isAttachedToWindow)return
+                    summary.text=Remote20.slots.keys.sorted().joinToString("\n"){"Camera "+(it+1)+"   "+Remote20.line(it)}
+                        .ifBlank{"Waiting for linked camera reports"}
+                    summary.postDelayed(this,1000L)
+                }
+            })
             action("Refresh last acknowledgements"){tell(Remote20.slots.keys.sorted().joinToString("\n"){"Camera "+(it+1)+" • "+Remote20.line(it)}.ifBlank{"Connect a camera in MultiCam first"})}
         }
         71->{

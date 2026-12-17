@@ -30,10 +30,15 @@ android {
         applicationId = "com.sentongoharuna.pulse"
         manifestPlaceholders["duLauncherName"] = "develop.uganda"
         minSdk = 24
+        // Build a compact arm64 APK for the Fold and keep an equivalent x86_64 build for the emulator.
+        providers.gradleProperty("duAbi40").orNull?.let { selected ->
+            require(selected in setOf("arm64-v8a", "x86_64"))
+            ndk { abiFilters.add(selected) }
+        }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29841
-        versionName = "298.41-picture"
+        versionCode = 29850
+        versionName = "298.50-field"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -41,8 +46,8 @@ android {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
-                applicationIdSuffix = ".camera31"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 31"
+                applicationIdSuffix = ".camera40"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 40"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"

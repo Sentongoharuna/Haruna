@@ -90,6 +90,7 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         IslandFeed.forHost(host).apply{
             dimensions=size?.toString()
             targetBits=format?.bitrate ?: 0
+            format40=format?.let{(if(it.hdr)"HLG10" else "SDR")+"  "+(if(it.mime=="video/hevc")"HEVC" else "AVC")}.orEmpty()
         }
         if(!plan.on)return
         val f=format
@@ -190,7 +191,10 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
         if(event.hasError() || event.outputResults.outputUri==android.net.Uri.EMPTY)return
         Detail28.prefs(host,page).edit().putString("last31",event.outputResults.outputUri.toString()).remove("copy31").apply()
         val body=buildString {
-            appendLine("Requested recording")
+            appendLine("Requested recording   /   "+Build.MANUFACTURER+" "+Build.MODEL)
+            val look=Picture31.read(host,page)
+            if(look.on)appendLine("Picture 40   ·   "+look.look.title+"   ·   "+if(look.follow && look.adapt)"Changing light" else "Steady")
+            appendLine("Control   ·   "+(host.exposureEngine()?.readings() ?: "System"))
             appendLine(format?.text ?: "Device profile")
             if(notice.isNotBlank())appendLine(notice)
             appendLine(route?.label ?: "System input")

@@ -130,14 +130,16 @@ internal class LiveIsland private constructor(
         val now=SystemClock.elapsedRealtime()
         if(!enabled("haptic") || !enabled("patterns") || !hasWindowFocus())return
         if(now-lastFeedback<1200 && kind!="save" && kind!="record")return
+        val scheme=flags.index("pattern40",4)
+        if(scheme==1)return
         lastFeedback=now
         removeCallbacks(tickFeedback)
-        performHapticFeedback(when(kind){
+        performHapticFeedback(if(scheme==3)HapticFeedbackConstants.LONG_PRESS else when(kind){
             "focus"->HapticFeedbackConstants.CLOCK_TICK
             "warn","record"->HapticFeedbackConstants.LONG_PRESS
             else->HapticFeedbackConstants.VIRTUAL_KEY
         })
-        if(kind=="warn" || kind=="save")postDelayed(tickFeedback,if(kind=="warn")185 else 85)
+        if(kind=="warn" || kind=="save" || scheme==2)postDelayed(tickFeedback,if(kind=="warn")185 else 85)
     }
     private fun command(target:String){
         if(!isAttachedToWindow || !hasWindowFocus() || !isShown || !enabled("enabled"))return
@@ -266,7 +268,7 @@ internal class LiveIsland private constructor(
             (a as? DevelopUgandaCameraActivity)?.readings27?.show()
         }
         val video31=row()
-        key(video31,"picture31","Picture 31   ▾"){
+        key(video31,"picture31","Picture 40   ▾"){
             if(canOpenWorkflow()){fold(false);PictureDesk31(this@LiveIsland.engine).show()}else message("Finish the take first")
         }
         if(a is DevelopUgandaCameraActivity && Detail28.supports(page))
@@ -500,7 +502,19 @@ internal class LiveIsland private constructor(
             override fun onViewDetachedFromWindow(v:View){v.removeCallbacks(hold)}
         })
     }
+    private var level40:Horizon26?=null
+    private fun horizon40(show:Boolean){
+        if(show && level40==null){
+            level40=Horizon26(a,hue30).also{v->
+                v.tag="horizon40";v.isClickable=false
+                addView(v,0,LayoutParams(dp(134),dp(45),Gravity.CENTER))
+            }
+        }else if(!show && level40!=null){
+            removeView(level40);level40=null
+        }
+    }
     private fun suspendUI(){
+        horizon40(false)
         studio.clear();vision.pause();voice.stop();removeCallbacks(tickFeedback)
         pick=false;removeCallbacks(endPick);removeCallbacks(tap);tapAt=0L
     }
@@ -749,7 +763,9 @@ internal class LiveIsland private constructor(
         val event=feed.event?.takeIf {it.until>now && (it.failed || if(it.saved==null)enabled("progress") else enabled("saved"))}
         currentEvent=event
         if(voice.listening && (rolling || !enabled("voice")))voice.stop()
-        vision.step(now,hot,this@LiveIsland.engine.scope22)
+        val economy=enabled("eco40") && ((sample?.heat ?: 0)>=2 || (sample?.percent ?: 100) in 1..12)
+        horizon40(enabled("level40") && !expanded && !pick && !this@LiveIsland.engine.visible)
+        vision.step(now,hot || economy,this@LiveIsland.engine.scope22)
         detail=vision.reading(now)
         tracking=vision.tracking(now)
         val engineReading=if(vision.hasTarget() && (this@LiveIsland.engine.on(68) || this@LiveIsland.engine.on(62)))this@LiveIsland.engine.watch20(vision,now) else null
@@ -773,6 +789,7 @@ internal class LiveIsland private constructor(
         remaining=if(enabled("remaining") && !mode().still)feed.remaining(sample?.free) else null
         quality=if(enabled("quality") && !mode().still)buildList<String>{
             feed.dimensions?.let{add(it)}
+            if(feed.format40.isNotBlank())add(feed.format40+" target")
             if(rolling){
                 feed.mbps()?.let{add(String.format(Locale.US,"%.1f Mbps",it))}
                 feed.fps?.let{add(String.format(Locale.US,"%.1f fps",it))}
@@ -830,6 +847,17 @@ internal class LiveIsland private constructor(
         }
         val notice=if(rolling || expanded || channel!="status" || warning!=null || hot || low || !hasWindowFocus())null else headline
         val primary19=reading19(studio.pin(0))
+        val ticker=if(rolling && channel=="status" && enabled("ticker40") && motion() &&
+            !expanded && warning==null && !hot && !low && studio.pin(0).isBlank()){
+            when((time/3L)%6L){
+                1L -> if(enabled("quality"))feed.fps?.let{String.format(Locale.US,"%.1f fps",it)} else null
+                2L -> if(enabled("quality"))feed.mbps()?.let{String.format(Locale.US,"%.1f Mb/s",it)} else null
+                3L -> if(enabled("audio"))level else null
+                4L -> remaining
+                5L -> if(enabled("quality"))feed.format40.ifBlank{null} else null
+                else -> null
+            }
+        }else null
         val displayed=when{
             (hot || low) && Studio19.on(a,page,7)->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             event!=null->event.label
@@ -839,6 +867,7 @@ internal class LiveIsland private constructor(
             engineReading!=null && this@LiveIsland.engine.on(68)->engineReading
             rolling && EngineTrace.relieve(a)->"Gaps • lighter scopes"
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
+            ticker!=null->ticker
             notice!=null->notice
             channel=="status" && item!=null && !rolling->item
             channel=="status" && primary19!=null && !rolling->primary19
@@ -860,7 +889,7 @@ internal class LiveIsland private constructor(
         meter.rolling=rolling
         meter.pulse=enabled("pulse")
         meter.motion=motion()
-        meter.wave=peak!=null && (displayed==clock || channel=="audio")
+        meter.wave=peak!=null && (displayed==clock || channel=="audio" || enabled("wave40") && !expanded)
         meter.loading=event!=null && event.saved==null && !event.failed
         meter.fraction=event?.fraction
         meter.hue=when{
@@ -945,6 +974,8 @@ internal class LiveIsland private constructor(
             button("events19",Studio19.on(a,page,9))
             button("abc19",a is DevelopUgandaCameraActivity && Studio19.on(a,Cam19.entries[a.intent.getIntExtra("sequence19",page.ordinal).coerceIn(0,4)],20))
             warning?.let{lines+=it}
+            if(enabled("guide40"))vision.lighting40(now)?.let{lines+=it}
+            if(economy)lines+="Reduced preview sampling"
             tracking?.let{lines+=it}
             detail?.let{lines+=it}
             remaining?.let{lines+=it}
@@ -1000,6 +1031,6 @@ internal class LiveIsland private constructor(
         if(now>=placeAt){updateBounds();placeAt=now+1150L}
         layoutIsland(side,flashed || event!=null || displayed==item || displayed.length>15)
         if(alpha!=1f)alpha=1f
-        postDelayed(this,if(rolling || expanded || flashed)125L else 250L)
+        postDelayed(this,if(economy)360L else if(rolling || expanded || flashed)125L else 250L)
     }
 }

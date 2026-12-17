@@ -239,7 +239,8 @@ internal class MotionCapture(
             val heat=if(Build.VERSION.SDK_INT>=29)app.getSystemService(PowerManager::class.java).currentThermalStatus else 0
             if(free in 0..96000000L || heat>=4){stop(if(heat>=4)"Thermal stop" else "Storage stop");return}
             val seconds=(SystemClock.elapsedRealtime()-at)/1000
-            announce(String.format(java.util.Locale.US,"REC  %02d:%02d",seconds/60,seconds%60)+when{
+            val output=if(slow)seconds*(current?.rate?.upper ?: 30)/30 else seconds/multiplier.coerceAtLeast(1)
+            announce(String.format(java.util.Locale.US,"REC  %02d:%02d  /  Play ≈ %02d:%02d",seconds/60,seconds%60,output/60,output%60)+when{
                 heat>=2->"  ·  Phone warming"
                 free in 0..512000000L->"  ·  Low storage"
                 else->"  ·  Silent"

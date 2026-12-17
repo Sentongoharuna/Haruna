@@ -12,6 +12,7 @@ import kotlin.math.log10
 internal class IslandFeed private constructor(private val app:android.content.Context) {
     var page=DevelopUgandaCameraPage.MAIN
     var picture31:Detail28?=null
+    var format40=""
     var dimensions:String?=null
     var targetBits=0
     var gaps:Long?=null

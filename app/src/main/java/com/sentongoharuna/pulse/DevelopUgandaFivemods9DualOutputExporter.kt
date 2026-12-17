@@ -371,6 +371,14 @@ class DevelopUgandaFivemods9DualOutputExporter(
                                 previous.copy(recognitionUri = uri, detail = previous.detail + " • BOXES AND NAMES SAVED")
                             } else {
                                 val brandUri = publish(temp, request.take.takeId)
+                                if(detail!=null)main.post {
+                                    for(page in Cam19.values()){
+                                        val pref=Detail28.prefs(context,page)
+                                        if(pref.getString("last31",null)==request.cleanUri.toString()){
+                                            pref.edit().putString("copy31",brandUri.toString()).apply()
+                                        }
+                                    }
+                                }
                                 overlays.filterIsInstance<InterviewExport27>().forEach { report ->
                                     runCatching { report.publish(brandUri) }.onFailure {
                                         android.util.Log.e("DU27","Interview report unavailable",it)

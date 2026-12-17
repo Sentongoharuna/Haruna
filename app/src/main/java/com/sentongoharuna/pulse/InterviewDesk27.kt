@@ -152,7 +152,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         line(privacy,"Reports use track numbers. No face template is saved by this tool. Clear reports on the Review page.")
     }
     private fun measures(){
-        val groups=listOf("Eyes and brows" to (0..5),"Mouth and chin" to (6..13),"Head orientation" to (14..16),"Shoulders and posture" to (17..22))
+        val groups=listOf("Eyes and brows" to (0..5),"Mouth and chin" to (6..13),"Head orientation" to (14..16),"Shoulders and posture" to (17..22),"Detailed movement" to (23..28))
         groups.forEachIndexed{i,(title,range)->
             val b=group("0"+(i+1)+"   /   "+title)
             for(n in range){val s=Signal27.entries[n];toggle(b,s.name,s.title,s)}
@@ -160,6 +160,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val b=group("Reading guide")
         line(b,"Eye opening and iris offset use eye width. Iris position is a visual direction cue. Blinks per minute start after five seconds. Facial distances use projected face width. Signed changes use the reference pose.")
         line(b,"Mouth activity counts open and close cycles over two seconds. Lip thickness is a compression cue. Jaw range is the recent chin excursion. Neither measures sound or intent.")
+        line(b,"A and B follow the same eye landmarks through the take. Lip tilt uses the image horizontal. Head speed combines pitch and yaw. Blink duration is estimated from sampled frames.")
         line(b,"Shoulder lift uses frame height. Motion uses frame widths per second. Angles are estimates in degrees. Shoulder visibility is the lower of the two pose model visibility scores. A moving camera also changes these readings.")
     }
     private fun style(){
@@ -180,7 +181,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         slider(adjust,"pace","Scan speed",30,200,p.pace,"%")
         slider(adjust,"density","Detail level",1,3,p.density," / 3")
         for((i,keys) in Plan27.features.drop(6).chunked(7).withIndex()){
-            val section=group(if(i==0)"03   /   Tracking graphics" else "04   /   Information")
+            val section=group(when(i){0->"03   /   Tracking graphics";1->"04   /   Information";else->"05   /   Movement indicators"})
             keys.forEach{toggle(section,it)}
         }
         line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. The lip crop appears on portrait frames at level 2 or 3 outside Minimal.")

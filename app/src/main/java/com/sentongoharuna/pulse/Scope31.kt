@@ -6,7 +6,7 @@ import kotlin.math.*
 /** All measurements come from the ungraded viewfinder. Only the monitor's right half is simulated. */
 internal object Scope31 {
     data class Frame(val image:Bitmap,val graph:Bitmap,val caption:String)
-    fun render(b:Bitmap,x:Picture31,zebra:Boolean,peak:Boolean,split:Boolean,warm:Boolean):Frame{
+    fun render(b:Bitmap,x:Picture31,zebra:Boolean,peak:Boolean,split:Boolean,warm:Boolean,shadows:Boolean=false,channels:Boolean=false,zones:Boolean=false):Frame{
         val w=b.width;val h=b.height
         val raw=IntArray(w*h);b.getPixels(raw,0,w,0,0,w,h)
         val out=raw.clone()
@@ -35,12 +35,20 @@ internal object Scope31 {
                 val cut=if(g>a && r>a)(r-a).coerceAtMost(68)*q.tint31*.004f*protect else 0f
                 val shadow=min(y/28f,((148-y)/112f)).coerceIn(0f,1f)
                 val sky=((y-158)/97f).coerceIn(0f,1f)
-                val lift=shadow*q.toe31*.34f-sky*q.roll31*.14f
+                val base=y+shadow*q.toe31*.34f-sky*q.roll31*.14f
+                val shade=((219f-base)/130f).coerceIn(0f,1f)*(y/23f).coerceIn(0f,1f)
+                val lift=base-y+base*(1f-base/255)*.006f*q.toe31*shade
                 val sharp=(edge*q.fine*.009f).coerceIn(-6f,6f)*protect
                 val strength=if(abs(edge)<6) -edge*q.smooth31*.008f else sharp
                 val tone=y+lift+strength+(y-120)*(.00033f*q.structure+.0006f*q.haze31)
                 fun channel(c:Int,t:Float)=(tone+(c-y)*(1+q.colour*.0032f*protect)+t).roundToInt().coerceIn(0,255)
                 out[i]=Color.rgb(channel(r,-cut*.64f),channel(g,cut*.08f),channel(a,cut))
+            }
+            if(shadows && y<=22 && ((j-k) and 7)<3)out[i]=0xff506cfa.toInt()
+            if(channels && (j+k)%6<2){
+                val v=raw[i]
+                val r=Color.red(v)>=250;val g=Color.green(v)>=250;val b0=Color.blue(v)>=250
+                if(r || g || b0)out[i]=Color.rgb(if(r)255 else 0,if(g)255 else 0,if(b0)255 else 0)
             }
             if(peak && abs(edge)>15)out[i]=0xff41ffce.toInt()
             if(zebra && y>=242 && (j+k)%10<4)out[i]=0xffffab47.toInt()
@@ -67,7 +75,23 @@ internal object Scope31 {
             pen.color=Color.argb(min(255,65+trace[i]*26),123,227,246)
             c.drawPoint(292f+i%256,15f+i/256,pen)
         }
-        return Frame(Bitmap.createBitmap(out,w,h,Bitmap.Config.ARGB_8888),graph,
-            scene.label+"    ·    Shadows <5%   "+100*black/raw.size+"%    ·    Luma ≥95%   "+100*white/raw.size+"%")
+        val monitor=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+        monitor.setPixels(out,0,w,0,0,w,h)
+        if(zones && w>=90 && h>=90){
+            val overlay=Canvas(monitor)
+            pen.textAlign=Paint.Align.CENTER;pen.textSize=minOf(w,h)*.058f
+            for(j in 0..2)for(k in 0..2){
+                var sum=0L;var count=0
+                for(y in j*h/3 until (j+1)*h/3)for(i in k*w/3 until (k+1)*w/3){sum+=luma[y*w+i];count++}
+                val cx=(k+.5f)*w/3;val cy=(j+.5f)*h/3
+                val n=100*sum/(255*count)
+                pen.color=0xcf06121c.toInt()
+                overlay.drawRoundRect(cx-1.65f*pen.textSize,cy-pen.textSize,cx+1.65f*pen.textSize,cy+pen.textSize,4f,4f,pen)
+                pen.color=if(n<20 || n>89)0xffffb260.toInt() else 0xffa2f7df.toInt()
+                overlay.drawText("$n%",cx,cy+pen.textSize*.35f,pen)
+            }
+        }
+        return Frame(monitor,graph,
+            scene.label+"    ·    Centre "+(scene.centre*100).roundToInt()+"%    ·    Shadows <5%   "+100*black/raw.size+"%    ·    Luma ≥95%   "+100*white/raw.size+"%")
     }
 }

@@ -20,8 +20,14 @@ internal class PictureDial23(
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim=SweepGradient(0f,0f,intArrayOf(0xff52697a.toInt(),0xffe6f4ff.toInt(),
         0xff556579.toInt(),0xff1b2837.toInt(),0xff98b2c3.toInt(),Color.WHITE,0xff52697a.toInt()),null)
-    private val face=RadialGradient(-18f,-35f,105f,0xff526678.toInt(),0xff08111d.toInt(),Shader.TileMode.CLAMP)
     private val lip=LinearGradient(0f,-56f,0f,56f,0xff060b12.toInt(),0xff40566b.toInt(),Shader.TileMode.CLAMP)
+    private val model40=InterfaceSkin.active(c).forCamera().instrument30
+    private val face=run {
+        val tone=model40?.enamel?.or(Color.BLACK)
+        RadialGradient(-18f,-35f,105f,
+            if(tone==null)0xff526678.toInt() else androidx.core.graphics.ColorUtils.blendARGB(tone,Color.WHITE,.33f),
+            if(tone==null)0xff08111d.toInt() else androidx.core.graphics.ColorUtils.blendARGB(tone,Color.BLACK,.65f),Shader.TileMode.CLAMP)
+    }
     private val tracking=RectF(-61f,-61f,61f,61f)
     private val slop=ViewConfiguration.get(c).scaledTouchSlop
     private var index=initial.coerceIn(0,limit)
@@ -124,7 +130,15 @@ internal class PictureDial23(
         pen.color=0xff3b4e60.toInt();c.drawArc(tracking,135f,270f,false,pen)
         val angle=270f*index/limit
         pen.color=if(isEnabled)accent else 0xff899698.toInt()
-        c.drawArc(tracking,135f,angle,false,pen)
+        if(model40==Instrument30.VALVE || model40==Instrument30.ORBIT){
+            val stride=if(model40==Instrument30.VALVE)7.5f else 30f
+            for(k in 0 until (270/stride).toInt()){
+                val deg=k*stride
+                if(deg>=angle)break
+                pen.strokeWidth=if(model40==Instrument30.ORBIT)7f else 3.6f
+                c.drawArc(tracking,135f+deg,min(stride*.67f,angle-deg),false,pen)
+            }
+        }else c.drawArc(tracking,135f,angle,false,pen)
         c.save();c.rotate(-135f)
         val marks=if(limit<=12)limit else 24
         for(i in 0..marks){
@@ -144,12 +158,16 @@ internal class PictureDial23(
             c.drawLine(0f,-50f,0f,-45f,pen);c.rotate(6f)
         }
         c.restore()
-        pen.shader=face;c.drawCircle(0f,0f,44f,pen);pen.shader=null
+        pen.shader=face
+        if(model40==Instrument30.MATRIX)c.drawRoundRect(-35f,-35f,35f,35f,10f,10f,pen)
+        else c.drawCircle(0f,0f,44f,pen)
+        pen.shader=null
         pen.style=Paint.Style.STROKE;pen.strokeWidth=.9f;pen.color=0x35cfe5ff
         for(i in 31..43 step 3)c.drawCircle(0f,0f,i.toFloat(),pen)
         c.rotate(angle-135f)
         pen.strokeWidth=5f;pen.color=if(isEnabled)accent else Color.GRAY
-        c.drawLine(0f,-41f,0f,-27f,pen)
+        if(model40!=null && isEnabled)pen.color=model40.secondary or Color.BLACK
+        c.drawLine(0f,-41f,0f,when(model40){Instrument30.RELAY->6f;Instrument30.BRASS->-10f;else->-27f},pen)
         pen.style=Paint.Style.FILL;pen.shader=rim;c.drawCircle(0f,0f,9f,pen);pen.shader=null
         c.restore()
     }

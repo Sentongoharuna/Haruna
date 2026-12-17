@@ -77,6 +77,8 @@ internal class LiveBrandTelemetry(private val context: Context) : LocationListen
 
     @Suppress("DEPRECATION")
     override fun onLocationChanged(location: Location) {
+        if(location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0 ||
+            location.hasAccuracy() && (!location.accuracy.isFinite() || location.accuracy<0f))return
         val age = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
         if (location.elapsedRealtimeNanos <= 0 || age !in 0..30_000_000_000L) return
         if (fix?.elapsedRealtimeNanos?.let { location.elapsedRealtimeNanos < it } == true) return
@@ -125,7 +127,7 @@ internal class LiveBrandTelemetry(private val context: Context) : LocationListen
         return mapOf(
             Tag.LOCATION to place?.takeIf { location != null && it.first.distanceTo(location) < 150f }?.second,
             Tag.GPS_COORDS to location?.let { String.format(Locale.US, "GPS %.5f, %.5f", it.latitude, it.longitude) },
-            Tag.GPS_ACCURACY to location?.takeIf { it.hasAccuracy() }?.let { "GPS accuracy ±${it.accuracy.roundToInt()} m" },
+            Tag.GPS_ACCURACY to location?.takeIf { it.hasAccuracy() }?.let { "GPS accuracy ±${it.accuracy.roundToInt()} m · ${(SystemClock.elapsedRealtimeNanos()-it.elapsedRealtimeNanos)/1_000_000_000L}s old" },
             Tag.ALTITUDE to location?.takeIf { it.hasAltitude() }?.let { "Altitude ${it.altitude.roundToInt()} m" },
             Tag.SPEED_MOTION to location?.takeIf { it.hasSpeed() }?.let { "Speed ${(it.speed * 3.6f).roundToInt()} km/h" },
             Tag.COMPASS to bearing?.let { "Heading $it°" },

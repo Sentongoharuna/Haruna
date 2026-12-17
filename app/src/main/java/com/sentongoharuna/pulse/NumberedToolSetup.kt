@@ -5,6 +5,7 @@ import android.app.Activity
 internal object NumberedToolSetup {
     val titles = listOf("Around Corners Studio","Night View","Light Scope","Motion Events","Action Priority",
         "Subject Recognition","Head-Align AF","Whole-frame Instant Capture","Reframe later","Filmed location to 3D scene","Physical Iris","Metalens Color Fringe Correction")
+    private val checks40=listOf(72,58,87,75,49,68,62,56,73,79,52,48)
     fun show(a: Activity, changed: () -> Unit) {
         val p = WorkflowSetup.prefs(a)
         val body = WorkflowSetup.column(a)
@@ -38,6 +39,12 @@ internal object NumberedToolSetup {
             option("show","Show in camera tool menu",true)
             rows.addView(WorkflowSetup.title(a,"Quick action when tapped · hold the menu item for controls"))
             StudioToolActions.toggle(a,rows,number)
+            val companionId=checks40[number-1]
+            rows.addView(WorkflowSetup.button(a,"Field check   /   "+EngineIndex.name(companionId),"tools.check.$number") {
+                EngineIndex.open(a,Cam19.MAIN,companionId)
+            })
+            if(number==6)option("precise","Only show general object scores of 60% or higher",false)
+            option("verified","Field check complete",false)
             option("star","Star this tool",false)
             option("reading","Show its menu reading",p.getBoolean("tools.status",true))
             option("export","Include in tool metadata when its burn-in group is enabled",true)
@@ -48,7 +55,7 @@ internal object NumberedToolSetup {
             android.widget.Toast.makeText(a,"Step added to My workflow",android.widget.Toast.LENGTH_SHORT).show()
         })
         body.addView(WorkflowSetup.button(a,"Restore tool defaults","tools.defaults.$number") {
-            p.edit().remove("tools.show.$number").remove(StudioToolActions.key(number)).remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").apply()
+            p.edit().remove("tools.show.$number").remove(StudioToolActions.key(number)).remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").remove("tools.precise.$number").remove("tools.verified.$number").apply()
             render()
         })
         WorkflowSetup.sheet(a,titles[number-1],body).setOnDismissListener { changed() }

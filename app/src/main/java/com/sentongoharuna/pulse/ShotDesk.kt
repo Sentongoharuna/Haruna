@@ -35,8 +35,17 @@ internal class ShotPlan(private val a:Activity,val bank:CameraSwitches) {
         if(state && advance())(1..4).map { (i+it)%5 }.firstOrNull { !done(it) }?.let { e.putInt(key+"step",it) }
         e.apply()
     }
+    fun history()=org.json.JSONArray(prefs.getString(key+"history40","[]") ?: "[]")
+    fun clearArchive(){prefs.edit().remove(key+"history40").apply()}
     fun newShot() {
         val e=prefs.edit().putInt(key+"number",number+1).putInt(key+"step",0).remove(key+"name")
+        if(count()>0 || prefs.contains(key+"name") || titles.indices.any{note(it).isNotBlank()}){
+            val saved=history()
+            val archive=org.json.JSONArray().put(name+"   ·   "+count()+"/5\n"+
+                titles.indices.joinToString("\n"){ (if(done(it))"✓ " else "○ ")+titles[it]+if(note(it).isBlank())"" else "   "+note(it) })
+            for(i in 0 until minOf(saved.length(),24))archive.put(saved.getString(i))
+            e.putString(key+"history40",archive.toString())
+        }
         for(i in titles.indices)e.remove(key+"done.$i").remove(key+"note.$i")
         e.apply()
     }
@@ -258,9 +267,20 @@ internal class ShotDesk(private val a:Activity,private val bank:CameraSwitches,p
             else button("Camera controls","controls") { bank.show(a,tool.key) {refresh()} },
             button("Next shot","new") {
                 DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Start the next shot?")
-                    .setMessage("Clear this shot’s name, notes and checkmarks for "+studioName(bank.page)+"? Tool assignments, camera settings and media stay in place.")
+                    .setMessage("Keep the latest 25 shot notes and checkmarks locally for "+studioName(bank.page)+"? Tool assignments, camera settings and media stay in place.")
                     .setNegativeButton("Cancel",null).setPositiveButton("Next shot"){_,_-> plan.newShot();refresh()}.show()
             }))
+        val history=plan.history()
+        if(history.length()>0)add(button("Previous shots   /   "+history.length(),"archive40"){
+            val body=WorkflowSetup.column(a)
+            for(j in 0 until history.length())body.addView(WorkflowSetup.title(a,history.getString(j)+"\n"))
+            val sheet=WorkflowSetup.sheet(a,"Recent shots",body)
+            body.addView(WorkflowSetup.button(a,"Clear archived notes","plan_clear40"){
+                DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Remove archived notes?")
+                    .setMessage("The current shot and all recordings stay in place.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Clear"){_,_-> plan.clearArchive();sheet.dismiss();refresh()}.show()
+            })
+        })
         changed()
     }
     fun show(offerPaths:Boolean=true) {

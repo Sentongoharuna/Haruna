@@ -775,12 +775,16 @@ async function buildScene(){
   if(result.length<24){msg.textContent='Too few reliable matches. Try a closer frame with texture and less camera rotation.';return}
  }
  points=result;
+ const shift40=depthPercentile(result.map(p=>Math.abs(p[6]-p[8])).sort((a,b)=>a-b),.5);
+ const advice40=shift40<=1?'Shift too small to estimate sensitivity':
+  '1 px less shift would increase estimated depth by '+Math.round(100/(shift40-1))+'%';
  const depths=result.map(p=>-p[2]).sort((a,b)=>a-b);
  near=depths[Math.floor(depths.length*.1)];far=depths[Math.floor(depths.length*.9)];
  const tested=summary?.checked??Math.ceil((w-12)/step)*Math.ceil((h-12)/step);
  const units=raw===''?'relative units':'m';
  report={first_s:firstTime,second_s:secondTime,live:livePair&&!importedPhotos,source:photoPair?'still photos':livePair?'live preview':'video',units:raw===''?'relative':'meters',travel_cm:raw||'unspecified',horizontal_fov_deg:degrees,sample_step:step,match_threshold:threshold,direction:travel>0?'right':'left'};
- el('stats').textContent=result.length+' / '+tested+' samples matched · Middle 80% depth: '+near.toFixed(2)+'–'+far.toFixed(2)+' '+units;
+ el('stats').textContent=result.length+' / '+tested+' samples matched · Middle 80% depth: '+near.toFixed(2)+'–'+far.toFixed(2)+' '+units+
+  ' · '+shift40.toFixed(1)+' px sideways · '+advice40+(shift40<4?' · Move further sideways and keep both views level':'');
  el('view').value='Front';el('inspect').hidden=false;center=[0,1,2].map(k=>result.map(p=>p[k]).sort((a,b)=>a-b)[result.length>>1]);const distances=result.map(p=>Math.hypot(...center.map((n,k)=>n-p[k]))).sort((a,b)=>a-b);scale=120/Math.max(.000001,distances[Math.floor(result.length*.85)]);yaw=pitch=0;el('zoom').value=1;c.hidden=el('zoomLabel').hidden=false;save.disabled=false;draw();if(studio){el('workspace').hidden=el('bookmarks').hidden=false;upperImage=firstDetail||sceneBitmap(first);lowerImage=detail||sceneBitmap(second);loadBookmarks();selectDefault();setMode('comparison');
  process.points=result;
  process.unit=units;
@@ -958,6 +962,7 @@ function createAnalysis(points,counts,width,height,report) {
   matching:{checked:counts.checked,verified:points.length,no_clear_match:counts.unmatched,
    failed_return_match:counts.inconsistent,match_threshold:report.match_threshold,sample_step_px:report.sample_step},
   match_quality:quality,
+  depth_increase_percent_for_one_px_less_shift:depthPercentile(lateral,.5)>1?100/(depthPercentile(lateral,.5)-1):null,
   scan:process.scanHistory.length?{
    elapsed_ms:Math.round(process.scanHistory[process.scanHistory.length-1].elapsedMs),
    batches:process.scanHistory.map(batch=>({rows_processed:batch.rows,samples:batch.samples,verified:batch.verified,

@@ -9,10 +9,15 @@ import android.widget.TextView
 internal class IslandOptions(private val prefs:SharedPreferences, page:DevelopUgandaCameraPage?) {
     private val prefix="is17."+(page?.name ?: "all")+"."
     private val shared="is17.all."
-    fun on(id:String)=prefs.getBoolean(prefix+id,prefs.getBoolean(shared+id,id!="voice" && id!="voiceMarks"))
+    fun on(id:String)=prefs.getBoolean(prefix+id,prefs.getBoolean(shared+id,id!="voice" && id!="voiceMarks" && id!="level40"))
     fun choose(id:String,value:Boolean)=prefs.edit().putBoolean(prefix+id,value).apply()
     fun index(id:String,n:Int)=prefs.getInt(prefix+id,prefs.getInt(shared+id,0)).coerceIn(0,n-1)
     fun advance(id:String,n:Int)=prefs.edit().putInt(prefix+id,(index(id,n)+1)%n).apply()
+    fun restore40(){
+        prefs.edit().apply{
+            listOf("ticker40","level40","guide40","wave40","eco40","pattern40").forEach{remove(prefix+it)}
+        }.apply()
+    }
     fun restore()=prefs.edit().apply { prefs.all.keys.filter { it.startsWith(prefix) }.forEach { remove(it) } }.apply()
     val accent get()=colours[index("colour",colours.size)]
     val opacity get()=listOf(240,205,165,255)[index("opacity",4)]
@@ -28,8 +33,9 @@ internal class IslandOptions(private val prefs:SharedPreferences, page:DevelopUg
                 "double" to "Double-tap shortcut", "slide" to "Hold and slide for zoom or EV"),
             "Prepare" to listOf("battery" to "Battery level", "storage" to "Space remaining", "heat" to "Heat warnings",
                 "clarity" to "Live sharpness estimate", "lens" to "Haze or covered lens warning", "shake" to "Camera shake warning",
+                "guide40" to "Centre and sky readings","level40" to "Viewfinder horizon","eco40" to "Reduce work when warm",
                 "light" to "Exposure warnings only", "remaining" to "Estimated recording minutes"),
-            "Shoot" to listOf("clock" to "Recording time", "audio" to "Live microphone waveform", "pulse" to "Pulse the recording light",
+            "Shoot" to listOf("ticker40" to "Cycle live recording data","wave40" to "Keep live waveform visible","clock" to "Recording time", "audio" to "Live microphone waveform", "pulse" to "Pulse the recording light",
                 "zoom" to "Zoom scale and controls", "ev" to "Exposure and brightness scale", "focus" to "Focus confirmation",
                 "soundCheck" to "Clipping, loud sound and silence", "quality" to "Resolution, bitrate and frame gaps",
                 "marks" to "Mark moments during recording", "voice" to "Voice commands on this device"),
@@ -81,6 +87,7 @@ internal fun islandOptions(a:Activity, page:DevelopUgandaCameraPage?, group:()->
             cycle("opacity","Opacity",listOf("94%","80%","65%","100%"))
             cycle("spring","Bounce",listOf("Soft","None","Lively"))
             cycle("speed","Motion",listOf("Natural","Quick","Relaxed"))
+            cycle("pattern40","Event haptics",listOf("Standard","Quiet","Double","Firm"))
             cycle("feedback","Haptics",listOf("Tap","Light","Firm"))
         }
         if(stage=="Home")box.addView(WorkflowSetup.title(a,"Hold until the controls open, then slide horizontally for zoom or vertically for EV. Release to finish."))

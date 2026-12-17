@@ -189,10 +189,14 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         var changed=false
         root.addView(WorkflowSetup.title(this,if(mode==ShootMode.SLOW)"Uses the fastest fixed frame rate the lens and encoder accept. Playback is 30 fps without sound." else "The recorder skips frames while capturing. A 4× setting turns 40 seconds into about 10 seconds. Audio is off."))
         if(mode==ShootMode.LAPSE){
+            val estimate=WorkflowSetup.title(this,"")
+            root.addView(estimate)
+            fun updateEstimate(speed:Int){estimate.text="For a 15 second clip, film for "+speed*15/60+" min "+speed*15%60+" s at "+speed+"×"}
+            updateEstimate(factor)
             val choices=StudioTileGrid(this,75,3)
             root.addView(choices)
             for(n in MotionFormats.factors)choices.addView(WorkflowSetup.button(this,"$n×","m4_speed_"+n){
-                prefs.edit().putInt(key+"factor",n).apply();changed=true
+                prefs.edit().putInt(key+"factor",n).apply();changed=true;updateEstimate(n)
                 Toast.makeText(this,"Hyperlapse  ·  $n×",Toast.LENGTH_SHORT).show()
             })
             if(VideoEngine.supports(lens,3) || VideoEngine.supports(lens,2))WorkflowSetup.toggle(this,root,"Stabilise","m4_stable",{stabilise}){

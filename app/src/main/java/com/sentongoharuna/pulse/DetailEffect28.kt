@@ -17,7 +17,7 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             """precision highp float;
             uniform sampler2D frame;
             varying vec2 uv;
-            uniform float dx,dy,spacing,fine,body,colour,lift,guard,room,protect,rangeMix;
+            uniform float field40; uniform float dx,dy,spacing,fine,body,colour,lift,guard,room,protect,rangeMix;
             uniform float toe31,roll31,tint31,smooth31,haze31;
             const vec3 weights=vec3(.2126,.7152,.0722);
             float lum(vec2 v){return dot(texture2D(frame,clamp(v,0.,1.)).rgb,weights);}
@@ -102,6 +102,20 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
                 float sky31=smoothstep(.62,.99,y);
                 outputRGB=mix(outputRGB,s.rgb,sky31*roll31*.92);
                 outputRGB-=vec3(.056*roll31*smoothstep(.62,1.,clamp(dot(outputRGB,weights),0.,1.)));
+                if(field40>.5){
+                    // Monotone midtone expansion. Preserve true black and cap gain in the noise floor.
+                    float v=clamp(dot(outputRGB,weights),0.,1.);
+                    float shade=(1.-smoothstep(.35,.86,v))*smoothstep(.008,.09,y);
+                    float t=toe31*shade;
+                    float lift40=v*(1.-v)*(.50+.29*dim)*t;
+                    float green40=smoothstep(.015,.11,s.g-max(s.r,s.b));
+                    float edge40=clamp((y-a)*.51+(b-d)*.24,-.016,.016)*fine;
+                    float relief=mix(.14,.52,green40)*edge40*mask*weight*protect31;
+                    // Limit ringing on railings, text and sky silhouettes. Do not grey out skin.
+                    outputRGB+=vec3(lift40+relief)+chroma*min(.42,lift40/max(y,.125))*.62;
+                    float ceiling=1.-max(outputRGB.r,max(outputRGB.g,outputRGB.b));
+                    outputRGB+=vec3(min(0.,ceiling));
+                }
                 gl_FragColor=vec4(clamp(outputRGB,0.,1.),s.a);
             }"""
         )
@@ -120,10 +134,20 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             gl.setFloatUniform("room",room29.coerceIn(0f,1f))
             gl.setFloatUniform("rangeMix",if(useHdr)0f else p.balance30*.01f)
             gl.setFloatUniform("protect",if(p.protect29)1f else 0f)
-            gl.setFloatUniform("toe31",p.toe31*.01f)
-            gl.setFloatUniform("roll31",p.roll31*.01f)
+            gl.setFloatUniform("field40",if(p.field40 && !useHdr)1f else 0f)
+            val keys=p.timeline40
+            val i=if(keys.isEmpty())-1 else keys.indexOfFirst{it.first>=presentationTimeUs}.let{if(it<0)keys.lastIndex else it}
+            val r=keys.getOrNull(i)
+            val l=keys.getOrNull(i-1) ?: r
+            val t=if(l==null || r==null || r.first==l.first)0f else
+                ((presentationTimeUs-l.first).toFloat()/(r.first-l.first)).coerceIn(0f,1f)
+            val blend=t*t*(3f-2f*t)
+            val left=l?.second ?: p
+            val right=r?.second ?: p
+            gl.setFloatUniform("toe31",(left.toe31+(right.toe31-left.toe31)*blend)*.01f)
+            gl.setFloatUniform("roll31",(left.roll31+(right.roll31-left.roll31)*blend)*.01f)
             gl.setFloatUniform("tint31",p.tint31*.01f)
-            gl.setFloatUniform("smooth31",p.smooth31*.01f)
+            gl.setFloatUniform("smooth31",(left.smooth31+(right.smooth31-left.smooth31)*blend)*.01f)
             gl.setFloatUniform("haze31",p.haze31*.01f)
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
