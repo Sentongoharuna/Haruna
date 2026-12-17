@@ -379,6 +379,8 @@ internal class ExposureController(
         explicit=null;fallback=null;shutterPlan=null;base=null;manual=false;fixedWhite=false
         warning=""
     }
+    @Volatile var dioptres42:Float?=null
+        private set
     fun callback(existing:CameraCaptureSession.CaptureCallback):CameraCaptureSession.CaptureCallback {
         val ticket=generation
         return object:CameraCaptureSession.CaptureCallback(){
@@ -387,6 +389,7 @@ internal class ExposureController(
                 existing.onCaptureCompleted(s,r,f)
                 if(r[R.CONTROL_CAPTURE_INTENT]==R.CONTROL_CAPTURE_INTENT_STILL_CAPTURE) return
                 val id=s.device.id
+                dioptres42=f[F.LENS_FOCUS_DISTANCE]
                 EngineTrace.readout(f)
                 val sample=ExposureFrame.read(r,f)
                 handler.post { if(ticket==generation && id==cameraId && cam!=null) accept(sample) }
@@ -394,6 +397,7 @@ internal class ExposureController(
         }
     }
     fun bind(camera:Camera,fps:Int,still:Boolean=false,videoSize:android.util.Size?=null) {
+        dioptres42=null
         cam=camera
         val info=Camera2CameraInfo.from(camera.cameraInfo)
         cameraId=info.cameraId

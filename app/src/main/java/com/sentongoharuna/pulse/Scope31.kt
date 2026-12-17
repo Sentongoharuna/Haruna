@@ -40,7 +40,7 @@ internal object Scope31 {
                 val lift=base-y+base*(1f-base/255)*.006f*q.toe31*shade
                 val sharp=(edge*q.fine*.009f).coerceIn(-6f,6f)*protect
                 val strength=if(abs(edge)<6) -edge*q.smooth31*.008f else sharp
-                val local=if(light==null)0f else {
+                val local=if(light==null || 19 !in light.flags41)0f else {
                     val u=j.toFloat()/w-light.px41;val v=k.toFloat()/h-light.py41
                     val patch=(1f-6f*(u*u+v*v)).coerceIn(0f,1f)
                     val flags=light.flags41
@@ -101,6 +101,7 @@ internal object Scope31 {
             }
         }
         return Frame(monitor,graph,
+            (if(light!=null && 40 in light.flags41)"Edge strength "+Studio41.sharp42(luma,w,h)+"/255 · " else "")+
             scene.label+"    ·    Centre "+(scene.centre*100).roundToInt()+"%    ·    Shadows <5%   "+100*black/raw.size+"%    ·    Luma ≥95%   "+100*white/raw.size+"%")
     }
 }

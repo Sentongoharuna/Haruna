@@ -7,25 +7,54 @@ import kotlin.math.*
 
 /** Each option belongs to one viewfinder. Copy only settings, never the URI or an in-flight take. */
 internal object Studio41 {
-    const val stage=41
+    const val stage=42
     val titles=listOf("Light","Detail","Motion","Pro","Assist")
     val labels=listOf(
         listOf("Track the point tapped in Scopes","Lift dim warm tones","Open local shadows","Soft highlight roll-off",
             "Bright window guard","Interior shadow balance","Daylight contrast","Amber suppression","Neutral wall balance","Blend sun and shade",
             "Backlit subject relief","Use skin brightness dial","Limit changes per second","Remember manual ISO and shutter","Lens HDR inventory",
-            "Verify saved HLG10","Recording format line","Persistent fallback warning","Preview light corrections","Compare saved files")
+            "Verify saved HLG10","Recording format line","Persistent fallback warning","Preview light corrections","Compare saved files"),
+        listOf("Sharpen by lens focus distance","Distant building contours","Fine foliage","Woven texture","Protect skin texture",
+            "Clamp bright outlines","Reduce distant haze","Road grain","Small print","Reflective sign detail",
+            "Reduce noise away from motion","Blend adjacent stable frames","Fine zoom edges","Nearest lens ratio","Suppress colour fringes",
+            "Near and far controls","Low light texture","Architectural lines","Construction surfaces","Live edge strength")
     )
     fun prefs(c:Context,p:Cam19)=Detail28.prefs(c,p)
-    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20)
+    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20,21,22,23,24,25,26,29,31,33,34,35,37,40)
     fun on(c:Context,p:Cam19,id:Int)=prefs(c,p).getBoolean("switch$id",default(id))
     fun value(c:Context,p:Cam19,id:Int,d:Int)=prefs(c,p).getInt("adjust$id",d).coerceIn(0,100)
     fun options(c:Context,p:Cam19)= (1..(stage-40)*20).filter{on(c,p,it)}.toSet()
     fun recipe(c:Context,p:Cam19,q:Detail28):Detail28{
         val f=prefs(c,p)
         val set=options(c,p)
-        return q.copy(flags41=set,px41=f.getFloat("pointX",.5f),py41=f.getFloat("pointY",.5f),
+        val lens=if(c is android.app.Activity)c.exposureEngine()?.dioptres42 else null
+        val ratio=(c as? DevelopUgandaCameraActivity)?.v273ZoomRatio() ?: 1f
+        return q.copy(focus42=lens ?: f.getFloat("lens42",-1f),zoom42=if(c is android.app.Activity)ratio else f.getFloat("zoom42",1f),
+            front42=if(36 in set)value(c,p,360,50)*.02f else 1f,far42=if(36 in set)value(c,p,361,50)*.02f else 1f,flags41=set,px41=f.getFloat("pointX",.5f),py41=f.getFloat("pointY",.5f),
             skin41=if(12 in set)value(c,p,12,55)/100f else .5f,
             follow40=q.follow40 || q.adapt31 && (10 in set || 1 in set))
+    }
+    fun native42(id:String?,requested:Float):Float?{
+        val lenses=CameraDeviceProbe.latest ?: return null
+        val active=lenses.lens(id ?: return null) ?: return null
+        fun scale(l:LensReport):Float?{
+            val meta=l.characteristics ?: return null
+            val mm=meta[android.hardware.camera2.CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS]?.firstOrNull() ?:return null
+            val width=meta[android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE]?.width ?:return null
+            return (mm/width).takeIf{it>0f && it.isFinite()}
+        }
+        val ref=scale(active) ?:return null
+        val ratios=active.children.orEmpty().mapNotNull{key->lenses.lens(key)?.let{scale(it)}?.div(ref)}
+        return (ratios+1f).minByOrNull{abs(ln(it/requested))}
+    }
+    fun sharp42(luma:IntArray,w:Int,h:Int):Int{
+        var energy=0.0;var count=0
+        for(j in 1 until h-1 step 2)for(i in 1 until w-1 step 2){
+            val n=j*w+i
+            val edge=abs(luma[n]*4-luma[n-1]-luma[n+1]-luma[n-w]-luma[n+w])
+            energy+=min(255,edge);count++
+        }
+        return (energy/max(1,count)).roundToInt()
     }
     fun lenses():String{
         if(Build.VERSION.SDK_INT<33)return "Lens HDR inventory needs Android 13 or later."

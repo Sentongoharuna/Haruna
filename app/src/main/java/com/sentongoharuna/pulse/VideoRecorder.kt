@@ -134,6 +134,9 @@ internal class VideoRecorder(private val host:Activity, private val page:Develop
     @Synchronized fun begin(root:FrameLayout) {
         IslandFeed.forHost(host).begin()
         IslandFeed.forHost(host).picture31=Picture31.snapshot(host,page)
+        IslandFeed.forHost(host).picture31?.let{
+            Detail28.prefs(host,page).edit().putFloat("lens42",it.focus42).putFloat("zoom42",it.zoom42).apply()
+        }
         previous=0L;gaps=0;frames=0;start=0;samples=0;actualFps=0.0;lastUpdate=0
         detail=DetailReadings()
         readOis=null;readEis=null;target=format?.hz ?: 0;running=true

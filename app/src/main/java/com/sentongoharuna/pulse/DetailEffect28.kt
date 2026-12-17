@@ -17,6 +17,9 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             """precision highp float;
             uniform sampler2D frame;
             varying vec2 uv;
+            uniform sampler2D history42;
+            uniform float bits42,depth42,near42,far42,zoom42,prior42;
+            float option42(float i){return mod(floor(bits42/exp2(i)),2.);}
             uniform float face41,local41,roll41,glass41,amber41,white41,sx41,sy41,focus41;
             uniform float field40; uniform float dx,dy,spacing,fine,body,colour,lift,guard,room,protect,rangeMix;
             uniform float toe31,roll31,tint31,smooth31,haze31;
@@ -124,15 +127,79 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
                     float top41=smoothstep(.69,.98,y);
                     outputRGB=mix(outputRGB,s.rgb,glass41*top41*smoothstep(.48,.85,e)*.45);
                     outputRGB-=vec3(.024*top41*roll41);
+                    // Luminance detail, with independent texture bands. Global masks operate on pixels, not identities.
+                    vec2 x42=vec2(dx,0.),y42=vec2(0.,dy);
+                    float west=lum(uv-x42),east=lum(uv+x42),north=lum(uv-y42),south=lum(uv+y42);
+                    float gradX=abs(east-west),gradY=abs(south-north);
+                    float line42=smoothstep(.04,.15,abs(gradX-gradY));
+                    float hi42=clamp(y-a,-.034,.034);
+                    float mid42=clamp(a-d,-.038,.038);
+                    float tex42=smoothstep(.009,.043,span)*(1.-smoothstep(.072,.21,span));
+                    float farWeight=1.-patch41;
+                    float optics=mix(1.,depth42,option42(0.));
+                    float add42=hi42*(optics-1.);
+                    add42+=option42(1.)*line42*farWeight*mid42*.43;
+                    add42+=option42(2.)*green40*tex42*(hi42*.46+mid42*.37);
+                    add42+=option42(3.)*tex42*(1.-line42)*hi42*.24;
+                    add42+=option42(6.)*farWeight*clamp(y-e,-.082,.082)*.36;
+                    add42+=option42(7.)*smoothstep(.4,.95,uv.y)*mid42*tex42*.27;
+                    add42+=option42(8.)*smoothstep(.07,.23,span)*hi42*.48;
+                    add42+=option42(9.)*smoothstep(.55,.87,b)*clamp(y-b,-.028,.028)*.52;
+                    add42+=option42(12.)*zoom42*tex42*(mid42+hi42)*.34;
+                    add42+=option42(16.)*tex42*dim*hi42*.31;
+                    add42+=option42(17.)*line42*clamp(y-d,-.035,.035)*.62;
+                    add42+=option42(18.)*texture*(1.-green40)*.72;
+                    float localGain=mix(far42,near42,patch41);
+                    float skinSafe=1.-.78*warm*option42(4.);
+                    float extent=.035-.025*option42(5.)*smoothstep(.03,.1,span);
+                    outputRGB+=vec3(clamp(add42*localGain,-extent,extent)*skinSafe*weight*fine);
+                    if(option42(14.)>.5){
+                        vec3 nc=(texture2D(frame,uv-x42).rgb+texture2D(frame,uv+x42).rgb+
+                            texture2D(frame,uv-y42).rgb+texture2D(frame,uv+y42).rgb)*.25;
+                        float fringe=smoothstep(.03,.15,abs(chroma.r-chroma.b))*smoothstep(.08,.22,span);
+                        outputRGB+=((nc-vec3(dot(nc,weights)))-chroma)*.31*fringe;
+                    }
+                    if(prior42>.5){
+                        vec3 prev=texture2D(history42,uv).rgb;
+                        float steady=1.-smoothstep(.017,.093,length(prev-outputRGB));
+                        float gate=mix(1.,steady,option42(10.));
+                        float blend42=option42(11.)*gate*steady*mix(.17,.41,dim);
+                        outputRGB=mix(outputRGB,prev,blend42);
+                        outputRGB+=vec3((a-y)*flatness*dim*.25*steady*option42(10.));
+                    }
                     float ceiling=1.-max(outputRGB.r,max(outputRGB.g,outputRGB.b));
                     outputRGB+=vec3(min(0.,ceiling));
                 }
                 gl_FragColor=vec4(clamp(outputRGB,0.,1.),s.a);
             }"""
         )
+        private var history=0
+        private var full=false
+        private var previousTime=Long.MIN_VALUE
+        private var width42=0
+        private var height42=0
+        private fun release42(){
+            if(history!=0)GLES20.glDeleteTextures(1,intArrayOf(history),0)
+            history=0;full=false
+        }
         private var x=1f;private var y=1f;private var step=1f
         init {gl.setBufferAttribute("position",floatArrayOf(-1f,-1f,1f,-1f,-1f,1f,1f,1f),2)}
         override fun configure(inputWidth:Int,inputHeight:Int):Size{
+            release42()
+            width42=inputWidth;height42=inputHeight
+            if(!useHdr && p.field40 && (31 in p.flags41 || 32 in p.flags41) && inputWidth.toLong()*inputHeight<=9_000_000L){
+                val name=IntArray(1)
+                GLES20.glGenTextures(1,name,0);history=name[0]
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,history)
+                for(i in intArrayOf(GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_TEXTURE_MAG_FILTER))
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,i,GLES20.GL_LINEAR)
+                for(i in intArrayOf(GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_TEXTURE_WRAP_T))
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,i,GLES20.GL_CLAMP_TO_EDGE)
+                GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,inputWidth,inputHeight,0,
+                    GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,null)
+                full=GLES20.glGetError()==GLES20.GL_NO_ERROR
+                if(!full)release42()
+            }
             x=1f/inputWidth;y=1f/inputHeight;step=(minOf(inputWidth,inputHeight)/2160f).coerceIn(.48f,1.6f)
             return Size(inputWidth,inputHeight)
         }
@@ -171,9 +238,23 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
             gl.setFloatUniform("glass41",if(p.roll31==0)0f else enabled41(5))
             gl.setFloatUniform("amber41",if(p.tint31==0)0f else enabled41(8))
             gl.setFloatUniform("white41",if(p.tint31==0)0f else enabled41(9))
+            val mask42=p.flags41.filter{it in 21..39}.fold(0){a,n->a or (1 shl (n-21))}
+            gl.setFloatUniform("bits42",mask42.toFloat())
+            gl.setFloatUniform("depth42",if(p.focus42<0f)1f else (1.42f-.13f*p.focus42).coerceIn(.69f,1.42f))
+            gl.setFloatUniform("zoom42",((p.zoom42-1f)*.4f).coerceIn(0f,1f))
+            gl.setFloatUniform("near42",p.front42);gl.setFloatUniform("far42",p.far42)
+            gl.setFloatUniform("prior42",if(full && presentationTimeUs-previousTime in 1L..120000L)1f else 0f)
+            gl.setSamplerTexIdUniform("history42",if(full)history else inputTexId,1)
             gl.bindAttributesAndUniforms()
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
+            if(full){
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,history)
+                GLES20.glCopyTexSubImage2D(GLES20.GL_TEXTURE_2D,0,0,0,0,0,width42,height42)
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+                previousTime=presentationTimeUs
+            }
         }
-        override fun release(){try{super.release()}finally{gl.delete()}}
+        override fun release(){try{release42();super.release()}finally{gl.delete()}}
     }
 }

@@ -87,6 +87,7 @@ internal class PictureDesk31(private val engine:Engine20){
         val names=Studio41.labels[section41]
         val intro=when(section41){
             0->"Tap the subject in Scopes. Tracking follows the point in an adaptive SDR copy. Original files stay unchanged."
+            1->"Detail changes apply to SDR copies. Use Scopes to measure edge strength. A high reading can also reflect noise. Temporal processing needs an additional frame buffer."
             else->""
         }
         head.addView(text(intro,13))
@@ -102,6 +103,21 @@ internal class PictureDesk31(private val engine:Engine20){
                 }
                 if(!active)continue
                 when(id){
+                    34->{
+                        val cam=engine.camera()
+                        val zoom=cam?.cameraInfo?.zoomState?.value
+                        val best=zoom?.let{Studio41.native42(e?.fresh?.lens,it.zoomRatio)}
+                        box.addView(text((a as? DevelopUgandaCameraActivity)?.zoomDetail() ?: "Use the main camera for lens diagnostics.",12))
+                        if(zoom!=null && best!=null && best in zoom.minZoomRatio..zoom.maxZoomRatio){
+                            key(row(box),"native42","Use closest ratio   %.2f×".format(best)){
+                                cam?.cameraControl?.setZoomRatio(best)
+                                toast("Zoom requested. The phone chooses the active lens.")
+                            }
+                        }
+                    }
+                    36->{control41(360,box,"Near the selected point",Studio41.value(a,p,360,50))
+                         control41(361,box,"Away from the point",Studio41.value(a,p,361,50))}
+                    40->key(row(box),"meter42","Open live Scopes"){page=1;draw()}
                     1->key(row(box),"resetFocus41","Return point to centre"){
                         prefs.edit().remove("pointX").remove("pointY").apply();draw(false)
                     }
@@ -222,7 +238,7 @@ internal class PictureDesk31(private val engine:Engine20){
             val bitmap=runCatching{engine.previewFrame()}.getOrNull()
             if(bitmap==null){status.text="Waiting for preview access";root.postDelayed({sample()},650L);return}
             val profile=x
-            val lightPreview=if(Studio41.on(a,p,19))Studio41.recipe(a,p,profile.plan(Detail28())) else null
+            val lightPreview=if(Studio41.on(a,p,19) || Studio41.on(a,p,40))Studio41.recipe(a,p,profile.plan(Detail28())) else null
             val autoWhite=e?.fixedWhite!=true && e?.mixed?.colourFixed!=true && (e?.mixed?.look?.warmth ?: 0)==0
             worker.execute{
                 val output=runCatching{
