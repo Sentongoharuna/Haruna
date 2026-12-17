@@ -32,10 +32,10 @@ internal object Scope31 {
             if(split && j>=w/2 && x.on){
                 val v=raw[i];val r=v shr 16 and 255;val g=v shr 8 and 255;val a=v and 255
                 val protect=if(q.protect29 && r>g && g>a).5f else 1f
-                val cut=if(g>a && r>a)(r-a).coerceAtMost(68)*q.tint31*.003f*protect else 0f
+                val cut=if(g>a && r>a)(r-a).coerceAtMost(68)*q.tint31*.004f*protect else 0f
                 val shadow=min(y/28f,((148-y)/112f)).coerceIn(0f,1f)
                 val sky=((y-158)/97f).coerceIn(0f,1f)
-                val lift=shadow*q.toe31*.24f-sky*q.roll31*.14f
+                val lift=shadow*q.toe31*.34f-sky*q.roll31*.14f
                 val sharp=(edge*q.fine*.009f).coerceIn(-6f,6f)*protect
                 val strength=if(abs(edge)<6) -edge*q.smooth31*.008f else sharp
                 val tone=y+lift+strength+(y-120)*(.00033f*q.structure+.0006f*q.haze31)

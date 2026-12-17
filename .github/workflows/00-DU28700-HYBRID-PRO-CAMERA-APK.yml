@@ -104,6 +104,8 @@ jobs:
           retention-days: 14
 
       - name: Verify Content Authenticity SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 ci/studio-sdk.py
           unzip -p app/libs/contentauth.aar classes.jar >/tmp/c2pa.jar

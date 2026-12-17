@@ -88,9 +88,13 @@ internal class PictureDesk31(private val engine:Engine20){
             val r=row(c);val t=row(c)
             set.forEach{i->
                 val label=Picture31.controls[i]
-                val dial=PictureDial23(a,label,100,x.values[i],ink,{it.toString()},false,{},{v->save(x.set(i,v),false);true})
+                val value=text(x.values[i].toString(),15,ink,true).apply{gravity=Gravity.CENTER}
+                val dial=PictureDial23(a,label,100,x.values[i],ink,{it.toString()},false,
+                    {n->value.text=n.toString()},{v->save(x.set(i,v),false);true})
                 dial.tag="p31_dial"+i;dial.isEnabled=x.has(i) && x.on
-                cell(r,dial,1f,dp(114))
+                val holder=col()
+                holder.addView(dial,-1,dp(114));holder.addView(value,-1,-2)
+                cell(r,holder)
                 key(t,"stage"+i,label+if(x.has(i))"   ON" else "   OFF",x.has(i)){save(x.copy(bypass=x.bypass xor (1 shl i)))}
             }
         }

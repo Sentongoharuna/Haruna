@@ -94,8 +94,10 @@ internal data class Scene31(val mean:Float,val dark:Float,val bright:Float,val c
         val low=((.34f-mean)*5f).coerceIn(0f,1f)
         val sky=(bright*6f).coerceIn(0f,1f)
         val texture=(green*3f).coerceIn(0f,1f)
-        return p.copy(adapt31=false,tint31=p.tint31.adjust(.15f+cast),
-            toe31=p.toe31.adjust(.42f+dark*1.45f+low*.24f),roll31=p.roll31.adjust(.62f+sky*.78f),
+        // Stronger correction in a warm interior. The sky weight reduces this outdoors.
+        val room=cast*(1f-sky)
+        return p.copy(adapt31=false,tint31=p.tint31.adjust(.15f+cast+room*.6f),
+            toe31=p.toe31.adjust(.42f+dark*1.45f+low*.24f+room*1.22f),roll31=p.roll31.adjust(.62f+sky*.78f),
             smooth31=p.smooth31.adjust(.62f+low+dark*.6f),fine=p.fine.adjust(1f-low*.42f+texture*.12f),
             structure=p.structure.adjust(1f-low*.32f),haze31=p.haze31.adjust(.7f+texture*.7f-low*.6f))
     }

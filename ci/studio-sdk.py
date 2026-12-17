@@ -3,7 +3,10 @@ import json,hashlib,os,zipfile,urllib.request,io,pathlib
 version='0.1.2'
 origin='https://api.github.com/repos/contentauth/c2pa-android/releases/tags/'
 def get(url):
-    req=urllib.request.Request(url,headers={'User-Agent':'DU-Field-Studio'})
+    headers={'User-Agent':'DU-Field-Studio'}
+    if url.startswith(origin) and os.environ.get('GH_TOKEN'):
+        headers['Authorization']='Bearer '+os.environ['GH_TOKEN']
+    req=urllib.request.Request(url,headers=headers)
     return urllib.request.urlopen(req,timeout=50).read()
 for tag in [version,'v'+version]:
     try:
