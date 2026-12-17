@@ -109,7 +109,7 @@ internal class PictureDesk31(private val engine:Engine20){
                         val best=zoom?.let{Studio41.native42(e?.fresh?.lens,it.zoomRatio)}
                         box.addView(text((a as? DevelopUgandaCameraActivity)?.zoomDetail() ?: "Use the main camera for lens diagnostics.",12))
                         if(zoom!=null && best!=null && best in zoom.minZoomRatio..zoom.maxZoomRatio){
-                            key(row(box),"native42","Use closest ratio   %.2f×".format(best)){
+                            key(row(box),"native42","Use closest ratio   %.2f×".format(java.util.Locale.US,best)){
                                 cam?.cameraControl?.setZoomRatio(best)
                                 toast("Zoom requested. The phone chooses the active lens.")
                             }
