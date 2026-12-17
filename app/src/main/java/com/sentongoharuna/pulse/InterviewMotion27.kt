@@ -15,11 +15,11 @@ data class Plan27(
     val sensitivity:Int=50, val pace:Int=100, val density:Int=2, val baseMs:Int=1200,
     val off:Set<String> = emptySet(), val picks:List<Pick27> = emptyList(), val requireTap:Boolean=false,
     val speaker:String="",val marks:List<Long> = emptyList(),val sweep45:Boolean=true,val grid45:Boolean=true,
-    val thickness47:Int=100,val cues47:List<Cue47> = emptyList()
+    val thickness47:Int=100,val cues47:List<Cue47> = emptyList(),val draft50:String=""
 ) {
     fun on(key:String)=key !in off
     companion object {
-        val looks=listOf("Cinematic Intelligence","Biometric Precision","Scientific Analysis","Broadcast Professional","Minimal Intelligence")
+        val looks=listOf("Cinematic Intelligence","Biometric Precision","Scientific Analysis","Broadcast Professional","Minimal Intelligence","Full Intelligence")
         val features=listOf("Live preview","Burn into video","Auto bookmarks","Local report","Multi-person","Subject lock",
             "Face brackets","Landmarks","Leader lines","Crosshairs","Scan","Movement heat","Direction arrows",
             "History","Detail zoom","Event captions","Timestamps","Tracking status","Interview title","Shoulder line","Event priority","Change trace","Eye indicators","Show peaks")
@@ -63,7 +63,7 @@ internal data class Sample27(val ms:Long,val track:Int,val values:Map<Signal27,F
 internal data class Frame27(val ms:Long,val boxes:List<RectF>,val active:Int,val track:Int,
     val dots:List<PointF>,val values:Map<Signal27,Float>,val history:List<Sample27>,
     val heat:Map<Int,Float>,val delta:Map<Int,PointF>,val event:Note27?,val status:String,val detail:Bitmap?=null,
-    val guests:List<Int> = emptyList(),val coverage:String="", val regions47:List<Region47> = emptyList())
+    val guests:List<Int> = emptyList(),val coverage:String="", val regions47:List<Region47> = emptyList(),val depth50:FloatArray?=null,val low50:Boolean=false)
 
 /** Single worker owns both Tasks instances. Coordinates are fractions of the upright source frame. */
 internal class Motion27(private val context:Context):AutoCloseable {
@@ -135,12 +135,28 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private fun blend(p:PointF,q:PointF,a:Float)=PointF(p.x+(q.x-p.x)*a,p.y+(q.y-p.y)*a)
     private fun distance(a:PointF,b:PointF,aspect:Float)=hypot(a.x-b.x,(a.y-b.y)/aspect)
     private fun empty(ms:Long,boxes:List<RectF>,title:String)=Frame27(ms,boxes,-1,track,emptyList(),emptyMap(),emptyList(),emptyMap(),emptyMap(),null,title,guests=known.map{it.first},coverage=coverage(ms,false))
-    fun read(input:Bitmap,ms:Long,plan:Plan27):Frame27 {
+    fun read(input:Bitmap,ms:Long,plan:Plan27,boardOnly:Boolean=false):Frame27 {
         if(ms<lastAt)reset()
         val aspect=input.width.toFloat()/input.height
         val next=plan.picks.lastOrNull{it.ms<=ms}
         if(next!=pick){reset();pick=next}
-        val frame=BitmapImageBuilder(input.copy(Bitmap.Config.ARGB_8888,false)).build()
+        // Normalised landmark geometry is mapped back to the original pixels. Exposure
+        // assistance is used for detection only, never for the clean or magnified views.
+        var grey=0
+        for(i in 1..8)for(j in 1..6)grey+=Color.green(input.getPixel(input.width*i/9,input.height*j/7))
+        val lift=grey/48<66 && plan.on("Low light assistance")
+        val scale=min(1f,1280f/max(input.width,input.height))
+        val analysis=if(lift || scale<1f){
+            Bitmap.createBitmap((input.width*scale).roundToInt().coerceAtLeast(1),(input.height*scale).roundToInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888).also{b->
+                val brush=Paint(Paint.FILTER_BITMAP_FLAG)
+                if(lift){
+                    val gain=(92f/max(30,grey/48)).coerceIn(1.08f,2.1f)
+                    brush.colorFilter=ColorMatrixColorFilter(floatArrayOf(gain,0f,0f,0f,7f,0f,gain,0f,0f,7f,0f,0f,gain,0f,7f,0f,0f,0f,1f,0f))
+                }
+                Canvas(b).drawBitmap(input,null,Rect(0,0,b.width,b.height),brush)
+            }
+        }else input.copy(Bitmap.Config.ARGB_8888,false)
+        val frame=BitmapImageBuilder(analysis).build()
         try {
             val found=detector.value.detect(frame)
             val faces=found.faceLandmarks().map{f->f.map{point(it.x(),it.y())}}
@@ -189,7 +205,10 @@ internal class Motion27(private val context:Context):AutoCloseable {
             }
             val dt=(ms-lastAt).coerceAtLeast(1L)
             val oldDots=previous?.takeIf{dt<=330}
-            val smooth=if(oldDots==null)1f else (1f-exp(-dt/(100f-plan.sensitivity*.72f))).coerceIn(.35f,.98f)
+            val jump=if(oldDots==null)0f else listOf(13,14,159,145,386,374,61,291).maxOf{j->
+                distance(face[j],oldDots[j],aspect)/boxes[active].width().coerceAtLeast(.03f)}
+            val smooth=if(oldDots==null)1f else max((1f-exp(-dt/(100f-plan.sensitivity*.72f))).coerceIn(.35f,.98f),
+                if(plan.on("Rapid movement"))(jump*14f).coerceIn(.0f,.98f) else 0f)
             val points=face.mapIndexed{i,v->if(oldDots==null)v else blend(oldDots[i],v,smooth)}.toMutableList()
             lastBox=box(points)
             val v=linkedMapOf<Signal27,Float>()
@@ -315,7 +334,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
             history.addLast(Sample27(ms,track,enabled))
             while(ms-history.first().ms>5000L)history.removeFirst()
             previous=points;lastAt=ms
-            val detail=if(plan.on("Detail zoom") && plan.density>=2 && plan.style!=4){
+            val detail=if(!boardOnly && plan.on("Detail zoom") && plan.density>=2 && plan.style!=4){
                 val center=points[13]
                 val w=(width*input.width*.55f).roundToInt().coerceIn(8,input.width)
                 val h=(w*.54f).toInt().coerceIn(4,input.height)
@@ -323,7 +342,8 @@ internal class Motion27(private val context:Context):AutoCloseable {
                     (center.y*input.height-h/2).toInt().coerceIn(0,input.height-h),w,h)
             }else null
             return Frame27(ms,boxes,active,track,points,enabled,history.toList(),heat,delta,
-                event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail,ids,coverage(ms,true),regions)
+                event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail,ids,coverage(ms,true),regions,
+                found.faceLandmarks()[active].map{it.z()}.toFloatArray(),lift)
         }finally{frame.close()}
     }
 }

@@ -333,6 +333,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // The two Island walks now open 40 Engine cards, take 19 extra screenshots
                         // and exercise the temporal render and A/B viewer in addition to five cameras.
                         else if(name=="autoStop49" || name=="interview27Export") future.get(2380L,TimeUnit.SECONDS)
+                        else if(name=="interview27Fold") future.get(1080L,TimeUnit.SECONDS)
                         else if(name.startsWith("interview27") || name.startsWith("detail28") || name.startsWith("skins30")) future.get(615L,TimeUnit.SECONDS)
                         else if(name.startsWith("entry24")) future.get(540L,TimeUnit.SECONDS)
                         // Includes 22 screenshots and frame decoding on the software GPU.

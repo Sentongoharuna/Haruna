@@ -16,9 +16,12 @@ internal class BurnBoard49 {
     private val sky=0xff89ceff.toInt()
     private val white=0xffeff7ff.toInt()
     private val muted=0xffb2c6d9.toInt()
-    private val ink=0xff071321.toInt()
-    private val panel=0xee0e2133.toInt()
+    private var ink=0xff071321.toInt()
+    private var panel=0xee0e2133.toInt()
     private val grid=0xff294055.toInt()
+    private var lockedId=-1
+    private var zoomed=0f
+    private var lastMs=-1L
     private var inspectUs=-1L
     private var drawn=0
     private var insets=0
@@ -28,7 +31,7 @@ internal class BurnBoard49 {
         .put("keys",org.json.JSONArray(keys.sorted())).put("inspectUs",inspectUs)
     fun verify(file:File,plan:Plan27){
         check(drawn>0 && keys.isNotEmpty() && inspectUs>=0){"No measurable video frames"}
-        if(plan.on("Detail zoom"))check(insets==expected && insets>=10){"Missing camera detail windows"}
+        if(plan.on("Detail zoom"))check(insets==expected && insets>=12){"Missing camera detail windows"}
         val r=MediaMetadataRetriever()
         try{
             r.setDataSource(file.absolutePath)
@@ -47,6 +50,8 @@ internal class BurnBoard49 {
         }finally{r.release()}
     }
     fun draw(c:Canvas,f:Frame27,plan:Plan27,us:Long,b:Bitmap){
+        ink=when(plan.style){1->0xff021e1a;2->0xff0d1b2d;3->0xff1b1430;4->0xff10141b;0->0xff101921;else->0xff061421}.toInt()
+        panel=Color.argb((plan.opacity*2.52f).toInt().coerceIn(78,248),Color.red(ink)+9,Color.green(ink)+12,Color.blue(ink)+16)
         val unit=min(c.width,c.height)/1080f
         if(unit<=0)return
         c.save();c.scale(unit,unit)
@@ -83,7 +88,7 @@ internal class BurnBoard49 {
         rect(0f,0f,w,top,ink,0f)
         rect(12f,top*.17f,27f,top*.83f,mint,3f)
         label(plan.speaker.ifBlank{"DU   /   INTERVIEW"},44f,top*.47f,31f,w*.38f,white)
-        label("02    FACIAL INTELLIGENCE",44f,top*.82f,19f,w*.35f,sky,false,mono)
+        label("02   /   "+Plan27.looks.getOrElse(plan.style){"Full Intelligence"}.uppercase(),44f,top*.82f,19f,w*.35f,sky,false,mono)
         label(guest,w*.445f,top*.47f,25f,w*.34f,if(valid)mint else amber)
         label(if(valid)f.coverage+"   ·   "+f.values.size+" readings" else "Looking for a subject",w*.445f,top*.82f,20f,w*.34f,muted)
         label(stamp,w-22,top*.63f,28f,w*.18f,white,true,mono)
@@ -97,12 +102,17 @@ internal class BurnBoard49 {
         val face=requireNotNull(area)
         if(inspectUs<0)inspectUs=us
         drawn++
-        val peak=primary.peak() ?: f.event?.signal ?: Signal27.GAP
+        val peak=primary.peak()?.takeIf{it.point<478} ?: f.event?.signal?.takeIf{it.point<478} ?:Signal27.GAP
+        val burst=plan.on("Event magnifier") && (primary.ratios[peak] ?:0f)>=1f
         fun tint(s:Signal27)=if(s in f.values)primary.colour(s) else muted
         val sw=b.width.toFloat();val sh=b.height.toFloat()
         val fw=max(10f,face.width()*sw);val fh=max(10f,face.height()*sh)
         val ph=pictureBottom-top
-        val scale=min(max(width/sw,ph/sh),min(width*.53f/fw,ph*.82f/fh))
+        val fit=min(width*.53f/fw,ph*.82f/fh)
+        val wanted=if(plan.on("Auto face zoom"))fit.coerceAtMost(3.2f) else min(max(width/sw,ph/sh),fit)
+        zoomed=if(lockedId!=primary.id || f.ms-lastMs !in 0L..360L)wanted else min(fit,zoomed+(wanted-zoomed)*.22f)
+        lockedId=primary.id;lastMs=f.ms
+        val scale=zoomed
         val dw=sw*scale;val dh=sh*scale
         fun position(v:Float,total:Float,span:Float)=v.coerceIn(min(0f,total-span),max(0f,total-span))
         val px=position(width*.5f-face.centerX()*dw,width,dw)
@@ -152,20 +162,21 @@ internal class BurnBoard49 {
         val notice=if(ev!=null && plan.on("Event captions"))time47(ev.ms)+"    "+ev.message else if(primary.ready)"5 s history    /    Δ from baseline" else "Measuring baseline"
         rect(12f,pictureBottom-48,width-12,pictureBottom-5,0xe90b1c2b.toInt(),9f)
         label((phase+"   "+caption).trim().ifBlank{notice},26f,pictureBottom-17,23f,width*.77f,if(ev!=null)amber else white)
-        label("478 PTS",width-27,pictureBottom-17,20f,width*.15f,mint,true,mono)
+        label(if(f.low50)"LOW LIGHT" else "478 PTS",width-27,pictureBottom-17,20f,width*.15f,mint,true,mono)
         c.restore()
         val ax=ledgerLeft;val aw=w-ax-12
         if(plan.on("Detail zoom")){
             data class Window(val name:String,val id:Int,val size:Float,val s:Signal27)
-            val windows=listOf(Window("EYES",-1,.91f,Signal27.EYE),Window("EYE A",468,.39f,Signal27.EYE_A),
-                Window("EYE B",473,.39f,Signal27.EYE_B),Window("BROWS",-2,1.03f,Signal27.BROW),
-                Window("NOSE",1,.51f,Signal27.NOSE),Window("LIPS",13,.63f,Signal27.GAP),
+            val windows=listOf(Window("EYES",-1,.91f,Signal27.EYE),Window("EYE A",468,.34f,Signal27.EYE_A),
+                Window("EYE B",473,.34f,Signal27.EYE_B),Window("BROWS",-2,1.03f,Signal27.BROW),
+                Window("NOSE",1,.47f,Signal27.NOSE),Window("LIPS",13,.61f,Signal27.GAP),
+                Window("CORNER A",61,.39f,Signal27.CORNER_A),Window("CORNER B",291,.39f,Signal27.CORNER_B),
                 Window("JAW",-3,.86f,Signal27.CHIN),Window("FACE",-4,1.18f,Signal27.YAW),
-                Window("CHEEKS",1,1.07f,Signal27.CHEEK_A),Window(peak.title.uppercase(),peak.point,.56f,peak))
+                Window("CHEEKS",1,1.07f,Signal27.CHEEK_A),Window(if(burst)"2× "+peak.title.uppercase() else peak.title.uppercase(),peak.point,if(burst).28f else .56f,peak))
             expected+=windows.size
-            val cw=(width-18)/5;val ch=(cropBottom-pictureBottom-5)/2
+            val cw=(width-18)/6;val ch=(cropBottom-pictureBottom-5)/2
             for((j,z) in windows.withIndex()){
-                val left=9+(j%5)*cw;val up=pictureBottom+6+(j/5)*ch
+                val left=9+(j%6)*cw;val up=pictureBottom+6+(j/6)*ch
                 rect(left+2,up,left+cw-2,up+ch-5,panel,9f)
                 val point=when(z.id){
                     -4->PointF(face.centerX(),face.centerY())
@@ -186,7 +197,18 @@ internal class BurnBoard49 {
                 val y0=(point.y*sh-ch2*.5f).coerceIn(0f,max(0f,sh-ch2)).toInt()
                 val src=Rect(x0,y0,min(b.width,x0+max(1,cw2.toInt())),min(b.height,y0+max(1,ch2.toInt())))
                 fill(white);c.drawBitmap(b,src,dst,pen);insets++
-                val col=if(j==9)amber else mint
+                val col=if(j==11)amber else mint
+                if(plan.on("Tracking quality")){
+                    primary.quality[z.s]?.let{score->
+                        val end=dst.right-4
+                        line(end-46,dst.top+7,end,dst.top+7,0xdd081723.toInt(),7f)
+                        line(end-46,dst.top+7,end-46+score*.46f,dst.top+7,if(score>=60)mint else amber,4f)
+                    }
+                }
+                if(burst && j==11){
+                    pen.style=Paint.Style.STROKE;pen.color=amber;pen.strokeWidth=3f
+                    c.drawRoundRect(dst,4f,4f,pen)
+                }
                 line(dst.left,dst.top,dst.left+min(dst.width(),25f),dst.top,col,3f)
                 label(z.name,left+10,up+ch-16,19f,cw*.45f,muted)
                 label(value(z.s),left+cw-10,up+ch-16,21f,cw*.43f,col,true)
@@ -226,11 +248,32 @@ internal class BurnBoard49 {
         val cols=if(wide)3 else 4
         val rows=(Signal27.entries.size+cols-1)/cols
         val row=(h-chartBottom-15)/rows;val cell=aw/cols
+        val chartInk=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=1.8f}
+        val mini=Path()
         for((j,s)in Signal27.entries.withIndex()){
             val left=ax+(j/rows)*cell;val up=chartBottom+(j%rows)*row
             val base=up+row*.73f
             rect(left,up,left+cell-4,up+row-2,if(j%rows%2==0)panel else 0xff0b1b2c.toInt(),4f)
-            label(s.title,left+9,base,22f,cell*.57f,if(s in f.values)white else muted)
+            val show=plan.on("Channel traces") && plan.on("History") && f.values.containsKey(s)
+            if(show){
+                mini.reset()
+                var open=false
+                val ref=primary.reference[s] ?:f.values.getValue(s)
+                val denom=max(.5f,min(s.threshold*3.5f,s.scale*.6f))
+                for(sample in f.history){
+                    val z=sample.values[s]
+                    if(z==null){open=false;continue}
+                    val u=left+cell*(.63f-(f.ms-sample.ms)*.135f/5000)
+                    val v=up+row*(.50f-((z-ref)/denom).coerceIn(-.40f,.40f))
+                    if(open)mini.lineTo(u,v)else mini.moveTo(u,v)
+                    open=true
+                }
+                chartInk.color=tint(s);c.drawPath(mini,chartInk)
+            }
+            if(plan.on("Tracking quality"))primary.quality[s]?.let{q->
+                line(left+3,up+row-4,left+3,up+row-4-(row-7)*q/100,if(q>=60)mint else amber,2f)
+            }
+            label(s.title,left+9,base,22f,cell*if(show).44f else .57f,if(s in f.values)white else muted)
             label(if(plan.on(s.name))value(s) else "off",left+cell-13,base,22f,cell*.35f,tint(s),true)
             if(s in f.values)keys.add(s.name)
         }

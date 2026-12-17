@@ -34,20 +34,21 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
     }
     private var eventAt=-1L
     private var released=false
-    override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
+    override fun onDraw(canvas:Canvas,presentationTimeUs:Long)=compose50(canvas,presentationTimeUs,null)
+    fun compose50(canvas:Canvas,presentationTimeUs:Long,decoded:Bitmap?){
         val now=presentationTimeUs.coerceAtLeast(0)/1000
         val past=last
         if(board!=null || past==null || plan.on("Every export frame") || now<past.ms || now-past.ms>=62 || plan.picks.any{it.ms>past.ms && it.ms<=now}){
-            val input=reader?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,source)}
-            val bitmap=requireNotNull(input.readRecognitionFrame(presentationTimeUs,if(board==null)820 else maxOf(1080,minOf(1920,maxOf(canvas.width,canvas.height))))){"Interview frame unavailable"}
+            val input=if(decoded!=null)null else reader?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,source)}
+            val bitmap=decoded ?: requireNotNull(requireNotNull(input).readRecognitionFrame(presentationTimeUs,if(board==null)820 else maxOf(1080,minOf(1920,maxOf(canvas.width,canvas.height))))){"Interview frame unavailable"}
             val frame=try{
-                val sample=tracking.read(bitmap,now,plan)
+                val sample=tracking.read(bitmap,now,plan,board!=null)
                 if(board!=null){
                     canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
                     board.draw(canvas,sample,plan,presentationTimeUs,bitmap)
                 }
                 sample
-            }finally{bitmap.recycle()}
+            }finally{if(decoded==null)bitmap.recycle()}
             if(past?.detail!==frame.detail)past?.detail?.recycle()
             trace47.sample(frame)
             last=frame
@@ -78,6 +79,7 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
             file.copyTo(safe);file.delete();safe.name
         }else ""
         val doc=trace47.finish(duration47)
+        Chapters50.prepare(doc,plan)
         board?.let{doc.put("burn49",it.record())}
         doc.put("marks49",JSONArray(plan.marks))
         doc.put("captions",JSONArray(captions47.map{JSONObject().put("start",it.startMs).put("end",it.endMs).put("text",it.text)}))

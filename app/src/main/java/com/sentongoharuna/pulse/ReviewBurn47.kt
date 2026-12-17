@@ -30,6 +30,7 @@ internal fun crop47(bitmap:Bitmap,obj:JSONObject):Rect{
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class ReviewBurn47(private val app:Context,private val clean:Uri,private val doc:JSONObject):CanvasOverlay(true){
     private val list=doc.notes47().filter{it.optBoolean("selected",true)}.sortedBy{it.getLong("t")}
+    private val chapters=doc.optJSONArray("chapters50")?.objects47().orEmpty()
     private val turns=doc.turns47()
     private val pts=doc.optJSONArray("captions")?.objects47().orEmpty()
     private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -66,7 +67,9 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
         val line=pts.firstOrNull{ms in it.optLong("start") until it.optLong("end")}?.optString("text").orEmpty()
         val phrase=if(doc.optBoolean("captionsEnabled",true))turn?.caption(ms).orEmpty().ifBlank{line} else ""
         panel(RectF(28f,28f,w-28f,112f))
-        label(55f,83f,"DU   /   INTERVIEW REVIEW",33f,w*.56f,ink)
+        val ch=chapters.indexOfLast{it.optLong("t")<=ms}
+        val name=if(ch<0)"DU   /   INTERVIEW REVIEW" else "REVIEW   /   "+(ch+1)+"    "+chapters[ch].optString("label")
+        label(55f,83f,name,33f,w-370f,ink)
         label(w-298f,83f,time47(ms),32f,254f)
         val bottom=h-30f
         val top=bottom-if(w<h)332f else 258f
@@ -81,6 +84,8 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
         p.color=0xff89bfff.toInt()
         for(t in turns)for(v in listOf(t.q0,t.a0))if(v>=0)canvas.drawLine(axis(v),rail-9,axis(v),rail+9,p)
         doc.optJSONArray("marks49")?.let{a->for(i in 0 until a.length())canvas.drawCircle(axis(a.getLong(i)),rail,7f,p)}
+        p.color=ink
+        for(n in chapters){val cx=axis(n.optLong("t"));canvas.drawLine(cx,rail-10,cx,rail+10,p)}
         p.color=Color.WHITE;canvas.drawCircle(axis(ms),rail,9f,p)
         val cropSide=bottom-top-36
         var x=54f

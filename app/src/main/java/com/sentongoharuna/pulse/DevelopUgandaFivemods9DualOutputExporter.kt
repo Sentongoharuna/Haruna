@@ -169,7 +169,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
     private val main = Handler(Looper.getMainLooper())
     private val queue = ArrayDeque<Request>()
     private var active = false
-    private var currentRequest: Request? = null
+    @Volatile private var currentRequest: Request? = null
     private var transformer: Transformer? = null
 
     fun enqueue(cleanUri: Uri, take: TakeMetadata) {
@@ -284,7 +284,12 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 cleanProbe.fold(
                     onSuccess = { probe ->
                         currentRequest = prepared
-                        if(prepared.take.savedInterview48)startTransform(prepared,probe,null)
+                        val plan=prepared.take.interviewPlan
+                        if(prepared.take.savedInterview48 && !probe.hdr28 && plan!=null && plan.on("Direct encoder")
+                            && plan.on("Burn into video") && plan.on("Full interview board") && !plan.on("Include brand panel")
+                            && prepared.take.recognition.isEmpty() && prepared.take.detail28==null){
+                            quick50(prepared,probe,plan)
+                        }else if(prepared.take.savedInterview48)startTransform(prepared,probe,null)
                         else if (prepared.replayResult == null) prepareReviewedCaptions(prepared, probe)
                         else startTransform(prepared, probe, null, Outcome(prepared.take, prepared.cleanUri, null, ""))
                     },
@@ -330,6 +335,48 @@ class DevelopUgandaFivemods9DualOutputExporter(
                     .onFailure{complete(prior.copy(detail="Review unavailable · "+it.message))}
             }
         }.start()
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun quick50(request:Request,probe:Probe,plan:Plan27) {
+        val app=context.applicationContext
+        Thread(render50@{
+            val scratch=File.createTempFile("interview50-", ".mp4",app.cacheDir)
+            val layer=InterviewExport27(app,request.cleanUri,plan,probe.durationMs)
+            val progress=onGraphProgress
+            var released=false
+            try{
+                val engine=Stream50.render(app,request.cleanUri,scratch,probe.timestamps48,probe.durationMs,
+                    {pc->main.post{if(currentRequest===request)progress?.invoke(request.take.takeId,pc)}},
+                    {currentRequest!==request}){bit,surface,time->layer.compose50(surface,time,bit)}
+                layer.release();released=true
+                if(probe.audio48)originalSound49(request.cleanUri,probe,scratch)
+                val output=probeFile(scratch)
+                check(!probe.audio48 || output.audio48){"Missing audio"}
+                verifyFrameAlignment(probe,output,true)
+                layer.verify48(scratch)
+                if(currentRequest!==request)return@render50
+                val uri=publish(scratch,request.take.takeId,"FACIAL_ANALYSIS")
+                layer.doc47.put("codec50",engine)
+                try{layer.publish(uri)}catch(e:Exception){
+                    runCatching{app.contentResolver.delete(uri,null,null)}
+                    throw e
+                }
+                android.util.Log.i("DU50","Verified "+probe.videoSamples+" frames · "+engine)
+                val outcome=Outcome(request.take,request.cleanUri,uri,"Analysis ready · 1080")
+                main.post{
+                    if(currentRequest!==request)return@post
+                    onAnalysis48?.invoke(request.take.takeId,request.cleanUri,uri)
+                    if(plan.on("Review master"))startTransform(request,probe,null,outcome,layer.doc47)
+                    else complete(outcome)
+                }
+            }catch(e:Throwable){
+                android.util.Log.w("DU50","Switching to compatible renderer",e)
+                if(!released)runCatching{layer.release()}
+                layer.discard48()
+                main.post{if(currentRequest===request)startTransform(request,probe,null)}
+            } finally {scratch.delete()}
+        },"interview-frames-50").start()
     }
 
     private fun startTransform(

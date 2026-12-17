@@ -88,6 +88,7 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
         button(go,"Search","search"){filter=field.text.toString().trim();timeline()}
         button(go,"Add interval","add"){edit(null)}
         button(go,"Compare","pair"){choose()}
+        if(doc.optJSONArray("chapters50")!=null)button(row(),"Chapters and close-ups","chapters50"){chapters50()}
         val list=mutableListOf<Pair<Long,()->Unit>>()
         val turns=doc.turns47()
         for((i,q)in turns.withIndex()){
@@ -127,6 +128,39 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
             }
         }
         page(0)
+    }
+    private fun chapters50(offset:Int=0){
+        start("Chapters   /   "+time47(maxMs))
+        val epoch=generation
+        val chapters=doc.optJSONArray("chapters50")?.objects47().orEmpty()
+        val events=doc.notes47().associateBy{it.optLong("t")}
+        val r=row()
+        button(r,"Timeline"){timeline()}
+        if(offset>0)button(r,"Earlier"){chapters50(max(0,offset-12))}
+        if(offset+12<chapters.size)button(r,"More"){chapters50(offset+12)}
+        val shots=chapters.drop(offset).take(12).mapIndexed{i,item->
+            val t=item.optLong("t")
+            val end=chapters.getOrNull(offset+i+1)?.optLong("t")?:maxMs
+            val bar=row()
+            val img=ImageView(a).apply{scaleType=ImageView.ScaleType.CENTER_CROP;setOnClickListener{clip(t,end)}}
+            bar.addView(img,dp(88),dp(66))
+            button(bar,time47(t)+"    "+item.optString("label")){clip(t,end)}
+            Pair(t,img)
+        }
+        Thread({
+            val rd=MediaMetadataRetriever()
+            try{
+                rd.setDataSource(a,clean)
+                for((t,img) in shots){
+                    if(epoch!=generation)break
+                    val b=rd.readRecognitionFrame(t*1000,480)?:continue
+                    val cut=events[t]?.let{crop47(b,it)}
+                    val pic=if(cut==null)b else Bitmap.createBitmap(b,cut.left,cut.top,cut.width(),cut.height())
+                    if(pic!==b)b.recycle()
+                    img.post{if(epoch==generation)img.setImageBitmap(pic) else pic.recycle()}
+                }
+            }catch(e:Exception){android.util.Log.w("DU50","Chapter thumbnails",e)}finally{rd.release()}
+        },"du-chapters").start()
     }
     private fun edit(q:Cue47?){
         start("Question and answer   /   elapsed ms")
@@ -171,6 +205,16 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                                 doc.put("transcript",draft.text.toString());save();toast("Text saved to Speech")
                             }
                             if(words.isNotEmpty()){
+                                val candidates=Chapters50.suggest(words,maxMs)
+                                if(doc.turns47().isEmpty() && candidates.isNotEmpty()){
+                                    line("Possible Q&A based on timed words. Check the question and reply boundaries before use.")
+                                    for(q in candidates)line(time47(q.q0)+"   "+q.question+"   /   "+q.answer)
+                                    button(row(),"Use suggested intervals"){
+                                        if(doc.turns47().isEmpty()){
+                                            doc.put("turns",JSONArray(candidates.map{it.json()}));save();timeline()
+                                        }
+                                    }
+                                }
                                 line("Review the original timed words below. Assign them to empty fields in the marked intervals, then edit any corrections in Timeline.")
                                 line(words.chunked(8).joinToString("\n"){time47(it.first().first)+"   "+it.joinToString(" "){w->w.second}})
                                 button(row(),"Accept timed words and fill empty intervals"){
@@ -381,3 +425,4 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
         }
     }
 }
+

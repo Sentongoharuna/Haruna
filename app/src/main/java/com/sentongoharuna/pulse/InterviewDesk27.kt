@@ -114,6 +114,20 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
     private fun home(){
         val b=group("01   /   Interview Cam",0)
         access(b)
+        val state50=InterviewQueue49.state(a)
+        val key=state50.getString("latest",null)
+        val free=a.filesDir.usableSpace/1073741824L
+        line(b,(if(!live.enabled)"CLEAN ONLY" else if(live.rolling)"RECORDING" else if((live.sample()?.active?:-1)>=0)"READY" else "FINDING FACE")+"    /    $free GB free",14,ink)
+        if(key!=null){
+            val pc=state50.getInt(key+"percent",0)
+            val progress=if(pc<0)"Check export" else "$pc%"
+            line(b,"Latest   ·   "+progress+"    "+state50.getString(key+"status","")+state50.getString(key+"eta",""))
+            val outputs=row(b)
+            listOf("source","two","three").forEachIndexed{i,k->
+                val u=state50.getString(key+k,null)
+                if(u!=null)button(outputs,listOf("01 Clean","02 Analysis","03 Review")[i],"take50"+i,i==1){close();a.openInterviewVideo(Uri.parse(u))}
+            }
+        }
         button(row(b),"Burn into saved video","import48",true){close();a.pickInterview48()}
         if(a.hasOriginal48())button(row(b),"Rebuild last interview","retry48"){close();a.rebuildInterview48()}
         if(a.hasAnalysis48())button(row(b),"Play facial analysis","play48",true){close();a.playAnalysis48()}
@@ -198,19 +212,23 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val fine=group("Face and region detail")
         listOf("Full surface mesh","Precision contours","Point cloud","Region targets","Region magnitude","Tracking quality","Guest readings").forEach{toggle(fine,it)}
         line(fine,"Blue tracking · green within reference · yellow moderate · orange significant · red large change · grey low quality. Colours describe movement only.")
+        val focus50=group("Motion and depth")
+        listOf("Rapid movement","Low light assistance","Auto face zoom","Depth contours","Channel traces","Event magnifier").forEach{toggle(focus50,it)}
         for((i,keys) in Plan27.features.drop(6).chunked(7).withIndex()){
             val section=group(when(i){0->"03   /   Tracking graphics";1->"04   /   Information";else->"05   /   Movement indicators"})
             keys.forEach{toggle(section,it)}
         }
-        line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. Video 2 includes ten moving detail windows in portrait and landscape.")
+        line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. Video 2 includes twelve moving detail windows in portrait and landscape.")
     }
     private fun record(){
         val b=group("01   /   Recording")
         access(b)
         line(b,"After Stop, open video 2 automatically. The original and event review have their own albums.")
         toggle(b,"Auto playback","Open video 2 when ready")
-        toggle(b,"Full interview board","All readings and ten moving crops")
+        toggle(b,"Full interview board","All readings and twelve moving crops")
         toggle(b,"Live preview")
+        listOf("Ready indicator","Live encoding","Direct encoder","Auto chapters").forEach{toggle(b,it)}
+        line(b,"A short, silent preview is prepared during recording when resources allow. Final graphics use the complete original.")
         toggle(b,"Burn into video","Permanent movement graphics")
         listOf("Review master","Every export frame","Baseline events","Question captions").forEach{toggle(b,it)}
         line(b,"Enable permanent graphics to save the analysis master. Review adds before and after views, magnified replays and a timeline. Find the marked video in the DU Facial Analysis album and the review in DU Interview Review.")

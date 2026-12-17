@@ -24,6 +24,16 @@ internal class InterviewLive27(
     private var livePick:Pick27?=null
     private val events=mutableListOf<Pick27>()
     private var take:Plan27?=null
+    private var pass50:LivePass50?=null
+    val encoded50 get()=pass50?.frames?:0
+    private var free50=0L
+    private var spaceAt50=0L
+    private val badge50=Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=Typeface.create("sans-serif-medium",0)}
+    private fun close50(keep:Boolean){
+        val pass=pass50?:return
+        pass50=null
+        executor.execute{pass.end(keep)}
+    }
     val turns47=Turns47()
     fun turn47():String{
         if(rolling && enabled)turns47.tap(duration())
@@ -43,7 +53,7 @@ internal class InterviewLive27(
     fun plan():Plan27{
         val off=prefs.getStringSet("off",setOf("Include brand panel"))?.toSet().orEmpty()
         val tint=prefs.getInt("colour",0)
-        return Plan27(style=prefs.getInt("style",0),tint=Plan27.palette.getOrNull(tint)?.takeIf{it!=0}?:CameraPreviewStyle.accent(host),
+        return Plan27(style=prefs.getInt("style",5),tint=Plan27.palette.getOrNull(tint)?.takeIf{it!=0}?:CameraPreviewStyle.accent(host),
             opacity=prefs.getInt("opacity",94),size=prefs.getInt("size",100),sensitivity=prefs.getInt("sensitivity",50),
             pace=prefs.getInt("pace",100),density=prefs.getInt("density",3),thickness47=prefs.getInt("thickness47",100),baseMs=prefs.getInt("base",1200),
             off=off,requireTap=twoShot(),sweep45=Studio41.on(host,Cam19.INTERVIEW,90),grid45=Studio41.on(host,Cam19.INTERVIEW,91))
@@ -59,7 +69,7 @@ internal class InterviewLive27(
         allowed=on
         prefs.edit().putBoolean("readings",on).apply()
         analysis(on)
-        if(!on){livePick=null;events.clear();take=null}
+        if(!on){close50(false);livePick=null;events.clear();take=null}
         update(true)
     }
     fun update(reset:Boolean=false){
@@ -100,14 +110,21 @@ internal class InterviewLive27(
             livePick=atStart
         }
         take=if(enabled)plan() else Plan27(off=setOf("Burn into video","Local report","Auto bookmarks","Live preview"))
+        close50(false)
+        if(enabled && take?.on("Burn into video")==true && take?.on("Live encoding")==true && take?.on("Full interview board")==true){
+            val id=java.util.UUID.randomUUID().toString()
+            take=take?.copy(draft50=id)
+            pass50=LivePass50(host.applicationContext,id)
+        }
         update(true)
     }
     fun finish(title:String,marks:List<Long>):Plan27{
         val frozen=take?:Plan27(off=setOf("Burn into video","Local report","Auto bookmarks","Live preview"))
+        close50(true)
         take=null
         return frozen.copy(picks=events.toList(),speaker=title,marks=marks,cues47=if(enabled)turns47.finish(duration()) else emptyList())
     }
-    fun abort(){take=null;events.clear();turns47.reset("")}
+    fun abort(){close50(false);take=null;events.clear();turns47.reset("")}
     fun show(){if(sheet==null)InterviewDesk27(this).also{sheet=it;it.open()}}
     fun sample()=last?.takeIf{SystemClock.elapsedRealtime()-lastFrame<900}
     fun summary():String{
@@ -123,7 +140,7 @@ internal class InterviewLive27(
         removeCallbacks(this);super.onDetachedFromWindow()
     }
     fun release(){
-        permanent=true;epoch++;removeCallbacks(this)
+        close50(false);permanent=true;epoch++;removeCallbacks(this)
         sheet?.close()
         executor.execute{detector?.close();detector=null};executor.shutdown()
     }
@@ -147,12 +164,13 @@ internal class InterviewLive27(
                 val options=current.copy(tint=tint,picks=listOfNotNull(selected))
                 current=options
                 busy=true
+                val pass=pass50
                 executor.execute{
                     val result=runCatching{
                         val scale=min(1f,820f/max(image.width,image.height))
                         val frame=Bitmap.createScaledBitmap(image,max(1,(image.width*scale).roundToInt()),max(1,(image.height*scale).roundToInt()),true)
                         val engine=detector?:Motion27(host.applicationContext).also{detector=it}
-                        try{engine.read(frame,now,options)}finally{if(frame!==image)frame.recycle()}
+                        try{engine.read(frame,if(pass==null)now else max(0L,now-pass.start),options).also{pass?.accept(frame,it,options)}}finally{if(frame!==image)frame.recycle()}
                     }
                     image.recycle()
                     host.runOnUiThread{
@@ -175,5 +193,27 @@ internal class InterviewLive27(
         val frame=sample()?:return
         if(!enabled || !current.on("Live preview") || !ready())return
         pen.draw(canvas,frame,current,frame.ms,true)
+        if(!current.on("Ready indicator"))return
+        val now=SystemClock.elapsedRealtime()
+        if(now-spaceAt50>5000){spaceAt50=now;free50=host.filesDir.usableSpace}
+        val locked=frame.active>=0
+        val lead=when{
+            !locked->"FINDING FACE"
+            rolling && encoded50>0->"PREVIEW   "+encoded50+" frames"
+            rolling->"RECORDING"
+            else->"READY TO RECORD"
+        }
+        val quality=frame.regions47.firstOrNull()?.quality?.values?.takeIf{it.isNotEmpty()}?.average()?.roundToInt()
+        val text=lead+(if(frame.low50)"   ·   LOW LIGHT" else "")+(quality?.let{"   ·   Q $it/100"}?:"")+"   ·   "+(free50/1073741824L)+" GB"
+        val d=resources.displayMetrics.density
+        val paint=badge50
+        paint.textSize=11f*d
+        paint.textSize*=min(1f,(width*.87f)/max(1f,paint.measureText(text)))
+        val x=(width-paint.measureText(text))/2
+        val y=height*.225f
+        paint.color=0xd4091b2c.toInt()
+        canvas.drawRoundRect(x-11*d,y-15*d,width-x+11*d,y+7*d,11*d,11*d,paint)
+        paint.color=if(locked && free50>512L*1024*1024)0xff84f8db.toInt() else 0xffffce70.toInt()
+        canvas.drawText(text,x,y,paint)
     }
 }

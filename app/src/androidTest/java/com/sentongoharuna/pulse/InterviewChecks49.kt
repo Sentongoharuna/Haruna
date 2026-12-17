@@ -42,6 +42,9 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
             val live=ui{requireNotNull(host.readings27)}
             val plan=live.plan()
             check(live.enabled && !plan.requireTap && plan.density==3)
+            check(plan.style==5 && listOf("Direct encoder","Live encoding","Channel traces","Depth contours","Auto chapters","Auto face zoom").all{plan.on(it)})
+            check(Chapters50.suggest(listOf(0L to "Where?",850L to "Here."),2000).single().a0==850L)
+            check(Chapters50.suggest(emptyList(),2000).isEmpty())
             check(listOf("Burn into video","Full interview board","Review master","Clean copy in Gallery","Detail zoom","Auto playback","History").all{plan.on(it)})
             check(Signal27.entries.all{plan.on(it.name)})
             log("Consent granted · all "+Signal27.entries.size+" signals enabled by default")
@@ -52,11 +55,14 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
             SystemClock.sleep(2000)
             shot("03-Recording")
             waitFor("CameraX record start"){host.studioRecording() && live.rolling}
-            SystemClock.sleep(5300)
+            SystemClock.sleep(7200)
+            log("Private preview frames submitted during recording "+ui{live.encoded50})
+            shot("03b-Live")
             click();log("Pressed STOP")
             val deadline=SystemClock.elapsedRealtime()+1800000
             var k=""
             var pct=-99
+            var played=false
             while(SystemClock.elapsedRealtime()<deadline){
                 val key=state.getString("latest",null)
                 if(key!=null && key!=old){
@@ -66,6 +72,11 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
                         log("Progress $value  "+state.getString(key+"status",""))
                         if(pct<0)shot("04-Saving")
                         pct=value
+                    }
+                    if(!played && state.getBoolean(key+"seen",false)){
+                        played=true
+                        log("Auto-open at "+value+"%")
+                        shot("04b-EarlyPlayback")
                     }
                     if(value==100 || value<0)break
                 }else if(SystemClock.elapsedRealtime()>deadline-1740000)error("Stop did not schedule an export")
@@ -89,7 +100,7 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
             val board=doc.getJSONObject("burn49")
             File(dir,"samples.json").writeText(doc.toString(2))
             log("Measured board $board")
-            check(board.getInt("frames")>6 && board.getInt("crops")==10*board.getInt("frames"))
+            check(board.getInt("frames")>6 && board.getInt("crops")==12*board.getInt("frames"))
             val csv=File(app.filesDir,"interviews27/"+meta.getString("report"))
             csv.copyTo(File(dir,"Readings.csv"),true)
             val records=csv.readLines()

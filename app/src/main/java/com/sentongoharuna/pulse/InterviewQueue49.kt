@@ -22,7 +22,7 @@ internal object InterviewQueue49 {
         val p=requireNotNull(t.interviewPlan)
         require(p.on("Burn into video") && t.interviewDisclaimer)
         val key=java.util.UUID.randomUUID().toString()
-        val data=JSONObject().put("source",source.toString()).put("id",t.takeId).put("speaker",p.speaker)
+        val data=JSONObject().put("source",source.toString()).put("draft",p.draft50).put("id",t.takeId).put("speaker",p.speaker)
             .put("time",t.capturedAtMs).put("off",JSONArray(p.off.toList())).put("tint",p.tint)
             .put("style",p.style).put("density",p.density).put("opacity",p.opacity).put("size",p.size)
             .put("pace",p.pace).put("sensitivity",p.sensitivity).put("base",p.baseMs)
@@ -32,7 +32,7 @@ internal object InterviewQueue49 {
         val out=android.util.AtomicFile(file(c,key));val st=out.startWrite()
         try{st.write(data.toString().toByteArray());out.finishWrite(st)}catch(e:Exception){out.failWrite(st);throw e}
         state(c).edit().putString("latest",key).putString(key+"status","Queued").putInt(key+"percent",0)
-            .putString(key+"source",source.toString()).putBoolean(key+"review",p.on("Review master")).commit()
+            .putString(key+"source",source.toString()).putString(key+"draft",p.draft50).putBoolean(key+"review",p.on("Review master")).commit()
         schedule(c,key)
     }
     private fun schedule(c:Context,key:String){
@@ -59,7 +59,7 @@ internal object InterviewQueue49 {
     }
     fun plan(j:JSONObject):Plan27 {
         val off=j.getJSONArray("off");val marks=j.getJSONArray("marks");val picks=j.getJSONArray("picks")
-        return Plan27(style=j.getInt("style"),tint=j.getInt("tint"),density=j.getInt("density"),
+        return Plan27(draft50=j.optString("draft"),style=j.getInt("style"),tint=j.getInt("tint"),density=j.getInt("density"),
             size=j.getInt("size"),opacity=j.getInt("opacity"),pace=j.getInt("pace"),
             sensitivity=j.getInt("sensitivity"),baseMs=j.getInt("base"),thickness47=j.getInt("weight"),
             off=(0 until off.length()).map{off.getString(it)}.toSet(),
@@ -82,17 +82,25 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
         val nm=app.getSystemService(NotificationManager::class.java)
         if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel("du49","Interview exports",NotificationManager.IMPORTANCE_LOW))
         val n=NotificationCompat.Builder(app,"du49").setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("DU Camera 49   /   Interview").setContentText("$title  ·  $percent%")
+            .setContentTitle("DU Camera 50   /   Interview").setContentText("$title  ·  $percent%")
             .setProgress(100,percent,false).setOngoing(true).setOnlyAlertOnce(true).build()
         return if(Build.VERSION.SDK_INT>=29)ForegroundInfo(4921,n,if(Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else ForegroundInfo(4921,n)
     }
     private var last=-1
+    private var tick50=0L
+    private var base50=0
     private fun update(title:String,percent:Int){
         val p=percent.coerceIn(0,100)
         if(last==p && state.getString(key+"status","")==title)return
         last=p
-        state.edit().putString(key+"status",title).putInt(key+"percent",p).apply()
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(tick50==0L || p<=base50 || (base50<75 && p>=75)){tick50=now;base50=p}
+        val eta=if(p-base50>=3 && p<100 && now-tick50>1800L){
+            val sec=((now-tick50)*(if(p<75 && state.getBoolean(key+"review",true))75-p else 100-p)/(p-base50)/1000).coerceAtLeast(1L)
+            "  ·  ~"+(if(sec<60)"$sec s" else "${(sec+30)/60} min")+" left in stage"
+        }else ""
+        state.edit().putString(key+"status",title).putString(key+"eta",eta).putInt(key+"percent",p).apply()
         if(!isStopped && p in 0..99)runCatching{setForegroundAsync(notification(title,p))}
     }
     override fun onStopped(){
@@ -128,6 +136,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
                     active=engine
                     engine.onAnalysis48={_,_,uri->
                         second=uri
+                        LivePass50.draft(app,p.draft50)?.delete()
                         state.edit().putString(key+"two",uri.toString()).commit()
                         update(if(needReview)"3  /  Interview review" else "Verifying",if(needReview)75 else 99)
                     }
@@ -158,6 +167,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
                 update("Retry "+(runAttemptCount+1)+" · "+reason,0)
                 Result.retry()
             }else{
+                LivePass50.draft(app,state.getString(key+"draft",null))?.delete()
                 state.edit().putString(key+"status",reason).putInt(key+"percent",-1).commit()
                 file.delete()
                 // A failed take must not cancel other interviews queued behind it.

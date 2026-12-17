@@ -262,6 +262,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private var reviewing48=false
     private var poll49=0L
     private var shown49=""
+    private var closed50=""
     private var attached49=""
     internal fun pending49():Boolean{
         val st=InterviewQueue49.state(this)
@@ -276,7 +277,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         poll49=now+390
         val st=InterviewQueue49.state(this)
         val k=st.getString("latest",null)?:return
-        if(k==shown49 || st.getBoolean(k+"seen",false))return
+        val seen50=k==shown49 || st.getBoolean(k+"seen",false)
+        if(seen50 && closed50==k)return
         val src=st.getString(k+"source",null)?:return
         if(src!=interviewCameraPrefs().getString("last_interview_clean",null))return
         val pct=st.getInt(k+"percent",0)
@@ -292,23 +294,32 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             }
             brandResultView.setOnClickListener{openInterviewVideo(second)}
         }
-        if(pct in 0..99){
-            brandResultView.setWorking(pct.toLong(),100L,"$line  ·  $pct%",if(second!=null)"Video 2 saved" else "Original safe  ·  Background export")
+        if(pct in 0..99 && second==null){
+            val file=LivePass50.draft(this,st.getString(k+"draft",null))
+            brandResultView.setWorking(pct.toLong(),100L,"$line  ·  $pct%"+st.getString(k+"eta",""),
+                if(file!=null)"Original safe   ·   Tap for silent preview" else "Original safe  ·  Background export")
+            brandResultView.setOnClickListener(if(file==null)null else View.OnClickListener{
+                if(file.isFile)InterviewPlayback49.show(this,Uri.fromFile(file),null,"",k,true)
+            })
             return
         }
         if(pct<0 || second==null){
             brandResultView.setFailure(if(second!=null)"Video 2 ready · review failed" else "Analysis missing · tap to retry",line)
             brandResultView.setOnClickListener{if(second!=null)openInterviewVideo(second)else rebuildInterview48()}
-            shown49=k
+            shown49=k;closed50=k
             return
         }
         val summary=st.getString(k+"summary","").orEmpty()
-        brandResultView.setSuccess("100%   ·   Play facial analysis",if(third!=null)summary else "Video 2 saved")
+        if(pct==100){
+            closed50=k
+            brandResultView.setSuccess("100%   ·   Play facial analysis",if(third!=null)summary else "Video 2 saved")
+        }else brandResultView.setWorking(pct.toLong(),100L,"Review   ·   $pct%"+st.getString(k+"eta",""),"02 ready  ·  Play facial analysis")
+        if(seen50)return
         if(!hasWindowFocus() || readings27?.sheet!=null)return
         shown49=k
         st.edit().putBoolean(k+"seen",true).apply()
         if(readings27?.plan()?.on("Auto playback")==true){
-            runCatching{InterviewPlayback49.show(this,second,third,summary)}.onFailure{android.util.Log.w("DU49","Playback",it)}
+            runCatching{InterviewPlayback49.show(this,second,third,summary,k)}.onFailure{android.util.Log.w("DU49","Playback",it)}
         }
     }
     private val savedInterview48=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->
@@ -12653,7 +12664,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
-    private fun openInterviewVideo(uri: Uri) {
+    internal fun openInterviewVideo(uri: Uri) {
         runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
             .setDataAndType(uri, "video/mp4").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
             .onFailure { toast("Saved video could not be opened") }
@@ -16336,7 +16347,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .setTitle("INTERVIEW CAM • CONSENT")
             .setMessage(
                 "Tell the subject that they are being recorded. Get permission from everyone in frame. " +
-                    "With permission, Interview Cam measures visible movement on this phone. " +
+                    "Interview Cam measures visible movement on this phone and can prepare a short private preview during recording. " +
                     (if(readings27?.plan()?.on("Burn into video")==true)"After Stop, video 2 opens with permanent readings and moving crops. Clean, analysis and review save separately. "
                     else "Permanent graphics are OFF. Enable them in Interview Intelligence → Record. ") +
                     "Close records a clean video only. " +
@@ -16753,6 +16764,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             return
         }
 
+        if(currentCameraPage()==DevelopUgandaCameraPage.INTERVIEW && readings27?.enabled==true){
+            val free=filesDir.usableSpace
+            val oneMin=(coreDeliveredBitrateBps.coerceAtLeast(8000000).toLong()+32000000L)*60/8
+            if(free in 1 until oneMin)android.widget.Toast.makeText(this,"Low storage · allow about "+(oneMin/1048576L)+" MB per minute for all copies and processing",android.widget.Toast.LENGTH_LONG).show()
+        }
         if(!exposureControl.beforeRecord(::toggleRecording)) return
         v273ExposureRampGeneration=-1L
         if(!resolution.mayRecord(::toggleRecording)) return

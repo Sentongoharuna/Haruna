@@ -30,8 +30,29 @@ internal object Mesh47{
                 paint.color=plan.tint;paint.alpha=opacity;paint.strokeWidth=width*thick
                 c.drawLines(pts,paint)
             }
+            if(index==0 && plan.on("Landmarks") && plan.on("Depth contours") && plan.on("Full surface mesh") && plan.density==3){
+                // Shade continuous depth bands from the model's relative Z output.
+                val depth=f.depth50
+                if(depth!=null && depth.size>=478){
+                    val near=depth.minOrNull() ?:0f
+                    val span=((depth.maxOrNull() ?:0f)-near).coerceAtLeast(.001f)
+                    val lines=Array(4){FloatArray(mesh.size*4)}
+                    val count=IntArray(4)
+                    for(pair in mesh){
+                        val i=pair/512;val j=pair%512
+                        val k=(((depth[i]+depth[j]-2*near)*2/span).toInt()).coerceIn(0,3)
+                        val v=lines[k];var n=count[k]
+                        v[n++]=p[i].x*w;v[n++]=p[i].y*h;v[n++]=p[j].x*w;v[n++]=p[j].y*h;count[k]=n
+                    }
+                    val tones=intArrayOf(0xb5d6fff4.toInt(),0x9158e2c4.toInt(),0x7253bcff,0x504a87cf)
+                    for(k in 0..3){
+                        paint.color=tones[k];paint.strokeWidth=thick*(1.72f-k*.24f)
+                        c.drawLines(lines[k],0,count[k],paint)
+                    }
+                }
+            }
             if(plan.on("Landmarks")){
-                if(plan.density>=2 && plan.on("Full surface mesh"))
+                if(plan.density>=2 && plan.on("Full surface mesh") && !(index==0 && plan.density==3 && f.depth50!=null && plan.on("Depth contours")))
                     lines(mesh,if(plan.density==3)102 else 64,if(plan.density==3)1.32f else 1.04f)
                 if(plan.on("Precision contours"))lines(contours,186,1.95f)
                 if(plan.density==3 && plan.on("Point cloud")){
@@ -93,3 +114,4 @@ internal object Mesh47{
         }
     }
 }
+
