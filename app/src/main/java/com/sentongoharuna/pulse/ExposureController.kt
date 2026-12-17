@@ -423,10 +423,10 @@ internal class ExposureController(
         movingOnly=shortSide<2160
         automaticMotion=motion==MotionExposure.MOTION && !MotionExposure.saved(activity,cameraPage,mode,cameraId)
         targetNs=motion.limitNs
-        // Apply only an advertised fixed rate for the bound UHD stream. Auto, 24, 60 and photos stay independent.
-        stableRate=if(!still && fps==30 && shortSide>=2160)
+        // Apply only an advertised fixed rate for the bound UHD stream. Auto, 24 and photos stay independent.
+        stableRate=if(!still && (fps==30 || fps==60) && shortSide>=2160)
             info.getCameraCharacteristic(C.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
-                ?.firstOrNull{it.lower==30 && it.upper==30} else null
+                ?.firstOrNull{it.lower==fps && it.upper==fps} else null
         detail=runCatching{NaturalDetail(activity,info,cameraPage,mode)}.getOrNull()
         mixed=if(mode.still)null else runCatching{MixedLens(activity,this,info,cameraPage,mode)}.getOrNull()
         period=1_000_000_000L / (fps.takeIf{it>0} ?: 30)
@@ -668,6 +668,7 @@ internal class ExposureController(
         // Never take over touch focus, locked focus, tracking or a manual lens.
         val settle=baseSettings?.settle==true
         val retry=settle && mode==ShootMode.VIDEO && !manual && !filming && !betweenSegments &&
+            continuous29 && SystemClock.elapsedRealtime()-lastTap29>=2500L && (!colour.enabled || colour.focus) &&
             !pinned && !otherFocus && focusStart.missedRepeatedly && fresh!=null && street.recover(cam)
         val focusUntil=SystemClock.elapsedRealtime()+if(retry)920L else if(settle)520L else 340L
         fun ready():Boolean {

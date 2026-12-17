@@ -183,6 +183,7 @@ internal class PictureDesk31(private val engine:Engine20){
             override fun run(){if(seq!=token || !dialog.isShowing)return
                 readings.text=sensor.readings();readings.postDelayed(this,600L)}
         })
+        c.addView(text("Auto meters the preview. Record holds exposure and white balance where supported."))
         val exposure=row(c)
         key(exposure,"auto","Auto",!sensor.wantAe && !sensor.manual){sensor.choose(false);draw(false)}
         key(exposure,"lock","Meter & hold",sensor.wantAe && !sensor.manual,!sensor.manual && sensor.limits?.ae==true){
@@ -193,6 +194,10 @@ internal class PictureDesk31(private val engine:Engine20){
         }
         key(row(c),"manual","Manual sensor controls   ›",sensor.manual){dialog.dismiss();ExposurePanel.show(a,sensor)}
         val d=card("03    /    Motion and focus",true)
+        d.addView(text("Use Fast Action for moving subjects in daylight. Use Indoor for mixed lighting."))
+        key(row(d),"motionReset","Restore automatic shutter choice",ok=sensor.motionReady){
+            if(sensor.restoreMotion())draw(false)
+        }
         MotionExposure.values().toList().chunked(2).forEach{pair->
             val h=row(d)
             pair.forEach{v->key(h,v.name,v.title,sensor.motion==v,sensor.motionReady && v.available(sensor.limits)){
@@ -202,6 +207,40 @@ internal class PictureDesk31(private val engine:Engine20){
         key(row(d),"pin",if(sensor.pinned)"Release to autofocus" else "Hold focus",sensor.pinned,sensor.pinned || sensor.canPin){
             if(sensor.pinned)sensor.resumeFocus() else if(!sensor.holdFocus())toast("Wait for steady focus")
             draw(false)
+        }
+        val lens=sensor.mixed
+        if(lens!=null && video){
+            val group=card("04    /    Original recording")
+            group.addView(text(lens.reason ?: "These controls affect the recorded master on this lens. The look in Review is applied separately."))
+            if(lens.available){
+                val look=lens.look
+                val h=row(group)
+                fun curve(name:String,id:String,low:Int,high:Int){
+                    key(h,id,name,look.lift==low && look.shoulder==high,sensor.steadyAvailable){
+                        if(sensor.setMixed(look.copy(lift=low,shoulder=high)))draw(false)
+                    }
+                }
+                curve("Device","plain",0,0);curve("Interior","inside",3,2);curve("Sky","sky",1,4)
+                if(!lens.colourFixed){
+                    val tint=row(group)
+                    for((n,s) in listOf(-2 to "Cool",0 to "Neutral",2 to "Warm")){
+                        key(tint,"tint"+n,s,look.warmth==n,sensor.steadyAvailable){
+                            if(sensor.setMixed(look.copy(warmth=n)))draw(false)
+                        }
+                    }
+                }
+            }
+            sensor.detail?.let{detail->
+                if(detail.canTuneEdge)flag(group,"sharpen","Sensor edge detail",detail.sharpening){
+                    if(sensor.setDetail(edge=it))draw(false)
+                }
+                if(detail.canTuneTexture && !lens.look.clean)flag(group,"texture","Fine texture",detail.fine){
+                    if(sensor.setDetail(texture=it))draw(false)
+                }
+                key(row(group),"detailReset","Restore sensor detail",ok=sensor.canEditDetail){
+                    if(sensor.setDetail(reset=true))draw(false)
+                }
+            }
         }
         if(a is DevelopUgandaCameraActivity && (p==Cam19.MAIN || p==Cam19.INTERVIEW)){
             val h=row(d)
@@ -216,13 +255,14 @@ internal class PictureDesk31(private val engine:Engine20){
     private fun review(){
         val b=card("01    /    Output policy")
         val m=MoviePlan.read(a,p)
+        b.addView(text("Standard video keeps the original file. Interview burn-in follows its own switch."))
         b.addView(text("HDR preserves the native master. Use the manual SDR export for a graded version. Special recording modes keep their own delivery rules."))
         if(engine.mode()==ShootMode.VIDEO){
             flag(b,"pair","Original + automatic delivery",!m.on || !m.clean){
                 m.copy(on=true,clean=!it).save(a,p);draw(false)
             }
         }
-        flag(b,"grade","Apply look to SDR delivery",Picture31.deliver(a,p)){v->
+        if(x.on)flag(b,"grade","Apply look to SDR delivery",Picture31.deliver(a,p)){v->
             prefs.edit().putBoolean("auto31",v).apply();draw(false)
         }
         val c=card("02    /    Last recording",true)

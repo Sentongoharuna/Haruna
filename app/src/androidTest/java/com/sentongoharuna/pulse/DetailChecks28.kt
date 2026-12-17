@@ -133,12 +133,25 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             check(!Picture31.read(app,page).has(5))
             hit("p31_stage5")
             snap("Looks31")
+            ui {
+                val v=requireNotNull(find("p31_dial0"))
+                v.requestRectangleOnScreen(android.graphics.Rect(0,0,v.width,v.height),true)
+            }
+            snap("Dials31")
+            hit("p31_dial0")
+            check(Picture31.read(app,page).values.first()==Look31.SAMSUNG.settings.first()+1)
+            hit("p31_SAMSUNG")
             hit("p31_tab1")
             hit("p31_peak")
             SystemClock.sleep(1300)
             snap("Scopes31")
             hit("p31_tab2")
             snap("Capture31")
+            ui {
+                val v=requireNotNull(find("p31_ACTION"))
+                v.requestRectangleOnScreen(android.graphics.Rect(0,0,v.width,v.height),true)
+            }
+            snap("Motion31")
             hit("p31_tab3")
             snap("Output31")
             if(!fold){

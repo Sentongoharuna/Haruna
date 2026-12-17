@@ -20,7 +20,8 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     val result=CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
     val input=Uri.fromFile(src)
     val meta=DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("DU27_Interview","INTERVIEW",System.currentTimeMillis(),
-        "",null,null,null,null,null,null,null,true,brandSelection=DevelopUgandaBrandMetadataStore.Snapshot("","","","",false,emptySet()),interviewPlan=plan)
+        "",null,null,null,null,null,null,null,true,brandSelection=DevelopUgandaBrandMetadataStore.Snapshot("","","","",false,emptySet()),interviewPlan=plan,
+        detail28=Picture31(look=Look31.NATURAL).plan(Detail28()))
     test.runOnMainSync {
         DevelopUgandaFivemods9DualOutputExporter(app,{false}){result.complete(it)}.enqueue(input,meta)
     }

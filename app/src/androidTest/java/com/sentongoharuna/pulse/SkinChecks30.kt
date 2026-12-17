@@ -120,6 +120,19 @@ internal fun skinRoutes30(test:Instrumentation,app:Context,fold:Boolean)=with(Gu
                     }
                     check(InterfaceSkin.active(app).instrument30==style)
                     saveWorkflowScreenshot(test,app,"Skin30"+page.name+suffix)
+                    waitFor("Island on "+page.name){find("is17_pill")?.isShown==true}
+                    ui{check(requireNotNull(find("is17_pill")).performLongClick())}
+                    click("is17_key_picture31")
+                    waitFor("Picture panel on "+page.name){find("p31_LANDSCAPE")?.isShown==true}
+                    val original=Picture31.read(app,page)
+                    try{
+                        click("p31_LANDSCAPE")
+                        check(Picture31.read(app,page).look==Look31.LANDSCAPE)
+                        saveWorkflowScreenshot(test,app,"Picture31"+page.name+suffix)
+                    }finally{
+                        original.save(app,page)
+                        click("p31_close")
+                    }
                 }finally{finish(cam)}
             }
         }finally{InterfaceSkin.install(app,initial)}

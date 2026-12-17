@@ -902,7 +902,7 @@ need("SOURCE_ZIP_SHA256_REPLACED_DURING_PACKAGING" not in workflow,
      "source_hash was not updated for the packaged ordinary source")
 
 picture_workflow = (ROOT / ".github/workflows/du-camera31.yml").read_text()
-for marker in ("codex/du29841-camera31", "bash ci/check-detail.sh", "apksigner", "298.41-picture", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du29841-camera31", "check: [detail, interview, skins]", "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.41-picture", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),

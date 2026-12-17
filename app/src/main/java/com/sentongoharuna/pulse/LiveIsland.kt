@@ -34,7 +34,13 @@ internal class LiveIsland private constructor(
                 },950L)
             }
             WorkflowTouch.camera(a.window.decorView,layer.flags)
-            if(a.intent.getBooleanExtra("picture23",false)){
+            if(a.intent.getBooleanExtra("picture31",false)){
+                a.intent.removeExtra("picture31")
+                root.post{
+                    if(layer.isAttachedToWindow && !a.isFinishing && !a.isDestroyed && layer.canOpenWorkflow())
+                        PictureDesk31(layer.engine).show()
+                }
+            }else if(a.intent.getBooleanExtra("picture23",false)){
                 a.intent.removeExtra("picture23")
                 root.post{if(layer.isAttachedToWindow)layer.desk.show("Picture")}
             }
