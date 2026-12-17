@@ -42,7 +42,7 @@ internal class DevelopUgandaTypedDetector(private val context: Context) : AutoCl
     private fun detectObjects(bitmap: Bitmap, precise:Boolean=false): List<Subject> {
         val image = BitmapImageBuilder(bitmap).build()
         try {
-            return general.value.detect(image).detections().mapNotNull { detection ->
+            val candidates45=general.value.detect(image).detections().mapNotNull { detection ->
                 val category = detection.categories().firstOrNull() ?: return@mapNotNull null
                 val label = category.categoryName()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val score = category.score().takeIf { it.isFinite() && it in 0f..1f } ?: return@mapNotNull null
@@ -52,6 +52,19 @@ internal class DevelopUgandaTypedDetector(private val context: Context) : AutoCl
                 if (!bounds.intersect(0, 0, bitmap.width, bitmap.height)) return@mapNotNull null
                 Subject(label.uppercase(Locale.US), bounds, score)
             }
+            if(!Studio41.on(context,Cam19.MAIN,92))return candidates45
+            val cut=Studio41.value(context,Cam19.MAIN,92,55)/100f
+            val keep=mutableListOf<Subject>()
+            for(v in candidates45.sortedByDescending{it.score}){
+                if(v.score<cut)continue
+                if(keep.none{other->
+                    val box=Rect(v.bounds)
+                    fun area45(r:Rect)=r.width().toFloat()*r.height()
+                    v.label==other.label && box.intersect(other.bounds) &&
+                        area45(box)>.52f*(area45(v.bounds)+area45(other.bounds)-area45(box))
+                })keep.add(v)
+            }
+            return keep
         } finally {
             image.close()
         }

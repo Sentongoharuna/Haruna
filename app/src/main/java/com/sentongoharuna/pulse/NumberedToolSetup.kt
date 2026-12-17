@@ -50,12 +50,21 @@ internal object NumberedToolSetup {
             option("export","Include in tool metadata when its burn-in group is enabled",true)
         }
         render()
+        if(Studio41.on(a,Cam19.MAIN,95)){
+            val k="tools.note45.$number"
+            val input=WorkflowSetup.input(a,"Field note for "+titles[number-1])
+            input.setText(p.getString(k,""));body.addView(input)
+            body.addView(WorkflowSetup.button(a,"Save note with this tool","tools.note.$number"){
+                p.edit().putString(k,input.text.toString().trim().take(200)).apply()
+                android.widget.Toast.makeText(a,"Tool note saved",android.widget.Toast.LENGTH_SHORT).show()
+            })
+        }
         body.addView(WorkflowSetup.button(a,"Add tool to My workflow","tools.workflow.$number") {
             OperatorWorkflow.add(a,"tool.$number")
             android.widget.Toast.makeText(a,"Step added to My workflow",android.widget.Toast.LENGTH_SHORT).show()
         })
         body.addView(WorkflowSetup.button(a,"Restore tool defaults","tools.defaults.$number") {
-            p.edit().remove("tools.show.$number").remove(StudioToolActions.key(number)).remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").remove("tools.precise.$number").remove("tools.verified.$number").apply()
+            p.edit().remove("tools.show.$number").remove(StudioToolActions.key(number)).remove("tools.star.$number").remove("tools.reading.$number").remove("tools.export.$number").remove("tools.precise.$number").remove("tools.verified.$number").remove("tools.note45.$number").apply()
             render()
         })
         WorkflowSetup.sheet(a,titles[number-1],body).setOnDismissListener { changed() }

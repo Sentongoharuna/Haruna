@@ -28,6 +28,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         if(!recording || event?.label=="Saving video")return null
         val ms=(elapsed()*speed).toLong()
         if(moments.lastOrNull()?.let{ms-it<350}==true)return null
+        Setup45.record(app,page,3)
         moments+=ms
         StudioLive19.add(app,page,ms,"Marked moment")
         return ms
@@ -61,6 +62,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     var serial20=0
     var engine20:java.lang.ref.WeakReference<Engine20>?=null
     fun begin(){
+        Setup45.record(app,page,2)
         serial20++
         engine20?.get()?.begin20()
         StudioLive19.begin(page);roll19.start(page)
@@ -88,6 +90,16 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         event=outcome(uri,false)
         remember(uri,false)
         if(uri!=null && uri!=Uri.EMPTY){
+            if(Studio41.on(app,page,94))runCatching{
+                val settings=Detail28.prefs(app,page)
+                val old=org.json.JSONArray(settings.getString("takes45","[]"))
+                val list=org.json.JSONArray()
+                val label=android.text.format.DateFormat.format("dd MMM HH:mm:ss",System.currentTimeMillis()).toString()+
+                    " · "+page.name+" · "+(duration/1000)+" s"
+                list.put(org.json.JSONObject().put("label",label).put("uri",uri.toString()))
+                for(i in 0 until minOf(11,old.length()))if(old.getJSONObject(i).optString("uri")!=uri.toString())list.put(old.get(i))
+                settings.edit().putString("takes45",list.toString()).apply()
+            }
             IslandMarks.add(app,uri,moments)
             val flags=IslandOptions(WorkflowSetup.prefs(app),page)
             if(completed && flags.on("enabled") && flags.on("marks") && flags.on("voice") && flags.on("voiceMarks"))

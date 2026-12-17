@@ -5,7 +5,7 @@ import kotlin.math.*
 
 /** All measurements come from the ungraded viewfinder. Only the monitor's right half is simulated. */
 internal object Scope31 {
-    data class Frame(val image:Bitmap,val graph:Bitmap,val caption:String)
+    data class Frame(val image:Bitmap,val graph:Bitmap,val caption:String,val edge45:Int=0)
     fun render(b:Bitmap,x:Picture31,zebra:Boolean,peak:Boolean,split:Boolean,warm:Boolean,shadows:Boolean=false,channels:Boolean=false,zones:Boolean=false,light:Detail28?=null):Frame{
         val w=b.width;val h=b.height
         val raw=IntArray(w*h);b.getPixels(raw,0,w,0,0,w,h)
@@ -100,8 +100,32 @@ internal object Scope31 {
                 overlay.drawText("$n%",cx,cy+pen.textSize*.35f,pen)
             }
         }
+        val edge45=Studio41.sharp42(luma,w,h)
+        val advice=buildList<String>{
+            if(light!=null){
+                val active=light.flags41
+                if(81 in active)add("Try "+when(scene.label){
+                    "Warm interior"->"Interior";"Backlit"->"Backlit subject";"Low light"->"Night"
+                    else->if(scene.bright>.12f)"Bright skyline" else if(scene.green>.12f)"Landscape" else "DU Natural"
+                })
+                if(82 in active)add(scene.advice40())
+                if(83 in active){
+                    var n=0;var offset=0L
+                    for(i in raw.indices step 5){
+                        val v=raw[i];val r=Color.red(v);val g=Color.green(v);val b=Color.blue(v)
+                        if(g in 115..235 && maxOf(r,g,b)-minOf(r,g,b)<38){n++;offset+=r-b}
+                    }
+                    add(when{
+                        n<raw.size/150->"No neutral reference"
+                        offset>10*n->"Possible warm cast"
+                        offset< -10*n->"Possible blue cast"
+                        else->"Neutrals balanced"
+                    })
+                }
+            }
+        }.joinToString(" · ")
         return Frame(monitor,graph,
             (if(light!=null && 40 in light.flags41)"Edge strength "+Studio41.sharp42(luma,w,h)+"/255 · " else "")+
-            scene.label+"    ·    Centre "+(scene.centre*100).roundToInt()+"%    ·    Shadows <5%   "+100*black/raw.size+"%    ·    Luma ≥95%   "+100*white/raw.size+"%")
+            scene.label+"    ·    Centre "+(scene.centre*100).roundToInt()+"%    ·    Shadows <5%   "+100*black/raw.size+"%    ·    Luma ≥95%   "+100*white/raw.size+"%"+(if(advice.isBlank())"" else "\n"+advice),edge45)
     }
 }

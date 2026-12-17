@@ -7,7 +7,7 @@ import kotlin.math.*
 
 /** Each option belongs to one viewfinder. Copy only settings, never the URI or an in-flight take. */
 internal object Studio41 {
-    const val stage=44
+    const val stage=45
     val titles=listOf("Light","Detail","Motion","Pro","Assist")
     val labels=listOf(
         listOf("Track the point tapped in Scopes","Lift dim warm tones","Open local shadows","Soft highlight roll-off",
@@ -25,10 +25,14 @@ internal object Studio41 {
         listOf("Fold format memory","4K HLG30 check","4K HLG60 check","Full HD HLG60","HEVC delivery preference",
             "Video bitrate dial","Budget by scene","Personal colour banks","Pro Video looks","Expert Video looks",
             "Pro Photo noise quality","Expert Photo aberration control","Slow motion target","Timed hyperlapse","Copy audio gain",
-            "Wind rumble filter","Thermal trend","Long take reserve","Quick clip analysis","Keep recent diagnostics")
+            "Wind rumble filter","Thermal trend","Long take reserve","Quick clip analysis","Keep recent diagnostics"),
+        listOf("Recommend a look","Exposure advice","Neutral surface colour check","Edge strength trend","Island recording budget",
+            "Peak hold waveform","Skin-specific dial travel","Press and turn response","Adjust dial haptics","Interview target sweep",
+            "Interview graph time grid","Filter duplicate detections","Site GPS accuracy limit","Index saved takes","Tool field notes",
+            "Independent camera banks","Reflow on unfolding","Prewarm camera on launch","Back up camera profiles","Home to Review history")
     )
     fun prefs(c:Context,p:Cam19)=Detail28.prefs(c,p)
-    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20,21,22,23,24,25,26,29,31,33,34,35,37,40,41,42,45,46,48,49,56,57,58,59,60,61,62,63,64,68,69,70,73,74,77,78,80)
+    fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20,21,22,23,24,25,26,29,31,33,34,35,37,40,41,42,45,46,48,49,56,57,58,59,60,61,62,63,64,68,69,70,73,74,77,78,80,81,82,83,84,85,86,87,88,89,90,91,94,95,96,97,98,99,100)
     fun on(c:Context,p:Cam19,id:Int)=prefs(c,p).getBoolean("switch$id",default(id))
     fun value(c:Context,p:Cam19,id:Int,d:Int)=prefs(c,p).getInt("adjust$id",d).coerceIn(0,100)
     fun options(c:Context,p:Cam19)= (1..(stage-40)*20).filter{on(c,p,it)}.toSet()

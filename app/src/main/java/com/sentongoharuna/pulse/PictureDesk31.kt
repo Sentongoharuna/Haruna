@@ -91,6 +91,7 @@ internal class PictureDesk31(private val engine:Engine20){
             1->"Detail changes apply to SDR copies. Use Scopes to measure edge strength. A high reading can also reflect noise. Temporal processing needs an additional frame buffer."
             2->"Use Pick subject from the Island. The motion options correct the SDR copy with a small crop. Use one ride mode. Start a new recording to collect sensor readings."
             3->"Capture controls depend on the selected lens. Gain and wind filtering affect the SDR copy only. Record a test and check its file report."
+            4->"Live advice uses preview samples. Interview graphics require consent. Configure tools, GPS and launch options on Main."
             else->""
         }
         head.addView(text(intro,13))
@@ -158,6 +159,47 @@ internal class PictureDesk31(private val engine:Engine20){
                     76->{control41(76,box,"Hz above 65",Studio41.value(a,p,76,40))}
                     78->box.addView(text("Reserve at least 384 MB for finishing the recording.",12))
                     80->box.addView(text(prefs.getString("recent44",null) ?: "Last three file checks appear here.",12))
+                    81,82,83,84->if(id==84)key(row(box),"live45","Open exposure and texture scopes"){page=1;draw()}
+                    89->control41(89,box,"Detent spacing",Studio41.value(a,p,89,40))
+                    90->box.addView(text("Applies on Interview when enabled in its camera bank. No emotions or truthfulness are inferred.",12))
+                    92,93->{
+                        val n=if(id==92)"Object cutoff · use Main" else "GPS tolerance in metres · use Main"
+                        if(p==Cam19.MAIN)control41(id,box,n,Studio41.value(a,p,id,if(id==92)55 else 20))
+                        else box.addView(text(n,12))
+                    }
+                    94->{
+                        val clips=org.json.JSONArray(prefs.getString("takes45","[]"))
+                        for(i in 0 until clips.length()){
+                            val clip=clips.getJSONObject(i)
+                            key(row(box),"take45"+i,clip.getString("label")){
+                                val uri=Uri.parse(clip.getString("uri"))
+                                runCatching{a.contentResolver.openFileDescriptor(uri,"r")?.use{true}}.getOrNull()?.let{
+                                    ReviewSource.play(a,uri,"Recorded take")
+                                } ?: toast("This recording is unavailable")
+                            }
+                        }
+                        if(clips.length()>0)key(row(box),"clearIndex45","Clear index only"){prefs.edit().remove("takes45").apply();draw(false)}
+                        else box.addView(text("Your next 12 videos on this camera appear here.",12))
+                    }
+                    95->key(row(box),"tools45","Open the twelve tool checks"){NumberedToolSetup.show(a){draw(false)}}
+                    96->{
+                        for(c in Cam19.entries){
+                            val stored=Picture31.read(a,c)
+                            val name=c.name+"   ·   "+stored.look.title
+                            key(row(box),"from"+c.name,"Load "+name,ok=c!=p){
+                                save(stored,false);toast("Loaded picture dials only. Recording format unchanged.");draw(false)}
+                        }
+                    }
+                    99->{
+                        val actions=row(box)
+                        key(actions,"backup45","Save profiles"){engine.setup45.write()}
+                        key(actions,"import45","Restore file"){dialog.dismiss();engine.setup45.read()}
+                        box.addView(text("Five camera looks, Studio switches, dials and instrument style. No footage or permissions.",12))
+                    }
+                    100->{
+                        box.addView(text(Setup45.history(a,p),13,ink))
+                        key(row(box),"path45","Open Home to Review"){StudioPath.show(a,CameraSwitches(a,p)){draw(false)}}
+                    }
                     43->key(row(box),"track43","Pick a moving subject"){
                         dialog.dismiss();engine.track20()
                     }
@@ -307,12 +349,13 @@ internal class PictureDesk31(private val engine:Engine20){
         }
         c.addView(text(if(x.on)"Right side estimates "+x.look.title+". The saved clip uses the full GPU process. Guides stay off the recording." else "Picture ${Studio41.stage} is off. Both sides show the source."))
         val token=seq
+        var previousEdge45:Int?=null
         fun sample(){
             if(token!=seq || !dialog.isShowing)return
             val bitmap=runCatching{engine.previewFrame()}.getOrNull()
             if(bitmap==null){status.text="Waiting for preview access";root.postDelayed({sample()},650L);return}
             val profile=x
-            val lightPreview=if(Studio41.on(a,p,19) || Studio41.on(a,p,40))Studio41.recipe(a,p,profile.plan(Detail28())) else null
+            val lightPreview=Studio41.recipe(a,p,profile.plan(Detail28()))
             val autoWhite=e?.fixedWhite!=true && e?.mixed?.colourFixed!=true && (e?.mixed?.look?.warmth ?: 0)==0
             worker.execute{
                 val output=runCatching{
@@ -326,7 +369,15 @@ internal class PictureDesk31(private val engine:Engine20){
                 a.runOnUiThread{
                     if(token==seq && dialog.isShowing){
                         if(output!=null){
-                            status.text=output.caption;monitor.setImageBitmap(output.image);graph.setImageBitmap(output.graph)
+                            val current=output.edge45
+                            val trend=previousEdge45?.let{when{
+                                current-it>4->"rising"
+                                it-current>4->"falling"
+                                else->"steady"
+                            }}
+                            previousEdge45=current
+                            status.text=output.caption+if(trend!=null && Studio41.on(a,p,84))" · Edges "+trend else ""
+                            monitor.setImageBitmap(output.image);graph.setImageBitmap(output.graph)
                         }else status.text="Preview unavailable on this lens"
                         root.postDelayed({sample()},430L)
                     }
@@ -639,6 +690,7 @@ internal class PictureDesk31(private val engine:Engine20){
         }
     }
     private fun draw(top:Boolean=true){
+        if(page==3)Setup45.record(a,p,4)
         val y=if(top)0 else scroll.scrollY
         seq++;nav.removeAllViews();body.removeAllViews()
         dialog.setCancelable(job==null)
@@ -668,6 +720,15 @@ internal class PictureDesk31(private val engine:Engine20){
         dialog.window?.apply{setBackgroundDrawable(ColorDrawable(skin.page));setLayout(-1,-1)}
         root.setOnApplyWindowInsetsListener{v,i->v.setPadding(dp(8)+i.systemWindowInsetLeft,dp(9)+i.systemWindowInsetTop,
             dp(8)+i.systemWindowInsetRight,dp(8)+i.systemWindowInsetBottom);i}
+        Setup45.record(a,p,1)
+        var previousWide=a.resources.configuration.screenWidthDp>=640
+        root.addOnLayoutChangeListener{_,_,_,_,_,_,_,_,_->
+            val wide=a.resources.configuration.screenWidthDp>=640
+            if(wide!=previousWide && Studio41.on(a,p,97)){
+                previousWide=wide
+                root.post{if(dialog.isShowing && job==null)draw(false)}
+            }
+        }
         root.requestApplyInsets();draw()
     }
 }

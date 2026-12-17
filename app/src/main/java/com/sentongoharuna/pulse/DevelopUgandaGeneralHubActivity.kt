@@ -244,6 +244,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if(intent.action==Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+            checkSelfPermission(android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            Studio41.on(this,Cam19.MAIN,98)){
+            runCatching{androidx.camera.lifecycle.ProcessCameraProvider.getInstance(applicationContext)}
+        }
         initialAppearance = DevelopUgandaAppearance.snapshot(this)
         runCatching { DevelopUgandaV28019FieldReliability.beginSession(this) }
             .onFailure { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "V28019 SESSION START", it) }

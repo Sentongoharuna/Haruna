@@ -95,7 +95,7 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     patch.recycle()
     val raw=source28(test,app)
     val dir=File(app.filesDir,"evidence28").apply{mkdirs()}
-    check(Studio41.stage==44)
+    check(Studio41.stage==45)
     check(Studio41.labels.all { it.size==20 && it.toSet().size==20 })
     check(Studio41.verify("HLG HDR · 10-bit · BT.2020",true).startsWith("Verified"))
     check(Studio41.verify("SDR · 8-bit",true).contains("saved SDR"))
@@ -111,6 +111,12 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     check(Studio41.check44(2160,3840,29.97,62,"HLG HDR · 10-bit · BT.2020").contains("verified"))
     check(Studio41.check44(2160,3840,30.0,63,"HLG HDR · 10-bit · BT.2020").contains("not met"))
     Detail28.prefs(app,DevelopUgandaCameraPage.MAIN).edit().putBoolean("switch76",true).apply()
+    val profile45=Setup45.encode(app)
+    Setup45.validate(profile45)
+    check(runCatching{Setup45.validate(org.json.JSONObject(profile45.toString()).put("schema","invalid"))}.isFailure)
+    val main45=DevelopUgandaCameraPage.MAIN
+    Setup45.record(app,main45,0)
+    check(!Setup45.history(app,main45).startsWith("Home   ·   Not visited"))
     val source=TakeCheck28.inspect(app,raw)
     val adaptive40=Scene31.resolveFile(app,raw,Picture31(look=Look31.WINDOW,follow=true).plan(Detail28()))
     check(adaptive40.timeline40.size>=5 && adaptive40.timeline40.zipWithNext().all{it.first.first<it.second.first})
@@ -210,6 +216,11 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             snap("Studio"+Studio41.stage)
             hit("p31_switch"+sid)
             check(Studio41.on(app,page,sid)==prev41)
+            for(s in 0..4){
+                hit("p31_section"+s)
+                check(find("p31_switch"+(20*s+1))!=null)
+                if(s!=4)snap("Studio"+(41+s))
+            }
             hit("p31_tab0")
             hit("p31_SAMSUNG")
             check(Picture31.read(app,page).look==Look31.SAMSUNG)

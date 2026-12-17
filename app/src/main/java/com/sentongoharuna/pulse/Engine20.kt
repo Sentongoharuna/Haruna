@@ -42,6 +42,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
     private val back=object:OnBackPressedCallback(false){
         override fun handleOnBackPressed(){if(n>0&&!working)show(overview()) else close()}
     }
+    val setup45=Setup45(a)
     private var slot=""
     private val picker=owner?.activityResultRegistry?.register("engine20_"+System.identityHashCode(this),ActivityResultContracts.OpenDocument()){u->
         if(u!=null && slot.isNotEmpty()){
@@ -67,7 +68,7 @@ internal class Engine20(val a:Activity,val p:Cam19,val host:FrameLayout,val prev
         owner?.onBackPressedDispatcher?.addCallback(owner,back)
         host.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
             override fun onViewAttachedToWindow(v:View){}
-            override fun onViewDetachedFromWindow(v:View){close();motionTrace.stop(null);EngineRelay.finish(this@Engine20);folder?.unregister();picker?.unregister();back.remove();v.removeOnAttachStateChangeListener(this)}
+            override fun onViewDetachedFromWindow(v:View){close();motionTrace.stop(null);EngineRelay.finish(this@Engine20);folder?.unregister();picker?.unregister();setup45.close();back.remove();v.removeOnAttachStateChangeListener(this)}
         })
         if(a.intent.hasExtra("duEngine20")){
             val dest=a.intent.getIntExtra("duEngine20",0);a.intent.removeExtra("duEngine20")

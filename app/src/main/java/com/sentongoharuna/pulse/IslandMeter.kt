@@ -41,6 +41,9 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     private var changed=0L
     private var indicator=.5f
     private var last=0L
+    private var high45=0f
+    private var at45=0L
+    private var meter45=true
     override fun onDraw(canvas:Canvas){
         val time=android.os.SystemClock.uptimeMillis()
         val half=height*.5f
@@ -111,6 +114,15 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         canvas.restore()
         if(wave){
             ink.color=hue;ink.strokeWidth=1.75f*d
+            if(time-at45>450L || at45==0L){
+                meter45=Studio41.on(context,feed.page,86)
+                high45=max(feed.history.maxOrNull() ?:0f,high45*.74f);at45=time
+            }
+            if(meter45 && high45>.01f){
+                ink.color=if(high45>.975f)0xffff8756.toInt() else hue
+                val yy=half-(1+9*high45)*d
+                canvas.drawLine(w-62*d,yy,w-25*d,yy,ink)
+            }
             for(i in feed.history.indices){
                 val cx=w-(62-2.6f*i)*d
                 val h=(1+9*feed.history[i])*d

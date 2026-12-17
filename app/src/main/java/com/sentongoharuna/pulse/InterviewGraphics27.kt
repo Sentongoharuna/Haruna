@@ -74,6 +74,13 @@ internal class Graphics27 {
                 }
                 if(style==1 || style==2)circle(x+dx*10,y+dy*10,3.6f,tint)
             }
+            if(primary && !minimal && plan.sweep45){
+                val pos=(now%2200L)/2200f
+                val y=r.top+r.height()*pos
+                for(side in listOf(r.left,r.right)){
+                    circle(side,y,9f,alpha(tint,70));circle(side,y,4f,tint)
+                }
+            }
             if(primary && !minimal){
                 for(j in 1..9){
                     val y=r.top+r.height()*j/10f
@@ -387,6 +394,10 @@ internal class Graphics27 {
                             val center=base-if(landscape)33 else 58
                             val scale=if(landscape)19f else 35f
                             line(u,center,end,center,fine,1.3f)
+                            if(plan.grid45)for(sec in 1..4){
+                                val px=end-(end-u)*sec/5f
+                                line(px,center-scale,px,center+scale,alpha(dim,72),1.6f)
+                            }
                             var prev:PointF?=null;var last=-1L
                             for(sample in f.history){
                                 val data=sample.values[s]?:continue

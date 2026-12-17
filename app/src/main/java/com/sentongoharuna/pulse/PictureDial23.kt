@@ -37,6 +37,13 @@ internal class PictureDial23(
     private var finger=-1
     private var x0=0f
     private var y0=0f
+    private val page45=(c as? android.app.Activity)?.let{ModeManager.identity(it,Cam19.MAIN)} ?:Cam19.MAIN
+    private val cadence45=if(Studio41.on(c,page45,89))22L+Studio41.value(c,page45,89,40) else 52L
+    private val depth45=Studio41.on(c,page45,88)
+    private val travel45=if(!Studio41.on(c,page45,87))1f else when(model40){
+        Instrument30.RELAY->1.24f;Instrument30.VALVE->1.12f;Instrument30.ORBIT->.83f
+        Instrument30.MATRIX->.92f;Instrument30.BRASS->1.39f;Instrument30.SIGNAL->1.04f;else->1f
+    }
     private var tick=0L
     init{
         require(limit>0)
@@ -51,7 +58,7 @@ internal class PictureDial23(
         if(n!=index){
             index=n
             val now=SystemClock.uptimeMillis()
-            if(now-tick>=52 && dragged){WorkflowTouch.detent(this);tick=now}
+            if(now-tick>=cadence45 && dragged){WorkflowTouch.detent(this);tick=now}
         }
         var ok=true
         if(send && saved!=index){
@@ -71,6 +78,7 @@ internal class PictureDial23(
             MotionEvent.ACTION_DOWN->{
                 finger=e.getPointerId(0);start=index;dragged=false
                 x0=e.rawX;y0=e.rawY;isPressed=true
+                if(depth45)animate().scaleX(.94f).scaleY(.94f).setDuration(70).start()
                 parent?.requestDisallowInterceptTouchEvent(true)
             }
             MotionEvent.ACTION_MOVE->{
@@ -80,7 +88,7 @@ internal class PictureDial23(
                 if(dragged){
                     val distance=if(abs(dx)>=abs(dy))dx else dy
                     val span=max(width.coerceAtMost(height).toFloat(),resources.displayMetrics.density*64)
-                    val increment=if(limit<6)span*.38f else span*1.75f/limit
+                    val increment=if(limit<6)span*.38f else span*1.75f*travel45/limit
                     val n=(start+(distance/increment).roundToInt()).coerceIn(0,limit)
                     if(n!=index)update(n,live)
                 }
@@ -88,6 +96,7 @@ internal class PictureDial23(
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN->{
                 if(finger<0)return true
                 finger=-1;parent?.requestDisallowInterceptTouchEvent(false)
+                if(depth45)animate().scaleX(1f).scaleY(1f).setDuration(175).setInterpolator(android.view.animation.OvershootInterpolator(1.6f)).start()
                 if(e.actionMasked!=MotionEvent.ACTION_UP)update(start,live)
                 else if(dragged)update(index,true)
                 else performClick()

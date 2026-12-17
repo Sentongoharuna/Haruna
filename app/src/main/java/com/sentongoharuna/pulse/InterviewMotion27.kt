@@ -14,7 +14,7 @@ data class Plan27(
     val style:Int=0, val tint:Int=0xff5be9e1.toInt(), val opacity:Int=94, val size:Int=100,
     val sensitivity:Int=50, val pace:Int=100, val density:Int=2, val baseMs:Int=1200,
     val off:Set<String> = emptySet(), val picks:List<Pick27> = emptyList(), val requireTap:Boolean=false,
-    val speaker:String="",val marks:List<Long> = emptyList()
+    val speaker:String="",val marks:List<Long> = emptyList(),val sweep45:Boolean=true,val grid45:Boolean=true
 ) {
     fun on(key:String)=key !in off
     companion object {

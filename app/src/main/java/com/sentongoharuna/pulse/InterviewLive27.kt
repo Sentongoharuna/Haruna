@@ -41,7 +41,7 @@ internal class InterviewLive27(
         return Plan27(style=prefs.getInt("style",0),tint=Plan27.palette.getOrNull(tint)?.takeIf{it!=0}?:CameraPreviewStyle.accent(host),
             opacity=prefs.getInt("opacity",94),size=prefs.getInt("size",100),sensitivity=prefs.getInt("sensitivity",50),
             pace=prefs.getInt("pace",100),density=prefs.getInt("density",2),baseMs=prefs.getInt("base",1200),
-            off=off,requireTap=twoShot())
+            off=off,requireTap=twoShot(),sweep45=Studio41.on(host,Cam19.INTERVIEW,90),grid45=Studio41.on(host,Cam19.INTERVIEW,91))
     }
     fun permit(on:Boolean){
         allowed=on

@@ -23,6 +23,7 @@ internal class LiveIsland private constructor(
         fun inViewfinder()=visibleOwners.isNotEmpty()
         fun install(a:Activity,page:DevelopUgandaCameraPage,root:FrameLayout,deck:View,preview:View,camera:()->Camera?,busy:()->Boolean,mode:()->ShootMode) {
             root.findViewWithTag<LiveIsland>("is17_layer")?.let{root.removeView(it)}
+            Setup45.record(a,page,0)
             val layer=LiveIsland(a,page,root,deck,preview,camera,busy,mode)
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
             layer.engine.attach()
@@ -791,6 +792,10 @@ internal class LiveIsland private constructor(
             feed.dimensions?.let{add(it)}
             if(feed.format40.isNotBlank())add(feed.format40+" target")
             if(rolling){
+                if(Studio41.on(a,page,85) && feed.targetBits>0){
+                    feed.mbps()?.let{add(((it*1000000/feed.targetBits)*100).roundToInt().toString()+"% of target")}
+                    remaining?.let{add(it)}
+                }
                 feed.mbps()?.let{add(String.format(Locale.US,"%.1f Mbps",it))}
                 feed.fps?.let{add(String.format(Locale.US,"%.1f fps",it))}
                 feed.gaps?.let{add("~"+it+" gaps")}

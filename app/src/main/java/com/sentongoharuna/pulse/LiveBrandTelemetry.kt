@@ -81,6 +81,8 @@ internal class LiveBrandTelemetry(private val context: Context) : LocationListen
             location.hasAccuracy() && (!location.accuracy.isFinite() || location.accuracy<0f))return
         val age = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
         if (location.elapsedRealtimeNanos <= 0 || age !in 0..30_000_000_000L) return
+        if(Studio41.on(context,Cam19.MAIN,93) && (!location.hasAccuracy() ||
+            location.accuracy>Studio41.value(context,Cam19.MAIN,93,20).coerceAtLeast(1)))return
         if (fix?.elapsedRealtimeNanos?.let { location.elapsedRealtimeNanos < it } == true) return
         fix = location
         val now = SystemClock.elapsedRealtime()
