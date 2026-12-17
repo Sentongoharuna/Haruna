@@ -58,14 +58,14 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
             SystemClock.sleep(7200)
             log("Private preview frames submitted during recording "+ui{live.encoded50})
             shot("03b-Live")
-            val limit50=SystemClock.elapsedRealtime()+85000L
-            while(ui{live.recordedMs50}<16500L && SystemClock.elapsedRealtime()<limit50){
+            val limit50=SystemClock.elapsedRealtime()+210000L
+            while(ui{live.recordedMs50}<60200L && SystemClock.elapsedRealtime()<limit50){
                 check(ui{live.continuous50 && host.studioRecording()}){"Unexpected segment before Stop"}
                 SystemClock.sleep(300)
             }
             val ms50=ui{live.recordedMs50}
             log("CameraX continuous recording before Stop ${ms50} ms")
-            check(ms50>=16500L && state.getString("latest",null)==old){"Camera began exporting before Stop"}
+            check(ms50>=60200L && state.getString("latest",null)==old){"Camera began exporting before Stop"}
             click();log("Pressed STOP")
             val deadline=SystemClock.elapsedRealtime()+1800000
             var k=""
@@ -85,6 +85,10 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
                         played=true
                         log("Auto-open at "+value+"%")
                         shot("04b-EarlyPlayback")
+                        SystemClock.sleep(2600)
+                        shot("04c-Playing")
+                        SystemClock.sleep(3400)
+                        shot("04d-Playing")
                     }
                     if(value==100 || value<0)break
                 }else if(SystemClock.elapsedRealtime()>deadline-1740000)error("Stop did not schedule an export")
@@ -130,13 +134,27 @@ internal fun checkStop49(test:Instrumentation,app:Context)=with(GuideChecks(test
                     r.setDataSource(File(dir,"Video$i.mp4").absolutePath)
                     check(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)=="yes")
                     val duration=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
-                    check(duration>=16000L){"Output unexpectedly split"}
+                    check(duration>=60000L){"Output unexpectedly split"}
                     log("MP4 $i duration $duration ms · audio present")
                     val sample=requireNotNull(r.readRecognitionFrame(board.getLong("inspectUs"),1080))
                     File(dir,"Decoded$i.png").outputStream().use{sample.compress(Bitmap.CompressFormat.PNG,100,it)}
                     sample.recycle()
                 }finally{r.release()}
             }
+            fun select50(text:String){
+                ui{
+                    val player=WindowInspector.getGlobalWindowViews().mapNotNull{it.findViewWithTag<android.widget.VideoView>("play49")}.first()
+                    val views=arrayListOf<android.view.View>()
+                    player.rootView.findViewsWithText(views,text,android.view.View.FIND_VIEWS_WITH_TEXT)
+                    check(views.filterIsInstance<android.widget.TextView>().first{it.text.toString()==text}.performClick())
+                }
+                SystemClock.sleep(3400)
+                shot("Player-"+text.replace(" ",""))
+                log("Selected "+text)
+            }
+            select50("01 Clean")
+            select50("03 Review")
+            select50("02 Analysis")
             log("PASS Record to Stop. 3 independent MP4s. All measured channels included. Automatic playback.")
         }catch(e:Throwable){shot("Failure");log(e.stackTraceToString());throw e}
         finally{finish(cam)}
