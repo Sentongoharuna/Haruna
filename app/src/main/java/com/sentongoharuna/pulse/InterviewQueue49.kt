@@ -95,7 +95,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
         if(last==p && stage==title)return
         if(p<last || stage!=title)samples.clear()
         last=p;stage=title
-        val now=SystemClock.elapsedRealtime()
+        val now=android.os.SystemClock.elapsedRealtime()
         samples.addLast(p to now)
         while(samples.size>14)samples.removeFirst()
         val end=if(title.startsWith("2 ") && state.getBoolean(key+"review",true))75 else 100
