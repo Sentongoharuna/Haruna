@@ -127,7 +127,7 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
         "Profiles, shutter guard, HEVC bounds, neutral sample and manual bypass passed.").joinToString("\n"))
     check(verified46.contains("header checked")){verified46}
     check(!Studio41.verify(sdr46,true).startsWith("Verified"))
-    check(Studio41.stage==46)
+    check(Studio41.stage==47)
     check(Studio41.labels.all { it.size==20 && it.toSet().size==20 })
     check(Studio41.verify("HLG HDR · 10-bit · BT.2020",true).startsWith("Verified"))
     check(Studio41.verify("SDR · 8-bit",true).contains("saved SDR"))
@@ -240,13 +240,13 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             waitFor("Picture looks"){find("p31_NATURAL")?.isShown==true}
             headerCheck("p31_close")
             hit("p31_studio")
-            val offset=(Studio41.stage-41)*20
+            val offset=Studio41.labels.lastIndex*20
             val sid=offset+1
             val prev41=Studio41.on(app,page,sid)
             hit("p31_switch"+sid)
             check(Studio41.on(app,page,sid)!=prev41)
             hit("p31_switch"+sid)
-            snap("Studio"+Studio41.stage)
+            snap("Studio"+(41+Studio41.labels.lastIndex))
             check(Studio41.on(app,page,sid)==prev41)
             val audit=File(app.filesDir,"evidence28").also{it.mkdirs()}
             val report45=File(audit,"controls"+suffix+".txt")

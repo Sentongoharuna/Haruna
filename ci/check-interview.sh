@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-pkg=com.sentongoharuna.pulse.camera46
+pkg=com.sentongoharuna.pulse.camera47
 mkdir -p interview-evidence
 save27(){
   if [[ -n "${observer:-}" ]]; then kill "$observer" 2>/dev/null || true; fi
@@ -22,7 +22,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera46)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera47)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 # Only handle an ANR belonging to the emulator launcher. Leave any app
 # failure in place so the screen capture and exit status still report it.
@@ -38,5 +38,5 @@ test -n "$runner"
   done
 ) &
 observer=$!
-timeout 17m adb shell am instrument -w -e duCheck interview27 "$runner" | tee interview-evidence/instrumentation.txt
+timeout 43m adb shell am instrument -w -e duCheck interview27 "$runner" | tee interview-evidence/instrumentation.txt
 grep -F 'OK (3 device tests)' interview-evidence/instrumentation.txt

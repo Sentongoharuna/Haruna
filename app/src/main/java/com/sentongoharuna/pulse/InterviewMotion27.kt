@@ -14,7 +14,8 @@ data class Plan27(
     val style:Int=0, val tint:Int=0xff5be9e1.toInt(), val opacity:Int=94, val size:Int=100,
     val sensitivity:Int=50, val pace:Int=100, val density:Int=2, val baseMs:Int=1200,
     val off:Set<String> = emptySet(), val picks:List<Pick27> = emptyList(), val requireTap:Boolean=false,
-    val speaker:String="",val marks:List<Long> = emptyList(),val sweep45:Boolean=true,val grid45:Boolean=true
+    val speaker:String="",val marks:List<Long> = emptyList(),val sweep45:Boolean=true,val grid45:Boolean=true,
+    val thickness47:Int=100,val cues47:List<Cue47> = emptyList()
 ) {
     fun on(key:String)=key !in off
     companion object {
@@ -42,7 +43,18 @@ internal enum class Signal27(val title:String,val point:Int,val unit:String,val 
     POSTURE("Torso lean",481,"°",40f,8f), VIS("Shoulders visible",479,"%",100f,1000f),
     EYE_A("Eye A",159,"%",45f,12f), EYE_B("Eye B",386,"%",45f,12f),
     SPAN("Lip width",291,"%",52f,4f),TIP("Lip tilt",61,"°",24f,6f),
-    HEAD("Head speed",1,"°/s",120f,38f),CLOSE("Last blink",145," ms",480f,1000f)
+    HEAD("Head speed",1,"°/s",120f,38f),CLOSE("Last blink",145," ms",480f,1000f),
+    BROW_A("Brow A",105,"%",24f,1.3f),BROW_B("Brow B",334,"%",24f,1.3f),
+    UP_A("Upper lid A",159,"%",12f,.8f),LOW_A("Lower lid A",145,"%",12f,.8f),
+    UP_B("Upper lid B",386,"%",12f,.8f),LOW_B("Lower lid B",374,"%",12f,.8f),
+    IRIS_A("Iris A",468,"%",40f,8f),IRIS_B("Iris B",473,"%",40f,8f),
+    PUPIL_A("Pupil A est.",468,"%",40f,10f),PUPIL_B("Pupil B est.",473,"%",40f,10f),
+    NOSE("Nose length",1,"%",42f,1.2f),NOSTRIL_A("Nasal wing A",98,"%",17f,1f),NOSTRIL_B("Nasal wing B",327,"%",17f,1f),
+    CHEEK_A("Cheek A",50,"%",42f,1.6f),CHEEK_B("Cheek B",280,"%",42f,1.6f),
+    UPPER("Upper lip",0,"%",10f,.85f),LOWER("Lower lip",17,"%",10f,.85f),
+    CORNER_A("Lip corner A",61,"%",28f,1.7f),CORNER_B("Lip corner B",291,"%",28f,1.7f),
+    COMPRESS("Lip ratio",13,"%",40f,3f),MIRROR("Lip imbalance",291,"%",14f,1.5f),
+    JAW_A("Jaw A",172,"%",65f,2f),JAW_B("Jaw B",397,"%",65f,2f)
 }
 internal data class Note27(val ms:Long,val signal:Signal27,val from:Float,val to:Float) {
     val message get()=signal.title+"   "+display27(from,signal.unit)+"  →  "+display27(to,signal.unit)
@@ -51,7 +63,7 @@ internal data class Sample27(val ms:Long,val track:Int,val values:Map<Signal27,F
 internal data class Frame27(val ms:Long,val boxes:List<RectF>,val active:Int,val track:Int,
     val dots:List<PointF>,val values:Map<Signal27,Float>,val history:List<Sample27>,
     val heat:Map<Int,Float>,val delta:Map<Int,PointF>,val event:Note27?,val status:String,val detail:Bitmap?=null,
-    val guests:List<Int> = emptyList(),val coverage:String="")
+    val guests:List<Int> = emptyList(),val coverage:String="", val regions47:List<Region47> = emptyList())
 
 /** Single worker owns both Tasks instances. Coordinates are fractions of the upright source frame. */
 internal class Motion27(private val context:Context):AutoCloseable {
@@ -65,6 +77,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
             .setMinPoseDetectionConfidence(.46f).build()) }
     override fun close(){if(detector.isInitialized())detector.value.close();if(skeleton.isInitialized())skeleton.value.close()}
     // Follow the secondary brackets spatially. No appearance vectors or names are retained.
+    private val regions47=Regions47()
     private var guestId=0
     private var known=emptyList<Pair<Int,RectF>>()
     private var guestTime=-1L
@@ -112,6 +125,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var poseDots=listOf<PointF>()
     private var poseScore:Float?=null
     fun reset(){
+        regions47.clear()
         recent.clear();known=emptyList();guestTime=-1L
         previous=null;lastBox=null;lastAt=-1L;lost=false;pick=null
         baseline.clear();count.clear();history.clear();openings.clear();cycles.clear()
@@ -278,9 +292,23 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 points.getOrNull(481)?.let{add(Signal27.POSTURE,degrees(m.x-it.x,(it.y-m.y)/aspect))}
                 poseScore?.let{add(Signal27.VIS,it)}
             }
-            val enabled=v.filterKeys{plan.on(it.name)}
+            val regions=mutableListOf<Region47>()
+            val primary=regions47.read(input,ms,plan,ids[active],points,v.filterKeys{plan.on(it.name)},v[Signal27.YAW])
+            regions.add(primary)
+            if(plan.on("Multi-person"))for(j in faces.indices){
+                if(j==active || faces[j].size<478 || boxes[j].width()*input.width<46f)continue
+                val mat=found.facialTransformationMatrixes().orElse(emptyList()).getOrNull(j)
+                val yaw=if(mat!=null && mat.size==16)degrees(-mat[2],hypot(mat[0],mat[1])) else null
+                regions.add(regions47.read(input,ms,plan,ids[j],faces[j],emptyMap(),yaw))
+            }
+            val enabled=primary.values
+            val candidate47=primary.peak()
+            if(plan.on("Baseline events") && candidate47!=null && (primary.ratios[candidate47] ?:0f)>=1f &&
+                ms-(event?.ms ?: -2000L)>1150){
+                event=Note27(ms,candidate47,primary.reference.getValue(candidate47),enabled.getValue(candidate47))
+            }
             val back=history.lastOrNull{ms-it.ms>=300}?.takeIf{ms-it.ms<620}
-            if(ms-start>=plan.baseMs && back!=null && ms-(event?.ms?:-2000L)>1250){
+            if(!plan.on("Baseline events") && ms-start>=plan.baseMs && back!=null && ms-(event?.ms?:-2000L)>1250){
                 val high=enabled.keys.maxByOrNull{s->abs(enabled.getValue(s)-(back.values[s]?:enabled.getValue(s)))/s.threshold}
                 if(high!=null) {
                     val before=back.values[high]
@@ -306,7 +334,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
                     (center.y*input.height-h/2).toInt().coerceIn(0,input.height-h),w,h)
             }else null
             return Frame27(ms,boxes,active,track,points,enabled,history.toList(),heat,delta,
-                event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail,ids,coverage(ms,true))
+                event?.takeIf{ms-it.ms<1550},if(ms-start<plan.baseMs)"Calibrating" else if(locked)"Locked" else "Following",detail,ids,coverage(ms,true),regions)
         }finally{frame.close()}
     }
 }

@@ -29,7 +29,7 @@ internal class Graphics27 {
         if(plan.opacity<100)c.saveLayerAlpha(0f,0f,w,h,plan.opacity*255/100)
         val accent=plan.tint
         val style=plan.style
-        val minimal=style==4
+        val minimal=style==4 || plan.density==0
         val landscape=w>h*1.15f
         val corner=when(style){1->25f;2->3f;3->6f;else->17f}
         val mono=style==1 || style==2
@@ -59,6 +59,7 @@ internal class Graphics27 {
         val boxes=f.boxes.map{RectF(it.left*w,it.top*h,it.right*w,it.bottom*h)}
         val a=boxes.getOrNull(f.active)
         val signal=f.event?.signal
+        val regional=f.regions47.firstOrNull()
         fun bracket(b:RectF,primary:Boolean){
             val r=RectF(b).apply{inset(-13f,-15f)}
             val tint=if(primary)accent else dim
@@ -109,7 +110,7 @@ internal class Graphics27 {
         val titleOn=plan.on("Interview title")
         val answerIndex=plan.marks.indexOfLast{it<=now}
         val guest=plan.speaker.ifBlank{"Interview Cam"}.take(38)
-        val trackText=if(a==null)"SEARCH" else f.status.uppercase()+"   /   "+f.track
+        val trackText=if(a==null)"SEARCH" else f.status.uppercase()+"   /   G"+(regional?.id ?: f.track)
         val timeLabel=if(clock)clock27(now) else ""
         val trackLabel=if(status)trackText else ""
         val phase=((now*plan.pace*(if(rings)1.4 else 1.0)/320000.0)%1).toFloat()
@@ -172,6 +173,7 @@ internal class Graphics27 {
         }else {
             fun x(i:Int)=f.dots[i].x*w
             fun y(i:Int)=f.dots[i].y*h
+            Mesh47.draw(c,w,h,f,plan)
             val grid=if(minimal)0 else if(broadcast)1 else plan.density
             if(rings && plan.on("Face brackets")){
                 val cx=a.centerX();val cy=a.centerY()
@@ -196,7 +198,7 @@ internal class Graphics27 {
                     line(fx,a.top,fx,a.bottom,alpha(accent,59),1.5f)
                 }
             }
-            if(plan.on("Landmarks") && grid>0 && !broadcast){
+            if(plan.on("Landmarks") && grid>0 && !broadcast && !plan.on("Precision contours")){
                 for((n,curve) in curves.withIndex()){
                     if(n>7 && grid<3 || n==0 && grid<2)continue
                     val col=alpha(accent,if(style==1)188 else if(n<=7)112 else 79)
@@ -229,10 +231,10 @@ internal class Graphics27 {
             if(grid>0)for((i,energy) in f.heat){
                 if(energy<.16f)continue
                 val u=x(i);val v=y(i)
-                if(plan.on("Movement heat")){
+                if(plan.on("Movement heat") && !plan.on("Region targets")){
                     for(j in 1..4)circle(u,v,5f+j*9*energy,alpha(if(energy>.55f)gold else accent,(34*energy).toInt()))
                 }
-                if(energy>.42f && plan.on("Direction arrows")){
+                if(energy>.42f && plan.on("Direction arrows") && f.heat.entries.count{it.value>energy}<5){
                     val d=f.delta.getValue(i)
                     val angle=atan2(d.y*h,d.x*w)
                     val tx=u+cos(angle)*36*energy;val ty=v+sin(angle)*36*energy
@@ -300,7 +302,7 @@ internal class Graphics27 {
                     val left=r.centerX()<w/2
                     val end=if(left)r.right else r.left
                     val mid=end+if(left)24 else -24
-                    val col=if(s==signal)gold else accent
+                    val col=regional?.colour(s) ?:if(s==signal)gold else accent
                     for(t in 0..1){
                         val colour=if(t==0)0x89081422.toInt() else alpha(col,222)
                         val sw=if(t==0)4.1f else 2.2f
@@ -309,6 +311,8 @@ internal class Graphics27 {
                     circle(u,v,6f,dark);circle(u,v,4f,col)
                     val value=f.values.getValue(s)
                     val label=display27(value,s.unit)
+                    val quality47=regional?.quality?.get(s)
+                    val label47=if(plan.on("Tracking quality") && quality47!=null)s.title+" · "+quality47 else s.title
                     val fraction=(abs(value)/s.scale).coerceIn(0f,1f)
                     if(rings){
                         panel(r.left,r.top,r.right,r.bottom,dark,alpha(col,173),53f)
@@ -317,15 +321,15 @@ internal class Graphics27 {
                         ink(fine,4f);c.drawArc(dial,191f,158f,false,p)
                         ink(col,6f);c.drawArc(dial,191f,158f*fraction,false,p)
                         text(label,mx,my+15,32f*plan.size/100,col,number,boxW-27,Paint.Align.CENTER)
-                        text(s.title.uppercase(),mx,r.bottom-23,22f,white,font,boxW-29,Paint.Align.CENTER)
+                        text(label47.uppercase(),mx,r.bottom-23,22f,white,font,boxW-29,Paint.Align.CENTER)
                     }else if(broadcast){
                         panel(r.left,r.top,r.right,r.bottom,0xf3091930.toInt(),0,0f)
                         line(r.left,r.bottom-3,r.left+boxW*fraction,r.bottom-3,col,5f)
-                        text(s.title.uppercase(),r.left+12,r.top+26,21f,white,nums,boxW-29)
+                        text(label47.uppercase(),r.left+12,r.top+26,21f,white,nums,boxW-29)
                         text(label,r.left+12,r.top+57,28f*plan.size/100,col,medium,boxW-27)
                     }else{
                         panel(r.left,r.top,r.right,r.bottom,dark,alpha(col,150))
-                        text(s.title.uppercase(),r.left+15,r.top+29,22f,dim,font,boxW-27)
+                        text(label47.uppercase(),r.left+15,r.top+29,22f,dim,font,boxW-27)
                         text(label,r.left+15,r.top+68,34f*plan.size/100,col,number,boxW-30)
                         if(lab && plan.on("History")){
                             val cy=r.bottom-20
@@ -356,7 +360,7 @@ internal class Graphics27 {
                     panel(edge,bottom-82,w-edge,bottom-16)
                     val accent0=if(note!=null)gold else accent
                     text(if(note!=null)"CHANGE" else "TRACK  "+f.track,edge+21,bottom-40,23f,accent0,code,164f)
-                    val caption=note?.message ?: (f.coverage+"   /   "+f.values.size+" readings   ·   "+f.boxes.size+(if(f.boxes.size==1)" face" else " faces"))
+                    val caption=note?.let{time47(it.ms)+"  "+it.message} ?: (f.coverage+"   /   "+f.values.size+" readings   ·   "+f.boxes.size+(if(f.boxes.size==1)" face" else " faces"))
                     text(caption,edge+210,bottom-38,28f,white,font,w-edge*2-244)
                 }
             }
@@ -368,7 +372,7 @@ internal class Graphics27 {
                 if(!rings)panel(edge,bottom,chartEnd,base,if(style==3)0xf40b2137.toInt() else dark)
                 for((k,s) in chartKeys.take(n).withIndex()){
                     val u=edge+cell*k+19f;val end=u+cell-40
-                    val col=if(s==signal)gold else accent
+                    val col=regional?.colour(s) ?:if(s==signal)gold else accent
                     val value=f.values.getValue(s)
                     if(rings)panel(u-13,bottom,end+13,base,dark,alpha(col,138),40f)
                     if(k>0 && !rings)line(u-19,bottom+21,u-19,base-21,fine,1.5f)
@@ -426,6 +430,19 @@ internal class Graphics27 {
                     val r=RectF(chartEnd+27,bottom+66,w-edge-13,base-22)
                     ink(white);c.drawBitmap(detail,null,r,p)
                 }
+            }
+        }
+        if(!preview && plan.on("Question captions")){
+            val cue=plan.cues47.firstOrNull{it.caption(now).isNotBlank()}
+            if(cue!=null){
+                val y=top+if(broadcast)135f else 93f
+                val full=cue.caption(now)
+                val block=if(full.length<=61)full else {
+                    val since=now-if(now<cue.q1)cue.q0 else max(0L,cue.a0)
+                    val chunks=full.chunked(61);chunks[((since/2800)%chunks.size).toInt()]
+                }
+                panel(edge,y,w-edge,y+52)
+                text(block,w/2,y+35,27f,white,font,w-edge*2-32,Paint.Align.CENTER)
             }
         }
         if(plan.opacity<100)c.restore()

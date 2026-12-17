@@ -73,7 +73,7 @@ internal class PictureDesk31(private val engine:Engine20){
     }
     private fun save(next:Picture31,redraw:Boolean=true){x=next;x.save(a,p);if(redraw)draw(false)}
     private fun toast(s:String)=Toast.makeText(a,s,Toast.LENGTH_SHORT).show()
-    private var section41=Studio41.stage-41
+    private var section41=Studio41.titles.lastIndex
     private fun control41(id:Int,block:LinearLayout,name:String,value:Int){
         val label=text(name+"   "+value,14,ink,true)
         block.addView(label)

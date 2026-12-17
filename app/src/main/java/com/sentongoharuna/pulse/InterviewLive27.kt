@@ -24,6 +24,11 @@ internal class InterviewLive27(
     private var livePick:Pick27?=null
     private val events=mutableListOf<Pick27>()
     private var take:Plan27?=null
+    val turns47=Turns47()
+    fun turn47():String{
+        if(rolling && enabled)turns47.tap(duration())
+        return turns47.hint()
+    }
     private var current=plan()
     private var last:Frame27?=null
     private var lastFrame=0L
@@ -40,7 +45,7 @@ internal class InterviewLive27(
         val tint=prefs.getInt("colour",0)
         return Plan27(style=prefs.getInt("style",0),tint=Plan27.palette.getOrNull(tint)?.takeIf{it!=0}?:CameraPreviewStyle.accent(host),
             opacity=prefs.getInt("opacity",94),size=prefs.getInt("size",100),sensitivity=prefs.getInt("sensitivity",50),
-            pace=prefs.getInt("pace",100),density=prefs.getInt("density",2),baseMs=prefs.getInt("base",1200),
+            pace=prefs.getInt("pace",100),density=prefs.getInt("density",3),thickness47=prefs.getInt("thickness47",100),baseMs=prefs.getInt("base",1200),
             off=off,requireTap=twoShot(),sweep45=Studio41.on(host,Cam19.INTERVIEW,90),grid45=Studio41.on(host,Cam19.INTERVIEW,91))
     }
     fun permit(on:Boolean){
@@ -77,6 +82,7 @@ internal class InterviewLive27(
     private var spacePreview=false
     private var nextRead=0L
     fun start(){
+        turns47.reset(prefs.getString("questions47","").orEmpty())
         spacePreview=Detail28.regular(host,DevelopUgandaCameraPage.INTERVIEW)?.cadence==true
         nextRead=0L
         events.clear()
@@ -92,9 +98,9 @@ internal class InterviewLive27(
     fun finish(title:String,marks:List<Long>):Plan27{
         val frozen=take?:Plan27(off=setOf("Burn into video","Local report","Auto bookmarks","Live preview"))
         take=null
-        return frozen.copy(picks=events.toList(),speaker=title,marks=marks)
+        return frozen.copy(picks=events.toList(),speaker=title,marks=marks,cues47=if(enabled)turns47.finish(duration()) else emptyList())
     }
-    fun abort(){take=null;events.clear()}
+    fun abort(){take=null;events.clear();turns47.reset("")}
     fun show(){if(sheet==null)InterviewDesk27(this).also{sheet=it;it.open()}}
     fun sample()=last?.takeIf{SystemClock.elapsedRealtime()-lastFrame<900}
     fun summary():String{

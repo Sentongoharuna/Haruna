@@ -253,6 +253,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private val liveSubjectPanel = LiveSubjectPanel(this)
     private var liveSubjectTap: Runnable? = null
     private var replayDesk: TakeReplayDesk? = null
+    private var markRow47: LinearLayout? = null
+    private var turnButton47: Button? = null
     private var interviewMarkerButton: Button? = null
     private val interviewTakeMarkers = mutableListOf<InterviewTakeMarker>()
     private var interviewStatusAtNs = 0L
@@ -5833,12 +5835,20 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         else bottomDeck.addView(resolution.button(),LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.CENTER_HORIZONTAL })
         bottomDeck.addView(actionRow)
         if (isInterviewCamera()) {
+            val markers47=LinearLayout(this).apply { gravity=Gravity.CENTER;visibility=View.GONE }
+            markRow47=markers47
+            bottomDeck.addView(markers47,LinearLayout.LayoutParams(-1,dp(48)))
+            turnButton47=deckButton("Start question",Color.WHITE).apply{
+                tag="q47";isAllCaps=false
+                setOnClickListener{WorkflowTouch.action(this);text=readings27?.turn47() ?: "Start question"}
+                markers47.addView(this,LinearLayout.LayoutParams(0,dp(48),1f))
+            }
             interviewMarkerButton = deckButton("Mark answer", Color.WHITE).apply {
                 tag = "interview_mark_answer"
                 visibility = View.GONE
                 isAllCaps = false
                 setOnClickListener { WorkflowTouch.action(this); markInterviewAnswer() }
-                bottomDeck.addView(this, LinearLayout.LayoutParams(dp(136), dp(48)).apply {
+                markers47.addView(this, LinearLayout.LayoutParams(0, dp(48),1f).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
                 })
             }
@@ -12497,7 +12507,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 val uri = outcome.brandUri
                 if(outcome.take.interviewPlan?.on("Burn into video")==false)
                     brandResultView.setSuccess("Play interview", "Movement graphics off")
-                else brandResultView.setSuccess("Play graph video", "Tap to watch the saved interview with readings")
+                else brandResultView.setSuccess("Play facial analysis", if(outcome.review47!=null)"Review master also ready in Interview → Review" else "Open Interview → Review for reports")
                 brandResultView.isFocusable = true
                 brandResultView.setOnClickListener { openInterviewVideo(uri) }
             } else uiHandler.postDelayed({
@@ -16204,7 +16214,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             .setTitle("INTERVIEW CAM • CONSENT")
             .setMessage(
                 "Tell the subject that they are being recorded. Get permission from everyone in frame. " +
-                    "Interview Cam measures visible movement on this phone. A second video includes permanent graphics and a private report can be saved. " +
+                    "Interview Cam measures visible movement on this phone. Analysis and review videos can include permanent graphics and captions. Reports are private. Selected video copies go to Gallery. " +
                     "These readings cannot establish intent or truthfulness. Open the Island → Interview Intelligence to customise or stop readings."
             )
             .setPositiveButton("I have permission") { _, _ ->
@@ -16776,6 +16786,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 readings27?.start()
                                 interviewTakeMarkers.clear()
                                 interviewStatusAtNs = SystemClock.elapsedRealtimeNanos()
+                                markRow47?.visibility=View.VISIBLE
+                                turnButton47?.apply{ text="Start question";visibility=if(readings27?.enabled==true)View.VISIBLE else View.GONE }
                                 interviewMarkerButton?.apply { text = "Mark answer"; visibility = View.VISIBLE }
                                 interviewObservationEngine?.beginRecording(diagnosticName)
                             }
@@ -16940,7 +16952,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 rememberOriginal(cleanUri,true)
                                 TakeCheck28.saved(this,currentCameraPage(),cleanUri)
                             }
-                            interviewMarkerButton?.visibility = View.GONE
+                            interviewMarkerButton?.visibility = View.GONE;markRow47?.visibility=View.GONE
                             crashSafeTake?.onSegmentFinalized(
                                 cleanUri.takeIf { it != Uri.EMPTY },
                                 durationMs,

@@ -7,7 +7,7 @@ import kotlin.math.*
 
 /** Each option belongs to one viewfinder. Copy only settings, never the URI or an in-flight take. */
 internal object Studio41 {
-    const val stage=46
+    const val stage=47
     val titles=listOf("Light","Detail","Motion","Pro","Assist","Indoor")
     val labels=listOf(
         listOf("Track the point tapped in Scopes","Lift dim warm tones","Open local shadows","Soft highlight roll-off",
@@ -39,7 +39,7 @@ internal object Studio41 {
     fun default(id:Int)=id in setOf(2,3,4,5,6,7,8,9,11,13,15,16,17,18,19,20,21,22,23,24,25,26,29,31,33,34,35,37,40,41,42,45,46,48,49,56,57,58,59,60,61,62,63,64,68,69,70,73,74,77,78,80,81,82,83,84,85,86,87,88,89,90,91,94,95,96,97,98,99,100,101,102,103,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120)
     fun on(c:Context,p:Cam19,id:Int)=prefs(c,p).getBoolean("switch$id",default(id))
     fun value(c:Context,p:Cam19,id:Int,d:Int)=prefs(c,p).getInt("adjust$id",d).coerceIn(0,100)
-    fun options(c:Context,p:Cam19)= (1..(stage-40)*20).filter{on(c,p,it)}.toSet()
+    fun options(c:Context,p:Cam19)= (1..labels.size*20).filter{on(c,p,it)}.toSet()
     fun recipe(c:Context,p:Cam19,q:Detail28):Detail28{
         val f=prefs(c,p)
         val set=options(c,p)

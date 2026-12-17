@@ -1,0 +1,114 @@
+package com.sentongoharuna.pulse
+
+import android.content.Context
+import android.graphics.*
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import androidx.media3.effect.CanvasOverlay
+import org.json.JSONObject
+import kotlin.math.*
+
+internal fun JSONObject.description47():String {
+    val span=if(has("durationMs"))optLong("durationMs").toString()+" ms" else "≥"+optLong("observedMs")+" ms"
+    val recovery=if(has("recoveryMs"))optLong("recoveryMs").toString()+" ms" else "unobserved"
+    return "G"+optInt("track")+" · "+optString("region")+" · "+optString("direction")+" · "+span+" · recovery "+recovery
+}
+internal fun JSONObject.measure47():String{
+    val unit=optString("unit")
+    fun v(s:String)=display27(getDouble(s).toFloat(),unit)
+    return v("previous")+" → "+v("current")+"  ·  reference "+v("baseline")+"  ·  Δ "+v("change")+"  ·  quality "+optInt("quality")+"/100"
+}
+
+internal fun crop47(bitmap:Bitmap,obj:JSONObject):Rect{
+    val side=(obj.optDouble("width",.35)*bitmap.width*.58).toInt().coerceIn(1,min(bitmap.width,bitmap.height))
+    val x=(obj.optDouble("x",.5)*bitmap.width-side*.5).toInt().coerceIn(0,bitmap.width-side)
+    val y=(obj.optDouble("y",.5)*bitmap.height-side*.5).toInt().coerceIn(0,bitmap.height-side)
+    return Rect(x,y,x+side,y+side)
+}
+
+/** The inset is an explicitly timestamped still at the selected event, not a second live view. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal class ReviewBurn47(private val app:Context,private val clean:Uri,private val doc:JSONObject):CanvasOverlay(true){
+    private val list=doc.notes47().filter{it.optBoolean("selected",true)}.sortedBy{it.getLong("t")}
+    private val turns=doc.turns47()
+    private val pts=doc.optJSONArray("captions")?.objects47().orEmpty()
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val ink=0xff86edd6.toInt()
+    private val bg=0xe2091421.toInt()
+    private val caption=0xffd9e4ef.toInt()
+    private var reader:MediaMetadataRetriever?=null
+    private var still:Bitmap?=null
+    private var at=-1L
+    private var index=-1
+    override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
+        val ms=presentationTimeUs.coerceAtLeast(0)/1000L
+        canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
+        val u=min(canvas.width,canvas.height)/1080f
+        if(u<=0)return
+        canvas.save();canvas.scale(u,u)
+        val w=canvas.width/u;val h=canvas.height/u
+        fun panel(r:RectF){p.style=Paint.Style.FILL;p.color=bg;canvas.drawRoundRect(r,22f,22f,p)}
+        fun label(x:Float,y:Float,str:String,size:Float,width:Float,col:Int=Color.WHITE){
+            p.typeface=Typeface.create("sans-serif-medium",0);p.color=col;p.textSize=size
+            val n=p.breakText(str,true,width,null)
+            canvas.drawText(if(n<str.length)str.take(max(0,n-2))+"…" else str,x,y,p)
+        }
+        while(index>=0 && list[index].getLong("t")>ms)index--
+        while(index+1<list.size && list[index+1].getLong("t")<=ms)index++
+        val e=list.getOrNull(index)?.takeIf{ms-it.getLong("t")<=max(1900L,it.optLong("returnMs"))}
+        val turn=turns.lastOrNull{it.phase(ms).isNotBlank()}
+        val q=turn?.phase(ms).orEmpty()
+        val line=pts.firstOrNull{ms in it.optLong("start") until it.optLong("end")}?.optString("text").orEmpty()
+        val phrase=if(doc.optBoolean("captionsEnabled",true))turn?.caption(ms).orEmpty().ifBlank{line} else ""
+        panel(RectF(28f,28f,w-28f,112f))
+        label(55f,83f,"DU   /   INTERVIEW REVIEW",33f,w*.56f,ink)
+        label(w-298f,83f,time47(ms),32f,254f)
+        val bottom=h-30f
+        val top=bottom-if(w<h)332f else 258f
+        panel(RectF(28f,top,w-28f,bottom))
+        val cropSide=bottom-top-36
+        var x=54f
+        if(e!=null){
+            if(at!=e.getLong("t")){
+                at=e.getLong("t")
+                still?.recycle()
+                still=runCatching{
+                    val r=reader ?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
+                    r.readRecognitionFrame(at*1000,1280)
+                }.getOrNull()
+            }
+            still?.let{b->
+                val dest=RectF(46f,top+18,46f+cropSide,bottom-18)
+                val rect=crop47(b,e)
+                p.color=Color.WHITE;canvas.drawBitmap(b,rect,dest,p)
+                val cx=dest.left+(e.getDouble("x").toFloat()*b.width-rect.left)*cropSide/rect.width()
+                val cy=dest.top+(e.getDouble("y").toFloat()*b.height-rect.top)*cropSide/rect.height()
+                p.color=ink;p.strokeWidth=3f;p.style=Paint.Style.STROKE
+                canvas.drawCircle(cx,cy,15f,p);p.style=Paint.Style.FILL
+                x=dest.right+24
+            }
+        }
+        val usable=w-x-56f
+        val scale=(bottom-top)/6.2f
+        label(x,top+scale,if(e==null)"TRACK   /   "+list.size+" SELECTED EVENTS" else
+            "EVENT STILL   "+time47(at)+"   /   G"+e.optInt("track"),25f,usable,ink)
+        label(x,top+scale*2,if(e==null)q.ifBlank{"No active bookmark"} else e.optString("region")+"  ·  "+e.optString("direction"),34f,usable)
+        if(e!=null){
+            label(x,top+scale*3,e.measure47(),23f,usable,caption)
+            label(x,top+scale*4,e.description47().substringAfter(e.optString("direction")+" · "),23f,usable,caption)
+        }else{
+            label(x,top+scale*3,"Physical movement only",25f,usable,caption)
+        }
+        val cap=if(doc.optBoolean("captionsEnabled",true))phrase.ifBlank{turn?.question.orEmpty()} else ""
+        val step=max(1,(usable/16).toInt())
+        val chunks=cap.chunked(step*2)
+        val text=if(chunks.isEmpty())"" else chunks[((ms-(turn?.q0 ?:0))/3500L%chunks.size).toInt()]
+        label(x,top+scale*5,text.take(step),26f,usable,ink)
+        label(x,top+scale*5.8f,text.drop(step),24f,usable,caption)
+        canvas.restore()
+    }
+    override fun release(){
+        still?.recycle();still=null
+        try{reader?.release()}finally{reader=null;super.release()}
+    }
+}

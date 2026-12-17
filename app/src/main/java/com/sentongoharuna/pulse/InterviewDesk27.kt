@@ -146,13 +146,22 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         slider(base,"sensitivity","Sensitivity",0,100,p.sensitivity,"%")
         button(row(base),"Recalibrate now","reference",true){live.update(true);close()}
         line(base,"Hold still for the selected time. Recorded changes use the beginning of each guest’s track as its reference.")
+        val script=group("Question list")
+        line(script,"One question per line. During recording, tap the four timing controls in order. Mark each start and end. Edit the text and boundaries in Review.")
+        button(row(script),"Edit questions","questions47"){
+            val field=android.widget.EditText(a).apply{setText(prefs.getString("questions47",""));minLines=4}
+            AlertDialog.Builder(a).setTitle("Interview questions").setView(field)
+                .setPositiveButton("Save"){_,_->prefs.edit().putString("questions47",field.text.toString()).apply()}.setNegativeButton("Cancel",null).show()
+        }
+        line(script,"Tracking quality estimates image detail, pose, visibility and continuity. Pupil centres require visible contrast. Face and shoulder readings depend on the view.")
         val privacy=group("03   /   Consent and local storage")
         access(privacy);toggle(privacy,"Local report","Keep a private CSV")
         toggle(privacy,"Auto bookmarks","Bookmark larger changes")
         line(privacy,"Reports use track numbers. No face template is saved by this tool. Clear reports on the Review page.")
     }
     private fun measures(){
-        val groups=listOf("Eyes and brows" to (0..5),"Mouth and chin" to (6..13),"Head orientation" to (14..16),"Shoulders and posture" to (17..22),"Detailed movement" to (23..28))
+        val groups=listOf("Eyes and brows" to (0..5),"Mouth and chin" to (6..13),"Head orientation" to (14..16),"Shoulders and posture" to (17..22),"Detailed movement" to (23..28),
+            "Eyebrows, lids and iris" to (29..38),"Nose and cheeks" to (39..43),"Lip contours and jaw" to (44..51))
         groups.forEachIndexed{i,(title,range)->
             val b=group("0"+(i+1)+"   /   "+title)
             for(n in range){val s=Signal27.entries[n];toggle(b,s.name,s.title,s)}
@@ -179,7 +188,12 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         slider(adjust,"opacity","Opacity",35,100,p.opacity,"%")
         slider(adjust,"size","Numbers",75,116,p.size,"%")
         slider(adjust,"pace","Scan speed",30,200,p.pace,"%")
-        slider(adjust,"density","Detail level",1,3,p.density," / 3")
+        slider(adjust,"density","Detail level",0,3,p.density," / 3")
+        line(adjust,"0 Minimum    1 Standard    2 Detailed    3 Maximum")
+        slider(adjust,"thickness47","Line weight",45,180,p.thickness47,"%")
+        val fine=group("Face and region detail")
+        listOf("Full surface mesh","Precision contours","Point cloud","Region targets","Region magnitude","Tracking quality","Guest readings").forEach{toggle(fine,it)}
+        line(fine,"Blue tracking · green within reference · yellow moderate · orange significant · red large change · grey low quality. Colours describe movement only.")
         for((i,keys) in Plan27.features.drop(6).chunked(7).withIndex()){
             val section=group(when(i){0->"03   /   Tracking graphics";1->"04   /   Information";else->"05   /   Movement indicators"})
             keys.forEach{toggle(section,it)}
@@ -191,6 +205,8 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         access(b)
         toggle(b,"Live preview")
         toggle(b,"Burn into video","Permanent movement graphics")
+        listOf("Review master","Every export frame","Baseline events","Question captions").forEach{toggle(b,it)}
+        line(b,"Permanent graphics creates the facial analysis master. Review adds a separate full-length video with selected event stills. These two copies go to Gallery.")
         toggle(b,"Clean copy in Gallery")
         line(b,"When off, only the annotated copy goes to Gallery. Its original stays in app storage for replay and recovery until the app is removed. With graphics off, normal camera saving applies.")
         toggle(b,"Include brand panel","Additional brand telemetry")
@@ -226,6 +242,17 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val clean=Uri.parse(item.getString("source"))
         val data=item.getJSONArray("events")
         val vid=VideoView(a).apply{tag="i27_video";setBackgroundColor(Color.TRANSPARENT)}
+        val doc47=Store47.read(a,item)
+        if(doc47!=null)button(row(b),"Timeline   /   Questions   /   Reports","work47",true){
+            vid.pause();Desk47(a,item,doc47,{live.rolling}){if(dialog.isShowing)draw(false)}.show()
+        }
+        if(item.optString("review47").isNotBlank()){
+            val third=Uri.parse(item.getString("review47"))
+            val group47=row(b)
+            button(group47,"Play review","watch47"){vid.setVideoURI(third);vid.start()}
+            button(group47,"Analysis","analysis47"){vid.setVideoURI(uri);vid.start()}
+            button(group47,"Share review","send47"){send(third,"video/mp4")}
+        }
         val frame=FrameLayout(a).apply{setBackgroundColor(Color.BLACK);addView(vid,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))}
         b.addView(frame,-1,dp(if(wide)300 else 240));players+=vid
         var slow=1f
@@ -314,6 +341,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         button(row(list),"Forget this report","forget"){
             AlertDialog.Builder(a).setTitle("Clear this report and its bookmarks?").setMessage("Your saved videos are unchanged.")
                 .setPositiveButton("Clear"){_,_->
+                    Store47.erase(a,item.optString("id47"))
                     if(name.isNotBlank()){File(a.filesDir,"interviews27/"+name).delete();File(a.cacheDir,"camera-reports/Interview-"+name).delete()}
                     archive.edit().remove(uri.toString()).apply();opened=null;draw(true)
                 }.setNegativeButton("Cancel",null).show()

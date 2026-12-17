@@ -93,7 +93,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
         val cleanUri: Uri,
         val brandUri: Uri?,
         val detail: String,
-        val recognitionUri: Uri? = null
+        val recognitionUri: Uri? = null,
+        val review47: Uri? = null
     ) {
         val complete: Boolean
             get() = brandUri != null
@@ -308,19 +309,36 @@ class DevelopUgandaFivemods9DualOutputExporter(
         }
     }
 
+    internal fun review47(clean:Uri,analysis:Uri,doc:org.json.JSONObject){
+        val take=TakeMetadata("DU47_"+System.currentTimeMillis(),"INTERVIEW",System.currentTimeMillis(),"",null,null,null,null,null,null,null,true)
+        val req=Request(clean,take)
+        val prior=Outcome(take,clean,analysis,"Originals preserved")
+        if(recordingActive() || active){onFinished(prior.copy(detail="Finish recording or export first"));return}
+        active=true;currentRequest=req
+        Thread{
+            val probe=runCatching{probeUri(clean)}
+            main.post{
+                if(currentRequest===req)runCatching{startTransform(req,probe.getOrThrow(),null,prior,doc)}
+                    .onFailure{complete(prior.copy(detail="Review unavailable · "+it.message))}
+            }
+        }.start()
+    }
+
     private fun startTransform(
         request: Request,
         cleanProbe: Probe,
         confirmedCues: List<DevelopUgandaCaptionCue>?,
         previous: Outcome? = null,
+        reviewDoc47:org.json.JSONObject?=null,
     ) {
         val exportDirectory = File(context.cacheDir, "fivemods9_dual_output").apply { mkdirs() }
         val temp = File(exportDirectory, "${request.take.takeId}_${System.currentTimeMillis()}.mp4")
         if (temp.exists()) temp.delete()
 
         val overlays: MutableList<TextureOverlay> = mutableListOf()
-        if (previous == null) overlays.addAll(brandOverlays(request, cleanProbe, confirmedCues))
-        if (request.take.recognition.isNotEmpty()) {
+        if(reviewDoc47!=null)overlays+=ReviewBurn47(context.applicationContext,request.cleanUri,reviewDoc47)
+        else if (previous == null) overlays.addAll(brandOverlays(request, cleanProbe, confirmedCues))
+        if (reviewDoc47==null && request.take.recognition.isNotEmpty()) {
             overlays += RecognitionVideoOverlay(context.applicationContext, request.cleanUri, request.take.recognition, request.replayEdits)
         }
 
@@ -365,12 +383,16 @@ class DevelopUgandaFivemods9DualOutputExporter(
                         val outcome = runCatching {
                             val brandProbe = probeFile(temp)
                             verifyFrameAlignment(cleanProbe, brandProbe)
-                            if (previous != null) {
+                            if(reviewDoc47!=null && previous!=null){
+                                val uri=publish(temp, request.take.takeId,"INTERVIEW_REVIEW")
+                                previous.brandUri?.let{Store47.link(context,it,uri)}
+                                previous.copy(review47=uri,detail="Clean + facial analysis + review saved")
+                            } else if (previous != null) {
                                 val variant = if (request.replayResult == null) "RECOGNITION" else "REPLAY_CORRECTED"
                                 val uri = publish(temp, request.take.takeId, variant)
                                 previous.copy(recognitionUri = uri, detail = previous.detail + " • BOXES AND NAMES SAVED")
                             } else {
-                                val brandUri = publish(temp, request.take.takeId)
+                                val brandUri = publish(temp, request.take.takeId,if(overlays.any{it is InterviewExport27})"FACIAL_ANALYSIS" else "BRAND")
                                 if(detail!=null)main.post {
                                     for(page in Cam19.values()){
                                         val pref=Detail28.prefs(context,page)
@@ -396,7 +418,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
                                 )
                             }
                         }.getOrElse {
-                            previous?.copy(detail = previous.detail + " • BOXES AND NAMES SAVE FAILED: " + it.message) ?: Outcome(
+                            previous?.copy(detail = previous.detail + if(reviewDoc47!=null)" • REVIEW FAILED " + it.message else " • BOXES AND NAMES SAVE FAILED: " + it.message) ?: Outcome(
                                 request.take,
                                 request.cleanUri,
                                 null,
@@ -406,7 +428,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
                         temp.delete()
                         main.post {
                             if (currentRequest !== request) return@post
-                            if (previous == null && request.take.recognition.isNotEmpty()) {
+                            val layer=overlays.filterIsInstance<InterviewExport27>().firstOrNull()
+                            if(previous==null && outcome.brandUri!=null && layer!=null && request.take.interviewPlan?.on("Review master")==true){
+                                startTransform(request,cleanProbe,null,outcome,layer.doc47)
+                            }else if ((previous==null || reviewDoc47!=null) && request.take.recognition.isNotEmpty()) {
                                 startTransform(request, cleanProbe, null, outcome)
                             } else complete(outcome)
                         }
@@ -422,7 +447,8 @@ class DevelopUgandaFivemods9DualOutputExporter(
                     temp.delete()
                     if (currentRequest !== request) return
                     if (previous != null) {
-                        complete(previous.copy(detail = previous.detail + " • BOXES AND NAMES RENDER FAILED"))
+                        val failed=previous.copy(detail = previous.detail + if(reviewDoc47!=null)" • REVIEW RENDER FAILED" else " • BOXES AND NAMES RENDER FAILED")
+                        if(reviewDoc47!=null && request.take.recognition.isNotEmpty())startTransform(request,cleanProbe,null,failed) else complete(failed)
                     } else {
                         val failed = Outcome(request.take, request.cleanUri, null, "CLEAN SAVED • BRAND MISSING • render failed: " + exception.message)
                         if (request.take.recognition.isEmpty()) complete(failed)
@@ -633,7 +659,7 @@ class DevelopUgandaFivemods9DualOutputExporter(
             val plan = take.interviewPlan
             if (plan != null) {
                 if(plan.on("Burn into video")) {
-                    overlays.add(0,InterviewExport27(context.applicationContext, request.cleanUri, plan))
+                    overlays.add(0,InterviewExport27(context.applicationContext, request.cleanUri, plan,cleanProbe.durationMs,confirmedCues.orEmpty()))
                 } else if(take.interviewTitleBurnIn) {
                     overlays += InterviewTitleOverlay(take.interviewSpeaker,take.interviewMarkers)
                 }

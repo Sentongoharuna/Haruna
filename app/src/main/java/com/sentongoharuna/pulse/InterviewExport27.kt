@@ -13,7 +13,9 @@ import org.json.JSONObject
 /** Read upright frames at source timestamps. Preview crop, delays and dropped preview frames
  * cannot change encoded positions. Only publish the report after the output passes verification. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal class InterviewExport27(private val app:Context,private val source:Uri,private val plan:Plan27):CanvasOverlay(true) {
+internal class InterviewExport27(private val app:Context,private val source:Uri,private val plan:Plan27,private val duration47:Long=0L,private val captions47:List<DevelopUgandaCaptionCue> = emptyList()):CanvasOverlay(true) {
+    private val trace47=Trace47(app,plan)
+    val doc47 get()=trace47.data
     private var reader:MediaMetadataRetriever?=null
     private val tracking=Motion27(app)
     private val art=Graphics27()
@@ -27,11 +29,12 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
     override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
         val now=presentationTimeUs.coerceAtLeast(0)/1000
         val past=last
-        if(past==null || now<past.ms || now-past.ms>=62 || plan.picks.any{it.ms>past.ms && it.ms<=now}){
+        if(past==null || plan.on("Every export frame") || now<past.ms || now-past.ms>=62 || plan.picks.any{it.ms>past.ms && it.ms<=now}){
             val input=reader?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,source)}
             val bitmap=requireNotNull(input.readRecognitionFrame(presentationTimeUs,820)){"Interview frame unavailable"}
             val frame=try{tracking.read(bitmap,now,plan)}finally{bitmap.recycle()}
             if(past?.detail!==frame.detail)past?.detail?.recycle()
+            trace47.sample(frame)
             last=frame
             if(frame.active>=0)count++
             if(plan.on("Local report")){
@@ -58,15 +61,19 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
             val safe=File(dir,UUID.randomUUID().toString()+".csv")
             file.copyTo(safe);file.delete();safe.name
         }else ""
+        val doc=trace47.finish(duration47)
+        doc.put("captions",JSONArray(captions47.map{JSONObject().put("start",it.startMs).put("end",it.endMs).put("text",it.text)}))
+        doc.put("captionsEnabled",plan.on("Question captions"))
+        doc.save47(app)
         val meta=JSONObject().put("uri",uri.toString()).put("source",source.toString()).put("count",count)
-            .put("events",events).put("report",report).put("time",System.currentTimeMillis())
+            .put("id47",trace47.id).put("events",if(plan.on("Baseline events"))trace47.events else events).put("report",report).put("time",System.currentTimeMillis())
         val saved=app.duSharedPreferences("interview27.takes",0)
         saved.edit().putString(uri.toString(),meta.toString()).putString("last",uri.toString()).apply()
     }
     override fun release(){
         if(!released){
             released=true
-            synchronized(this){out?.close();out=null}
+            synchronized(this){out?.close();out=null;trace47.close()}
             try{tracking.close()}finally{reader?.release();reader=null;super.release()}
         }
     }

@@ -15,7 +15,14 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     test.context.assets.open("fixture27.mp4").use{input->src.outputStream().use{input.copyTo(it)}}
     check(src.length()>100000)
     val dir=File(app.filesDir,"evidence27").apply{mkdirs()}
-    val plan=Plan27(0,0xff6eeadd.toInt(),density=3,speaker="DU   /   INTERVIEW CAM")
+    val taps=Turns47()
+    taps.reset("Silent test · question marker 1\nSilent test · question marker 2")
+    for(ms in listOf(600L,2450L,2800L,11900L,15000L,17000L,17500L,27900L))taps.tap(ms)
+    val turns=taps.finish(30400L)
+    check(turns.size==2 && turns.first().a0-turns.first().q1==350L)
+    check(Store47.compare("I counted 42","I counted 45").startsWith("Different numbers"))
+    check(Store47.compare("I did","I did not").startsWith("Negation"))
+    val plan=Plan27(0,0xff6eeadd.toInt(),density=3,speaker="DU   /   SILENT CAMERA TEST",cues47=turns.map{it.copy(answer="Silent test · answer marker")})
     val before=src.length()
     val result=CompletableFuture<DevelopUgandaFivemods9DualOutputExporter.Outcome>()
     val input=Uri.fromFile(src)
@@ -25,12 +32,26 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     test.runOnMainSync {
         DevelopUgandaFivemods9DualOutputExporter(app,{false}){result.complete(it)}.enqueue(input,meta)
     }
-    val outcome=result.get(520,TimeUnit.SECONDS)
+    val outcome=result.get(2150,TimeUnit.SECONDS)
     val uri=requireNotNull(outcome.brandUri){outcome.detail}
     check(src.length()==before)
     val output=File(dir,"Interview.mp4")
     app.contentResolver.openInputStream(uri)!!.use{f->output.outputStream().use{f.copyTo(it)}}
+    val review=File(dir,"Review47.mp4")
+    val third=requireNotNull(outcome.review47){outcome.detail}
+    check(third!=uri)
+    app.contentResolver.openInputStream(third)!!.use{stream->review.outputStream().use{stream.copyTo(it)}}
+    src.copyTo(File(dir,"Clean47.mp4"),true)
     val record=JSONObject(requireNotNull(app.duSharedPreferences("interview27.takes",0).getString(uri.toString(),null)))
+    val doc=requireNotNull(Store47.read(app,record))
+    check(doc.optInt("sampleRows")>100 && doc.notes47().isNotEmpty())
+    check(doc.turns47()==plan.cues47)
+    check(record.optString("review47")==third.toString())
+    for(ext in listOf("pdf","csv","json")){
+        val saved=Reports47.render(app,JSONObject(doc.toString()),ext)
+        check(saved.length()>200)
+        saved.copyTo(File(dir,"Report47."+ext),true)
+    }
     val file=File(app.filesDir,"interviews27/"+record.getString("report"))
     file.copyTo(File(dir,"Readings.csv"),true)
     val rows=file.readLines()
@@ -47,7 +68,22 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     try{
         clean.setDataSource(src.absolutePath);burn.setDataSource(output.absolutePath)
         val duration=burn.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
-        check(duration in 9800..10200)
+        check(duration in 30000L..31000L)
+        val ref=MediaMetadataRetriever()
+        try{
+            ref.setDataSource(review.absolutePath)
+            check(ref.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)==clean.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT))
+            val at=doc.notes47().first().getLong("t")*1000
+            val raw=requireNotNull(clean.getFrameAtTime(at,MediaMetadataRetriever.OPTION_CLOSEST))
+            val rv=requireNotNull(ref.getFrameAtTime(at,MediaMetadataRetriever.OPTION_CLOSEST))
+            var different=0
+            for(y in rv.height*5/6 until rv.height step 3)for(x in 0 until rv.width step 3){
+                if(kotlin.math.abs(Color.red(raw.getPixel(x,y))-Color.red(rv.getPixel(x,y)))>38)different++
+            }
+            check(different>500)
+            File(dir,"ReviewStill.png").outputStream().use{rv.compress(Bitmap.CompressFormat.PNG,100,it)}
+            rv.recycle();raw.recycle()
+        }finally{ref.release()}
         check(clean.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)==burn.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT))
         for(ms in listOf(1000L,4450L,8050L)){
             val a=requireNotNull(clean.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST))
@@ -72,7 +108,8 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
                 frame=m.read(image,i*80L,plan);image.recycle()
             }
             val selected=requireNotNull(frame)
-            check(selected.active>=0)
+            check(selected.active>=0 && selected.regions47.first().dots.size>=478)
+            check(selected.values.keys.containsAll(listOf(Signal27.UP_A,Signal27.NOSE,Signal27.JAW_B,Signal27.CORNER_A)))
             val renderer=Graphics27()
             for(i in 0..4){
                 val image=requireNotNull(clean.getFrameAtTime(5120000,MediaMetadataRetriever.OPTION_CLOSEST)).copy(Bitmap.Config.ARGB_8888,true)
@@ -140,7 +177,7 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 hit("i27_page"+i)
                 waitFor("Section $i"){find("i27_page"+i)?.isSelected==true}
                 if(i==2){
-                    for(signal in listOf("EYE_A","EYE_B","HEAD","SPAN","TIP","CLOSE")){
+                    for(signal in listOf("EYE_A","EYE_B","HEAD","SPAN","TIP","CLOSE","NOSTRIL_B","PUPIL_A","UP_A","CORNER_B","JAW_B")){
                         val on=live.plan().on(signal)
                         hit("i27_toggle_"+signal);check(live.plan().on(signal)!=on)
                         hit("i27_toggle_"+signal);check(live.plan().on(signal)==on)
@@ -162,6 +199,15 @@ internal fun uiInterview27(test:Instrumentation,app:Context,fold:Boolean)=with(G
                 android.os.SystemClock.sleep(370)
                 saveWorkflowScreenshot(test,app,"Interview27Page"+i+end)
             }
+            hit("i27_work47")
+            for((tag,name)in listOf("timeline" to "Timeline","read0" to "Intervals","timeline" to "", "event0" to "Event","next" to "Step","timeline" to "","pair" to "Compare","speech" to "Speech","files" to "Files")){
+                hit("i47_"+tag)
+                if(name.isNotEmpty()){
+                    android.os.SystemClock.sleep(if(name=="Event" || name=="Intervals")2100 else 650)
+                    saveWorkflowScreenshot(test,app,"Interview47"+name+end)
+                }
+            }
+            hit("i47_close")
             hit("i27_close")
             waitFor("Interview return"){cam.hasWindowFocus() && find("i27_close")==null}
             check(!live.enabled)
