@@ -4,7 +4,7 @@ name: DU Camera 40 - Picture and recording
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29850-camera40']
+    branches: ['codex/du29850-camera40-review']
 
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
         with:
           name: DU-Camera-40-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
-          compression-level: 0
+          compression-level: 6
           if-no-files-found: error
           retention-days: 14
 

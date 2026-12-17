@@ -368,7 +368,13 @@ internal class PictureDesk31(private val engine:Engine20){
                     val plan=x.plan(Detail28(),e?.fixedWhite!=true && e?.mixed?.colourFixed!=true && (e?.mixed?.look?.warmth ?: 0)==0)
                     val task=ClarityExport.Task(a,source,ClarityStyle(),detail=plan){result->
                         job=null
-                        note=result.fold({uri->prefs.edit().putString("copy31",uri.toString()).apply();"Enhanced video saved"},
+                        note=result.fold({uri->
+                            val current=prefs.getString("last31",null) ?: prefs.getString("source",null)
+                            if(current==source.toString()){
+                                prefs.edit().putString("copy31",uri.toString()).apply()
+                                "Enhanced video saved"
+                            }else "Saved to Movies. A different take is now selected."
+                        },
                             {failure->failure.message ?: "Export failed. Original kept."})
                         if(dialog.isShowing)draw(false)
                     }
@@ -378,6 +384,10 @@ internal class PictureDesk31(private val engine:Engine20){
             val h=row(c)
             key(h,"source","Play original",ok=source!=null){source?.let{ReviewSource.play(a,it,"Original")}}
             key(h,"copy","Play copy",ok=copy!=null){copy?.let{ReviewSource.play(a,it,"Enhanced SDR")}}
+            key(row(c),"playback40","A / B playback   ·   keep position",copy!=null,source!=null && copy!=null){
+                if(source!=null && copy!=null)TakePlayback40(a,source,copy).show()
+            }
+            if(source!=null && copy!=null)c.addView(text("Switch at the same timestamp to check a moving subject. Use the divider below for still frames.",12))
             if(source!=null && copy!=null && !engine.on(74))c.addView(text("Enable Engine 74 to use the comparison divider.",12))
             key(row(c),"compare40","Compare   /   drag divider at 1∶1",copy!=null,source!=null && copy!=null){
                 if(source!=null && copy!=null){

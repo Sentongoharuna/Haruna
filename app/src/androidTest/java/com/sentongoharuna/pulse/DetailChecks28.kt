@@ -157,6 +157,13 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
                 ledger.clearArchive()
                 check(ledger.history().length()==0)
             }
+            // A saved camera 31 recipe has eight fields. Its custom dials and bypass flags must survive.
+            prefs.edit().putString("profile31","true|NATURAL|true|2|true|false|true|10,20,30,40,50,60,70,80").apply()
+            val inherited=Picture31.read(app,page)
+            check(!inherited.follow && !inherited.has(1) && inherited.values.last()==80 && !inherited.budget)
+            inherited.save(app,page)
+            check(Picture31.read(app,page)==inherited)
+            prefs.edit().remove("profile31").apply()
             val u=source28(test,app)
             prefs.edit().putString("source",u.toString()).putString("report",TakeCheck28.inspect(app,u).display()).apply()
             waitFor("Main camera"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
@@ -249,7 +256,7 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             close("plan_note")
             hit("p31_tab3")
             snap("Output31")
-            if(!fold){
+            run {
                 hit("p31_export")
                 val deadline=SystemClock.elapsedRealtime()+120000L
                 while(!prefs.contains("copy31") && SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(250)
@@ -258,6 +265,29 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
                 check(TakeCheck28.inspect(app,saved).count==48)
                 hit("p31_tab3")
                 snap("Review40")
+                hit("p31_playback40")
+                fun abTime()=(find("ab40_clock") as? android.widget.TextView)?.text?.toString().orEmpty()
+                fun abPoint()=(find("ab40_seek") as? android.widget.SeekBar)?.progress ?: -1
+                waitFor("Original video ready"){abTime().startsWith("A") && find("ab40_seek")?.isEnabled==true}
+                hit("ab40_next")
+                waitFor("Original at one second"){abPoint() in 4670..5330}
+                hit("ab40_b")
+                waitFor("Enhanced copy, same time"){abTime().startsWith("B") && abPoint() in 4670..5330}
+                hit("ab40_loop")
+                hit("ab40_speed")
+                hit("ab40_sound")
+                waitFor("Playback controls applied"){
+                    listOf("loop","sound","speed").all{find("ab40_"+it)?.isSelected==true}
+                }
+                hit("ab40_sound")
+                snap("Playback40")
+                hit("ab40_play")
+                waitFor("Playing the enhanced clip"){abTime().startsWith("B") && abPoint() > 5400}
+                hit("ab40_play")
+                hit("ab40_a")
+                waitFor("Return to original"){abTime().startsWith("A") && find("ab40_seek")?.isEnabled==true}
+                hit("ab40_close")
+                waitFor("Return to Review"){find("ab40_video")==null && find("p31_playback40")!=null}
             }
             hit("p31_close")
             waitFor("Camera restored"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
