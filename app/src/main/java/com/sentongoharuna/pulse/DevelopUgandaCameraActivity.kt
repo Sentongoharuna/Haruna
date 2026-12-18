@@ -1907,7 +1907,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU 287.10\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU CAMERA 51   /   V298.61\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -16345,6 +16345,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         val speechChoice=android.widget.CheckBox(this).apply{
             text="I also have permission for a private transcript and suggested question timings on this device."
+            setTextColor(android.graphics.Color.WHITE)
+            textSize=15f
+            buttonTintList=android.content.res.ColorStateList.valueOf(0xff78e5cf.toInt())
+            tag="transcript_consent51"
+            setBackgroundColor(0xff102337.toInt())
             isChecked=false
             setPadding(paddingLeft+12,12,18,12)
         }

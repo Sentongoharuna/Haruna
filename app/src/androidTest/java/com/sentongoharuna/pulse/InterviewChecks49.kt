@@ -34,7 +34,12 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             val tag="gi4_professional_record_tally"
             fun click(){ui{val btn=requireNotNull(find(tag));check(btn.isEnabled && btn.performClick())}}
             waitFor("Consent"){WindowInspector.getGlobalWindowViews().any{it.findViewById<android.widget.TextView>(android.R.id.message)?.text?.startsWith("Tell the subject")==true}}
+            SystemClock.sleep(1050L)
             shot("01-Consent")
+            ui{
+                val opt=WindowInspector.getGlobalWindowViews().mapNotNull{it.findViewWithTag<android.widget.CheckBox>("transcript_consent51")}.first()
+                check(!opt.isChecked && opt.currentTextColor==Color.WHITE)
+            }
             ui{
                 val button=WindowInspector.getGlobalWindowViews().mapNotNull{it.findViewById<android.widget.Button>(android.R.id.button1)}.first{it.text.toString().equals("I have permission",true)}
                 check(button.performClick())
@@ -175,6 +180,22 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
                 }finally{r.release()}
                 check(board.getInt("brightened51")>0)
                 log("PASS gap retained source picture at "+whenUs+" us, exposure assisted, tracking resumed")
+            }
+            if(lens51=="stop"){
+            fun select50(text:String){
+                ui{
+                    val player=WindowInspector.getGlobalWindowViews().mapNotNull{it.findViewWithTag<android.widget.VideoView>("play49")}.first()
+                    val views=arrayListOf<android.view.View>()
+                    player.rootView.findViewsWithText(views,text,android.view.View.FIND_VIEWS_WITH_TEXT)
+                    check(views.filterIsInstance<android.widget.TextView>().first{it.text.toString()==text}.performClick())
+                }
+                SystemClock.sleep(3400)
+                shot("Player-"+text.replace(" ",""))
+                log("Selected "+text)
+            }
+            select50("01 Clean")
+            select50("03 Review")
+            select50("02 Analysis")
             }
             log("PASS Record to Stop. 3 independent MP4s. All measured channels included. Automatic playback.")
         }catch(e:Throwable){shot("Failure");log(e.stackTraceToString());throw e}
