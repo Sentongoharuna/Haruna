@@ -101,7 +101,23 @@ internal class InterviewLive27(
     }
     private var spacePreview=false
     private var nextRead=0L
+    private val capture52=ArrayList<Long>()
+    private var pressureAt=0L
+    private var pressure52=false
+    private fun throttle52(now:Long):Boolean{
+        if(now>=pressureAt){
+            pressureAt=now+2400L
+            val m=android.app.ActivityManager.MemoryInfo()
+            host.getSystemService(android.app.ActivityManager::class.java)!!.getMemoryInfo(m)
+            val hot=Build.VERSION.SDK_INT>=29 && host.getSystemService(PowerManager::class.java)!!.currentThermalStatus>=PowerManager.THERMAL_STATUS_SEVERE
+            pressure52=hot || m.lowMemory || host.filesDir.usableSpace<512L*1024L*1024L
+            if(pressure52)close50(false)
+        }
+        return pressure52
+    }
     fun start(){
+        capture52.clear()
+        pressureAt=0L
         turns47.reset(prefs.getString("questions47","").orEmpty())
         spacePreview=Detail28.regular(host,DevelopUgandaCameraPage.INTERVIEW)?.cadence==true
         nextRead=0L
@@ -125,7 +141,7 @@ internal class InterviewLive27(
         val frozen=take?:Plan27(off=setOf("Burn into video","Local report","Auto bookmarks","Live preview"))
         close50(true)
         take=null
-        return frozen.copy(picks=events.toList(),speaker=title,marks=marks,cues47=if(enabled)turns47.finish(duration()) else emptyList())
+        return frozen.copy(capture52=capture52.toList(),picks=events.toList(),speaker=title,marks=marks,cues47=if(enabled)turns47.finish(duration()) else emptyList())
     }
     fun abort(){close50(false);take=null;events.clear();turns47.reset("")}
     fun show(){if(sheet==null)InterviewDesk27(this).also{sheet=it;it.open()}}
@@ -158,7 +174,13 @@ internal class InterviewLive27(
         if(last!=null && now-lastFrame>900){last=null;invalidate()}
         if(!busy && now>until && (!rolling || now>=nextRead)){
             // Bound PreviewView readbacks during recording. Offline export reads its own frames.
+            if(rolling && throttle52(now)){
+                nextRead=now+850L
+                last=null;invalidate();postDelayed(this,850L);return
+            }
             nextRead=if(rolling && spacePreview)now+120L else 0L
+            val sampled=if(rolling)duration().coerceAtLeast(0L) else -1L
+            val session=take
             val image=runCatching{preview.bitmap}.getOrNull()
             if(image!=null){
                 val id=epoch
@@ -179,6 +201,7 @@ internal class InterviewLive27(
                     host.runOnUiThread{
                         busy=false
                         if(id==epoch && !permanent){
+                            if(sampled>=0 && session===take && result.isSuccess && sampled>(capture52.lastOrNull()?:-1L))capture52.add(sampled)
                             last=result.getOrNull();lastFrame=SystemClock.elapsedRealtime()
                             if(result.isFailure){
                                 failure="Tracking unavailable";until=lastFrame+2000

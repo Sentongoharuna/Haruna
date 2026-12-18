@@ -16,13 +16,14 @@ import java.util.concurrent.TimeUnit
 
 /** Persist the consented take, not an Activity or the next session's preferences. */
 internal object InterviewQueue49 {
+    @Volatile var foreground52=false
     fun state(c:Context)=c.duSharedPreferences("du.interview49.jobs",Context.MODE_PRIVATE)
     fun file(c:Context,key:String)=File(c.noBackupFilesDir,"interviews49").also{it.mkdirs()}.resolve("$key.json")
     fun enqueue(c:Context,source:Uri,t:DevelopUgandaFivemods9DualOutputExporter.TakeMetadata){
         val p=requireNotNull(t.interviewPlan)
         require(p.on("Burn into video") && t.interviewDisclaimer)
         val key=java.util.UUID.randomUUID().toString()
-        val data=JSONObject().put("speech51",p.speech51).put("source",source.toString()).put("draft",p.draft50).put("id",t.takeId).put("speaker",p.speaker)
+        val data=JSONObject().put("timestamps52",JSONArray(p.capture52)).put("speech51",p.speech51).put("source",source.toString()).put("draft",p.draft50).put("id",t.takeId).put("speaker",p.speaker)
             .put("time",t.capturedAtMs).put("off",JSONArray(p.off.toList())).put("tint",p.tint)
             .put("style",p.style).put("density",p.density).put("opacity",p.opacity).put("size",p.size)
             .put("pace",p.pace).put("sensitivity",p.sensitivity).put("base",p.baseMs)
@@ -59,7 +60,8 @@ internal object InterviewQueue49 {
     }
     fun plan(j:JSONObject):Plan27 {
         val off=j.getJSONArray("off");val marks=j.getJSONArray("marks");val picks=j.getJSONArray("picks")
-        return Plan27(speech51=j.optBoolean("speech51"),draft50=j.optString("draft"),style=j.getInt("style"),tint=j.getInt("tint"),density=j.getInt("density"),
+        val points=j.optJSONArray("timestamps52")?:JSONArray()
+        return Plan27(capture52=List(points.length()){points.getLong(it)},speech51=j.optBoolean("speech51"),draft50=j.optString("draft"),style=j.getInt("style"),tint=j.getInt("tint"),density=j.getInt("density"),
             size=j.getInt("size"),opacity=j.getInt("opacity"),pace=j.getInt("pace"),
             sensitivity=j.getInt("sensitivity"),baseMs=j.getInt("base"),thickness47=j.getInt("weight"),
             off=(0 until off.length()).map{off.getString(it)}.toSet(),
@@ -86,6 +88,18 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             .setProgress(100,percent,false).setOngoing(true).setOnlyAlertOnce(true).build()
         return if(Build.VERSION.SDK_INT>=29)ForegroundInfo(4921,n,if(Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else ForegroundInfo(4921,n)
+    }
+    private fun completion52(two:Uri){
+        if(InterviewQueue49.foreground52 || !androidx.core.app.NotificationManagerCompat.from(app).areNotificationsEnabled())return
+        runCatching{
+            val view=android.content.Intent(android.content.Intent.ACTION_VIEW)
+                .setDataAndType(two,"video/mp4").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            val click=android.app.PendingIntent.getActivity(app,key.hashCode(),view,android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            val n=NotificationCompat.Builder(app,"du49").setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setContentTitle("DU Camera 52   /   Interview ready").setContentText("Open Video 2   ·   Facial analysis")
+                .setContentIntent(click).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).build()
+            app.getSystemService(NotificationManager::class.java).notify(key,52,n)
+        }.onFailure{android.util.Log.w("DU52","Could not display export notification",it)}
     }
     private var last=-1
     private val samples=ArrayDeque<Pair<Int,Long>>()
@@ -138,7 +152,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             val existingReview=saved?.optString("review47")?.takeIf{it.isNotEmpty() && readable(Uri.parse(it))}
             if(second!=null && (!needReview || existingReview!=null)){
                 state.edit().putString(key+"three",existingReview).apply()
-                update("Saved",100);file.delete();return Result.success()
+                update("Saved",100);completion52(requireNotNull(second));file.delete();return Result.success()
             }
             if(doc==null)second=null
             val start=if(second==null)0 else 75
@@ -178,6 +192,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             state.edit().putString(key+"two",two.toString()).putString(key+"three",outcome.review47?.toString())
                 .putString(key+"summary",outcome.detail).commit()
             update("Saved",100)
+            completion52(two)
             file.delete()
             Result.success()
         }catch(e:Exception){

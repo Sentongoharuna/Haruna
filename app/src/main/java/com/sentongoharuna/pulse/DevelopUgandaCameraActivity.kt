@@ -15754,6 +15754,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         super.onResume()
         syncFieldFocusAssistant()
         cameraActivityResumed = true
+        InterviewQueue49.foreground52 = readings27!=null
         if (!cameraUiReady) return
         resumeCameraRuntime()
     }
@@ -15841,6 +15842,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         proPhotosPending = false
         zoomBurstCapturing=false; bindAfterZoomBurst=false
         proRestoreSeries?.invoke(); proRestoreSeries=null
+        InterviewQueue49.foreground52 = false
         cameraActivityResumed = false
         if(exposureControl.betweenSegments) { cancelCrashSafeContinuation();cancelStatusSegmentation();exposureControl.end() }
         motionEventsView?.reset()

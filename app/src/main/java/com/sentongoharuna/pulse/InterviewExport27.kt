@@ -33,6 +33,8 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
         runCatching{file.delete();Store47.file(app,trace47.id,".samples").delete()}
     }
     private var eventAt=-1L
+    private var nearCapture=0
+    private var decoded52=0
     private var released=false
     override fun onDraw(canvas:Canvas,presentationTimeUs:Long)=compose50(canvas,presentationTimeUs,null)
     fun compose50(canvas:Canvas,presentationTimeUs:Long,decoded:Bitmap?){
@@ -50,6 +52,10 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
                 sample
             }finally{if(decoded==null)bitmap.recycle()}
             if(past?.detail!==frame.detail)past?.detail?.recycle()
+            decoded52++
+            val index=plan.capture52.binarySearch(now)
+            val pos=if(index<0)-index-1 else index
+            if(listOfNotNull(plan.capture52.getOrNull(pos),plan.capture52.getOrNull(pos-1)).any{kotlin.math.abs(now-it)<=50L})nearCapture++
             trace47.sample(frame)
             last=frame
             if(frame.active>=0)count++
@@ -82,6 +88,8 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
         if(plan.speech51)speech?.attach(doc)
         Chapters50.prepare(doc,plan)
         board?.let{doc.put("burn49",it.record())}
+        doc.put("audit52",JSONObject().put("previewElapsedMs",JSONArray(plan.capture52))
+            .put("decoded",decoded52).put("withoutPreviewWithin50ms",decoded52-nearCapture))
         doc.put("marks49",JSONArray(plan.marks))
         doc.put("captions",JSONArray(captions47.map{JSONObject().put("start",it.startMs).put("end",it.endMs).put("text",it.text)}))
         doc.put("captionsEnabled",plan.on("Question captions"))

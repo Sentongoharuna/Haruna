@@ -117,7 +117,7 @@ internal class Panel52(val f:Finder52){
             "Clarity"->open{e.stage=0;e.show(-22)}
             "Tools 1–12"->open{f.console();main?.tools52()}
             "Framing","Colour"->dial(n)
-            "Look comparison"->open{f.press("is17_key_picture31")}
+            "Look comparison"->open{PictureDesk31(e).show()}
             "Review"->review()
             "Retake"->{close();f.tell("Ready  ·  Previous take kept")}
             "History"->open{Archive52.show(a,f.page,"History")}
@@ -220,6 +220,11 @@ internal class Panel52(val f:Finder52){
                 val r=row()
                 for((i,label)in listOf("Off","Light","Standard","Strong").withIndex()){
                     key(r,if(p.getInt("intensity",2)==i)"✓ "+label else label){p.edit().putInt("intensity",i).apply();show(name);Touch52.pulse(f,"Select")}
+                }
+                key(row(),"Export notifications  ·  Android"){
+                    if(Build.VERSION.SDK_INT>=33 && a.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"),5282)
+                    else a.startActivity(android.content.Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE",a.packageName))
                 }
                 for(event in listOf("rolling")+Touch52.events){
                     val on=p.getBoolean(if(event=="rolling")event else "signal."+event,event!="rolling")

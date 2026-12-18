@@ -65,6 +65,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
     private var expanded=false
     private var returning=false
     private var hand=false
+    private var dragTop52=Float.NaN
     private var pending=false
     private var began=false
     private var flash=""
@@ -205,7 +206,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
             v.text="";v.setOnLongClickListener(null);v.isLongClickable=false
         }
         words[id]=v
-        lower.addView(v,LayoutParams(px(w),px(h)).apply{leftMargin=px(x);topMargin=px(y)})
+        lower.addView(v,LayoutParams(px(x+w)-px(x),px(y+h)-px(y)).apply{leftMargin=px(x);topMargin=px(y)})
         return v
     }
     private fun compose(){
@@ -292,22 +293,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
                         lowerKey(n,listOf("EV","LUT",label,"Tools")[i],lx,if(wideArc)62 else available/4,ly,true).background=plate52()
                     }
                 }
-                fan.setOnTouchListener{v,m->
-                    val origin=IntArray(2);lower.getLocationOnScreen(origin)
-                    val xx=m.rawX-origin[0];val yy=m.rawY-origin[1]
-                    when(m.actionMasked){
-                        MotionEvent.ACTION_DOWN->{hand=false;true}
-                        MotionEvent.ACTION_MOVE->{if(!hand && yy<v.top-px(9)){hand=true;showFan()};true}
-                        MotionEvent.ACTION_UP->{
-                            if(!hand)v.performClick() else{
-                                val hit=words.entries.firstOrNull{(_,b)->xx>=b.left&&xx<=b.right&&yy>=b.top&&yy<=b.bottom}
-                                if(hit!=null && hit.key in listOf("Exposure","Picture",context,"QMAIN"))dispatch(hit.key)
-                            };true
-                        }
-                        else->true
-                    }
-                }
-                if(context=="Tracking")lowerKey(context,label,pad,100,top+56).background=plate52()
+                if(context=="Tracking" && !expanded)lowerKey(context,label,pad,100,top+56).background=plate52()
             }
             "SIGNAL"->{
                 row("Review","Inspect","Exposure","EV","Lens","1×","QMAIN","QMAIN")
@@ -407,8 +393,9 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         if(style.name=="SIGNAL"||sheet.page=="Scopes"){
             if(now-prevScope>750 && !active && !a.isFinishing){
                 prevScope=now
-                runCatching{(e.preview as? PreviewView)?.getBitmap(probe)?.let{
-                    it.getPixels(colours,0,96,0,0,96,54);scope.fill(0)
+                runCatching{(e.preview as? PreviewView)?.bitmap?.let{
+                    Canvas(probe).drawBitmap(it,null,Rect(0,0,96,54),null);it.recycle()
+                    probe.getPixels(colours,0,96,0,0,96,54);scope.fill(0)
                     for(c in colours)scope[(((c shr 16 and 255)*54+(c shr 8 and 255)*183+(c and 255)*19) shr 11).coerceIn(0,31)]++
                     scopeCount=colours.size
                 }}
@@ -426,6 +413,30 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
     override fun onDetachedFromWindow(){removeCallbacks(this);back.remove();sheet.close();super.onDetachedFromWindow()}
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);post{layoutNow();sheet.reflow()}}
     override fun dispatchTouchEvent(event:MotionEvent):Boolean{
+        if(event.actionMasked==MotionEvent.ACTION_DOWN){
+            hand=false
+            val fan=words["Fan"]
+            val x=event.x-lower.x;val y=event.y-lower.y
+            dragTop52=if(!sheet.active && fan!=null && x>=fan.left && x<fan.right && y>=fan.top && y<fan.bottom)fan.top.toFloat() else Float.NaN
+        }
+        if(!dragTop52.isNaN()){
+            val x=event.x-lower.x;val y=event.y-lower.y
+            if(!hand && event.actionMasked==MotionEvent.ACTION_MOVE && y<dragTop52-px(9)){
+                hand=true
+                val stop=MotionEvent.obtain(event);stop.action=MotionEvent.ACTION_CANCEL
+                super.dispatchTouchEvent(stop);stop.recycle();showFan()
+            }
+            if(hand){
+                if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL){
+                    if(event.actionMasked==MotionEvent.ACTION_UP){
+                        val code=words.entries.firstOrNull{(k,b)->k in listOf("Exposure","Picture","Focus","Output","Timing","Clips","Tracking","QMAIN")&&x>=b.left&&x<b.right&&y>=b.top&&y<b.bottom}?.key
+                        if(code!=null)dispatch(code)
+                    }
+                    hand=false;dragTop52=Float.NaN
+                }
+                return true
+            }
+        }
         if(sheet.active){
             if(event.actionMasked==MotionEvent.ACTION_DOWN)sheet.outside(event)
             sheet.touch(event)
