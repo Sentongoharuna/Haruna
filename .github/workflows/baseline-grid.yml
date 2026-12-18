@@ -1,0 +1,157 @@
+name: Camera 51 portrait and unfolded baseline measurements
+# Builds V298.61 from the committed Android project.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/base51-grid']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: du40-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --dns-result-order=ipv4first
+    timeout-minutes: 65
+
+    steps:
+      - name: Check out ordinary committed source
+        uses: actions/checkout@v6
+
+      - name: Identify unified instrument source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f ci/verify_source_contracts.py
+          grep -F 'versionCode = 29861' app/build.gradle.kts
+          grep -F 'versionName = "298.61-field"' app/build.gradle.kts
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.13"
+
+      - name: Check unchanged app and list view classes
+        run: |
+          git ls-files 'app/src/main/java/*.kt' 'app/src/androidTest/*.kt' | sed 's#.*/##' | sort
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Prepare a 30.4-second silent camera test of Mikhail Nilov's Pexels interview 8873211
+        run: |
+          set -euo pipefail
+          curl -fsSL --connect-timeout 15 --max-time 90 --retry 2 --retry-max-time 210 'https://videos.pexels.com/video-files/8873211/8873211-hd_1080_1920_25fps.mp4' -o /tmp/source27.mp4
+          echo '7884960ea3eea2d29a1e25efccaf93894eec401b241ed29be64565f965cfd31c  /tmp/source27.mp4' | sha256sum -c -
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
+          ffprobe -v error -show_entries stream=width,height,duration,r_frame_rate:format=duration /tmp/source27.mp4
+          # Three real views at capture speed. Preserve frame times. The third is a paired spatial test.
+          ffmpeg -v error -i /tmp/source27.mp4 -filter_complex '[0:v]scale=1080:1920,setsar=1,fps=25,split=4[first][second][top][bottom];[first]trim=start_frame=25:end_frame=325,setpts=PTS-STARTPTS,scale=720:1280,setsar=1[a];[second]trim=start_frame=25:end_frame=325,setpts=PTS-STARTPTS,crop=720:1280:180:320,setsar=1[b];[top]trim=start_frame=25:end_frame=185,setpts=PTS-STARTPTS,crop=1080:960:0:400[t];[bottom]trim=start_frame=75:end_frame=235,setpts=PTS-STARTPTS,crop=1080:960:0:580[u];[t][u]vstack=2,scale=720:1280,setsar=1[c];[a][b][c]concat=n=3:v=1:a=0,fps=25[out]' -map '[out]' -an -c:v libx264 -g 6 -bf 0 -crf 16 -pix_fmt yuv420p app/src/androidTest/assets/fixture27.mp4
+          # Sideways recording, variable frame times on a 90 kHz clock and offset stereo AAC.
+          ffmpeg -v error -i app/src/androidTest/assets/fixture27.mp4 -itsoffset 0.045 -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1.10' -vf "trim=end_frame=36,scale=2160:3840,transpose=cclock,setsar=1,settb=1/90000,setpts='N*3000+mod(N,3)*67+if(gte(N,14),3000,0)'" -fps_mode vfr -enc_time_base 1:90000 -video_track_timescale 90000 -c:v libx264 -preset ultrafast -g 20 -threads 2 -crf 17 -pix_fmt yuv420p -ac 2 -c:a aac /tmp/phone48.mp4
+          ffmpeg -v error -display_rotation:v:0 -90 -i /tmp/phone48.mp4 -map 0 -c copy app/src/androidTest/assets/portrait48.mp4
+          # A synthetic Main 10 stream exercises the HLG header reader. It is not camera footage.
+          ffmpeg -v error -f lavfi -i 'testsrc2=size=320x240:rate=30' -frames:v 30 -pix_fmt yuv420p10le -c:v libx265 -x265-params 'pools=2:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc' -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc -tag:v hvc1 app/src/androidTest/assets/hlg46.mp4
+          # Only the instrumentation package includes the clip.
+          gradle --no-daemon -PduFieldStudio19=true -PduAbi40=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+          mkdir -p runner
+          cp app/build/outputs/apk/debug/app-debug.apk runner/device.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk runner/test.apk
+
+      - name: Stage Android test runner
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU51-test-runner-${{ github.run_id }}
+          path: runner/
+          retention-days: 1
+          if-no-files-found: error
+
+  android:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 64
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [skins]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: DU51-test-runner-${{ github.run_id }}
+          path: runner
+      - name: Loop the interview through the emulator camera for the transport test
+        if: contains(fromJSON('["stop","landscape","front","gaps","resume","noface"]'), matrix.check)
+        run: |
+          set -euo pipefail
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
+          unzip -p runner/test.apk assets/fixture27.mp4 > /tmp/fixture49.mp4
+          echo "${{ matrix.check }}" > /tmp/du-lens51
+          vf="fps=20,scale=270:480,pad=854:480:106:0,setsar=1"
+          case "${{ matrix.check }}" in
+            landscape) vf="fps=20,scale=270:480,transpose=clock,pad=854:480:0:106,setsar=1" ;;
+            gaps) vf="fps=20,scale=270:480,eq=brightness=-0.09:gamma=0.85,drawbox=color=gray:t=fill:enable='between(mod(t,5),2,3.25)',pad=854:480:106:0,setsar=1" ;;
+          esac
+          if [[ "${{ matrix.check }}" == "noface" ]]; then
+            ffmpeg -v error -f lavfi -i "testsrc2=size=854x480:rate=20:duration=12" -an -pix_fmt yuv420p -c:v libx264 -profile:v baseline -g 15 -crf 17 /tmp/pass49.mp4
+          else
+            ffmpeg -v error -ss 12 -i /tmp/fixture49.mp4 -t 11.9 -vf "$vf" -an -pix_fmt yuv420p -c:v libx264 -profile:v baseline -g 15 -crf 17 /tmp/pass49.mp4
+          fi
+          ffmpeg -v error -stream_loop 20 -i /tmp/pass49.mp4 -c copy /tmp/guest49.mp4
+      - name: Install matching test package paths
+        run: |
+          mkdir -p app/build/outputs/apk/{debug,androidTest/debug}
+          mv runner/device.apk app/build/outputs/apk/debug/app-debug.apk
+          mv runner/test.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      - name: Enable KVM for the bounded device gate
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test ${{ matrix.check }} on phone and unfolded screens
+        timeout-minutes: 54
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim ${{ matrix.check == 'front' && '-camera-front videofile:/tmp/guest49.mp4 -camera-back emulated' || (contains(fromJSON('["stop","landscape","gaps","resume","noface"]'), matrix.check) && '-camera-front emulated -camera-back videofile:/tmp/guest49.mp4' || '-camera-front emulated') }}
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: |
+            adb shell am force-stop com.google.android.apps.nexuslauncher
+            bash ci/check-${{ matrix.check }}.sh
+
+      - name: Publish picture checks and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DU-Camera-51-${{ matrix.check }}-${{ github.run_number }}
+          path: |
+            detail-evidence/
+            interview-evidence/
+            stop-evidence/
+            skin-evidence/
+            entry-evidence/
+            entry-checks/
+          if-no-files-found: error
+          retention-days: 14

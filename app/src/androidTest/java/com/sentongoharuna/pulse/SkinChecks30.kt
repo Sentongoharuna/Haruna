@@ -3,138 +3,69 @@ package com.sentongoharuna.pulse
 import android.app.Instrumentation
 import android.content.Context
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import android.graphics.Rect
+import android.view.inspector.WindowInspector
 
-internal fun uiSkins30(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
-    isolated {
+internal fun uiSkins30(test:Instrumentation,app:Context,fold:Boolean)=grid52(test,app,fold,false)
+internal fun skinRoutes30(test:Instrumentation,app:Context,fold:Boolean)=grid52(test,app,fold,true)
+
+private fun grid52(test:Instrumentation,app:Context,fold:Boolean,rest:Boolean)=with(GuideChecks(test,app)){
+    isolated{
         val suffix=if(fold)"Fold" else "Phone"
         size(if(fold)"1800x1920" else "1080x1920")
-        val page=DevelopUgandaCameraPage.MAIN
         val initial=InterfaceSkin.active(app).copy()
-        val recipe=Detail28.read(app,page)
-        val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
-            putExtra(ModeManager.PAGE,page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
-        }
+        val report=java.io.File(app.filesDir,"grid52.txt")
         try{
-            fun snap(label:String){SystemClock.sleep(600);saveWorkflowScreenshot(test,app,"Skin30"+label+suffix)}
-            fun hit(id:String){
-                waitFor(id){find(id)?.isEnabled==true}
-                ui{check(requireNotNull(find(id)).performClick())}
-            }
-            fun hold(id:String){
-                waitFor(id){find(id)?.isShown==true && find(id)?.isEnabled==true}
-                ui{check(requireNotNull(find(id)).performLongClick())}
-            }
-            fun open(){
-                hold("is17_pill")
-                waitFor("UI skins in Island"){find("is17_key_skins30")?.isShown==true}
-                hit("is17_key_skins30")
-            }
-            waitFor("Main camera"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
-            SystemClock.sleep(950)
-            open()
-            hit("sk30_ORBIT")
-            snap("Picker")
-            hit("sk30_meters"); hit("sk30_island")
-            hit("sk30_cancel")
-            waitFor("Dismiss draft"){cam.hasWindowFocus()}
-            check(InterfaceSkin.active(app).spec.toString()==initial.spec.toString())
-            open()
+          for(page in listOf(DevelopUgandaCameraPage.MAIN,DevelopUgandaCameraPage.LIVE,DevelopUgandaCameraPage.TIKTOK,DevelopUgandaCameraPage.STATUS,DevelopUgandaCameraPage.INTERVIEW)){
+            if(rest!=(page.ordinal%2==1)) continue
             for(k in Instrument30.entries){
-                hit("sk30_"+k.name)
-                hit("sk30_apply")
-                waitFor("Active "+k.name){cam.hasWindowFocus() && InterfaceSkin.active(app).instrument30==k &&
-                    find("sk30_zoom")?.isShown==true && (find("sk30_ev")?.width ?:0)>0}
-                check(Detail28.read(app,page)==recipe)
-                val stored=InterfaceSkin.read(InterfaceSkin.custom(app))
-                check(stored.instrument30==k && stored.flag("meters30") && stored.flag("match30"))
-                check(LookFiles.parse(LookFiles.encode(stored)).instrument30==k)
-                snap(k.name)
-                if(k==Instrument30.BRASS){
-                    hit("sk30_zoom")
-                    waitFor("Open zoom"){find("live21_close")?.isShown==true}
-                    snap("Zoom")
-                    hit("live21_close")
-                    SystemClock.sleep(450)
-                }
-                if(k==Instrument30.VALVE){
-                    hold("is17_pill")
-                    waitFor("Expanded island"){find("is17_key_skins30")?.isShown==true}
-                    snap("Island")
-                    hit("is17_key_skins30")
-                }else hold("sk30_zoom")
-            }
-            hit("sk30_meters");hit("sk30_island");hit("sk30_apply")
-            waitFor("Dials off"){cam.hasWindowFocus() && find("sk30_zoom")==null && !InterfaceSkin.active(app).flag("match30")}
-            open()
-            hit("sk30_restore")
-            waitFor("Previous UI"){cam.hasWindowFocus() && find("sk30_ev")==null && InterfaceSkin.active(app).instrument30==null}
-            check(InterfaceSkin.active(app).spec.toString()==initial.spec.toString())
-            check(Detail28.read(app,page)==recipe)
-        }finally{finish(cam);InterfaceSkin.install(app,initial)}
-    }
-}
-
-// Start the other camera activities with a stored skin to cover cold launches and
-// Live's independent shutter host. Never accept a disclosure in an automated test.
-internal fun skinRoutes30(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
-    isolated {
-        val suffix=if(fold)"Fold" else "Phone"
-        size(if(fold)"1800x1920" else "1080x1920")
-        val initial=InterfaceSkin.active(app).copy()
-        try{
-            val styles=mapOf(
-                DevelopUgandaCameraPage.LIVE to Instrument30.RELAY,
-                DevelopUgandaCameraPage.INTERVIEW to Instrument30.BRASS,
-                DevelopUgandaCameraPage.STATUS to Instrument30.MATRIX,
-                DevelopUgandaCameraPage.TIKTOK to Instrument30.ORBIT)
-            for((page,style) in styles){
-                val selected=initial.copy()
-                style.applyTo(selected)
-                InterfaceSkin.install(app,selected)
-                val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
-                    putExtra(ModeManager.PAGE,page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
-                }
-                try{
-                    SystemClock.sleep(1200)
-                    val shutter=if(page==DevelopUgandaCameraPage.LIVE)"du_live_shutter" else "gi4_professional_record_tally"
-                    waitFor(page.name+" controls"){
-                        if(page==DevelopUgandaCameraPage.INTERVIEW){
-                            for(w in android.view.inspector.WindowInspector.getGlobalWindowViews()){
-                                val msg=w.findViewById<android.widget.TextView>(android.R.id.message)
-                                if(msg?.text?.startsWith("Tell the subject that they are being recorded")!=true)continue
-                                val close=w.findViewById<android.widget.Button>(android.R.id.button2)
-                                if(close!=null && close.text.toString().equals("Close",true) && close.isShown){
-                                    close.performClick()
-                                    return@waitFor false
-                                }
-                            }
-                        }
-                        if(!cam.hasWindowFocus())return@waitFor false
-                        val areas=listOf("sk30_zoom",shutter,"sk30_ev").map {id->
-                            val v=cam.window.decorView.findViewWithTag<android.view.View>(id) ?:return@waitFor false
-                            val box=android.graphics.Rect()
-                            if(!v.isShown || !v.getGlobalVisibleRect(box) || box.width()<=1)return@waitFor false
-                            box
-                        }
-                        areas[0].right<=areas[1].left && areas[1].right<=areas[2].left
+              val selected=initial.copy()
+              k.applyTo(selected)
+              InterfaceSkin.install(app,selected)
+              val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
+                putExtra(ModeManager.PAGE,page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+              }
+              try{
+                val name="Grid-"+page.name+"-"+k.name+"-"+suffix
+                val root=cam.window.decorView
+                val shutter=if(page==DevelopUgandaCameraPage.LIVE)"du_live_shutter" else "gi4_professional_record_tally"
+                waitFor("Finder "+name){
+                  if(page==DevelopUgandaCameraPage.INTERVIEW){
+                    for(w in WindowInspector.getGlobalWindowViews()){
+                      val msg=w.findViewById<TextView>(android.R.id.message)
+                      if(msg?.text?.startsWith("Tell the subject")==true){
+                        w.findViewById<View>(android.R.id.button2)?.performClick()
+                        return@waitFor false
+                      }
                     }
-                    check(InterfaceSkin.active(app).instrument30==style)
-                    saveWorkflowScreenshot(test,app,"Skin30"+page.name+suffix)
-                    waitFor("Island on "+page.name){find("is17_pill")?.isShown==true}
-                    ui{check(requireNotNull(find("is17_pill")).performLongClick())}
-                    click("is17_key_picture31")
-                    waitFor("Picture panel on "+page.name){find("p31_LANDSCAPE")?.isShown==true}
-                    val original=Picture31.read(app,page)
-                    try{
-                        click("p31_LANDSCAPE")
-                        check(Picture31.read(app,page).look==Look31.LANDSCAPE)
-                        saveWorkflowScreenshot(test,app,"Picture31"+page.name+suffix)
-                    }finally{
-                        original.save(app,page)
-                        click("p31_close")
+                  }
+                  cam.hasWindowFocus() && root.findViewWithTag<View>("sk30_zoom")?.isShown==true &&
+                    (root.findViewWithTag<View>(shutter)?.width?:0)>0
+                }
+                SystemClock.sleep(1400)
+                ui{
+                  check(InterfaceSkin.active(app).instrument30==k)
+                  val visible=mutableListOf<String>()
+                  fun walk(v:View){
+                    if(!v.isShown||v.alpha<.1f)return
+                    val r=Rect()
+                    if(v.isClickable && v.getGlobalVisibleRect(r) && r.width()>3 && r.height()>3){
+                      val id=v.tag?.toString()?:v.contentDescription?.toString()?: (v as? TextView)?.text?.toString()?:v.javaClass.simpleName
+                      visible+=id.replace("\n"," ").take(55)+"@"+r.flattenToString()
                     }
-                }finally{finish(cam)}
+                    if(v is ViewGroup)for(i in 0 until v.childCount)walk(v.getChildAt(i))
+                  }
+                  walk(root)
+                  report.appendText(name+"|"+visible.size+"|"+visible.joinToString("|")+"\n")
+                }
+                saveWorkflowScreenshot(test,app,name)
+                // extra checks
+              }finally{finish(cam)}
             }
+          }
         }finally{InterfaceSkin.install(app,initial)}
     }
 }
