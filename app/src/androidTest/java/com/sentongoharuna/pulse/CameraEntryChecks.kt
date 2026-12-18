@@ -44,11 +44,13 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
         }
         try {
             waitFor("main viewfinder and Workflow") {
-                main.hasWindowFocus() && tabs()?.isShown == true && (root.findViewWithTag<View>("camera_open_workflow")?.width ?: 0) > 0
+                main.hasWindowFocus() && find("finder52_Shutter")?.isShown==true && (root.findViewWithTag<View>("camera_open_workflow")?.width ?: 0) > 0
             }
             android.os.SystemClock.sleep(1100L)
-            ui { verifyColour(local.accent) }
             screen("Camera24Main$suffix")
+            ui { requireNotNull(root.findViewWithTag<Finder52>("finder52")).console() }
+            waitFor("Full controls"){tabs()?.isShown==true}
+            ui { verifyColour(local.accent) }
             ui { local.advance("colour", IslandOptions.colours.size) }
             waitFor("live Island colour") { CameraPreviewStyle.accent(main) == local.accent }
             android.os.SystemClock.sleep(1100L)
@@ -57,7 +59,9 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
             ui { local.restore() }
             val hub = test.addMonitor(DevelopUgandaGeneralHubActivity::class.java.name, null, false)
             try {
-                click("camera_open_workflow")
+                ui { requireNotNull(root.findViewWithTag<Finder52>("finder52")).console(false) }
+                click("finder52_Mode")
+                click("tool52_Workflow")
                 val workflow = requireNotNull(test.waitForMonitorWithTimeout(hub, 14000))
                 try {
                     waitFor("Workflow page") { workflow.hasWindowFocus() && find("home_mode_MAIN") != null }
@@ -65,7 +69,7 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
                     check(DevelopUgandaModeProfiles.selected(app).page == DevelopUgandaCameraPage.MAIN)
                     screen("Camera24Workflow$suffix")
                     test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-                    waitFor("return to the original camera") { main.hasWindowFocus() && tabs()?.isShown == true }
+                    waitFor("return to the original camera") { main.hasWindowFocus() && find("finder52_Mode")?.isShown==true }
                 } finally { finish(workflow) }
             } finally { test.removeMonitor(hub) }
             // Open the new page through the installed viewfinder on each display.
@@ -123,7 +127,7 @@ internal fun checkEntryOnDisplay(test: android.app.Instrumentation, app: android
                                 }
                             }
                         }
-                        camera.hasWindowFocus() && root.findViewWithTag<View>("camera_open_workflow")?.isShown == true &&
+                        camera.hasWindowFocus() && root.findViewWithTag<View>("finder52_Mode")?.isShown == true &&
                             root.findViewWithTag<View>("camera_tab_"+profile.page.name)?.isSelected == true
                     }
                     android.os.SystemClock.sleep(1100L)

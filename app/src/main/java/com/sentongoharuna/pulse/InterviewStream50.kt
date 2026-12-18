@@ -149,15 +149,14 @@ internal object Stream50 {
             val w=if(horiz)long else 1080
             val h=if(horiz)1080 else long
             val orig=Bitmap.createBitmap(sw,sh,Bitmap.Config.ARGB_8888).also{raw=it}
-            val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also{upright=it}
+            val b=if(rot%360==0)orig else Bitmap.createBitmap(if(horiz)max(sw,sh) else min(sw,sh),if(horiz)min(sw,sh) else max(sw,sh),Bitmap.Config.ARGB_8888).also{upright=it}
             val result=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also{output=it}
             val canvas=Canvas(result)
             val resize=Canvas(b)
             val paint=Paint(Paint.FILTER_BITMAP_FLAG)
             val matrix=Matrix().apply{
                 postTranslate(-sw*.5f,-sh*.5f);postRotate(rot.toFloat())
-                val scale=1080f/min(sw,sh)
-                postScale(scale,scale);postTranslate(w*.5f,h*.5f)
+                postTranslate(b.width*.5f,b.height*.5f)
             }
             fmt.setInteger(MediaFormat.KEY_ROTATION,0)
             fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
@@ -189,7 +188,7 @@ internal object Stream50 {
                         if(info.size>0){
                             check(i<times.size && abs(times[i]-time)<1001L){"Frame sequence changed"}
                             requireNotNull(d.getOutputImage(k)).use{Planes50.copy(orig,it,false)}
-                            resize.drawBitmap(orig,matrix,paint)
+                            if(orig!==b)resize.drawBitmap(orig,matrix,paint)
                             canvas.drawColor(Color.BLACK)
                             draw(b,canvas,time)
                             enc.write(result,time)

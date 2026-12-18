@@ -47,6 +47,7 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
     private var sampleAt=-1L
     private var at=-1L
     private var index=-1
+    private var sampledBefore52=0L;private var sampledAfter52=0L
     override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
         val ms=presentationTimeUs.coerceAtLeast(0)/1000L
         canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
@@ -103,8 +104,8 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
                 at=e.getLong("t")
                 early?.recycle();late?.recycle();replay?.recycle();replay=null;sampleAt=-1L
                 val rd=reader ?: MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
-                early=rd.readRecognitionFrame(max(0L,at-320)*1000,960)
-                late=rd.readRecognitionFrame(min(length-1,at+320)*1000,960)
+                early=null
+                late=null
                 still?.recycle()
                 still=runCatching{
                     val r=reader ?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
@@ -114,7 +115,13 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
             // A half-speed source window centred on the bookmark, with separately
             // timed references. The source soundtrack and the movie clock never move.
             val tt=(at-400L+min(550L,(ms-at)/2)).coerceIn(0L,length-1)
-            if(sampleAt<0L || abs(tt-sampleAt)>=55L){
+            val before52=at-540L+((tt-at+400L)*2/3).coerceIn(0L,390L)
+            val after52=at+100L+((tt-at+400L)*2/3).coerceIn(0L,390L)
+            if(sampleAt<0L || abs(tt-sampleAt)>=88L){
+                early?.recycle();late?.recycle()
+                early=if(before52>=0)reader?.readRecognitionFrame(before52*1000,640) else null
+                late=if(after52<length)reader?.readRecognitionFrame(after52*1000,640) else null
+                sampledBefore52=before52;sampledAfter52=after52
                 replay?.recycle();replay=reader?.readRecognitionFrame(tt*1000,960);sampleAt=tt
             }
             val side=if(w<h)174f else 132f
@@ -122,10 +129,11 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
             val path=e.optJSONArray("path51")?.objects47().orEmpty()
             panel(RectF(30f,y-36,60+3*side+20,rail-16))
             for((j,pair) in listOf("BEFORE" to early,"0.5× REPLAY" to replay,"AFTER" to late).withIndex()){
-                val img=pair.second ?:continue
+                val img=pair.second
                 val left=44+j*(side+10)
-                label(left,y-10,pair.first,19f,side,ink)
-                val sourceTime=when(j){0->at-320L;1->sampleAt;else->at+320L}
+                val sourceTime=when(j){0->sampledBefore52;1->sampleAt;else->sampledAfter52}
+                if(img==null){label(left,y+side/2,"Outside take",18f,side,caption);continue}
+                label(left,y-10,pair.first+"  "+time47(sourceTime),18f,side,ink)
                 val target=path.minByOrNull{abs(it.optLong("t")-sourceTime)}?.takeIf{abs(it.optLong("t")-sourceTime)<165L}
                 val sample=if(target==null && path.isNotEmpty()){
                     val w0=min(img.width,img.height)

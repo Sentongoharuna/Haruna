@@ -27,6 +27,14 @@ internal class LiveIsland private constructor(
             val layer=LiveIsland(a,page,root,deck,preview,camera,busy,mode)
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
             layer.engine.attach()
+            if((a is DevelopUgandaCameraActivity || a is DevelopUgandaLiveActivity) && !mode().motion){
+                root.post{
+                    if(layer.isAttachedToWindow && root.findViewWithTag<View>("finder52")==null){
+                        val finder=Finder52(layer,deck,busy)
+                        root.addView(finder,FrameLayout.LayoutParams(-1,-1))
+                    }
+                }
+            }
             if(a.intent.getBooleanExtra("island26camera",false)){
                 a.intent.removeExtra("island26camera")
                 layer.postDelayed({
@@ -88,6 +96,15 @@ internal class LiveIsland private constructor(
     private val name=IslandDesk.name(page)
     private val buttons=mutableMapOf<String,TextView>()
     private var expanded=false
+    internal var quiet52=false
+        set(v){if(v!=field){field=v;importantForAccessibility=if(v)IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO;invalidate()}}
+    internal val open52 get()=expanded
+    internal fun collapse52()=fold(false)
+    internal fun expand52()=fold(true)
+    override fun dispatchTouchEvent(ev:MotionEvent):Boolean{
+        if(quiet52&&!expanded&&!pick&&!consumePick)return false
+        return super.dispatchTouchEvent(ev)
+    }
     private var channel="status"
     private var companionChannel="status"
     private var flashUntil=0L
@@ -113,6 +130,7 @@ internal class LiveIsland private constructor(
     private fun enabled(id:String)=flags.on(id) && (id!="haptic" || IslandAlerts.on(a,"touch"))
     private fun motion()=enabled("motion") && SignalLights.motion(a)
     private fun sound(){
+        if(Touch52.quiet(this))return
         if(enabled("haptic"))performHapticFeedback(when(flags.index("feedback",3)){
             1->HapticFeedbackConstants.CLOCK_TICK
             2->HapticFeedbackConstants.LONG_PRESS
@@ -128,6 +146,7 @@ internal class LiveIsland private constructor(
         if(hasWindowFocus() && isShown && enabled("haptic") && enabled("patterns"))performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
     private fun feedback(kind:String){
+        if(quiet52 || Touch52.quiet(this))return
         val now=SystemClock.elapsedRealtime()
         if(!enabled("haptic") || !enabled("patterns") || !hasWindowFocus())return
         if(now-lastFeedback<1200 && kind!="save" && kind!="record")return
@@ -344,6 +363,7 @@ internal class LiveIsland private constructor(
     private var tint30:Int?=null
     private val hue30 get()=tint30 ?: flags.accent
     internal fun openSkins30(){
+        host.findViewWithTag<Finder52>("finder52")?.let{fold(false);it.console(false);it.sheet.show("Skins");return}
         if(!canOpenWorkflow()){message("Finish the take first");return}
         fold(false)
         SkinDesk30.show(a,::canOpenWorkflow){
@@ -689,6 +709,7 @@ internal class LiveIsland private constructor(
         }else if(shape?.isRunning!=true)position(desired)
     }
     override fun dispatchDraw(canvas:android.graphics.Canvas){
+        if(quiet52 && !expanded)return
         val progress=(SystemClock.elapsedRealtime()-mergeAt).toFloat()/flags.duration
         if(progress<1f && mergeAt>0L && meter.liquid && bubble.visibility==VISIBLE){
             val radius=dp(17)*(1f-progress)

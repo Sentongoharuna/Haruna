@@ -8,7 +8,7 @@ import android.view.*
 import android.widget.*
 
 internal object InterviewPlayback49{
-    fun show(host:DevelopUgandaCameraActivity,uri:Uri,review:Uri?,summary:String,k:String,draft:Boolean=false){
+    fun show(host:DevelopUgandaCameraActivity,uri:Uri,review:Uri?,summary:String,k:String,draft:Boolean=false,start52:Int=0,source52:Uri?=null){
         val state=InterviewQueue49.state(host)
         val dialog=Dialog(host,android.R.style.Theme_Material_NoActionBar_Fullscreen)
         val layout=LinearLayout(host).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xff071321.toInt())}
@@ -22,8 +22,15 @@ internal object InterviewPlayback49{
         val buttons=LinearLayout(host)
         var current=uri
         val names=listOf("01 Clean","02 Analysis","03 Review")
-        val urls=mutableListOf(state.getString(k+"source",null)?.let{Uri.parse(it)},if(draft)null else uri,review)
+        val urls=mutableListOf(source52?:state.getString(k+"source",null)?.let{Uri.parse(it)},if(draft)null else uri,review)
         val controls=mutableListOf<TextView>()
+        val content=FrameLayout(host)
+        var linked:LinearLayout?=null
+        var first52=true
+        val extra=mutableListOf<VideoView>()
+        fun detach52(){extra.forEach{it.stopPlayback()};extra.clear();linked?.let{content.removeView(it)};linked=null
+            content.layoutParams?.let{it.height=0};video.layoutParams=FrameLayout.LayoutParams(-1,-1)
+        }
         fun style(v:TextView,on:Boolean){
             v.background=GradientDrawable().apply{
                 setColor(if(on)0xff134454.toInt() else 0x00000000)
@@ -41,7 +48,8 @@ internal object InterviewPlayback49{
         }
         fun play(which:Int){
             val next=if(which<0)uri else urls[which]?:return
-            val pos=if(next==current)0 else video.currentPosition.coerceAtLeast(0)
+            val pos=if(first52)start52 else video.currentPosition.coerceAtLeast(0)
+            first52=false;detach52()
             video.stopPlayback()
             current=next
             title.text=when(which){
@@ -64,12 +72,39 @@ internal object InterviewPlayback49{
                     clipData=android.content.ClipData.newRawUri("Interview",current)
                 },"Share selected video"))}
             }
+            if(host.resources.configuration.screenWidthDp>=600 && !host.getSystemService(android.app.ActivityManager::class.java)!!.isLowRamDevice){
+                option(buttons,"Link 3"){
+                    if(linked!=null){detach52();return@option}
+                    if(urls.any{it==null}){Toast.makeText(host,"Wait for all three videos",Toast.LENGTH_SHORT).show();return@option}
+                    val strip=LinearLayout(host)
+                    linked=strip
+                    val h=content.height/3
+                    video.layoutParams=FrameLayout.LayoutParams(-1,content.height-h,Gravity.TOP)
+                    content.addView(strip,FrameLayout.LayoutParams(-1,h,Gravity.BOTTOM))
+                    for(other in urls.filterNotNull().filter{it!=current}){
+                        val v=VideoView(host);extra+=v
+                        strip.addView(v,LinearLayout.LayoutParams(0,-1,1f))
+                        v.setOnPreparedListener{player->player.setVolume(0f,0f);v.seekTo(video.currentPosition);if(video.isPlaying)v.start()}
+                        v.setOnErrorListener{_,_,_->strip.post{detach52();Toast.makeText(host,"Device decoder limit",Toast.LENGTH_SHORT).show()};true}
+                        v.setVideoURI(other)
+                    }
+                    strip.post(object:Runnable{
+                        override fun run(){
+                            if(linked!==strip)return
+                            for(v in extra)if(v.duration>0){
+                                if(kotlin.math.abs(v.currentPosition-video.currentPosition)>180)v.seekTo(video.currentPosition)
+                                if(video.isPlaying && !v.isPlaying)v.start() else if(!video.isPlaying&&v.isPlaying)v.pause()
+                            }
+                            strip.postDelayed(this,180)
+                        }
+                    })
+                }
+            }
             option(buttons,"Readings"){dialog.dismiss();host.readings27?.show()}
         }
         option(buttons,"Camera"){dialog.dismiss()}
         layout.addView(title,-1,px(38))
-        if(!draft)layout.addView(tabs,-1,px(44))
-        val content=FrameLayout(host)
+        if(!draft)layout.addView(tabs,-1,px(50))
         content.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
         layout.addView(content,LinearLayout.LayoutParams(-1,0,1f))
         layout.addView(status,-1,px(30))
@@ -78,7 +113,7 @@ internal object InterviewPlayback49{
         val poll=object:Runnable{
             override fun run(){
                 if(!dialog.isShowing)return
-                val pct=state.getInt(k+"percent",0)
+                val pct=state.getInt(k+"percent",if(source52!=null)100 else 0)
                 if(draft && (state.contains(k+"two") || pct<0)){dialog.dismiss();return}
                 if(urls[2]==null)urls[2]=state.getString(k+"three",null)?.let{Uri.parse(it)}
                 controls.forEachIndexed{i,v->v.isEnabled=urls[i]!=null;v.alpha=if(v.isEnabled)1f else .45f}
@@ -94,7 +129,7 @@ internal object InterviewPlayback49{
             override fun onPause(owner:androidx.lifecycle.LifecycleOwner){if(video.isPlaying)video.pause()}
             override fun onDestroy(owner:androidx.lifecycle.LifecycleOwner){if(dialog.isShowing)dialog.dismiss()}
         }
-        dialog.setOnDismissListener{layout.removeCallbacks(poll);video.stopPlayback();host.lifecycle.removeObserver(observer)}
+        dialog.setOnDismissListener{layout.removeCallbacks(poll);detach52();video.stopPlayback();host.lifecycle.removeObserver(observer)}
         host.lifecycle.addObserver(observer)
         dialog.show()
         play(if(draft)-1 else 1)

@@ -54,7 +54,7 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     check(doc.optInt("sampleRows")>100 && doc.notes47().isNotEmpty())
     check(doc.turns47()==plan.cues47)
     val board=doc.getJSONObject("burn49")
-    check(board.getInt("crops")==board.getInt("frames")*12)
+    check(board.getInt("crops")==board.getInt("frames")*18)
     check(board.getJSONArray("keys").length()>=39)
     check(record.optString("review47")==third.toString())
     for(ext in listOf("pdf","csv","json")){

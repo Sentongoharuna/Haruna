@@ -31,7 +31,7 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             val host=cam as DevelopUgandaCameraActivity
             val state=InterviewQueue49.state(app)
             val old=state.getString("latest",null)
-            val tag="gi4_professional_record_tally"
+            val tag="finder52_Shutter"
             fun click(){ui{val btn=requireNotNull(find(tag));check(btn.isEnabled && btn.performClick())}}
             waitFor("Consent"){WindowInspector.getGlobalWindowViews().any{it.findViewById<android.widget.TextView>(android.R.id.message)?.text?.startsWith("Tell the subject")==true}}
             SystemClock.sleep(1050L)
@@ -128,7 +128,7 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             log("Measured board $board")
             check(doc.getJSONArray("chapters50").getJSONObject(0).getLong("t")==0L)
             log("Video path "+doc.optString("codec50","Media3 compatibility"))
-            check(board.getInt("frames")>6 && board.getInt("crops")==12*board.getInt("frames"))
+            check(board.getInt("frames")>6 && board.getInt("crops")==18*board.getInt("frames"))
             check(board.getInt("checked51")>=2)
             check(board.getInt("stable51")>0)
             val summary=doc.getJSONObject("summary51")

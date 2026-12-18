@@ -8,12 +8,12 @@ import kotlin.math.*
 internal class CloseUp51{
     init{System.loadLibrary("du_photo")}
     private external fun develop(bitmap:Bitmap,strength:Float,crisp:Boolean):Boolean
-    private val scratch=Bitmap.createBitmap(208,168,Bitmap.Config.ARGB_8888)
+    private val scratch=Bitmap.createBitmap(224,148,Bitmap.Config.ARGB_8888)
     private val surface=Canvas(scratch)
-    private val area=Rect(0,0,208,168)
+    private val area=Rect(0,0,224,148)
     private val brush=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private data class State(val x:Float,val y:Float,val span:Float,val fill:Float,val ms:Long,val id:Int)
-    private val views=arrayOfNulls<State>(12)
+    private val views=arrayOfNulls<State>(18)
     private var guest=-1
     var lifted=0
     var expanded=0

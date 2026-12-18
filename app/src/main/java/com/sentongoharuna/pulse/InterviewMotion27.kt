@@ -72,7 +72,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private fun model(name:String)=BaseOptions.builder().setModelAssetPath("interview-$name.task").build()
     private val detector=lazy { FaceLandmarker.createFromOptions(context.applicationContext,
         FaceLandmarker.FaceLandmarkerOptions.builder().setBaseOptions(model("face")).setNumFaces(4)
-            .setMinFaceDetectionConfidence(.48f).setMinFacePresenceConfidence(.55f)
+            .setMinFaceDetectionConfidence(.45f).setMinFacePresenceConfidence(.55f)
             .setOutputFacialTransformationMatrixes(true).build()) }
     private val skeleton=lazy { PoseLandmarker.createFromOptions(context.applicationContext,
         PoseLandmarker.PoseLandmarkerOptions.builder().setBaseOptions(model("pose")).setNumPoses(2)
@@ -84,20 +84,25 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var guestId=0
     private var known=emptyList<Pair<Int,RectF>>()
     private var guestTime=-1L
+    private var activeId52=-1
+    private var lostFrame52=false
     private val recent=ArrayDeque<Pair<Long,Boolean>>()
     private fun follow(boxes:List<RectF>,ms:Long):List<Int>{
-        if(boxes.isEmpty())return emptyList()
-        val remaining=if(ms-guestTime in 0L..450L)known.toMutableList() else mutableListOf()
+        if(boxes.isEmpty()){lostFrame52=true;return emptyList()}
+        val elapsed=ms-guestTime
+        val single=known.size==1 && boxes.size==1
+        val ttl=if(single && !lostFrame52)1450L else if(single)650L else 420L
+        val remaining=if(elapsed in 0L..ttl)known.toMutableList() else mutableListOf()
         known=boxes.map { box ->
             val match=remaining.map{(n,b)->
                 val d=hypot(box.centerX()-b.centerX(),box.centerY()-b.centerY())
                 n to (d/max(.02f,b.width()) + abs(b.width()-box.width()))
             }.sortedBy{it.second}
-            val hit=match.firstOrNull()?.takeIf{best->best.second<.56f && (match.size==1 || match[1].second-best.second>.14f)}
+            val hit=match.firstOrNull()?.takeIf{best->best.second<(if(lostFrame52).20f else if(elapsed>520L).28f else .56f) && (match.size==1 || match[1].second-best.second>.14f)}
             val n=if(hit==null)++guestId else hit.first.also{key->remaining.removeAll{it.first==key}}
             n to box
         }
-        guestTime=ms
+        guestTime=ms;lostFrame52=false
         return known.map{it.first}
     }
     private fun coverage(ms:Long,matched:Boolean):String{
@@ -149,7 +154,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
         for(i in 1..8)for(j in 1..6)grey+=Color.green(input.getPixel(input.width*i/9,input.height*j/7))
         val target=lastBox
         val brightness=if(target!=null)min(grey/48,exposure51(input,target.centerX(),target.centerY(),target.width()*.24f).roundToInt())else grey/48
-        val lift=brightness<66 && plan.on("Low light assistance")
+        val lift=brightness<79 && plan.on("Low light assistance")
         val scale=min(1f,1280f/max(input.width,input.height))
         val analysis=if(lift || scale<1f){
             Bitmap.createBitmap((input.width*scale).roundToInt().coerceAtLeast(1),(input.height*scale).roundToInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888).also{b->
@@ -184,7 +189,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
             if(next==null && plan.requireTap)return empty(ms,boxes,"Tap a face to measure")
             val locked=plan.requireTap || next!=null || (!plan.on("Automatic reacquisition") && plan.on("Subject lock"))
             val old=lastBox
-            if(old!=null && ms-lastAt>850L){
+            if(old!=null && ms-lastAt>850L && activeId52 !in ids){
                 if(locked)lost=true else {reset();known=boxes.mapIndexed{i,b->ids[i] to b};guestTime=ms}
             }
             if(lost)return empty(ms,boxes,"Lock lost  /  Tap to reacquire")
@@ -216,12 +221,14 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 else -> boxes.indices.maxBy{boxes[it].width()*boxes[it].height()}
             }
             val face=faces[active]
-            if(lastBox!=null && !locked && history.isNotEmpty() && ms-lastAt>450L){
+            if(lastBox!=null && activeId52!=ids[active]){
+                if(locked)return empty(ms,boxes,"Continuity uncertain / select again")
                 reset();known=boxes.mapIndexed{i,b->ids[i] to b};guestTime=ms
             }
             if(face.size<478 || boxes[active].width()*input.width < 46f)return empty(ms,boxes,"Move closer")
-            if(lastBox==null){start=ms;track++}
+            if(lastBox==null){start=ms};track=ids[active];activeId52=track
             if(ms-lastAt>330L){
+                background.reset()
                 lastPose=-1L;poseDots=emptyList();poseScore=null
                 mouthOpen=false;jawLow=false;event=null;openings.clear();cycles.clear()
             }

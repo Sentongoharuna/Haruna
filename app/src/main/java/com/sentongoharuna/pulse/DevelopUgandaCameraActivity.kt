@@ -1907,7 +1907,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU CAMERA 51   /   V298.61\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU CAMERA 52   /   V298.62\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -2502,6 +2502,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     internal fun applyDetail28(){ if(recording==null && !proPhotosPending)bindCamera() }
     internal fun studioRecording() = recording != null
     internal fun studioRefreshable() = cameraActivityResumed && !isFinishing && !isDestroyed
+    internal fun tools52(){viewfinderControls?.openToolList()}
     internal fun openStudioAudio() { viewfinderControls?.openAudio() }
     internal fun pressStudioRecord() { if (recordButton.isEnabled) recordButton.performClick() }
 
@@ -6456,7 +6457,11 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }
 
                             v255ArmTapTracking(event.x, event.y)
-                            if (mainControlsEnabled() && !operatorLocked) viewfinderControls?.onFocusTap(event.y)
+                            if (!operatorLocked) {
+                                val finder=root.findViewWithTag<Finder52>("finder52")
+                                if(finder!=null && finder.isShown) finder.focusPoint(event.x,event.y)
+                                else if(mainControlsEnabled())viewfinderControls?.onFocusTap(event.y)
+                            }
 
                             tapToFocus(
                                 event.x,

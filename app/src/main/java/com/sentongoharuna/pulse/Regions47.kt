@@ -64,7 +64,7 @@ internal class Regions47{
         return PointF(dx/sum/b.width,dy/sum/b.height)
     }
     fun read(b:Bitmap,ms:Long,plan:Plan27,id:Int,p:List<PointF>,original:Map<Signal27,Float>,yaw:Float?,axes:Axes51?=null):Region47{
-        tracks.entries.removeAll{ms-it.value.last>450 || ms<it.value.last}
+        tracks.entries.removeAll{ms-it.value.last>1450 || ms<it.value.last}
         val t=tracks.getOrPut(id){Base().apply{start=ms}}
         val aspect=b.width.toFloat()/b.height
         fun d(i:Int,j:Int)=hypot(p[i].x-p[j].x,(p[i].y-p[j].y)/aspect)
@@ -158,6 +158,10 @@ internal class Regions47{
             val edge=minOf(pt.x,pt.y,1f-pt.x,1f-pt.y)
             var score=100f*(pixels/128f).coerceIn(.32f,1f)*(edge/.035f).coerceIn(.2f,1f)*
                 (1-((abs(yaw ?:0f)-35f)/65f).coerceIn(0f,.7f))*(.65f+.35f*min(t.count,5)/5)
+            if(abs(yaw?:0f)>52f && s.point in 0..477){
+                val away=abs(pt.x-p[1].x)<span*.08f && s.name.endsWith(if((yaw?:0f)>0)"_B" else "_A")
+                if(away)score*=.55f
+            }
             if(s.point>=478)score=min(score,original[Signal27.VIS] ?:score)
             if(s==Signal27.PUPIL_A || s==Signal27.PUPIL_B)score*=.75f
             val luma=light.getOrPut(s.point){exposure51(b,pt.x,pt.y,span*.04f)}

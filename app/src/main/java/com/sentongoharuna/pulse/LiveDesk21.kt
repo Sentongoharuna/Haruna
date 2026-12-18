@@ -242,6 +242,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
                     val win=a.window.attributes;win.screenBrightness=if(it==0)-1f else it/100f;a.window.attributes=win
                 }
             }
+            "Manual52"->{manual();ev(false)}
             "Dials"->{
                 key(row(),"3D picture controls","pictures"){go("Picture")}
                 note("Drag a dial up or right to increase. Drag left to reduce. Tap − or + for a single step.")
@@ -429,8 +430,8 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
         }
         val span=ln(maxTime.toDouble()/minTime)
         fun time(i:Int)=(minTime*exp(span*i/360)).roundToLong().coerceIn(minTime,maxTime)
-        slider("ISO","iso",range.lower,range.upper,iso,true,{it.toString()}){iso=it;apply()}
-        slider("Shutter","shutter",0,360,(ln(ns.toDouble()/minTime)*360/span).roundToInt(),true,{
+        slider("ISO","iso",range.lower,range.upper,iso,page!="Manual52",{it.toString()}){iso=it;apply()}
+        slider("Shutter","shutter",0,360,(ln(ns.toDouble()/minTime)*360/span).roundToInt(),page!="Manual52",{
             if(time(it)>=1_000_000_000L)String.format(Locale.US,"%.2f s",time(it)/1e9)
             else "1/"+(1e9/time(it)).roundToInt()+" s"
         }){ns=time(it);apply()}

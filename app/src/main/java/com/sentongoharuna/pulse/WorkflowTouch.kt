@@ -73,7 +73,7 @@ internal object WorkflowTouch {
         val decor=root.rootView
         val fresh=cameraWindows.put(decor,options)==null
         fun visit(v:View){
-            if(v is android.widget.EditText || v is androidx.camera.view.PreviewView ||
+            if(v is Finder52 || v is android.widget.EditText || v is androidx.camera.view.PreviewView ||
                 v is androidx.media3.ui.PlayerView || v is android.view.SurfaceView || v is android.view.TextureView)return
             if((v.isClickable || v.isLongClickable) && v !is android.widget.ScrollView &&
                 v !is android.widget.HorizontalScrollView && v !is android.widget.AbsSeekBar &&
@@ -88,6 +88,7 @@ internal object WorkflowTouch {
     }
     fun detent(v:View)=vibrate(v,group(v),HapticFeedbackConstants.CLOCK_TICK)
     private fun vibrate(view: View, group: Group, kind: Int) {
+        if(Touch52.quiet(view))return
         val options=cameraWindows[view.rootView]
         if(options?.on("haptic")==false)return
         if (!view.isEnabled || CameraButtonSetup.get(view.context, CameraButtonSetup.Option.FEEDBACK) == "Off") return
@@ -100,7 +101,7 @@ internal object WorkflowTouch {
             } else if (kind == HapticFeedbackConstants.CLOCK_TICK && Build.VERSION.SDK_INT >= 34)
                 HapticFeedbackConstants.SEGMENT_TICK else kind
         }
-        view.performHapticFeedback(pattern)
+        if(Touch52.prefs(view.context).contains("intensity"))Touch52.pulse(view,if(kind==HapticFeedbackConstants.CLOCK_TICK)"Step" else "Select") else view.performHapticFeedback(pattern)
     }
 
     /** The native pressed state handles scrolling, cancellation, keyboard and list rows.
