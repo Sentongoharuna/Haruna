@@ -711,7 +711,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 ConsoleStyle.TAPE->{put(modeRow);knobs();pair()}
             }
             put(quick)
-            if(skin.flag("rail") && skin.customDeck)put(session.rail)
+            if(skin.flag("rail",false) && skin.customDeck)put(session.rail)
             put(purpose)
             if(!deskOnRight)put(videoDesk)
             capture.addView(movieTools,LinearLayout.LayoutParams(-1,-2).apply {topMargin=dp(5)})
@@ -1197,14 +1197,6 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             ) { DevelopUgandaV270Guidance.auditRoutes(this).shortLabel() }
         )
 
-        section(page, "SYSTEM PRINCIPLE")
-        page.addView(
-            infoCard(
-                "FUNCTION FIRST • NO FAKE BUTTONS",
-                "V280/12 is cumulative on the V280/11 preservation master. All V235→V280 systems remain; the new Pro Workflow Console connects them into PREPARE → SHOOT → DIRECT/MONITOR → REVIEW/COLOR → EDIT/DELIVER. It reads real saved/device state, opens verified existing functions, keeps Remote/Multi-Cam/Live Cut/Proxy/Story/Safety/Audio/Lighting/Smart Director intact and never overwrites the original Clean Master.",
-                green
-            )
-        )
 
         scroll.addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 2)

@@ -168,7 +168,7 @@ internal class InterviewLive27(
         if(permanent || !isAttachedToWindow)return
         host.status49()
         val now=SystemClock.elapsedRealtime()
-        if(!enabled || !ready() || !isShown || !current.on("Live preview") && sheet==null){
+        if(!enabled || !ready() || !isShown || !rolling && !current.on("Live preview") && sheet==null){
             if(last!=null){last=null;invalidate()}
             postDelayed(this,260);return
         }

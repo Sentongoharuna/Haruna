@@ -150,7 +150,12 @@ internal class InterfaceSkin(val spec:JSONObject=JSONObject()) {
         @Volatile private var cached:InterfaceSkin?=null
         fun active(c:Context):InterfaceSkin=cached ?: synchronized(this) {
             cached ?: (storage(c).getString("current",null)?.let { read(it) }
-                ?: InterfaceSkin().apply { pick(Finish.GRAPHITE);spec.put("unified21",true) }).also { cached=it }
+                ?: InterfaceSkin().apply {
+                    pick(Finish.GRAPHITE);basic(true)
+                    spec.put("unified21",true).put("rail",false).put("glaze",false)
+                        .put("tone.0",0xff09131e.toInt()).put("tone.1",0xff112332.toInt())
+                        .put("tone.3",0xffa5d6fc.toInt()).put("tone.4",0xff637989.toInt())
+                }).also { cached=it }
         }
         @Synchronized fun install(c:Context,look:InterfaceSkin) {
             val next=look.copy()

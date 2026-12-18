@@ -10470,6 +10470,16 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    internal fun devices52()=provider?.let{DevelopUgandaLensIntelligence.devices(it)}.orEmpty()
+    internal fun select52(id:String):Boolean{
+        if(recording!=null || cameraBindInProgress)return false
+        val device=devices52().firstOrNull{it.cameraId==id}?:return false
+        selectedCameraDeviceId=device.cameraId
+        useFront=device.facing=="FRONT"
+        saveReportCameraPreferences()
+        bindCamera()
+        return true
+    }
     private fun showRealCameraDevicePicker() {
         val p =
             provider
@@ -10504,10 +10514,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             this
         )
             .setTitle(
-                "REAL CAMERAS EXPOSED BY ANDROID"
-            )
-            .setMessage(
-                "These are actual CameraX / Camera2 devices exposed by this phone. develop.uganda does not invent 0.5× / 1× / 3× lens buttons."
+                "Available cameras"
             )
             .setItems(
                 devices
@@ -16370,7 +16377,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     (if(readings27?.plan()?.on("Burn into video")==true)"After Stop, video 2 opens with permanent readings and moving crops. Clean, analysis and review save separately. "
                     else "Permanent graphics are OFF. Enable them in Interview Intelligence → Record. ") +
                     "Close records a clean video only. " +
-                    "These readings cannot establish intent or truthfulness. Open the Island → Interview Intelligence to customise or stop readings."
+                    "These readings cannot establish intent or truthfulness. Tap Guest, then Interview Intelligence to customise or stop readings."
             )
             .setPositiveButton("I have permission") { _, _ ->
                 prefs.edit().putBoolean("consent_notice_seen", true).apply()
@@ -23971,7 +23978,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 canvas.drawText("$minutes MIN", width / 2f, height - 2f * density, label)
                 contentDescription = "$minutes minutes recording capacity measured"
             } else {
-                canvas.drawText("CAP ?", width / 2f, height - 2f * density, label)
+                canvas.drawText("Time —", width / 2f, height - 2f * density, label)
                 contentDescription = "Recording capacity unknown because bitrate or free space is not measured"
             }
 

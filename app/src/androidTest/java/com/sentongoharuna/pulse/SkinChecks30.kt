@@ -48,6 +48,9 @@ private fun grid52(test:Instrumentation,app:Context,fold:Boolean,rest:Boolean)=w
                 SystemClock.sleep(1400)
                 ui{
                   check(InterfaceSkin.active(app).instrument30==k)
+                  for(id in listOf("camera_mode_settings","develop_uganda_v235_live_grade_panel","v287_main_q_button","f12_status_strip","v250_left_edge_zone","v250_right_edge_zone")){
+                      check(root.findViewWithTag<View>(id)?.isShown!=true){"Legacy control visible: $id / $name"}
+                  }
                   val visible=mutableListOf<String>()
                   fun walk(v:View){
                     if(!v.isShown||v.alpha<.1f)return
@@ -75,6 +78,14 @@ private fun grid52(test:Instrumentation,app:Context,fold:Boolean,rest:Boolean)=w
                     saveWorkflowScreenshot(test,app,"Panel-"+k.name+"-"+suffix)
                     if(id=="Fan")click("finder52_QMAIN")
                     click("tool52_close")
+                    if(!fold && k.name=="BRASS"){
+                        size("900x2160")
+                        waitFor("cover width"){root.width in 880..920 && find("finder52_Shutter")?.isShown==true}
+                        SystemClock.sleep(850)
+                        saveWorkflowScreenshot(test,app,"Cover-Main")
+                        size("1080x1920")
+                        waitFor("phone width"){root.width==1080 && find("finder52_Shutter")?.isShown==true}
+                    }
                     if(k.name=="BRASS"){
                         click("finder52_QMAIN")
                         click("tool52_Layout")

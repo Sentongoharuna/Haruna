@@ -258,6 +258,11 @@ internal class Panel52(val f:Finder52){
                     slider("Zoom",200,(200*z.linearZoom).roundToInt()){cam.cameraControl.setLinearZoom(it/200f)}
                 }else text("Waiting for an adjustable lens")
                 action("Switch front / rear"){open{f.island.desk.flip()}}
+                if(main!=null && !f.rolling){
+                    for(device in main.devices52())action(device.label()){
+                        open{if(!main.select52(device.cameraId))f.tell("Lens not ready","Error")}
+                    }
+                }
                 if(name=="Sources")buttons(listOf("Output","Marks"))
             }
             "Focus"->{
@@ -317,7 +322,8 @@ internal class Panel52(val f:Finder52){
                     }
                 })
                 action("Microphone and input controls"){open{
-                    if(f.page.name=="MAIN"||f.page.name=="TIKTOK"){f.console();main?.openStudioAudio()}
+                    if(a is DevelopUgandaLiveActivity)a.input52(f)
+                    else if(f.page.name=="MAIN"||f.page.name=="TIKTOK"){f.console();main?.openStudioAudio()}
                     else f.press("camera_mode_settings")
                 }}
                 action("Input devices"){
@@ -328,7 +334,7 @@ internal class Panel52(val f:Finder52){
             }
             "Tracking","Marks"->{
                 val live=main?.readings27
-                if(live!=null){
+                if(live!=null && f.page.name=="INTERVIEW"){
                     text(live.summary(),f.accent)
                     val group=live.sample()?.regions47.orEmpty()
                     for(guest in group){
@@ -375,6 +381,7 @@ internal class Panel52(val f:Finder52){
                 text("Free space  "+(a.filesDir.usableSpace/1000000)+" MB    "+(e.feed.remaining(a.filesDir.usableSpace)?:""))
                 main?.studioReadings()?.forEach{(k,v)->text(k+"    "+v)}
                 buttons(listOf("Format","Settings","Control centre"))
+                if(f.lookup("du.live.coach")!=null)action("Camera help"){press("du.live.coach")}
             }
             "Scopes"->{
                 text(if(f.rolling && f.page.name=="INTERVIEW")"Scope paused to protect Interview recording." else "Preview luminance   ·   shadows to highlights")

@@ -73,7 +73,7 @@ object DevelopUgandaV242QualityMatchPro {
                 root.findViewWithTag<View>("v237_camera_zoom_row")?.visibility = View.GONE
                 root.findViewWithTag<View>("v237_camera_identity_row")?.visibility = View.GONE
                 root.findViewWithTag<View>("v237_camera_settings_summary")?.visibility = View.GONE
-                if (CameraLayout21.level(activity)!=0) root.findViewWithTag<View>(LUT_TAG)?.visibility = View.VISIBLE
+                if (CameraLayout21.level(activity)!=0 && root.findViewWithTag<LiveIsland>("is17_layer")?.quiet52!=true) root.findViewWithTag<View>(LUT_TAG)?.visibility = View.VISIBLE
                 else root.findViewWithTag<View>(LUT_TAG)?.visibility = View.INVISIBLE
                 root.findViewWithTag<View>(ASPECT_TAG)?.visibility = View.GONE
 

@@ -71,6 +71,7 @@ internal object WorkflowPageNavigation {
             val button = Button(context).apply {
                 text = title
                 tag = "studio_section_tab"
+                minimumHeight=context.px15(48);minHeight=minimumHeight
                 contentDescription = "Jump to $title"
                 DevelopUgandaBroadcastPresentation.workflowAction(this)
                 minimumWidth = 0
@@ -127,6 +128,7 @@ internal object WorkflowPageNavigation {
                 directory.minWidth=0
                 directory.minimumWidth=0
                 directory.text="Sections"
+                directory.minHeight=context.px15(48)
                 addView(directory)
             }
         }

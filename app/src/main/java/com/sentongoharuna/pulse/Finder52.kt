@@ -114,7 +114,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         addView(lower,LayoutParams(-1,-1))
         (a as? ComponentActivity)?.onBackPressedDispatcher?.addCallback(a,back)
     }
-    private val legacy=listOf("camera_status_lane","f12_status_strip","camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel","v237_live_top_panel","main_aperture_picker","main_aperture_value","du.live.coach","zoom_lens_reading","sk30_ev","sk30_zoom")
+    private val legacy=listOf("v250_left_edge_zone","v250_right_edge_zone","v271_live_coach_chip","main_zoom_value","main_ev_scale","main_ev_value","main_ev_highlight_protect","main_ev_record_format","camera_status_lane","f12_status_strip","camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel","v237_live_top_panel","main_aperture_picker","main_aperture_value","du.live.coach","zoom_lens_reading","sk30_ev","sk30_zoom")
     private fun conceal(v:View?){
         if(v!=null && v!==this && v.visibility==VISIBLE){saved.putIfAbsent(v,v.visibility);v.visibility=INVISIBLE}
     }
@@ -122,14 +122,37 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         for((v,state)in saved)if(v.visibility==INVISIBLE)v.visibility=state
         saved.clear()
     }
+    private val decor get()=a.window.decorView
+    private var quietDisplay=false
+    private var chip52:View?=null
+    private var gear52:View?=null
+    private var coach52:View?=null
+    // Some old controllers place actions on the activity decor, outside the camera root.
+    // Resolve once per layout and suppress their periodic visibility updates before draw.
+    private val clean52=ViewTreeObserver.OnPreDrawListener{
+        if(quietDisplay){
+            conceal(chip52);conceal(gear52);conceal(coach52)
+            if(fpage52()){
+                conceal(main?.readings27?.legacy)
+                conceal(host.findViewWithTag<View>("gi6_optional_camera_director"))
+            }
+        }
+        true
+    }
     private fun maintain(){
         val tabletop=deck.parent!==host && deck.parent!=null
         val quiet=!classic && !tabletop
         if(quiet){
             conceal(deck)
+            gear52=decor.findViewWithTag("camera_mode_settings")
+            chip52=decor.findViewWithTag("develop_uganda_v235_live_grade_panel")
+            coach52=decor.findViewWithTag("du.live.coach")
+            conceal(gear52);conceal(chip52);conceal(coach52)
             for(t in legacy)conceal(host.findViewWithTag<View>(t))
+            if(page.name!="MAIN")conceal(host.findViewWithTag<View>("studio_exposure_monitor"))
             for(i in 0 until host.childCount)if(host.getChildAt(i) is QMainStateTag)conceal(host.getChildAt(i))
         }else restore()
+        quietDisplay=quiet
         island.quiet52=quiet
         val covered=tabletop||island.open52||host.findViewWithTag<View>("v242_settings_drawer")?.let{it.isShown&&it.translationX==0f&&it.alpha>.3f}==true||host.findViewWithTag<View>("studio_review")?.isShown==true||
             host.findViewWithTag<View>("live21_sheet")?.isShown==true||e.visible
@@ -158,7 +181,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         if(code.isNotEmpty())Touch52.pulse(this,code)
         invalidate()
     }
-    fun lookup(id:String)=host.findViewWithTag<View>(id)
+    fun lookup(id:String)=host.findViewWithTag<View>(id)?:decor.findViewWithTag<View>(id)
     fun press(id:String){
         val v=lookup(id)
         if(v==null||!v.isEnabled||!v.performClick())tell("Unavailable in this camera","Error")
@@ -393,7 +416,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         val zoom=e.camera()?.cameraInfo?.zoomState?.value?.zoomRatio
         val read=main?.studioReadings()
         val ev=read?.get("Exposure compensation")
-        val level=feed.level?.takeIf{active}?.let{(20*log10(it.coerceAtLeast(.0001))).roundToInt().toString()+" dB"}?:read?.get("Movie audio")?:"—"
+        val level=feed.level?.takeIf{active}?.let{(20*log10(it.coerceAtLeast(.0001))).roundToInt().toString()+" dB"}?:read?.get("Movie audio")?:(a as? DevelopUgandaLiveActivity)?.mic52()?:"—"
         val dims=feed.dimensions?.replace(" ","")?.substringAfter("×")?.takeIf{it.length<6}?.plus("p")
         update("Mode",page.name+"  ▾\n"+e.mode().title)
         update("Audio","MIC\n"+level)
@@ -401,7 +424,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         update("Status",if(active)clock27(feed.elapsed()) else if(alert!="")alert else if(e.camera()==null)"Starting" else "Ready  ›")
         words["Status"]?.setTextColor(if(active||alert!="")0xffff9985.toInt() else accent)
         update("Exposure",if(ev==null||ev=="—")"EV" else "EV  "+ev)
-        update("Lens",if(zoom==null)"Lens" else String.format(Locale.US,if(style.name=="BRASS")"Lens   %.2f×   ▾" else "%.1f×",zoom))
+        update("Lens",if(zoom==null)"Lens" else String.format(Locale.US,if(style.name=="BRASS")(read?.get("Lens and focal length")?.takeUnless{it=="—"}?:"Lens")+"   %.2f×   ▾" else "%.1f×",zoom))
         words["Shutter"]?.contentDescription=if(active)"Stop" else if(e.mode().still)"Take photo" else "Record"
         if(style.name=="SIGNAL"||sheet.page=="Scopes"){
             if(now-prevScope>(if(active)1450 else 760) && alert.isEmpty() && !a.isFinishing && a.hasWindowFocus() && !(active && fpage52())){
@@ -422,8 +445,15 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         if(!classic&&visibility==VISIBLE){compose();observe(SystemClock.elapsedRealtime());invalidate()}
         postDelayed(this,if(rolling)200 else 360)
     }
-    override fun onAttachedToWindow(){super.onAttachedToWindow();post(this)}
-    override fun onDetachedFromWindow(){removeCallbacks(this);back.remove();sheet.close();super.onDetachedFromWindow()}
+    override fun onAttachedToWindow(){
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnPreDrawListener(clean52)
+        post(this)
+    }
+    override fun onDetachedFromWindow(){
+        if(viewTreeObserver.isAlive)viewTreeObserver.removeOnPreDrawListener(clean52)
+        quietDisplay=false;restore();removeCallbacks(this);back.remove();sheet.close();super.onDetachedFromWindow()
+    }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);post{layoutNow();sheet.reflow()}}
     override fun dispatchTouchEvent(event:MotionEvent):Boolean{
         if(event.actionMasked==MotionEvent.ACTION_DOWN){

@@ -36,9 +36,11 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             waitFor("Consent"){WindowInspector.getGlobalWindowViews().any{it.findViewById<android.widget.TextView>(android.R.id.message)?.text?.startsWith("Tell the subject")==true}}
             SystemClock.sleep(1050L)
             shot("01-Consent")
+            val unavailable=lens51=="front" && !android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(app)
             ui{
                 val opt=WindowInspector.getGlobalWindowViews().mapNotNull{it.findViewWithTag<android.widget.CheckBox>("transcript_consent51")}.first()
                 check(!opt.isChecked && opt.currentTextColor==Color.WHITE)
+                if(unavailable){opt.performClick();check(opt.isChecked);log("Private transcription opted in on device without on-device recognition")}
             }
             ui{
                 val button=WindowInspector.getGlobalWindowViews().mapNotNull{it.findViewById<android.widget.Button>(android.R.id.button1)}.first{it.text.toString().equals("I have permission",true)}
@@ -52,7 +54,7 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             check(Chapters50.suggest(emptyList(),2000).isEmpty())
             check(listOf("Burn into video","Full interview board","Review master","Clean copy in Gallery","Detail zoom","Auto playback","History").all{plan.on(it)})
             check(Signal27.entries.size==56 && Signal27.entries.all{plan.on(it.name)})
-            check(!plan.speech51)
+            check(plan.speech51==unavailable)
             check(listOf("Crop exposure","Fine detail","Stable crops","Exposure retry","Head relative readings","Adaptive framing","Scene stabilisation","Movement strip").all{plan.on(it)})
             val draft=JSONObject().put("duration",3500).put("events",org.json.JSONArray().put(JSONObject().put("t",1200)))
             Speech51.index(draft,"Where? Here.",listOf(0L to "Where?",850L to "Here."))
@@ -149,6 +151,8 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             check(summary.getInt("measured")==board.getInt("frames"))
             check(summary.getInt("channels")>=28 && summary.getJSONArray("ranges").length()>=28)
             check(!doc.has("draftText51"))
+            if(unavailable){check(doc.optString("speechStatus51")=="UNAVAILABLE");log("PASS unavailable speech did not block export")}
+            check(doc.getJSONObject("audit52").getInt("decoded")>0)
             log(doc.line51())
             val csv=File(app.filesDir,"interviews27/"+meta.getString("report"))
             csv.copyTo(File(dir,"Readings.csv"),true)

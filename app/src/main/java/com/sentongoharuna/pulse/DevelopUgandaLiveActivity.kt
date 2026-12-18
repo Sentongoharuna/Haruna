@@ -6463,6 +6463,8 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         }
     }
 
+    internal fun mic52()=if(audioEnabled)"On" else "Off"
+    internal fun input52(anchor:View){if(recording==null)showLiveAudioDropdown(anchor)}
     private fun showLiveAudioDropdown(
         anchor: View
     ) {
