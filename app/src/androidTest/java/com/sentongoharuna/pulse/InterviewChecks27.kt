@@ -36,10 +36,12 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     val meta=DevelopUgandaFivemods9DualOutputExporter.TakeMetadata("DU27_Interview","INTERVIEW",System.currentTimeMillis(),
         "",null,null,null,null,null,null,null,true,brandSelection=DevelopUgandaBrandMetadataStore.Snapshot("","","","",false,emptySet()),interviewPlan=plan,
         detail28=Picture31(look=Look31.NATURAL).plan(Detail28()))
+    val started52=android.os.SystemClock.elapsedRealtime()
     test.runOnMainSync {
         DevelopUgandaFivemods9DualOutputExporter(app,{false}){result.complete(it)}.enqueue(input,meta)
     }
     val outcome=result.get(2150,TimeUnit.SECONDS)
+    File(dir,"processing52.txt").writeText("Saved source to dual export callback, ms = "+(android.os.SystemClock.elapsedRealtime()-started52))
     val uri=requireNotNull(outcome.brandUri){outcome.detail}
     check(src.length()==before)
     val output=File(dir,"Interview.mp4")

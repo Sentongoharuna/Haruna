@@ -49,7 +49,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
     val pref=Touch52.prefs(a)
     private val d=resources.displayMetrics.density
     fun px(n:Int)=(d*n+.5f).toInt()
-    val look get()=InterfaceSkin.active(a).instrument30?:Instrument30.BRASS
+    val look get()=InterfaceSkin.active(a).finderLayout52
     private var previewStyle:Instrument30?=null
     val style get()=previewStyle?:look
     val accent get()=when(style.name){
@@ -168,10 +168,9 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         sheet.close();expanded=false
         if(apply && k!=null){
             val next=InterfaceSkin.active(a).copy()
-            k.applyTo(next)
-            SkinDesk30.remember(a,InterfaceSkin.active(a),next)
+            k.applyFinder52(next)
             InterfaceSkin.install(a,next)
-            check(InterfaceSkin.active(a).instrument30==k)
+            if(InterfaceSkin.active(a).finderLayout52!=k)tell("Could not apply layout","Error")
         }
         previewStyle=if(apply)null else k
         layoutNow()

@@ -43,8 +43,15 @@ internal fun checkExposureLayout(test:Instrumentation,app:Context,fold:Boolean)=
         try {
             videoMode(a)
             val e=ui{a.exposureControl}
-            waitFor("AE and AF control visible"){find("main_exposure_status")?.isShown==true}
-            click("main_exposure_status")
+            // The camera now exposes the same controller through the EV value.
+            fun openSensor(){
+                waitFor("Visible EV value"){find("finder52_Exposure")?.isShown==true}
+                click("finder52_Exposure")
+                waitFor("Sensor editor in exposure sheet"){find("tool52_Sensor")?.isShown==true}
+                click("tool52_Sensor")
+                waitFor("Sensor readback"){find("exposure_readback")?.isShown==true}
+            }
+            openSensor()
             waitFor("Exposure panel"){find("exposure_remeter")?.isShown==true}
             SystemClock.sleep(450)
             saveWorkflowScreenshot(test,app,"Hold"+screen)
@@ -55,7 +62,7 @@ internal fun checkExposureLayout(test:Instrumentation,app:Context,fold:Boolean)=
             }
             click("exposure_auto")
             waitFor("Auto preview"){e.autoPreview && e.fresh?.requestLock==false && e.fresh?.requestWhite==false}
-            click("main_exposure_status")
+            openSensor()
             val before=ui{requireNotNull(e.fresh).n}
             click("exposure_remeter")
             waitFor("Re-meter ended on a fresh result"){ e.fresh?.let{it.n>before && it.requestLock==true && it.requestWhite==true}==true }
@@ -65,7 +72,7 @@ internal fun checkExposureLayout(test:Instrumentation,app:Context,fold:Boolean)=
                 ui{check(e.setEv(0))}
             }
             if(ui{e.limits?.manual==true}) {
-                click("main_exposure_status");click("exposure_manual")
+                openSensor();click("exposure_manual")
                 waitFor("Manual controls"){find("exposure_apply")!=null}
                 SystemClock.sleep(450)
                 saveWorkflowScreenshot(test,app,"Manual"+screen)
@@ -74,7 +81,7 @@ internal fun checkExposureLayout(test:Instrumentation,app:Context,fold:Boolean)=
                     e.fresh?.let{it.requestMode==CaptureRequest.CONTROL_AE_MODE_OFF && it.requestIso!=null &&
                         it.requestShutter!=null && it.requestPeriod!=null && it.requestPeriod>=it.requestShutter}==true
                 }
-                click("main_exposure_status");click("exposure_auto")
+                openSensor();click("exposure_auto")
                 waitFor("Leave manual"){e.fresh?.requestMode==CaptureRequest.CONTROL_AE_MODE_ON && e.autoPreview}
             }
         }finally{finish(a)}

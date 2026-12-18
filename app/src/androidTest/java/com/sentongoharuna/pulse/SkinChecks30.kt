@@ -23,7 +23,7 @@ private fun grid52(test:Instrumentation,app:Context,fold:Boolean,rest:Boolean)=w
             if(rest!=(page.ordinal%2==1)) continue
             for(k in Instrument30.entries){
               val selected=initial.copy()
-              k.applyTo(selected)
+              k.applyFinder52(selected)
               InterfaceSkin.install(app,selected)
               val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
                 putExtra(ModeManager.PAGE,page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
@@ -47,7 +47,7 @@ private fun grid52(test:Instrumentation,app:Context,fold:Boolean,rest:Boolean)=w
                 }
                 SystemClock.sleep(1400)
                 ui{
-                  check(InterfaceSkin.active(app).instrument30==k)
+                  check(InterfaceSkin.active(app).finderLayout52==k)
                   for(id in listOf("camera_mode_settings","develop_uganda_v235_live_grade_panel","v287_main_q_button","f12_status_strip","v250_left_edge_zone","v250_right_edge_zone")){
                       check(root.findViewWithTag<View>(id)?.isShown!=true){"Legacy control visible: $id / $name"}
                   }
@@ -98,9 +98,13 @@ private fun grid52(test:Instrumentation,app:Context,fold:Boolean,rest:Boolean)=w
                         check(pref.getBoolean("keep.BRASS.Exposure",false))
                         click("tool52_pin")
                         click("tool52_close")
-                        for(tool in listOf("Mode","Lens","Picture","Format","Status","QMAIN","Focus")){
+                        for(tool in listOf("Mode","Lens","Picture","Format","Status","Audio","QMAIN","Focus")){
                             click("finder52_"+tool)
                             waitFor(tool){find("tool52_close")?.isShown==true}
+                            if(!fold && tool!="QMAIN"){
+                                SystemClock.sleep(260)
+                                saveWorkflowScreenshot(test,app,"Finder-"+tool+"-"+suffix)
+                            }
                             if(tool=="QMAIN"){
                                 saveWorkflowScreenshot(test,app,"Finder-QMAIN-"+suffix)
                                 click("tool52_Skins")
@@ -108,7 +112,7 @@ private fun grid52(test:Instrumentation,app:Context,fold:Boolean,rest:Boolean)=w
                                 SystemClock.sleep(480)
                                 saveWorkflowScreenshot(test,app,"Finder-Preview-"+suffix)
                                 click("finder52_Cancel")
-                                check(InterfaceSkin.active(app).instrument30==k)
+                                check(InterfaceSkin.active(app).finderLayout52==k)
                             }else click("tool52_close")
                         }
                     }

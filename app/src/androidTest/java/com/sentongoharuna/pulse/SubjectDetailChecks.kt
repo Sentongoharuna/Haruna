@@ -54,7 +54,10 @@ internal fun checkDetailPanel(test:android.app.Instrumentation,app:android.conte
             val e=ui{cam.exposureControl}
             waitFor("Manual sensor and initial lock"){cam.hasWindowFocus() && e.fresh?.aeHeld==true && e.motionReady && e.tools!=null}
             check(ui{e.motion}==MotionExposure.BALANCED)
-            click("m4_controls")
+            waitFor("Video format shortcut"){find("finder52_Format")?.isShown==true}
+            click("finder52_Format")
+            waitFor("Capture settings entry"){find("tool52_Capture settings")?.isShown==true}
+            click("tool52_Capture settings")
             if(suite!=DetailSuite.SUBJECT){
                 if(suite==DetailSuite.LIGHT)mixedPanelChecks(e,kind,cam)
                 else steadyPanelChecks(e,kind)

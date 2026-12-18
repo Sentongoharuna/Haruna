@@ -295,7 +295,10 @@ internal class Panel52(val f:Finder52){
                     action(if(sensor.wantAe)"Unlock exposure" else "Lock exposure"){sensor.choose(!sensor.wantAe,sensor.wantWb);Touch52.pulse(f,"Lock");show(name)}
                     action(if(sensor.wantWb)"Unlock white balance" else "Lock white balance"){sensor.whiteBalance(!sensor.wantWb);show(name)}
                 }else text("Compensation needs an idle, metered lens.")
-                action("Shutter speed and ISO"){dial("Manual52")}
+                if(sensor!=null && caps!=null && !f.rolling){
+                    action("Shutter, ISO and re-meter","Sensor"){open{ExposurePanel.show(a,sensor)}}
+                }else if(!f.rolling)action("Shutter speed and ISO"){dial("Manual52")}
+                else text("Exposure hold stays active until Stop.")
                 action("Light and exposure controls"){dial("Light")}
             }
             "Picture"->{

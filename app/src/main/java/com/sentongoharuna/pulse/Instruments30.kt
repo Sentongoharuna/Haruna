@@ -39,6 +39,18 @@ internal enum class Instrument30(
         }
     }
 }
+// Layout is independent of the optional legacy hardware finish. Keep the
+// original preference so imported Camera 51 layouts still resolve correctly.
+internal val InterfaceSkin.finderLayout52:Instrument30
+    get()=Instrument30.entries.firstOrNull{it.name==spec.optString("skin30")}?:Instrument30.BRASS
+
+internal fun Instrument30.applyFinder52(s:InterfaceSkin){
+    s.basic(true)
+    s.spec.put("skin30",name).put("lineCamera","Flat").put("glaze",false)
+        .put("grid",false).put("unified21",true).put("rail",false)
+        .put("tone.0",tones[0]).put("tone.1",tones[1]).put("tone.2",Color.WHITE)
+        .put("tone.3",tones[3]).put("tone.4",0xff677f8f.toInt()).put("tone.5",tones[5])
+}
 internal val InterfaceSkin.instrument30:Instrument30?
     get()=if(basicLines || depth==0)null else Instrument30.entries.firstOrNull{it.name==spec.optString("skin30")}
 
