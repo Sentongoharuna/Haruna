@@ -42,6 +42,7 @@ internal class BurnBoard49(private val duration51:Long=0L) {
     private var expected=0
     private val keys=mutableSetOf<String>()
     fun record()=org.json.JSONObject().put("frames",drawn).put("crops",insets)
+        .put("gaps52",org.json.JSONArray(pauses52.map{org.json.JSONObject().put("start",it.first).put("end",it.second)}))
         .put("paused51",paused).put("resumed51",resumed).put("brightened51",crops.lifted)
         .put("widened51",crops.expanded).put("magnified51",crops.narrowed).put("stable51",crops.softened)
         .put("checked51",checked).put("keys",org.json.JSONArray(keys.sorted())).put("inspectUs",inspectUs)
@@ -163,7 +164,7 @@ internal class BurnBoard49(private val duration51:Long=0L) {
             focusAt=f.ms
         }
         val peak=lastPeak ?: Signal27.GAP
-        val burst=plan.on("Event magnifier") && (primary.ratios[peak] ?:0f)>=1f
+        val burst=plan.on("Event magnifier") && (primary.quality[peak]?:0)>=50 && (primary.ratios[peak] ?:0f)>=1f
         fun tint(s:Signal27)=if(s in f.values)primary.colour(s) else muted
         val sw=b.width.toFloat();val sh=b.height.toFloat()
         val fw=max(10f,face.width()*sw);val fh=max(10f,face.height()*sh)
@@ -309,13 +310,18 @@ internal class BurnBoard49(private val duration51:Long=0L) {
                     c.drawRoundRect(dst,4f,4f,pen)
                 }
                 line(dst.left,dst.top,dst.left+min(dst.width(),25f),dst.top,col,3f)
-                val short=if(widened)"WIDER" else if(j!=11)z.name else if(widened)"WIDER" else if(burst)"FOCUS" else "DETAIL"
+                val uncertain=(primary.quality[z.s]?:100)<50
+                val short=if(j!=11)z.name else if(burst)"FOCUS" else "DETAIL"
+                if(widened || uncertain){
+                    rect(dst.left,dst.top,dst.right,dst.top+24,0xd9071321.toInt(),1f)
+                    label(if(widened)"OBSCURED · WIDE" else "LOW QUALITY",dst.left+4,dst.top+18,15f,dst.width()-8,amber)
+                }
                 if(j==11){
                     rect(dst.left,dst.bottom-23,dst.right,dst.bottom,0xbd071321.toInt(),2f)
                     label(peak.title,dst.left+5,dst.bottom-6,17f,dst.width()-10,amber)
                 }
-                label(short,left+9,up+ch-14,20f,cw*.43f,muted)
-                label(value(z.s),left+cw-10,up+ch-14,25f,cw*.46f,col,true)
+                label(short,left+7,up+ch-14,18f,cw*.50f,if(uncertain)amber else white)
+                label(value(z.s),left+cw-7,up+ch-14,23f,cw*.41f,col,true)
             }
         }else label("Detail zoom off",30f,cropBottom-42,28f,width-60,muted)
         val charts=listOf(Signal27.EYE,Signal27.GAP,Signal27.YAW).plus(f.values.keys).distinct().filter{it in f.values}
@@ -334,6 +340,9 @@ internal class BurnBoard49(private val duration51:Long=0L) {
             val y0=chartTop+41;val y1=bottom-55
             val xx=b0-26;val yy=(y0+y1)/2
             val gauge=RectF(xx-25,yy-25,xx+25,yy+25)
+            label("0–"+s.scale.toInt()+s.unit,xx-28,yy+45,15f,64f,muted)
+            label("−5s",a,y1-3,14f,45f,muted)
+            label("0s",b0-66,y1-3,14f,42f,muted,true)
             pen.style=Paint.Style.STROKE;pen.strokeWidth=5f;pen.color=grid;c.drawArc(gauge,135f,270f,false,pen)
             pen.color=col;c.drawArc(gauge,135f,(abs(f.values.getValue(s))/s.scale).coerceIn(0f,1f)*270,false,pen)
             for(k in 0..2)line(a,y0+(y1-y0)*k/2,b0-60,y0+(y1-y0)*k/2,grid,1f)
@@ -346,7 +355,7 @@ internal class BurnBoard49(private val duration51:Long=0L) {
                 }
                 pen.color=col;pen.style=Paint.Style.STROKE;pen.strokeWidth=3f;c.drawPath(path,pen)
             }
-            label("MIN "+display27(low)+"   MAX "+display27(hi),a,bottom-33,19f,step-32,muted)
+            label("MIN "+display27(low)+"   MAX "+display27(hi),a,bottom-33,18f,step-88,muted)
             label(if(ref!=null)"REF "+display27(ref)+"    Δ "+display27(f.values.getValue(s)-ref) else "5 s   /   "+f.status,a,bottom-10,19f,step-32,col)
         }
         val cols=if(wide && aw<1010f)3 else 4

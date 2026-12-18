@@ -26,7 +26,7 @@ internal fun crop47(bitmap:Bitmap,obj:JSONObject):Rect{
     return Rect(x,y,x+side,y+side)
 }
 
-/** The inset is an explicitly timestamped still at the selected event, not a second live view. */
+/** Render original neighbours by their timestamps alongside the measured event. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class ReviewBurn47(private val app:Context,private val clean:Uri,private val doc:JSONObject):CanvasOverlay(true){
     private val list=doc.notes47().filter{it.optBoolean("selected",true)}.sortedBy{it.getLong("t")}
@@ -48,7 +48,7 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
     private var at=-1L
     private var index=-1
     private var sampledBefore52=0L;private var sampledAfter52=0L
-    override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
+    public override fun onDraw(canvas:Canvas,presentationTimeUs:Long){
         val ms=presentationTimeUs.coerceAtLeast(0)/1000L
         canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
         val u=min(canvas.width,canvas.height)/1080f
@@ -132,14 +132,16 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
                 val img=pair.second
                 val left=44+j*(side+10)
                 val sourceTime=when(j){0->sampledBefore52;1->sampleAt;else->sampledAfter52}
-                if(img==null){label(left,y+side/2,"Outside take",18f,side,caption);continue}
-                label(left,y-10,pair.first+"  "+time47(sourceTime),18f,side,ink)
+                if(img==null){label(left,y+side/2,if(sourceTime<0||sourceTime>=length)"Outside take" else "Unavailable",18f,side,caption);continue}
+                label(left,y-10,pair.first,17f,side,ink)
                 val target=path.minByOrNull{abs(it.optLong("t")-sourceTime)}?.takeIf{abs(it.optLong("t")-sourceTime)<165L}
                 val sample=if(target==null && path.isNotEmpty()){
                     val w0=min(img.width,img.height)
                     Rect((img.width-w0)/2,(img.height-w0)/2,(img.width+w0)/2,(img.height+w0)/2)
                 }else crop47(img,target ?:e)
                 p.color=Color.WHITE;canvas.drawBitmap(img,sample,RectF(left,y,left+side,y+side),p)
+                p.color=bg;canvas.drawRect(left,y+side-25,left+side,y+side,p)
+                label(left+4,y+side-6,time47(sourceTime),18f,side-7,ink)
             }
             still?.let{b->
                 val dest=RectF(46f,top+18,46f+cropSide,bottom-18)

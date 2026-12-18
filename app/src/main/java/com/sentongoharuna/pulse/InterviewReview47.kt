@@ -52,9 +52,9 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
     private fun line(s:String,col:Int=blue,size:Int=14)=label(s,size,col).also{body.addView(it,-1,-2)}
     private fun button(box:LinearLayout,s:String,tag47:String="",click:()->Unit){
         val v=label(s,14,white).apply{
-            tag="i47_"+tag47;gravity=Gravity.CENTER;minHeight=dp(44)
+            tag="i47_"+tag47;gravity=Gravity.CENTER;minHeight=dp(48)
             background=GradientDrawable().apply{setColor(0xff142635.toInt());setStroke(dp(1),0xff3d5769.toInt());cornerRadius=dp(12).toFloat()}
-            setOnClickListener{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);click()}
+            setOnClickListener{Touch52.pulse(this,"Select");click()}
         }
         box.addView(v,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(3),dp(3),dp(3),dp(3))})
     }
@@ -93,6 +93,13 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                 line("Largest change relative to baseline    "+summary.optString("highlight"),mint)
                 line(summary.optInt("lowLight").toString()+" tracked frames used exposure assistance. Track numbers may restart after a gap.")
                 line("Q is estimated image quality out of 100. Weak samples have Q below 50. Ranges include all observations.")
+                for(gap in doc.optJSONObject("burn49")?.optJSONArray("gaps52")?.objects47().orEmpty()){
+                    val t=gap.optLong("start")
+                    button(row(),"Gap    "+time47(t)+" – "+time47(gap.optLong("end"))){clip(maxOf(0L,t-500),minOf(maxMs,gap.optLong("end")+500))}
+                }
+                for(event in all.sortedByDescending{it.optDouble("ratio")}.take(5)){
+                    button(row(),time47(event.optLong("t"))+"    "+event.description47()){inspect(event)}
+                }
                 val items=summary.getJSONArray("ranges").objects47()
                 fun showRanges(i:Int){
                     val next=min(i+56,items.size)
@@ -247,7 +254,7 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                 }
             }
             button(row(),"Clear private speech draft"){
-                listOf("draftText51","draftLines51","possible51","speechStatus51").forEach{doc.remove(it)}
+                listOf("draftText51","draftLines51","words52","possible51","speechStatus51").forEach{doc.remove(it)}
                 save();speech()
             }
         }

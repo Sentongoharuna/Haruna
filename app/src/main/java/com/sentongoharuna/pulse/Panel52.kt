@@ -28,7 +28,7 @@ internal class Panel52(val f:Finder52){
     val active get()=wrapper!=null
     private val timer=Runnable{
         val talk=a.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled==true
-        if(!pinned&&!pressed&&!talk && a.hasWindowFocus() && wrapper?.findFocus() !is EditText)close()
+        if(!pinned&&!pressed&&!talk && wrapper?.isInTouchMode!=false && a.hasWindowFocus() && wrapper?.findFocus() !is EditText)close()
     }
     fun reset(){
         f.removeCallbacks(timer)
@@ -95,7 +95,7 @@ internal class Panel52(val f:Finder52){
     private fun favourites()=p.getString(s+"faves","")!!.split("|").filter{it in available()}.distinct()
     fun favourite(n:String){
         if(n !in available()){show("Layout");return}
-        val fav=favourites().toMutableList()
+        val fav=p.getString(s+"faves","")!!.split("|").filter{it.isNotEmpty()}.distinct().toMutableList()
         if(!fav.remove(n))fav.add(0,n)
         p.edit().putString(s+"faves",fav.joinToString("|")).apply()
         f.tell(if(n in fav)"Pinned  ·  "+n else "Removed  ·  "+n)
@@ -119,7 +119,7 @@ internal class Panel52(val f:Finder52){
             "Framing","Colour"->dial(n)
             "Look comparison"->open{PictureDesk31(e).show()}
             "Review"->review()
-            "Retake"->{close();f.tell("Ready  ·  Previous take kept")}
+            "Retake"->show("Retake")
             "History"->open{Archive52.show(a,f.page,"History")}
             else->show(n)
         }
@@ -163,7 +163,7 @@ internal class Panel52(val f:Finder52){
                         if(item.page==f.page)close() else press("camera_tab_"+item.page.name)
                     }
                 }
-                buttons(listOf("Workflow","Capture modes","Skins","Settings"))
+                buttons(listOf("Workflow","Capture modes","Skins","Settings","Review"))
             }
             "Capture modes"->{
                 val strip=f.lookup("m4_console") as? ShootingDial
@@ -237,7 +237,7 @@ internal class Panel52(val f:Finder52){
             "Prepare","Shoot","Direct"->{
                 val actions=when(name){"Prepare"->listOf("Lens","Format","Audio");"Shoot"->listOf("Focus","Exposure","Picture");else->listOf("Scopes","Control centre","Review")}
                 for((i,default)in actions.withIndex()){
-                    val id="$name.$i";val tool=p.getString(s+"key."+id,default)?:default
+                    val id="$name.$i";val tool=p.getString(s+"key."+id,default)?.takeIf{it in available()}?:default
                     val bank=row()
                     key(bank,tool){route(tool)}
                     key(bank,"Assign","edit$id"){assign=id;show("Assign")}
@@ -299,9 +299,10 @@ internal class Panel52(val f:Finder52){
                 action("Picture adjustments"){dial("Picture")}
             }
             "Format"->{
-                text(main?.recordingFormat()?:e.mode().title)
+                text(RecordingResolution.owner23(a)?.description52()?:main?.recordingFormat()?:e.mode().title)
                 action("Resolution and frame rate"){press("camera_resolution")}
-                action("Codec and capture settings"){press("m4_controls")}
+                if(f.lookup("m4_controls")!=null)action("Capture settings"){press("m4_controls")}
+                text("Recorder codecs follow the selected camera profile. Unsupported combinations are omitted.")
                 buttons(listOf("Capture modes"))
             }
             "Audio"->{
@@ -310,8 +311,8 @@ internal class Panel52(val f:Finder52){
                     override fun onDraw(c:Canvas){
                         val v=e.feed.history;val paint=Paint(Paint.ANTI_ALIAS_FLAG)
                         paint.color=f.accent
-                        for(i in v.indices) c.drawRect(width*i/15f,height*(1-v[i]),width*(i+1)/15f-3,height.toFloat(),paint)
-                        if(e.feed.level==null){paint.textSize=dp(14).toFloat();c.drawText("Awaiting live audio",dp(10).toFloat(),height*.5f,paint)}
+                        if(f.rolling)for(i in v.indices) c.drawRect(width*i/15f,height*(1-v[i]),width*(i+1)/15f-3,height.toFloat(),paint)
+                        if(!f.rolling || e.feed.level==null){paint.textSize=dp(14).toFloat();c.drawText("Awaiting live audio",dp(10).toFloat(),height*.5f,paint)}
                         postInvalidateDelayed(150)
                     }
                 })
@@ -329,6 +330,19 @@ internal class Panel52(val f:Finder52){
                 val live=main?.readings27
                 if(live!=null){
                     text(live.summary(),f.accent)
+                    val group=live.sample()?.regions47.orEmpty()
+                    for(guest in group){
+                        val quality=guest.quality.values.takeIf{it.isNotEmpty()}?.average()?.roundToInt()
+                        text("G"+guest.id+"   ·   "+(if(guest.ready)"Calibrated" else "Calibrating")+"   ·   "+(quality?.let{"Q $it/100"}?:"Q —")+"   ·   "+guest.values.size+" readings")
+                    }
+                    if(group.isNotEmpty())text("Quality reflects visible detail, angle and light. Tap a visible guest to select.")
+                    action(if(live.clear52)"Show live analysis" else "Clear live analysis"){live.clear52=!live.clear52;live.invalidate();close()}
+                    val jobs=InterviewQueue49.state(a)
+                    jobs.getString("latest",null)?.let{job->
+                        val pct=jobs.getInt(job+"percent",-2)
+                        if(pct==-1)text("Clean video kept. "+jobs.getString(job+"status","Analysis failed"),0xffffbd84.toInt())
+                        if(pct in 0..99)text(jobs.getString(job+"status","Export").orEmpty()+"  $pct%"+jobs.getString(job+"eta",""))
+                    }
                     if(!f.rolling && main?.hasOriginal48()==true)action("Rebuild last interview"){open{main?.rebuildInterview48()}}
                     if(f.rolling)action("Question / answer marker"){f.press("q47");f.tell((f.lookup("q47") as? TextView)?.text.toString())}
                     buttons(listOf("Readings","History"))
@@ -363,25 +377,54 @@ internal class Panel52(val f:Finder52){
                 buttons(listOf("Format","Settings","Control centre"))
             }
             "Scopes"->{
-                text(if(f.rolling)"Recording · use live camera scopes below" else "Preview luminance   ·   shadows to highlights")
-                if(!f.rolling)meter(object:View(a){
+                text(if(f.rolling && f.page.name=="INTERVIEW")"Scope paused to protect Interview recording." else "Preview luminance   ·   shadows to highlights")
+                meter(object:View(a){
                     override fun onDraw(c:Canvas){
-                        val data=f.scope;val high=data.maxOrNull()?.coerceAtLeast(1)?:1
+                        if(!f.hasScope){postInvalidateDelayed(600);return}
+                        val data=f.scope;val high=max(data.maxOrNull()?:0,f.compare?.maxOrNull()?:0).coerceAtLeast(1)
                         val paint=Paint().apply{color=f.accent}
                         for(i in data.indices)c.drawRect(i*width/32f,height*(1f-data[i].toFloat()/high),width*(i+1)/32f-1,height*1f,paint)
+                        f.compare?.let{ref->
+                            paint.color=Color.WHITE;paint.strokeWidth=dp(2).toFloat()
+                            for(i in 1..31)c.drawLine((i-.5f)*width/32,height*(1f-ref[i-1].toFloat()/high),(i+.5f)*width/32,height*(1f-ref[i].toFloat()/high),paint)
+                        }
                         postInvalidateDelayed(600)
                     }},110)
-                text("Darkest bin  "+f.scope.first()+"     Brightest bin  "+f.scope.last())
+                if(f.hasScope)text("At open    •    dark "+f.scope.first()+"    bright "+f.scope.last()+"    /    "+f.scopeCount+" pixels")
+                action(if(f.compare==null)"Hold reference for comparison" else "Clear white reference"){
+                    if(f.compare!=null)f.compare=null else if(f.hasScope)f.compare=f.scope.copyOf() else f.tell("Waiting for preview")
+                    show(name)
+                }
                 buttons(listOf("Exposure","Framing","Statistics"))
             }
             "Output"->{
                 text(if(f.rolling)"Local recording" else "Preview  ·  Off air",f.accent)
                 text("The current camera supplies one local source. No verified external programme feed.")
+                action("Open RTMPS broadcast controls"){open{a.startActivity(android.content.Intent(a,DevelopUgandaRtmpsLiveActivity::class.java))}}
                 buttons(listOf("Sources","Audio","Production","Settings"))
+            }
+            "Retake"->{
+                text("Keep the previous clip. Check framing before starting a new take.")
+                if(!f.rolling)action(if(e.mode().still)"Take another photo" else "Record another take"){close();f.dispatch("Shutter")}
+                else text("Stop the current take first.")
+                buttons(listOf("Review","Framing"))
             }
             "Clips","Timing"->{text("Current take   "+if(f.rolling)clock27(e.feed.elapsed()) else "Ready")
                 buttons(listOf("Review","Retake","Framing","Format"))
-                action("Delivery queue"){press("is17_key_queue")}}
+                val prefs=WorkflowSetup.prefs(a)
+                val key="is18.last."+f.page.name
+                val last=prefs.getString(key,null)
+                if(last!=null && !prefs.getBoolean(key+".photo",false)){
+                    action("Trim last clip"){open{a.startActivity(android.content.Intent(a,DevelopUgandaEditorActivity::class.java).putExtra("develop_uganda_edit_uri",last))}}
+                    action("Share last clip"){open{
+                        val u=android.net.Uri.parse(last)
+                        if(u.scheme=="content")a.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply{
+                            type="video/mp4";putExtra(android.content.Intent.EXTRA_STREAM,u);addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            clipData=android.content.ClipData.newRawUri("Clip",u)
+                        },"Share clip")) else f.tell("Export this private clip from Review first")
+                    }}
+                }
+                action("Delivery queue"){open{a.startActivity(android.content.Intent(a,DevelopUgandaDeliveryQueueActivity::class.java))}}}
         }
     }
     private fun previewBoard(){

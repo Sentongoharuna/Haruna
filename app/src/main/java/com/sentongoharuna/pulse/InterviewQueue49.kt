@@ -204,7 +204,9 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
                 Result.retry()
             }else{
                 LivePass50.draft(app,state.getString(key+"draft",null))?.delete()
-                state.edit().putString(key+"status",reason).putInt(key+"percent",-1).commit()
+                val message=if(reason.contains("No measurable video frames")||reason.contains("No face tracked"))
+                    "No measurable video frames. No usable face. Check lighting and framing." else reason
+                state.edit().putString(key+"status",message).putInt(key+"percent",-1).commit()
                 file.delete()
                 // A failed take must not cancel other interviews queued behind it.
                 Result.success(Data.Builder().putString("failed",reason).build())

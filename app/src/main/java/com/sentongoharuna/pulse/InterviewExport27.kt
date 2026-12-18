@@ -77,6 +77,19 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
         canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
         art.draw(canvas,requireNotNull(last),plan,now)
     }
+    private var prepared52=false
+    @Synchronized fun timeline52(speech:Speech51?):JSONObject {
+        if(!prepared52){
+            val doc=trace47.finish(duration47)
+            if(plan.speech51)speech?.attach(doc)
+            Chapters50.prepare(doc,plan)
+            doc.put("marks49",JSONArray(plan.marks))
+            doc.put("captions",JSONArray(captions47.map{JSONObject().put("start",it.startMs).put("end",it.endMs).put("text",it.text)}))
+            doc.put("captionsEnabled",plan.on("Question captions"))
+            prepared52=true
+        }
+        return doc47
+    }
     @Synchronized fun publish(uri:Uri,speech:Speech51?=null,job51:String="") {
         out?.flush()
         val dir=File(app.filesDir,"interviews27").apply{mkdirs()}
@@ -84,15 +97,10 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
             val safe=File(dir,UUID.randomUUID().toString()+".csv")
             file.copyTo(safe);file.delete();safe.name
         }else ""
-        val doc=trace47.finish(duration47)
-        if(plan.speech51)speech?.attach(doc)
-        Chapters50.prepare(doc,plan)
+        val doc=timeline52(speech)
         board?.let{doc.put("burn49",it.record())}
         doc.put("audit52",JSONObject().put("previewElapsedMs",JSONArray(plan.capture52))
             .put("decoded",decoded52).put("withoutPreviewWithin50ms",decoded52-nearCapture))
-        doc.put("marks49",JSONArray(plan.marks))
-        doc.put("captions",JSONArray(captions47.map{JSONObject().put("start",it.startMs).put("end",it.endMs).put("text",it.text)}))
-        doc.put("captionsEnabled",plan.on("Question captions"))
         doc.save47(app)
         val meta=JSONObject().put("job51",job51).put("uri",uri.toString()).put("source",source.toString()).put("count",count)
             .put("id47",trace47.id).put("events",if(plan.on("Baseline events"))trace47.events else events).put("report",report).put("time",System.currentTimeMillis())

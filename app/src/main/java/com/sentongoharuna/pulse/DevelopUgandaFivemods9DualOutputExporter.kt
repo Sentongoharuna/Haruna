@@ -347,11 +347,21 @@ class DevelopUgandaFivemods9DualOutputExporter(
             val layer=InterviewExport27(app,request.cleanUri,plan,probe.durationMs)
             val progress=onGraphProgress
             var released=false
+            var partner:ReviewPartner52?=null
             try{
                 val engine=Stream50.render(app,request.cleanUri,scratch,probe.timestamps48,probe.durationMs,
                     {pc->main.post{if(currentRequest===request)progress?.invoke(request.take.takeId,pc)}},
                     {currentRequest!==request}){bit,surface,time->layer.compose50(surface,time,bit)}
                 layer.release();released=true
+                // The event timeline depends on the final sample. Once it is immutable,
+                // overlap the review encode with the analysis audio mux, validation and save.
+                if(plan.on("Review master") && ReviewPartner52.safe(app,engine,probe.width,probe.height,scratch.length())){
+                    val doc=org.json.JSONObject(layer.timeline52(speech51).toString())
+                    partner=ReviewPartner52(app,request.cleanUri,doc,probe.timestamps48,probe.durationMs,
+                        {currentRequest!==request}){pc->main.post{
+                        if(currentRequest===request && partner?.report==true)progress?.invoke(request.take.takeId,pc)
+                    }}
+                }
                 if(probe.audio48)originalSound49(request.cleanUri,probe,scratch)
                 val output=probeFile(scratch)
                 check(!probe.audio48 || output.audio48){"Missing audio"}
@@ -366,13 +376,35 @@ class DevelopUgandaFivemods9DualOutputExporter(
                 }
                 android.util.Log.i("DU50","Verified "+probe.videoSamples+" frames · "+engine)
                 val outcome=Outcome(request.take,request.cleanUri,uri,"Analysis ready · 1080")
+                val parallel=partner
                 main.post{
                     if(currentRequest!==request)return@post
                     onAnalysis48?.invoke(request.take.takeId,request.cleanUri,uri)
-                    if(plan.on("Review master"))startTransform(request,probe,null,outcome,layer.doc47)
-                    else complete(outcome)
+                    if(!plan.on("Review master"))complete(outcome)
+                    else if(parallel==null)startTransform(request,probe,null,outcome,layer.doc47)
+                    else parallel.report=true
+                }
+                if(parallel!=null){
+                    val review=runCatching{
+                        val file=parallel.await()
+                        if(probe.audio48)originalSound49(request.cleanUri,probe,file)
+                        val checked=probeFile(file)
+                        check(!probe.audio48 || checked.audio48)
+                        verifyFrameAlignment(probe,checked,true)
+                        check(currentRequest===request)
+                        val saved=publish(file,request.take.takeId,"INTERVIEW_REVIEW")
+                        try{Store47.link(app,uri,saved)}catch(ex:Exception){app.contentResolver.delete(saved,null,null);throw ex}
+                        saved
+                    }.onFailure{android.util.Log.w("DU52","Retry review using Media3",it)}.getOrNull()
+                    parallel.dispose()
+                    main.post{
+                        if(currentRequest!==request)return@post
+                        if(review!=null)complete(outcome.copy(review47=review,detail="Analysis and review saved · FHD"))
+                        else startTransform(request,probe,null,outcome,layer.doc47)
+                    }
                 }
             }catch(e:Throwable){
+                partner?.dispose()
                 android.util.Log.w("DU50","Switching to compatible renderer",e)
                 if(!released)runCatching{layer.release()}
                 layer.discard48()
@@ -1102,6 +1134,16 @@ class DevelopUgandaFivemods9DualOutputExporter(
             context.contentResolver.openOutputStream(uri, "w")?.use { output ->
                 FileInputStream(temp).use { input -> input.copyTo(output, 1024 * 1024) }
             } ?: error("Could not write BRAND output")
+            if(variant.startsWith("FACIAL_ANALYSIS") || variant=="INTERVIEW_REVIEW"){
+                val size=context.contentResolver.openFileDescriptor(uri,"r")?.use{it.statSize}
+                check(size==temp.length()){"Published interview movie size changed"}
+                val r=MediaMetadataRetriever()
+                try{
+                    r.setDataSource(context,uri)
+                    check(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)=="yes")
+                    check((r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0L)>0L)
+                }finally{r.release()}
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 context.contentResolver.update(
                     uri,

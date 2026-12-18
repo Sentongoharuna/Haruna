@@ -25,6 +25,9 @@ internal object DevelopUgandaCaptureFeedback {
     }
 
     private fun pulse(control: View, pattern: Int) {
+        // The finder observes actual state transitions and applies the per-event policy.
+        val finder=control.rootView.findViewWithTag<Finder52>("finder52")
+        if(finder?.isShown==true || Touch52.quiet(control))return
         if (control.isAttachedToWindow && control.hasWindowFocus()) control.performHapticFeedback(pattern)
     }
 }

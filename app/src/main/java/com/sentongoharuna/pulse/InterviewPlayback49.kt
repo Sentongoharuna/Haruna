@@ -40,7 +40,7 @@ internal object InterviewPlayback49{
         }
         fun option(row:LinearLayout,name:String,fn:()->Unit):TextView{
             val b=caption(13f,0xfff2f8ff.toInt()).apply{
-                text=name;setOnClickListener{performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}
+                text=name;setOnClickListener{Touch52.pulse(this,"Select");fn()}
             }
             style(b,false)
             row.addView(b,LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(px(4),px(3),px(4),px(3))})
@@ -59,9 +59,15 @@ internal object InterviewPlayback49{
                 else->"LIVE PREVIEW    /    SILENT DRAFT"
             }
             controls.forEachIndexed{i,v->style(v,i==which)}
+            video.setOnPreparedListener{mp->
+                if(current==next){
+                    if(pos>0){
+                        if(android.os.Build.VERSION.SDK_INT>=26)mp.seekTo(pos.toLong(),android.media.MediaPlayer.SEEK_CLOSEST) else video.seekTo(pos)
+                    }
+                    video.start()
+                }
+            }
             video.setVideoURI(next)
-            if(pos>0)video.seekTo(pos)
-            video.start()
         }
         if(!draft){
             names.forEachIndexed{i,s->controls+=option(tabs,s){play(i)}}
@@ -82,7 +88,9 @@ internal object InterviewPlayback49{
                     video.layoutParams=FrameLayout.LayoutParams(-1,content.height-h,Gravity.TOP)
                     content.addView(strip,FrameLayout.LayoutParams(-1,h,Gravity.BOTTOM))
                     for(other in urls.filterNotNull().filter{it!=current}){
-                        val v=VideoView(host);extra+=v
+                        val v=VideoView(host)
+                        if(android.os.Build.VERSION.SDK_INT>=26)v.setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
+                        extra+=v
                         strip.addView(v,LinearLayout.LayoutParams(0,-1,1f))
                         v.setOnPreparedListener{player->player.setVolume(0f,0f);v.seekTo(video.currentPosition);if(video.isPlaying)v.start()}
                         v.setOnErrorListener{_,_,_->strip.post{detach52();Toast.makeText(host,"Device decoder limit",Toast.LENGTH_SHORT).show()};true}
@@ -100,15 +108,21 @@ internal object InterviewPlayback49{
                     })
                 }
             }
-            option(buttons,"Readings"){dialog.dismiss();host.readings27?.show()}
+            option(buttons,"Readings"){
+                dialog.dismiss()
+                val meta=host.duSharedPreferences("interview27.takes",0).getString(uri.toString(),null)?.let{org.json.JSONObject(it)}
+                val doc=meta?.let{Store47.read(host,it)}
+                if(doc!=null && meta!=null) Desk47(host,meta,doc,{host.studioRecording()},{ }).show()
+                else host.readings27?.show()
+            }
         }
         option(buttons,"Camera"){dialog.dismiss()}
         layout.addView(title,-1,px(38))
-        if(!draft)layout.addView(tabs,-1,px(50))
+        if(!draft)layout.addView(tabs,-1,px(56))
         content.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
         layout.addView(content,LinearLayout.LayoutParams(-1,0,1f))
         layout.addView(status,-1,px(30))
-        layout.addView(buttons,-1,px(48))
+        layout.addView(buttons,-1,px(56))
         dialog.setContentView(layout)
         val poll=object:Runnable{
             override fun run(){

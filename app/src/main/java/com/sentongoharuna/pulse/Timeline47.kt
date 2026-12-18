@@ -127,7 +127,7 @@ internal class Trace47(private val app:Context,private val plan:Plan27){
             }
         }
         if(!plan.on("Auto bookmarks") || !plan.on("Baseline events"))return
-        while(path.isNotEmpty() && now-path.first().first>450L)path.removeFirst()
+        while(path.isNotEmpty() && now-path.first().first>650L)path.removeFirst()
         path.addLast(now to f.regions47)
         activePaths.removeAll{now-it.optLong("t")>650L}
         for(e in activePaths)follow(e,now,f.regions47)

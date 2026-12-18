@@ -22,6 +22,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     var speed=1.0
     val moments=mutableListOf<Long>()
     private val sound=IslandAudio()
+    private val envelope52=TakeLevels52()
     var audioWarning:String?=null
     fun elapsed()=if(duration>0)duration else (SystemClock.elapsedRealtime()-began).coerceAtLeast(0L)
     fun mark():Long? {
@@ -66,7 +67,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         serial20++
         engine20?.get()?.begin20()
         StudioLive19.begin(page);roll19.start(page)
-        began=SystemClock.elapsedRealtime();duration=0;moments.clear();sound.reset();audioWarning=null;fps=null;gaps=null
+        began=SystemClock.elapsedRealtime();duration=0;moments.clear();envelope52.reset();sound.reset();audioWarning=null;fps=null;gaps=null
         sequence++; recording=true; event=null; bytes=0;peakAt=0L;level=null;history.fill(0f)
     }
     fun sample(stats:RecordingStats){
@@ -78,6 +79,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         level=peak?.coerceAtMost(1.0)
         peakAt=SystemClock.elapsedRealtime()
         audioWarning=sound.sample(level,peakAt)
+        level?.let{envelope52.add(duration,it)}
         System.arraycopy(history,1,history,0,history.size-1)
         history[history.lastIndex]=if(peak==null)0f else ((20*log10(peak.coerceAtLeast(.001))+60)/60).toFloat().coerceIn(0f,1f)
     }
@@ -101,6 +103,7 @@ internal class IslandFeed private constructor(private val app:android.content.Co
                 settings.edit().putString("takes45",list.toString()).apply()
             }
             IslandMarks.add(app,uri,moments)
+            if(completed)envelope52.save(app,uri)
             val flags=IslandOptions(WorkflowSetup.prefs(app),page)
             if(completed && flags.on("enabled") && flags.on("marks") && flags.on("voice") && flags.on("voiceMarks"))
                 IslandMarks.scan(app,page,uri)

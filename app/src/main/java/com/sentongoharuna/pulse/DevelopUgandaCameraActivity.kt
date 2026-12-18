@@ -6467,7 +6467,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 event.x,
                                 event.y
                             )
-                            scheduleSubjectPanel(event.x, event.y, if (gesture == "Focus only") 0L else 350L)
+                            if(root.findViewWithTag<Finder52>("finder52")?.isShown!=true)
+                                scheduleSubjectPanel(event.x, event.y, if (gesture == "Focus only") 0L else 350L)
                         }
 
                         lastPreviewTapMs =

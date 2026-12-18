@@ -71,7 +71,7 @@ internal class Speech51(app:Context,uri:Uri){
             .onFailure{future.completeExceptionally(it)}
     }
     fun attach(doc:JSONObject){
-        val draft=runCatching{future.get(5,TimeUnit.SECONDS)}.getOrNull()
+        val draft=runCatching{future.getNow(null)}.getOrNull()
         doc.put("speechStatus51",draft?.status ?: "Draft unavailable · retry in Speech")
         if(draft!=null && draft.transcript.isNotBlank())index(doc,draft.transcript,draft.wordTimes)
     }
@@ -80,6 +80,7 @@ internal class Speech51(app:Context,uri:Uri){
             val end=doc.optLong("duration")
             val pts=words.filter{it.first in 0 until end && it.second.isNotBlank()}.sortedBy{it.first}
             doc.put("draftText51",text)
+            doc.put("words52",JSONArray(pts.map{JSONObject().put("t",it.first).put("text",it.second)}))
             val blocks=pts.chunked(7)
             doc.put("draftLines51",JSONArray(blocks.mapIndexed{i,line->
                 val t=line.first().first

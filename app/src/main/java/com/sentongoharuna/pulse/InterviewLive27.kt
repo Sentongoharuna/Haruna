@@ -145,6 +145,7 @@ internal class InterviewLive27(
     }
     fun abort(){close50(false);take=null;events.clear();turns47.reset("")}
     fun show(){if(sheet==null)InterviewDesk27(this).also{sheet=it;it.open()}}
+    var clear52=false
     fun sample()=last?.takeIf{SystemClock.elapsedRealtime()-lastFrame<900}
     fun summary():String{
         if(!enabled)return "Readings off"
@@ -217,7 +218,7 @@ internal class InterviewLive27(
     }
     override fun onDraw(canvas:Canvas){
         val frame=sample()?:return
-        if(!enabled || !current.on("Live preview") || !ready())return
+        if(clear52 || !enabled || !current.on("Live preview") || !ready())return
         pen.draw(canvas,frame,current,frame.ms,true)
         if(!current.on("Ready indicator"))return
         val now=SystemClock.elapsedRealtime()

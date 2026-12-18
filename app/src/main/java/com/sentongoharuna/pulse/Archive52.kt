@@ -54,9 +54,39 @@ internal object Archive52{
         fun draw(){
             val query=search.text.toString().trim()
             results.removeAllViews()
-            val shown=all.filter{it.match.contains(query,true)}
+            val shown=all.filter{it.match.contains(query,true)}.let{if(style=="ORBIT" && query.isBlank())it.take(1) else it}
             val serial=++generation
             if(shown.isEmpty())results.addView(label(if(query.isEmpty())"No saved takes here yet" else "No matches"))
+            if(style=="SIGNAL"||style=="ORBIT"||style=="VALVE"){
+                val t=shown.firstOrNull{!it.image}
+                if(t!=null){
+                    val bar=LinearLayout(a).apply{gravity=Gravity.CENTER_VERTICAL}
+                    val thumb=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription="Play selected frame";setOnClickListener{launch(t)}}
+                    val desc=label("Opening take…")
+                    bar.addView(thumb,dp(126),dp(142))
+                    bar.addView(desc,LinearLayout.LayoutParams(0,-2,1f))
+                    results.addView(bar,-1,-2)
+                    work.execute{
+                        val data=runCatching{MediaMetadataRetriever().use{r->
+                            r.setDataSource(a,t.uri)
+                            val duration=r.extractMetadata(9)?.toLongOrNull()?:0L
+                            val frame=r.readRecognitionFrame(t.time*1000,370)
+                            Triple(frame,duration,listOfNotNull(r.extractMetadata(18)?.let{it+" × "+r.extractMetadata(19)},r.extractMetadata(20)?.toLongOrNull()?.let{(it/1000).toString()+" kb/s"},time47(duration)).joinToString("\n"))
+                        }}.getOrNull()
+                        results.post{
+                            if(serial==generation && dialog.isShowing){
+                                if(data!=null){
+                                    thumb.setImageBitmap(data.first);desc.text=if(style=="SIGNAL")data.third else t.title
+                                    if(style=="VALVE"){
+                                        val envelope=TakeLevels52.read(a,t.uri)
+                                        if(envelope.isNotEmpty())results.addView(TakeLevels52.strip(a,envelope,data.second){ms->launch(t.copy(time=ms))},1,LinearLayout.LayoutParams(-1,dp(78)))
+                                    }
+                                }else{bar.visibility=View.GONE}
+                            }
+                        }
+                    }
+                }
+            }
             if(style=="BRASS"&&shown.isNotEmpty()){
                 val strip=LinearLayout(a)
                 for(t in shown.distinctBy{it.uri}.take(16)){
@@ -113,13 +143,13 @@ internal object Archive52{
                     seen.add(Uri.parse(meta.getString("source")))
                     val id=android.text.format.DateFormat.format("yyyy-MM-dd  HH:mm",meta.optLong("time")).toString()+"  ·  "+doc.optString("id").take(7)
                     val summary=doc.optJSONObject("summary51")
-                    hit(id+"\n"+doc.line51()+"   ·   "+(doc.optJSONObject("burn49")?.optInt("paused51")?:0)+" frames without tracking",uri,0,doc.optString("note")+" "+meta.optString("source"))
+                    hit(id+"\n"+doc.line51()+"   ·   "+(doc.optJSONObject("burn49")?.optInt("paused51")?:0)+" frames without tracking",uri,0,doc.optString("note")+" "+doc.optString("transcript")+" "+meta.optString("source"))
                     fun turns(){
                         for(q in doc.turns47()){
                             hit(time47(q.q0)+"  Q   "+q.question,uri,q.q0,id)
                             if(q.a0>=0)hit(time47(q.a0)+"  A   "+q.answer,uri,q.a0,id)
                         }
-                        for(word in doc.optJSONArray("draftLines51")?.objects47().orEmpty()){
+                        for(word in doc.optJSONArray("draftLines51")?.objects47().orEmpty()+doc.optJSONArray("captions")?.objects47().orEmpty()){
                             val stamp=word.optLong("t",word.optLong("start"))
                             hit(time47(stamp)+"    "+word.optString("text"),uri,stamp,id)
                         }
@@ -152,7 +182,10 @@ internal object Archive52{
                             r.setDataSource(a,t.uri)
                             val dur=r.extractMetadata(9)?.toLongOrNull()?:return@use
                             if(style=="SIGNAL")hit("Frame   "+r.extractMetadata(18)+" × "+r.extractMetadata(19)+"   ·   "+time47(dur)+"   ·   "+(r.extractMetadata(20)?.toLongOrNull()?.div(1000)?:0)+" kb/s",t.uri,dur/2)
-                            if(style=="RELAY" && t.uri==latest) for(ms in IslandFeed.forHost(a).moments.toList())if(ms in 1 until dur)hit("Cut   "+time47(ms),t.uri,ms)
+                            if(style=="RELAY"){
+                                for(ms in IslandMarks.read(a,t.uri))if(ms in 1 until dur)hit("Marker   "+time47(ms),t.uri,ms)
+                                for((ms,label)in StudioLive19.events(a,page,t.uri))if(ms in 0..dur)hit(time47(ms)+"   "+label,t.uri,ms)
+                            }
                             if(style=="VALVE"&&r.extractMetadata(16)=="yes")hit("Sound   ·   "+time47(dur)+"   ·   Open playback",t.uri)
                         }
                     }

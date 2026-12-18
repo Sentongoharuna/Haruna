@@ -92,6 +92,10 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
     private val colours=IntArray(96*54)
     var scopeCount=0
     private var prevScope=0L
+    private var freshScope=0L
+    val hasScope get()=scopeCount>0 && SystemClock.elapsedRealtime()-freshScope<2400L
+    var compare:IntArray?=null
+    private var consumeOutside=false
     private val saved=mutableMapOf<View,Int>()
     val sheet=Panel52(this)
     val back=object:OnBackPressedCallback(false){
@@ -165,7 +169,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         sheet.show("Focus")
     }
     fun dispatch(name:String){
-        if(name!="Shutter")Touch52.pulse(this,"Select")
+        if(name !in listOf("Shutter","Mark","Apply"))Touch52.pulse(this,"Select")
         when(name){
             "Shutter"->{
                 sheet.close()
@@ -180,7 +184,8 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
             "Mark"->{if(!rolling)sheet.show("Marks") else{
                 val t=feed.mark();tell(if(t!=null)"Marked   "+clock27(t) else "Marker unavailable",if(t!=null)"Lock" else "Error")}}
             "Back to finder"->console(false)
-            "Apply"->sample(previewStyle,true)
+            "Apply"->{val changed=previewStyle!=look;sample(previewStyle,true);if(changed)tell("Layout saved","Saved")}
+            "Meter"->sheet.show("Audio")
             "Cancel"->sample(null)
             "Next"->{val all=Instrument30.entries;sample(all[(all.indexOf(style)+1)%all.size])}
             "Review"->sheet.review()
@@ -252,7 +257,12 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         val margin=if(big)32 else 10
         when(style.name){
             "BRASS"->{
-                row("Review","Takes","Picture","LUT",context,label,"QMAIN","QMAIN")
+                if(page.name=="MAIN"){
+                    lowerKey("Picture","LUT",pad,room)
+                    shutter()
+                    lowerKey("Focus","Focus",mid+button/2,half)
+                    lowerKey("QMAIN","QMAIN",mid+button/2+half,half,sel=true)
+                }else row("Review","Takes","Picture","LUT",context,label,"QMAIN","QMAIN")
                 lowerKey("Lens","1×",margin,(W-2*margin)/2,y,true)
                 lowerKey("Exposure","EV",mid,(W-2*margin)/2,y)
                 footer+=48
@@ -262,6 +272,8 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
                 lowerKey("Lens","1×",W-pad-58,58,top+60)
                 lowerKey("Exposure","EV",W-pad-58,58,top+110)
                 footer+=18
+                val meterHeight=H-footer-top-78
+                if(meterHeight>=48)place("Meter","",0,top+63,48,meterHeight).contentDescription="Audio level and inputs"
             }
             "MATRIX"->{
                 val rail=if(big)140 else 82
@@ -328,6 +340,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
     private fun fpage52()=page.name=="INTERVIEW"
     private fun observe(now:Long){
         val active=rolling
+        if(expanded && active!=began){expanded=false;layoutNow()}
         if(active!=began){
             began=active
             if(active && previewStyle!=null)sample(null)
@@ -380,24 +393,24 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
         val zoom=e.camera()?.cameraInfo?.zoomState?.value?.zoomRatio
         val read=main?.studioReadings()
         val ev=read?.get("Exposure compensation")
-        val level=feed.level?.let{(20*log10(it.coerceAtLeast(.0001))).roundToInt().toString()+" dB"}?:read?.get("Movie audio")?:"—"
+        val level=feed.level?.takeIf{active}?.let{(20*log10(it.coerceAtLeast(.0001))).roundToInt().toString()+" dB"}?:read?.get("Movie audio")?:"—"
         val dims=feed.dimensions?.replace(" ","")?.substringAfter("×")?.takeIf{it.length<6}?.plus("p")
         update("Mode",page.name+"  ▾\n"+e.mode().title)
         update("Audio","MIC\n"+level)
-        update("Format",dims?:if(e.mode().still)"Photo" else "Format")
+        update("Format",if(e.mode().still)"Photo" else RecordingResolution.owner23(a)?.finder52()?:dims?:"Format")
         update("Status",if(active)clock27(feed.elapsed()) else if(alert!="")alert else if(e.camera()==null)"Starting" else "Ready  ›")
         words["Status"]?.setTextColor(if(active||alert!="")0xffff9985.toInt() else accent)
         update("Exposure",if(ev==null||ev=="—")"EV" else "EV  "+ev)
         update("Lens",if(zoom==null)"Lens" else String.format(Locale.US,if(style.name=="BRASS")"Lens   %.2f×   ▾" else "%.1f×",zoom))
         words["Shutter"]?.contentDescription=if(active)"Stop" else if(e.mode().still)"Take photo" else "Record"
         if(style.name=="SIGNAL"||sheet.page=="Scopes"){
-            if(now-prevScope>750 && !active && !a.isFinishing){
+            if(now-prevScope>(if(active)1450 else 760) && alert.isEmpty() && !a.isFinishing && a.hasWindowFocus() && !(active && fpage52())){
                 prevScope=now
                 runCatching{(e.preview as? PreviewView)?.bitmap?.let{
                     Canvas(probe).drawBitmap(it,null,Rect(0,0,96,54),null);it.recycle()
                     probe.getPixels(colours,0,96,0,0,96,54);scope.fill(0)
                     for(c in colours)scope[(((c shr 16 and 255)*54+(c shr 8 and 255)*183+(c and 255)*19) shr 11).coerceIn(0,31)]++
-                    scopeCount=colours.size
+                    scopeCount=colours.size;freshScope=now
                 }}
             }
         }
@@ -437,8 +450,14 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
                 return true
             }
         }
+        if(event.actionMasked==MotionEvent.ACTION_DOWN)consumeOutside=false
+        if(consumeOutside)return true
         if(sheet.active){
-            if(event.actionMasked==MotionEvent.ACTION_DOWN)sheet.outside(event)
+            if(event.actionMasked==MotionEvent.ACTION_DOWN){
+                val key=words.values.any{v->event.x-lower.x>=v.left && event.x-lower.x<v.right && event.y>=v.top && event.y<v.bottom}
+                sheet.outside(event)
+                if(!sheet.active && !key){consumeOutside=true;return true}
+            }
             sheet.touch(event)
         }
         return super.dispatchTouchEvent(event)
@@ -475,7 +494,7 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
                 val start=top+63;val end=H-footer-15
                 bar(10,start,43,end);type("dB",18,start+17)
                 for(i in 0..23){val y=end-12-i*(end-start-38)/24
-                    bar(17,y-3,36,y,if(feed.level!=null && feed.history.last()*24>=i)if(i>20)0xffee6345.toInt() else accent else 0xff435267.toInt())}
+                    bar(17,y-3,36,y,if(rolling && feed.level!=null && feed.history.last()*24>i)if(i>20)0xffee6345.toInt() else accent else 0xff435267.toInt())}
                 for(i in 0..40)bar(12+i*(W-24)/40,H-footer+5,13+i*(W-24)/40,H-footer+if(i%5==0)15 else 9,if(i%5==0)accent else 0xff677588.toInt())
                 if(rolling)bar(12,H-footer+3,12+((W-24)*(feed.elapsed()%60000)/60000).toInt(),H-footer+5,accent)
                 for(k in listOf("Lens","Exposure"))words[k]?.let{bar((it.x/d).toInt(),(it.y/d).toInt(),W,(it.y/d).toInt()+48)}
@@ -487,8 +506,8 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
             "SIGNAL"->words["Scopes"]?.let{
                 val x=(it.x/d).toInt();val y=(it.y/d).toInt()
                 bar(x,y,x+86,y+64);val max=scope.maxOrNull()?.coerceAtLeast(1)?:1
-                if(!rolling)for(i in scope.indices)bar(x+10+i*2,y+60-20*scope[i]/max,x+12+i*2,y+60,accent)
-                if(scopeCount>0 && !rolling && scope.last()>scopeCount/20)type("HIGH",x+6,y+14,10f,0xffffaf58.toInt())
+                if(hasScope)for(i in scope.indices)bar(x+10+i*2,y+60-20*scope[i]/max,x+12+i*2,y+60,accent)
+                if(hasScope && scope.last()>scopeCount/20)type("HIGH",x+6,y+14,10f,0xffffaf58.toInt())
             }
             "RELAY"->{
                 bar(0,H-footer,W/3,H-footer+2,accent)
@@ -498,9 +517,11 @@ internal class Finder52(val island:LiveIsland,val deck:View,val busy:()->Boolean
             }
             else->Unit
         }
-        val info=previewStyle?.let{"Preview   /   "+skinName52(it)}?:workText.ifEmpty{alert}.ifEmpty{feed.audioWarning?:""}.ifEmpty{if(SystemClock.elapsedRealtime()<until)flash else ""}
+        val info=previewStyle?.let{"Preview   /   "+skinName52(it)}?:alert.ifEmpty{if(rolling)feed.audioWarning.orEmpty() else ""}.ifEmpty{if(SystemClock.elapsedRealtime()<until)flash else workText}
         if(info.isNotEmpty()){
-            val x=(W-244)/2;bar(x,top+57,x+244,top+87);type(info.take(33),x+10,top+77,12f)
+            val y=top+when(style.name){"RELAY"->94;"SIGNAL","ORBIT"->126;else->57}
+            val x=(W-232)/2
+            bar(x,y,x+232,y+30);type(info.take(33),x+8,y+20,12f)
         }
         c.restore()
     }

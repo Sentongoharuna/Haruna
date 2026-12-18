@@ -179,6 +179,8 @@ internal class RecordingResolution(
     fun selectRate(value:Int?) { write("fps",value?.toString() ?: "Auto") }
     fun selectHdr(value:String) { write("hdr",value) }
     fun selectSize(value: String) { if (!recording() && lens.isNotEmpty()) { write("size",value); rebind() } }
+    fun finder52()=delivered?.let{ "${minOf(it.width,it.height)}p" }?:wanted.takeUnless{it=="Auto"}
+    fun description52()=listOf(active(),fpsLabel,rangeLabel,decision).filterNotNull().joinToString("  ·  ")
     private fun active() = delivered?.let { dimensions(it) } ?: "Waiting for video"
     private fun tagOn(key: String) = prefs.getBoolean("resolution.${page.name}.tag.$key",key=="size")
     fun button(): Button = WorkflowSetup.button(host,"Resolution","camera_resolution") { show() }.also {

@@ -39,6 +39,7 @@ internal object Codec51{
             try{
                 codec.configure(format,null,null,if(encode)MediaCodec.CONFIGURE_FLAG_ENCODE else 0)
                 codec.start()
+                android.util.Log.i("DU52","Selected "+codec.name+"  "+(if(encode)"encoder" else "decoder")+"  "+if(android.os.Build.VERSION.SDK_INT>=29 && codec.codecInfo.isHardwareAccelerated)"hardware" else "platform")
                 return codec
             }catch(e:Exception){runCatching{codec.release()};throw e}
         }

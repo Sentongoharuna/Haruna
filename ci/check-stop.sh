@@ -11,7 +11,7 @@ save27(){
     adb exec-out run-as "$pkg" cat "files/stop49/$filename" > "stop-evidence/$filename"
   done
   timeout 25s adb pull /sdcard/Pictures/develop.uganda/. stop-evidence/ || true
-  adb logcat -d -s DU27 DU49 DU50 DU51 DU51 DU_DESIGN AndroidRuntime MediaCodecVideoRenderer TransformerInternal > stop-evidence/log.txt || true
+  adb logcat -d -s DU27 DU49 DU50 DU51 DU52 DU_DESIGN AndroidRuntime MediaCodecVideoRenderer TransformerInternal > stop-evidence/log.txt || true
 }
 trap save27 EXIT
 timeout 90s adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'

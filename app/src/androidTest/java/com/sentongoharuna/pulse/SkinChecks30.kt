@@ -62,26 +62,40 @@ private fun grid52(test:Instrumentation,app:Context,fold:Boolean,rest:Boolean)=w
                   check(visible.size in 6..13){visible.toString()}
                   val bounds=visible.map{requireNotNull(Rect.unflattenFromString(it.substringAfterLast("@")))}
                   for((i,b)in bounds.withIndex()){
-                    check(b.width()>=47*app.resources.displayMetrics.density && b.height()>=47*app.resources.displayMetrics.density){name+visible}
+                    check(b.width()>=48*app.resources.displayMetrics.density && b.height()>=48*app.resources.displayMetrics.density){name+visible}
                     for(prev in bounds.take(i))check(!Rect.intersects(b,prev)){name+visible}
                   }
                   report.appendText(name+"|"+visible.size+"|"+visible.joinToString("|")+"\n")
                 }
                 saveWorkflowScreenshot(test,app,name)
                 if(page==DevelopUgandaCameraPage.MAIN){
-                    val id=when(k.name){"BRASS"->"Exposure";"VALVE"->"Audio";"RELAY"->"Sources";"ORBIT"->"Fan";"MATRIX"->"Shoot";else->"Scopes"}
+                    val id=when(k.name){"BRASS"->"Exposure";"VALVE"->"Meter";"RELAY"->"Sources";"ORBIT"->"Fan";"MATRIX"->"Shoot";else->"Scopes"}
                     click("finder52_"+id)
                     SystemClock.sleep(400)
                     saveWorkflowScreenshot(test,app,"Panel-"+k.name+"-"+suffix)
                     if(id=="Fan")click("finder52_QMAIN")
                     click("tool52_close")
                     if(k.name=="BRASS"){
+                        click("finder52_QMAIN")
+                        click("tool52_Layout")
+                        click("tool52_20s")
+                        val pref=Touch52.prefs(app)
+                        check(pref.getInt("BRASS.timeout",0)==20)
+                        click("tool52_close")
+                        click("finder52_Exposure")
+                        click("tool52_pin")
+                        check(pref.getBoolean("keep.BRASS.Exposure",false))
+                        click("tool52_pin")
+                        click("tool52_close")
                         for(tool in listOf("Mode","Lens","Picture","Format","Status","QMAIN","Focus")){
                             click("finder52_"+tool)
                             waitFor(tool){find("tool52_close")?.isShown==true}
                             if(tool=="QMAIN"){
+                                saveWorkflowScreenshot(test,app,"Finder-QMAIN-"+suffix)
                                 click("tool52_Skins")
                                 click("tool52_skin_SIGNAL")
+                                SystemClock.sleep(480)
+                                saveWorkflowScreenshot(test,app,"Finder-Preview-"+suffix)
                                 click("finder52_Cancel")
                                 check(InterfaceSkin.active(app).instrument30==k)
                             }else click("tool52_close")

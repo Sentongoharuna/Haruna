@@ -74,6 +74,20 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             SystemClock.sleep(7200)
             log("Private preview frames submitted during recording "+ui{live.encoded50})
             shot("03b-Live")
+            ui{
+                val finder=requireNotNull(find("finder52") as? Finder52)
+                finder.sheet.show("Tracking")
+                check(find(tag)?.isShown==true && host.studioRecording())
+                live.clear52=true
+                check(live.enabled && live.continuous50)
+            }
+            SystemClock.sleep(550)
+            shot("03c-Tracking")
+            ui{
+                (find("finder52") as Finder52).sheet.close()
+                check(live.enabled && live.continuous50 && host.studioRecording())
+                live.clear52=false
+            }
             val limit50=SystemClock.elapsedRealtime()+85000L
             while(ui{live.recordedMs50}<16500L && SystemClock.elapsedRealtime()<limit50){
                 check(ui{live.continuous50 && host.studioRecording()}){"Unexpected segment before Stop"}
