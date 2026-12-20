@@ -63,7 +63,7 @@ internal object CameraPreviewStyle {
     }
 
     fun labelTree(view: View) {
-        if (view is LiveIsland || view is QMainStateTag || view.tag=="engine20_sheet" || view.tag=="live21_sheet") return
+        if (view is Finder54 || view is LiveIsland || view is QMainStateTag || view.tag=="engine20_sheet" || view.tag=="live21_sheet") return
         if (view is TextView && view !is EditText) {
             if (view is Button || view.isClickable) {
                 clearControl(view)

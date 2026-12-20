@@ -109,8 +109,14 @@ internal fun Finder54.customise(id:String){
             resize("recordSize","Shutter width · dp",48,78,64)
             resize("offset","Shutter position · dp",-20,20,0)
             resize("size","Text adjustment · sp",0,5,0)
-            val type=row()
-            for((i,s)in listOf("Regular","Medium","Mono").withIndex())key(type,s,on=num("font",0)==i){put("font",i);layoutKeys();show(panel)}
+            resize("panelWidth","Panel width · dp",288,480,if(wide)368 else 434)
+            resize("panelHeight","Panel height · percent",24,74,if(wide)65 else 47)
+            option("Avoid the guest or focus point","protect",true)
+            val fonts=listOf("Regular","Medium","Mono","Condensed","Light")
+            for(chunk in fonts.indices.chunked(3)){
+                val type=row()
+                for(i in chunk)key(type,fonts[i],on=num("font",0)==i){put("font",i);layoutKeys();show(panel)}
+            }
             option("Left hand","left");option("Adaptive transparency","adaptive",true);option("Focus tools on tap","focusTips",true)
             info("Adjustment strip    /    tap to show, hide or move")
             val slots=str("slots","Lens|ISO|Shutter|White|EV").split("|").toMutableList()

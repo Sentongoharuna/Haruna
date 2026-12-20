@@ -174,6 +174,21 @@ internal object FieldLab53 {
                 })
                 if(reliable.isEmpty())title("Insufficient lateral parallax for relative depth. Move sideways slowly, keeping the subject still.")
                 else{
+                    if(n==10){
+                        val pairs=paths.map{FrameStudy53.relative(it)}
+                        var pair=pairs.indexOf(reliable)
+                        val selectedPair=title("")
+                        fun describePair(){
+                            selectedPair.text=time47(list[pair].ms)+" → "+time47(list[pair+1].ms)+"   ·   "+
+                                if(pairs[pair].isEmpty())"Insufficient parallax" else pairs[pair].size.toString()+" relative points"
+                        }
+                        describePair()
+                        if(paths.size>1)Studies54.slider(a,root,paths.lastIndex,pair,"3D pair"){pair=it;describePair()}
+                        button("Rotate and zoom in 3D"){
+                            if(pairs[pair].isEmpty())toast(a,"Choose a pair with sufficient lateral movement")
+                            else Cloud54.open(a,pairs[pair],time47(list[pair].ms)+" → "+time47(list[pair+1].ms))
+                        }
+                    }
                     button("View relative depth   ·   "+reliable.size+" points"){display(FrameStudy53.plot(reliable,true),"Estimated depth from disparity · unknown scale")}
                     button("Export relative point cloud"){save(a,"application/octet-stream","DU-relative.ply"){it.write(FrameStudy53.cloud(reliable).toByteArray())}}
                 }

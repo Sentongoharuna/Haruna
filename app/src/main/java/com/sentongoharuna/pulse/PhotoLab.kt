@@ -100,6 +100,7 @@ internal object PhotoLab {
     fun remember(c:Context,p:DevelopUgandaCameraPage,original:Uri,blend:Uri?,line:String) {
         previous(c).edit().putString("$p.uri",original.toString()).putString("$p.blend",blend?.toString())
             .putString("$p.info",line).apply()
+        Contact54.append(c,p,original,blend,line)
         PhotoWidget.refresh(c)
     }
     fun info(c:Context,p:DevelopUgandaCameraPage)=previous(c).getString("$p.info",null)

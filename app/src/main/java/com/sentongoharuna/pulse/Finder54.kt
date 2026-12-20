@@ -82,6 +82,11 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
     val updaters=mutableListOf<()->Unit>()
     val releases=mutableListOf<()->Unit>()
     val old=mutableMapOf<View,Int>()
+    private val monitors=mutableMapOf<View,Float>()
+    private fun restoreMonitors(){
+        monitors.forEach{(v,value)->v.alpha=value}
+        monitors.clear()
+    }
     val tagged=listOf("camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel",
         "v250_left_edge_zone","v250_right_edge_zone","f12_identity_badge","f12_status_strip","main_exposure_status",
         "du.live.coach","v237_live_top_panel","v237_live_output_status","sk30_zoom","sk30_ev","camera_open_workflow",
@@ -114,7 +119,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         return TextView(a).apply{
             isHapticFeedbackEnabled=false
             tag="f54_"+id;text=s;gravity=Gravity.CENTER;isFocusable=true
-            typeface=Typeface.create(listOf("sans-serif","sans-serif-medium","monospace")[num("font",0)],0)
+            typeface=Typeface.create(listOf("sans-serif","sans-serif-medium","monospace","sans-serif-condensed","sans-serif-light")[num("font",0).coerceIn(0,4)],0)
             textSize=(size+num("size",0)).toFloat();includeFontPadding=false
             setTextColor(ink);minHeight=dp(48);minWidth=dp(48)
             setPadding(dp(3),0,dp(3),0)
@@ -182,6 +187,17 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             if(v.visibility==VISIBLE){old.putIfAbsent(v,VISIBLE);v.visibility=INVISIBLE}
         }
         hide(deck);hide(island)
+        // Both controls are installed on the window content, outside the preview host.
+        hide(find<View>("camera_mode_settings"));hide(find<View>("du.live.coach"))
+        if(!clean && flag("monitorOverlay"))restoreMonitors()else{
+            fun legacy(v:View){
+                if(v===this || v===e.preview || v===deck || v===island)return
+                if(v is DevelopUgandaDirectorOverlayView || v is DevelopUgandaV255ProMonitorView){
+                    monitors.putIfAbsent(v,v.alpha);v.alpha=0f
+                }else if(v is ViewGroup)for(i in 0 until v.childCount)legacy(v.getChildAt(i))
+            }
+            legacy(host)
+        }
         island.isHapticFeedbackEnabled=false
         for(id in listOf("gi4_professional_record_tally","du_live_shutter","m4_record"))host.findViewWithTag<View>(id)?.isHapticFeedbackEnabled=false
         for(id in tagged){
@@ -211,7 +227,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
     }
     fun unload(){updaters.clear();releases.forEach{it()};releases.clear();body.removeAllViews()}
     fun dismiss(){
-        unload();panel="";pin=false;moving=false;tray.visibility=GONE;back.isEnabled=false
+        unload();panel="";pin=false;below=false;moving=false;tray.visibility=GONE;back.isEnabled=false
         if(trial!=null){trial=null;layoutKeys()}
         graph.invalidate()
     }
@@ -238,7 +254,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
     }
     fun layoutKeys(){
         if(!active || width<=0 || height<=0)return
-        chrome.removeAllViews();items.clear();previous=skin
+        chrome.removeAllViews();items.clear();previous=skin;conceal()
         val ins=rootWindowInsets
         inset=max(dp(6),max(ins?.systemWindowInsetLeft?:0,ins?.systemWindowInsetRight?:0))
         upper=max(dp(8),ins?.systemWindowInsetTop?:0)
@@ -248,7 +264,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         val base=width/2
         val recWidth=dp(num("recordSize",64))
         val sy=lower
-        val centre=if(w>=dp(344))base+dp(num("offset",0))else base
+        val centre=base+dp(num("offset",0)).coerceIn(-max(0,(w-recWidth)/2-dp(96)),max(0,(w-recWidth)/2-dp(96)))
         place(shutter,centre-recWidth/2,sy,recWidth,dp(64),this)
         fun strip(ids:List<String>,x:Int,y:Int,span:Int,height:Int,framed:Boolean=false){
             if(ids.isEmpty())return
@@ -258,9 +274,11 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             for(id in ids){
                 val v=paintKey(id,id,if(id in listOf("QMAIN","LUTs"))13 else 12){route(id)}
                 if(id=="Fan")fanGesture(v)
+                if(id=="Meters")v.contentDescription="Audio level and microphone controls"
+                if(id=="Scopes")v.contentDescription="Enlarge live exposure scope"
                 if(skin==Instrument30.MATRIX && !framed)v.background=a.plate15(0xb30f2234.toInt(),0x80567388.toInt(),5)
                 v.maxLines=2;v.ellipsize=android.text.TextUtils.TruncateAt.END
-                if(Build.VERSION.SDK_INT>=26)v.setAutoSizeTextTypeUniformWithConfiguration(10,14+num("size",0),1,android.util.TypedValue.COMPLEX_UNIT_SP)
+                if(Build.VERSION.SDK_INT>=26)v.setAutoSizeTextTypeUniformWithConfiguration(10+num("size",0),14+num("size",0),1,android.util.TypedValue.COMPLEX_UNIT_SP)
                 strip.addView(v,LinearLayout.LayoutParams(0,-1,if(id=="Camera")1.32f else if(id=="Status")1.24f else 1f))
                 items[id]=v
             }
@@ -270,6 +288,8 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         if(!clean){
             val n=when(p){Cam19.INTERVIEW->"Guest";Cam19.LIVE->"Direct";Cam19.TIKTOK->"Retake";Cam19.STATUS->"Trim";else->"Review"}
             val l=if(skin==Instrument30.ORBIT)"Fan" else "LUTs"
+            val baseStrip=View(a).apply{background=a.plate15(Color.argb(max(166,shade),8,16,24),0x38678ca3,14)}
+            place(baseStrip,inset,sy,w,dp(64))
             val sides=if(leftHand)listOf("Flip",n,l,"QMAIN")else listOf("QMAIN",l,n,"Flip")
             strip(sides.take(2),inset,sy,centre-inset-recWidth/2,dp(64))
             strip(sides.takeLast(2),centre+recWidth/2,sy,width-inset-centre-recWidth/2,dp(64))
@@ -325,7 +345,12 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             "Guest" to if(live?.enabled!=true)"Consent" else if(face==null || face.active<0)"Find face" else "Guest "+face.track,
             "Meters" to "","Scopes" to "")
         for((id,v)in items){
-            val label=labels[id]?:id
+            val label=when{
+                id=="Lens" && ex?.pinned==true->"AF LOCK\n"+labels["Lens"].orEmpty().substringAfterLast('\n')
+                id=="ISO" && f?.locked==true && ex?.manual!=true->"AE LOCK\n"+(f.iso?:"—")
+                id=="White" && f?.whiteLocked==true->"WB LOCK\n"+(readings["White balance"]?:"—")
+                else->labels[id]?:id
+            }
             if(v.text!=label)v.text=label
             v.setTextColor(when(id){
                 "Status"->if(shooting)tint("Record",0xffff7878.toInt())else accent
@@ -361,7 +386,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             (feed.gaps?:0L)>0->"Frame gaps   "+feed.gaps
             else->""
         }
-        if(warning!=oldWarning && warning!="")feedback(if(warning=="Storage low")"Storage" else "Error")
+        if(warning.substringBefore("   ")!=oldWarning.substringBefore("   ") && warning!="")feedback(if(warning=="Storage low")"Storage" else "Error")
         val k=jobs.getString("latest",null)
         val pct=jobs.getInt(k+"percent",-1)
         if(progress in 0..99 && pct==100)feedback("Export")
@@ -376,7 +401,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             active=enabled
             if(enabled){visibility=VISIBLE;conceal();layoutKeys()}
             else{
-                island.isHapticFeedbackEnabled=true
+                restoreMonitors();island.isHapticFeedbackEnabled=true
                 for(id in listOf("gi4_professional_record_tally","du_live_shutter","m4_record"))find<View>(id)?.isHapticFeedbackEnabled=true
                 dismiss();old.forEach{(v,i)->if(v.visibility==INVISIBLE)v.visibility=i};old.clear()}
         }
@@ -423,15 +448,8 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         }
     }
     fun position(){
-        val face=live?.sample()?.let{it.boxes.getOrNull(it.active)}
-        val x=face?.centerX()?:focusX
-        val y=face?.centerY()?:focusY
-        val w=if(wide)dp(368)else min(width-inset*2,dp(434))
-        val lo=upper+level+dp(4)
-        val limit=lower-lo-dp(5)
-        val h=if(trial!=null)dp(58)else min(limit,max(dp(165),min(dp(480),(height*if(wide).65f else .47f).toInt())))
-        val side=if(wide && x<.5f)width-inset-w else if(wide)inset else (width-w)/2
-        place(tray,side,if((y>.55f && !below) || (y<=.55f && below))lo else lower-h-dp(5),w,h,this)
+        val bounds=panelBounds54()
+        place(tray,bounds.left,bounds.top,bounds.width(),bounds.height(),this)
     }
     fun show(name:String){
         if(name=="")return

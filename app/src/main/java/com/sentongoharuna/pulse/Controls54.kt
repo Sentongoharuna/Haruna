@@ -26,7 +26,7 @@ internal fun Finder54.bank(i:Int):List<String>{
 }
 private fun Finder54.allTools():List<String> = (listOf("QMAIN","Camera","Lens","ISO","Shutter","White","EV","Mic","Format","Focus",
     "LUTs","Scopes","Scenes","Settings","Profiles","Presets","Adjustments","Skins","Designer","Feedback","Clean","Picture",
-    "Tools","Modes","Original QMAIN","Engine","Dials","Optics","Frame guides","Flip","Mark","Prepare","Shoot","Direct","Console",
+    "Tools","Modes","Original QMAIN","Engine","Dials","Optics","Frame guides","Help","Live Cut Director","Flip","Mark","Prepare","Shoot","Direct","Console",
     "Workflow","Review","Output","Deliver","Device","Storage","Metadata","History","Verification","Layout","Island","Search",contextTool)+
     (1..12).map{"Tool "+it+"  ·  "+FieldLab53.names[it]}+if(p==Cam19.INTERVIEW)listOf("Guest","Readings","Interview settings","Import interview","Details")else emptyList()).distinct()
 private fun Finder54.tools(ids:List<String>,cols:Int=3){for(line in ids.chunked(cols)){val r=row();line.forEach{id->key(r,id,"go"+id){route(id)}}}}
@@ -60,6 +60,8 @@ internal fun Finder54.route(id:String){
         "Tools"->show("Tools")
         "Workflow"->launch{press("camera_open_workflow")}
         "Settings"->launch{press("camera_mode_settings")}
+        "Help"->launch{press("du.live.coach")}
+        "Live Cut Director"->launch{a.startActivity(Intent(a,DevelopUgandaV264LiveCutDirectorActivity::class.java))}
         "Original QMAIN"->launch{press("v287_main_q_button")}
         "Deliver"->launch{a.startActivity(Intent(a,DevelopUgandaDeliveryQueueActivity::class.java))}
         "Console"->launch{Studio19.open(a,p)}
@@ -119,7 +121,9 @@ private fun Finder54.search(){
     body.addView(box,-1,dp(54))
     val results=LinearLayout(a).also{it.orientation=LinearLayout.VERTICAL;body.addView(it,-1,-2)}
     val dials=e.main?.let{cam->(0..5).flatMap{runCatching{cam.viewfinderDials(it)}.getOrDefault(emptyList())}}.orEmpty()
-    val aliases=mapOf("White" to "temperature kelvin tint white balance", "Scopes" to "waveform histogram RGB parade false colour", "Mic" to "audio microphone gain", "Format" to "resolution fps codec video","LUTs" to "colour grading intensity picture","Guest" to "consent calibration tracking")
+    val other=e.main?.let{cam->runCatching{cam.proDials(3)}.getOrDefault(emptyList())}.orEmpty()
+    val catalog=(dials+other).distinctBy{it.name}
+    val aliases=mapOf("Verification" to "audio video 1 2 3 export checks analysis jobs", "Feedback" to "vibrate haptics tick lock", "Designer" to "layout density favourites hand font colour transparency", "Retake" to "safe area captions ghost", "Trim" to "duration clip segment length", "Picture" to "grade profiles studio", "Console" to "scene take director", "Modes" to "pro expert video photo slow motion hyperlapse", "Lens" to "zoom focal length", "History" to "questions answers bookmarks notes transcript", "Device" to "battery storage heat memory temperature", "Adjustments" to "recent changes undo", "Focus" to "lock loupe magnification track", "Engine" to "advanced", "White" to "temperature kelvin tint white balance", "Scopes" to "waveform histogram RGB parade false colour", "Mic" to "audio microphone gain", "Format" to "resolution fps codec video","LUTs" to "colour grading intensity picture","Guest" to "consent calibration tracking")
     fun filter(s:String){
         results.removeAllViews()
         val dest=if(assign==-2)2 else group
@@ -137,7 +141,7 @@ private fun Finder54.search(){
                 assign=-2;group=dest;show("QMAIN")
             }
         }
-        if(s.isNotBlank())for(d in dials.distinctBy{it.name}.filter{it.name.contains(s,true)}){
+        if(s.isNotBlank())for(d in catalog.filter{it.name.contains(s,true) || it.detail.contains(s,true)}){
             key(row(results),d.name+"   "+d.value){if(d.open!=null)launch{d.open.invoke()}else{show("Setting");dial(d)}}
         }
     }
@@ -170,6 +174,17 @@ private fun Finder54.zoom(){
         }
         scale("Zoom",300,(300*ln(z.zoomRatio/lo)/span).roundToInt(),{MainZoomReading.ratio(lo*exp(it*span/300))}){
             set((lo*exp(it*span/300)).coerceIn(lo,z.maxZoomRatio))
+        }
+        val stops=e.main?.stops54().orEmpty().filter{it.second in lo*.985f..z.maxZoomRatio*1.015f}
+        if(stops.isNotEmpty()){
+            info("Focal length    ·    Tap a measured ratio. Android chooses the active lens.")
+            for(line in stops.chunked(4)){
+                val r=row()
+                for((focal,ratio) in line){
+                    val target=ratio.coerceIn(lo,z.maxZoomRatio)
+                    key(r,fmt("%.1f mm",focal)+"\n"+MainZoomReading.ratio(target),on=abs(z.zoomRatio-target)<.025f){set(target);show("Lens")}
+                }
+            }
         }
         val choices=listOf(lo,1f,2f,3f,5f,10f,z.maxZoomRatio).distinct().filter{it in lo..z.maxZoomRatio}
         for(line in choices.chunked(4)){val r=row();for(q in line)key(r,MainZoomReading.ratio(q),on=abs(z.zoomRatio-q)<.02f){set(q);show("Lens")}}
@@ -213,8 +228,14 @@ private fun Finder54.light(id:String){
         }else info(if(shooting)"Manual settings held for this recording." else "Manual sensor control needs a supported lens and a current reading.")
     }
     if(!shooting){
-        if(c.ae)toggle("Hold exposure","lockAE",sensor.wantAe){sensor.choose(it,sensor.wantWb);feedback("Lock")}
-        if(c.wb)toggle("Hold white balance","lockWB",sensor.wantWb){sensor.whiteBalance(it);feedback("Lock")}
+        if(c.ae)toggle("Hold exposure","lockAE",sensor.wantAe){
+            val last=sensor.wantAe;sensor.choose(it,sensor.wantWb);feedback("Lock")
+            remember("Exposure hold",if(it)"On" else "Off"){sensor.choose(last,sensor.wantWb)}
+        }
+        if(c.wb)toggle("Hold white balance","lockWB",sensor.wantWb){
+            val last=sensor.wantWb;sensor.whiteBalance(it);feedback("Lock")
+            remember("White balance hold",if(it)"On" else "Off"){sensor.whiteBalance(last)}
+        }
         key(row(),"Advanced exposure and metering"){launch{ExposurePanel.show(a,sensor)}}
     }
     tools(listOf("ISO","Shutter","EV"))
@@ -232,7 +253,9 @@ private fun Finder54.focusWhite(id:String){
         info("Tap the picture to move focus. The loupe affects the preview only.")
     }else{
         watch{"Balance    "+(e.main?.studioReadings()?.get("White balance")?:"—")}
-        if(sensor!=null && !shooting)toggle("Lock white balance","wb",sensor.wantWb){sensor.whiteBalance(it)}
+        if(sensor!=null && !shooting)toggle("Lock white balance","wb",sensor.wantWb){
+            val last=sensor.wantWb;sensor.whiteBalance(it);remember("White balance hold",if(it)"On" else "Off"){sensor.whiteBalance(last)}
+        }
     }
     if(!shooting && sensor?.tools!=null){
         sensor.tools?.addPanel(body,live={sensor.previewOptics()}){find<ModeMonitor>("m4_monitor")?.refresh()}
@@ -250,7 +273,12 @@ private fun Finder54.sound(){
     info("Detected inputs    "+routes.orEmpty().map{it.productName.toString()}.distinct().joinToString("  ·  ").ifBlank{"No route reported"})
     if(!shooting){
         e.main?.viewfinderDials(5)?.filter{it.name.contains("Movie audio",true)}?.forEach{dial(it)}
-        key(row(),"Input, monitoring and supported gain"){launch{
+        val wav=e.main?.audioDials54().orEmpty()
+        if(wav.isNotEmpty()){
+            info("Separate safety WAV    ·    Android routes the MP4 microphone independently.")
+            wav.forEach{dial(it)}
+        }else info("The active recording path uses system microphone routing. Separate WAV controls require the supported Main camera mode.")
+        key(row(),"Input and monitoring"){launch{
             when(val host=a){
                 is DevelopUgandaCameraActivity->host.openStudioAudio()
                 is DevelopUgandaLiveActivity->host.audio54(shutter)
@@ -309,11 +337,14 @@ internal fun Finder54.populate(id:String){
         "Source","Direct"->{
             info(if(p==Cam19.LIVE)"Camera preview    ·    Local "+if(shooting)"recording" else "standby" else "Preview    ·    "+IslandDesk.name(p))
             tools(listOf("Flip","Mic","Mark","Console","Workflow","Settings"))
+            key(row(),"Live Cut Director    /    Connected cameras"){route("Live Cut Director")}
+            info("Use Director for preview, programme selection and recorded edit decisions. The independent RTMPS sender uses its own camera.")
             if(p==Cam19.LIVE)key(row(),"Open real RTMPS output and backup controls"){launch{a.startActivity(Intent(a,DevelopUgandaRtmpsLiveActivity::class.java))}}
             else key(row(),"Open Live Cam"){launch{press("camera_tab_LIVE")}}
             info("Cut adds a timeline event. A second source or return feed requires a connected production route.")
         }
         "Scopes"->{
+            option("Original director and exposure readings","monitorOverlay")
             val scopeView=Meter54(this,true);body.addView(scopeView,-1,dp(154));updaters+={scopeView.invalidate()}
             watch{graph.scopeReport};tools(listOf("ISO","Shutter","Focus","White","EV","Tool 3"))
         }

@@ -75,6 +75,7 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
         var clockOffsetMs: Long? = null,
         var connected: Boolean = false,
         var recording: Boolean = false,
+        var received54: Long = 0,
         var frameTick: Int = 0
     )
 
@@ -97,6 +98,9 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
     private lateinit var cutListStatus: TextView
     private lateinit var previewBus: ImageView
     private lateinit var programBus: ImageView
+    private var program54=false
+    private val compact54 get()=resources.configuration.screenWidthDp<600
+    private lateinit var source54:TextView
     private var handoffSuggestion = ""
     private val exportRequestCode = 2641
 
@@ -221,6 +225,16 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
             }
             previewBus = bus("Preview", gold)
             programBus = bus("Program", red)
+            if(compact54){
+                val choice=LinearLayout(this@DevelopUgandaV264LiveCutDirectorActivity)
+                fun select54(text:String,output:Boolean){
+                    choice.addView(action(text,if(output)red else gold){program54=output;updateBuses()},LinearLayout.LayoutParams(0,dp(48),1f))
+                }
+                select54("Preview",false);select54("Program",true)
+                addView(choice)
+            }
+            source54=label("Waiting for connected cameras",12f,white,false)
+            addView(source54)
             addView(buses)
             val row = LinearLayout(this@DevelopUgandaV264LiveCutDirectorActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -591,6 +605,7 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
                     runOnUiThread {
                         if (alive && slot.connected && bitmap != null && slot.host.text.toString().trim() == host &&
                             slot.pin.text.toString().trim() == pin) {
+                            slot.received54=android.os.SystemClock.elapsedRealtime()
                             slot.preview.setImageBitmap(bitmap)
                             updateBuses()
                         }
@@ -645,8 +660,20 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
             val frame = (slot?.preview?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
             bus.setImageBitmap(frame?.takeIf { slot?.connected == true })
         }
-        update(previewBus, slots.getOrNull(selectedSlot))
-        update(programBus, slots.getOrNull(programSlot))
+        val now=android.os.SystemClock.elapsedRealtime()
+        fun available(id:Int)=slots.getOrNull(id)?.takeIf{it.connected && it.received54>0 && now-it.received54 in 0..6000}
+        val pv=available(selectedSlot)
+        val pg=available(programSlot)
+        val one=selectedSlot==programSlot
+        update(previewBus,pv)
+        update(programBus,pg)
+        (previewBus.parent as View).visibility=if(pv!=null && ((!compact54 && !one) || !program54))View.VISIBLE else View.GONE
+        (programBus.parent as View).visibility=if(pg!=null && ((!compact54 && !one) || program54))View.VISIBLE else View.GONE
+        if(::source54.isInitialized){
+            val status=if(one)"Preview and program share "+(pv?.name?:"one source · waiting for frames")
+                else "Preview "+(pv?.name?:"unavailable")+"    Program "+(pg?.name?:"unavailable")
+            source54.text=status+"    ·    Edit decisions only"
+        }
     }
 
     private fun updateProgramStatus() {

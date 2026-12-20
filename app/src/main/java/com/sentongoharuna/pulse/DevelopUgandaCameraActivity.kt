@@ -638,6 +638,24 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     @Volatile private var zoomObservation: Pair<Float, MainZoomReading.Lens?>? = null
     private val zoomSensorWidths = mutableMapOf<String, Float?>()
 
+    internal fun audioDials54()=if(mainControlsEnabled())proDials(3).filter{
+        it.name.startsWith("WAV ") || it.name=="Record microphone" || it.name=="Microphone route and level test"
+    }else emptyList()
+
+    // Use the base lens at 1× and real sensor widths. A requested ratio is never a guarantee of a physical handoff.
+    internal fun stops54():List<Pair<Float,Float>>{
+        val base=zoomBase?:return emptyList()
+        val frame=freshIrisFrame()?:return emptyList()
+        if(base.logical!=frame.cameraId)return emptyList()
+        val inv=CameraDeviceProbe.latest?:return emptyList()
+        val ref=inv.lens(base.physical)?.characteristics?.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.width?:return emptyList()
+        if(base.focal<=0f || ref<=0f)return emptyList()
+        return inv.lenses.filter{it.id==base.physical || base.logical in it.parents}.flatMap{l->
+            val c=l.characteristics?:return@flatMap emptyList<Pair<Float,Float>>()
+            val width=c[CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE]?.width?:return@flatMap emptyList<Pair<Float,Float>>()
+            c[CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS]?.filter{it>0 && width>0}?.map{it to (it*ref/(base.focal*width))}.orEmpty()
+        }.distinct().sortedBy{it.second}
+    }
     internal fun zoomCaption(): String = camera?.cameraInfo?.zoomState?.value?.let { MainZoomReading.ratio(it.zoomRatio) } ?: "Zoom"
     internal fun zoomDetail(): String {
         val cam = camera ?: return "Waiting for camera"

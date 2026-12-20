@@ -205,6 +205,32 @@ internal fun quietRoutes54(test:Instrumentation,app:Context,fold:Boolean)=with(G
                                 waitFor("Designer"){find("f54_Feedback")?.isShown==true}
                                 saveWorkflowScreenshot(test,app,"Panel54Designer"+suffix)
                                 val surface=ui{requireNotNull(cam.window.decorView.findViewWithTag<Finder54>("finder54"))}
+                                val wasLeft=ui{surface.leftHand}
+                                click("f54_left")
+                                check(ui{surface.leftHand!=wasLeft})
+                                click("f54_left")
+                                check(ui{surface.leftHand==wasLeft})
+                                val originalBank=ui{surface.bank(2)}
+                                ui{surface.show("Tool 1")}
+                                click("f54_tool1")
+                                check(ui{surface.bank(2)!=originalBank})
+                                click("f54_tool1")
+                                check(ui{surface.bank(2)==originalBank})
+                                val points=(0..19).map{i->FrameStudy53.Tie(10+i*7,18+i*3,3+i%4,0)}
+                                ui{
+                                    val valid=FrameStudy53.relative(points)
+                                    check(valid.size==20 && FrameStudy53.relative(points.take(3)).isEmpty())
+                                    val scene=Cloud54(cam,valid)
+                                    scene.layout(0,0,320,240)
+                                    val bmp=android.graphics.Bitmap.createBitmap(320,240,android.graphics.Bitmap.Config.ARGB_8888)
+                                    scene.draw(android.graphics.Canvas(bmp))
+                                    val after=android.graphics.Bitmap.createBitmap(320,240,android.graphics.Bitmap.Config.ARGB_8888)
+                                    scene.move(43f,15f,1.2f);scene.draw(android.graphics.Canvas(after))
+                                    check(!bmp.sameAs(after))
+                                    scene.move(0f,0f,1f);scene.draw(android.graphics.Canvas(after))
+                                    check(bmp.sameAs(after))
+                                    bmp.recycle();after.recycle()
+                                }
                                 for(tool in 1..12){
                                     ui{surface.show("Tool "+tool)}
                                     waitFor("Tool "+tool){find("f54_openTool"+tool)?.isShown==true}

@@ -181,6 +181,7 @@ internal fun Finder54.review54(){
     if(p==Cam19.INTERVIEW){
         val r=row();key(r,"Sessions and answers"){history54()};key(r,"Three videos"){show("Exports")}
     }
+    if(skin==Instrument30.BRASS)Contact54.show(this)
     val photo=PhotoLab.last(a,p)
     if(photo!=null)key(row(),"Inspect latest photo and exposure"){launch{PhotoLab.inspect(a,photo,null,PhotoLab.info(a,p).orEmpty())}}
     if(last!=null){
