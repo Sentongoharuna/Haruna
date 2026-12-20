@@ -164,6 +164,9 @@ internal object WidgetStudio {
                     }
                 }
                 else -> {
+                    page.addView(WorkflowSetup.button(a,"Field Monitor  ·  Preview and pin","widget58_studio"){
+                        a.startActivity(Field58.open(a,DevelopUgandaModeProfiles.selected(a).page).putExtra("preview58",true))
+                    })
                     WidgetTools21.controls(a,page){render(2);changed()}
                     page.addView(WorkflowSetup.button(a,"Customise mode monitor","widget_mode_options"){
                         ModeFaces.setup(a,false){changed()}

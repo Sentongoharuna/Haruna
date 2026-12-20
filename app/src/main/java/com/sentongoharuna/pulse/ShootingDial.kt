@@ -109,6 +109,32 @@ internal class ShootingDial(
         setOnClickListener{show57()}
         setOnLongClickListener{controller?.settings();true}
     }
+    private val tray58=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false;tag="tray58"}
+    private fun pad58(title:String,key:String,stage:Int)=TextView(host).apply{
+        tag=key;text=title
+        gravity=Gravity.CENTER;isSingleLine=true;textSize=12f;isFocusable=true
+        typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+        minHeight=dp(48);setTextColor(Color.WHITE)
+        isSoundEffectsEnabled=false
+        if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        setOnClickListener{
+            val c=controller?:return@setOnClickListener
+            if(c.isRolling)return@setOnClickListener
+            c.feedback("open");Field58.show(host,c.page,stage)
+        }
+    }
+    private val power=pad58("Prepare","power58",1)
+    private val monitor=pad58("Monitor","monitor58",0)
+    private var powerLabel=""
+    fun power58(sample:SignalLights.Sample?){
+        val p=sample?.percent
+        val text=if(p==null || !allowPower)"Prepare" else "⚡  $p%"
+        if(powerLabel==text)return
+        powerLabel=text;power.text=text
+        power.contentDescription="Prepare  ·  "+(if(allowPower && p!=null)"Battery $p percent" else "Check equipment")
+        power.setTextColor(if(p!=null && allowPower && p<=15)Field58.amber else Color.WHITE)
+    }
+    private var allowPower=true
     private val hint=TextView(host).apply{
         tag="mode57_hint";textSize=12f;setTextColor(0xffc2dcee.toInt());gravity=Gravity.CENTER
         setPadding(dp(6),dp(5),dp(6),dp(5));visibility=GONE
@@ -185,6 +211,14 @@ internal class ShootingDial(
     }
     fun style57(){
         controller?.decorate(compact)
+        val page=controller?.page?:Cam19.MAIN
+        val side=Field58.on(host,page,"tiles") && resources.configuration.screenWidthDp>=298
+        allowPower=Field58.on(host,page,"power")
+        for(v in listOf(power,monitor)){
+            v.visibility=if(side)VISIBLE else GONE
+            v.background=Field58.face(host,CameraPreviewStyle.accent(host),20).apply{alpha=210}
+        }
+        monitor.setTextColor(CameraPreviewStyle.accent(host))
         compact.text=current().title+"   ⌃"
         compact.contentDescription=current().title+". Tap for modes, swipe to switch, hold for island settings."
     }
@@ -201,6 +235,7 @@ internal class ShootingDial(
         val work=layoutLevel==2 || current().motion
         bar57.visibility=if(full && work)VISIBLE else GONE
         shortcuts.visibility=if(full && !work)VISIBLE else GONE
+        tray58.visibility=if(next==0)VISIBLE else GONE
         compact.visibility=if(next==0)VISIBLE else GONE
         background=if(full)expandedFace else null
         if(changed){
@@ -230,6 +265,7 @@ internal class ShootingDial(
             setColor(when(level){0->0x9911202b.toInt();1->0xb5081c26.toInt();else->0xc7091019.toInt()})
             setStroke(dp(1).coerceAtLeast(1),0x887d9fb5.toInt())
         }
+        if(skin.instrument30==null)background=Field58.face(host,CameraPreviewStyle.accent(host),20).apply{alpha=233}
         expandedFace=background
         shortcuts.visibility=if(work)GONE else VISIBLE
         rail.visibility=GONE
@@ -319,7 +355,13 @@ internal class ShootingDial(
             params.gravity=Gravity.CENTER_VERTICAL
             item.layoutParams=params
         }
-        addView(compact,LayoutParams(-2,-2).apply{gravity=Gravity.CENTER_HORIZONTAL})
+        val span=if(resources.configuration.screenWidthDp<380)dp(68)else dp(83)
+        tray58.addView(power,LayoutParams(span,dp(48)))
+        compact.maxWidth=dp((resources.configuration.screenWidthDp-170).coerceIn(100,196))
+        compact.ellipsize=android.text.TextUtils.TruncateAt.END
+        tray58.addView(compact,LayoutParams(-2,-2).apply{marginStart=dp(6);marginEnd=dp(6)})
+        tray58.addView(monitor,LayoutParams(span,dp(48)))
+        addView(tray58,LayoutParams(-1,-2))
         addView(hint,LayoutParams(-1,-2))
         addView(rail,LayoutParams(-1,-2))
         addView(shortcuts,LayoutParams(-1,-2))

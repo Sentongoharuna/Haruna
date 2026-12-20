@@ -37,7 +37,11 @@ internal class ProductionPath56(
             }
         }
         fun catalog(a:Activity,routes:List<WorkflowRoute>,home:List<OperatorAction>,changed:()->Unit):List<OperatorAction>{
-            val extras=picture(a)+stages.map{stage->
+            val extras=picture(a)+stages.mapIndexed{i,stage->
+                OperatorAction("monitor58."+stage,stage,"Field Monitor · "+stage){
+                    Field58.show(a,DevelopUgandaModeProfiles.selected(a).page,i)
+                }
+            }+stages.map{stage->
                 OperatorAction("island57."+stage,stage,"Dynamic Islands · "+stage){
                     settings57(a,DevelopUgandaModeProfiles.selected(a).page,stage)
                 }

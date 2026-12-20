@@ -1,0 +1,343 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.*
+import android.os.Bundle
+import android.view.*
+import android.widget.*
+import java.util.Locale
+
+/** Full-screen production monitor. Exiting returns to the camera or the workspace that opened it. */
+class FieldMonitor58Activity:Activity(){
+    private val f=Field58
+    private val prefs by lazy{WorkflowSetup.prefs(this)}
+    private var cam=Cam19.MAIN
+    private var stage=0
+    private var preview=false
+    private var shared=false
+    private var size=1
+    private var index=0
+    private var widget=0
+    private var generation=0
+    private var loadedFor:Cam19?=null
+    private var latest:Field58.Data?=null
+    private lateinit var scroll:ScrollView
+    private lateinit var root:LinearLayout
+    private val scope get()=if(shared)null else cam
+    private val ink get()=Field58.colour(this,cam)
+    private val name get()=f.names[cam.ordinal]
+    private val wide get()=resources.configuration.screenWidthDp>=635
+    private fun dp(n:Int)=px15(n)
+    private fun pad(v:View,x:Int,y:Int)=v.setPadding(dp(x),dp(y),dp(x),dp(y))
+    private fun box(vertical:Boolean=true)=LinearLayout(this).apply{
+        orientation=if(vertical)LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        isBaselineAligned=false
+        gravity=Gravity.CENTER_VERTICAL
+    }
+    private fun LinearLayout.place(v:View,h:Int=-2,space:Int=0,weight:Float=0f){
+        addView(v,LinearLayout.LayoutParams(if(weight>0)0 else -1,if(h<0)h else dp(h),weight).apply{
+            if(orientation==LinearLayout.HORIZONTAL)marginStart=dp(space) else topMargin=dp(space)
+        })
+    }
+    private fun words(label:String,sp:Int=14,tone:Int=f.white,code:Boolean=false)=TextView(this).apply{
+        text=label;textSize=sp.toFloat();setTextColor(tone)
+        typeface=if(code)f.mono else Typeface.create("sans-serif-medium",Typeface.NORMAL)
+        includeFontPadding=false
+        if(code)letterSpacing=.04f
+        gravity=Gravity.CENTER_VERTICAL
+    }
+    private fun key(label:String,id:String,selected:Boolean=false,action:()->Unit)=words(label,14,if(selected)ink else f.white).apply{
+        tag="fm58_"+id
+        gravity=Gravity.CENTER;isFocusable=true;isSelected=selected;maxLines=2
+        minHeight=dp(48);pad(this,4,4)
+        if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        background=if(selected)f.face(this@FieldMonitor58Activity,ink,14,true) else plate15(0xff101e2e.toInt(),0xff384e66.toInt(),14)
+        contentDescription=label
+        setOnClickListener{WorkflowTouch.action(it);action()}
+    }
+    private fun LinearLayout.pair(l:String,id:String,r:String,id2:String,one:()->Unit,two:()->Unit){
+        val row=box(false)
+        row.place(key(l,id,true,one),52,0,1f);row.place(key(r,id2,false,two),52,7,1f)
+        place(row,-2,9)
+    }
+    private fun LinearLayout.eyebrow(label:String){place(words(label.uppercase(Locale.ROOT),12,ink,true),21,15)}
+    private fun LinearLayout.textLine(label:String){place(words(label,14,f.muted),-2,9)}
+    private fun LinearLayout.switch(id:String,label:String){
+        val k=f.pref(scope)+id
+        val check=f.on(this@FieldMonitor58Activity,scope,id)
+        val local=prefs.contains(k)
+        val row=box(false).apply{
+            tag="fm58_option_"+id
+            minimumHeight=dp(54);isFocusable=true
+            background=plate15(0xff0d1b2a.toInt(),0xff30465e.toInt(),14)
+            pad(this,12,7)
+            val desc=box()
+            desc.place(words(label,14))
+            desc.place(words(if(shared)"Shared" else if(local)"This camera" else "Inherited",11,f.muted),-2,3)
+            place(desc,-2,0,1f)
+            val state=words(if(check)"ON   ●" else "○   OFF",12,if(check)ink else f.muted,true).apply{
+                gravity=Gravity.CENTER
+                background=plate15(if(check)f.alpha(ink,24) else 0xff102033.toInt(),if(check)ink else f.edge,18)
+            }
+            addView(state,LinearLayout.LayoutParams(dp(73),dp(32)))
+            contentDescription=label;isSelected=check
+            accessibilityDelegate=object:View.AccessibilityDelegate(){
+                override fun onInitializeAccessibilityNodeInfo(v:View,info:android.view.accessibility.AccessibilityNodeInfo){
+                    super.onInitializeAccessibilityNodeInfo(v,info)
+                    info.className="android.widget.Switch";info.isCheckable=true;info.isChecked=check
+                }
+            }
+            setOnClickListener{WorkflowTouch.action(it);prefs.edit().putBoolean(k,!check).apply();changed()}
+        }
+        place(row,-2,6)
+    }
+    private fun LinearLayout.cycle(id:String,label:String,items:List<String>){
+        val pos=f.index(this@FieldMonitor58Activity,scope,id,items.size)
+        place(key(label+"    /    "+items[pos]+"    ›","cycle_"+id){
+            prefs.edit().putInt(f.pref(scope)+id,(pos+1)%items.size).apply();changed()
+        },50,7)
+    }
+    private fun changed(){
+        Panel58.refresh(this)
+        draw(true)
+    }
+    private fun selectCamera(p:Cam19){
+        cam=p;shared=false
+        if(widget!=0){Panel58.set(this,widget,cam,index);Panel58.refresh(this)}
+        load()
+    }
+    private fun load(){
+        val token=++generation;val camera=cam;val app=applicationContext
+        if(loadedFor!=camera){
+            latest=null;loadedFor=camera
+            root.removeAllViews();root.place(words("Reading "+name+" camera…",17,ink),68)
+        }
+        FieldWidgets.worker.execute{
+            val snapshot=f.read(app,camera)
+            runOnUiThread{
+                if(generation!=token || isDestroyed || isFinishing)return@runOnUiThread
+                val preserve=latest!=null
+                latest=snapshot
+                draw(preserve)
+            }
+        }
+    }
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
+        widget=intent.getIntExtra("widget58",0)
+        cam=f.cameras[(state?.getInt("cam") ?: intent.getIntExtra("camera58",0)).coerceIn(0,4)]
+        stage=(state?.getInt("stage") ?: intent.getIntExtra("step58",0)).coerceIn(0,5)
+        preview=state?.getBoolean("preview") ?: intent.getBooleanExtra("preview58",false)
+        size=(state?.getInt("size") ?: if(wide)2 else 1).coerceIn(0,2)
+        index=(state?.getInt("index") ?: Panel58.page(this,widget)).coerceIn(0,2)
+        shared=state?.getBoolean("shared")?:false
+        val base=FrameLayout(this).apply{setBackgroundColor(f.bg)}
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(base){v,ins->
+            val safe=ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);ins
+        }
+        scroll=ScrollView(this).apply{isFillViewport=true;isVerticalScrollBarEnabled=false}
+        root=box().apply{gravity=Gravity.TOP;pad(this,if(wide)22 else 14,13)}
+        scroll.addView(root,ScrollView.LayoutParams(-1,-2));base.addView(scroll,FrameLayout.LayoutParams(-1,-1))
+        setContentView(base)
+    }
+    override fun onSaveInstanceState(out:Bundle){
+        out.putInt("cam",cam.ordinal);out.putInt("stage",stage);out.putInt("index",index)
+        out.putInt("size",size);out.putBoolean("preview",preview);out.putBoolean("shared",shared)
+        super.onSaveInstanceState(out)
+    }
+    override fun onResume(){super.onResume();load()}
+    override fun onDestroy(){generation++;super.onDestroy()}
+    private fun launch(i:Intent){
+        if(ModeFaces.session()!=null){Toast.makeText(this,"Finish the active recording first",Toast.LENGTH_SHORT).show();return}
+        startActivity(i)
+    }
+    private fun hero(d:Field58.Data):View{
+        val plate=box(false)
+        plate.background=f.face(this,ink,24)
+        pad(plate,12,12)
+        val value=when(stage){3->d.plan;5->d.export?.takeIf{it in 0..100 && f.on(this,cam,"exports")};else->d.ready}
+        val kind=when(stage){3->"SHOTS";5->"EXPORT";else->"READY"}
+        val shade=if(d.warning==null)ink else f.amber
+        val gauge=ImageView(this).apply{
+            setImageBitmap(f.dial(value,kind,shade))
+            contentDescription=kind+" "+(value?.let{"$it percent"}?:"unavailable")
+        }
+        val diameter=dp(if(wide)119 else 113)
+        plate.addView(gauge,LinearLayout.LayoutParams(diameter,diameter))
+        val lines=box()
+        val phase=when(stage){
+            1->"Equipment";2->f.mode(this,cam).title;3->"Shot plan";4->"Review";5->"Delivery";else->name+" Cam"
+        }
+        lines.place(words("0"+(stage+1)+"  /  "+f.steps[stage].uppercase(Locale.ROOT),12,shade,true))
+        lines.place(words(phase,24),-2,7)
+        val state=when{
+            d.active!=null->"Recording  ·  "+f.names[d.active.ordinal]
+            d.warning!=null->d.warning.orEmpty()
+            stage==5 && f.on(this,cam,"exports")->d.output
+            stage==4->if(d.last)"Last video available" else "No saved video yet"
+            stage==3->d.shot?.storyShot?:"No shot selected"
+            else->listOfNotNull(d.hw.power.takeIf{f.on(this,cam,"power")},d.space.takeIf{f.on(this,cam,"space")},d.hw.thermal.takeIf{f.on(this,cam,"thermal")}).joinToString("   ·   ").ifEmpty{"Camera health"}
+        }
+        lines.place(words(state,14,if(d.warning!=null)f.amber else f.muted).apply{maxLines=3},-2,6)
+        lines.place(words("Updated   "+d.stamp+"   ↻",12,ink),-2,9)
+        plate.place(lines,-2,10,1f)
+        plate.tag="fm58_readings";plate.isFocusable=true
+        plate.setOnClickListener{WorkflowTouch.action(it);load()}
+        return plate
+    }
+    private fun LinearLayout.nav(){
+        for(group in f.steps.indices.chunked(3)){
+            val row=box(false)
+            for(i in group){
+                row.place(key(f.steps[i],"stage_"+i,i==stage){
+                    stage=i;preview=false;draw()
+                },48,if(i%3==0)0 else 6,1f)
+            }
+            place(row,-2,7)
+        }
+    }
+    private fun LinearLayout.controls(d:Field58.Data){
+        val a=this@FieldMonitor58Activity
+        val m=f.mode(a,cam)
+        val snap=d.shot
+        when(stage){
+            0->{
+                eyebrow("Camera  /  "+name)
+                pair("Open "+m.title,"go","Pin widget","pin",{launch(ModeManager.intent(a,cam,m))},{Panel58.pin(a)})
+                switch("tiles","Shortcuts beside mode")
+                switch("dial","Precision shutter ring")
+                switch("deck","Camera dock contrast")
+                cycle("colour","Accent",f.themes)
+            }
+            1->{
+                eyebrow("Equipment   /   "+name)
+                pair("Camera health","health","Run sheet","run",{launch(Intent(a,DevelopUgandaCameraHealthActivity::class.java))},{ProductionRunSheet.show(a,cam)})
+                textLine("Battery temperature   "+d.temp+"     ·     "+(when(d.hw.charging){true->"Charging";false->"On battery";null->"Power unknown"}))
+                if(f.on(a,cam,"time"))textLine(d.budget?.reading?:"No recording estimate")
+                switch("power","Battery reading")
+                switch("space","Free storage")
+                switch("thermal","Heat status")
+                switch("time","Recording time estimate")
+            }
+            2->{
+                eyebrow("Capture  /  "+name)
+                pair("Open "+m.title,"go","All modes","modes",{launch(ModeManager.intent(a,cam,m))},{ModeManager.table(a,cam)})
+                cycle("shortcut","Launch mode",f.actions.map{it.title})
+                pair("Dynamic Islands","islands","Picture Studio","picture",{settings57(a,cam,"Shoot")},{launch(ModeManager.intent(a,cam,ShootMode.VIDEO).putExtra("picture31",true))})
+                switch("quick","Extra widget shortcuts")
+                switch("marks","Live Island scale")
+            }
+            3->{
+                eyebrow("Direction   /   "+name)
+                pair("Shot planner","plan","Director","director",{launch(Intent(a,DevelopUgandaV269SmartStoryDeskActivity::class.java))},{launch(Intent(a,LocalDirectorMonitor::class.java))})
+                textLine("Next shot   ·   "+(snap?.storyShot?:"Unavailable"))
+                if(f.on(a,cam,"coverage"))textLine("Coverage   "+(snap?.coverage?.let{"$it%"}?:"—"))
+                switch("coverage","Coverage reading")
+                switch("count","Take and best counts")
+            }
+            4->{
+                eyebrow("Review   /   "+name)
+                pair("Video report","report","Interview files","files",{VideoReport.show(a,cam)},{TakeFiles56.show(a)})
+                if(f.on(a,cam,"latest"))place(key("Review last take","review"){
+                    launch(IslandDesk.intent(a,cam,2).putExtra("review15",true))
+                },50,7)
+                if(f.on(a,cam,"count"))textLine("Production   ·   ${snap?.clipCount?:"—"} takes    /    ${snap?.bestCount?:"—"} best")
+                switch("latest","Latest take shortcut")
+                switch("count","Take and best counts")
+            }
+            else->{
+                eyebrow("Delivery   /   "+name)
+                pair("Open queue","queue","Verify files","verify",{launch(Intent(a,DevelopUgandaDeliveryQueueActivity::class.java))},{TakeFiles56.show(a)})
+                if(f.on(a,cam,"queue"))textLine("Delivery queue   ·   ${d.queue?:"—"}")
+                if(f.on(a,cam,"exports"))textLine(d.output)
+                switch("queue","Delivery queue count")
+                switch("exports","Interview export progress")
+            }
+        }
+        eyebrow("Preferences")
+        pair(if(shared)"Shared defaults" else "This camera","scope",if(shared)"Reset defaults" else "Use shared","reset",{
+            shared=!shared;draw(true)
+        },{
+            f.clear(a,scope);changed()
+        })
+        textLine(if(shared)"Editing shared defaults. Camera overrides still apply." else "Only changes made for $name override shared defaults.")
+        place(key("Production checklist   →   "+f.steps[stage],"checklist"){
+            DevelopUgandaModeProfiles.rememberSelected(a,cam)
+            launch(Intent(a,DevelopUgandaGeneralHubActivity::class.java).setAction(DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW)
+                .putExtra(ProductionPath56.extra,f.steps[stage]))
+        },52,11)
+    }
+    private fun LinearLayout.widgetCard(d:Field58.Data){
+        val a=this@FieldMonitor58Activity
+        eyebrow("Widget size")
+        val options=box(false)
+        for((i,caption)in listOf("Compact","Standard","Expanded").withIndex())options.place(key(caption,"size_"+i,i==size){
+            size=i;draw()
+        },48,if(i==0)0 else 5,1f)
+        place(options,-2,5)
+        val holder=FrameLayout(a)
+        val remote=Panel58.views(a,widget,cam,index,size,d)
+        val tile=WidgetDeck.inflate(remote,holder)
+        tile.tag="fm58_preview"
+        fun bind(id:Int,action:()->Unit){tile.findViewById<View>(id).setOnClickListener{WorkflowTouch.action(it);action()}}
+        bind(R.id.fm58_camera){selectCamera(f.cameras[(cam.ordinal+1)%5])}
+        bind(R.id.fm58_next){
+            index=(index+1)%3
+            if(widget!=0){Panel58.set(a,widget,cam,index);Panel58.refresh(a)}
+            draw()
+        }
+        bind(R.id.fm58_refresh){load()}
+        for((k,n)in listOf(R.id.fm58_title to 0,R.id.fm58_stamp to 0,R.id.fm58_prepare to 1,
+            R.id.fm58_body to intArrayOf(1,3,5)[index],R.id.fm58_direct to 3,R.id.fm58_review to 4)){
+            bind(k){stage=n;preview=false;draw()}
+        }
+        val width=intArrayOf(240,319,390)[size].coerceAtMost(if(wide)resources.configuration.screenWidthDp/2-45 else resources.configuration.screenWidthDp-30)
+        holder.addView(tile,FrameLayout.LayoutParams(dp(width),dp(intArrayOf(164,210,280)[size]),Gravity.CENTER))
+        place(holder,-2,16)
+        pair("Pin widget","pin","Next reading","next",{
+            Panel58.pin(a)
+        },{tile.findViewById<View>(R.id.fm58_next).performClick()})
+        textLine("Tap Camera to switch views. Use ↻ for a fresh reading. Each new home widget starts on Main and remembers its own camera and page.")
+        switch("quick","Expanded shortcuts")
+        cycle("shortcut","Launch mode",f.actions.map{it.title})
+        cycle("colour","Accent",f.themes)
+        place(key("Existing widget controls","classic"){ModeFaces.setup(a,false){load()}},50,8)
+    }
+    private fun draw(preserve:Boolean=false){
+        val d=latest?:return
+        val y=if(preserve)scroll.scrollY else 0
+        root.removeAllViews()
+        val head=box(false)
+        val title=box()
+        title.place(words("DU  /  58    +    "+name.uppercase(Locale.ROOT),12,ink,true))
+        title.place(words(if(preview)"Widget studio" else "Field Monitor",24),-2,2)
+        head.place(title,-2,0,1f)
+        head.addView(key(if(preview)"Monitor" else "Widget","widget",preview){preview=!preview;draw()},LinearLayout.LayoutParams(dp(84),dp(48)))
+        head.addView(key("×","close"){finish()}.apply{contentDescription="Close Field Monitor";textSize=22f},LinearLayout.LayoutParams(dp(48),dp(48)).apply{marginStart=dp(7)})
+        root.place(head,56)
+        val cams=box(false)
+        f.names.forEachIndexed{i,n->cams.place(key(n,"cam_"+i,i==cam.ordinal){selectCamera(f.cameras[i])},48,if(i>0)4 else 0,if(i==4)1.23f else 1f)}
+        root.place(cams,-2,12)
+        val left=box().apply{gravity=Gravity.TOP}
+        val right=if(wide)box().apply{gravity=Gravity.TOP} else left
+        if(wide){
+            val both=box(false).apply{gravity=Gravity.TOP}
+            both.place(left,-2,0,1f);both.place(right,-2,18,1f);root.place(both)
+        }else root.place(left)
+        if(!preview || wide){
+            left.place(hero(d),-2,13)
+            left.nav()
+            if(wide){
+                left.eyebrow("System   /   Last refresh")
+                left.textLine("Battery   "+d.hw.power+"    ·    Storage   "+d.space)
+                left.textLine("Thermal   "+d.hw.thermal+"    ·    Budget   "+d.time)
+            }
+        }
+        if(preview)right.widgetCard(d) else right.controls(d)
+        scroll.post{scroll.scrollTo(0,y)}
+    }
+}

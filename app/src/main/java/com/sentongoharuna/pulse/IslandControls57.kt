@@ -128,6 +128,12 @@ internal class IslandControls57(
         chip.setTextColor(Color.WHITE)
         val tone=skin?.tones?.get(0) ?: 0xff0d1b28.toInt()
         chip.background=a.plate15(Color.argb(flags.opacity,Color.red(tone),Color.green(tone),Color.blue(tone)),0xff829aae.toInt(),radius)
+        if(skin==null){
+            val colour=CameraPreviewStyle.accent(a)
+            chip.background=Field58.face(a,colour,21,chip.tag=="mode57_handle").apply{alpha=flags.opacity}
+            chip.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+            chip.letterSpacing=.04f
+        }
         val padding=a.px15(16+span/2)
         chip.setPadding(padding,0,padding,0)
         chip.minHeight=a.px15(48);chip.minWidth=a.px15(60)
@@ -241,6 +247,7 @@ internal class IslandControls57(
         if(text!=previous){previous=text;if(failed)upperUntil=now+delay}
         wasReady=ready
         val level=sample?.percent
+        wheel?.power58(sample)
         alert=when{
             failed->text
             hot->"Temperature · "+sample?.thermal
@@ -260,7 +267,7 @@ internal class IslandControls57(
     }
     private fun paint(){
         val t=now
-        val face=""+look+flags.opacity+span
+        val face=""+look+flags.opacity+span+CameraPreviewStyle.accent(a)
         if(lastLook!=face){
             lastLook=face;upper?.let{decorate(it.handle)};wheel?.style57()
         }
@@ -399,6 +406,10 @@ internal fun settings57(a:Activity,page:DevelopUgandaCameraPage?,start:String="H
         }))
         when(section){
             "Home"->{
+                button("Field Monitor   /   Widget studio","monitor58"){
+                    sheet.dismiss()
+                    a.startActivity(Field58.open(a,page?:DevelopUgandaModeProfiles.selected(a).page).putExtra("preview58",true))
+                }
                 cycle("Camera status","upper57","Auto","Always open","Hidden")
                 cycle("Shooting controls","lower57","Auto","Always open","Hidden")
                 cycle("Fold after","delay57","3 seconds","1.5 seconds","5 seconds","8 seconds","15 seconds")

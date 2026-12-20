@@ -157,6 +157,7 @@ internal enum class WidgetDeck(
         fun refreshHome(c:Context){
             val app=c.applicationContext
             ModeFaces.refresh(app)
+        Panel58.refresh(app)
             FieldWidgets.worker.execute {
                 for(kind in FieldWidgetKind.entries)runCatching{FieldWidgets.refreshInstalled(app,kind)}
                     .onFailure{android.util.Log.w("DU_Widgets","Could not refresh "+kind.name,it)}

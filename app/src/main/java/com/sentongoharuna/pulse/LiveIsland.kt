@@ -256,6 +256,9 @@ internal class LiveIsland private constructor(
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
         column.addView(readout);column.addView(report)
+        key(row(),"field58","Field Monitor   /   Widget studio"){
+            if(canOpenWorkflow()){fold(false);Field58.show(a,page)}
+        }
         val group57=row()
         key(group57,"top57","Status"){modes57.openStatus()}
         key(group57,"modes57","Modes"){modes57.openModes()}
@@ -367,7 +370,19 @@ internal class LiveIsland private constructor(
     private fun style(){
         val skin=InterfaceSkin.active(a)
         val instrument=skin.instrument30
-        tint30=if(instrument!=null && skin.flag("match30"))skin.accent else null
+        val configured=WorkflowSetup.prefs(a)
+        val ownColour=configured.contains("is17.all.colour") || configured.contains("is17."+page.name+".colour")
+        tint30=when{
+            instrument!=null && skin.flag("match30")->skin.accent
+            ownColour->null
+            else->Field58.colour(a,page)
+        }
+        Field58.remember(a,page)
+        meter.scale58=Field58.on(a,page,"marks")
+        host.findViewWithTag<View>("gi4_professional_record_tally")?.invalidate()
+        host.findViewWithTag<View>("du_live_shutter")?.invalidate()
+        val dock=host.findViewWithTag<View>("field58_dock")
+        if(dock!=null)dock.background=if(Field58.on(a,page,"deck"))Field58.face(a,hue30,20).apply{alpha=215} else null
         val accent=hue30
         CameraPreviewStyle.islandColour(a,host,accent)
         if(seen30!==skin){
@@ -397,6 +412,17 @@ internal class LiveIsland private constructor(
             btn.typeface=skin.font(false)
             btn.textSize=13f*skin.size/100f
             btn.background=CameraLayout21.face(a,false,skin.corners,skin)
+        }
+        if(instrument==null){
+            details.background=Field58.face(a,accent,22).apply{alpha=flags.opacity}
+            bubble.background=Field58.face(a,accent,18).apply{alpha=flags.opacity}
+            mini.background=Field58.face(a,accent,18).apply{alpha=flags.opacity}
+            meter.surface=0xff0b1b2b.toInt();meter.rim=0xff658097.toInt()
+            meter.letters=Color.WHITE
+            for((key,button)in buttons)if(key in listOf("field58","top57","modes57","options57")){
+                button.background=Field58.face(a,accent,14,key=="field58")
+                button.setTextColor(if(key=="field58")accent else Color.WHITE)
+            }
         }
         meter.alphaFill=flags.opacity
         readout.setTextColor(accent)
@@ -1067,6 +1093,7 @@ internal class LiveIsland private constructor(
             }
             face57?.let{lines+=it}
             modes57.details?.let{lines+=it}
+            button("field58",!rolling,can)
             button("modes57",!rolling,can)
             button("options57",!rolling,can)
             button("outputs57",!rolling && (page==DevelopUgandaCameraPage.INTERVIEW || modes57.details!=null),can)

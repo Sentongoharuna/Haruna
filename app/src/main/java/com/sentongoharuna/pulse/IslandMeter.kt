@@ -35,6 +35,7 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     var motion=false
     var expanded=false
     var minimal=false
+    var scale58=true
     var liquid=false
     var stretch=0f
     private var lastLine=""
@@ -68,6 +69,15 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
                 canvas.drawLine(pos,y,pos,y-(if(i%5==0)2.8f else 1.4f)*d,ink)
             }
         }
+        if(scale58 && instrument==null && !rolling && !loading && !wave && !minimal && w>125*d){
+            val y=height-edge-3*d
+            ink.strokeWidth=d
+            for(i in -8..8){
+                val xx=w*.5f+i*4*d
+                ink.color=if(i==0)hue else 0xff607d94.toInt()
+                canvas.drawLine(xx,y,xx,y-(if(i%4==0)3 else 1)*d,ink)
+            }
+        }
         if(minimal && w<68*d){
             ink.color=hue;ink.strokeWidth=1.5f*d
             canvas.drawCircle(w/2,half,7*d,ink)
@@ -89,6 +99,10 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
             if(rolling){
                 ink.alpha=if(motion && pulse)(115+100*cos(time*.0055)).toInt() else 130
                 canvas.drawCircle(x,half,9*d,ink);ink.alpha=255
+            }
+            if(!rolling && scale58){
+                ink.style=Paint.Style.STROKE;ink.strokeWidth=d*1.3f
+                repeat(4){canvas.drawArc(x-8*d,half-8*d,x+8*d,half+8*d,10f+it*90f,65f,false,ink)}
             }
             ink.style=Paint.Style.FILL
             canvas.drawCircle(x,half,if(rolling)5.5f*d else 4.3f*d,ink)

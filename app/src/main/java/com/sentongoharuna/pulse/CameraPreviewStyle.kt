@@ -63,7 +63,7 @@ internal object CameraPreviewStyle {
     }
 
     fun labelTree(view: View) {
-        if (view.tag=="status57_handle" || view.tag=="mode57_handle" || view.tag=="mode57_hint")return
+        if (view.tag=="power58" || view.tag=="monitor58" || view.tag=="field58_dock" || view.tag=="status57_handle" || view.tag=="mode57_handle" || view.tag=="mode57_hint")return
         if (view is Finder54 || view is LiveIsland || view is QMainStateTag || view.tag=="engine20_sheet" || view.tag=="live21_sheet") return
         if (view is TextView && view !is EditText) {
             if(view.getTag(R.id.du_card_role)!=null && InterfaceSkin.active(view.context).instrument30!=null){

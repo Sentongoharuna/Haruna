@@ -103,6 +103,8 @@ object DevelopUgandaCameraModeNavigator {
             LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
+                tag="field58_dock"
+                if(Field58.on(activity,current,"deck"))background=Field58.face(activity,Field58.colour(activity,current),20).apply{alpha=215}
                 setPadding(dp(3), dp(4), dp(3), dp(4))
             }
         outer.addView(
@@ -299,6 +301,13 @@ private class DevelopUgandaCameraModeGlyphView(
         val keyline = if (edge == ControlOutline.DARK) minOf(.85f, edge.widthDp * .55f) else 0f
         val scale = unit / 48f
         val mid = width * .5f
+        if(active){
+            ink.color=hue;ink.strokeWidth=scale*1.8f
+            canvas.drawLine(mid-17*scale,2*scale,mid+17*scale,2*scale,ink)
+            ink.strokeWidth=scale
+            canvas.drawLine(mid-21*scale,2*scale,mid-21*scale,5*scale,ink)
+            canvas.drawLine(mid+21*scale,2*scale,mid+21*scale,5*scale,ink)
+        }
         canvas.save()
         canvas.translate(mid, height * .415f)
         canvas.scale(scale, scale)
@@ -307,7 +316,7 @@ private class DevelopUgandaCameraModeGlyphView(
             ink.color = colour
             ink.strokeWidth = 1.85f + extra
             canvas.drawPath(symbol, ink)
-            if (active || isFocused) {
+            if (isFocused) {
                 ink.strokeWidth = 2f + extra
                 canvas.drawLine(5f, -4.5f, 19f, -4.5f, ink)
             }

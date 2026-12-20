@@ -233,6 +233,11 @@ internal object FieldWidgets {
                     panel.removeAllViews()
                     val cardsGrid = StudioTileGrid(a, 215, 3)
                     val actions = StudioTileGrid(a, 156, 2)
+                    if(prefs.getBoolean("field58",true)){
+                        val holder=android.widget.FrameLayout(a)
+                        panel.addView(holder,LayoutParams(-1,a.px15(278)).apply{bottomMargin=a.px15(12)})
+                        Panel58.workspace(a,holder)
+                    }
                     val face=android.widget.FrameLayout(a)
                     panel.addView(face,LayoutParams(-1,-2))
                     ModeFaces.place(a,face,true)
@@ -278,17 +283,21 @@ internal object FieldWidgets {
                     actions.addView(WorkflowSetup.button(a,"Customise Photo desk","widget_photo_edit"){
                         PhotoWidget.customise(a,true){refresh()}
                     })
+                    actions.addView(WorkflowSetup.button(a,"Field Monitor  ·  Widget studio","workspace_field58"){
+                        a.startActivity(Field58.open(a,Panel58.camera(a,-58),0,-58).putExtra("preview58",true))
+                    })
                     val choose = Button(a).apply {
                         text = "Choose workspace widgets"
                         isAllCaps = false
                         setTextColor(DevelopUgandaFivemods8Theme.content)
                         setOnClickListener {
                             val kinds = FieldWidgetKind.entries
-                            val choice = BooleanArray(kinds.size) { prefs.getBoolean("show_" + kinds[it].name,true) }
+                            val choice = BooleanArray(kinds.size+1) { if(it==kinds.size)prefs.getBoolean("field58",true)else prefs.getBoolean("show_" + kinds[it].name,true) }
                             DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Workspace widgets")
-                                .setMultiChoiceItems(kinds.map { a.getString(it.title) }.toTypedArray(),choice.copyOf()) { _,i,on -> choice[i] = on }
+                                .setMultiChoiceItems((kinds.map { a.getString(it.title) }+"Field Monitor").toTypedArray(),choice.copyOf()) { _,i,on -> choice[i] = on }
                                 .setPositiveButton("Apply") { _,_ ->
                                     val edit = prefs.edit()
+                                    edit.putBoolean("field58",choice.last())
                                     kinds.forEachIndexed { i, k -> edit.putBoolean("show_" + k.name,choice[i]) }
                                     edit.apply()
                                     refresh()
@@ -334,8 +343,8 @@ internal object FieldWidgets {
                 return
             }
             DevelopUgandaDialogStyler.PageBuilder(a).setTitle("Add a home-screen widget")
-                .setItems(FieldWidgetKind.entries.map { a.getString(it.title) }.toTypedArray()) { _, i ->
-                    manager.requestPinAppWidget(ComponentName(a, FieldWidgetKind.entries[i].provider), null, null)
+                .setItems((FieldWidgetKind.entries.map { a.getString(it.title) }+"Field Monitor").toTypedArray()) { _, i ->
+                    if(i==FieldWidgetKind.entries.size)Panel58.pin(a) else manager.requestPinAppWidget(ComponentName(a, FieldWidgetKind.entries[i].provider), null, null)
                 }.setNegativeButton("Cancel", null).show()
         }
     }
