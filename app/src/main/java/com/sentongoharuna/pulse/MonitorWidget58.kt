@@ -124,7 +124,7 @@ internal object Panel58{
                 listOfNotNull(d.space.takeIf{display("space")},d.hw.thermal.takeIf{display("thermal")}).joinToString("   ·   ").ifEmpty{"Camera health"},
                 if(display("time"))"Budget   ${d.time}" else "Open run sheet")
         }
-        set(R.id.fm58_title,"DU 58   /   "+name.uppercase(Locale.ROOT))
+        set(R.id.fm58_title,(if(size==0)"58  ·  " else "DU 58   /   ")+name.uppercase(Locale.ROOT))
         set(R.id.fm58_stamp,if(rolling)"● REC" else d.stamp)
         v.setTextColor(R.id.fm58_stamp,if(rolling)SignalLights.RED else Field58.muted)
         v.setContentDescription(R.id.fm58_stamp,if(rolling)"Recording at refresh" else "Updated "+d.stamp)

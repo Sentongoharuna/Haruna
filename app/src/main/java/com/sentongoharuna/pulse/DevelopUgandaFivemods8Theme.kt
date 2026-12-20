@@ -186,7 +186,8 @@ class DevelopUgandaFivemods8Application : Application() {
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
                 // The notification reader owns its skin. Never collect its labels into Coach or live digits.
-                if(activity is IslandInboxActivity || activity is IslandCentreActivity)return
+                // The monitor uses its own responsive controls and an exact preview of the launcher.
+                if(activity is IslandInboxActivity || activity is IslandCentreActivity || activity is FieldMonitor58Activity)return
                 val content = activity.findViewById<View>(android.R.id.content) ?: return
                 runOptionalStartupStep("PAGE CHROME") {
                     DevelopUgandaBroadcastPresentation.flattenChrome(content)
@@ -232,7 +233,7 @@ object DevelopUgandaFivemods12StatusInsets {
 
     fun apply(activity: Activity) {
         // Editor already owns a system-bar inset listener on its content root.
-        if (isImmersiveCamera(activity) || activity is DevelopUgandaEditorActivity) return
+        if (isImmersiveCamera(activity) || activity is DevelopUgandaEditorActivity || activity is FieldMonitor58Activity) return
         val content = activity.findViewById<View>(android.R.id.content) ?: return
         val base = originalPadding.getOrPut(content) {
             intArrayOf(content.paddingLeft, content.paddingTop, content.paddingRight, content.paddingBottom)

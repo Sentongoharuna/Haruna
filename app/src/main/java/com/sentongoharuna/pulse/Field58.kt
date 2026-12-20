@@ -42,8 +42,9 @@ internal object Field58{
         val s=WorkflowSetup.prefs(c)
         return s.getInt(pref(p)+key,s.getInt(pref(null)+key,0)).coerceIn(0,count-1)
     }
-    fun colour(c:Context,p:Cam19):Int{
-        val i=index(c,p,"colour",themes.size)
+    fun colour(c:Context,p:Cam19)=colour(WorkflowSetup.prefs(c),p)
+    fun colour(prefs:android.content.SharedPreferences,p:Cam19):Int{
+        val i=prefs.getInt(pref(p)+"colour",prefs.getInt(pref(null)+"colour",0)).coerceIn(0,themes.lastIndex)
         return colours[if(i==0)p.ordinal else i-1]
     }
     fun mode(c:Context,p:Cam19):ShootMode{

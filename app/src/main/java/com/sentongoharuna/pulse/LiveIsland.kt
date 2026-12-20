@@ -371,13 +371,7 @@ internal class LiveIsland private constructor(
     private fun style(){
         val skin=InterfaceSkin.active(a)
         val instrument=skin.instrument30
-        val configured=WorkflowSetup.prefs(a)
-        val ownColour=configured.contains("is17.all.colour") || configured.contains("is17."+page.name+".colour")
-        tint30=when{
-            instrument!=null && skin.flag("match30")->skin.accent
-            ownColour->null
-            else->Field58.colour(a,page)
-        }
+        tint30=if(instrument!=null && skin.flag("match30"))skin.accent else null
         Field58.remember(a,page)
         meter.scale58=Field58.on(a,page,"marks")
         host.findViewWithTag<View>("gi4_professional_record_tally")?.invalidate()
@@ -591,7 +585,7 @@ internal class LiveIsland private constructor(
         placeAt=0L;refresh()
     }
     private val onPaletteChange = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null || key == "is17.all.colour" || key == "is17.${page.name}.colour") {
+        if (key == null || key.startsWith("field58.") || key == "is17.all.colour" || key == "is17.${page.name}.colour") {
             style()
             refresh()
         }

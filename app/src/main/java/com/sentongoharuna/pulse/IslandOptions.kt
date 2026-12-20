@@ -6,7 +6,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** A local choice shadows the shared default until the operator restores inheritance. */
-internal class IslandOptions(private val prefs:SharedPreferences, page:DevelopUgandaCameraPage?) {
+internal class IslandOptions(private val prefs:SharedPreferences, private val page:DevelopUgandaCameraPage?) {
     private val prefix="is17."+(page?.name ?: "all")+"."
     private val shared="is17.all."
     fun on(id:String)=prefs.getBoolean(prefix+id,prefs.getBoolean(shared+id,id!="sounds57" && id!="during57" && id!="voice" && id!="voiceMarks" && id!="level40"))
@@ -19,7 +19,8 @@ internal class IslandOptions(private val prefs:SharedPreferences, page:DevelopUg
         }.apply()
     }
     fun restore()=prefs.edit().apply { prefs.all.keys.filter { it.startsWith(prefix) }.forEach { remove(it) } }.apply()
-    val accent get()=colours[index("colour",colours.size)]
+    val followsCamera get()=!prefs.contains(prefix+"colour") && !prefs.contains(shared+"colour")
+    val accent get()=if(page!=null && followsCamera)Field58.colour(prefs,page) else colours[index("colour",colours.size)]
     val opacity get()=listOf(240,205,165,255)[index("opacity",4)]
     val spring get()=listOf(1.3f,0f,2.2f)[index("spring",3)]
     val duration get()=listOf(310L,210L,450L)[index("speed",3)]
@@ -76,7 +77,7 @@ internal fun islandOptions(a:Activity, page:DevelopUgandaCameraPage?, group:()->
         }
         if(stage=="Home"){
             fun cycle(id:String,title:String,labels:List<String>){
-                fun value()=title+"    ·    "+labels[rules.index(id,labels.size)]
+                fun value()=title+"    ·    "+(if(id=="colour" && rules.followsCamera)"Field Monitor" else labels[rules.index(id,labels.size)])
                 val button=WorkflowSetup.button(a,value(),"is17_"+id){}
                 button.setOnClickListener{WorkflowTouch.action(it);rules.advance(id,labels.size);button.text=value()}
                 box.addView(button)

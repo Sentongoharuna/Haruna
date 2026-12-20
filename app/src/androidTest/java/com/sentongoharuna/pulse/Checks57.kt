@@ -54,9 +54,10 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 if(suite=="record57"){
                     val camera=cam as DevelopUgandaCameraActivity
                     val feed=IslandFeed.forHost(cam)
-                    waitFor("Camera ready"){camera.exposureControl.fresh!=null && find(trigger)?.isEnabled==true}
+                    // Exposure can arrive before CameraX marks the preview as streaming.
+                    waitFor("Camera ready"){camera.mainApertureState().ready && camera.exposureControl.fresh!=null && find(trigger)?.isEnabled==true}
                     ui{camera.pressStudioRecord()}
-                    waitFor("Confirmed recording"){camera.studioRecording() && feed.recording && feed.duration>1300 && !shown("mode57_handle") && !shown("m4_current")}
+                    waitFor("Confirmed recording"){camera.studioRecording() && feed.recording && feed.duration>1300 && !shown("mode57_handle") && !shown("m4_current") && !shown("monitor58") && !shown("power58")}
                     ui{noOverlap("is17_pill",trigger);check(!shown("m4_strip"))}
                     // Stop before compressing the full-resolution frame. Competing
                     // with the video encoder here was extending the emulator take.
@@ -81,7 +82,7 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 shot(key+"Idle")
                 ui{
                     val top=listOf("camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel").filter{shown(it)}
-                    noOverlap("status57_handle","mode57_handle","is17_pill",trigger,*top.toTypedArray())
+                    noOverlap("status57_handle","power58","mode57_handle","monitor58","is17_pill",trigger,*top.toTypedArray())
                     check(!shown("m4_wheel") && !shown("m4_strip"))
                 }
                 // PNG encoding can take several seconds on a cold software GPU.

@@ -157,11 +157,26 @@ class FieldMonitor58Activity:Activity(){
     }
     private fun hero(d:Field58.Data):View{
         val plate=box(false)
-        plate.background=f.face(this,ink,24)
         pad(plate,12,12)
         val value=when(stage){3->d.plan;5->d.export?.takeIf{it in 0..100 && f.on(this,cam,"exports")};else->d.ready}
         val kind=when(stage){3->"SHOTS";5->"EXPORT";else->"READY"}
         val shade=if(d.warning==null)ink else f.amber
+        // A fine graticule stays behind the gauge without covering the labels.
+        plate.background=android.graphics.drawable.LayerDrawable(arrayOf(
+            f.face(this,ink,24),object:android.graphics.drawable.Drawable(){
+                private val grid=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeWidth=1f}
+                override fun draw(c:Canvas){
+                    val cell=dp(13).coerceAtLeast(1)
+                    val end=minOf(bounds.width()-cell,dp(153))
+                    grid.color=f.alpha(shade,25)
+                    for(x in cell..end step cell)c.drawLine(x.toFloat(),cell.toFloat(),x.toFloat(),(bounds.height()-cell).toFloat(),grid)
+                    for(y in cell until bounds.height() step cell)c.drawLine(cell.toFloat(),y.toFloat(),end.toFloat(),y.toFloat(),grid)
+                }
+                override fun setAlpha(n:Int){grid.alpha=n}
+                override fun setColorFilter(filter:ColorFilter?){grid.colorFilter=filter}
+                override fun getOpacity()=PixelFormat.TRANSLUCENT
+            }
+        ))
         val gauge=ImageView(this).apply{
             setImageBitmap(f.dial(value,kind,shade))
             contentDescription=kind+" "+(value?.let{"$it percent"}?:"unavailable")
@@ -340,6 +355,10 @@ class FieldMonitor58Activity:Activity(){
             }
         }
         if(preview)right.widgetCard(d) else right.controls(d)
+        val help=box(false)
+        help.place(words("Live Coach   /   Help with controls",13,f.muted),48,0,1f)
+        LiveCoach.addHelp(this,help)
+        root.place(help,-2,12)
         scroll.post{scroll.scrollTo(0,y)}
     }
 }
