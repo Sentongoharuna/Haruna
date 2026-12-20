@@ -44,7 +44,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg pulseaudio pulseaudio-utils
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg pulseaudio pulseaudio-utils libasound2-plugins
       - name: Await signed input and prepare the isolated virtual camera
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,7 +56,7 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          cores: 2
+          cores: 4
           ram-size: 4096M
           heap-size: 512M
           emulator-options: -no-window -gpu lavapipe -no-snapshot -no-boot-anim -camera-front emulated -camera-back videofile:/tmp/du55-camera.mp4
