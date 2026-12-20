@@ -1,0 +1,75 @@
+name: DU Camera 55 - encrypted Interview Cam device test
+on:
+  push:
+    branches: ['codex/du55-interview-transport*']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  interview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create a temporary certificate for this runner only
+        run: |
+          set -eu
+          umask 077
+          mkdir -p "$RUNNER_TEMP/capture"
+          cd "$RUNNER_TEMP/capture"
+          openssl req -x509 -new -newkey rsa:3072 -nodes -subj "/CN=DU-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -days 1 -keyout session.key -out receive.crt 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Camera55-receiver-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/capture/receive.crt
+          retention-days: 1
+      - name: Retrieve unchanged Camera 55 build and test packages from run 44
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/capture"
+          cd "$dir"
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/17379115258/zip" > test.zip
+          echo 'a514ef0e5764f14d8ca79032b5ce45e344ea17969033b3dcf433cf4e062c6c06  test.zip' | sha256sum -c -
+          unzip -oq test.zip
+          gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/17378496423/zip" > install.zip
+          echo '795a536a4057c85da0242f84838f323618e11727c93eca583b3242d2ed941619  install.zip' | sha256sum -c -
+          unzip -oq install.zip
+          echo '3274755768438024eb77a3967bd2490a3b39d0eeafa185c7c367210035c9f058  app-debug.apk' | sha256sum -c -
+          sha256sum device.apk test.apk app-debug.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg pulseaudio pulseaudio-utils
+      - name: Await signed input and prepare the isolated virtual camera
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ci/replay55.sh receive
+      - name: Run Camera 55 Record and Stop with analysis permission
+        timeout-minutes: 59
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -no-boot-anim -camera-front emulated -camera-back videofile:/tmp/du55-camera.mp4
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: bash ci/replay55.sh test
+      - name: Seal results with the return certificate
+        if: always()
+        run: bash ci/replay55.sh seal
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('sealed55.der') != ''
+        with:
+          name: Camera55-sealed-results-${{ github.run_attempt }}
+          path: sealed55.der
+          retention-days: 1
+          compression-level: 0
