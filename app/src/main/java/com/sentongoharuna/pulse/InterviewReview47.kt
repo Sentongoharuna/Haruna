@@ -65,7 +65,7 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
         generation++;videos.forEach{it.stopPlayback()};videos.clear();body.removeAllViews();scroll.scrollTo(0,0)
     }
     private fun start(s:String){clear();line(s,mint,19)}
-    fun show(){
+    fun show(position53:Long?=null){
         val p=stack().apply{setBackgroundColor(0xff09141f.toInt());setPadding(dp(9),dp(10),dp(9),dp(10))}
         val nav=row(p)
         button(nav,"Timeline","timeline"){timeline()}
@@ -77,7 +77,7 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
         dialog.setOnDismissListener{clear();picker.unregister();refresh()}
         dialog.show();dialog.window?.setLayout(-1,-1)
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        timeline()
+        if(position53==null)timeline() else clip(position53,minOf(maxMs,position53+5000L))
     }
     private fun timeline(){
         val all=doc.notes47()
@@ -94,6 +94,14 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                 line(summary.optInt("lowLight").toString()+" tracked frames used exposure assistance. Track numbers may restart after a gap.")
                 line("Q estimates visibility from face size, track continuity, head angle and clipping. Scores below 50 are weak. A dash means unavailable. Zero is a measured value.")
                 line("References require a stable guest. Rates need enough observation time. Occlusion, dim light, side views or missing shoulders can leave individual signals unavailable.")
+                doc.optJSONArray("previewTimes53")?.let{points->
+                    var gap=0L;var last=0L
+                    for(i in 0 until points.length()){
+                        val at=points.getJSONArray(i).optLong(0)
+                        gap=maxOf(gap,at-last);last=at
+                    }
+                    if(points.length()>0)line("Live preview   ·   "+points.length()+" samples   ·   longest observed interval "+gap+" ms. Export checks the recorded frames independently.")
+                }
                 val items=summary.getJSONArray("ranges").objects47()
                 fun showRanges(i:Int){
                     val next=min(i+56,items.size)
@@ -102,6 +110,29 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                 }
                 showRanges(0)
             }
+        }
+        button(row(),"Session and private notes","session53"){
+            start("Private notes")
+            val name=input("Session title",doc.optString("session53"))
+            val time=input("Position in milliseconds","0")
+            val memo=input("Note for this moment")
+            button(row(),"Save"){
+                val at=time.text.toString().toLongOrNull()
+                if(at==null || at !in 0L..maxMs)toast("Use a position inside this take")
+                else{
+                    doc.put("session53",name.text.toString().trim())
+                    val notes=doc.optJSONArray("notes53") ?: JSONArray()
+                    if(memo.text.isNotBlank())notes.put(JSONObject().put("t",at).put("text",memo.text.toString().trim()))
+                    doc.put("notes53",notes);save();timeline()
+                }
+            }
+            for((i,m) in doc.optJSONArray("notes53")?.objects47().orEmpty().withIndex()){
+                val t=m.optLong("t")
+                val actions=row()
+                button(actions,time47(t)+" "+m.optString("text")){clip(t,minOf(t+5000L,maxMs))}
+                button(actions,"Delete"){doc.getJSONArray("notes53").remove(i);save();timeline()}
+            }
+            button(row(),"Return to timeline"){timeline()}
         }
         val field=input("Search speech, questions and regions",filter)
         val go=row()

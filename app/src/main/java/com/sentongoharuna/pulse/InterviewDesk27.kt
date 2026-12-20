@@ -284,15 +284,34 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         val data=item.getJSONArray("events")
         val vid=VideoView(a).apply{tag="i27_video";setBackgroundColor(Color.TRANSPARENT)}
         val doc47=Store47.read(a,item)
+        button(row(b),"Search all interviews","history53"){
+            vid.pause()
+            History53.open(a,all){entry,position->
+                val saved=Store47.read(a,entry)
+                if(saved!=null)Desk47(a,entry,saved,{live.rolling}){if(dialog.isShowing)draw(false)}.show(position)
+                else tip("Report unavailable")
+            }
+        }
         if(doc47!=null)line(b,doc47.line51(),14,ink)
+        item.optString("job51").takeIf{it.isNotBlank()}?.let{job->
+            InterviewQueue49.state(a).getString(job+"audit53",null)?.let{checks->
+                button(row(b),"Video and audio checks","audit53"){
+                    AlertDialog.Builder(a).setTitle("Saved masters").setMessage(checks).setPositiveButton("Done",null).show()
+                }
+            }
+        }
         if(doc47!=null)button(row(b),"Timeline   /   Questions   /   Reports","work47",true){
             vid.pause();Desk47(a,item,doc47,{live.rolling}){if(dialog.isShowing)draw(false)}.show()
+        }
+        var target53=1
+        fun switch53(u:Uri){
+            target53=max(1,vid.currentPosition);vid.setVideoURI(u);vid.start()
         }
         if(item.optString("review47").isNotBlank()){
             val third=Uri.parse(item.getString("review47"))
             val group47=row(b)
-            button(group47,"Play review","watch47"){vid.setVideoURI(third);vid.start()}
-            button(group47,"Analysis","analysis47"){vid.setVideoURI(uri);vid.start()}
+            button(group47,"Play review","watch47"){switch53(third)}
+            button(group47,"Analysis","analysis47"){switch53(uri)}
             button(group47,"Share review","send47"){send(third,"video/mp4")}
         }
         val frame=FrameLayout(a).apply{setBackgroundColor(Color.BLACK);addView(vid,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))}
@@ -300,7 +319,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
         var slow=1f
         var media:android.media.MediaPlayer?=null
         fun rate(){runCatching{media?.let{it.playbackParams=it.playbackParams.setSpeed(slow)}}.onFailure{tip("Speed unavailable")}}
-        vid.setOnPreparedListener{media=it;vid.seekTo(1)}
+        vid.setOnPreparedListener{media=it;vid.seekTo(target53)}
         vid.setOnErrorListener{_,_,_->tip("Video removed or unavailable");true}
         vid.setVideoURI(uri)
         val ctrl=row(b)

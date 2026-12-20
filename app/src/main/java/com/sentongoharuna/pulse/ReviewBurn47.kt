@@ -102,7 +102,7 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
             if(at!=e.getLong("t")){
                 at=e.getLong("t")
                 early?.recycle();late?.recycle();replay?.recycle();replay=null;sampleAt=-1L
-                val rd=reader ?: MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
+                reader ?: MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
                 early=null
                 late=null
                 still?.recycle()
@@ -114,7 +114,7 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
             // A half-speed source window centred on the bookmark, with separately
             // timed references. The source soundtrack and the movie clock never move.
             val tt=at-475L+((ms-at)%1900L)/2
-            if(sampleAt<0L || abs(tt-sampleAt)>=100L){
+            if(sampleAt== -1L || abs(tt-sampleAt)>=100L){
                 fun frame(t:Long):Bitmap?=if(t !in 0L until length)null else reader?.readRecognitionFrame(t*1000,720)
                 replay?.recycle();early?.recycle();late?.recycle()
                 sampleAt=tt

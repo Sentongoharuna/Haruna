@@ -79,12 +79,14 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
         }else ""
         val doc=trace47.finish(duration47)
         if(plan.speech51)speech?.attach(doc)
+        if(plan.draft50.isNotBlank())doc.put("previewTimes53",LivePass50.sampleTimes(app,plan.draft50))
         Chapters50.prepare(doc,plan)
         board?.let{doc.put("burn49",it.record())}
         doc.put("marks49",JSONArray(plan.marks))
         doc.put("captions",JSONArray(captions47.map{JSONObject().put("start",it.startMs).put("end",it.endMs).put("text",it.text)}))
         doc.put("captionsEnabled",plan.on("Question captions"))
         doc.save47(app)
+        if(plan.draft50.matches(Regex("[a-f0-9-]{36}")))File(app.cacheDir,"du50-"+plan.draft50+".times").delete()
         val meta=JSONObject().put("job51",job51).put("uri",uri.toString()).put("source",source.toString()).put("count",count)
             .put("id47",trace47.id).put("events",if(plan.on("Baseline events"))trace47.events else events).put("report",report).put("time",System.currentTimeMillis())
         val saved=app.duSharedPreferences("interview27.takes",0)

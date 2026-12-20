@@ -103,9 +103,10 @@ internal class Motion27(private val context:Context):AutoCloseable {
         val motion=mutableMapOf<Int,PointF>()
         known=boxes.mapIndexed{i,box->
             val m=score[i].indices.minByOrNull{score[i][it]}
-            if(m!=null && score[i][m] < (if(dt>270).38f else .61f) &&
-                score[i].indices.none{it!=m && score[i][it]<score[i][m]+.15f} &&
-                boxes.indices.none{it!=i && score[it][m]<score[i][m]+.15f}){
+            val maxDistance=if(dt>270L) 0.38f else 0.61f
+            if(m!=null && maxDistance > score[i][m] &&
+                score[i].indices.none{it!=m && score[i][it] < score[i][m]+.15f} &&
+                boxes.indices.none{it!=i && score[it][m] < score[i][m]+.15f}){
                 val (id,last)=old[m]
                 val scale=1f/max(dt,16L)
                 val v=PointF((box.centerX()-last.centerX())*scale,(box.centerY()-last.centerY())*scale)

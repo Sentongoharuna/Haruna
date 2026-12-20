@@ -23970,7 +23970,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 canvas.drawText("$minutes MIN", width / 2f, height - 2f * density, label)
                 contentDescription = "$minutes minutes recording capacity measured"
             } else {
-                canvas.drawText("CAP ?", width / 2f, height - 2f * density, label)
+                canvas.drawText("TIME —", width / 2f, height - 2f * density, label)
                 contentDescription = "Recording capacity unknown because bitrate or free space is not measured"
             }
 

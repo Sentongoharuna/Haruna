@@ -58,6 +58,7 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             Speech51.index(draft,"Where? Here.",listOf(0L to "Where?",850L to "Here."))
             check(draft.getJSONArray("possible51").getJSONObject(0).getInt("movements")==1)
             check(draft.getJSONArray("draftLines51").getJSONObject(0).getString("text")=="Where? Here.")
+            check(History53.search("2026-01-01",JSONObject(),draft,"Here").any{it.ms==850L})
             log("Consent granted · all "+Signal27.entries.size+" signals enabled by default")
             waitFor("Record button"){cam.hasWindowFocus() && find(tag)?.isEnabled==true}
             SystemClock.sleep(4600)
