@@ -45,7 +45,7 @@ internal fun saveWorkflowScreenshot(test: Instrumentation, context: Context, nam
     }
     check(committed.await(5, java.util.concurrent.TimeUnit.SECONDS)) { "No committed frame for $name" }
     fun capture(): Bitmap {
-        val rendered = window?.let { test.uiAutomation.takeScreenshot(it) }
+        val rendered = if(name.startsWith("Skin55"))test.uiAutomation.takeScreenshot() else window?.let { test.uiAutomation.takeScreenshot(it) }
         return requireNotNull(rendered ?: test.uiAutomation.takeScreenshot())
     }
     val deadline = android.os.SystemClock.uptimeMillis() + 5000

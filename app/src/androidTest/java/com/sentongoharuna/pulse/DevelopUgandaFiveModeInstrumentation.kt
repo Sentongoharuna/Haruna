@@ -36,6 +36,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     private val app: Context get() = targetContext
     private var current = 0
     private var entryOnly=false
+    private var grid55=""
     private var skinsOnly=false
     private var detailOnly=false
     private var interviewOnly=false
@@ -49,6 +50,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
         lens51=arguments?.getString("duLens51").orEmpty()
         super.onCreate(arguments)
+        grid55=arguments?.getString("duCheck").orEmpty()
         skinsOnly = arguments?.getString("duCheck")=="skins30"
         detailOnly = arguments?.getString("duCheck")=="detail28"
         stopOnly = arguments?.getString("duCheck")=="stop49"
@@ -65,8 +67,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     override fun onStart() {
         super.onStart()
-        // Regression passes exercise the original surface. Record/Stop and the 60-route matrix exercise the default.
-        WorkflowSetup.prefs(app).edit().putBoolean("quiet54",stopOnly).commit()
+        // Exercise the shipping default without setting the style on behalf of the user.
+        if(stopOnly) WorkflowSetup.prefs(app).edit().putBoolean("quiet54",true).commit()
+        else WorkflowSetup.prefs(app).edit().remove("quiet54").commit()
         Thread({ runSuite() }, "du-five-mode-tests").start()
     }
 
@@ -267,7 +270,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if(skinsOnly) listOf<Pair<String,()->Unit>>(
+            if(grid55=="gridphone" || grid55=="gridfold") listOf<Pair<String,()->Unit>>(
+                Pair("skins30Original55",{original55(this,app,grid55=="gridfold")}))
+            else if(skinsOnly) listOf<Pair<String,()->Unit>>(
                 Pair("skins30Phone",{uiSkins30(this,app,false)}),
                 Pair("skins30Fold",{uiSkins30(this,app,true)}),
                 Pair("skins30CamerasPhone",{skinRoutes30(this,app,false)}),
@@ -338,6 +343,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // and exercise the temporal render and A/B viewer in addition to five cameras.
                         else if(name=="autoStop49" || name=="interview27Export") future.get(2380L,TimeUnit.SECONDS)
                         else if(name=="interview27Fold") future.get(1080L,TimeUnit.SECONDS)
+                        else if(name=="skins30Original55") future.get(1200L,TimeUnit.SECONDS)
                         else if(name.startsWith("interview27") || name.startsWith("detail28") || name.startsWith("skins30")) future.get(615L,TimeUnit.SECONDS)
                         else if(name.startsWith("entry24")) future.get(540L,TimeUnit.SECONDS)
                         // Includes 22 screenshots and frame decoding on the software GPU.

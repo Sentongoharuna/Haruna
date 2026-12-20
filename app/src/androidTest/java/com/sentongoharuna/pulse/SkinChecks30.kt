@@ -279,3 +279,125 @@ private fun GuideChecks.census53(a:android.app.Activity,key:String){
     val dir=java.io.File(a.filesDir,"census53").also{it.mkdirs()}
     java.io.File(dir,key+".tsv").writeText(lines.joinToString("\n"))
 }
+
+internal fun original55(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
+    isolated {
+        check(!WorkflowSetup.prefs(app).contains("quiet54"))
+        val suffix=if(fold)"Fold" else "Phone"
+        size(if(fold)"1800x1920" else "1080x1920")
+        val initial=InterfaceSkin.active(app).copy()
+        try{
+            val main=DevelopUgandaCameraPage.MAIN
+            val fresh=start(DevelopUgandaModeProfiles.forPage(main).destination){
+                putExtra(ModeManager.PAGE,main.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+            }
+            try{
+                waitFor("Original Main with QMAIN and Workflow"){
+                    fresh.hasWindowFocus() && find("finder54")==null &&
+                    listOf("is17_pill","v287_main_q_button","gi4_professional_record_tally","camera_open_workflow").all{
+                        val key=find(it)
+                        key!=null && key.isShown && key.width>0
+                    }
+                }
+                SystemClock.sleep(950)
+                census53(fresh,"Default"+suffix)
+                saveWorkflowScreenshot(test,app,"Skin55Default"+suffix)
+                ui { verifyGrid55(fresh) }
+            }finally{finish(fresh)}
+            for(page in DevelopUgandaCameraPage.entries)for(style in Instrument30.entries){
+                val selected=initial.copy()
+                style.applyTo(selected)
+                InterfaceSkin.install(app,selected)
+                val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
+                    putExtra(ModeManager.PAGE,page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+                }
+                try{
+                    SystemClock.sleep(1200)
+                    val shutter=if(page==DevelopUgandaCameraPage.LIVE)"du_live_shutter" else "gi4_professional_record_tally"
+                    waitFor(page.name+" controls"){
+                        if(page==DevelopUgandaCameraPage.INTERVIEW){
+                            for(w in android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                                val msg=w.findViewById<android.widget.TextView>(android.R.id.message)
+                                if(msg?.text?.startsWith("Tell the subject that they are being recorded")!=true)continue
+                                val close=w.findViewById<android.widget.Button>(android.R.id.button2)
+                                if(close!=null && close.text.toString().equals("Close",true) && close.isShown){
+                                    close.performClick()
+                                    return@waitFor false
+                                }
+                            }
+                        }
+                        if(!cam.hasWindowFocus())return@waitFor false
+                        val areas=listOf("sk30_zoom",shutter,"sk30_ev").map {id->
+                            val v=cam.window.decorView.findViewWithTag<android.view.View>(id) ?:return@waitFor false
+                            val box=android.graphics.Rect()
+                            if(!v.isShown || !v.getGlobalVisibleRect(box) || box.width()<=1)return@waitFor false
+                            box
+                        }
+                        areas[0].right<=areas[1].left && areas[1].right<=areas[2].left
+                    }
+                    check(InterfaceSkin.active(app).instrument30==style)
+                    val label=page.name+"-"+style.name+"-"+suffix
+                    val face=StudioCardAppearance.resolve(app,null)
+                    for(role in StudioCardStyle.Role.entries){
+                        val card=StudioCardAppearance.resolve(app,role)
+                        check(face==card){"$label mismatch in $role"}
+                    }
+                    ui { check(find("finder54")==null) }
+                    // Allow a late emulator camera surface to come up. Save the actual display even if black.
+                    val end=SystemClock.elapsedRealtime()+6000
+                    do{
+                        SystemClock.sleep(300)
+                        val screen=test.uiAutomation.takeScreenshot() ?:continue
+                        val visible=try{
+                            (4..6).any{x-> (4..6).any{y->
+                                val px=screen.getPixel(screen.width*x/10,screen.height*y/10)
+                                android.graphics.Color.green(px)>24 || android.graphics.Color.red(px)>24
+                            }}
+                        }finally{screen.recycle()}
+                        if(visible)break
+                    }while(SystemClock.elapsedRealtime()<end)
+                    census53(cam,label)
+                    saveWorkflowScreenshot(test,app,"Skin55"+label)
+                    if(page==main){
+                        waitFor("Island on $label"){find("is17_pill")?.isShown==true}
+                        ui{check(requireNotNull(find("is17_pill")).performLongClick())}
+                        waitFor("Expanded cards on $label"){find("is17_key_picture31")?.isShown==true}
+                        SystemClock.sleep(500)
+                        saveWorkflowScreenshot(test,app,"Cards55"+style.name+suffix)
+                        click("is17_key_picture31")
+                        waitFor("Picture on $label"){find("p31_LANDSCAPE")?.isShown==true}
+                        SystemClock.sleep(400)
+                        saveWorkflowScreenshot(test,app,"Picture55"+style.name+suffix)
+                        click("p31_close")
+                    }
+                }finally{finish(cam)}
+            }
+        }finally{InterfaceSkin.install(app,initial)}
+    }
+}
+
+private fun verifyGrid55(c:Context){
+    for(direction in listOf(android.view.View.LAYOUT_DIRECTION_LTR,android.view.View.LAYOUT_DIRECTION_RTL)){
+        val grid=StudioModeGrid(c)
+        grid.layoutDirection=direction
+        grid.setPadding(11,7,12,5)
+        val keys=(0..6).map{ i->
+            android.widget.Button(c).apply{
+                text="Key $i"
+                if(i==2)visibility=android.view.View.GONE
+                grid.addView(this)
+            }
+        }
+        val spec=android.view.View.MeasureSpec.makeMeasureSpec(937,android.view.View.MeasureSpec.EXACTLY)
+        grid.measure(spec,0)
+        grid.layout(0,0,grid.measuredWidth,grid.measuredHeight)
+        val rows=keys.filter{it.visibility!=android.view.View.GONE}.groupBy{it.top}
+        for(row in rows.values){
+            val items=row.sortedBy{it.left}
+            check(items.first().left==11 && items.last().right==925)
+            check(items.all{it.width==it.measuredWidth && it.height==it.measuredHeight})
+            check(items.zipWithNext().all{it.first.right<it.second.left})
+            check(items.maxOf{it.width}-items.minOf{it.width}<=1)
+        }
+    }
+}

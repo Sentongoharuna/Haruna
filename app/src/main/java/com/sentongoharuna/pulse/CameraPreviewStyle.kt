@@ -65,6 +65,10 @@ internal object CameraPreviewStyle {
     fun labelTree(view: View) {
         if (view is Finder54 || view is LiveIsland || view is QMainStateTag || view.tag=="engine20_sheet" || view.tag=="live21_sheet") return
         if (view is TextView && view !is EditText) {
+            if(view.getTag(R.id.du_card_role)!=null && InterfaceSkin.active(view.context).instrument30!=null){
+                // Bound cards already own their selected skin, press state and typography.
+                return
+            }
             if (view is Button || view.isClickable) {
                 clearControl(view)
             }
@@ -93,8 +97,12 @@ internal object CameraPreviewStyle {
         }
     }
 
-    fun outline(accent: Int, edge: Int): RippleDrawable {
-        fun shape(color: Int) = DevelopUgandaBroadcastPresentation.workflowPanel(Color.TRANSPARENT, color)
+    fun outline(accent: Int, edge: Int, card:StudioCardAppearance.Face?=null): RippleDrawable {
+        fun shape(color: Int) = if(card==null)DevelopUgandaBroadcastPresentation.workflowPanel(Color.TRANSPARENT, color)
+            else android.graphics.drawable.GradientDrawable().apply{
+                card.copy(color=color).applyTo(this)
+                setColor(Color.TRANSPARENT)
+            }
         val states = StateListDrawable().apply {
             addState(intArrayOf(-android.R.attr.state_enabled), shape(0x667E8793))
             addState(intArrayOf(android.R.attr.state_pressed), shape(accent))
@@ -115,13 +123,17 @@ internal object CameraPreviewStyle {
     private fun installEdge(view: TextView, accent: Int, primary: Boolean = false) {
         if(view.tag=="gi4_professional_record_tally")return
         val outdoor = CameraButtonSetup.get(view.context, CameraButtonSetup.Option.LOOK) == "Outdoor"
-        val clear = outline(accent, if (outdoor && !primary) Color.WHITE else accent)
+        val look=InterfaceSkin.active(view.context)
+        val card=if(look.instrument30!=null || look.basicLines)StudioCardAppearance.resolve(view.context,StudioCardStyle.Role.CAMERA) else null
+        val clear = outline(accent, if (outdoor && !primary) Color.WHITE else card?.color ?: accent,card)
         view.stateListAnimator = null
         view.elevation = 0f
         view.translationZ = 0f
         val skin=InterfaceSkin.active(view.context).forCamera()
+        val inset=card?.let{if(it.pattern=="Hidden")0 else it.width} ?: maxOf(1,view.resources.displayMetrics.density.toInt())
+        val radius=card?.radius ?: DevelopUgandaFivemods8Theme.radiusPx.toFloat()
         StudioHardware.layer(view,clear,accent,StudioHardware.Part.FINDER,
-            DevelopUgandaFivemods8Theme.radiusPx.toFloat(),maxOf(1,view.resources.displayMetrics.density.toInt()),false,skin)
+            (radius-inset).coerceAtLeast(0f),inset,false,skin)
         val padding = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
         view.backgroundTintList = null
         view.background = clear

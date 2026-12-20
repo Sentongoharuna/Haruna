@@ -1925,7 +1925,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU CAMERA 54   /   V298.64\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU CAMERA 55   /   V298.65\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f

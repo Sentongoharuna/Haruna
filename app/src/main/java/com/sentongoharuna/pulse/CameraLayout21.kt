@@ -48,13 +48,19 @@ internal object CameraLayout21 {
         a.window.decorView.invalidate()
     }
     fun face(c:Context,selected:Boolean=false,round:Int=14,skin:InterfaceSkin=InterfaceSkin.active(c)):Drawable{
-        val edge=if(selected)skin.accent else 0xff60798c.toInt()
-        val fill=if(selected)ColorUtils.blendARGB(skin.panel,skin.accent,.17f) else skin.panel
-        val rim=c.plate15(if(skin.depth==0)0xe30b1621.toInt() else fill,edge,round)
-        if(skin.depth==0)return rim
-        val inset=c.px15(1).coerceAtLeast(1)
+        val face=StudioCardAppearance.resolve(c,null)
+        val edge=if(selected)skin.accent else face.color
+        val radius=if(skin.instrument30!=null || skin.basicLines)face.radius else c.px15(round).toFloat()
+        val base=face.fill ?: skin.panel
+        val fill=if(selected)ColorUtils.blendARGB(base,skin.accent,face.selection)else base
+        val rim=GradientDrawable().apply{
+            face.copy(color=edge,radius=radius).applyTo(this)
+            setColor(if(skin.depth==0)ColorUtils.setAlphaComponent(fill,227) else fill)
+        }
+        if(!StudioHardware.on(skin) || !skin.flag("keyDepth"))return rim
+        val inset=if(face.pattern=="Hidden")0 else face.width
         return LayerDrawable(arrayOf<Drawable>(rim,StudioHardware.plate(skin,StudioHardware.Part.KEY,c.resources.displayMetrics.density,
-            c.px15(round-1).toFloat(),skin.accent,selected))).apply{setLayerInset(1,inset,inset,inset,inset)}
+            (radius-inset).coerceAtLeast(0f),skin.accent,selected))).apply{setLayerInset(1,inset,inset,inset,inset)}
     }
     private class Mark(val look:InterfaceSkin,val selected:Boolean,val surface:Drawable)
     private val seen=WeakHashMap<View,Mark>()
@@ -76,12 +82,17 @@ internal object CameraLayout21 {
         // Native actions own their ripple mask, icon tint and stateful face. Keep those layers
         // and only ask their renderer for a refresh when the operator changes the shared style.
         val bound=v.getTag(R.id.du_card_role)!=null
-        if(changed && bg is RippleDrawable){
+        val known=seen[v]
+        val changedSkin=known!=null && known.look!==s
+        if((changed || changedSkin) && bg is RippleDrawable){
             if(v is TextView && v.getTag(R.id.du_camera_clear_edge)===bg)CameraPreviewStyle.action(v,s.accent,false)
             else if(bound)StudioCardStyle.refresh(v)
             else if(v is TextView && v.isClickable && v.parent is LinearLayout && (v.parent as LinearLayout).tag=="layout21_modes"){
                 v.background=face(v.context,v.isSelected,s.corners,s)
             }
+        }
+        if((bound || v.getTag(R.id.du_camera_clear_edge)!=null) && (known==null || changedSkin || changed)){
+            v.background?.let{seen[v]=Mark(s,v.isSelected,it)}
         }
         val card=bg !is RippleDrawable && !bound &&
             (v is LinearLayout || (v is TextView && v.isClickable)) && (bg is GradientDrawable || bg is LayerDrawable)

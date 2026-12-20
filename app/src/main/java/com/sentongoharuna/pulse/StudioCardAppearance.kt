@@ -55,8 +55,10 @@ internal object StudioCardAppearance {
         val width = if(saved[key(null,Part.WIDTH)]==null && (role==null || saved[key(role,Part.WIDTH)]==null))
             InterfaceSkin.active(context).thick else value(Part.WIDTH).substringBefore(' ').toIntOrNull()?.coerceIn(1, 4) ?: 1
         val radius = value(Part.CORNERS)
-        return Face(color(Part.COLOR) ?: DevelopUgandaFivemods8Theme.outline,
-            (width * density).toInt().coerceAtLeast(1), value(Part.PATTERN),
+        val outline=if(skin.instrument30!=null && value(Part.COLOR)=="Theme")skin.border
+            else color(Part.COLOR) ?: DevelopUgandaFivemods8Theme.outline
+        return Face(outline,
+            (width * density).roundToInt().coerceAtLeast(1), value(Part.PATTERN),
             when (radius) {
                 "Square" -> 0f
                 "Theme" -> DevelopUgandaFivemods8Theme.radiusPx.toFloat()

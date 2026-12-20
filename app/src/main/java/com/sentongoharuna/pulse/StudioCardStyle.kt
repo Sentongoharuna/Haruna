@@ -77,9 +77,9 @@ internal object StudioCardStyle {
     fun shell(context:Context,face:GradientDrawable,fill:Int):android.graphics.drawable.Drawable {
         val skin=InterfaceSkin.active(context)
         if(Color.alpha(fill)<201 || !StudioHardware.on(skin) || !skin.flag("shells") ||
-            !SwitchDesign.raised(context))return face
+            (skin.instrument30==null && !SwitchDesign.raised(context)))return face
         val density=context.resources.displayMetrics.density
-        val edge=density.toInt().coerceAtLeast(1)*skin.thick
+        val edge=StudioCardAppearance.resolve(context,null).let{if(it.pattern=="Hidden")0 else it.width}
         val plate=StudioHardware.plate(skin,StudioHardware.Part.PANEL,density,
             (face.cornerRadius-edge).coerceAtLeast(0f),skin.accent)
         return RippleDrawable(ColorStateList.valueOf(Color.TRANSPARENT),face,null).apply {
@@ -93,11 +93,13 @@ internal object StudioCardStyle {
                            role: Role? = null): android.graphics.drawable.Drawable {
         val style = StudioCardAppearance.resolve(view.context, role)
         val skin=InterfaceSkin.active(view.context)
-        val raised = StudioHardware.on(skin) && skin.flag("keyDepth") && role!=null && Color.alpha(baseFill)>200 && SwitchDesign.raised(view.context)
+        val raised = StudioHardware.on(skin) && skin.flag("keyDepth") && role!=null && Color.alpha(baseFill)>200 &&
+            (skin.instrument30!=null || SwitchDesign.raised(view.context))
         val primary = raised && view.tag=="du_primary_action" && role==Role.CAMERA && style.fill==null
         val fill = style.fill ?: when {
             skin.basicLines && Color.alpha(baseFill)>200 -> skin.page
             primary -> skin.primary
+            skin.instrument30!=null && Color.alpha(baseFill)>200 && baseFill==DevelopUgandaFivemods8Theme.surfaceRaised -> skin.panel
             raised -> ColorUtils.blendARGB(baseFill,skin.page,skin.depth*.11f)
             else -> baseFill
         }
@@ -147,6 +149,14 @@ internal object StudioCardStyle {
         val end = if (relative) view.paddingEnd else view.paddingRight
         val top = view.paddingTop
         val bottom = view.paddingBottom
+        val skin=InterfaceSkin.active(view.context)
+        if(view is TextView && skin.instrument30!=null && view !is android.widget.EditText){
+            skin.applyType(view)
+            if(view is android.widget.Button){
+                view.includeFontPadding=false
+                view.gravity=(view.gravity and android.view.Gravity.VERTICAL_GRAVITY_MASK.inv()) or android.view.Gravity.CENTER_VERTICAL
+            }
+        }
         view.backgroundTintList = null
         view.background = interactiveSurface(view, DevelopUgandaFivemods8Theme.surfaceRaised, binding.accent, binding.active, role = binding.role)
         if (relative) view.setPaddingRelative(start, top, end, bottom)

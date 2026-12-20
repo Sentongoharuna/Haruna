@@ -13,44 +13,49 @@ internal class StudioModeGrid(context: Context) : ViewGroup(context) {
     private var columns = 1
     private var rowHeight = 0
 
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val width = MeasureSpec.getSize(widthSpec)
-        val minimum = DevelopUgandaFivemods8Theme.touchMinimumPx
-        var preferred = minimum
-        for (i in 0 until childCount) {
-            val item = getChildAt(i) as Button
-            preferred = maxOf(preferred, ceil(item.paint.measureText(item.text.toString())).toInt() +
-                item.paddingLeft + item.paddingRight + gap)
-        }
-        val capacity = ((width + gap) / (preferred + gap)).coerceIn(1, maxOf(1, childCount))
-        val rows = (childCount + capacity - 1) / capacity
-        columns = (childCount + maxOf(1, rows) - 1) / maxOf(1, rows)
-        rowHeight = minimum
-        for (i in 0 until childCount) {
-            val count = minOf(columns, childCount - (i / columns) * columns)
-            val cell = ((width - gap * (count - 1)) / count).coerceAtLeast(1)
-            val item = getChildAt(i)
-            item.measure(MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
-            rowHeight = maxOf(rowHeight, item.measuredHeight)
-        }
-        // Android lays out a Button's text using its measured height, even when its parent draws a taller cell.
-        for (i in 0 until childCount) {
-            val item = getChildAt(i)
-            item.measure(MeasureSpec.makeMeasureSpec(item.measuredWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))
-        }
-        setMeasuredDimension(width, resolveSize(rows * rowHeight + maxOf(0, rows - 1) * gap, heightSpec))
+    private val active=ArrayList<Int>()
+    private fun cell(i:Int,available:Int):Pair<Int,Int>{
+        val n=minOf(columns,active.size-i/columns*columns)
+        val col=if(layoutDirection==LAYOUT_DIRECTION_RTL)n-1-i%columns else i%columns
+        val x=paddingLeft+(available+gap)*col/n
+        val end=paddingLeft+(available+gap)*(col+1)/n-gap
+        return x to maxOf(x+1,end)
     }
-
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        for (i in 0 until childCount) {
-            val row = i / columns
-            val count = minOf(columns, childCount - row * columns)
-            val index = if (layoutDirection == LAYOUT_DIRECTION_RTL) count - 1 - i % columns else i % columns
-            val x = (width + gap) * index / count
-            val end = (width + gap) * (index + 1) / count - gap
-            val top = row * (rowHeight + gap)
-            getChildAt(i).layout(x, top, end, top + rowHeight)
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val width=MeasureSpec.getSize(widthSpec)
+        val available=(width-paddingLeft-paddingRight).coerceAtLeast(1)
+        val minimum=DevelopUgandaFivemods8Theme.touchMinimumPx
+        var preferred=minimum
+        active.clear()
+        for(i in 0 until childCount){
+            val item=getChildAt(i) as Button
+            if(item.visibility==GONE)continue
+            active.add(i)
+            preferred=maxOf(preferred,ceil(item.paint.measureText(item.text.toString())).toInt()+item.paddingLeft+item.paddingRight+gap)
+        }
+        val capacity=((available+gap)/(preferred+gap)).coerceIn(1,maxOf(1,active.size))
+        val rows=(active.size+capacity-1)/capacity
+        columns=((active.size+maxOf(1,rows)-1)/maxOf(1,rows)).coerceAtLeast(1)
+        rowHeight=minimum
+        active.forEachIndexed{i,index->
+            val (x,end)=cell(i,available)
+            val item=getChildAt(index)
+            item.measure(MeasureSpec.makeMeasureSpec(end-x,MeasureSpec.EXACTLY),MeasureSpec.UNSPECIFIED)
+            rowHeight=maxOf(rowHeight,item.measuredHeight)
+        }
+        for(index in active){
+            val item=getChildAt(index)
+            item.measure(MeasureSpec.makeMeasureSpec(item.measuredWidth,MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(rowHeight,MeasureSpec.EXACTLY))
+        }
+        setMeasuredDimension(width,resolveSize(paddingTop+rows*rowHeight+maxOf(0,rows-1)*gap+paddingBottom,heightSpec))
+    }
+    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){
+        val available=(width-paddingLeft-paddingRight).coerceAtLeast(1)
+        active.forEachIndexed{i,index->
+            val (x,end)=cell(i,available)
+            val top=paddingTop+(i/columns)*(rowHeight+gap)
+            getChildAt(index).layout(x,top,end,top+rowHeight)
         }
     }
 
@@ -142,7 +147,8 @@ internal class StudioTileGrid(context: Context, private val minimumDp: Int, priv
                 val end = paddingLeft + (available + gap)*(col+1)/span - gap
                 val child = getChildAt(index)
                 child.measure(MeasureSpec.makeMeasureSpec((end-x).coerceAtLeast(1), MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
-                h = maxOf(h, child.measuredHeight)
+                val target=if(child.isClickable || child.isLongClickable)DevelopUgandaFivemods8Theme.touchMinimumPx else 0
+                h = maxOf(h, child.measuredHeight,target)
                 cells[index].set(x, y, end, y)
             }
             for (index in row) {
@@ -176,14 +182,18 @@ internal class StudioTileGrid(context: Context, private val minimumDp: Int, priv
 /** ScrollView gives its content an unbounded height. Measure each weighted cell at its
  * final width before extending the shorter cell to meet the bottom of its neighbour. */
 internal class StudioPairRow(context: Context) : LinearLayout(context) {
+    init { isBaselineAligned=false }
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         super.onMeasure(widthSpec, heightSpec)
         val height = (measuredHeight - paddingTop - paddingBottom).coerceAtLeast(0)
         for (i in 0 until childCount) {
             val cell = getChildAt(i)
-            if (i == 1 || cell.visibility == GONE || cell.measuredHeight == height) continue
+            if (i == 1 || cell.visibility == GONE) continue
+            val margins=cell.layoutParams as? LinearLayout.LayoutParams
+            val inner=(height-(margins?.topMargin?:0)-(margins?.bottomMargin?:0)).coerceAtLeast(0)
+            if(cell.measuredHeight==inner)continue
             cell.measure(MeasureSpec.makeMeasureSpec(cell.measuredWidth, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+                MeasureSpec.makeMeasureSpec(inner, MeasureSpec.EXACTLY))
         }
     }
 }

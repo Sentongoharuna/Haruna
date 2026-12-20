@@ -28,7 +28,8 @@ internal class LiveIsland private constructor(
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
             layer.engine.attach()
             root.findViewWithTag<Finder54>("finder54")?.let{root.removeView(it)}
-            Finder54(layer,deck).start()
+            // The original deck is the default. Instantiate the separate quiet surface only on request.
+            if(WorkflowSetup.prefs(a).getBoolean("quiet54",false))Finder54(layer,deck).start()
             if(a.intent.getBooleanExtra("island26camera",false)){
                 a.intent.removeExtra("island26camera")
                 layer.postDelayed({
@@ -281,7 +282,7 @@ internal class LiveIsland private constructor(
             key(video31,"detail28","Vivid Detail   ▾"){
                 if(canOpenWorkflow()){fold(false);DetailDesk28(a).show()}else message("Finish the take first")
             }
-        key(row(),"quiet54","Camera 54    /    Quiet view"){
+        key(row(),"quiet54","Quiet view    /    Optional"){
             if(canOpenWorkflow()){WorkflowSetup.prefs(a).edit().putBoolean("quiet54",true).apply();fold(false);a.recreate()}
             else message("Finish the take first")
         }
@@ -383,10 +384,11 @@ internal class LiveIsland private constructor(
         buttons["skins30"]?.text=if(instrument==null)"UI skins   ▾" else instrument.title+"   ▾"
         val background=(flags.opacity shl 24) or (skin.page and 0x00ffffff)
         details.background=a.plate15(background,skin.border,skin.corners)
-        bubble.background=a.plate15(background,skin.border,30)
-        mini.background=a.plate15(background,skin.border,30)
+        bubble.background=a.plate15(background,skin.border,if(instrument==null)30 else skin.corners)
+        mini.background=a.plate15(background,skin.border,if(instrument==null)30 else skin.corners)
         meter.surface=skin.page;meter.rim=skin.border;meter.letters=skin.ink;meter.useFont(skin.font(false))
         for(btn in buttons.values){
+            btn.includeFontPadding=false
             btn.setTextColor(skin.ink)
             btn.typeface=skin.font(false)
             btn.textSize=13f*skin.size/100f
@@ -416,14 +418,14 @@ internal class LiveIsland private constructor(
             }
             setOnLongClickListener{sound();fold(true);true}
         }
-        addView(bubble,LayoutParams(dp(62),dp(40)))
+        addView(bubble,LayoutParams(dp(62),dp(48)))
         mini.apply{
             tag="is18_mini";gravity=Gravity.CENTER;visibility=GONE
             typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
             textSize=12f;isFocusable=true;maxLines=1
             setOnClickListener{channel=accessory;lastUse=SystemClock.elapsedRealtime();sound();fold(true)}
         }
-        addView(mini,LayoutParams(dp(56),dp(40)))
+        addView(mini,LayoutParams(dp(56),dp(48)))
         meter.apply{
             tag="is17_pill";isFocusable=true
             setOnClickListener{
@@ -668,8 +670,8 @@ internal class LiveIsland private constructor(
             val left=(anchor+xShift).coerceIn(jet,max(jet,width-jet-total))
             meter.translationX=left.toFloat();meter.translationY=topLimit.toFloat()
             if(meter.layoutParams.width!=w)meter.layoutParams=meter.layoutParams.apply{width=w}
-            mini.translationX=(left+w+dp(78)).toFloat();mini.translationY=(topLimit+dp(4)).toFloat()
-            bubble.translationX=(left+w+dp(8)).toFloat();bubble.translationY=(topLimit+dp(4)).toFloat()
+            mini.translationX=(left+w+dp(78)).toFloat();mini.translationY=topLimit.toFloat()
+            bubble.translationX=(left+w+dp(8)).toFloat();bubble.translationY=topLimit.toFloat()
         }
         if(expanded){
             val cap=(endLimit-topLimit-dp(56)).coerceIn(dp(48),dp(340))

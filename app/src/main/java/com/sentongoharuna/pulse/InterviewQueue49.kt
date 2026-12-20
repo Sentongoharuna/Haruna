@@ -82,7 +82,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
         val nm=app.getSystemService(NotificationManager::class.java)
         if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel("du49","Interview exports",NotificationManager.IMPORTANCE_LOW))
         val n=NotificationCompat.Builder(app,"du49").setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("DU Camera 54   /   Interview").setContentText("$title  ·  $percent%$eta")
+            .setContentTitle("DU Camera 55   /   Interview").setContentText("$title  ·  $percent%$eta")
             .setProgress(100,percent,false).setOngoing(true).setOnlyAlertOnce(true).build()
         return if(Build.VERSION.SDK_INT>=29)ForegroundInfo(4921,n,if(Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else ForegroundInfo(4921,n)

@@ -35,7 +35,7 @@ internal class ShootingDial(
     private val d=resources.displayMetrics.density
     private fun dp(n:Int)=(d*n+.5f).toInt()
     private val dial=Wheel(host,skin)
-    private val line=LinearLayout(host).apply{gravity=Gravity.CENTER}
+    private val line=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false}
     private val rail=HorizontalScrollView(host).apply {
         isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER
         tag="m4_strip";visibility=GONE
@@ -49,7 +49,7 @@ internal class ShootingDial(
     private fun key(label:String,id:String,active:Boolean=false,action:()->Unit)=TextView(host).apply {
         text=label;tag=id;gravity=Gravity.CENTER
         setTextColor(if(active)CameraPreviewStyle.accent(host) else Color.WHITE);textSize=13f
-        isFocusable=true;minHeight=dp(48)
+        isFocusable=true;minHeight=dp(48);minWidth=dp(48);includeFontPadding=false
         background=if(StudioHardware.cameraRaised(host,skin) && skin.flag("cameraKeys")){
             android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT),
                 frame(active),null).also { layers ->
@@ -57,12 +57,13 @@ internal class ShootingDial(
                 layers.setLayerInset(i,dp(1),dp(1),dp(1),dp(1))
             }
         }else frame(active)
-        setPadding(dp(10),dp(3),dp(10),dp(3))
+        val pad=if(resources.configuration.screenWidthDp<520)dp(6)else dp(10)
+        setPadding(pad,dp(3),pad,dp(3))
         setOnClickListener {WorkflowTouch.action(it);action()}
     }
     private val label=key("","m4_current"){expand()}
     private val tools=key("Set","m4_controls"){controls()}
-    private val modes=LinearLayout(host).apply{gravity=Gravity.CENTER;orientation=HORIZONTAL;tag="layout21_modes"}
+    private val modes=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false;orientation=HORIZONTAL;tag="layout21_modes"}
     private val shortcuts=LinearLayout(host).apply{orientation=VERTICAL;tag="layout21_quick"}
     private val island get()=host.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
     private var layoutLevel=-1
@@ -81,7 +82,7 @@ internal class ShootingDial(
         rail.visibility=GONE
         if(!work){
             fun strip():LinearLayout {
-                val strip=LinearLayout(host).apply{gravity=Gravity.CENTER}
+                val strip=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false}
                 shortcuts.addView(strip,LayoutParams(-1,-2))
                 return strip
             }
@@ -141,11 +142,22 @@ internal class ShootingDial(
         bar.addView(key("Engine","engine20_open"){
             host.window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.engine?.show(0)
         },LayoutParams(-2,-2))
-        bar.addView(label,LayoutParams(-2,-2).apply{marginEnd=dp(5)})
-        if(resolution!=null)bar.addView(resolution,LayoutParams(-2,-2).apply{marginEnd=dp(5)})
+        bar.addView(label,LayoutParams(-2,-2))
+        if(resolution!=null){
+            if(resolution is TextView){resolution.includeFontPadding=false;resolution.gravity=Gravity.CENTER}
+            bar.addView(resolution,LayoutParams(-2,-2))
+        }
         bar.addView(tools,LayoutParams(-2,-2))
         bar.addView(key("Dials","layout21_dials"){island?.desk?.show("Dials")},LayoutParams(-2,-2))
         bar.addView(key("Skins","layout30_skins"){island?.openSkins30()},LayoutParams(-2,-2))
+        // Centre the original controls on one optical axis. Keep the same order and scrolling.
+        for(i in 1 until bar.childCount){
+            val item=bar.getChildAt(i)
+            val params=item.layoutParams as LayoutParams
+            params.marginStart=dp(2)
+            params.gravity=Gravity.CENTER_VERTICAL
+            item.layoutParams=params
+        }
         addView(rail,LayoutParams(-1,-2))
         addView(shortcuts,LayoutParams(-1,-2))
         val wrap=HorizontalScrollView(host).apply {isHorizontalScrollBarEnabled=false;isFillViewport=true;addView(bar)}

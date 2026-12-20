@@ -51,7 +51,7 @@
             android:foregroundServiceType="mediaProcessing|dataSync" tools:node="merge"/>
         <activity android:name=".IslandCentreActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="false" android:excludeFromRecents="true"/>
         <activity android:name=".IslandInboxActivity" android:exported="false"/>
-        <service android:name=".IslandNotificationService" android:label="DU Camera 54 · Island notifications"
+        <service android:name=".IslandNotificationService" android:label="DU Camera 55 · Island notifications"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
             android:exported="true">
             <intent-filter>

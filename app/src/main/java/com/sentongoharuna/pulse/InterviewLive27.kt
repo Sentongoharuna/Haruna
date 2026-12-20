@@ -195,7 +195,7 @@ internal class InterviewLive27(
     override fun onDraw(canvas:Canvas){
         val frame=sample()?:return
         if(!enabled || !current.on("Live preview") || !ready())return
-        if(WorkflowSetup.prefs(host).getBoolean("quiet54",true)){
+        if(WorkflowSetup.prefs(host).getBoolean("quiet54",false)){
             FaceMarks53.draw(canvas,RectF(0f,0f,width.toFloat(),height.toFloat()),frame,current)
             return
         }

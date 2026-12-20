@@ -396,7 +396,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         removeCallbacks(this)
         if(!isAttachedToWindow || a.isDestroyed || a.isFinishing)return
         val table=e.main?.tabletop?.active==true || (a as? DevelopUgandaLiveActivity)?.tabletop?.active==true
-        val enabled=prefs.getBoolean("quiet54",true) && !table
+        val enabled=prefs.getBoolean("quiet54",false) && !table
         if(enabled!=active){
             active=enabled
             if(enabled){visibility=VISIBLE;conceal();layoutKeys()}
