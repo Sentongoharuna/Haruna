@@ -124,9 +124,6 @@ internal class LiveIsland private constructor(
         lastUse=now;flash=text;flashUntil=now+2400;refresh()
         if(expanded && !text.startsWith("Marked"))Toast.makeText(a,text,Toast.LENGTH_SHORT).show()
     }
-    private val tickFeedback=Runnable{
-        if(hasWindowFocus() && isShown && enabled("haptic") && enabled("patterns"))performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-    }
     private fun feedback(kind:String){
         val now=SystemClock.elapsedRealtime()
         if(now-lastFeedback<1200 && kind!="save")return
@@ -241,7 +238,8 @@ internal class LiveIsland private constructor(
             isFocusable=true;gravity=Gravity.CENTER;minimumHeight=dp(48);textSize=13f
             setTextColor(0xfff3f8ff.toInt());setPadding(dp(2),0,dp(2),0)
             background=a.plate15(0x301e4057,0xff415970.toInt(),14)
-            setOnClickListener{lastUse=SystemClock.elapsedRealtime();IslandAlerts.haptic(it);action();refresh()}
+            isSoundEffectsEnabled=false
+            setOnClickListener{lastUse=SystemClock.elapsedRealtime();if(!modes57.isRolling && !id.endsWith("57"))IslandAlerts.haptic(it);action();refresh()}
         }
         buttons[id]=item
         r.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
@@ -437,7 +435,7 @@ internal class LiveIsland private constructor(
             tag="is17_pill";isFocusable=true
             setOnClickListener{
                 lastUse=SystemClock.elapsedRealtime();sound()
-                if(!expanded && modes57.task!=null && currentEvent==null && canLeave())TakeFiles56.show(a)
+                if(!expanded && modes57.task!=null && currentEvent==null && modes57.alert==null && canLeave())TakeFiles56.show(a)
                 else if(!expanded && currentEvent?.saved!=null && enabled("review") && canLeave())review()
                 else fold(!expanded)
             }
@@ -535,7 +533,7 @@ internal class LiveIsland private constructor(
     }
     private fun suspendUI(){
         horizon40(false)
-        studio.clear();vision.pause();voice.stop();removeCallbacks(tickFeedback)
+        studio.clear();vision.pause();voice.stop();modes57.release()
         pick=false;removeCallbacks(endPick);removeCallbacks(tap);tapAt=0L
     }
     private fun fold(show:Boolean){

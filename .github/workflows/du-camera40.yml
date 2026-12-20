@@ -202,7 +202,7 @@ jobs:
           heap-size: 512M
           emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim ${{ matrix.check == 'front' && '-camera-front videofile:/tmp/guest49.mp4 -camera-back emulated' || (contains(fromJSON('["stop","landscape","gaps","resume","noface"]'), matrix.check) && '-camera-front emulated -camera-back videofile:/tmp/guest49.mp4' || '-camera-front emulated') }}
           emulator-boot-timeout: 600
-          disable-animations: true
+          disable-animations: ${{ matrix.check != 'touchphone' && matrix.check != 'touchfold' && matrix.check != 'record57' }}
           script: |
             bash ci/check-${{ matrix.check }}.sh
 

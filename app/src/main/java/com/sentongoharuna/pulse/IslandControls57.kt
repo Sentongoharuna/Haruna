@@ -27,7 +27,7 @@ internal class IslandControls57(
     private var previous=""
     private var warning=""
     private var warningAt=0L
-    private var upperUntil=0L
+    private var upperUntil=now+delay
     private var lowerUntil=0L
     private var upperForced=false
     private var lowerForced=false
@@ -59,7 +59,7 @@ internal class IslandControls57(
         private set
     private fun <T:View> find(tag:String):T?=a.window.decorView.findViewWithTag<T>(tag)
     private val follow=Runnable{
-        if(!isRolling && view.isShown && view.hasWindowFocus() && flags.on("haptic") && IslandAlerts.on(a,"touch"))
+        if((!isRolling || flags.on("during57")) && view.isShown && view.hasWindowFocus() && flags.on("haptic") && IslandAlerts.on(a,"touch"))
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
     fun release(){view.removeCallbacks(follow)}
@@ -73,7 +73,7 @@ internal class IslandControls57(
             lastTick=stamp
         }
         val h=flags.index("feedback",3)
-        if(flags.on("haptic") && flags.on("buzz57"+event) && IslandAlerts.on(a,"touch") &&
+        if(flags.on("haptic") && CameraButtonSetup.get(a,CameraButtonSetup.Option.FEEDBACK)!="Off" && flags.on("buzz57"+event) && IslandAlerts.on(a,"touch") &&
             flags.index("pattern40",4)!=1){
             val kind=when{
                 h==1 || event in listOf("ready","close","focus","step")->HapticFeedbackConstants.CLOCK_TICK
