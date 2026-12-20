@@ -85,6 +85,9 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             val ms50=ui{live.recordedMs50}
             log("CameraX continuous recording before Stop ${ms50} ms")
             check(ms50>=16500L && state.getString("latest",null)==old){"Camera began exporting before Stop"}
+            ui{check(requireNotNull(find("f54_Mic")).performClick())}
+            waitFor("Visible stop with panel open"){find("f54_close")?.isShown==true && find(tag)?.isShown==true}
+            shot("03c-StopWithAudio")
             click();log("Pressed STOP")
             val deadline=SystemClock.elapsedRealtime()+1800000
             var k=""

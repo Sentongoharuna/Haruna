@@ -239,7 +239,7 @@ internal object FieldLab53 {
                     Studies54.slider(a,root,7,1,"Line width"){weight=it+1f;trace()}
                     for(k in labels){
                         val count=list.sumOf{r->r.targets.count{it.label==k}}
-                        val check=CheckBox(a).apply{text=k+"    ·    "+count+" detections";setTextColor(Color.WHITE);isChecked=true
+                        val check=CheckBox(a).apply{this.text=k+"    ·    "+count+" detections";setTextColor(Color.WHITE);isChecked=true
                             setOnCheckedChangeListener{_,on->if(on)hidden.remove(k)else hidden.add(k);picked=null;trace()}}
                         root.addView(check,-1,a.px15(48))
                     }

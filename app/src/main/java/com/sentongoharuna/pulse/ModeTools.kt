@@ -57,7 +57,10 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
     fun overlay(b:CaptureRequestOptions.Builder){
         val sensor=c ?:return
         val setting=MainSensorControls()
-        if(temp>0 && kelvin!=null)setting.kelvin=kelvin.clamp(temp)
+        if(temp>0 && kelvin!=null){
+            setting.kelvin=kelvin.clamp(temp)
+            if(Build.VERSION.SDK_INT>=36 && R.COLOR_CORRECTION_COLOR_TINT in keys)setting.tint=p.getInt(prefix+"tint",0).coerceIn(-50,50)
+        }
         else if(wb in balances && p.contains(prefix+"wb"))setting.awb=wb
         if(focusLimit!=null)setting.focus=p.getFloat(prefix+"focus",-1f).takeIf {it>=0}?.coerceAtMost(focusLimit)
         setting.apply(b,sensor,30,mode.still)
@@ -109,6 +112,11 @@ internal class ModeTools(val a:Activity,val page:DevelopUgandaCameraPage,val mod
             slider("White balance","kelvin",count+1,if(temp==0)0 else ((temp-kelvin.lower)/50+1).coerceIn(1,count+1),
                 {if(it==0)"Auto" else (kelvin.lower+(it-1)*50).toString()+" K"}){
                 p.edit().putInt(prefix+"K",if(it==0)0 else kelvin.lower+(it-1)*50).putInt(prefix+"wb",R.CONTROL_AWB_MODE_AUTO).apply()
+            }
+            if(Build.VERSION.SDK_INT>=36 && R.COLOR_CORRECTION_COLOR_TINT in keys){
+                slider("Tint in Kelvin mode","tint",100,p.getInt(prefix+"tint",0).coerceIn(-50,50)+50,{(it-50).toString()}){
+                    p.edit().putInt(prefix+"tint",it-50).apply()
+                }
             }
         }else if(balances.size>1) {
             val list=balances.keys.toList()

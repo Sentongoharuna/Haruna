@@ -169,6 +169,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
     }
     private val listener=ViewTreeObserver.OnPreDrawListener{
         if(active && e.host.childCount!=basic)conceal()
+        if(active && shooting && e.host.indexOfChild(this)!=e.host.childCount-1)bringToFront()
         if(active)for(v in old.keys)if(v.visibility==VISIBLE)v.visibility=INVISIBLE
         true
     }
@@ -253,7 +254,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             for(id in ids){
                 val v=paintKey(id,id,if(id in listOf("QMAIN","LUTs"))13 else 12){route(id)}
                 if(id=="Fan")fanGesture(v)
-                if(skin==Instrument30.MATRIX && !framed)v.background=a.plate15(0xb30f2234,0x80567388,5)
+                if(skin==Instrument30.MATRIX && !framed)v.background=a.plate15(0xb30f2234.toInt(),0x80567388.toInt(),5)
                 v.maxLines=2;v.ellipsize=android.text.TextUtils.TruncateAt.END
                 if(Build.VERSION.SDK_INT>=26)v.setAutoSizeTextTypeUniformWithConfiguration(10,14+num("size",0),1,android.util.TypedValue.COMPLEX_UNIT_SP)
                 strip.addView(v,LinearLayout.LayoutParams(0,-1,if(id=="Camera")1.32f else if(id=="Status")1.24f else 1f))
@@ -268,7 +269,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             val sides=if(leftHand)listOf("Flip",n,l,"QMAIN")else listOf("QMAIN",l,n,"Flip")
             strip(sides.take(2),inset,sy,centre-inset-recWidth/2,dp(64))
             strip(sides.takeLast(2),centre+recWidth/2,sy,width-inset-centre-recWidth/2,dp(64))
-            val slots=str("slots","Lens|ISO|Shutter|White|EV").split("|").filter{it.isNotBlank() && flag("show."+it,true)}
+            val slots=str("slots","Lens|ISO|Shutter|White|EV").split("|").filter{it.isNotBlank() && flag("show."+it,it!="EV")}
             val ys=sy-level-dp(3)
             if(slots.isNotEmpty())strip(slots,inset,ys,w,level,true)
             if(skin==Instrument30.MATRIX){
@@ -298,6 +299,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         val clock=if(shooting)clock27(feed.elapsed()).substringBefore('.') else ""
         val meter=feed.level?.let{if(it<=0)"Silent" else (20*log10(it)).roundToInt().toString()+" dB"}
         val msg=feed.event?.takeIf{it.until>now}?.label
+        val comp=if("EV" !in items) "  "+(readings["Exposure compensation"]?:"") else ""
         val labels=mapOf(
             "Camera" to (IslandDesk.name(p)+" ▾\n"+e.mode().title),
             "Format" to ((feed.dimensions ?: (find<View>("camera_resolution")?.contentDescription?.toString()?.substringAfterLast(". ")) ?: "Format")+"\n"+(feed.fps?.let{fmt("%.1f fps",it)}?:readings["Frame rate"]?:"Video")),
@@ -305,7 +307,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             "Mic" to ("MIC\n"+(meter?:readings["Movie audio"]?:if(shooting)"Check" else "Input")),
             "Frame" to "Show UI",
             "Lens" to ((readings["Lens and focal length"]?.takeUnless{it=="—"}?:"LENS")+"\n"+(e.camera()?.cameraInfo?.zoomState?.value?.zoomRatio?.let{MainZoomReading.ratio(it)}?:"—")),
-            "ISO" to ("ISO"+if(ex?.manual==true)" · M\n"+(f?.iso?:"—")else "\n"+(f?.iso?:readings["ISO / gain"]?:"—")),
+            "ISO" to ("ISO"+if(ex?.manual==true)" · M\n"+(f?.iso?:"—")else "\n"+(f?.iso?:readings["ISO / gain"]?:"—")+comp),
             "Shutter" to ("TIME\n"+(readings["Shutter speed"] ?: f?.shutter?.takeIf{it>0}?.let{"1/"+(1e9/it).roundToInt()} ?: "—")),
             "White" to ("WB"+(if(f?.whiteLocked==true)" •" else "")+"\n"+(readings["White balance"]?:"Adjust")),
             "EV" to ("EV"+(if(f?.locked==true)" •" else "")+"\n"+(readings["Exposure compensation"]?:ex?.ev?.toString()?:"—")),
@@ -373,7 +375,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         if(active && hasWindowFocus()){
             if(now-healthAt>1400)resources54()
             if(rolling!=shooting){rolling=shooting;feedback(if(rolling)"Start" else "Stop")}
-            if(previous!=skin || items.isEmpty())layoutKeys()
+            if(previous!=skin || items.isEmpty() || upper!=max(dp(8),rootWindowInsets?.systemWindowInsetTop?:0))layoutKeys()
             if(now-changeAt>800){changeAt=now;conceal()}
             if(live?.enabled==true){
                 val have=(live?.sample()?.active?:-1)>=0
@@ -392,7 +394,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         lastTouch=now
         if(ev.actionMasked==MotionEvent.ACTION_DOWN){
             hand=true
-            if(panel.isNotEmpty() && !tray.hit(ev) && !shutter.hit(ev)){dismiss();return true}
+            if(panel.isNotEmpty() && !tray.hit(ev) && !shutter.hit(ev)){dismiss();hand=false;return true}
             if(point && !shutter.hit(ev)){point=false;focusX=ev.x/width;focusY=ev.y/height;postDelayed({show("Focus")},160);hand=false;return false}
         }
         if(ev.actionMasked==MotionEvent.ACTION_CANCEL || ev.actionMasked==MotionEvent.ACTION_UP)hand=false

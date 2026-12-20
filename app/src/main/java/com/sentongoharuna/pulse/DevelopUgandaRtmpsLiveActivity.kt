@@ -153,6 +153,8 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     private val audioBitrate = 128_000
     private lateinit var root: FrameLayout
     private lateinit var preview: SurfaceView
+    private lateinit var clock54:TextView
+    @Volatile private var streamAt54=0L
     private lateinit var stateView: TextView
     private lateinit var detailView: TextView
     private lateinit var bitrateView: DevelopUgandaLiveMetricTextView
@@ -245,6 +247,8 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         stateView = label("${DevelopUgandaFivemods12Identity.forPage(DevelopUgandaCameraPage.LIVE).badge} • RTMPS DISCONNECTED", 13f, DevelopUgandaFivemods8Theme.content)
         detailView = label("DESTINATION • NOT SET", 11f, DevelopUgandaFivemods8Theme.contentDim)
         console.addView(stateView)
+        clock54=label("OFF AIR",12f,DevelopUgandaFivemods8Theme.content)
+        console.addView(clock54)
         console.addView(detailView)
         val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         bitrateView = metric("UPLINK\nUNKNOWN")
@@ -832,6 +836,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     }
 
     private fun state(value: String, color: Int) = runOnUiThread {
+        if(::clock54.isInitialized && (!broadcasting || streamAt54==0L))clock54.text="OFF AIR"
         stateView.text = value
         stateView.setTextColor(color)
         stateView.contentDescription = value
@@ -847,6 +852,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     }
 
     override fun onConnectionSuccess() {
+        streamAt54=SystemClock.elapsedRealtime()
         if(interrupted53>0L){
             downtime53+=SystemClock.elapsedRealtime()-interrupted53
             interrupted53=0L
@@ -856,6 +862,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     }
 
     override fun onConnectionFailed(reason: String) {
+        streamAt54=0L
         if(broadcasting && interrupted53==0L){outages53++;interrupted53=SystemClock.elapsedRealtime()}
         val safe = DevelopUgandaSecureStreamConfig.redactedFailure(reason)
         reconnectAttempt = (reconnectAttempt + 1).coerceAtMost(20)
@@ -903,6 +910,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
             }
         }
         runOnUiThread {
+            if(streamAt54>0L && broadcasting)clock54.text="ON AIR    "+clock27((sampledAt-streamAt54).coerceAtLeast(0L))+"    ·    "+drops53+" dropped"
             if (::uplinkTrendView.isInitialized && uplinkTrendView.visibility == View.VISIBLE) {
                 uplinkTrendView.setBarHistory(
                     shortHistory,
@@ -961,6 +969,8 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     override fun onNewBitrate(bitrate: Long) = Unit
 
     override fun onDisconnect() {
+        streamAt54=0L
+        runOnUiThread{if(::clock54.isInitialized)clock54.text="OFF AIR"}
         if (!adapting && broadcasting) {
             state("DISCONNECTED • CLEAN BACKUP ON", DevelopUgandaFivemods8Theme.record)
         }

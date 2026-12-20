@@ -19,7 +19,7 @@ adb shell wm size 1080x1920
 adb shell wm density 400
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-sleep 10
+sleep 27
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk

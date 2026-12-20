@@ -116,7 +116,7 @@ internal fun Finder54.customise(id:String){
             val slots=str("slots","Lens|ISO|Shutter|White|EV").split("|").toMutableList()
             for((i,k) in slots.withIndex()){
                 val line=row()
-                val on=flag("show."+k,true)
+                val on=flag("show."+k,k!="EV")
                 key(line,k+"    "+if(on)"ON" else "OFF","slot"+k,on,2f){put("show."+k,!on);layoutKeys();show(panel)}
                 fun swap(j:Int){if(j in slots.indices){java.util.Collections.swap(slots,i,j);put("slots",slots.joinToString("|"));layoutKeys();show(panel)}}
                 key(line,"←","left"+k){swap(i-1)};key(line,"→","right"+k){swap(i+1)}

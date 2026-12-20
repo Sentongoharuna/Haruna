@@ -184,13 +184,14 @@ private fun Finder54.light(id:String){
     if(c==null || sensor==null){info("Waiting for the lens report");tools(listOf("Dials","Modes"));return}
     val frame=sensor.fresh
     watch{sensor.readings()}
-    if(id=="EV"){
+    if(id=="EV" || (id=="ISO" && !flag("show.EV"))){
         val ev=c.ev
         if(ev!=null && sensor.canSetEv)scale("EV",ev.upper-ev.lower,sensor.ev-ev.lower,{fmt("%+.2f",(it+ev.lower)*c.step)}){
             val old=sensor.ev
             if(sensor.setEv(ev.lower+it))remember("EV",fmt("%+.2f",(it+ev.lower)*c.step)){sensor.setEv(old)}
         }else info("Compensation requires automatic exposure on a supported camera.")
-    }else{
+    }
+    if(id!="EV"){
         val iso=frame?.iso;val ns=frame?.shutter
         val ir=c.iso;val sr=c.shutter
         if(iso!=null && ns!=null && ir!=null && sr!=null && c.manual && !shooting){

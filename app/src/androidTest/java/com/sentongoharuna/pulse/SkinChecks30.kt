@@ -184,7 +184,7 @@ internal fun quietRoutes54(test:Instrumentation,app:Context,fold:Boolean)=with(G
                     saveWorkflowScreenshot(test,app,"Skin54"+label)
                     if(page==DevelopUgandaCameraPage.MAIN && style==Instrument30.BRASS){
                         census53(cam,"Default"+suffix)
-                        for(id in listOf("Camera","Lens","Mic","Format","ISO","Shutter","White","EV","QMAIN","Status")){
+                        for(id in listOf("Camera","Lens","Mic","Format","ISO","Shutter","White","QMAIN","Status")){
                             click("f54_"+id)
                             waitFor("Control "+id){find("f54_close")?.isShown==true}
                             if(id=="QMAIN"){
