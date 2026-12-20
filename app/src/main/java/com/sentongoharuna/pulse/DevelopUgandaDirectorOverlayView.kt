@@ -1546,6 +1546,9 @@ class DevelopUgandaDirectorOverlayView(
         }
     }
 
+    internal var interviewLimit57=Float.MAX_VALUE
+        set(value){if(field!=value){field=value;invalidate()}}
+
     override fun onDraw(
         canvas: Canvas
     ) {
@@ -1692,7 +1695,7 @@ class DevelopUgandaDirectorOverlayView(
 
         // Short preview panes leave room for framing guides only.
         val firstPanelY = 190f
-        val lastPanelY = h - 300f
+        val lastPanelY = minOf(h - 300f,interviewLimit57 - 92f)
         if (lastPanelY < firstPanelY || w < 64f) return
         val panelLeft = 18f
         val panelTop = (h * 0.56f).coerceIn(firstPanelY, lastPanelY)

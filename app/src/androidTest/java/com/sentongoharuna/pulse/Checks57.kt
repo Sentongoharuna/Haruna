@@ -58,11 +58,21 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     ui{camera.pressStudioRecord()}
                     waitFor("Confirmed recording"){camera.studioRecording() && feed.recording && feed.duration>1300 && !shown("mode57_handle") && !shown("m4_current")}
                     ui{noOverlap("is17_pill",trigger);check(!shown("m4_strip"))}
-                    shot("Recording")
-                    ui{camera.pressStudioRecord()}
-                    waitFor("Stop and recover"){!camera.studioRecording() && !feed.recording && shown("mode57_handle")}
+                    // Stop before compressing the full-resolution frame. Competing
+                    // with the video encoder here was extending the emulator take.
+                    val captured=requireNotNull(test.uiAutomation.takeScreenshot())
+                    ui{check(find(trigger)?.isEnabled==true);camera.pressStudioRecord()}
+                    saveCommittedFrame57(app,"DU57RecordingPhone",captured)
+                    val end=SystemClock.elapsedRealtime()+120000L
+                    while(!ui{!camera.studioRecording() && !feed.recording && shown("mode57_handle")}){
+                        check(SystemClock.elapsedRealtime()<end){"Stop did not restore camera controls"}
+                        SystemClock.sleep(240)
+                    }
                     shot("AfterStop")
-                    waitFor("Video saved"){feed.event?.saved!=null || VideoReport.lastUri(cam,page)!=null}
+                    while(!ui{feed.event?.saved!=null || VideoReport.lastUri(cam,page)!=null}){
+                        check(SystemClock.elapsedRealtime()<end){"Video not saved after Stop"}
+                        SystemClock.sleep(240)
+                    }
                     Log.i("DU_DESIGN","57 saved main recording after Stop")
                     continue
                 }
@@ -79,6 +89,11 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 prefs.edit().putInt("is17.all.delay57",4).commit()
                 click("status57_handle")
                 waitFor("Upper panel"){shown("f12_status_strip") && !shown("status57_handle")}
+                SystemClock.sleep(500)
+                ui{
+                    val secondary=listOf("is17_bubble","is18_mini").filter{shown(it)}
+                    noOverlap("upper57","is17_pill",*secondary.toTypedArray())
+                }
                 shot(key+"Status")
                 click("status57_hide")
                 waitFor("Fold status"){shown("status57_handle")}

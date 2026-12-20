@@ -4772,6 +4772,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (isInterviewCamera()) {
             interviewHudView =
                 DevelopUgandaInterviewHudView(this).apply {
+                    fit57(directorOverlayView)
                     detailedPreview = interviewCameraPrefs().getBoolean("detailed_preview", false)
                     speaker = interviewCameraPrefs().getString("speaker_name", "").orEmpty()
                     isClickable = false

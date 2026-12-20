@@ -630,7 +630,12 @@ internal class LiveIsland private constructor(
         }.filter{it.height()<height/2}.toMutableList()
         host.findViewWithTag<DevelopUgandaV255ProMonitorView>("studio_exposure_monitor")
             ?.exposureBoundsIn(this)?.let {blocks.add(it)}
-        var start=top
+        // The animated status child can be much smaller than its occupied
+        // space. Reserve the unscaled parent until the strip actually closes.
+        val status=a.window.decorView.findViewWithTag<Status57>("upper57")
+        val openBand=if(status?.full57==true)CameraControlSpace.rect(this,status) else null
+        if(openBand!=null)blocks.add(openBand)
+        var start=if(openBand==null)top else max(top,openBand.bottom+dp(5))
         val middle=width/2
         val offset=if(flags.index("position",4)==3) endLimit-dp(48) else top
         val widthBudget=when{

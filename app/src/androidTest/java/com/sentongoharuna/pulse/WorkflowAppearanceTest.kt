@@ -56,6 +56,10 @@ internal fun saveWorkflowScreenshot(test: Instrumentation, context: Context, nam
         android.os.SystemClock.sleep(100)
         bitmap = capture()
     }
+    saveCommittedFrame57(context,name,bitmap)
+}
+
+internal fun saveCommittedFrame57(context:Context,name:String,bitmap:Bitmap){
     val fields = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, "Workflow-$name.png")
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")

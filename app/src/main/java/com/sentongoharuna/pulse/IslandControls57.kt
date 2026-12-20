@@ -175,6 +175,7 @@ internal class IslandControls57(
         if(open){upperUntil=0L;lowerUntil=0L;upperForced=false;lowerForced=false}
         paint()
     }
+    fun resized57(){relayout()}
     fun recheck(){lastLook="";upperState=-1;lowerState=-1}
     fun pulse(text:String,focus:Boolean=false){
         if(displayOpen || isRolling || !flags.on("changes57") || lowerForced)return
@@ -310,6 +311,11 @@ internal class Status57(private val host:Activity,private val full:View,val stat
     private var tip=""
     private var danger:String?=null
     private var stage=-1
+    val full57 get()=stage==1
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
+        super.onSizeChanged(w,h,oldw,oldh)
+        if(h!=oldh || w!=oldw)controls?.resized57()
+    }
     var ready=false
     var fault=false
     val handle=TextView(host).apply{

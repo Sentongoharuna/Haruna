@@ -42,7 +42,7 @@ test -n "$runner"
 ) &
 observer=$!
 suite="${DU_LAYOUT_TEST:-skins30}"
-if [[ "$suite" == touchphone || "$suite" == record57 ]]; then
+if [[ "$suite" == touchphone ]]; then
   adb shell screenrecord --time-limit 52 --bit-rate 3000000 --size 540x960 /sdcard/islands57.mp4 &
   cap=$!
 fi

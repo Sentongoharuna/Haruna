@@ -138,9 +138,34 @@ class DevelopUgandaInterviewHudView(context: Context) : View(context) {
             invalidate()
         }
 
+    // Follow the actual top of the shooting controls in both window sizes.
+    // Keep the disclosure visible above the deck, including the expanded picker.
+    private var deck57=Float.MAX_VALUE
+    internal fun fit57(director:DevelopUgandaDirectorOverlayView){
+        val at=IntArray(2)
+        val here=IntArray(2)
+        val layout=android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            val control=rootView.findViewWithTag<View>("m4_console")
+            val limit=if(control!=null && control.isShown && control.height>0){
+                control.getLocationInWindow(at)
+                getLocationInWindow(here)
+                at[1]-here[1]-control.translationY-dp(48f)
+            }else Float.MAX_VALUE
+            if(limit!=deck57){deck57=limit;invalidate()}
+            val bottom=min(height.toFloat()-max(dp(204f),height*0.20f),deck57)
+            director.interviewLimit57=bottom-dp(if(speaker.isBlank())41f else 81f)
+        }
+        addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
+            override fun onViewAttachedToWindow(v:View){v.viewTreeObserver.addOnGlobalLayoutListener(layout)}
+            override fun onViewDetachedFromWindow(v:View){
+                if(v.viewTreeObserver.isAlive)v.viewTreeObserver.removeOnGlobalLayoutListener(layout)
+            }
+        })
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val safeBottom = height.toFloat() - max(dp(204f), height * 0.20f)
+        val safeBottom = min(height.toFloat() - max(dp(204f), height * 0.20f),deck57)
         val top = dp(68f)
         if (safeBottom <= top + dp(80f)) return
         canvas.save()
