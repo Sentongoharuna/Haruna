@@ -57,13 +57,44 @@ internal class ShootingDial(
                 layers.setLayerInset(i,dp(1),dp(1),dp(1),dp(1))
             }
         }else frame(active)
-        val pad=if(resources.configuration.screenWidthDp<520)dp(6)else dp(10)
+        val pad=if(resources.configuration.screenWidthDp<520)dp(3)else dp(10)
         setPadding(pad,dp(3),pad,dp(3))
         setOnClickListener {WorkflowTouch.action(it);action()}
     }
     private val label=key("","m4_current"){expand()}
     private val tools=key("Set","m4_controls"){controls()}
-    private val modes=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false;orientation=HORIZONTAL;tag="layout21_modes"}
+    private var railWidth=0
+    private val modes=object:LinearLayout(host){
+        init{gravity=Gravity.CENTER;isBaselineAligned=false;orientation=HORIZONTAL;tag="layout21_modes"}
+        override fun onMeasure(widthSpec:Int,heightSpec:Int){
+            super.onMeasure(widthSpec,heightSpec)
+            if(railWidth<=0 || measuredWidth<=railWidth)return
+            // A scrollable row should start on whole keys. Use only spare space, never
+            // squeeze a longer mode or a user-selected multi-value format into a small cell.
+            var used=paddingLeft+paddingRight
+            val visible=ArrayList<View>()
+            for(i in 0 until childCount){
+                val item=getChildAt(i)
+                if(item.visibility==GONE)continue
+                val lp=item.layoutParams as LinearLayout.LayoutParams
+                val next=used+item.measuredWidth+lp.marginStart+lp.marginEnd
+                if(next>railWidth)break
+                if(item is TextView && lp.width==LinearLayout.LayoutParams.WRAP_CONTENT)visible.add(item)
+                used=next
+            }
+            val extra=railWidth-used
+            if(extra<=0 || visible.isEmpty())return
+            // Preserve natural widths on the next pass (rotation, font, lens or skin change).
+            try{
+                visible.forEachIndexed{i,item->
+                    item.layoutParams.width=item.measuredWidth+extra*(i+1)/visible.size-extra*i/visible.size
+                }
+                super.onMeasure(widthSpec,heightSpec)
+            }finally{
+                visible.forEach{it.layoutParams.width=LinearLayout.LayoutParams.WRAP_CONTENT}
+            }
+        }
+    }
     private val shortcuts=LinearLayout(host).apply{orientation=VERTICAL;tag="layout21_quick"}
     private val island get()=host.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
     private var layoutLevel=-1
@@ -144,7 +175,14 @@ internal class ShootingDial(
         },LayoutParams(-2,-2))
         bar.addView(label,LayoutParams(-2,-2))
         if(resolution!=null){
-            if(resolution is TextView){resolution.includeFontPadding=false;resolution.gravity=Gravity.CENTER}
+            if(resolution is TextView){
+                resolution.includeFontPadding=false
+                resolution.gravity=Gravity.CENTER
+                if(resources.configuration.screenWidthDp<520){
+                    resolution.minWidth=dp(48)
+                    resolution.setPaddingRelative(dp(2),resolution.paddingTop,dp(2),resolution.paddingBottom)
+                }
+            }
             bar.addView(resolution,LayoutParams(-2,-2))
         }
         bar.addView(tools,LayoutParams(-2,-2))
@@ -160,7 +198,14 @@ internal class ShootingDial(
         }
         addView(rail,LayoutParams(-1,-2))
         addView(shortcuts,LayoutParams(-1,-2))
-        val wrap=HorizontalScrollView(host).apply {isHorizontalScrollBarEnabled=false;isFillViewport=true;addView(bar)}
+        val wrap=object:HorizontalScrollView(host){
+            init{isHorizontalScrollBarEnabled=false;isFillViewport=true;addView(bar)}
+            override fun onMeasure(widthSpec:Int,heightSpec:Int){
+                val width=MeasureSpec.getSize(widthSpec)-paddingLeft-paddingRight
+                if(railWidth!=width){railWidth=width;bar.forceLayout()}
+                super.onMeasure(widthSpec,heightSpec)
+            }
+        }
         addView(wrap,LayoutParams(-1,-2))
         arrange()
         post{if(isAttachedToWindow && layoutLevel!=CameraLayout21.level(host))arrange()}

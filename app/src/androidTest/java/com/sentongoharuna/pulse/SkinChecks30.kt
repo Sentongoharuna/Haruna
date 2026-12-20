@@ -300,6 +300,7 @@ internal fun original55(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
                     }
                 }
                 SystemClock.sleep(950)
+                ui { verifyShootingKeys55(fresh,fold) }
                 census53(fresh,"Default"+suffix)
                 saveWorkflowScreenshot(test,app,"Skin55Default"+suffix)
                 ui { verifyGrid55(fresh) }
@@ -356,6 +357,7 @@ internal fun original55(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
                         }finally{screen.recycle()}
                         if(visible)break
                     }while(SystemClock.elapsedRealtime()<end)
+                    ui { verifyShootingKeys55(cam,fold) }
                     census53(cam,label)
                     saveWorkflowScreenshot(test,app,"Skin55"+label)
                     if(page==main){
@@ -399,5 +401,21 @@ private fun verifyGrid55(c:Context){
             check(items.zipWithNext().all{it.first.right<it.second.left})
             check(items.maxOf{it.width}-items.minOf{it.width}<=1)
         }
+    }
+}
+
+private fun verifyShootingKeys55(cam:android.app.Activity,wide:Boolean){
+    val min=(48*cam.resources.displayMetrics.density+.5f).toInt()
+    val keys=mutableListOf("m4_wheel","picture23_open","engine20_open","m4_current","camera_resolution","m4_controls","layout21_dials")
+    if(wide)keys.add("layout30_skins")
+    var end=0
+    for(id in keys){
+        val key=requireNotNull(cam.window.decorView.findViewWithTag<android.view.View>(id)){id}
+        val bounds=android.graphics.Rect()
+        check(key.getGlobalVisibleRect(bounds) && bounds.width()==key.width && bounds.height()==key.height &&
+            bounds.width()>=min && bounds.height()>=min && bounds.left>=end){
+            "Shooting control $id clipped or overlapping. Full size "+key.width+"x"+key.height+", visible "+bounds
+        }
+        end=bounds.right
     }
 }
