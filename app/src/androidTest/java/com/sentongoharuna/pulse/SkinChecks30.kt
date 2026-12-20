@@ -146,6 +146,18 @@ internal fun quietRoutes54(test:Instrumentation,app:Context,fold:Boolean)=with(G
         size(if(fold)"1800x1920" else "1080x1920")
         val initial=InterfaceSkin.active(app).copy()
         try{
+            val main=DevelopUgandaCameraPage.MAIN
+            val fresh=start(DevelopUgandaModeProfiles.forPage(main).destination){
+                putExtra(ModeManager.PAGE,main.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+            }
+            try{
+                waitFor("Default quiet Main"){
+                    fresh.hasWindowFocus() && find("f54_record")?.isShown==true && (find("f54_QMAIN")?.width ?:0)>0
+                }
+                SystemClock.sleep(950)
+                census53(fresh,"Default"+suffix)
+                saveWorkflowScreenshot(test,app,"Skin54Default"+suffix)
+            }finally{finish(fresh)}
             for(page in DevelopUgandaCameraPage.entries)for(style in Instrument30.entries){
                 val selected=initial.copy()
                 style.applyTo(selected)
@@ -183,14 +195,34 @@ internal fun quietRoutes54(test:Instrumentation,app:Context,fold:Boolean)=with(G
                     census53(cam,label)
                     saveWorkflowScreenshot(test,app,"Skin54"+label)
                     if(page==DevelopUgandaCameraPage.MAIN && style==Instrument30.BRASS){
-                        census53(cam,"Default"+suffix)
+
                         for(id in listOf("Camera","Lens","Mic","Format","ISO","Shutter","White","QMAIN","Status")){
                             click("f54_"+id)
                             waitFor("Control "+id){find("f54_close")?.isShown==true}
                             if(id=="QMAIN"){
+                                saveWorkflowScreenshot(test,app,"Panel54Qmain"+suffix)
                                 click("f54_goDesigner")
                                 waitFor("Designer"){find("f54_Feedback")?.isShown==true}
                                 saveWorkflowScreenshot(test,app,"Panel54Designer"+suffix)
+                                val surface=ui{requireNotNull(cam.window.decorView.findViewWithTag<Finder54>("finder54"))}
+                                for(tool in 1..12){
+                                    ui{surface.show("Tool "+tool)}
+                                    waitFor("Tool "+tool){find("f54_openTool"+tool)?.isShown==true}
+                                }
+                                for(name in listOf("Search","Feedback","Scenes","Presets","Adjustments","Colours","Skins","Focus","Scopes","LUTs","Prepare","Shoot","Direct")){
+                                    ui{surface.show(name)}
+                                    waitFor("Open "+name){surface.panel==name && find("f54_close")?.isShown==true}
+                                    if(name in listOf("Feedback","Scenes","Skins","Scopes"))saveWorkflowScreenshot(test,app,"Panel54"+name+suffix)
+                                }
+                                ui{surface.show("Skins")}
+                                click("f54_previewORBIT")
+                                waitFor("Full preview"){find("f54_apply")?.isShown==true}
+                                saveWorkflowScreenshot(test,app,"Panel54Preview"+suffix)
+                                click("f54_Cancel")
+                                check(InterfaceSkin.active(app).instrument30==Instrument30.BRASS)
+                                ui{surface.show("QMAIN")}
+                                click("f54_pin")
+                                check(ui{surface.pin})
                             }else if(id in listOf("Lens","Camera","Mic"))saveWorkflowScreenshot(test,app,"Panel54"+id+suffix)
                             click("f54_close")
                             waitFor("Dismiss "+id){find("f54_close")?.isShown!=true}

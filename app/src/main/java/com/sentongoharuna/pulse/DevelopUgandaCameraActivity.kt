@@ -19489,6 +19489,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    internal fun discard54(slot:String){if(slot.startsWith("named54."))v260Prefs().edit().remove(slot).apply()}
     internal fun v260SaveCameraPreset(slot: String): String {
         val (key, label) = v287PresetSlot(slot)
         val json = JSONObject()
@@ -19543,6 +19544,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     private fun v287PresetSlot(slot: String): Pair<String, String> =
+        if(slot.startsWith("named54.") && slot.length in 9..72)slot to slot.substringAfterLast('.') else
         when (slot.trim().uppercase(Locale.US)) {
             "B", "2", "M2" -> "preset_b" to "M2"
             "C", "3", "M3" -> "preset_c" to "M3"
@@ -23627,7 +23629,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
 
         val now = SystemClock.elapsedRealtime()
-        if (now - lastRecordControlTapMs < 700L) {
+        if (recording==null && now - lastRecordControlTapMs < 700L) {
             CameraButtonSetup.feedback(recordButton)
             return
         }

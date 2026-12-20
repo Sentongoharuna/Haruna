@@ -22,8 +22,12 @@ internal object TakeAudit53 {
             val stats=TakeCheck28.inspect(c,u)
             val ref=master ?: stats.also{master=it}
             val rd=MediaMetadataRetriever()
+            var dimensions54=""
             val edge=try{
                 rd.setDataSource(c,u)
+                val w=rd.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                val h=rd.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                dimensions54=(w?:"—")+" × "+(h?:"—")+"    "+(rd.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.let{it+" ms"}?:"Duration unavailable")
                 listOf(0L,stats.span/2,max(0L,stats.span-90000L)).map{pts->
                     val b=requireNotNull(rd.readRecognitionFrame(pts,420)){"Cannot decode saved video "+(i+1)}
                     try{
@@ -44,7 +48,8 @@ internal object TakeAudit53 {
             if(stats.gaps>0)flags.add("Variable timing or skipped frames")
             val bits=c.contentResolver.openFileDescriptor(u,"r")?.use{it.statSize}
             val rate=if(bits!=null && bits>0 && stats.span>0)"    %.2f Mb/s".format(java.util.Locale.US,8.0*bits/stats.span)else ""
-            listOf("Clean","Analysis","Review")[i]+rate+"\n"+stats.display()+"\nEdge contrast at start, middle, end   "+edge.joinToString(" / ")+
+            listOf("Clean","Analysis","Review")[i]+rate+"\n"+dimensions54+
+                "\nAudio   "+(stats.audioEnd?.let{((it-(stats.audioStart?:0))/1000).toString()+" ms"}?:"Unavailable")+"\n"+stats.display()+"\nEdge contrast at start, middle, end   "+edge.joinToString(" / ")+
                 "\n"+flags.joinToString(" · ").ifBlank{"No packet timing warning"}
         }.joinToString("\n\n")
     }

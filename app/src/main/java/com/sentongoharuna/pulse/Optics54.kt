@@ -15,7 +15,7 @@ import kotlin.math.*
 
 internal class Trigger54(private val f:Finder54):View(f.a){
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
-    init{tag="f54_record";isFocusable=true;setOnClickListener{f.record()}}
+    init{isHapticFeedbackEnabled=false;tag="f54_record";isFocusable=true;setOnClickListener{f.record()}}
     override fun onDraw(c:Canvas){
         val x=width/2f;val y=height/2f;val r=min(x,y)*.77f
         pen.color=Color.WHITE;pen.strokeWidth=r/11;pen.style=Paint.Style.STROKE
@@ -137,7 +137,7 @@ internal class Optics54(val f:Finder54):View(f.a){
             }
             f.items["Meters"]?.let{c.save();c.translate(it.x,it.y);monitor(c,it.width.toFloat(),it.height.toFloat(),false);c.restore()}
             f.items["Scopes"]?.let{c.save();c.translate(it.x,it.y);monitor(c,it.width.toFloat(),it.height.toFloat(),true);c.restore()}
-            if(f.skin==Instrument30.BRASS || f.skin==Instrument30.VALVE){
+            if((f.skin==Instrument30.BRASS || f.skin==Instrument30.VALVE) && f.p!=Cam19.INTERVIEW){
                 val sound=f.skin==Instrument30.VALVE
                 val x=w*.22f
                 for(i in -12..12){
@@ -161,6 +161,15 @@ internal class Optics54(val f:Finder54):View(f.a){
                     title(c,"G"+r.id,cx,topY+4*px)
                 }
                 title(c,if(frame==null || frame.active<0)"Searching" else if(frame.regions47.firstOrNull()?.ready==true)"Tracking" else "Calibrating",w*.78f,topY+4*px)
+                if(f.shooting){
+                    for(t in f.feed.moments){
+                        val age=f.feed.elapsed()-t
+                        if(age in 0..10000L){
+                            val mx=w*(1f-age/10000f);line(c,mx,y-5*px,mx,y-26*px,f.warn,2f)
+                        }
+                    }
+                    title(c,"−10 s",25*px,y-26*px)
+                }
                 var prev:Pair<Float,Float>?=null
                 for((t,v)in memory){
                     if(!v.isFinite()){prev=null;continue}

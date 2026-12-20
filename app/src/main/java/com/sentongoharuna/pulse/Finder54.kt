@@ -71,6 +71,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
     var lost=false
     var lostAt=0L
     var progress=-1
+    private var banner54=""
     var undo:(()->Unit)?=null
     var restore=""
     var point=false
@@ -97,7 +98,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
     fun feedback(name:String="Select",force:Boolean=false){
         if((shooting || name=="Start" || name=="Stop") && !flag("buzzRec") && !force)return
         val n=num("haptics",2)
-        if(n==0 || !flag("buzz."+name,true))return
+        if(n==0 || !flag("buzz."+name,true) || !IslandOptions(prefs,p).on("haptic"))return
         val kind=when{
             n==1->HapticFeedbackConstants.CLOCK_TICK
             name in listOf("Loss","Storage","Error")->if(Build.VERSION.SDK_INT>=30)17 else 0
@@ -111,6 +112,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
     }
     fun paintKey(s:String,id:String,size:Int=13,ink:Int=Color.WHITE,doIt:()->Unit):TextView{
         return TextView(a).apply{
+            isHapticFeedbackEnabled=false
             tag="f54_"+id;text=s;gravity=Gravity.CENTER;isFocusable=true
             typeface=Typeface.create(listOf("sans-serif","sans-serif-medium","monospace")[num("font",0)],0)
             textSize=(size+num("size",0)).toFloat();includeFontPadding=false
@@ -180,6 +182,8 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
             if(v.visibility==VISIBLE){old.putIfAbsent(v,VISIBLE);v.visibility=INVISIBLE}
         }
         hide(deck);hide(island)
+        island.isHapticFeedbackEnabled=false
+        for(id in listOf("gi4_professional_record_tally","du_live_shutter","m4_record"))host.findViewWithTag<View>(id)?.isHapticFeedbackEnabled=false
         for(id in tagged){
             var v=host.findViewWithTag<View>(id)?:continue
             while(v.parent is View && v.parent!==host)v=v.parent as View
@@ -220,7 +224,7 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         if(v?.isClickable==true && v.isEnabled)v.performClick() else tip("Unavailable for this camera or mode")
     }
     fun record(){
-        if(trial!=null)dismiss()
+        if(trial!=null || (!shooting && panel.isNotEmpty()))dismiss()
         when(a){
             is DevelopUgandaCameraActivity->a.pressStudioRecord()
             is DevelopUgandaLiveActivity->press("du_live_shutter")
@@ -299,16 +303,23 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         val clock=if(shooting)clock27(feed.elapsed()).substringBefore('.') else ""
         val meter=feed.level?.let{if(it<=0)"Silent" else (20*log10(it)).roundToInt().toString()+" dB"}
         val msg=feed.event?.takeIf{it.until>now}?.label
+        val event54=if(shooting)"record" else if(pending)"export" else msg.orEmpty()
+        if(banner54!=event54){
+            banner54=event54
+            items["Status"]?.let{v->
+                if(flag("motion",true)){v.animate().cancel();v.alpha=.6f;v.scaleX=.9f;v.animate().alpha(1f).scaleX(1f).setDuration(170).start()}
+            }
+        }
         val comp=if("EV" !in items) "  "+(readings["Exposure compensation"]?:"") else ""
         val labels=mapOf(
             "Camera" to (IslandDesk.name(p)+" ▾\n"+e.mode().title),
             "Format" to ((feed.dimensions ?: (find<View>("camera_resolution")?.contentDescription?.toString()?.substringAfterLast(". ")) ?: "Format")+"\n"+(feed.fps?.let{fmt("%.1f fps",it)}?:readings["Frame rate"]?:"Video")),
-            "Status" to when{shooting->"● REC\n"+clock;pending->"Export\n"+pct+"%";msg!=null->msg;else->"DU  /  54\n"+power+"  ▾"},
+            "Status" to when{shooting->"● REC\n"+clock;pending->"Export\n"+pct+"%";msg!=null->msg;else->power+"   ▾\n"+space.substringBefore("   ")},
             "Mic" to ("MIC\n"+(meter?:readings["Movie audio"]?:if(shooting)"Check" else "Input")),
             "Frame" to "Show UI",
             "Lens" to ((readings["Lens and focal length"]?.takeUnless{it=="—"}?:"LENS")+"\n"+(e.camera()?.cameraInfo?.zoomState?.value?.zoomRatio?.let{MainZoomReading.ratio(it)}?:"—")),
             "ISO" to ("ISO"+if(ex?.manual==true)" · M\n"+(f?.iso?:"—")else "\n"+(f?.iso?:readings["ISO / gain"]?:"—")+comp),
-            "Shutter" to ("TIME\n"+(readings["Shutter speed"] ?: f?.shutter?.takeIf{it>0}?.let{"1/"+(1e9/it).roundToInt()} ?: "—")),
+            "Shutter" to ((if(ex?.manual==true)"TIME •\n" else "TIME\n")+(readings["Shutter speed"] ?: f?.shutter?.takeIf{it>0}?.let{"1/"+(1e9/it).roundToInt()} ?: "—")),
             "White" to ("WB"+(if(f?.whiteLocked==true)" •" else "")+"\n"+(readings["White balance"]?:"Adjust")),
             "EV" to ("EV"+(if(f?.locked==true)" •" else "")+"\n"+(readings["Exposure compensation"]?:ex?.ev?.toString()?:"—")),
             "Guest" to if(live?.enabled!=true)"Consent" else if(face==null || face.active<0)"Find face" else "Guest "+face.track,
@@ -364,7 +375,10 @@ internal class Finder54(val island:LiveIsland,private val deck:View):FrameLayout
         if(enabled!=active){
             active=enabled
             if(enabled){visibility=VISIBLE;conceal();layoutKeys()}
-            else{dismiss();old.forEach{(v,i)->if(v.visibility==INVISIBLE)v.visibility=i};old.clear()}
+            else{
+                island.isHapticFeedbackEnabled=true
+                for(id in listOf("gi4_professional_record_tally","du_live_shutter","m4_record"))find<View>(id)?.isHapticFeedbackEnabled=true
+                dismiss();old.forEach{(v,i)->if(v.visibility==INVISIBLE)v.visibility=i};old.clear()}
         }
         if(!enabled)visibility=GONE
         if(active){

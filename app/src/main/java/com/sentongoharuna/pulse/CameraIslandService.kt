@@ -459,7 +459,12 @@ class CameraIslandService:Service() {
             val rules=IslandOptions(prefs,page)
             if(rules.on("jobs") && rules.on("uploads") && !queueWorker.isShutdown)
                 queueWorker.execute{queueSnapshot=DevelopUgandaDeliveryQueue.items(applicationContext)}
-            val tasks=IslandActivityCentre.lines(page,rules,queueSnapshot)+StudioLive19.dashboard(this@CameraIslandService,page,queueSnapshot,time)
+            val queue54=InterviewQueue49.state(this@CameraIslandService)
+            val job54=queue54.getString("latest",null)
+            val pct54=queue54.getInt(job54+"percent",-1)
+            val pending54=if(rules.on("jobs") && job54!=null && pct54 in 0..99)
+                listOf("Video export    "+pct54+"%  "+queue54.getString(job54+"eta","").orEmpty()) else emptyList()
+            val tasks=pending54+IslandActivityCentre.lines(page,rules,queueSnapshot)+StudioLive19.dashboard(this@CameraIslandService,page,queueSnapshot,time)
             updatePlayer()
             val alert=if(live==null && flag.second!=SignalLights.RED) IslandAlerts.ticker(this@CameraIslandService,time) else null
             val caption=alert ?: if(live==null && music.playing && option("name21"))"♫   "+music.heading else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line

@@ -383,13 +383,19 @@ private fun Finder54.recipes(id:String){
         tools(listOf("Presets","Picture","Adjustments"))
         return
     }
-    info("Save Picture settings for "+IslandDesk.name(p)+".    Select Compare to see each difference.")
+    val camera=e.main
+    info(if(camera==null)"Save this camera’s picture and monitoring settings." else "Saves picture controls, scene, look, quality, capture mode, shutter, ISO, white balance, bitrate, timecode, tracking and stabilisation.")
+    info("A profile recalls the controls for this camera. Review the active lens and manual locks after recall.")
     val input=EditText(a).apply{hint="Name this look";setTextColor(Color.WHITE);setHintTextColor(mist);setSingleLine()}
     body.addView(input,-1,dp(50))
     val prefix="54.preset."+p.name+"."
-    key(row(),"Save current look"){
+    fun slot(k:String)="named54."+p.name+"."+k.removePrefix(prefix)
+    key(row(),"Save named configuration"){
+        if(shooting){tip("Finish the take first");return@key}
         val name=input.text.toString().trim().take(40)
         if(name.isNotEmpty()){
+            if(prefs.contains(prefix+name)){tip("Choose a new name or delete the existing preset");return@key}
+            camera?.v260SaveCameraPreset(slot(prefix+name))
             original.save(a,p)
             prefs.edit().putString(prefix+name,Detail28.prefs(a,p).getString("profile31","")).apply()
             feedback("Saved");show(panel)
@@ -400,10 +406,53 @@ private fun Finder54.recipes(id:String){
         val v=s.split("|").getOrNull(7)?.split(",")?.mapNotNull{it.toIntOrNull()}?:continue
         if(v.size!=original.values.size)continue
         val r=row()
-        key(r,k.removePrefix(prefix),w=2f){Detail28.prefs(a,p).edit().putString("profile31",s).apply();remember("Picture",k.removePrefix(prefix)){original.save(a,p)};show(panel)}
-        key(r,"Compare"){info(Picture31.controls.indices.joinToString("\n"){Picture31.controls[it]+"   "+original.values[it]+"  →  "+v[it]},mint);scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}}
-        key(r,"Delete"){prefs.edit().remove(k).apply();show(panel)}
+        key(r,k.removePrefix(prefix),w=2f){
+            if(shooting){tip("Finish the take first");return@key}
+            val back="named54."+p.name+".undo"
+            camera?.v260SaveCameraPreset(back)
+            Detail28.prefs(a,p).edit().putString("profile31",s).apply()
+            camera?.v260ApplyCameraPreset(slot(k))
+            remember("Picture",k.removePrefix(prefix)){original.save(a,p);camera?.v260ApplyCameraPreset(back)}
+            dismiss()
+        }
+        key(r,"Compare"){
+            compare54(original,original.copy(on=true,values=v,adapt=false,bypass=0))
+            info(Picture31.controls.indices.joinToString("\n"){Picture31.controls[it]+"   "+original.values[it]+"  →  "+v[it]},mint);scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}}
+        key(r,"Delete"){camera?.discard54(slot(k));prefs.edit().remove(k).apply();show(panel)}
     }
     tools(listOf("Profiles","Scenes","Adjustments"))
 }
 
+
+// Render the same preview moment through both Picture recipes without applying either.
+private fun Finder54.compare54(before:Picture31,other:Picture31){
+    if(shooting)return
+    val b=(e.preview as? PreviewView)?.bitmap ?:return tip("Preview unavailable")
+    val scale=min(1f,720f/max(b.width,b.height))
+    val thumb=Bitmap.createScaledBitmap(b,max(1,(b.width*scale).toInt()),max(1,(b.height*scale).toInt()),true)
+    if(b!==thumb)b.recycle()
+    val image=ImageView(a)
+    val text=info("Rendering a preview comparison…")
+    body.addView(image,-1,dp(175))
+    Thread{
+        val result=runCatching{
+            val one=Scope31.render(thumb,before,false,false,true,true)
+            val two=Scope31.render(thumb,other,false,false,true,true)
+            val x=thumb.width/2
+            val tile=Bitmap.createBitmap(x*2,thumb.height,Bitmap.Config.ARGB_8888)
+            val c=Canvas(tile)
+            val rect=Rect(x,0,x*2,thumb.height)
+            c.drawBitmap(one.image,rect,Rect(0,0,x,thumb.height),null)
+            c.drawBitmap(two.image,rect,rect,null)
+            one.image.recycle();one.graph.recycle();two.image.recycle();two.graph.recycle()
+            tile
+        }.getOrNull()
+        thumb.recycle()
+        post{
+            if(image.isAttachedToWindow && result!=null){
+                text.text="Current    /    Saved     ·     Preview of the same half-frame"
+                image.setImageBitmap(result)
+            }else {result?.recycle();text.text="Image comparison unavailable"}
+        }
+    }.start()
+}
