@@ -58,7 +58,7 @@ internal class PictureDesk31(private val engine:Engine20){
     private fun key(r:LinearLayout,id:String,s:String,selected:Boolean=false,ok:Boolean=true,fn:()->Unit){
         val v=text(s,if(r===nav)11 else 13,if(selected)ink else skin.ink,selected).apply{
             if(r===nav)setPadding(0,dp(3),0,dp(3))
-            tag="p31_"+id;gravity=Gravity.CENTER;minHeight=dp(44)
+            tag="p31_"+id;gravity=Gravity.CENTER;minHeight=dp(48)
             background=if(skin.instrument30!=null)CameraLayout21.face(a,selected,skin.corners,skin)
                 else a.plate15(if(selected)(ink and 0xffffff) or 0x23000000 else 0x101b3448,
                     if(selected)ink else skin.border,minOf(13,skin.corners))
@@ -737,7 +737,10 @@ internal class PictureDesk31(private val engine:Engine20){
         when(page){0->looks();1->scope();2->capture();3->review();5->switches41();else->field()}
         scroll.post{scroll.scrollTo(0,y)}
     }
-    fun show(){
+    fun show(focus56:Int=0){
+        if(focus56 in 1..Studio41.labels.flatten().size){
+            page=5;section41=(focus56-1)/20
+        }
         root.setBackgroundColor(skin.page)
         val h=row(root);cell(h,text("Picture ${Studio41.stage}",18,skin.ink,true),2.6f)
         key(h,"studio","Studio",page==5){if(job==null){page=if(page==5)0 else 5;draw()}}
@@ -763,5 +766,15 @@ internal class PictureDesk31(private val engine:Engine20){
             }
         }
         root.requestApplyInsets();draw()
+        if(focus56>0)scroll.post{
+            val control=body.findViewWithTag<View>("p31_switch$focus56")?:return@post
+            val box=android.graphics.Rect()
+            control.getDrawingRect(box)
+            body.offsetDescendantRectToMyCoords(control,box)
+            scroll.scrollTo(0,(box.top-scroll.height/3).coerceAtLeast(0))
+            val name=Studio41.labels.flatten()[focus56-1]
+            control.contentDescription=name+" · "+(control as? TextView)?.text
+            control.announceForAccessibility(name)
+        }
     }
 }

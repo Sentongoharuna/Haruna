@@ -40,9 +40,11 @@ internal class LiveIsland private constructor(
             WorkflowTouch.camera(a.window.decorView,layer.flags)
             if(a.intent.getBooleanExtra("picture31",false)){
                 a.intent.removeExtra("picture31")
+                val focus=a.intent.getIntExtra("focus56",0)
+                a.intent.removeExtra("focus56")
                 root.post{
                     if(layer.isAttachedToWindow && !a.isFinishing && !a.isDestroyed && layer.canOpenWorkflow())
-                        PictureDesk31(layer.engine).show()
+                        PictureDesk31(layer.engine).show(focus)
                 }
             }else if(a.intent.getBooleanExtra("picture23",false)){
                 a.intent.removeExtra("picture23")
@@ -292,6 +294,19 @@ internal class LiveIsland private constructor(
             if(canOpenWorkflow()){
                 fold(false)
                 IslandHub26(a,preview,camera,feed).show(2,0)
+            }else message("Finish the take first")
+        }
+        key(row(),"path56","Production checklist"){
+            if(canOpenWorkflow()){
+                fold(false)
+                a.startActivity(Intent(a,DevelopUgandaGeneralHubActivity::class.java)
+                    .setAction(DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW)
+                    .putExtra(ProductionPath56.extra,when(page){
+                        Cam19.LIVE->"Direct"
+                        Cam19.STATUS->"Deliver"
+                        Cam19.INTERVIEW->"Review"
+                        else->"Shoot"
+                    }))
             }else message("Finish the take first")
         }
         val notices=row()
@@ -979,6 +994,7 @@ internal class LiveIsland private constructor(
             if(buttons.containsKey("detail28"))button("detail28",!rolling,can && !this@LiveIsland.engine.working)
             button("skins30",!rolling,can && !this@LiveIsland.engine.working)
             button("centre26",!rolling,can && !this@LiveIsland.engine.working)
+            button("path56",!rolling,can && !this@LiveIsland.engine.working)
             val showNotices=!rolling && IslandAlerts.on(a,"finder")
             button("inbox25",!rolling,can && !this@LiveIsland.engine.working)
             button("apps25",!rolling,can && !this@LiveIsland.engine.working)

@@ -31,7 +31,7 @@ internal object InterviewQueue49 {
             .put("turns",JSONArray(p.cues47.map{it.json()}))
         val out=android.util.AtomicFile(file(c,key));val st=out.startWrite()
         try{st.write(data.toString().toByteArray());out.finishWrite(st)}catch(e:Exception){out.failWrite(st);throw e}
-        state(c).edit().putString("latest",key).putString(key+"status","Queued").putInt(key+"percent",0)
+        state(c).edit().putString("latest",key).putLong(key+"capture56",t.capturedAtMs).putString(key+"status","Queued").putInt(key+"percent",0)
             .putString(key+"source",source.toString()).putString(key+"draft",p.draft50).putBoolean(key+"review",p.on("Review master")).commit()
         schedule(c,key)
     }
@@ -82,7 +82,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
         val nm=app.getSystemService(NotificationManager::class.java)
         if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel("du49","Interview exports",NotificationManager.IMPORTANCE_LOW))
         val n=NotificationCompat.Builder(app,"du49").setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("DU Camera 55   /   Interview").setContentText("$title  ·  $percent%$eta")
+            .setContentTitle("DU Camera 56   /   Interview").setContentText("$title  ·  $percent%$eta")
             .setProgress(100,percent,false).setOngoing(true).setOnlyAlertOnce(true).build()
         return if(Build.VERSION.SDK_INT>=29)ForegroundInfo(4921,n,if(Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else ForegroundInfo(4921,n)

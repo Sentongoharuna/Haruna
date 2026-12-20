@@ -346,9 +346,29 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun confirmBurn48(uri:Uri){
         if(studioRecording() || f9DualOutputExporter.working48){toast("Finish recording or saving first");return}
         AlertDialog.Builder(this).setTitle("Burn into saved video")
-            .setMessage("Confirm permission from everyone in the video. This phone will automatically track visible faces and save a new copy with facial lines and readings in DU Facial Analysis. The source stays untouched. Keep Interview Cam open while saving.")
-            .setPositiveButton("I have permission"){_,_->burnSaved48(uri)}
+            .setMessage("Confirm permission from everyone in this video. Keep the original. Choose the standard foreground export or queue analysis and review with your visible movement settings. Transcription stays off.")
+            .setPositiveButton("Permission granted · standard"){_,_->burnSaved48(uri)}
+            .setNeutralButton("Permission granted · full set"){_,_->queueSaved56(uri)}
             .setNegativeButton("Cancel",null).show()
+    }
+    private fun queueSaved56(uri:Uri){
+        if(studioRecording() || f9DualOutputExporter.working48){toast("Finish recording or saving first");return}
+        val live=readings27?:return
+        val stable=contentResolver.persistedUriPermissions.any{it.uri==uri && it.isReadPermission} ||
+            uri.toString()==interviewCameraPrefs().getString("last_interview_clean",null) &&
+            uri.authority=="media" && runCatching{contentResolver.openFileDescriptor(uri,"r")?.use{it.statSize!=0L}==true}.getOrDefault(false)
+        if(!stable){toast("This source gives temporary access only. Choose the standard foreground export.");return}
+        val st=InterviewQueue49.state(this)
+        val pending=st.all.entries.any{(k,v)->k.endsWith("source") && v==uri.toString() &&
+            st.getInt(k.removeSuffix("source")+"percent",-1) in 0..99}
+        if(pending){toast("This video is already queued");TakeFiles56.show(this);return}
+        val current=live.plan()
+        val meta=InterviewBurn48.saved(current)
+        val plan=requireNotNull(meta.interviewPlan).copy(style=current.style,draft50="",speech51=false,
+            off=(current.off-setOf("Burn into video","Review master","Full interview board","Local report"))+"Include brand panel")
+        runCatching{
+            InterviewQueue49.enqueue(applicationContext,uri,meta.copy(interviewPlan=plan))
+        }.onSuccess{rememberInterview48(uri);TakeFiles56.show(this)}.onFailure{toast("Unable to queue this video. The original is unchanged.")}
     }
     internal fun burnSaved48(uri:Uri){
         val live=readings27?:return
@@ -1925,7 +1945,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU CAMERA 55   /   V298.65\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU CAMERA 56   /   V298.66\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f

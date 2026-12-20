@@ -62,8 +62,12 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private var refreshHomeLayout: (() -> Unit)? = null
     private val homeActions = linkedMapOf<String,OperatorAction>()
     private fun showOperatorWorkflow() {
-        val catalog = OperatorWorkflow.actions(this,cards.map { it.route },homeActions.values.toList(),::applyWorkflowSetup)
+        val checks=ProductionPath56.stages.drop(1).map{part->OperatorAction("$part/production56.$part/$part checklist",part,"$part checklist"){checklist56(part)}}
+        val catalog = ProductionPath56.catalog(this,cards.map { it.route },homeActions.values.toList()+checks,::applyWorkflowSetup)
         OperatorWorkflow.show(this,catalog) {}
+    }
+    private fun checklist56(stage:String){
+        ProductionPath56(this,cards.map{it.route},homeActions.values.toList(),::applyWorkflowSetup).show(stage)
     }
     private var monitor:FieldMonitor?=null
     private var workspaceWidgets: FieldWidgets.Workspace? = null
@@ -274,6 +278,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         try {
             setContentView(present(buildHome()))
             ModeFaces.handle(this)
+            if(intent.action==ACTION_WORKFLOW)intent.getStringExtra(ProductionPath56.extra)?.let{stage->
+                intent.removeExtra(ProductionPath56.extra)
+                handler.post{if(!isFinishing && !isDestroyed)checklist56(stage)}
+            }
         } catch (t: Throwable) {
             android.util.Log.e("DU_STARTUP", "Unable to build the studio home", t)
             runCatching { DevelopUgandaV28012RuntimeGuard.recordUiFault(this, "GENERAL HUB BUILD", t) }
@@ -462,7 +470,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 heading.setCompoundDrawablesRelative(plate,null,null,null)
                 heading.compoundDrawablePadding=dp(9)
             }
-            page.addView(pageControls.panel(stage) { openWorkflowMap(stage) })
+            val controls=pageControls.panel(stage) { openWorkflowMap(stage) }
+            if(stage in ProductionPath56.stages && controls is ViewGroup){
+                controls.addView(WorkflowSetup.button(this,"$stage checklist","path56_stage_$stage"){checklist56(stage)})
+            }
+            page.addView(controls)
             return heading
         }
 
@@ -768,6 +780,8 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             workflowActions.addView(WorkflowSetup.button(home,"Review take","home_review_take") { ReviewSource.open(home) })
             (workflowActions.getChildAt(0) as Button).studioMark("workflow",studioTint(DevelopUgandaCameraPage.TIKTOK))
             (workflowActions.getChildAt(1) as Button).studioMark("review",studioTint(DevelopUgandaCameraPage.STATUS))
+            workflowActions.addView(WorkflowSetup.button(home,"Production checklist","path56_home"){checklist56("Home")})
+            workflowActions.addView(WorkflowSetup.button(home,"Interview take files","path56_files_home"){TakeFiles56.show(home)})
             capture.addView(workflowActions,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(5) })
             val fast = StudioTileGrid(home,119,2)
             fast.addView(WorkflowSetup.button(home,"Find switch","home_find_switch") {
@@ -3376,7 +3390,10 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     }
 
     private fun openWorkflowMap(stage: String? = null) {
-        WorkflowMap.show(this,cards.map { it.route }.filter { it.stage in WorkflowSetup.stages }+Studio19.routes(this)+EngineIndex.routes(this),::applyWorkflowSetup,stage)
+        val checks=ProductionPath56.stages.drop(1).map{part->
+            WorkflowRoute(part,"$part checklist","production56.$part",false){checklist56(part)}
+        }
+        WorkflowMap.show(this,cards.map { it.route }.filter { it.stage in WorkflowSetup.stages }+Studio19.routes(this)+EngineIndex.routes(this)+checks,::applyWorkflowSetup,stage)
     }
 
     private fun routeCard(

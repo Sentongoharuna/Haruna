@@ -129,6 +129,7 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             }
         }
         button(row(b),"Burn into saved video","import48",true){close();a.pickInterview48()}
+        if(!live.rolling)button(row(b),"Interview take files","files56"){close();TakeFiles56.show(a)}
         if(a.hasOriginal48())button(row(b),"Rebuild last interview","retry48"){close();a.rebuildInterview48()}
         if(a.hasAnalysis48())button(row(b),"Play facial analysis","play48",true){close();a.playAnalysis48()}
         val p=live.plan()
