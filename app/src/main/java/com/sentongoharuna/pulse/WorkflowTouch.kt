@@ -73,6 +73,8 @@ internal object WorkflowTouch {
         val decor=root.rootView
         val fresh=cameraWindows.put(decor,options)==null
         fun visit(v:View){
+            if(v.tag in listOf("status57_handle","mode57_handle","status57_hide","m4_current","m4_wheel","is17_pill","is17_bubble","is18_mini") ||
+                (v.tag as? String)?.startsWith("m4_pick_")==true)return
             if(v is android.widget.EditText || v is androidx.camera.view.PreviewView ||
                 v is androidx.media3.ui.PlayerView || v is android.view.SurfaceView || v is android.view.TextureView)return
             if((v.isClickable || v.isLongClickable) && v !is android.widget.ScrollView &&

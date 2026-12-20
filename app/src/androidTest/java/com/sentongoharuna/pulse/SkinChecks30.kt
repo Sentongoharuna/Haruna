@@ -283,6 +283,8 @@ private fun GuideChecks.census53(a:android.app.Activity,key:String){
 internal fun original55(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
     isolated {
         check(!WorkflowSetup.prefs(app).contains("quiet54"))
+        // Check the original full grid in pinned mode. Auto fold has its own test on each size.
+        WorkflowSetup.prefs(app).edit().putInt("is17.all.upper57",1).putInt("is17.all.lower57",1).commit()
         val suffix=if(fold)"Fold" else "Phone"
         size(if(fold)"1800x1920" else "1080x1920")
         val initial=InterfaceSkin.active(app).copy()

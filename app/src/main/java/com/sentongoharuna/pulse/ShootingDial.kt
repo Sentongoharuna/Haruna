@@ -59,7 +59,8 @@ internal class ShootingDial(
         }else frame(active)
         val pad=if(resources.configuration.screenWidthDp<520)dp(3)else dp(10)
         setPadding(pad,dp(3),pad,dp(3))
-        setOnClickListener {WorkflowTouch.action(it);action()}
+        isSoundEffectsEnabled=false
+        setOnClickListener {if(id!="m4_current" && !id.startsWith("m4_pick_"))WorkflowTouch.action(it);action()}
     }
     private val label=key("","m4_current"){expand()}
     private val tools=key("Set","m4_controls"){controls()}
@@ -97,7 +98,127 @@ internal class ShootingDial(
     }
     private val shortcuts=LinearLayout(host).apply{orientation=VERTICAL;tag="layout21_quick"}
     private val island get()=host.window.decorView.findViewWithTag<LiveIsland>("is17_layer")
+    private var controller:IslandControls57?=null
+    private var state57=1
     private var layoutLevel=-1
+    private lateinit var bar57:HorizontalScrollView
+    private var expandedFace:android.graphics.drawable.Drawable?=null
+    private val compact=TextView(host).apply{
+        tag="mode57_handle";gravity=Gravity.CENTER;isFocusable=true;isSingleLine=true
+        minHeight=dp(48)
+        setOnClickListener{show57()}
+        setOnLongClickListener{controller?.settings();true}
+    }
+    private val hint=TextView(host).apply{
+        tag="mode57_hint";textSize=12f;setTextColor(0xffc2dcee.toInt());gravity=Gravity.CENTER
+        setPadding(dp(6),dp(5),dp(6),dp(5));visibility=GONE
+    }
+    var held57=false
+        private set
+    private var tick57=-1
+    private var scrolling57=false
+    private val settle57=Runnable{
+        if(!held57 && rail.isShown && scrolling57){
+            scrolling57=false
+            closest57()?.let{centre57(it,true)}
+        }
+    }
+    private fun closest57():View?=(0 until line.childCount).map{line.getChildAt(it)}
+        .minByOrNull{abs((it.left+it.right)/2-rail.scrollX-rail.width/2)}
+    private fun centre57(item:View,smooth:Boolean){
+        val x=(item.left+item.right-rail.width)/2
+        if(smooth && controller?.motion==true)rail.smoothScrollTo(x,0) else rail.scrollTo(x,0)
+    }
+    override fun dispatchTouchEvent(event:MotionEvent):Boolean{
+        when(event.actionMasked){
+            MotionEvent.ACTION_DOWN->{held57=true;controller?.touchModes()}
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
+                held57=false;controller?.touchModes()
+                if(scrolling57){removeCallbacks(settle57);postDelayed(settle57,135)}
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+    private fun swipe57(v:View){
+        var x=0f;var y=0f
+        v.isSoundEffectsEnabled=false
+        v.setOnTouchListener{target,ev->
+            when(ev.actionMasked){
+                MotionEvent.ACTION_DOWN->{x=ev.rawX;y=ev.rawY;target.parent.requestDisallowInterceptTouchEvent(true)}
+                MotionEvent.ACTION_MOVE->if(abs(ev.rawX-x)>dp(10) || abs(ev.rawY-y)>dp(10))target.cancelLongPress()
+                MotionEvent.ACTION_UP->{
+                    target.parent.requestDisallowInterceptTouchEvent(false)
+                    val dx=ev.rawX-x;val dy=ev.rawY-y
+                    if(maxOf(abs(dx),abs(dy))>=dp(25)){
+                        target.isPressed=false
+                        if(abs(dy)>abs(dx)){if(dy<0)show57() else controller?.dismissModes()}
+                        else{
+                            val values=available()
+                            val index=values.indexOf(current())
+                            if(index>=0 && values.size>1){
+                                val choice=values[(index+values.size+if(dx<0)1 else -1)%values.size]
+                                select(choice)
+                            }
+                        }
+                        return@setOnTouchListener true
+                    }
+                }
+                MotionEvent.ACTION_CANCEL->target.parent.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
+    }
+    fun bind57(c:IslandControls57){
+        controller=c
+        swipe57(compact);swipe57(label)
+        label.setOnLongClickListener{c.settings();true}
+        dial.isSoundEffectsEnabled=false
+        rail.setOnScrollChangeListener{_,_,_,_,_->
+            if(held57 || scrolling57){
+                scrolling57=true;c.touchModes()
+                val index=line.indexOfChild(closest57())
+                if(index>=0 && tick57!=index){tick57=index;c.feedback("step")}
+                removeCallbacks(settle57);postDelayed(settle57,135)
+            }
+        }
+        style57()
+    }
+    fun style57(){
+        controller?.decorate(compact)
+        compact.text=current().title+"   ⌃"
+        compact.contentDescription=current().title+". Tap for modes, swipe to switch, hold for island settings."
+    }
+    fun fold57(next:Int){
+        if(!::bar57.isInitialized)return
+        val changed=state57!=next
+        state57=next
+        val full=next==1
+        if(!full){
+            removeCallbacks(settle57);scrolling57=false
+            rail.visibility=GONE;hint.visibility=GONE
+            if(rail.childCount>0)line.removeAllViews()
+        }
+        val work=layoutLevel==2 || current().motion
+        bar57.visibility=if(full && work)VISIBLE else GONE
+        shortcuts.visibility=if(full && !work)VISIBLE else GONE
+        compact.visibility=if(next==0)VISIBLE else GONE
+        background=if(full)expandedFace else null
+        if(changed){
+            if(full)controller?.enter(this,false)
+            else{
+                animate().cancel();alpha=1f;scaleX=1f;scaleY=1f;translationY=0f
+                if(next==0)controller?.enter(compact,false)
+            }
+        }
+        if(!full)refreshLabel()
+    }
+    fun show57(){
+        val c=controller?:return
+        if(c.isRolling)return
+        c.openModes()
+        rail.visibility=VISIBLE;refresh()
+        c.enter(rail,false)
+    }
     fun arrange(){
         val level=CameraLayout21.level(host)
         layoutLevel=level
@@ -109,6 +230,7 @@ internal class ShootingDial(
             setColor(when(level){0->0x9911202b.toInt();1->0xb5081c26.toInt();else->0xc7091019.toInt()})
             setStroke(dp(1).coerceAtLeast(1),0x887d9fb5.toInt())
         }
+        expandedFace=background
         shortcuts.visibility=if(work)GONE else VISIBLE
         rail.visibility=GONE
         if(!work){
@@ -144,6 +266,7 @@ internal class ShootingDial(
                 quick(row,"More","more"){island?.desk?.show()}
             }
         }
+        fold57(state57)
         island?.desk?.tidy()
         refresh()
     }
@@ -159,7 +282,7 @@ internal class ShootingDial(
         val bar=modes
         dial.apply {
             tag="m4_wheel";isFocusable=true;isClickable=true
-            setOnClickListener {WorkflowTouch.action(it);expand()}
+            setOnClickListener {expand()}
             step={dir->
                 val choices=available()
                 val i=choices.indexOf(current())
@@ -196,6 +319,8 @@ internal class ShootingDial(
             params.gravity=Gravity.CENTER_VERTICAL
             item.layoutParams=params
         }
+        addView(compact,LayoutParams(-2,-2).apply{gravity=Gravity.CENTER_HORIZONTAL})
+        addView(hint,LayoutParams(-1,-2))
         addView(rail,LayoutParams(-1,-2))
         addView(shortcuts,LayoutParams(-1,-2))
         val wrap=object:HorizontalScrollView(host){
@@ -206,6 +331,7 @@ internal class ShootingDial(
                 super.onMeasure(widthSpec,heightSpec)
             }
         }
+        bar57=wrap
         addView(wrap,LayoutParams(-1,-2))
         arrange()
         post{if(isAttachedToWindow && layoutLevel!=CameraLayout21.level(host))arrange()}
@@ -217,15 +343,19 @@ internal class ShootingDial(
         if(hasWindowFocus && layoutLevel!=CameraLayout21.level(host))arrange()
     }
     private fun select(m:ShootMode){
+        if(controller?.isRolling==true || m !in available())return
+        controller?.feedback("select")
         rail.visibility=GONE
         if(m!=current())change(m)
         refresh()
     }
     private fun expand(){
+        if(rail.visibility!=VISIBLE && controller!=null){show57();return}
+        if(rail.visibility==VISIBLE)controller?.feedback("close")
         rail.visibility=if(rail.visibility==VISIBLE)GONE else VISIBLE
         refresh()
     }
-    fun refresh(){
+    private fun refreshLabel(){
         val m=current()
         val open=rail.visibility==VISIBLE
         label.text=m.title+if(open)"  ▾" else "  ▴"
@@ -234,13 +364,47 @@ internal class ShootingDial(
         tools.contentDescription=m.title+" controls"
         dial.contentDescription=m.title+". Tap for shooting modes or swipe to switch"
         dial.position=m.ordinal
+    }
+    fun refresh(){
+        refreshLabel()
+        val m=current()
         line.removeAllViews()
+        val open=rail.visibility==VISIBLE
+        hint.visibility=if(open && resources.configuration.screenHeightDp>510)VISIBLE else GONE
         if(!open)return
+        scrolling57=false
+        hint.text=when(m){
+            ShootMode.PHOTO->"Photo   ·   Focus and timer"
+            ShootMode.PRO_PHOTO->"Pro Photo   ·   ISO, shutter and white balance"
+            ShootMode.EXPERT_PHOTO->"Expert Photo   ·   Lens and supported file formats"
+            ShootMode.VIDEO->"Video   ·   Resolution and recording controls"
+            ShootMode.PRO_VIDEO->"Pro Video   ·   Manual exposure and focus"
+            ShootMode.EXPERT_VIDEO->"Expert Video   ·   Dynamic range and encoding"
+            ShootMode.SLOW->"Slow Motion   ·   Frame rate and playback speed"
+            ShootMode.LAPSE->"Hyperlapse   ·   Speed and duration"
+        }
         for(choice in available()){
             val k=key(choice.title,"m4_pick_"+choice.name,m==choice){select(choice)}
             k.isSelected=choice==m
             line.addView(k,LayoutParams(-2,-2).apply {marginEnd=dp(4)})
-            if(choice==m)rail.post {if(k.parent===line)rail.scrollTo((k.left+k.width/2-rail.width/2).coerceAtLeast(0),0)}
+        }
+        line.post{
+            if(rail.isShown && line.childCount>0 && rail.width>0){
+                val left=maxOf(0,(rail.width-line.getChildAt(0).width)/2)
+                val right=maxOf(0,(rail.width-line.getChildAt(line.childCount-1).width)/2)
+                line.setPadding(left,0,right,0)
+                val active=line.findViewWithTag<View>("m4_pick_"+m.name)
+                if(active!=null){
+                    tick57=line.indexOfChild(active)
+                    line.postOnAnimation{if(active.parent===line && !held57)centre57(active,false)}
+                    line.addOnLayoutChangeListener(object:View.OnLayoutChangeListener{
+                        override fun onLayoutChange(v:View,l:Int,t:Int,r:Int,b:Int,ol:Int,ot:Int,oright:Int,ob:Int){
+                            v.removeOnLayoutChangeListener(this)
+                            if(active.parent===line && !held57)centre57(active,false)
+                        }
+                    })
+                }
+            }
         }
     }
     private class Wheel(a:Activity,skin:InterfaceSkin):View(a){
@@ -261,7 +425,7 @@ internal class ShootingDial(
                 MotionEvent.ACTION_UP->{
                     parent.requestDisallowInterceptTouchEvent(false)
                     if(abs(e.x-start)>width*.36f){
-                        isPressed=false;WorkflowTouch.action(this);step(if(e.x<start)1 else -1);return true
+                        isPressed=false;step(if(e.x<start)1 else -1);return true
                     }
                 }
                 MotionEvent.ACTION_CANCEL->parent.requestDisallowInterceptTouchEvent(false)

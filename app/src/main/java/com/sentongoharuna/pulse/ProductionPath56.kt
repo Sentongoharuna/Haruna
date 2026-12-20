@@ -37,7 +37,11 @@ internal class ProductionPath56(
             }
         }
         fun catalog(a:Activity,routes:List<WorkflowRoute>,home:List<OperatorAction>,changed:()->Unit):List<OperatorAction>{
-            val extras=picture(a)+listOf(
+            val extras=picture(a)+stages.map{stage->
+                OperatorAction("island57."+stage,stage,"Dynamic Islands · "+stage){
+                    settings57(a,DevelopUgandaModeProfiles.selected(a).page,stage)
+                }
+            }+listOf(
                 OperatorAction("check56","Deliver","Verify interview videos"){TakeFiles56.show(a)},
                 OperatorAction("inspect56","Review","Review interview files"){TakeFiles56.show(a)},
                 OperatorAction("card56","Home","Save or recall operator setup"){WorkflowSetup.setups(a,changed)}

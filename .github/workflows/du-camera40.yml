@@ -1,10 +1,10 @@
-name: DU Camera 56 - Production checklists and take verification
-# Builds V298.66 from the committed Android project.
+name: DU Camera 57 - Adaptive camera islands and shooting controls
+# Builds V298.67 from the committed Android project.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29866-camera56-*']
+    branches: ['codex/du29867-camera57-*']
 
 permissions:
   contents: read
@@ -31,8 +31,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29866' app/build.gradle.kts
-          grep -F 'versionName = "298.66-field"' app/build.gradle.kts
+          grep -F 'versionCode = 29867' app/build.gradle.kts
+          grep -F 'versionName = "298.67-islands"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -73,10 +73,10 @@ jobs:
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.camera56'" stage0-package.txt
-          grep -F "DU Camera 56" stage0-package.txt
-          grep -F "versionCode='29866'" stage0-package.txt
-          grep -F "versionName='298.66-field'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.camera57'" stage0-package.txt
+          grep -F "DU Camera 57" stage0-package.txt
+          grep -F "versionCode='29867'" stage0-package.txt
+          grep -F "versionName='298.67-islands'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           unzip -Z1 "$apk" | awk -F/ '/^lib\// {print $2}' | sort -u > /tmp/abi
@@ -88,7 +88,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-56-APK-${{ github.run_number }}
+          name: DU-Camera-57-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           compression-level: 6
           if-no-files-found: error
@@ -97,7 +97,7 @@ jobs:
       - name: Publish build details
         uses: actions/upload-artifact@v4
         with:
-          name: DU56-build-${{ github.run_number }}
+          name: DU57-build-${{ github.run_number }}
           path: |
             island-apk.sha256
             island-source.txt
@@ -138,7 +138,7 @@ jobs:
       - name: Stage Android test runner
         uses: actions/upload-artifact@v4
         with:
-          name: DU56-test-runner-${{ github.run_id }}
+          name: DU57-test-runner-${{ github.run_id }}
           path: runner/
           retention-days: 1
           if-no-files-found: error
@@ -150,7 +150,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: ${{ github.event_name == 'push' && fromJSON('["gridphone","gridfold","entry","stage56"]') || fromJSON('["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]') }}
+        check: ${{ github.event_name == 'push' && fromJSON('["gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57"]') || fromJSON('["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]') }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -159,7 +159,7 @@ jobs:
           java-version: "17"
       - uses: actions/download-artifact@v4
         with:
-          name: DU56-test-runner-${{ github.run_id }}
+          name: DU57-test-runner-${{ github.run_id }}
           path: runner
       - name: Loop the interview through the emulator camera for the transport test
         if: contains(fromJSON('["stop","landscape","front","gaps","resume","noface"]'), matrix.check)
@@ -210,7 +210,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-56-${{ matrix.check }}-${{ github.run_number }}
+          name: DU-Camera-57-${{ matrix.check }}-${{ github.run_number }}
           path: |
             detail-evidence/
             interview-evidence/

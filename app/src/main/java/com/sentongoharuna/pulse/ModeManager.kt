@@ -60,7 +60,7 @@ internal object ModeManager {
     fun startup(a:Activity,destination:Class<out Activity>):Intent?{
         val page=DevelopUgandaModeProfiles.all().firstOrNull{it.destination==destination}?.page ?:return null
         val prefs=WorkflowSetup.prefs(a)
-        if(!prefs.getBoolean("resume4.$page",false))return null
+        if(!prefs.getBoolean("resume4.$page",true))return null
         val mode=ShootMode.named(prefs.getString("last4.$page",null)) ?:return null
         if(!allowed(a,page,mode))return null
         val inv=CameraDeviceProbe.latest
@@ -91,7 +91,7 @@ internal object ModeManager {
         root.addView(head)
         val launch=WorkflowSetup.prefs(a)
         WorkflowSetup.toggle(a,root,"Remember last mode for this camera","m4_resume",
-            {launch.getBoolean("resume4.$p",false)}){launch.edit().putBoolean("resume4.$p",it).apply()}
+            {launch.getBoolean("resume4.$p",true)}){launch.edit().putBoolean("resume4.$p",it).apply()}
         val entries=WorkflowSetup.column(a)
         root.addView(entries)
         val dlg=WorkflowSetup.sheet(a,DevelopUgandaModeProfiles.forPage(p).shortName+"   /   Shooting modes",root)

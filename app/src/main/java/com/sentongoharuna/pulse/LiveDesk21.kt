@@ -89,7 +89,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
             hidden.clear()
         }
         if(simple){
-            for(id in listOf("f12_status_strip","camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel",
+            for(id in listOf("camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel",
                 "studio_exposure_monitor","main_aperture_picker","main_aperture_value","m4_monitor")){
                 val v=a.window.decorView.findViewWithTag<View>(id) ?:continue
                 if(v.visibility==View.VISIBLE){v.visibility=View.INVISIBLE;hidden.add(v)}

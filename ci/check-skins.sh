@@ -10,9 +10,14 @@ adb shell wm dismiss-keyguard
 sleep 28
 mkdir -p skin-evidence
 save30(){
+  if [[ -n "${cap:-}" ]]; then
+    adb shell 'pkill -INT screenrecord' || true
+    wait "$cap" || true
+    adb pull /sdcard/islands57.mp4 skin-evidence/ || true
+  fi
   if [[ -n "${observer:-}" ]]; then kill "$observer" 2>/dev/null || true; fi
   timeout 25s adb pull /sdcard/Pictures/develop.uganda/. skin-evidence/ || true
-  adb exec-out run-as com.sentongoharuna.pulse.camera56 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
+  adb exec-out run-as com.sentongoharuna.pulse.camera57 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
   adb logcat -d -s DU28 DU_DESIGN AndroidRuntime MediaCodecVideoRenderer TransformerInternal > skin-evidence/log.txt || true
 }
 trap save30 EXIT
@@ -20,7 +25,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera56)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera57)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 # Only handle an ANR belonging to the emulator launcher. Leave any app
 # failure in place so the screen capture and exit status still report it.
@@ -37,10 +42,14 @@ test -n "$runner"
 ) &
 observer=$!
 suite="${DU_LAYOUT_TEST:-skins30}"
+if [[ "$suite" == touchphone || "$suite" == record57 ]]; then
+  adb shell screenrecord --time-limit 52 --bit-rate 3000000 --size 540x960 /sdcard/islands57.mp4 &
+  cap=$!
+fi
 timeout 42m adb shell am instrument -w -e duCheck "$suite" "$runner" | tee skin-evidence/instrumentation.txt
 case "$suite" in
   skins30) grep -F 'OK (4 device tests)' skin-evidence/instrumentation.txt ;;
   stage56) grep -F 'OK (2 device tests)' skin-evidence/instrumentation.txt ;;
-  gridphone|gridfold) grep -F 'OK (1 device tests)' skin-evidence/instrumentation.txt ;;
+  gridphone|gridfold|touchphone|touchfold|modes57|record57) grep -F 'OK (1 device tests)' skin-evidence/instrumentation.txt ;;
   *) exit 1 ;;
 esac

@@ -1,5 +1,5 @@
-name: 00 - DU 298.66 CAMERA-ENGINE APK
-# Builds V298.66 from the committed Android project.
+name: 00 - DU 298.67 CAMERA-ENGINE APK
+# Builds V298.67 from the committed Android project.
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches:
-      - 'codex/du29866-regression'
+      - 'codex/du29867-regression'
     paths:
       - ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
       - ".github/workflows/00-UPLOAD-THIS-FIVEMODS-12-FAST-APK.yml"
@@ -47,8 +47,8 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
-          grep -F 'versionCode = 29866' app/build.gradle.kts
-          grep -F 'versionName = "298.66-field"' app/build.gradle.kts
+          grep -F 'versionCode = 29867' app/build.gradle.kts
+          grep -F 'versionName = "298.67-islands"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -98,7 +98,7 @@ jobs:
       - name: Upload Tool 01 screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-TOOL01-SCREENSHOTS-${{ github.run_number }}
+          name: DU29867-TOOL01-SCREENSHOTS-${{ github.run_number }}
           path: Tool-01-*.png
           if-no-files-found: error
           retention-days: 14
@@ -119,10 +119,10 @@ jobs:
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.camera56'" stage0-package.txt
-          grep -F "DU Camera 56" stage0-package.txt
-          grep -F "versionCode='29866'" stage0-package.txt
-          grep -F "versionName='298.66-field'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.camera57'" stage0-package.txt
+          grep -F "DU Camera 57" stage0-package.txt
+          grep -F "versionCode='29867'" stage0-package.txt
+          grep -F "versionName='298.67-islands'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           sha256sum "$apk" | tee island-apk.sha256
@@ -131,7 +131,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DU29866-CAMERA-ENGINE-COMPILED-APK-${{ github.run_number }}
+          name: 00-DU29867-CAMERA-ENGINE-COMPILED-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
@@ -162,7 +162,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-SKINS-${{ github.run_number }}
+          name: DU29867-SKINS-${{ github.run_number }}
           path: skin-evidence/
           if-no-files-found: warn
           retention-days: 14
@@ -187,7 +187,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-DETAIL-${{ github.run_number }}
+          name: DU29867-DETAIL-${{ github.run_number }}
           path: detail-evidence/
           if-no-files-found: warn
           retention-days: 14
@@ -222,7 +222,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-INTERVIEW-${{ github.run_number }}
+          name: DU29867-INTERVIEW-${{ github.run_number }}
           path: interview-evidence/
           if-no-files-found: warn
           retention-days: 14
@@ -247,7 +247,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-CAMERA-ENTRY-${{ github.run_number }}
+          name: DU29867-CAMERA-ENTRY-${{ github.run_number }}
           path: entry-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -272,7 +272,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-CAMERA-ENGINE-FIELD19-${{ github.run_number }}
+          name: DU29867-CAMERA-ENGINE-FIELD19-${{ github.run_number }}
           path: studio-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -297,7 +297,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-CAMERA-ENGINE-PREVIEW-${{ github.run_number }}
+          name: DU29867-CAMERA-ENGINE-PREVIEW-${{ github.run_number }}
           path: island-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -322,7 +322,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-CAMERA-ENGINE-SCREENSHOTS-${{ github.run_number }}
+          name: DU29867-CAMERA-ENGINE-SCREENSHOTS-${{ github.run_number }}
           path: steady-checks/
           if-no-files-found: warn
           retention-days: 14
@@ -406,7 +406,7 @@ jobs:
       - name: Publish video, exposure and photo reports with phone and unfolded captures
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-CAMERA-ENGINE-REPORT-${{ github.run_number }}
+          name: DU29867-CAMERA-ENGINE-REPORT-${{ github.run_number }}
           path: |
             DU-Mode-Faces.mp4
             Workflow-Six*.png
@@ -454,7 +454,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU29866-CAMERA-ENGINE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
+          name: DU29867-CAMERA-ENGINE-DEVICE-TEST-EVIDENCE-${{ github.run_number }}
           path: |
             HDR-Record-Check.txt
             Stage0-Emulator.txt
@@ -514,7 +514,7 @@ jobs:
       - name: Upload device-verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: 00-DOWNLOAD-DU29866-CAMERA-ENGINE-APK-${{ github.run_number }}
+          name: 00-DOWNLOAD-DU29867-CAMERA-ENGINE-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

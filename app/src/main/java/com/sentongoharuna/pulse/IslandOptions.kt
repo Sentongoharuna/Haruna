@@ -9,7 +9,7 @@ import android.widget.TextView
 internal class IslandOptions(private val prefs:SharedPreferences, page:DevelopUgandaCameraPage?) {
     private val prefix="is17."+(page?.name ?: "all")+"."
     private val shared="is17.all."
-    fun on(id:String)=prefs.getBoolean(prefix+id,prefs.getBoolean(shared+id,id!="voice" && id!="voiceMarks" && id!="level40"))
+    fun on(id:String)=prefs.getBoolean(prefix+id,prefs.getBoolean(shared+id,id!="sounds57" && id!="during57" && id!="voice" && id!="voiceMarks" && id!="level40"))
     fun choose(id:String,value:Boolean)=prefs.edit().putBoolean(prefix+id,value).apply()
     fun index(id:String,n:Int)=prefs.getInt(prefix+id,prefs.getInt(shared+id,0)).coerceIn(0,n-1)
     fun advance(id:String,n:Int)=prefs.edit().putInt(prefix+id,(index(id,n)+1)%n).apply()
@@ -63,6 +63,7 @@ internal fun islandOptions(a:Activity, page:DevelopUgandaCameraPage?, group:()->
     heading(top,"$name   /   Live island")
     top.addView(WorkflowSetup.title(a, if(page!=null)"Only changes made here override the shared settings. Tap the island for details, hold for controls or swipe up to fold it away."
         else "These defaults apply to every camera without a local override."))
+    top.addView(WorkflowSetup.button(a,"Dynamic Islands  ·  status, modes and feedback","is57_settings"){settings57(a,page)})
     top.addView(WorkflowSetup.button(a,if(page!=null)"Edit shared defaults" else "Back to this camera","is17_scope",changeScope))
     top.addView(WorkflowSetup.button(a,if(page!=null)"Use shared defaults" else "Restore original defaults","is17_restore"){
         rules.restore();a.recreate()

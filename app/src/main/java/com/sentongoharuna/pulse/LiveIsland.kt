@@ -54,6 +54,7 @@ internal class LiveIsland private constructor(
     }
     private val flags=IslandOptions(WorkflowSetup.prefs(a),page)
     private val feed=IslandFeed.forHost(a)
+    private val modes57=IslandControls57(a,page,this,flags,feed,busy,{fold(false)},{placeAt=0L;refresh()})
     private val meter=IslandMeter(a,feed)
     private val bubble=TextView(a)
     private val liquidPath=android.graphics.Path()
@@ -117,13 +118,7 @@ internal class LiveIsland private constructor(
     private fun dp(n:Int)=a.px15(n)
     private fun enabled(id:String)=flags.on(id) && (id!="haptic" || IslandAlerts.on(a,"touch"))
     private fun motion()=enabled("motion") && SignalLights.motion(a)
-    private fun sound(){
-        if(enabled("haptic"))performHapticFeedback(when(flags.index("feedback",3)){
-            1->HapticFeedbackConstants.CLOCK_TICK
-            2->HapticFeedbackConstants.LONG_PRESS
-            else->HapticFeedbackConstants.VIRTUAL_KEY
-        })
-    }
+    private fun sound(){modes57.feedback(if(expanded)"close" else "open")}
     private fun message(text:String){
         val now=SystemClock.elapsedRealtime()
         lastUse=now;flash=text;flashUntil=now+2400;refresh()
@@ -134,18 +129,9 @@ internal class LiveIsland private constructor(
     }
     private fun feedback(kind:String){
         val now=SystemClock.elapsedRealtime()
-        if(!enabled("haptic") || !enabled("patterns") || !hasWindowFocus())return
-        if(now-lastFeedback<1200 && kind!="save" && kind!="record")return
-        val scheme=flags.index("pattern40",4)
-        if(scheme==1)return
+        if(now-lastFeedback<1200 && kind!="save")return
         lastFeedback=now
-        removeCallbacks(tickFeedback)
-        performHapticFeedback(if(scheme==3)HapticFeedbackConstants.LONG_PRESS else when(kind){
-            "focus"->HapticFeedbackConstants.CLOCK_TICK
-            "warn","record"->HapticFeedbackConstants.LONG_PRESS
-            else->HapticFeedbackConstants.VIRTUAL_KEY
-        })
-        if(kind=="warn" || kind=="save" || scheme==2)postDelayed(tickFeedback,if(kind=="warn")185 else 85)
+        modes57.feedback(kind)
     }
     fun track54(x:Float,y:Float){
         vision.target(x*width,y*height);channel="follow";message("Tracking detail")
@@ -272,6 +258,11 @@ internal class LiveIsland private constructor(
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
         column.addView(readout);column.addView(report)
+        val group57=row()
+        key(group57,"top57","Status"){modes57.openStatus()}
+        key(group57,"modes57","Modes"){modes57.openModes()}
+        key(group57,"options57","Islands"){fold(false);modes57.settings()}
+        key(row(),"outputs57","Interview take files"){fold(false);TakeFiles56.show(a)}
         if(page==DevelopUgandaCameraPage.INTERVIEW)key(row(),"interview27","Interview Intelligence    ▾"){
             fold(false)
             (a as? DevelopUgandaCameraActivity)?.readings27?.show()
@@ -441,11 +432,13 @@ internal class LiveIsland private constructor(
             setOnClickListener{channel=accessory;lastUse=SystemClock.elapsedRealtime();sound();fold(true)}
         }
         addView(mini,LayoutParams(dp(56),dp(48)))
+        meter.isSoundEffectsEnabled=false;bubble.isSoundEffectsEnabled=false;mini.isSoundEffectsEnabled=false
         meter.apply{
             tag="is17_pill";isFocusable=true
             setOnClickListener{
                 lastUse=SystemClock.elapsedRealtime();sound()
-                if(!expanded && currentEvent?.saved!=null && enabled("review") && canLeave())review()
+                if(!expanded && modes57.task!=null && currentEvent==null && canLeave())TakeFiles56.show(a)
+                else if(!expanded && currentEvent?.saved!=null && enabled("review") && canLeave())review()
                 else fold(!expanded)
             }
             setOnLongClickListener{sound();fold(true);true}
@@ -551,6 +544,7 @@ internal class LiveIsland private constructor(
         lastUse=SystemClock.elapsedRealtime()
         if(!show)studio.stop()
         expanded=show
+        modes57.live(show)
         meter.expanded=show
         flashUntil=0L
         details.animate().cancel()
@@ -584,13 +578,13 @@ internal class LiveIsland private constructor(
     }
     override fun onDetachedFromWindow(){
         WorkflowSetup.prefs(a).unregisterOnSharedPreferenceChangeListener(onPaletteChange)
-        desk.detach();suspendUI();vision.release()
+        modes57.release();desk.detach();suspendUI();vision.release()
         visibleOwners.remove(this);removeCallbacks(this);shape?.cancel();details.animate().cancel()
         super.onDetachedFromWindow()
     }
     override fun onWindowFocusChanged(hasWindowFocus:Boolean){
         super.onWindowFocusChanged(hasWindowFocus)
-        if(hasWindowFocus){headline=null;nextHeadline=0L;style();placeAt=0L;post(this)}
+        if(hasWindowFocus){modes57.recheck();headline=null;nextHeadline=0L;style();placeAt=0L;post(this)}
         else {
             // A modal window can arrive between the first preview and the final LUT layout.
             suspendUI();alpha=0f;meter.motion=false;meter.invalidate();removeCallbacks(this)
@@ -676,7 +670,7 @@ internal class LiveIsland private constructor(
             }
         }else if(!split)bubble.visibility=GONE
         if(split && bubble.text!=secondary){bubble.text=secondary;bubble.contentDescription="Open activity · "+secondary}
-        val desired=min(usable-right,dp(when{meter.minimal->50;expanded->348;wide->244;meter.wave->205+studio.size();else->180+studio.size()}))
+        val desired=min(usable-right,dp(when{meter.minimal->50;expanded->348;wide->244+modes57.span;meter.wave->205+studio.size()+modes57.span;else->180+studio.size()+modes57.span}))
         fun position(w:Int){
             val total=w+right
             val anchor=when(flags.index("position",4)){
@@ -755,7 +749,13 @@ internal class LiveIsland private constructor(
             suspendUI()
             if(enabled("enabled"))visibleOwners[this]=true else visibleOwners.remove(this)
             if(visibility!=GONE)visibility=INVISIBLE
-            if(expanded){expanded=false;meter.expanded=false;details.visibility=GONE}
+            if(expanded){expanded=false;meter.expanded=false;details.visibility=GONE;modes57.live(false)}
+            if(!enabled("enabled") && visibility!=GONE){
+                val stamp=SystemClock.elapsedRealtime()
+                if(stamp>=refreshAt){health=SignalLights.read(a);refreshAt=stamp+4000}
+                modes57.tick(feed.recording || ModeFaces.session()?.page==page,health,feed.audioWarning,
+                    (health?.heat?:0)>=3,(health?.free?:Long.MAX_VALUE)<512000000L)
+            }
             meter.motion=false
             postDelayed(this,350);return
         }
@@ -807,6 +807,10 @@ internal class LiveIsland private constructor(
         }
         previousTracking=tracking
         val audioAlert=feed.audioWarning?.takeIf{rolling && enabled("soundCheck") && now-feed.peakAt<1500}
+        modes57.tick(rolling,sample,audioAlert,(sample?.heat?:0)>=3,(sample?.free?:Long.MAX_VALUE)<512000000L)
+        val face57=(a as? DevelopUgandaCameraActivity)?.readings27?.takeIf{
+            page==DevelopUgandaCameraPage.INTERVIEW && it.enabled && enabled("tracking57")
+        }?.sample()?.let{if(it.active>=0)"Face tracked" else "Finding face"}
         warning=studio.tick(now,hot,low,audioAlert ?: vision.warning(now),focus)
         if(warning!=previousWarning && warning!=null && enabled("alerts")){
             brief(requireNotNull(warning),now,2700L)
@@ -827,12 +831,12 @@ internal class LiveIsland private constructor(
                 feed.gaps?.let{add("~"+it+" gaps")}
             }
         }.joinToString(" · ").ifEmpty{null} else null
-        if(previousRoll!=rolling){if(rolling)feedback("record");lastUse=now;channel="status";flashUntil=0;placeAt=0;previousRoll=rolling}
+        if(previousRoll!=rolling){lastUse=now;channel="status";flashUntil=0;placeAt=0;previousRoll=rolling}
         if(enabled("focus") && focus!=oldAf && oldAf in listOf("AF seeking","Lens moving") &&
-            focus in listOf("AF locked","AF focused","AF missed")){brief(focus,now,1000);feedback(if(focus=="AF missed")"warn" else "focus")}
+            focus in listOf("AF locked","AF focused","AF missed")){modes57.pulse(focus,true);brief(focus,now,1000);feedback(if(focus=="AF missed")"warn" else "focus")}
         if(enabled("zoom") && z!=null && oldZoom!=null && abs(z.zoomRatio-requireNotNull(oldZoom))>.001f)
             brief("Zoom  "+zoom,now)
-        if(enabled("ev") && ev!=null && oldEv!=null && ev!=oldEv)brief("Light  "+value,now)
+        if(enabled("ev") && ev!=null && oldEv!=null && ev!=oldEv){brief("Light  "+value,now);modes57.pulse("Exposure   "+value)}
         if(hot && !oldHeat)brief("Heat  ·  "+sample?.thermal,now,4000)
         if(low && !oldStorage)brief("Low storage",now,4000)
         if((hot && !oldHeat)||(low && !oldStorage))feedback("warn")
@@ -890,6 +894,9 @@ internal class LiveIsland private constructor(
             }
         }else null
         val displayed=when{
+            modes57.alert!=null->modes57.alert.orEmpty()
+            event==null && modes57.task!=null && channel=="status" && !expanded && !pick && !voice.listening->modes57.task.orEmpty()
+            face57!=null && channel=="status" && event==null && !expanded && !flashed && !pick && !voice.listening && (!rolling || time%6==2L)->face57
             (hot || low) && Studio19.on(a,page,7)->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             event!=null->event.label
             pick->"Tap a detail below"
@@ -907,7 +914,7 @@ internal class LiveIsland private constructor(
         meter.marquee=notice!=null && displayed==notice && motion() && IslandAlerts.on(a,"motion")
         meter.line=displayed
         val timeout=longArrayOf(8000,4000,15000,30000)[flags.index("timeout",4)]
-        val tiny=enabled("idle") && !expanded && !hot && !low && !rolling && event==null && !pick &&
+        val tiny=modes57.task==null && modes57.alert==null && enabled("idle") && !expanded && !hot && !low && !rolling && event==null && !pick &&
             !flashed && !voice.listening && tracking==null && now-lastUse>timeout
         if(tiny!=meter.minimal){meter.minimal=tiny;placeAt=0L}
         meter.liquid=enabled("liquid") && motion()
@@ -921,11 +928,11 @@ internal class LiveIsland private constructor(
         meter.pulse=enabled("pulse")
         meter.motion=motion()
         meter.wave=peak!=null && (displayed==clock || channel=="audio" || enabled("wave40") && !expanded)
-        meter.loading=event!=null && event.saved==null && !event.failed
-        meter.fraction=event?.fraction
+        meter.loading=if(event==null)modes57.fraction!=null else event.saved==null && !event.failed
+        meter.fraction=event?.fraction ?: modes57.fraction
         meter.hue=when{
             !enabled("tints")->hue30
-            event?.failed==true || hot || low || (warning!=null && warning==displayed) -> 0xffffa351.toInt()
+            modes57.alert!=null || event?.failed==true || hot || low || (warning!=null && warning==displayed) -> 0xffffa351.toInt()
             event?.saved!=null->SignalLights.MINT
             meter.loading->0xff55dbee.toInt()
             rolling->SignalLights.RED
@@ -1027,6 +1034,11 @@ internal class LiveIsland private constructor(
                 feed.mbps()?.let{lines+=String.format(Locale.US,"%.1f Mb/s",it)}
                 feed.gaps?.takeIf{it>0}?.let{lines+="Long intervals  "+it}
             }
+            face57?.let{lines+=it}
+            modes57.details?.let{lines+=it}
+            button("modes57",!rolling,can)
+            button("options57",!rolling,can)
+            button("outputs57",!rolling && (page==DevelopUgandaCameraPage.INTERVIEW || modes57.details!=null),can)
             val stats=lines.joinToString("   /   ")
             report.setTextColor(if(warning!=null)SignalLights.GOLD else 0xffb7cde3.toInt())
             button("mark",feed.recording && enabled("marks"))

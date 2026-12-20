@@ -82,7 +82,8 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         bar.addView(keys,LinearLayout.LayoutParams(-1,-2))
         bar.addView(DevelopUgandaCameraModeNavigator.create(this,page,::dp,{!taking && !stopping},{release()}))
         root.addView(preview,FrameLayout.LayoutParams(-1,-1))
-        root.addView(status,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
+        val upper57=Status57(this,status,label)
+        root.addView(upper57,FrameLayout.LayoutParams(-1,-2,Gravity.TOP))
         root.addView(bar,FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM))
         ViewCompat.setOnApplyWindowInsetsListener(root){v,ins->
             val pad=ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -142,7 +143,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
             val found=data?.let{MotionFormats.defaultLens(it,mode,wanted)}
             if(found==null){
                 label.text=mode.title+" unavailable on these lenses. Tap the dial to switch."
-                wheel.refresh();return@probe
+                rootStatus57(false,true);wheel.refresh();return@probe
             }
             lens=found
             val speed=factor
@@ -169,6 +170,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
                     shutter.isEnabled=isReady
                     shutter.text=if(active)"Stop" else "Record"
                     review.isEnabled=!active
+                    rootStatus57(isReady && !active,!isReady && f==null && !active && !msg.contains("Opening",true))
                     if(isReady && !active)ModeManager.accepted(this,page,mode)
                 }
             },{uri,detail->
@@ -182,6 +184,9 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
             capture=engine
             worker.post {engine.open()}
         }
+    }
+    private fun rootStatus57(ok:Boolean,failure:Boolean){
+        window.decorView.findViewWithTag<Status57>("upper57")?.let{it.ready=ok;it.fault=failure}
     }
     private fun settings(){
         if(taking || stopping)return

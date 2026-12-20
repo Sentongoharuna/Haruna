@@ -479,7 +479,7 @@ object DevelopUgandaFivemods12CameraShell {
                 androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top
         }
         val slot = View(activity).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        val lane = CameraStatusLane(activity, panel, slot, buttonWidth)
+        val lane = CameraStatusLane(activity, Status57(activity,panel,state), slot, buttonWidth)
         val position = android.view.ViewTreeObserver.OnGlobalLayoutListener {
             if (slot.isLaidOut) {
                 val anchor = IntArray(2).also(slot::getLocationInWindow)

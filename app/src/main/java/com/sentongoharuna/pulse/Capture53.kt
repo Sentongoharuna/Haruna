@@ -63,7 +63,7 @@ internal object Capture53 {
                 button("Camera and mode capabilities","formats"){ModeManager.table(a,p)}
                 title("Saved by camera and capture mode")
                 option("Show this mode in the camera strip","strip4."+p+"."+m,true)
-                option("Resume my last mode in this camera","resume4."+p,false)
+                option("Resume my last mode in this camera","resume4."+p,true)
                 button("Reframe a saved video","crop"){FieldLab53.pick(a,9)}
             }
             5->{
