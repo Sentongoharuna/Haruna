@@ -8,6 +8,12 @@ import org.json.JSONObject
 /** Ephemeral search over the private reports. No second copy or external index. */
 internal object History53 {
     data class Match(val label:String,val meta:JSONObject,val ms:Long)
+    fun matches(words:List<JSONObject>,line:JSONObject,term:String):List<JSONObject>{
+        val tokens=words.filter{it.optLong("start") in line.optLong("start") until line.optLong("end")}
+        val key=term.trim().trim{!it.isLetterOrDigit()}
+        val exact=tokens.filter{it.optString("text").trim{c->!c.isLetterOrDigit()}.equals(key,true)}
+        return exact.ifEmpty{tokens.filter{it.optString("text").contains(term,true)}}
+    }
     fun search(date:String,meta:JSONObject,doc:JSONObject,term:String):List<Match>{
         val matched=mutableListOf<Match>()
         val session=date+"   "+doc.optString("session53")
@@ -24,8 +30,9 @@ internal object History53 {
         }
         val words=doc.optJSONArray("words53")?.objects47().orEmpty()
         for(item in doc.optJSONArray("draftLines51")?.objects47().orEmpty()){
-            val word=words.firstOrNull{it.optLong("start") in item.optLong("start") until item.optLong("end") && it.optString("text").contains(term,true)}
-            add(word?.optLong("start") ?:item.optLong("start"),item.optString("text"))
+            val moments=matches(words,item,term)
+            if(moments.isEmpty())add(item.optLong("start"),item.optString("text"))
+            else for(word in moments)add(word.optLong("start"),item.optString("text"))
         }
         if(doc.optString("transcript").contains(term,true) && !doc.optString("draftText51").contains(term,true))
             matched.add(Match(session+"  ·  reviewed transcript, no exact word time",meta,0))

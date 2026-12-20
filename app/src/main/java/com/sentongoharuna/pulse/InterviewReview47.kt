@@ -262,7 +262,7 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                 val matches=lines.filter{it.optString("text").contains(keyword,true)}
                 if(matches.isEmpty())hits.addView(label(if(text51.contains(keyword,true))"Found in untimed text" else "No match",14,blue))
                 matches.take(30).forEach{part->
-                    val ms=timed.firstOrNull{it.optLong("start") in part.optLong("start") until part.optLong("end") && it.optString("text").contains(keyword,true)}?.optLong("start") ?:part.optLong("start")
+                    val ms=History53.matches(timed,part,keyword).firstOrNull()?.optLong("start") ?:part.optLong("start")
                     button(row(hits),time47(ms)+"   "+part.optString("text")){clip(ms,part.optLong("end"))}
                 }
             }
