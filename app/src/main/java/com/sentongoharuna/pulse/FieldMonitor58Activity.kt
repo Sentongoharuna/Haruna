@@ -141,7 +141,7 @@ class FieldMonitor58Activity:Activity(){
         }
         scroll=ScrollView(this).apply{isFillViewport=true;isVerticalScrollBarEnabled=false}
         root=box().apply{gravity=Gravity.TOP;pad(this,if(wide)22 else 14,13)}
-        scroll.addView(root,ScrollView.LayoutParams(-1,-2));base.addView(scroll,FrameLayout.LayoutParams(-1,-1))
+        scroll.addView(root,FrameLayout.LayoutParams(-1,-2));base.addView(scroll,FrameLayout.LayoutParams(-1,-1))
         setContentView(base)
     }
     override fun onSaveInstanceState(out:Bundle){
@@ -178,7 +178,7 @@ class FieldMonitor58Activity:Activity(){
             d.active!=null->"Recording  ·  "+f.names[d.active.ordinal]
             d.warning!=null->d.warning.orEmpty()
             stage==5 && f.on(this,cam,"exports")->d.output
-            stage==4->if(d.last)"Last video available" else "No saved video yet"
+            stage==4 && f.on(this,cam,"latest")->if(d.last)"Last video available" else "No saved video yet"
             stage==3->d.shot?.storyShot?:"No shot selected"
             else->listOfNotNull(d.hw.power.takeIf{f.on(this,cam,"power")},d.space.takeIf{f.on(this,cam,"space")},d.hw.thermal.takeIf{f.on(this,cam,"thermal")}).joinToString("   ·   ").ifEmpty{"Camera health"}
         }
@@ -216,7 +216,7 @@ class FieldMonitor58Activity:Activity(){
             1->{
                 eyebrow("Equipment   /   "+name)
                 pair("Camera health","health","Run sheet","run",{launch(Intent(a,DevelopUgandaCameraHealthActivity::class.java))},{ProductionRunSheet.show(a,cam)})
-                textLine("Battery temperature   "+d.temp+"     ·     "+(when(d.hw.charging){true->"Charging";false->"On battery";null->"Power unknown"}))
+                if(f.on(a,cam,"power"))textLine("Battery temperature   "+d.temp+"     ·     "+(when(d.hw.charging){true->"Charging";false->"On battery";null->"Power unknown"}))
                 if(f.on(a,cam,"time"))textLine(d.budget?.reading?:"No recording estimate")
                 switch("power","Battery reading")
                 switch("space","Free storage")
@@ -332,9 +332,11 @@ class FieldMonitor58Activity:Activity(){
             left.place(hero(d),-2,13)
             left.nav()
             if(wide){
-                left.eyebrow("System   /   Last refresh")
-                left.textLine("Battery   "+d.hw.power+"    ·    Storage   "+d.space)
-                left.textLine("Thermal   "+d.hw.thermal+"    ·    Budget   "+d.time)
+                val readings=listOf("power" to ("Battery   "+d.hw.power),"space" to ("Storage   "+d.space),
+                    "thermal" to ("Thermal   "+d.hw.thermal),"time" to ("Budget   "+d.time))
+                    .filter{f.on(this,cam,it.first)}
+                if(readings.isNotEmpty())left.eyebrow("System   /   Last refresh")
+                for(part in readings.chunked(2))left.textLine(part.joinToString("    ·    "){it.second})
             }
         }
         if(preview)right.widgetCard(d) else right.controls(d)
