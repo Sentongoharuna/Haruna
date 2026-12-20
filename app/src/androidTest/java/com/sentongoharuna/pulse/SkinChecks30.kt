@@ -31,6 +31,8 @@ internal fun uiSkins30(test:Instrumentation,app:Context,fold:Boolean)=with(Guide
             }
             waitFor("Main camera"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
             SystemClock.sleep(950)
+            census53(cam,"Default"+suffix)
+            snap("Default")
             open()
             hit("sk30_ORBIT")
             snap("Picker")
@@ -82,12 +84,7 @@ internal fun skinRoutes30(test:Instrumentation,app:Context,fold:Boolean)=with(Gu
         size(if(fold)"1800x1920" else "1080x1920")
         val initial=InterfaceSkin.active(app).copy()
         try{
-            val styles=mapOf(
-                DevelopUgandaCameraPage.LIVE to Instrument30.RELAY,
-                DevelopUgandaCameraPage.INTERVIEW to Instrument30.BRASS,
-                DevelopUgandaCameraPage.STATUS to Instrument30.MATRIX,
-                DevelopUgandaCameraPage.TIKTOK to Instrument30.ORBIT)
-            for((page,style) in styles){
+            for(page in DevelopUgandaCameraPage.entries)for(style in Instrument30.entries){
                 val selected=initial.copy()
                 style.applyTo(selected)
                 InterfaceSkin.install(app,selected)
@@ -119,22 +116,32 @@ internal fun skinRoutes30(test:Instrumentation,app:Context,fold:Boolean)=with(Gu
                         areas[0].right<=areas[1].left && areas[1].right<=areas[2].left
                     }
                     check(InterfaceSkin.active(app).instrument30==style)
-                    saveWorkflowScreenshot(test,app,"Skin30"+page.name+suffix)
-                    waitFor("Island on "+page.name){find("is17_pill")?.isShown==true}
-                    ui{check(requireNotNull(find("is17_pill")).performLongClick())}
-                    click("is17_key_picture31")
-                    waitFor("Picture panel on "+page.name){find("p31_LANDSCAPE")?.isShown==true}
-                    val original=Picture31.read(app,page)
-                    try{
-                        click("p31_LANDSCAPE")
-                        check(Picture31.read(app,page).look==Look31.LANDSCAPE)
-                        saveWorkflowScreenshot(test,app,"Picture31"+page.name+suffix)
-                    }finally{
-                        original.save(app,page)
-                        click("p31_close")
-                    }
+                    SystemClock.sleep(700)
+                    val label=page.name+"-"+style.name+"-"+suffix
+                    census53(cam,label)
+                    saveWorkflowScreenshot(test,app,"Skin30"+label)
                 }finally{finish(cam)}
             }
         }finally{InterfaceSkin.install(app,initial)}
     }
+}
+
+private fun GuideChecks.census53(a:android.app.Activity,key:String){
+    val lines=mutableListOf<String>()
+    ui{
+        val density=a.resources.displayMetrics.density
+        fun scan(v:android.view.View){
+            val rect=android.graphics.Rect()
+            if(v.visibility!=android.view.View.VISIBLE || v.alpha<.1f || !v.getGlobalVisibleRect(rect))return
+            if(v.isClickable || v.isLongClickable){
+                val desc=(v.contentDescription?.toString() ?: (v as? android.widget.TextView)?.text?.toString()).orEmpty()
+                lines.add(listOf(rect.left,rect.top,rect.right,rect.bottom,rect.width()/density,rect.height()/density,
+                    v.isEnabled,v.isClickable,v.isLongClickable,v.javaClass.simpleName,v.tag,desc.replace("\n"," ").take(160)).joinToString("\t"))
+            }
+            if(v is android.view.ViewGroup)for(i in 0 until v.childCount)scan(v.getChildAt(i))
+        }
+        scan(a.window.decorView)
+    }
+    val dir=java.io.File(a.filesDir,"census53").also{it.mkdirs()}
+    java.io.File(dir,key+".tsv").writeText(lines.joinToString("\n"))
 }

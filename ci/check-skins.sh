@@ -12,6 +12,7 @@ mkdir -p skin-evidence
 save30(){
   if [[ -n "${observer:-}" ]]; then kill "$observer" 2>/dev/null || true; fi
   timeout 25s adb pull /sdcard/Pictures/develop.uganda/. skin-evidence/ || true
+  adb exec-out run-as com.sentongoharuna.pulse.camera53 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
   adb logcat -d -s DU28 DU_DESIGN AndroidRuntime MediaCodecVideoRenderer TransformerInternal > skin-evidence/log.txt || true
 }
 trap save30 EXIT
@@ -35,5 +36,5 @@ test -n "$runner"
   done
 ) &
 observer=$!
-timeout 17m adb shell am instrument -w -e duCheck skins30 "$runner" | tee skin-evidence/instrumentation.txt
+timeout 42m adb shell am instrument -w -e duCheck skins30 "$runner" | tee skin-evidence/instrumentation.txt
 grep -F 'OK (4 device tests)' skin-evidence/instrumentation.txt
