@@ -1907,7 +1907,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU CAMERA 51   /   V298.61\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU CAMERA 53   /   V298.63\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -2810,6 +2810,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 route("Auto director") { toggleAutoDirector() },
                 route("Director guidance") { toggleDirectorGuidance() },
                 route("Match last shot") { matchLastShotContinuity() },
+                route("Camera profiles and take checks") { Capture53.show(this,currentCameraPage()) },
                 route("Camera capabilities and health") { openV227CameraHealth() },
                 route("Brand tags and metadata") { openV228BrandMetadataStudio() }
             )
@@ -4318,6 +4319,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
     }
 
+    private var lastHeadArea53=0f
+    private var lastHeadYaw53=0f
     private var headFocusOn = false
     private var headFocusCandidate: Int? = null
     private var headFocusSamples = 0
@@ -4346,11 +4349,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             cleanModeEnabled || focusLockActive || operatorLocked
         ) return
         val now = SystemClock.elapsedRealtime()
+        val guard53=WorkflowSetup.prefs(this).getBoolean("head53",true)
         if (id == null || !isHeadFocusPose(x, y, area, yaw, pitch)) {
-            headFocusSamples = 0
+            if(!guard53 || now-headFocusLastSample>1100L || (id!=null && id!=headFocusCandidate))headFocusSamples=0
             return
         }
-        if (headFocusCandidate != id || now - headFocusLastSample > 1900L) {
+        val moving=guard53 && lastHeadArea53>0 && (kotlin.math.abs(yaw-lastHeadYaw53)>12f ||
+            area/lastHeadArea53 !in .64f..1.56f)
+        lastHeadArea53=area;lastHeadYaw53=yaw
+        if (moving || headFocusCandidate != id || now - headFocusLastSample > 1900L) {
             headFocusCandidate = id
             headFocusSamples = 0
         }

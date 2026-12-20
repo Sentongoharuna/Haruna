@@ -54,7 +54,7 @@ data class Detail28(
 
 internal object TakeCheck28 {
     private val io=Executors.newSingleThreadExecutor()
-    data class Summary(val count:Int,val span:Long,val longest:Long,val audioEnd:Long?,val hdr:Boolean,val gaps:Int) {
+    data class Summary(val count:Int,val span:Long,val longest:Long,val audioEnd:Long?,val hdr:Boolean,val gaps:Int,val audioStart:Long?=null,val audioGap:Long=0L) {
         val early get()=audioEnd!=null && span-audioEnd>350000L
         val alert get()=when {
             early -> "Audio ends early. Check the take."
@@ -85,10 +85,15 @@ internal object TakeCheck28 {
                 if(audio<0 && mime.startsWith("audio/")){audio=i;ex.selectTrack(i)}
             }
             check(video>=0){"Missing video"}
+            var firstSound=-1L;var longestSound=0L
             var points=LongArray(2048);var n=0;var end=-1L
             while(ex.sampleTrackIndex>=0){
                 val t=ex.sampleTime
-                if(ex.sampleTrackIndex==audio)end=max(end,t)
+                if(ex.sampleTrackIndex==audio){
+                    if(firstSound<0L)firstSound=t
+                    if(end>=0L)longestSound=max(longestSound,t-end)
+                    end=max(end,t)
+                }
                 if(ex.sampleTrackIndex==video){
                     if(n==points.size)points=points.copyOf(n*2)
                     points[n++]=t
@@ -101,7 +106,7 @@ internal object TakeCheck28 {
             val gaps=LongArray(max(0,n-1)){i->points[i+1]-points[i]}.also{it.sort()}
             val typical=gaps.getOrNull(gaps.size/2) ?: 0L
             return Summary(n,span,gaps.lastOrNull() ?: 0L,if(end<0)null else end-points[0],hdr,
-                gaps.count{it>max(50000L,typical*17/10)})
+                gaps.count{it>max(50000L,typical*17/10)},if(firstSound<0)null else firstSound-points[0],longestSound)
         }finally{ex.release()}
     }
     fun saved(a:DevelopUgandaCameraActivity,p:DevelopUgandaCameraPage,u:Uri){

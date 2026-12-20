@@ -54,7 +54,7 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
     check(doc.optInt("sampleRows")>100 && doc.notes47().isNotEmpty())
     check(doc.turns47()==plan.cues47)
     val board=doc.getJSONObject("burn49")
-    check(board.getInt("crops")==board.getInt("frames")*12)
+    check(board.getInt("crops")==board.getInt("frames")*18)
     check(board.getJSONArray("keys").length()>=39)
     check(record.optString("review47")==third.toString())
     for(ext in listOf("pdf","csv","json")){
@@ -102,15 +102,26 @@ internal fun checkExport27(test:Instrumentation,app:Context) {
             val a=requireNotNull(clean.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST))
             val b=requireNotNull(burn.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST))
             check(a.width==b.width && a.height==b.height)
-            var marks=0;var data=0
+            var marks=0;var data=0;var red=0;var mint=0;var same=0;var total=0
             for(y in 0 until b.height step 2)for(x in 0 until b.width step 2){
                 val q=a.getPixel(x,y);val k=b.getPixel(x,y)
+                val sx=((x-b.width*.135f)/.73f).toInt()
+                val sy=(y/.73f).toInt()
+                if(sx in 2 until a.width-2 && sy in 2 until a.height-2){
+                    total++
+                    val raw=a.getPixel(sx,sy)
+                    if(kotlin.math.abs(Color.green(raw)-Color.green(k))<34)same++
+                    if(Color.red(k)>145 && Color.green(k)<105 && Color.red(k)-Color.green(k)>92)red++
+                    if(Color.green(k)>145 && Color.blue(k)>100 && Color.green(k)-Color.red(k)>42)mint++
+                }
                 if(kotlin.math.abs(Color.red(q)-Color.red(k))>45){
                     if(y in b.height/4..b.height*2/3 && Color.green(k)-Color.red(k)>35)marks++
                     if(y>b.height*4/5)data++
                 }
             }
             File(dir,"Decoded-$ms.png").outputStream().use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
+            File(dir,"picture53.csv").appendText(listOf(ms,total,same,red,mint).joinToString(",")+"\n")
+            check(red>3 && mint>3 && same>total*.80){"Source picture or tracking marks lost at "+ms+" "+listOf(total,same,red,mint)}
             check(marks>30 && data>1500){"No encoded graphics at $ms / $marks / $data"}
             a.recycle();b.recycle()
         }

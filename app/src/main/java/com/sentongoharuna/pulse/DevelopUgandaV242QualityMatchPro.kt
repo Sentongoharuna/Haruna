@@ -2769,6 +2769,8 @@ object DevelopUgandaV242QualityMatchPro {
             box.addView(v253SubLabel("HOW TO USE IT"))
             box.addView(v253LiveValue(instructions).apply { textSize = 12f })
             controls(box, refresh)
+            val n=title.substringAfter("Tool ","").take(2).trim().toIntOrNull()
+            if(n!=null && n in 1..12)box.addView(v253MiniAction(FieldLab53.names[n]){FieldLab53.launch(activity,n)})
         }.apply { setTag(R.id.du_feedback_scope, WorkflowTouch.Group.TOOLS) }
 
         private fun v253ExpandableRow(

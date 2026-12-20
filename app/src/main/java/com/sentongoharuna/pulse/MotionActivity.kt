@@ -187,6 +187,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         if(taking || stopping)return
         val root=WorkflowSetup.column(this)
         val cams=CameraDeviceProbe.latest?.lenses.orEmpty().filter {MotionFormats.available(it,mode)}
+        root.addView(WorkflowSetup.button(this,"Mode settings and take checks","motion53"){Capture53.show(this,page,mode)})
         var changed=false
         root.addView(WorkflowSetup.title(this,if(mode==ShootMode.SLOW)"Uses the fastest fixed frame rate the lens and encoder accept. Playback is 30 fps without sound." else "The recorder skips frames while capturing. A 4× setting turns 40 seconds into about 10 seconds. Audio is off."))
         val tune44=Detail28.prefs(this,page)

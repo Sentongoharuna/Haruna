@@ -13,7 +13,7 @@ internal class CloseUp51{
     private val area=Rect(0,0,208,168)
     private val brush=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private data class State(val x:Float,val y:Float,val span:Float,val fill:Float,val ms:Long,val id:Int)
-    private val views=arrayOfNulls<State>(12)
+    private val views=arrayOfNulls<State>(18)
     private var guest=-1
     var lifted=0
     var expanded=0

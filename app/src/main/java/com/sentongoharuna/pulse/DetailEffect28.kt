@@ -159,12 +159,23 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
                     add42+=option42(18.)*texture*(1.-green40)*.72;
                     float localGain=mix(far42,near42,patch41);
                     float skinSafe=1.-.78*warm*option42(4.);
+                    float lo53=min(y,min(min(west,east),min(north,south)));
+                    float hi53=max(y,max(max(west,east),max(north,south)));
+                    float directional53=abs(gradX-gradY)/(gradX+gradY+.001);
+                    float grain53=abs(west+east-north-south);
+                    // Resist isotropic shadow grain, leave directional detail intact.
+                    add42*=1.-dim*(1.-directional53)*smoothstep(.012,.075,grain53)*.70;
+                    add42+=zoom42*option42(12.)*directional53*mid42*tex42*.22;
+                    float safe53=clamp(add42,lo53-y-.003,hi53-y+.003);
+                    add42=mix(add42,safe53,option42(5.));
                     float extent=.035-.025*option42(5.)*smoothstep(.03,.1,span);
                     outputRGB+=vec3(clamp(add42*localGain,-extent,extent)*skinSafe*weight*fine);
                     if(option42(14.)>.5){
                         vec3 nc=(texture2D(frame,uv-x42).rgb+texture2D(frame,uv+x42).rgb+
                             texture2D(frame,uv-y42).rgb+texture2D(frame,uv+y42).rgb)*.25;
-                        float fringe=smoothstep(.03,.15,abs(chroma.r-chroma.b))*smoothstep(.08,.22,span);
+                        float rb53=max(abs(chroma.r-chroma.b),abs((chroma.r+chroma.b)*.5-chroma.g));
+                        float fringe=smoothstep(.03,.15,rb53)*smoothstep(.08,.22,span)*
+                            smoothstep(.018,.085,length(nc-vec3(dot(nc,weights))-chroma))*(1.-.65*warm);
                         outputRGB+=((nc-vec3(dot(nc,weights)))-chroma)*.31*fringe;
                     }
                     // Extra work for SDR deliveries only. Evaluate the masks on the
@@ -192,8 +203,13 @@ internal class DetailEffect28(private val p:Detail28,private val room29:Float=0f
                         float edgeMask46=smoothstep(.026,.109,span)*(1.-smoothstep(.33,.70,span));
                         outputRGB+=vec3(clamp((y-a)*.35,-.013,.013)*moving46*edgeMask46*edge46*protect31);
                         float blend42=option42(11.)*gate*steady*mix(.17,.41,dim)*(1.-reject46*smoothstep(.016,.055,length(prev-outputRGB)));
-                        outputRGB=mix(outputRGB,prev,blend42);
-                        outputRGB+=vec3((a-y)*flatness*dim*.25*steady*option42(10.));
+                        // Clamp history to the current neighbourhood, including shot changes.
+                        float cut53=1.-smoothstep(.019,.070,abs(dot(prev,weights)-y));
+                        float trust53=cut53*(1.-.84*warm*option42(4.))*(1.-.7*line42);
+                        vec3 clipped53=outputRGB+clamp(prev-outputRGB,vec3(-.037),vec3(.037));
+                        outputRGB=mix(outputRGB,clipped53,blend42*trust53);
+                        outputRGB+=vec3((a-y)*flatness*dim*steady*trust53*option42(11.)*.18);
+                        outputRGB+=vec3((a-y)*flatness*dim*.25*steady*option42(10.)*trust53);
                     }
                     float ceiling=1.-max(outputRGB.r,max(outputRGB.g,outputRGB.b));
                     outputRGB+=vec3(min(0.,ceiling));

@@ -149,7 +149,9 @@ internal object Stream50 {
             val w=if(horiz)long else 1080
             val h=if(horiz)1080 else long
             val orig=Bitmap.createBitmap(sw,sh,Bitmap.Config.ARGB_8888).also{raw=it}
-            val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also{upright=it}
+            // Crop directly from the native upright decode. Only the dashboard needs the output scale.
+            val useNative=rot==0 && min(sw,sh)>=1080
+            val b=if(useNative)orig else Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also{upright=it}
             val result=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888).also{output=it}
             val canvas=Canvas(result)
             val resize=Canvas(b)
@@ -189,7 +191,8 @@ internal object Stream50 {
                         if(info.size>0){
                             check(i<times.size && abs(times[i]-time)<1001L){"Frame sequence changed"}
                             requireNotNull(d.getOutputImage(k)).use{Planes50.copy(orig,it,false)}
-                            resize.drawBitmap(orig,matrix,paint)
+                            if(!useNative)resize.drawBitmap(orig,matrix,paint)
+                            if(i%24==0)TakeAudit53.pace(c,out)
                             canvas.drawColor(Color.BLACK)
                             draw(b,canvas,time)
                             enc.write(result,time)

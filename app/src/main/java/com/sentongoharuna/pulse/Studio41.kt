@@ -45,11 +45,11 @@ internal object Studio41 {
         val set=options(c,p)
         val lens=if(c is android.app.Activity)c.exposureEngine()?.dioptres42 else null
         val ratio=(c as? DevelopUgandaCameraActivity)?.v273ZoomRatio() ?: 1f
-        return q.copy(indoor46=Indoor46.settings(c,p),gain44=if(75 in set)(value(c,p,75,50)*.24f-12).roundToInt() else 0,
+        return Capture53.adjust(c,p,q.copy(indoor46=Indoor46.settings(c,p),gain44=if(75 in set)(value(c,p,75,50)*.24f-12).roundToInt() else 0,
             wind44=if(76 in set)65+value(c,p,76,40) else 0,focus42=lens ?: f.getFloat("lens42",-1f),zoom42=if(c is android.app.Activity)ratio else f.getFloat("zoom42",1f),
             front42=if(36 in set)value(c,p,360,50)*.02f else 1f,far42=if(36 in set)value(c,p,361,50)*.02f else 1f,flags41=set,px41=f.getFloat("pointX",.5f),py41=f.getFloat("pointY",.5f),
             skin41=if(12 in set)value(c,p,12,55)/100f else .5f,
-            follow40=q.follow40 || q.adapt31 && (10 in set || 1 in set))
+            follow40=q.follow40 || q.adapt31 && (10 in set || 1 in set)))
     }
     fun grade44(c:Context,p:Cam19,mode:ShootMode):Boolean=
         mode==ShootMode.VIDEO || (mode.pro && !mode.still && !mode.motion && on(c,p,if(mode.expert)70 else 69))

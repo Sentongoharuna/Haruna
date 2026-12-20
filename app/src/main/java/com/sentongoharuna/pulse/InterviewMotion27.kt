@@ -84,19 +84,36 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var guestId=0
     private var known=emptyList<Pair<Int,RectF>>()
     private var guestTime=-1L
+    private var speed53=emptyMap<Int,PointF>()
+    private var active53=-1
     private val recent=ArrayDeque<Pair<Long,Boolean>>()
     private fun follow(boxes:List<RectF>,ms:Long):List<Int>{
         if(boxes.isEmpty())return emptyList()
-        val remaining=if(ms-guestTime in 0L..450L)known.toMutableList() else mutableListOf()
-        known=boxes.map { box ->
-            val match=remaining.map{(n,b)->
-                val d=hypot(box.centerX()-b.centerX(),box.centerY()-b.centerY())
-                n to (d/max(.02f,b.width()) + abs(b.width()-box.width()))
-            }.sortedBy{it.second}
-            val hit=match.firstOrNull()?.takeIf{best->best.second<.56f && (match.size==1 || match[1].second-best.second>.14f)}
-            val n=if(hit==null)++guestId else hit.first.also{key->remaining.removeAll{it.first==key}}
-            n to box
+        val dt=ms-guestTime
+        val old=if(dt in 1..600L)known else emptyList()
+        val score=boxes.map{box->old.map{(id,b)->
+            val v=speed53[id] ?: PointF()
+            val horizon=min(dt,160L).toFloat()
+            val dx=box.centerX()-b.centerX()-v.x*horizon
+            val dy=box.centerY()-b.centerY()-v.y*horizon
+            hypot(dx/max(.025f,b.width()),dy/max(.025f,b.height()))+
+                abs(ln(max(.01f,box.width())/max(.01f,b.width())))*.60f
+        }}
+        // A candidate must win in both directions. Ambiguous crossings start new histories.
+        val motion=mutableMapOf<Int,PointF>()
+        known=boxes.mapIndexed{i,box->
+            val m=score[i].indices.minByOrNull{score[i][it]}
+            if(m!=null && score[i][m] < (if(dt>270).38f else .61f) &&
+                score[i].indices.none{it!=m && score[i][it]<score[i][m]+.15f} &&
+                boxes.indices.none{it!=i && score[it][m]<score[i][m]+.15f}){
+                val (id,last)=old[m]
+                val scale=1f/max(dt,16L)
+                val v=PointF((box.centerX()-last.centerX())*scale,(box.centerY()-last.centerY())*scale)
+                motion[id]=speed53[id]?.let{blend(it,v,.55f)} ?: v
+                id to box
+            }else (++guestId) to box
         }
+        speed53=motion
         guestTime=ms
         return known.map{it.first}
     }
@@ -126,7 +143,7 @@ internal class Motion27(private val context:Context):AutoCloseable {
     private var poseScore:Float?=null
     fun reset(){
         regions47.clear();background.reset()
-        recent.clear();known=emptyList();guestTime=-1L
+        recent.clear();known=emptyList();guestTime=-1L;speed53=emptyMap();active53=-1
         previous=null;lastBox=null;lastAt=-1L;lost=false;pick=null
         baseline.clear();count.clear();history.clear();openings.clear();cycles.clear()
         event=null;mouthOpen=false;jawLow=false
@@ -216,11 +233,13 @@ internal class Motion27(private val context:Context):AutoCloseable {
                 else -> boxes.indices.maxBy{boxes[it].width()*boxes[it].height()}
             }
             val face=faces[active]
-            if(lastBox!=null && !locked && history.isNotEmpty() && ms-lastAt>450L){
+            if(lastBox!=null && active53!=ids[active]){
+                if(locked)return empty(ms,boxes,"Continuity uncertain / reselect guest")
                 reset();known=boxes.mapIndexed{i,b->ids[i] to b};guestTime=ms
             }
             if(face.size<478 || boxes[active].width()*input.width < 46f)return empty(ms,boxes,"Move closer")
             if(lastBox==null){start=ms;track++}
+            active53=ids[active]
             if(ms-lastAt>330L){
                 lastPose=-1L;poseDots=emptyList();poseScore=null
                 mouthOpen=false;jawLow=false;event=null;openings.clear();cycles.clear()

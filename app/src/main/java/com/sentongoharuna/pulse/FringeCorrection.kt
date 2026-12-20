@@ -25,11 +25,28 @@ internal object FringeCorrection {
             return (top*(1-fy)+bottom*fy).roundToInt()
         }
 
-        fun render(red: Double, blue: Double): Bitmap {
+        fun render(red: Double, blue: Double, suppress:Boolean=false): Bitmap {
             val dst = pixels.clone()
             if (red != 0.0 || blue != 0.0) for (y in 0 until h) for (x in 0 until w) {
                 val i=y*w+x
                 dst[i]=(pixels[i] and 0xff00ff00.toInt()) or (sample(x,y,red,16) shl 16) or sample(x,y,blue,0)
+            }
+            if(suppress){
+                // Only narrow chroma spikes next to a contrast edge. Keep the original luma.
+                fun green(i:Int)=(dst[i] ushr 8) and 255
+                for(y in 2 until h-2)for(x in 2 until w-2){
+                    val i=y*w+x
+                    val step=if(abs(green(i+2)-green(i-2))>abs(green(i+2*w)-green(i-2*w)))2 else 2*w
+                    if(abs(green(i-step)-green(i+step))<72)continue
+                    val r=(dst[i] ushr 16) and 255;val g=green(i);val b=dst[i] and 255
+                    val fringe=max(abs((r+b)/2-g),abs(r-g))
+                    if(fringe<32)continue
+                    fun near(j:Int)=abs(((dst[j] ushr 16) and 255)-green(j))+abs((dst[j] and 255)-green(j))
+                    if(max(near(i-step),near(i+step))>fringe)continue
+                    val grey=(54*r+183*g+19*b)/256
+                    fun fix(v:Int)=(v+2*grey)/3
+                    dst[i]=android.graphics.Color.rgb(fix(r),fix(g),fix(b))
+                }
             }
             return Bitmap.createBitmap(dst,w,h,Bitmap.Config.ARGB_8888)
         }

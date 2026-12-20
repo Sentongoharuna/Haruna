@@ -160,6 +160,7 @@ internal class CameraToolsMenu(
                 addView(categories)
             }
             items.addView(rail)
+            items.addView(button("Camera profiles and take checks","profiles53") {timer?.stop();Capture53.show(camera,camera.part10CameraPage())})
             items.addView(button("Customize tool menu","numbered_tools_customize") {
                 timer?.stop()
                 NumberedToolSetup.show(camera) { reveal(true) }

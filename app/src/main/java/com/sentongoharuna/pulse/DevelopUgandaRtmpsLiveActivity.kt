@@ -171,6 +171,10 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     private var congestedReports = 0
     private var lastReport: StreamingStatsReport? = null
     private var cumulativeDropped = 0L
+    @Volatile private var outages53=0
+    @Volatile private var interrupted53=0L
+    @Volatile private var downtime53=0L
+    @Volatile private var drops53=0L
     private var segmentIndex = 0
     private var segmentStartedElapsed = 0L
     private var localFile: File? = null
@@ -387,7 +391,9 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
                 label = "UPLINK HISTORY",
                 value = latest.value,
                 format = { String.format(Locale.US, "%.2f Mbps", it / 1_000_000.0) },
-                meaning = "Actual bitrate delivered to the RTMPS sender. Blank time is unmeasured.",
+                meaning = "Sender uplink · "+outages53+" interruptions · "+
+                    ((downtime53+(if(interrupted53>0)SystemClock.elapsedRealtime()-interrupted53 else 0L))/1000)+
+                    " s disconnected · "+drops53+" dropped frames. Blank time is unmeasured.",
                 action = "Inspect step-down marks and reduce competing network traffic if bitrate falls.",
                 origin = DevelopUgandaMetricOrigin.MEASURED,
                 source = "RootEncoder RTMPS send-queue statistics",
@@ -526,6 +532,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
             return
         }
         broadcasting = true
+        outages53=0;interrupted53=0L;downtime53=0L;drops53=0L;cumulativeDropped=0L
         uplinkThirtySeconds.clear()
         uplinkFullSession.clear()
         uplinkStepMarkers.clear()
@@ -840,11 +847,16 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
     }
 
     override fun onConnectionSuccess() {
+        if(interrupted53>0L){
+            downtime53+=SystemClock.elapsedRealtime()-interrupted53
+            interrupted53=0L
+        }
         reconnectAttempt = 0
         state("LIVE • ${tiers[tierIndex].label} • CLEAN BACKUP ON", DevelopUgandaFivemods8Theme.record)
     }
 
     override fun onConnectionFailed(reason: String) {
+        if(broadcasting && interrupted53==0L){outages53++;interrupted53=SystemClock.elapsedRealtime()}
         val safe = DevelopUgandaSecureStreamConfig.redactedFailure(reason)
         reconnectAttempt = (reconnectAttempt + 1).coerceAtMost(20)
         val delayMs = (1_500L * (1L shl (reconnectAttempt - 1).coerceIn(0, 4))).coerceAtMost(30_000L)
@@ -865,6 +877,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         val markers = uplinkStepMarkers.toList()
         val active = stream ?: return
         val dropped: Long = cumulativeDropped + active.getStreamClient().getDroppedVideoFrames()
+        drops53=dropped
         val elapsedMs = (SystemClock.elapsedRealtime() - segmentStartedElapsed).coerceAtLeast(0L)
         val recordedBytes = localFile?.length()?.coerceAtLeast(0L) ?: 0L
         DevelopUgandaV276RecordingSafety.onRecordingStatus(

@@ -232,14 +232,14 @@ internal class InterviewDesk27(private val live:InterviewLive27) {
             val section=group(when(i){0->"03   /   Tracking graphics";1->"04   /   Information";else->"05   /   Movement indicators"})
             keys.forEach{toggle(section,it)}
         }
-        line(adjust,"Minimal uses two callouts. Broadcast removes the sweep. Video 2 includes twelve moving detail windows in portrait and landscape.")
+        line(adjust,"Preview styles remain available. Video 2 keeps only brackets and red points over the subject. The 18 moving details and all readings sit outside the picture.")
     }
     private fun record(){
         val b=group("01   /   Recording")
         access(b)
         line(b,"After Stop, open video 2 automatically. The original and event review have their own albums.")
         toggle(b,"Auto playback","Open video 2 when ready")
-        toggle(b,"Full interview board","All readings and twelve moving crops")
+        toggle(b,"Full interview board","All readings and 18 moving crops")
         toggle(b,"Live preview")
         listOf("Ready indicator","Live encoding","Direct encoder","Auto chapters").forEach{toggle(b,it)}
         line(b,"A short, silent preview is prepared during recording when resources allow. Final graphics use the complete original.")

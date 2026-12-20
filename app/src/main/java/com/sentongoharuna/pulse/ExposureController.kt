@@ -122,6 +122,7 @@ internal class ExposureController(
     private val settle29=Settle29()
     private var initialHold29=false
     private var operatorHold29=false
+    val protected53 get()=manual || operatorHold29
     private var heldAt29=0L
     private var meteredBoost29:Int?=null
     private var lastRetry29=-10000L

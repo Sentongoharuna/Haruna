@@ -18,7 +18,6 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
     val doc47 get()=trace47.data
     private var reader:MediaMetadataRetriever?=null
     private val tracking=Motion27(app)
-    private val art=Graphics27()
     private val board=if(plan.on("Full interview board"))BurnBoard49(duration47) else null
     private var last:Frame27?=null
     private val events=JSONArray()
@@ -38,7 +37,7 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
     fun compose50(canvas:Canvas,presentationTimeUs:Long,decoded:Bitmap?){
         val now=presentationTimeUs.coerceAtLeast(0)/1000
         val past=last
-        if(board!=null || past==null || plan.on("Every export frame") || now<past.ms || now-past.ms>=62 || plan.picks.any{it.ms>past.ms && it.ms<=now}){
+        run{
             val input=if(decoded!=null)null else reader?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,source)}
             val bitmap=decoded ?: requireNotNull(requireNotNull(input).readRecognitionFrame(presentationTimeUs,if(board==null)820 else maxOf(1080,minOf(1920,maxOf(canvas.width,canvas.height))))){"Interview frame unavailable"}
             val frame=try{
@@ -69,7 +68,7 @@ internal class InterviewExport27(private val app:Context,private val source:Uri,
         }
         if(board!=null)return
         canvas.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR)
-        art.draw(canvas,requireNotNull(last),plan,now)
+        FaceMarks53.draw(canvas,RectF(0f,0f,canvas.width.toFloat(),canvas.height.toFloat()),requireNotNull(last),plan)
     }
     @Synchronized fun publish(uri:Uri,speech:Speech51?=null,job51:String="") {
         out?.flush()

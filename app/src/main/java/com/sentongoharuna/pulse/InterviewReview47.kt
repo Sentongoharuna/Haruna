@@ -92,7 +92,8 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                 line(doc.line51(),white,16)
                 line("Largest change relative to baseline    "+summary.optString("highlight"),mint)
                 line(summary.optInt("lowLight").toString()+" tracked frames used exposure assistance. Track numbers may restart after a gap.")
-                line("Q is estimated image quality out of 100. Weak samples have Q below 50. Ranges include all observations.")
+                line("Q estimates visibility from face size, track continuity, head angle and clipping. Scores below 50 are weak. A dash means unavailable. Zero is a measured value.")
+                line("References require a stable guest. Rates need enough observation time. Occlusion, dim light, side views or missing shoulders can leave individual signals unavailable.")
                 val items=summary.getJSONArray("ranges").objects47()
                 fun showRanges(i:Int){
                     val next=min(i+56,items.size)
@@ -226,10 +227,11 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
             button(row(),"Find and play","find51"){
                 hits.removeAllViews()
                 val keyword=query.text.toString().trim()
+                val timed=doc.optJSONArray("words53")?.objects47().orEmpty()
                 val matches=lines.filter{it.optString("text").contains(keyword,true)}
                 if(matches.isEmpty())hits.addView(label(if(text51.contains(keyword,true))"Found in untimed text" else "No match",14,blue))
                 matches.take(30).forEach{part->
-                    val ms=part.optLong("start")
+                    val ms=timed.firstOrNull{it.optLong("start") in part.optLong("start") until part.optLong("end") && it.optString("text").contains(keyword,true)}?.optLong("start") ?:part.optLong("start")
                     button(row(hits),time47(ms)+"   "+part.optString("text")){clip(ms,part.optLong("end"))}
                 }
             }
@@ -247,7 +249,7 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                 }
             }
             button(row(),"Clear private speech draft"){
-                listOf("draftText51","draftLines51","possible51","speechStatus51").forEach{doc.remove(it)}
+                listOf("words53","draftText51","draftLines51","possible51","speechStatus51").forEach{doc.remove(it)}
                 save();speech()
             }
         }
@@ -325,7 +327,13 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
             a.runOnUiThread{
                 if(ticket==generation){
                     status.text="Mean readings   /   1.5 s before    ·    during    ·    1.5 s after"
-                    for((k,bins)in samples){line(k,mint);line(bins.joinToString("       /       "){if(it.isEmpty())"—" else display27(it.average().toFloat())},white,16)}
+                    for((k,bins)in samples){
+                        line(k,mint)
+                        line(bins.joinToString("   /   "){if(it.isEmpty())"—" else display27(it.average().toFloat())+" ("+it.size+")"},white,16)
+                        if(bins[0].isNotEmpty() && bins[1].isNotEmpty())
+                            line("Answer change   "+display27((bins[1].average()-bins[0].average()).toFloat())+"    ·    sample counts in brackets")
+                        else line("Insufficient observations to compare")
+                    }
                 }
             }
         }.start()

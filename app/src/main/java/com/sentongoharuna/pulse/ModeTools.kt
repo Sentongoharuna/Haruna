@@ -153,6 +153,7 @@ internal object ModePanel {
         var changes=false
         fun button(title:String,tag:String,action:()->Unit){root.addView(WorkflowSetup.button(a,title,"m4_"+tag,action))}
         FinderFraming.add(a,page,previewView,root)
+        button("Camera profiles and take checks","field53"){Capture53.show(a,page,mode)}
         if(e?.limits!=null && !mode.still)button("Mixed light   /   Tone, colour and motion","mixed"){MixedPanel.camera(a,e)}
         if(e?.limits!=null && !mode.still)button("Steady capture   ·   "+e.motion.title,"steady"){SteadyPanel.show(a,e)}
         if(e?.limits!=null)root.addView(WorkflowSetup.button(a,"Subject detail   ·   "+e.motion.title,"d5_open"){DetailPanel.show(a,e)})

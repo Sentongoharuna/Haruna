@@ -103,8 +103,8 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
                 at=e.getLong("t")
                 early?.recycle();late?.recycle();replay?.recycle();replay=null;sampleAt=-1L
                 val rd=reader ?: MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
-                early=rd.readRecognitionFrame(max(0L,at-320)*1000,960)
-                late=rd.readRecognitionFrame(min(length-1,at+320)*1000,960)
+                early=null
+                late=null
                 still?.recycle()
                 still=runCatching{
                     val r=reader ?:MediaMetadataRetriever().also{reader=it;it.setDataSource(app,clean)}
@@ -113,25 +113,37 @@ internal class ReviewBurn47(private val app:Context,private val clean:Uri,privat
             }
             // A half-speed source window centred on the bookmark, with separately
             // timed references. The source soundtrack and the movie clock never move.
-            val tt=(at-400L+min(550L,(ms-at)/2)).coerceIn(0L,length-1)
-            if(sampleAt<0L || abs(tt-sampleAt)>=55L){
-                replay?.recycle();replay=reader?.readRecognitionFrame(tt*1000,960);sampleAt=tt
+            val tt=at-475L+((ms-at)%1900L)/2
+            if(sampleAt<0L || abs(tt-sampleAt)>=100L){
+                fun frame(t:Long):Bitmap?=if(t !in 0L until length)null else reader?.readRecognitionFrame(t*1000,720)
+                replay?.recycle();early?.recycle();late?.recycle()
+                sampleAt=tt
+                early=frame(tt-500L);replay=frame(tt);late=frame(tt+500L)
             }
             val side=if(w<h)174f else 132f
             val y=rail-27-side
             val path=e.optJSONArray("path51")?.objects47().orEmpty()
             panel(RectF(30f,y-36,60+3*side+20,rail-16))
             for((j,pair) in listOf("BEFORE" to early,"0.5× REPLAY" to replay,"AFTER" to late).withIndex()){
-                val img=pair.second ?:continue
+                val img=pair.second
                 val left=44+j*(side+10)
+                if(img==null){label(left,y+side/2,"No "+pair.first.lowercase(),18f,side,caption);continue}
                 label(left,y-10,pair.first,19f,side,ink)
-                val sourceTime=when(j){0->at-320L;1->sampleAt;else->at+320L}
+                val sourceTime=when(j){0->sampleAt-500L;1->sampleAt;else->sampleAt+500L}
                 val target=path.minByOrNull{abs(it.optLong("t")-sourceTime)}?.takeIf{abs(it.optLong("t")-sourceTime)<165L}
                 val sample=if(target==null && path.isNotEmpty()){
                     val w0=min(img.width,img.height)
                     Rect((img.width-w0)/2,(img.height-w0)/2,(img.width+w0)/2,(img.height+w0)/2)
                 }else crop47(img,target ?:e)
-                p.color=Color.WHITE;canvas.drawBitmap(img,sample,RectF(left,y,left+side,y+side),p)
+                val dst=RectF(left,y,left+side,y+side-24)
+                if(target==null && path.isNotEmpty()){
+                    val fit=min(dst.width()/img.width,dst.height()/img.height)
+                    dst.inset((dst.width()-img.width*fit)/2,(dst.height()-img.height*fit)/2)
+                    p.color=Color.WHITE;canvas.drawBitmap(img,null,dst,p)
+                }else{
+                    dst.inset(12f,0f);p.color=Color.WHITE;canvas.drawBitmap(img,sample,dst,p)
+                }
+                label(left,y+side-3,time47(sourceTime),18f,side,caption)
             }
             still?.let{b->
                 val dest=RectF(46f,top+18,46f+cropSide,bottom-18)

@@ -10,7 +10,7 @@ import kotlin.math.*
 
 internal object Reports47{
     fun render(c:Context,doc:JSONObject,ext:String):File{
-        doc.remove("draftText51");doc.remove("draftLines51");doc.remove("possible51")
+        doc.remove("words53");doc.remove("draftText51");doc.remove("draftLines51");doc.remove("possible51")
         val id=doc.getString("id")
         val src=Store47.file(c,id,".samples")
         val out=File(File(c.cacheDir,"camera-reports").apply{mkdirs()},id+"."+ext)

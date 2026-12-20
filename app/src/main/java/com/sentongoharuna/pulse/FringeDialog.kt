@@ -74,15 +74,17 @@ class FringeDialog : DialogFragment() {
         setting=true;red.progress=24;blue.progress=24;setting=false
         render("Ready. Inspect a high-contrast edge near a corner.")
     }
+    private var suppress53=false
     private fun render(note:String="Corrected preview"){
         val s=source?:return
         val r=(red.progress-24)*.25;val b=(blue.progress-24)*.25
         values.text="Red shift "+r+" px   ·   Blue shift "+b+" px"
+        val correct53=suppress53
         val n=revision.incrementAndGet();output=null;saveButton.isEnabled=false
         autoBusy=false
         worker.execute {
             if(revision.get()!=n)return@execute
-            val result=s.render(r,b)
+            val result=s.render(r,b,correct53)
             activity?.runOnUiThread { if(isAdded && revision.get()==n){
                 output=result;saveButton.isEnabled=true;showPreview();status.text=note+" · "+s.w+" × "+s.h
             } }
@@ -113,6 +115,11 @@ class FringeDialog : DialogFragment() {
                 }}}
             }
         }
+        suppress53=WorkflowSetup.prefs(ctx).getBoolean("suppress53",false)
+        page.addView(android.widget.CheckBox(ctx).apply{
+            text="Reduce red, green and purple edge fringes";isChecked=suppress53
+            setOnCheckedChangeListener{_,on->suppress53=on;WorkflowSetup.prefs(ctx).edit().putBoolean("suppress53",on).apply();render()}
+        })
         values=TextView(ctx).also { page.addView(it) }
         fun slider(title:String):SeekBar{
             page.addView(TextView(ctx).apply{text=title})

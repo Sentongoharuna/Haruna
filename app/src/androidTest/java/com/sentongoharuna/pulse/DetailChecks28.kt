@@ -95,6 +95,15 @@ internal fun checkDetail28(test:Instrumentation,app:Context){
     patch.recycle()
     val raw=source28(test,app)
     val dir=File(app.filesDir,"evidence28").apply{mkdirs()}
+    val clips53=FieldLab53.samples(app,3,raw){}
+    check(clips53.size>=6 && clips53.any{it.sharp>0})
+    val scopes53=FrameStudy53.scopes(clips53.first().image)
+    File(dir,"RGB53.png").outputStream().use{scopes53.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+    check(FrameStudy53.relative(emptyList()).isEmpty())
+    val stacked53=FrameStudy53.stack(clips53.take(5))
+    check(stacked53.width==clips53[2].image.width)
+    scopes53.recycle();stacked53.recycle();clips53.forEach{it.image.recycle()}
+    File(dir,"Timing53.txt").writeText(TakeAudit53.checkSaved(app,listOf(raw)))
     // Mixed 30/24 timestamps with no long gaps, plus a brief timing disturbance.
     val pts46=LongArray(343){if(it<=146)it*33_319L else 146*33_319L+(it-146)*41_650L}
     val transitions46=Indoor46.transitions(pts46)
@@ -232,6 +241,12 @@ internal fun uiDetail28(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             val u=source28(test,app)
             prefs.edit().putString("source",u.toString()).putString("report",TakeCheck28.inspect(app,u).display()).apply()
             waitFor("Main camera"){cam.hasWindowFocus() && find("is17_pill")?.isShown==true}
+            for(n in listOf(0,5,11,23,53)){
+                val box53=ui{Capture53.show(cam,page,number=n)}
+                snap("Controls53-"+n+"-")
+                ui{box53.dismiss()}
+                test.waitForIdleSync()
+            }
             SystemClock.sleep(950)
             ui{check(requireNotNull(find("is17_pill")).performLongClick())}
             waitFor("Video shortcut"){find("is17_key_detail28")?.isShown==true}

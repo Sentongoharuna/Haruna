@@ -82,7 +82,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
         val nm=app.getSystemService(NotificationManager::class.java)
         if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel("du49","Interview exports",NotificationManager.IMPORTANCE_LOW))
         val n=NotificationCompat.Builder(app,"du49").setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("DU Camera 51   /   Interview").setContentText("$title  ·  $percent%$eta")
+            .setContentTitle("DU Camera 53   /   Interview").setContentText("$title  ·  $percent%$eta")
             .setProgress(100,percent,false).setOngoing(true).setOnlyAlertOnce(true).build()
         return if(Build.VERSION.SDK_INT>=29)ForegroundInfo(4921,n,if(Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else ForegroundInfo(4921,n)
@@ -123,6 +123,10 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             val needReview=p.on("Review master")
             val snap=InterviewBurn48.saved(p).copy(takeId=j.getString("id"),capturedAtMs=j.getLong("time"),interviewPlan=p)
             fun readable(u:Uri)=runCatching{app.contentResolver.openFileDescriptor(u,"r")?.use{it.statSize!=0L}==true}.getOrDefault(false)
+            fun audit(two:Uri,third:Uri?){
+                val result=TakeAudit53.checkSaved(app,listOfNotNull(source,two,third))
+                state.edit().putString(key+"audit53",result).commit()
+            }
             var second=state.getString(key+"two",null)?.let{Uri.parse(it)}?.takeIf{readable(it)}
             if(second==null){
                 val takes=app.duSharedPreferences("interview27.takes",0)
@@ -138,6 +142,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             val existingReview=saved?.optString("review47")?.takeIf{it.isNotEmpty() && readable(Uri.parse(it))}
             if(second!=null && (!needReview || existingReview!=null)){
                 state.edit().putString(key+"three",existingReview).apply()
+                audit(requireNotNull(second),existingReview?.let{Uri.parse(it)})
                 update("Saved",100);file.delete();return Result.success()
             }
             if(doc==null)second=null
@@ -175,6 +180,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
                 val review=requireNotNull(outcome.review47){outcome.detail}
                 check(review!=two && review!=source && readable(review)){"Cannot reopen interview review"}
             }
+            audit(two,outcome.review47)
             state.edit().putString(key+"two",two.toString()).putString(key+"three",outcome.review47?.toString())
                 .putString(key+"summary",outcome.detail).commit()
             update("Saved",100)

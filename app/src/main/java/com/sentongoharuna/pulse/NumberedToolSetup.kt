@@ -39,6 +39,7 @@ internal object NumberedToolSetup {
             option("show","Show in camera tool menu",true)
             rows.addView(WorkflowSetup.title(a,"Quick action when tapped · hold the menu item for controls"))
             StudioToolActions.toggle(a,rows,number)
+            rows.addView(WorkflowSetup.button(a,FieldLab53.names[number],"tools.lab53."+number){FieldLab53.launch(a,number)})
             val companionId=checks40[number-1]
             rows.addView(WorkflowSetup.button(a,"Field check   /   "+EngineIndex.name(companionId),"tools.check.$number") {
                 EngineIndex.open(a,Cam19.MAIN,companionId)

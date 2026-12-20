@@ -39,9 +39,35 @@ internal object InterviewPlayback49{
             row.addView(b,LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(px(4),px(3),px(4),px(3))})
             return b
         }
+        val strip=LinearLayout(host)
+        val followers=mutableListOf<VideoView>()
+        var opened=false
+        var loading=false
+        var resume=true
+        var head=0
+        fun unlink(){
+            followers.forEach{it.stopPlayback()}
+            followers.clear()
+            strip.removeAllViews()
+            strip.visibility=View.GONE
+        }
+        fun sync(){
+            if(!dialog.isShowing || followers.isEmpty())return
+            for(other in followers.toList())if(other.duration>0){
+                if(kotlin.math.abs(other.currentPosition-video.currentPosition)>160){
+                    other.seekTo(video.currentPosition.coerceAtLeast(0))
+                }
+                if(video.isPlaying && !other.isPlaying)other.start()
+                else if(!video.isPlaying && other.isPlaying)other.pause()
+            }
+            strip.postDelayed({sync()},400L)
+        }
         fun play(which:Int){
             val next=if(which<0)uri else urls[which]?:return
-            val pos=if(next==current)0 else video.currentPosition.coerceAtLeast(0)
+            if(opened && next==current)return
+            unlink()
+            if(opened && !loading){resume=video.isPlaying;head=video.currentPosition.coerceAtLeast(0)}
+            opened=true;loading=true
             video.stopPlayback()
             current=next
             title.text=when(which){
@@ -51,12 +77,49 @@ internal object InterviewPlayback49{
                 else->"LIVE PREVIEW    /    SILENT DRAFT"
             }
             controls.forEachIndexed{i,v->style(v,i==which)}
+            video.setOnPreparedListener{mp->
+                if(current==next && dialog.isShowing){
+                    loading=false
+                    val t=head.coerceIn(0,(mp.duration-1).coerceAtLeast(0))
+                    if(android.os.Build.VERSION.SDK_INT>=26)mp.seekTo(t.toLong(),android.media.MediaPlayer.SEEK_CLOSEST) else mp.seekTo(t)
+                    if(resume)video.start()
+                }
+            }
             video.setVideoURI(next)
-            if(pos>0)video.seekTo(pos)
-            video.start()
         }
         if(!draft){
             names.forEachIndexed{i,s->controls+=option(tabs,s){play(i)}}
+            if(host.resources.configuration.screenWidthDp>=600)option(buttons,"Link 3"){
+                if(followers.isNotEmpty())unlink()
+                else if(urls.any{it==null} || loading)Toast.makeText(host,"Wait for all three videos",Toast.LENGTH_SHORT).show()
+                else{
+                    strip.visibility=View.VISIBLE
+                    for((i,u)in urls.withIndex())if(u!=null && u!=current){
+                        val tile=LinearLayout(host).apply{orientation=LinearLayout.VERTICAL}
+                        val other=VideoView(host)
+                        tile.addView(caption(12f,0xff86edd6.toInt()).apply{text=names[i]},-1,px(22))
+                        tile.addView(other,-1,-1)
+                        strip.addView(tile,LinearLayout.LayoutParams(0,-1,1f))
+                        followers.add(other)
+                        other.setOnPreparedListener{mp->
+                            mp.setVolume(0f,0f)
+                            if(android.os.Build.VERSION.SDK_INT>=26)mp.seekTo(video.currentPosition.toLong(),android.media.MediaPlayer.SEEK_CLOSEST)
+                            else mp.seekTo(video.currentPosition)
+                            if(video.isPlaying)other.start()
+                        }
+                        other.setOnErrorListener{_,_,_->
+                            unlink();Toast.makeText(host,"Decoder limit · use the video tabs",Toast.LENGTH_LONG).show();true
+                        }
+                        other.setVideoURI(u)
+                    }
+                    sync()
+                }
+            }
+            option(buttons,"Checks"){
+                android.app.AlertDialog.Builder(host).setTitle("Saved video checks")
+                    .setMessage(state.getString(k+"audit53","Final checks pending"))
+                    .setPositiveButton("Close",null).show()
+            }
             option(buttons,"Share"){
                 if(current.scheme!="content")Toast.makeText(host,"Private original · use Review to export",Toast.LENGTH_SHORT).show()
                 else runCatching{host.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{
@@ -68,12 +131,14 @@ internal object InterviewPlayback49{
         }
         option(buttons,"Camera"){dialog.dismiss()}
         layout.addView(title,-1,px(38))
-        if(!draft)layout.addView(tabs,-1,px(44))
+        if(!draft)layout.addView(tabs,-1,px(54))
         val content=FrameLayout(host)
         content.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
         layout.addView(content,LinearLayout.LayoutParams(-1,0,1f))
+        strip.visibility=View.GONE
+        layout.addView(strip,LinearLayout.LayoutParams(-1,0,.62f))
         layout.addView(status,-1,px(30))
-        layout.addView(buttons,-1,px(48))
+        layout.addView(buttons,-1,px(56))
         dialog.setContentView(layout)
         val poll=object:Runnable{
             override fun run(){
@@ -91,10 +156,10 @@ internal object InterviewPlayback49{
             }
         }
         val observer=object:androidx.lifecycle.DefaultLifecycleObserver{
-            override fun onPause(owner:androidx.lifecycle.LifecycleOwner){if(video.isPlaying)video.pause()}
+            override fun onPause(owner:androidx.lifecycle.LifecycleOwner){if(video.isPlaying)video.pause();followers.forEach{if(it.isPlaying)it.pause()}}
             override fun onDestroy(owner:androidx.lifecycle.LifecycleOwner){if(dialog.isShowing)dialog.dismiss()}
         }
-        dialog.setOnDismissListener{layout.removeCallbacks(poll);video.stopPlayback();host.lifecycle.removeObserver(observer)}
+        dialog.setOnDismissListener{layout.removeCallbacks(poll);unlink();video.stopPlayback();host.lifecycle.removeObserver(observer)}
         host.lifecycle.addObserver(observer)
         dialog.show()
         play(if(draft)-1 else 1)

@@ -128,7 +128,7 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             log("Measured board $board")
             check(doc.getJSONArray("chapters50").getJSONObject(0).getLong("t")==0L)
             log("Video path "+doc.optString("codec50","Media3 compatibility"))
-            check(board.getInt("frames")>6 && board.getInt("crops")==12*board.getInt("frames"))
+            check(board.getInt("frames")>6 && board.getInt("crops")==18*board.getInt("frames"))
             check(board.getInt("checked51")>=2)
             check(board.getInt("stable51")>0)
             val summary=doc.getJSONObject("summary51")
