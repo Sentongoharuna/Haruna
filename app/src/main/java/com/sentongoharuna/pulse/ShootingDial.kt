@@ -386,6 +386,16 @@ internal class ShootingDial(
         for(choice in available()){
             val k=key(choice.title,"m4_pick_"+choice.name,m==choice){select(choice)}
             k.isSelected=choice==m
+            if(k.isSelected){
+                // A short line remains visible in monochrome skins and in high contrast.
+                k.foreground=GradientDrawable().apply{
+                    setColor(CameraPreviewStyle.accent(host))
+                    cornerRadius=dp(2).toFloat()
+                    setSize(dp(21),dp(3))
+                }
+                k.foregroundGravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                k.contentDescription=choice.title+", selected"
+            }
             line.addView(k,LayoutParams(-2,-2).apply {marginEnd=dp(4)})
         }
         line.post{

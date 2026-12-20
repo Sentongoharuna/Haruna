@@ -173,7 +173,7 @@ object DevelopUgandaV242QualityMatchPro {
             )
             val observer = android.view.ViewTreeObserver.OnGlobalLayoutListener {
                 val decor = activity.window.decorView
-                val hud = listOf("f12_status_strip", "camera_mode_settings").mapNotNull {
+                val hud = listOf("upper57", "camera_mode_settings").mapNotNull {
                     CameraControlSpace.rect(root, decor.findViewWithTag<View>(it))
                 }
                 val lut = root.findViewWithTag<View>(LUT_TAG)
@@ -185,7 +185,7 @@ object DevelopUgandaV242QualityMatchPro {
                 }
                 val params = settingsTab.layoutParams as FrameLayout.LayoutParams
                 val edge = root.width - params.rightMargin
-                val above = listOf("f12_status_strip", "camera_mode_settings", LUT_TAG).mapNotNull {
+                val above = listOf("upper57", "camera_mode_settings", LUT_TAG).mapNotNull {
                     CameraControlSpace.rect(root, activity.window.decorView.findViewWithTag<View>(it))
                 }.filter { it.left < edge && it.right > edge - params.width }
                 val top = (above.maxOfOrNull { it.bottom } ?: 0) + dp(6)

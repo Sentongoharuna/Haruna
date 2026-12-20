@@ -54,7 +54,7 @@ internal class LiveIsland private constructor(
     }
     private val flags=IslandOptions(WorkflowSetup.prefs(a),page)
     private val feed=IslandFeed.forHost(a)
-    private val modes57=IslandControls57(a,page,this,flags,feed,busy,{fold(false)},{placeAt=0L;refresh()})
+    private val modes57=IslandControls57(a,page,this,flags,feed,busy,{fold(false)},{placeAfterLayout57()})
     private val meter=IslandMeter(a,feed)
     private val bubble=TextView(a)
     private val liquidPath=android.graphics.Path()
@@ -575,6 +575,7 @@ internal class LiveIsland private constructor(
         post(this)
     }
     override fun onDetachedFromWindow(){
+        placementPending57=false
         WorkflowSetup.prefs(a).unregisterOnSharedPreferenceChangeListener(onPaletteChange)
         modes57.release();desk.detach();suspendUI();vision.release()
         visibleOwners.remove(this);removeCallbacks(this);shape?.cancel();details.animate().cancel()
@@ -596,6 +597,26 @@ internal class LiveIsland private constructor(
     }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){super.onSizeChanged(w,h,oldw,oldh);placeAt=0L}
     private fun refresh(){removeCallbacks(this);post(this)}
+    // Folding changes the position of LUT and QMAIN at global layout. Recheck their
+    // final bounds before drawing the new chrome, including on a busy preview.
+    private var placementPending57=false
+    private fun placeAfterLayout57(){
+        placeAt=0L
+        if(placementPending57 || !isAttachedToWindow)return
+        placementPending57=true
+        androidx.core.view.OneShotPreDrawListener.add(this){
+            placementPending57=false
+            if(isShown && width>0 && height>0){
+                updateBounds()
+                meter.translationY=topLimit.toFloat()
+                mini.translationY=topLimit.toFloat()
+                bubble.translationY=topLimit.toFloat()
+                if(expanded)details.translationY=(topLimit+dp(52)).toFloat()
+                placeAt=0L
+            }
+        }
+        refresh()
+    }
     private fun updateBounds(){
         val inset=androidx.core.view.ViewCompat.getRootWindowInsets(this)?.getInsets(
             androidx.core.view.WindowInsetsCompat.Type.displayCutout() or androidx.core.view.WindowInsetsCompat.Type.systemBars())
@@ -605,14 +626,20 @@ internal class LiveIsland private constructor(
         val base=CameraControlSpace.rect(this,deck)?.top?.takeIf{it>height/3} ?: (height*.73f).toInt()
         endLimit=min(base-pad,bottom)
         val blocks=(CameraControlSpace.fixedControls+listOf("v3_meter","is17_motion_bar")).mapNotNull {
-            CameraControlSpace.rect(this,host.findViewWithTag<View>(it))
+            CameraControlSpace.rect(this,a.window.decorView.findViewWithTag<View>(it))
         }.filter{it.height()<height/2}.toMutableList()
         host.findViewWithTag<DevelopUgandaV255ProMonitorView>("studio_exposure_monitor")
             ?.exposureBoundsIn(this)?.let {blocks.add(it)}
         var start=top
         val middle=width/2
         val offset=if(flags.index("position",4)==3) endLimit-dp(48) else top
-        val occupiedWidth=min(width-pad*2,dp(if(expanded)348 else if(meter.minimal)52 else if(enabled("triple"))380 else 316))
+        val widthBudget=when{
+            expanded->348
+            meter.minimal && meter.width<=dp(54)->52
+            enabled("triple")->max(380,244+modes57.span+134)
+            else->max(316,244+modes57.span+70)
+        }
+        val occupiedWidth=min(width-pad*2,dp(widthBudget))
         val left=when(flags.index("position",4)){1->pad;2->width-pad-occupiedWidth;else->middle-occupiedWidth/2}
         val occupied=Rect(left,offset,left+occupiedWidth,offset+dp(48))
         for(r in blocks.sortedBy{it.top}){
@@ -701,6 +728,7 @@ internal class LiveIsland private constructor(
                     meter.stretch=if(enabled("liquid"))sin(Math.PI*it.animatedFraction.coerceIn(0f,1f)).toFloat() else 0f
                     position((it.animatedValue as Int).coerceIn(dp(48),usable-right))
                     meter.invalidate()
+                    if(meter.minimal && it.animatedFraction>=1f)placeAt=0L
                 }
                 start()
             }else {meter.stretch=0f;position(desired)}

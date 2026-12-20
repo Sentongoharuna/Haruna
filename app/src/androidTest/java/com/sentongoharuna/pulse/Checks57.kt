@@ -31,6 +31,8 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
         val pages=if(suite.startsWith("touch"))DevelopUgandaCameraPage.entries.toList() else listOf(DevelopUgandaCameraPage.MAIN)
         var supported=listOf(ShootMode.VIDEO)
         for(page in pages){
+            // First exercise the actual three-second default, including all five pages.
+            prefs.edit().remove("is17.all.delay57").commit()
             val key=page.name
             val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
                 putExtra(ModeManager.PAGE,key);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
@@ -68,9 +70,13 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 waitFor("$key auto fold"){shown("mode57_handle") && shown("status57_handle") && !shown("m4_current") && !shown("f12_status_strip")}
                 shot(key+"Idle")
                 ui{
-                    noOverlap("status57_handle","mode57_handle","is17_pill",trigger)
+                    val top=listOf("camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel").filter{shown(it)}
+                    noOverlap("status57_handle","mode57_handle","is17_pill",trigger,*top.toTypedArray())
                     check(!shown("m4_wheel") && !shown("m4_strip"))
                 }
+                // PNG encoding can take several seconds on a cold software GPU.
+                // Use the operator's 15-second option for the detailed inspections.
+                prefs.edit().putInt("is17.all.delay57",4).commit()
                 click("status57_handle")
                 waitFor("Upper panel"){shown("f12_status_strip") && !shown("status57_handle")}
                 shot(key+"Status")
@@ -85,8 +91,9 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     check(supported.contains(ShootMode.VIDEO))
                     Log.i("DU_DESIGN","57 $key $suffix available $supported")
                 }
-                shot(key+"Modes")
+                SystemClock.sleep(360)
                 ui{noOverlap("m4_strip","m4_current",trigger,"is17_pill")}
+                shot(key+"Modes")
                 if(suite=="modes57")continue
                 click("m4_current")
                 waitFor("Close rail"){!shown("m4_strip")}
@@ -112,15 +119,17 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
         }
         if(suite=="modes57"){
             for(m in supported.filter{it!=ShootMode.VIDEO}){
+                prefs.edit().remove("is17.all.delay57").commit()
                 val cam=start(if(m.motion)MotionActivity::class.java else DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).destination){
                     putExtra(ModeManager.PAGE,"MAIN");putExtra(ModeManager.MODE,m.name)
                     if(m.still)putExtra(PhotoLab.EXTRA,"MAIN")else if(!m.motion)putExtra(Footage.VIDEO,true)
                 }
                 try{
                     waitFor("Mode "+m.name){cam.hasWindowFocus() && shown("mode57_handle")}
+                    prefs.edit().putInt("is17.all.delay57",4).commit()
                     click("mode57_handle")
                     waitFor("Centre "+m.name){shown("m4_pick_"+m.name) && find("m4_pick_"+m.name)?.isSelected==true}
-                    shot("Mode"+m.name)
+                    SystemClock.sleep(500)
                     ui{
                         val item=requireNotNull(find("m4_pick_"+m.name))
                         val rail=requireNotNull(find("m4_strip"))
@@ -129,6 +138,7 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                         check(kotlin.math.abs(delta)<cam.px15(5)){m.title+" off centre by $delta"}
                         Log.i("DU_DESIGN","57 "+m.title+" centred within $delta px")
                     }
+                    shot("Mode"+m.name)
                 }finally{finish(cam)}
             }
         }

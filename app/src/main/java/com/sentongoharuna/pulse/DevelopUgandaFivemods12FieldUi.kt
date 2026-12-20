@@ -479,7 +479,8 @@ object DevelopUgandaFivemods12CameraShell {
                 androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top
         }
         val slot = View(activity).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        val lane = CameraStatusLane(activity, Status57(activity,panel,state), slot, buttonWidth)
+        val upper = Status57(activity,panel,state)
+        val lane = CameraStatusLane(activity, upper, slot, buttonWidth)
         val position = android.view.ViewTreeObserver.OnGlobalLayoutListener {
             if (slot.isLaidOut) {
                 val anchor = IntArray(2).also(slot::getLocationInWindow)
@@ -490,7 +491,7 @@ object DevelopUgandaFivemods12CameraShell {
                 val lut=content.findViewWithTag<View>("develop_uganda_v235_live_grade_panel")
                 if(lut!=null && lut.isShown && lut.isLaidOut){
                     val bounds=CameraControlSpace.rect(root,lut)
-                    val strip=CameraControlSpace.rect(root,panel)
+                    val strip=CameraControlSpace.rect(root,upper)
                     val gear=CameraControlSpace.rect(root,settings)
                     if(bounds!=null){
                         val bottom=listOfNotNull(strip,gear).filter { it.left<bounds.right && it.right>bounds.left }

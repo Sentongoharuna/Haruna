@@ -36,6 +36,7 @@ internal class IslandControls57(
     private var untilSaved=0L
     private var lastLook=""
     private var lastTick=0L
+    private var lastClose=0L
     private var rolling=false
     private var displayOpen=false
     private var holdUntil=0L
@@ -68,6 +69,10 @@ internal class IslandControls57(
         if(!view.isShown || !view.hasWindowFocus())return
         if(recording && (event!="record" || !flags.on("during57")))return
         val stamp=now
+        if(event=="close"){
+            if(stamp-lastClose<650)return
+            lastClose=stamp
+        }
         if(event=="step"){
             if(stamp-lastTick<55)return
             lastTick=stamp
@@ -283,6 +288,9 @@ internal class IslandControls57(
             modesMode==1 || t<lowerUntil->1
             else->0
         }
+        if(!rolling && !expanded && !critical && !lowerForced && !upperForced &&
+            ((u==0 && upperState==1 && upperUntil>0L && t>=upperUntil) ||
+                (l==0 && lowerState==1 && lowerUntil>0L && t>=lowerUntil)))feedback("close")
         upper?.let{
             it.warning(alert)
             if(u!=upperState){
