@@ -108,6 +108,30 @@ internal object TakeFiles56{
                     }
                     val needed=if(review)3 else 2
                     val available=info.take(needed).filterNotNull()
+                    if(available.isNotEmpty())tools.addView(key("Check sound","sound"){
+                        if(task?.isDone==false){
+                            Toast.makeText(a,"A check is running. Refresh to cancel it.",Toast.LENGTH_SHORT).show()
+                        }else{
+                            report.text="Checking decoded sound…"
+                            task=worker.submit soundCheck@{
+                                val result=mutableListOf<String>()
+                                for((i,f) in info.withIndex()){
+                                    if(Thread.currentThread().isInterrupted)return@soundCheck
+                                    if(f==null)continue
+                                    val name=titles[i]
+                                    val label=try{
+                                        AudioProof56.decode(a,f.uri){pc->
+                                            val line="Decoding sound   ·   $name   ·   $pc%"
+                                            main.post{if(alive())report.text=line}
+                                        }?.label()?:"No audio track"
+                                    }catch(_:InterruptedException){return@soundCheck}
+                                    catch(_:Exception){"Cannot decode this audio format or access the source"}
+                                    result.add(name+"\n"+label)
+                                }
+                                main.post{if(alive())report.text=result.joinToString("\n\n")}
+                            }
+                        }
+                    })
                     if(available.size!=needed)return@post
                     if(a is DevelopUgandaCameraActivity){
                         tools.addView(key("Linked player","linked"){
@@ -116,7 +140,7 @@ internal object TakeFiles56{
                         })
                     }
                     fun runCheck(hash:Boolean){
-                        if(task?.isDone==false)return
+                        if(task?.isDone==false){Toast.makeText(a,"A check is running. Refresh to cancel it.",Toast.LENGTH_SHORT).show();return}
                         report.text=if(hash)"Reading files for SHA-256…" else "Checking picture and audio timing…"
                         task=worker.submit{
                             val result=runCatching{

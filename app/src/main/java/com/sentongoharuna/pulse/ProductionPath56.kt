@@ -61,7 +61,14 @@ internal class ProductionPath56(
     private var offset=0
     private val body=WorkflowSetup.column(a)
     private val status=WorkflowSetup.title(a,"")
-    private val search=WorkflowSetup.input(a,"Search features, numbers, tags and notes").apply{tag="path56_search"}
+    private fun entry(label:String,id:String)=WorkflowSetup.input(a,label).apply{
+        tag="path56_"+id
+        val backgroundInk=DevelopUgandaFivemods8Theme.surface
+        val dark=androidx.core.graphics.ColorUtils.calculateLuminance(backgroundInk)<0.35
+        setHintTextColor(if(dark)0xffe0eaf4.toInt()else 0xff17212b.toInt())
+        setTextColor(if(dark)android.graphics.Color.WHITE else android.graphics.Color.BLACK)
+    }
+    private val search=entry("Find a feature, number, tag or note","search")
     private val list=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
     private val stagesBar=StudioTileGrid(a,92,3)
     private val toolbar=StudioTileGrid(a,102,3)
@@ -102,7 +109,7 @@ internal class ProductionPath56(
             n!=null->EngineIndex.hint(n)
             pic!=null->"Picture Studio  ·  "+Studio41.titles[(pic-1)/20]+"  ·  "+DevelopUgandaModeProfiles.selected(a).shortName
             t!=null -> StudioToolActions.captions[t-1]
-            else -> v.group+"  ·  "+target(v)
+            else -> if(v.group==target(v))"" else v.group+"  ·  "+target(v)
         }
     }
     private fun state(v:OperatorAction):Boolean?{
@@ -189,7 +196,7 @@ internal class ProductionPath56(
     private fun details(v:OperatorAction){
         val block=WorkflowSetup.column(a)
         val stateText=state(v)?.let{ (if(number(v)!=null)"Tool menu visibility" else "Saved setting")+"  ·  "+(if(it)"ON" else "OFF")+"  ·  "+origin(v) }
-        block.addView(WorkflowSetup.title(a,help(v)+(stateText?.let{"\n$it"}?:"")))
+        block.addView(WorkflowSetup.title(a,listOfNotNull(help(v).ifBlank{target(v)},stateText).joinToString("\n")))
         val dialog=WorkflowSetup.sheet(a,name(v),block)
         block.addView(key("Open "+v.title,"open"){dialog.dismiss();open(v)})
         WorkflowSetup.toggleFor(a,block,"Favourite","path56_pin",target(v),{pin(v)}){on->
@@ -198,7 +205,7 @@ internal class ProductionPath56(
         WorkflowSetup.toggleFor(a,block,"Checked for $project","path56_done",target(v),{done(v)}){on->
             work.edit().putBoolean(step(v),on).apply();draw()
         }
-        val text=WorkflowSetup.input(a,"Note for this project").apply{tag="path56_note";setText(note(v))}
+        val text=entry("Note for this project","note").apply{setSingleLine(false);maxLines=4;setText(note(v))}
         block.addView(text)
         block.addView(key("Save note","save"){
             val input=text.text.toString().trim()
@@ -268,7 +275,7 @@ internal class ProductionPath56(
                 append(name(v))
                 if(searchAll)append("  /  "+target(v))
                 if(flag("state"))state(v)?.let{append("\n"+(if(number(v)!=null)"Menu " else "")+(if(it)"ON" else "OFF")+"  ·  "+origin(v))}
-                if(flag("info"))append("\n"+help(v))
+                if(flag("info"))help(v).takeIf{it.isNotBlank()}?.let{append("\n"+it)}
                 if(flag("note") && note(v).isNotEmpty())append("\n"+note(v))
             }
             val launch=key(cap,"item_$i"){open(v)}

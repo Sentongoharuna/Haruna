@@ -10,6 +10,17 @@ internal fun path56(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChe
     isolated{
         val suffix=if(fold)"Fold" else "Phone"
         size(if(fold)"1800x1920" else "1080x1920")
+        for(name in listOf("silence56.m4a","tone56.m4a")){
+            val sample=java.io.File(app.cacheDir,name)
+            try{
+                test.context.assets.open(name).use{src->sample.outputStream().use{dst->src.copyTo(dst)}}
+                val result=requireNotNull(AudioProof56.decode(app,android.net.Uri.fromFile(sample)))
+                check(result.count>80000)
+                if(name.startsWith("silence"))check(result.peak==0.0)
+                else check(result.peak in 0.08..0.3 && result.thirds.all{it>0.08} && result.rms>0.06)
+                android.util.Log.i("DU_DESIGN",name+" "+result.label())
+            }finally{sample.delete()}
+        }
         val hub=start(DevelopUgandaGeneralHubActivity::class.java){
             action=DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW
             putExtra(ProductionPath56.extra,"Home")
@@ -53,7 +64,18 @@ internal fun path56(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChe
             waitFor("take files"){find("files56_state")!=null}
             shot("Files")
             close("files56_state")
-            close("path56_search")
+            val mode=DevelopUgandaModeProfiles.selected(app)
+            val before=Studio41.on(app,mode.page,101)
+            val monitor=test.addMonitor(mode.destination.name,null,false)
+            try{
+                click("path56_item_0")
+                val editor=requireNotNull(test.waitForMonitorWithTimeout(monitor,15000))
+                try{
+                    waitFor("Picture Studio switch 101"){find("p31_switch101")?.isShown==true}
+                    check(Studio41.on(app,mode.page,101)==before)
+                    shot("Control")
+                }finally{finish(editor)}
+            }finally{test.removeMonitor(monitor)}
         }finally{finish(hub)}
     }
 }
