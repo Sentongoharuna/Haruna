@@ -41,6 +41,46 @@ internal object InterviewPlayback49{
         }
         val strip=LinearLayout(host)
         val followers=mutableListOf<VideoView>()
+        var player54:android.media.MediaPlayer?=null
+        var seeking54=false
+        fun advance54(dir:Int){
+            if(seeking54)return
+            val player=player54?:return
+            seeking54=true;video.pause();followers.forEach{it.pause()}
+            val clip=current;val here=video.currentPosition.toLong()*1000L
+            Thread{
+                val r=android.media.MediaExtractor()
+                val pts=runCatching{
+                    r.setDataSource(host,clip,null)
+                    val track=(0 until r.trackCount).first{r.getTrackFormat(it).getString("mime")?.startsWith("video/")==true}
+                    r.selectTrack(track)
+                    r.seekTo((here-1100L).coerceAtLeast(0),android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    var result=-1L
+                    var after=0
+                    while(r.sampleTime>=0 && after<16){
+                        val t=r.sampleTime
+                        if(t>here+750L){after++;if(dir>0 && (result<0 || t<result))result=t}
+                        if(dir<0 && t<here-750L && t>result)result=t
+                        if(!r.advance())break
+                    }
+                    result
+                }.getOrDefault(-1L)
+                r.release()
+                host.runOnUiThread{
+                    seeking54=false
+                    if(dialog.isShowing && clip==current && player54===player){
+                        if(pts<0)Toast.makeText(host,"No adjacent frame",Toast.LENGTH_SHORT).show()
+                        else{
+                            val ms=(pts+500)/1000
+                            if(android.os.Build.VERSION.SDK_INT>=26)player.seekTo(ms,android.media.MediaPlayer.SEEK_CLOSEST)
+                            else player.seekTo(ms.toInt())
+                            followers.forEach{it.seekTo(ms.toInt())}
+                            title.text=names[urls.indexOf(current).coerceAtLeast(0)]+"    "+time47(ms)
+                        }
+                    }
+                }
+            }.start()
+        }
         var opened=false
         var loading=false
         var resume=true
@@ -68,7 +108,7 @@ internal object InterviewPlayback49{
             unlink()
             if(opened && !loading){resume=video.isPlaying;head=video.currentPosition.coerceAtLeast(0)}
             opened=true;loading=true
-            video.stopPlayback()
+            player54=null;video.stopPlayback()
             current=next
             title.text=when(which){
                 0->"01    CLEAN MASTER"
@@ -79,7 +119,7 @@ internal object InterviewPlayback49{
             controls.forEachIndexed{i,v->style(v,i==which)}
             video.setOnPreparedListener{mp->
                 if(current==next && dialog.isShowing){
-                    loading=false
+                    player54=mp;loading=false
                     val t=head.coerceIn(0,(mp.duration-1).coerceAtLeast(0))
                     if(android.os.Build.VERSION.SDK_INT>=26)mp.seekTo(t.toLong(),android.media.MediaPlayer.SEEK_CLOSEST) else mp.seekTo(t)
                     if(resume)video.start()
@@ -132,6 +172,12 @@ internal object InterviewPlayback49{
         option(buttons,"Camera"){dialog.dismiss()}
         layout.addView(title,-1,px(38))
         if(!draft)layout.addView(tabs,-1,px(54))
+        if(!draft){
+            val steps54=LinearLayout(host)
+            option(steps54,"‹  Previous frame"){advance54(-1)}
+            option(steps54,"Next frame  ›"){advance54(1)}
+            layout.addView(steps54,-1,px(48))
+        }
         val content=FrameLayout(host)
         content.addView(video,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
         layout.addView(content,LinearLayout.LayoutParams(-1,0,1f))

@@ -1907,7 +1907,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU CAMERA 53   /   V298.63\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU CAMERA 54   /   V298.64\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -4330,6 +4330,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     private fun headFocusActive(): Boolean =
         headFocusOn && useFront && v255SubjectTracking == "OFF"
 
+    internal fun alignment54():String {
+        val t=android.os.SystemClock.elapsedRealtime()
+        return when{
+            t-headFocusLastRequest<900L->"Focus requested"
+            t-headFocusLastSample>1150L->"Align a visible head"
+            headFocusSamples>=2->"Stable target"
+            else->"Checking alignment"
+        }
+    }
     internal fun headFocusStatus(): String = when {
         !headFocusOn -> "OFF"
         !useFront -> "SWITCH TO FRONT CAMERA"
@@ -6463,13 +6472,15 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             }
 
                             v255ArmTapTracking(event.x, event.y)
-                            if (mainControlsEnabled() && !operatorLocked) viewfinderControls?.onFocusTap(event.y)
+                            val view54=root.findViewWithTag<Finder54>("finder54")?.takeIf{it.active}
+                            if(view54!=null)view54.focused(event.x/previewView.width.coerceAtLeast(1),event.y/previewView.height.coerceAtLeast(1))
+                            else if (mainControlsEnabled() && !operatorLocked) viewfinderControls?.onFocusTap(event.y)
 
                             tapToFocus(
                                 event.x,
                                 event.y
                             )
-                            scheduleSubjectPanel(event.x, event.y, if (gesture == "Focus only") 0L else 350L)
+                            if(view54==null)scheduleSubjectPanel(event.x, event.y, if (gesture == "Focus only") 0L else 350L)
                         }
 
                         lastPreviewTapMs =

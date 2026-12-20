@@ -90,7 +90,8 @@ internal class BurnBoard49(private val duration51:Long=0L) {
         c.save();c.scale(unit,unit)
         val w=c.width/unit;val h=c.height/unit
         val wide=w>h
-        val pictureBottom=h*.73f
+        val fraction54=if(plan.on("Larger picture")) .73f else .80f
+        val pictureBottom=h*fraction54
         val band=h-pictureBottom
         val heading=band*.14f
         val chartTop=pictureBottom+heading
@@ -119,7 +120,7 @@ internal class BurnBoard49(private val duration51:Long=0L) {
         val quality=reg?.quality?.values?.takeIf{it.isNotEmpty()}?.average()?.roundToInt()
         val guest=if(valid)"G"+reg!!.id+"  /  "+f.status.uppercase()+"   "+(quality?.let{"Q $it/100"}?:"") else "SEARCH"
         // Keep the complete framing including shoulders. Outside rails take the insets.
-        val fit=min(w*.73f/b.width,pictureBottom/b.height)
+        val fit=min(w*fraction54/b.width,pictureBottom/b.height)
         val x=(w-fit*b.width)/2;val y=(pictureBottom-fit*b.height)/2
         val picture=RectF(x,y,w-x,pictureBottom-y)
         c.drawColor(ink)
@@ -186,7 +187,7 @@ internal class BurnBoard49(private val duration51:Long=0L) {
                 Window("BROW A",105,.45f,Signal27.BROW_A),Window("BROW B",334,.45f,Signal27.BROW_B),
                 Window("CHEEK A",50,.42f,Signal27.CHEEK_A),Window("CHEEK B",280,.42f,Signal27.CHEEK_B))
             expected+=windows.size
-            val cw=w*.135f;val ch=pictureBottom/9
+            val cw=w*(1f-fraction54)*.5f;val ch=pictureBottom/9
             for((j,z) in windows.withIndex()){
                 val left=if(j<9)0f else w-cw;val up=(j%9)*ch
                 rect(left+2,up,left+cw-2,up+ch-5,panel,9f)

@@ -31,7 +31,7 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             val host=cam as DevelopUgandaCameraActivity
             val state=InterviewQueue49.state(app)
             val old=state.getString("latest",null)
-            val tag="gi4_professional_record_tally"
+            val tag="f54_record"
             fun click(){ui{val btn=requireNotNull(find(tag));check(btn.isEnabled && btn.performClick())}}
             waitFor("Consent"){WindowInspector.getGlobalWindowViews().any{it.findViewById<android.widget.TextView>(android.R.id.message)?.text?.startsWith("Tell the subject")==true}}
             SystemClock.sleep(1050L)
@@ -62,7 +62,7 @@ internal fun checkStop49(test:Instrumentation,app:Context,lens51:String)=with(Gu
             check(History53.search("2026-01-01",JSONObject(),draft,"Here").none{it.ms==0L})
             check(History53.search("2026-01-01",JSONObject(),draft,"where").single().ms==0L)
             log("Consent granted · all "+Signal27.entries.size+" signals enabled by default")
-            waitFor("Record button"){cam.hasWindowFocus() && find(tag)?.isEnabled==true}
+            waitFor("Record button"){cam.hasWindowFocus() && find(tag)?.let{it.isShown && it.isEnabled}==true && find("gi4_professional_record_tally")?.isEnabled==true}
             SystemClock.sleep(4600)
             if(lens51=="front"){
                 ui{host.islandFlip()}

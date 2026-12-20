@@ -78,7 +78,10 @@ internal object Capture53 {
                     current.text="1/"+rate+" s    ·    "+(suggested?.let{"Matched ISO ≈ "+it} ?: "Waiting for a live reading")
                 }
                 advice(prefs.getInt(k+"speed",100))
-                for((name,rate) in speeds)button(name+"   /   1/"+rate+" s","speed"+rate){
+                current.post(object:Runnable{override fun run(){
+                    if(current.isAttachedToWindow){advice(prefs.getInt(k+"speed",100));current.postDelayed(this,650)}
+                }})
+                for((name,rate) in speeds)button((listOf("◉","🚶","🏃","⚽","🚗")[speeds.keys.indexOf(name)])+"   "+name+"   /   1/"+rate+" s","speed"+rate){
                     prefs.edit().putInt(k+"speed",rate).apply();advice(rate)
                 }
                 button("Apply shutter and matched ISO","apply"){
@@ -108,6 +111,10 @@ internal object Capture53 {
                     title(cam.irisSummary()+"    ·    "+Studio41.distance43(e?.dioptres42))
                     val stops=cam.irisStops()
                     if(stops.size>1 && cam.irisWritable()){
+                        val preview=WorkflowSetup.title(a,"Choose a supported stop");root.addView(preview)
+                        var pick=0
+                        Studies54.slider(a,root,stops.size-1,0,"Aperture"){i->pick=i;preview.text="f/"+stops[i]+"    ·    "+Studio41.distance43(e?.dioptres42)}
+                        button("Apply selected aperture","applyIris54"){note(a,cam.selectIris(stops[pick]))}
                         for(stop in stops)button("Set f/"+stop+" and save for this lens","stop"+stop){
                             note(a,cam.selectIris(stop));prefs.edit().putFloat(k+"iris",stop).apply()
                         }

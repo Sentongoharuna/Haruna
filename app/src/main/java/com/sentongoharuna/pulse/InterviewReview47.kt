@@ -151,6 +151,9 @@ internal class Desk47(private val a:DevelopUgandaCameraActivity,private val meta
                     line("Answer   "+time47(q.a0)+" — "+time47(q.a1)+"   ·   "+(q.a0-q.q1)+" ms delay")
                     if(q.answer.isNotBlank())line(q.answer,white)
                 }
+                val details54=line("Question "+time47(q.q0)+"    ·    "+(q.q1-q.q0)+" ms"+if(q.a0>=0)"     Answer "+(q.a1-q.a0)+" ms" else "     Answer unavailable",mint)
+                details54.visibility=View.GONE
+                button(row(),"Timing details    ▾"){details54.visibility=if(details54.visibility==View.GONE)View.VISIBLE else View.GONE}
                 val r=row()
                 button(r,"Edit / flag","edit"+i){edit(q)}
                 button(r,"Play","play"+i){play(q)}

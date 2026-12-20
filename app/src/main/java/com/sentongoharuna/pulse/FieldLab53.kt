@@ -10,6 +10,7 @@ import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import java.util.UUID
+import java.util.Locale
 import kotlin.math.*
 
 internal object FieldLab53 {
@@ -136,11 +137,13 @@ internal object FieldLab53 {
         fun display(b:Bitmap,label:String){image=b;view.setImageBitmap(b);state.text=label}
         fun photo(){save(a,"image/png","DU-"+System.currentTimeMillis()+".png"){check(image.compress(Bitmap.CompressFormat.PNG,100,it))}}
         fun choose(r:FrameStudy53.Reading){selected=r;display(if(n==3)FrameStudy53.scopes(r.image)else r.image,r.summary())}
+        var dragX:Float?=null;var dragY:Float?=null
+        if(n in listOf(1,2,3,8,9,10,26))Studies54.strip(a,root,list){choose(it)}
         fun copy(aspect:Float=0f,start:Long=0,end:Long=0){
             if(u==null)return
             val focus=selected.targets.maxByOrNull{it.score}
-            val cx=focus?.bounds?.exactCenterX()?.div(selected.image.width) ?: .5f
-            val cy=focus?.bounds?.exactCenterY()?.div(selected.image.height) ?: .5f
+            val cx=dragX ?: focus?.bounds?.exactCenterX()?.div(selected.image.width) ?: .5f
+            val cy=dragY ?: focus?.bounds?.exactCenterY()?.div(selected.image.height) ?: .5f
             val ar=selected.image.width.toFloat()/selected.image.height
             val w=if(aspect==0f)1f else min(1f,aspect/ar)
             val h=if(aspect==0f)1f else min(1f,ar/aspect)
@@ -154,6 +157,15 @@ internal object FieldLab53 {
                 val ties=paths.maxByOrNull{it.size}.orEmpty()
                 val reliable=paths.map{FrameStudy53.relative(it)}.maxByOrNull{it.size}.orEmpty()
                 val occupied=ties.map{it.x*3/192+it.y*3/128*3}.toSet()
+                if(paths.isNotEmpty()){
+                    title("Select a captured viewpoint. Matches show image travel, not absolute distance.")
+                    Studies54.slider(a,root,paths.lastIndex,0,"Viewpoint"){i->
+                        val track=paths[i];val depth=FrameStudy53.relative(track)
+                        val points=if(n==10 && depth.isNotEmpty())depth else track
+                        display(if(points.isEmpty())list[i].image else FrameStudy53.plot(points,n==10 && depth.isNotEmpty()),
+                            time47(list[i].ms)+"  →  "+time47(list[i+1].ms)+"    "+track.size+" matches   ·   "+depth.size+" depth estimates")
+                    }
+                }
                 val missing=(0..8).filter{it !in occupied}.joinToString{listOf("upper","middle","lower")[it/3]+" "+listOf("left","centre","right")[it%3]}
                 if(ties.isNotEmpty())display(FrameStudy53.plot(ties,false),"Best overlap   ·   "+ties.size+" matching patches   ·   "+occupied.size+"/9 zones")
                 title(if(missing.isBlank())"Matches in all nine zones" else "Capture more overlap   /   "+missing)
@@ -169,18 +181,32 @@ internal object FieldLab53 {
             }
             2->{
                 title("Midpoint   /   Dark "+list[3.coerceAtMost(list.lastIndex)].shadow+"%   ·   Noise estimate "+list.map{it.noise}.average().roundToInt()+"/255   ·   Peak frame difference "+list.maxOf{it.motion})
+                if(picture!=null){
+                    val before=list[list.size/2].image
+                    fun comparison(pos:Float){display(Studies54.split(before,picture,pos),"Original    /    Night stack     ·     Drag the split")}
+                    comparison(.5f);Studies54.drag(view){x,_->comparison(x)}
+                }
                 if(picture!=null)button("Compare combined image"){display(picture,"Stable shadows lifted · moving pixels kept from centre frame")}
             }
-            3->{choose(best);title("Tap a time below to compare exposure. Scopes use decoded RGB samples.")}
+            3->{choose(best)
+                button("Luma waveform and histogram"){display(Studies54.wave(selected.image),selected.summary())}
+                button("RGB parade, vectorscope and false colour"){choose(selected)}
+                button("Expand selected display"){
+                    val d=android.app.Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen)
+                    d.setContentView(ImageView(a).apply{setImageBitmap(image);setOnClickListener{d.dismiss()}});d.show()
+                }
+                title("Tap a time below to compare exposure. Scopes use decoded RGB samples.")}
             4,6->{
                 val prefs=WorkflowSetup.prefs(a)
                 val labels=list.flatMap{it.targets}.map{it.label}.distinct()
                 val event=title("")
                 var zone=prefs.getInt("zone53",0).coerceIn(0,9)
                 var picked:String?=null
+                val hidden=mutableSetOf<String>()
+                var weight=2f
                 fun trace(){
                     val b=selected.image.copy(Bitmap.Config.ARGB_8888,true)
-                    val c=Canvas(b);val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xff5aebd1.toInt();strokeWidth=2f;style=Paint.Style.STROKE}
+                    val c=Canvas(b);val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xff5aebd1.toInt();strokeWidth=weight;style=Paint.Style.STROKE}
                     if(zone>0){
                         val x=(zone-1)%3*b.width/3f;val y=(zone-1)/3*b.height/3f
                         c.drawRect(x,y,x+b.width/3f,y+b.height/3f,p)
@@ -188,7 +214,7 @@ internal object FieldLab53 {
                     var prev=emptyList<Subject53>()
                     val times=mutableListOf<String>()
                     for(r in list){
-                        val found=r.targets.filter{picked==null || it.label==picked}
+                        val found=r.targets.filter{it.label !in hidden && (picked==null || it.label==picked)}
                         for(obj in found){
                             val last=DevelopUgandaTypedDetector.follow(obj,prev) ?:continue
                             if(DevelopUgandaTypedDetector.follow(last,found)==obj)
@@ -198,20 +224,49 @@ internal object FieldLab53 {
                         val delta=if(zone==0)r.motion else r.zones[zone-1]
                         if(delta>=12 && (picked==null || found.isNotEmpty()))times.add(time47(r.ms)+"  Δ"+delta)
                     }
-                    RecognitionFrames().draw(c,selected.targets.filter{picked==null || it.label==picked},b.width,b.height)
+                    val current=selected.targets.filter{it.label !in hidden && (picked==null || it.label==picked)}
+                    for(obj in current){
+                        c.drawRect(obj.bounds,p);p.style=Paint.Style.FILL;p.textSize=16f;c.drawText(obj.label,obj.bounds.left.toFloat(),max(18f,obj.bounds.top.toFloat()),p);p.style=Paint.Style.STROKE
+                    }
                     display(b,time47(selected.ms)+"    /    "+(picked ?: "All detections")+"    ·    "+if(zone==0)"All zones" else "Zone "+zone)
                     event.text="Visible change ≥12/255    "+times.joinToString("   ").ifBlank{"No matching samples"}
                 }
                 trace()
                 button("Next motion zone   /   1–9, then all"){zone=(zone+1)%10;prefs.edit().putInt("zone53",zone).apply();trace()}
-                button("All detected objects"){picked=null;trace()}
+                button("All detected objects"){picked=null;hidden.clear();trace()}
+                if(n==6){
+                    title("Box and path thickness")
+                    Studies54.slider(a,root,7,1,"Line width"){weight=it+1f;trace()}
+                    for(k in labels){
+                        val count=list.sumOf{r->r.targets.count{it.label==k}}
+                        val check=CheckBox(a).apply{text=k+"    ·    "+count+" detections";setTextColor(Color.WHITE);isChecked=true
+                            setOnCheckedChangeListener{_,on->if(on)hidden.remove(k)else hidden.add(k);picked=null;trace()}}
+                        root.addView(check,-1,a.px15(48))
+                    }
+                }
                 for(label in labels)button(label+"   /   Show paths"){picked=label;selected=list.first{r->r.targets.any{it.label==label}};trace()}
                 if(labels.isEmpty())title("No supported object found. Motion uses pixel differences.")
                 for(r in list)button(time47(r.ms)+"   ·   "+r.targets.size+" detections"){selected=r;trace()}
             }
             8->title("Frames are ranked by edge strength, shadow noise and clipping. A preview burst cannot reproduce a global shutter.")
             9->{
-                title("Select a time below to centre a fixed crop on the strongest detection. Empty scenes use the centre.")
+                var ratio54=9f/16
+                fun updateCrop(){
+                    val b=selected.image.copy(Bitmap.Config.ARGB_8888,true)
+                    val w=min(b.width.toFloat(),ratio54*b.height)
+                    val h=min(b.height.toFloat(),b.width/ratio54)
+                    val x=((dragX?:.5f)*b.width-w/2).coerceIn(0f,max(0f,b.width-w))
+                    val y=((dragY?:.5f)*b.height-h/2).coerceIn(0f,max(0f,b.height-h))
+                    Canvas(b).drawRect(x,y,x+w,y+h,Paint().apply{style=Paint.Style.STROKE;strokeWidth=3f;color=Color.CYAN})
+                    display(b,"Drag to frame    ·    "+String.format(Locale.US,"%.2f",ratio54)+" × 1")
+                }
+                Studies54.drag(view){x,y->dragX=x;dragY=y;updateCrop()}
+                for((k,v) in listOf("Portrait" to 9f/16,"Square" to 1f,"Landscape" to 16f/9))button(k){ratio54=v;updateCrop()}
+                title("Custom aspect")
+                Studies54.slider(a,root,200,31,"Custom aspect"){ratio54=.25f+it/100f;updateCrop()}
+                updateCrop()
+                button("Save this framing"){if(dragX==null){dragX=.5f;dragY=.5f};copy(ratio54)}
+                title("Quick crops use the selected subject or the dragged centre.")
                 for((label,ratio) in listOf("Landscape   16:9" to 16f/9f,"Portrait   9:16" to 9f/16f,"Square   1:1" to 1f))
                     button("Save "+label){copy(ratio)}
             }
@@ -242,6 +297,18 @@ internal object FieldLab53 {
                 val limit=DevelopUgandaStatusPolicy.segmentDurationMs(a)
                 if(limit==null)button("Confirm segment duration"){DevelopUgandaStatusPolicy.editLimit(a){if(u!=null)analyse(a,n,u)}}
                 else{
+                    var inPoint=0L;var outPoint=min(duration,limit)
+                    val window=title("Start and end    "+time47(inPoint)+"  –  "+time47(outPoint))
+                    fun trim54(t:Long){
+                        choose(list.minBy{abs(it.ms-t)})
+                        window.text=time47(inPoint)+"  –  "+time47(outPoint)
+                    }
+                    Studies54.slider(a,root,1000,0,"Start"){inPoint=duration*it/1000;trim54(inPoint)}
+                    Studies54.slider(a,root,1000,(outPoint*1000/max(1L,duration)).toInt(),"End"){outPoint=duration*it/1000;trim54(outPoint)}
+                    button("Save selected range"){
+                        if(outPoint-inPoint in 1L..limit)copy(start=inPoint,end=outPoint)
+                        else toast(a,"Select a positive range within the Status limit")
+                    }
                     val start=(best.ms-limit/2).coerceIn(0L,max(0L,duration-limit))
                     button("Save suggested trim   "+time47(start)+" – "+time47(min(duration,start+limit))){copy(start=start,end=min(duration,start+limit))}
                     val input=WorkflowSetup.input(a,"Segment number from 1");root.addView(input)

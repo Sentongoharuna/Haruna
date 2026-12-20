@@ -61,7 +61,20 @@ internal class IslandFeed private constructor(private val app:android.content.Co
     private val roll19=StudioRoll19(app)
     var serial20=0
     var engine20:java.lang.ref.WeakReference<Engine20>?=null
+    private var lastAudioValue=-1L
+    private var advancedAt=0L
+    private var audioSource=""
+    private val counter by lazy { AudioStats::class.java.methods.firstOrNull{it.parameterCount==0 && it.name=="getAudioTimestampNanos"}
+        ?:AudioStats::class.java.methods.firstOrNull{it.parameterCount==0 && it.name=="getAudioBytesRecorded"} }
+    val audioStall54 get()=recording && lastAudioValue>=0 && duration-advancedAt>2000
+    fun audioReport54()=when{
+        !recording->"Audio timing is checked in the saved MP4."
+        lastAudioValue<0->"Audio timestamps unavailable. Check the saved file."
+        audioStall54->audioSource+" stalled. Check the saved file."
+        else->audioSource+"    "+lastAudioValue
+    }
     fun begin(){
+        lastAudioValue=-1;advancedAt=0
         Setup45.record(app,page,2)
         serial20++
         engine20?.get()?.begin20()
@@ -74,6 +87,11 @@ internal class IslandFeed private constructor(private val app:android.content.Co
         bytes=stats.numBytesRecorded
         duration=stats.recordedDurationNanos/1_000_000L
         val audio=stats.audioStats
+        val value=runCatching{(counter?.invoke(audio) as? Number)?.toLong()}.getOrNull()
+        if(value!=null && value>=0 && audio.audioState==AudioStats.AUDIO_STATE_ACTIVE && value!=lastAudioValue){
+            audioSource=if(counter?.name?.contains("Bytes")==true)"Audio bytes" else "Audio time (ns)"
+            lastAudioValue=value;advancedAt=duration
+        }
         val peak=audio.audioAmplitude.takeIf {audio.audioState==AudioStats.AUDIO_STATE_ACTIVE && it.isFinite() && it>=0.0}
         level=peak?.coerceAtMost(1.0)
         peakAt=SystemClock.elapsedRealtime()

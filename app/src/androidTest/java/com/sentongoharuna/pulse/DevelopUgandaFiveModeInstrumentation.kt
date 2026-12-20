@@ -65,6 +65,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
 
     override fun onStart() {
         super.onStart()
+        // Regression passes exercise the original surface. Record/Stop and the 60-route matrix exercise the default.
+        WorkflowSetup.prefs(app).edit().putBoolean("quiet54",stopOnly).commit()
         Thread({ runSuite() }, "du-five-mode-tests").start()
     }
 

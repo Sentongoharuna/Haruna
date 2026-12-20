@@ -104,6 +104,9 @@ class FringeDialog : DialogFragment() {
             page.addView(this,LinearLayout.LayoutParams(-1,-2).apply { topMargin=DevelopUgandaFivemods8Theme.spacingUnitPx/2 })}
         status=TextView(ctx).apply{text="Freeze the camera preview or open a photo. Align red and blue edges to green. Saved stills use up to 1200 pixels on the long edge.";page.addView(this)}
         preview=ImageView(ctx).apply{scaleType=ImageView.ScaleType.FIT_CENTER;page.addView(this,LinearLayout.LayoutParams(-1,(170*resources.displayMetrics.density).toInt()))}
+        val tile54=ImageView(ctx).apply{visibility=android.view.View.GONE;page.addView(this,-1,(145*resources.displayMetrics.density).toInt())}
+        page.addView(TextView(ctx).apply{text="Drag on the preview for magnification    /    Original     ·     Corrected";setTextColor(android.graphics.Color.WHITE)})
+        Studies54.loupe(preview,tile54,{original},{output})
         button("Freeze camera frame"){val b=(activity as? DevelopUgandaCameraActivity)?.fringePreview();if(b!=null)install(b)else status.text="Wait for a live camera preview."}
         button("Open photo"){pick.launch(arrayOf("image/jpeg","image/png","image/webp"))}
         button("Auto align edges"){

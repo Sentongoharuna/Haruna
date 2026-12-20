@@ -18,7 +18,7 @@ internal object FaceMarks53 {
         if(span<2)return
         c.save();c.clipRect(rect)
         if(plan.on("Face brackets")){
-            pen.color=0xff5fe9c8.toInt();pen.strokeWidth=max(1.5f,3.2f*u)
+            pen.color=0xff5fe9c8.toInt();pen.strokeWidth=max(1.5f,2.2f*u)
             val d=min(38*u,span*.15f)
             for(i in listOf(-1,1)) for(j in listOf(-1,1)){
                 val x=if(i<0)max(rect.left+2*u,x0-6*u)else min(rect.right-2*u,x1+6*u)
@@ -27,10 +27,11 @@ internal object FaceMarks53 {
             }
         }
         pen.color=0xffff1523.toInt()
-        if(plan.on("Landmarks"))for(i in sites){
+        if(plan.on("Landmarks"))for((index,i) in sites.withIndex()){
+            if(!plan.on("Sparse points") && index%3!=0)continue
             val site=f.dots[i]
             if(site.x in 0f..1f && site.y in 0f..1f)
-                c.drawCircle(rect.left+w*site.x,rect.top+h*site.y,min(4.4f*u,span*.016f).coerceAtLeast(1.3f),pen)
+                c.drawCircle(rect.left+w*site.x,rect.top+h*site.y,min(4.4f*u,span*.016f)*(if(!plan.on("Fine points")) .64f else if(!plan.on("Bold points"))1.4f else 1f).coerceAtLeast(1.3f),pen)
         }
         c.restore()
     }

@@ -27,6 +27,8 @@ internal class LiveIsland private constructor(
             val layer=LiveIsland(a,page,root,deck,preview,camera,busy,mode)
             root.addView(layer,FrameLayout.LayoutParams(-1,-1))
             layer.engine.attach()
+            root.findViewWithTag<Finder54>("finder54")?.let{root.removeView(it)}
+            Finder54(layer,deck).start()
             if(a.intent.getBooleanExtra("island26camera",false)){
                 a.intent.removeExtra("island26camera")
                 layer.postDelayed({
@@ -141,6 +143,9 @@ internal class LiveIsland private constructor(
             else->HapticFeedbackConstants.VIRTUAL_KEY
         })
         if(kind=="warn" || kind=="save" || scheme==2)postDelayed(tickFeedback,if(kind=="warn")185 else 85)
+    }
+    fun track54(x:Float,y:Float){
+        vision.target(x*width,y*height);channel="follow";message("Tracking detail")
     }
     private fun command(target:String){
         if(!isAttachedToWindow || !hasWindowFocus() || !isShown || !enabled("enabled"))return
@@ -276,6 +281,10 @@ internal class LiveIsland private constructor(
             key(video31,"detail28","Vivid Detail   ▾"){
                 if(canOpenWorkflow()){fold(false);DetailDesk28(a).show()}else message("Finish the take first")
             }
+        key(row(),"quiet54","Camera 54    /    Quiet view"){
+            if(canOpenWorkflow()){WorkflowSetup.prefs(a).edit().putBoolean("quiet54",true).apply();fold(false);a.recreate()}
+            else message("Finish the take first")
+        }
         val controls30=row()
         key(controls30,"skins30","UI skins   ▾"){openSkins30()}
         key(controls30,"centre26","Control centre   ▾"){

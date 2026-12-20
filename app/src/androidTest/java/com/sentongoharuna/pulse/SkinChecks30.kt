@@ -137,4 +137,87 @@ internal fun skinRoutes30(test:Instrumentation,app:Context,fold:Boolean)=with(Gu
             }
         }finally{InterfaceSkin.install(app,initial)}
     }
+    quietRoutes54(test,app,fold)
+}
+internal fun quietRoutes54(test:Instrumentation,app:Context,fold:Boolean)=with(GuideChecks(test,app)){
+    isolated {
+        WorkflowSetup.prefs(app).edit().putBoolean("quiet54",true).commit()
+        val suffix=if(fold)"Fold" else "Phone"
+        size(if(fold)"1800x1920" else "1080x1920")
+        val initial=InterfaceSkin.active(app).copy()
+        try{
+            for(page in DevelopUgandaCameraPage.entries)for(style in Instrument30.entries){
+                val selected=initial.copy()
+                style.applyTo(selected)
+                InterfaceSkin.install(app,selected)
+                val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
+                    putExtra(ModeManager.PAGE,page.name);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
+                }
+                try{
+                    SystemClock.sleep(1200)
+                    val shutter="f54_record"
+                    waitFor(page.name+" controls"){
+                        if(page==DevelopUgandaCameraPage.INTERVIEW){
+                            for(w in android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                                val msg=w.findViewById<android.widget.TextView>(android.R.id.message)
+                                if(msg?.text?.startsWith("Tell the subject that they are being recorded")!=true)continue
+                                val close=w.findViewById<android.widget.Button>(android.R.id.button2)
+                                if(close!=null && close.text.toString().equals("Close",true) && close.isShown){
+                                    close.performClick()
+                                    return@waitFor false
+                                }
+                            }
+                        }
+                        if(!cam.hasWindowFocus())return@waitFor false
+                        val areas=listOf("f54_QMAIN",shutter,"f54_Flip").map {id->
+                            val v=cam.window.decorView.findViewWithTag<android.view.View>(id) ?:return@waitFor false
+                            val box=android.graphics.Rect()
+                            if(!v.isShown || !v.getGlobalVisibleRect(box) || box.width()<=1)return@waitFor false
+                            box
+                        }
+                        areas[0].right<=areas[1].left && areas[1].right<=areas[2].left
+                    }
+                    check(InterfaceSkin.active(app).instrument30==style)
+                    SystemClock.sleep(700)
+                    val label=page.name+"-"+style.name+"-"+suffix
+                    census53(cam,label)
+                    saveWorkflowScreenshot(test,app,"Skin54"+label)
+                    if(page==DevelopUgandaCameraPage.MAIN && style==Instrument30.BRASS){
+                        census53(cam,"Default"+suffix)
+                        for(id in listOf("Camera","Lens","Mic","Format","ISO","Shutter","White","EV","QMAIN","Status")){
+                            click("f54_"+id)
+                            waitFor("Control "+id){find("f54_close")?.isShown==true}
+                            if(id=="QMAIN"){
+                                click("f54_goDesigner")
+                                waitFor("Designer"){find("f54_Feedback")?.isShown==true}
+                                saveWorkflowScreenshot(test,app,"Panel54Designer"+suffix)
+                            }else if(id in listOf("Lens","Camera","Mic"))saveWorkflowScreenshot(test,app,"Panel54"+id+suffix)
+                            click("f54_close")
+                            waitFor("Dismiss "+id){find("f54_close")?.isShown!=true}
+                        }
+                    }
+                }finally{finish(cam)}
+            }
+        }finally{InterfaceSkin.install(app,initial);WorkflowSetup.prefs(app).edit().putBoolean("quiet54",false).commit()}
+    }
+}
+
+private fun GuideChecks.census53(a:android.app.Activity,key:String){
+    val lines=mutableListOf<String>()
+    ui{
+        val density=a.resources.displayMetrics.density
+        fun scan(v:android.view.View){
+            val rect=android.graphics.Rect()
+            if(v.visibility!=android.view.View.VISIBLE || v.alpha<.1f || !v.getGlobalVisibleRect(rect))return
+            if(v.isClickable || v.isLongClickable){
+                val desc=(v.contentDescription?.toString() ?: (v as? android.widget.TextView)?.text?.toString()).orEmpty()
+                lines.add(listOf(rect.left,rect.top,rect.right,rect.bottom,rect.width()/density,rect.height()/density,
+                    v.isEnabled,v.isClickable,v.isLongClickable,v.javaClass.simpleName,v.tag,desc.replace("\n"," ").take(160)).joinToString("\t"))
+            }
+            if(v is android.view.ViewGroup)for(i in 0 until v.childCount)scan(v.getChildAt(i))
+        }
+        scan(a.window.decorView)
+    }
+    val dir=java.io.File(a.filesDir,"census53").also{it.mkdirs()}
+    java.io.File(dir,key+".tsv").writeText(lines.joinToString("\n"))
 }
