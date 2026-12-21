@@ -38,6 +38,8 @@ class CameraIslandService:Service() {
     private var alertOpen=true
     private var focusPackage:String?=null
     private var alertPage=0
+    private var dialOpen=false
+    private var dialNumber=""
     private val alertsChanged:()->Unit={
         if(visible && !stopped){
             renderAlerts()
@@ -413,6 +415,45 @@ class CameraIslandService:Service() {
             key(sizes,"Mini","mini26"){launch(IslandHub26.intent(this,2))}
             key(sizes,"Half","half26"){launch(IslandHub26.intent(this,3))}
             key(sizes,"Full","full26"){launch(IslandHub26.intent(this,4))}
+            val phone=row(content)
+            key(phone,if(dialOpen)"Dialler  ▴" else "Dialler  ▾","dialler",dialOpen){
+                dialOpen=!dialOpen;drawBar()
+            }
+            if(dialOpen){
+                val input=EditText(this).apply{
+                    tag="float15_dialNumber";hint="Phone number";setSingleLine(true)
+                    inputType=android.text.InputType.TYPE_CLASS_PHONE
+                    setText(dialNumber);setSelection(length())
+                    setTextColor(look.ink);setHintTextColor(look.accent)
+                    background=CameraLayout21.face(this@CameraIslandService,false,look.corners,look)
+                    setPadding(px15(9),px15(5),px15(9),px15(5))
+                    addTextChangedListener(object:android.text.TextWatcher{
+                        override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+                        override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){dialNumber=s.toString()}
+                        override fun afterTextChanged(s:android.text.Editable?){}
+                    })
+                }
+                content.addView(input,LinearLayout.LayoutParams(-1,px15(48)))
+                for(digits in listOf("123","456","789","*0#")){
+                    val dialRow=row(content)
+                    for(digit in digits)key(dialRow,digit.toString(),"dial$digit"){
+                        input.append(digit.toString())
+                    }
+                }
+                val dialActions=row(content)
+                key(dialActions,"⌫","dialDelete"){
+                    val e=input.text;if(e.isNotEmpty())e.delete(e.length-1,e.length)
+                }
+                key(dialActions,"Contacts","dialContacts"){
+                    launch(Intent(this,IslandDialerActivity::class.java).putExtra("number",dialNumber))
+                }
+                key(dialActions,"Call","dialCall"){
+                    val value=dialNumber.trim()
+                    if(value.isNotEmpty() && value.matches(Regex("[+0-9*#() .-]{1,32}")))
+                        launch(Intent(Intent.ACTION_DIAL,android.net.Uri.fromParts("tel",value,null)))
+                    else input.error="Enter a valid number"
+                }
+            }
             alertHost=LinearLayout(this).apply{
                 orientation=LinearLayout.VERTICAL
                 background=plate15(look.panel,look.border,look.corners)

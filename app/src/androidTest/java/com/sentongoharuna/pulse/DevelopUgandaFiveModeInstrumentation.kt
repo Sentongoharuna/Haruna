@@ -275,7 +275,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             else if(grid55=="monitorphone" || grid55=="monitorfold")listOf<Pair<String,()->Unit>>(
                 Pair("island17Monitor58",{monitor58(this,app,grid55=="monitorfold")}))
             else if(grid55 in listOf("touchphone","touchfold","modes57","record57"))listOf<Pair<String,()->Unit>>(
-                Pair("island17Adaptive57",{islands57(this,app,grid55)}))
+                Pair("island17Adaptive57",{islands57(this,app,grid55)}),
+                Pair("islandDialler66",{checkIslandDialler66(this,app)}))
             else if(grid55=="stage56")listOf<Pair<String,()->Unit>>(
                 Pair("entry24PathPhone56",{path56(this,app,false)}),
                 Pair("entry24PathFold56",{path56(this,app,true)}))
