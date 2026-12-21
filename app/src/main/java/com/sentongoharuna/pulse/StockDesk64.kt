@@ -80,8 +80,8 @@ internal object StockDesk64 {
         val barTask=barcode.process(image)
         val textTask=ocr.process(image)
         com.google.android.gms.tasks.Tasks.whenAllComplete(barTask,textTask).addOnCompleteListener{
-            val codes=barTask.result?.mapNotNull{it.rawValue}?.distinct().orEmpty()
-            val printed=textTask.result?.text.orEmpty().lines().map(::safe).filter{it.isNotBlank()}.take(12)
+            val codes=runCatching{barTask.result.mapNotNull{it.rawValue}.distinct()}.getOrDefault(emptyList())
+            val printed=runCatching{textTask.result.text}.getOrDefault("").lines().map(::safe).filter{it.isNotBlank()}.take(12)
             bitmap.recycle();barcode.close();ocr.close()
             if(a.isFinishing || a.isDestroyed)return@addOnCompleteListener
             val items=read(a)
