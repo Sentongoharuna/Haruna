@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.telecom.Call
 import android.telecom.InCallService
+import android.telecom.CallEndpoint
 
 /** Telecom owns the call. This service presents and controls it only while selected as default Phone. */
 class IslandInCallService:InCallService(){
@@ -25,6 +26,12 @@ class IslandInCallService:InCallService(){
     }
     private val main=Handler(Looper.getMainLooper())
     private val watched=linkedMapOf<Call,Call.Callback>()
+    var endpoints:List<CallEndpoint> = emptyList()
+        private set
+    override fun onAvailableCallEndpointsChanged(availableEndpoints:MutableList<CallEndpoint>){
+        super.onAvailableCallEndpointsChanged(availableEndpoints)
+        endpoints=availableEndpoints.toList();notifyViews()
+    }
     override fun onCreate(){super.onCreate();current=this
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
             NotificationChannel(CHANNEL,"Phone calls",NotificationManager.IMPORTANCE_HIGH))

@@ -65,7 +65,7 @@ class IslandInCallActivity:Activity(){
         key(route,"Speaker"){setRoute(CallAudioState.ROUTE_SPEAKER,CallEndpoint.TYPE_SPEAKER)}
         key(route,"Earpiece"){setRoute(CallAudioState.ROUTE_EARPIECE,CallEndpoint.TYPE_EARPIECE)}
         if(Build.VERSION.SDK_INT>=34){
-            service?.availableCallEndpoints?.filter{it.endpointType==CallEndpoint.TYPE_BLUETOOTH}?.take(1)?.forEach{
+            service?.endpoints?.filter{it.endpointType==CallEndpoint.TYPE_BLUETOOTH}?.take(1)?.forEach{
                 endpoint->key(route,"Bluetooth"){requestEndpoint(endpoint)}
             }
         }
@@ -85,7 +85,7 @@ class IslandInCallActivity:Activity(){
     private fun setRoute(old:Int,type:Int){
         val service=IslandInCallService.current ?:return
         if(Build.VERSION.SDK_INT>=34){
-            service.availableCallEndpoints.firstOrNull{it.endpointType==type}?.let{requestEndpoint(it)}
+            service.endpoints.firstOrNull{it.endpointType==type}?.let{requestEndpoint(it)}
         }else @Suppress("DEPRECATION") service.setAudioRoute(old)
     }
     private fun requestEndpoint(endpoint:CallEndpoint){
