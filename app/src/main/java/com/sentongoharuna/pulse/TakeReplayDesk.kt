@@ -66,6 +66,7 @@ internal class TakeReplayDesk(
     private var exporting = false
     private var saving = false
     private var geometry = emptyList<Int>()
+    private var annotationPreview=false
 
     fun show() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -133,6 +134,10 @@ internal class TakeReplayDesk(
                 seek.isEnabled = true
                 val decisions = saved?.decisions().orEmpty()
                 val observed=RecognitionEventArchive.read(context,uri)
+                if(saved?.recognition?.isNotEmpty()==true)markers.addView(action("Annotation preview · ${if(annotationPreview)"ON" else "OFF"}"){
+                    annotationPreview=!annotationPreview
+                    picture.invalidate()
+                })
                 if(observed.isNotEmpty()){
                     markers.addView(action("Tool 06 speech · separate from visual events"){
                         reviewTranscript()
@@ -141,19 +146,7 @@ internal class TakeReplayDesk(
                         StockSession64.open(camera,uri,observed)
                     })
                     markers.addView(action("Tool 06 events · ${observed.size}"){
-                        val rows=observed.map{ "${stamp(it.atMs)}  ${it.description}" }.toTypedArray()
-                        AlertDialog.Builder(camera).setTitle("Observed scene events").setItems(rows){_,i->
-                            val event=observed[i]
-                            seek.progress=event.atMs.coerceIn(0L,seek.max.toLong()).toInt()
-                            val prior=Tool06Review64.decision(context,uri,i)
-                            val note=EditText(camera).apply{hint="Operator correction or context";setText(prior.second)}
-                            AlertDialog.Builder(camera).setTitle("${stamp(event.atMs)} · ${event.kind} · ${prior.first}")
-                                .setMessage("${event.description}\nAI observation; review the footage before confirming an action.")
-                                .setView(note)
-                                .setPositiveButton("Confirm"){_,_->Tool06Review64.decide(context,uri,i,"CONFIRMED",note.text.toString())}
-                                .setNeutralButton("Reject"){_,_->Tool06Review64.decide(context,uri,i,"REJECTED",note.text.toString())}
-                                .setNegativeButton("Leave unreviewed",null).show()
-                        }.setNegativeButton("Close",null).show()
+                        showEventTimeline(observed)
                     })
                     markers.addView(action("Share Tool 06 CSV"){
                         runCatching {
@@ -165,6 +158,17 @@ internal class TakeReplayDesk(
                         }.onFailure { AlertDialog.Builder(camera).setMessage(it.message ?: "CSV unavailable")
                             .setPositiveButton("OK",null).show() }
                     })
+                    markers.addView(action("Share Tool 06 PDF report"){
+                        runCatching{
+                            val file=Tool06Report65.pdf(context,uri,observed)
+                            val link=FileProvider.getUriForFile(camera,camera.packageName+".camera.report",file)
+                            camera.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND)
+                                .setType("application/pdf").putExtra(Intent.EXTRA_STREAM,link)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Share Tool 06 report"))
+                        }.onFailure{AlertDialog.Builder(camera).setMessage(it.message ?: "PDF unavailable")
+                            .setPositiveButton("OK",null).show()}
+                    })
+                    markers.addView(action("Label sample · count accuracy") { labelSample(observed) })
                 }
                 if (decisions.isNotEmpty()) {
                     markers.addView(action("Camera decisions · ${decisions.size}") {
@@ -183,6 +187,104 @@ internal class TakeReplayDesk(
                 loadFrame(0L)
             }
         }
+    }
+
+    private fun showEventTimeline(events:List<RecognitionSceneLog.Event>){
+        val box=stack();val query=EditText(camera).apply{hint="Search name, category, crossing or timestamp"}
+        val list=android.widget.ListView(camera)
+        val adapter=android.widget.ArrayAdapter(camera,android.R.layout.simple_list_item_1,mutableListOf<String>())
+        val indices=mutableListOf<Int>()
+        fun filter(){
+            val term=query.text.toString().trim()
+            indices.clear();indices.addAll(events.indices.filter{i->val e=events[i]
+                term.isBlank() || listOf(e.category,e.description,e.kind,stamp(e.atMs)).any{it.contains(term,true)}
+            })
+            adapter.clear();adapter.addAll(indices.map{i->val e=events[i]
+                "${stamp(e.atMs)} · ${e.category} · ${e.kind} · ${e.description}"
+            });adapter.notifyDataSetChanged()
+        }
+        box.addView(query);box.addView(list,LinearLayout.LayoutParams(-1,dp(360)))
+        list.adapter=adapter
+        query.addTextChangedListener(object:android.text.TextWatcher{
+            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){filter()}
+            override fun afterTextChanged(s:android.text.Editable?){}
+        })
+        filter()
+        val window=AlertDialog.Builder(camera).setTitle("Tool 06 · searchable event timeline")
+            .setView(box).setNegativeButton("Close",null).show()
+        list.setOnItemClickListener{_,_,position,_->
+            val index=indices.getOrNull(position) ?: return@setOnItemClickListener
+            window.dismiss();showEvent(events,index)
+        }
+    }
+
+    private fun showEvent(events:List<RecognitionSceneLog.Event>,index:Int){
+        val event=events[index]
+        seek.progress=event.atMs.coerceIn(0L,seek.max.toLong()).toInt()
+        val prior=Tool06Review64.decision(context,uri,index)
+        val body=stack()
+        body.addView(label("${event.description}\n${prior.first} · ${prior.second}"))
+        body.addView(action("Show still at ${stamp(event.atMs)}"){
+            worker.execute{
+                val still=runCatching{val reader=MediaMetadataRetriever()
+                    try{reader.setDataSource(context,uri);reader.readRecognitionFrame(event.atMs*1000,720)}
+                    finally{reader.release()}
+                }.getOrNull()
+                camera.runOnUiThread{if(!closed && still!=null){
+                    val view=android.widget.ImageView(camera).apply{setImageBitmap(still);adjustViewBounds=true}
+                    AlertDialog.Builder(camera).setTitle("${stamp(event.atMs)} · source still")
+                        .setView(view).setPositiveButton("Close",null).show()
+                        .setOnDismissListener{still.recycle()}
+                }}
+            }
+        })
+        body.addView(action("Replay 3 seconds before and after"){
+            val view=android.widget.VideoView(camera)
+            val holder=android.widget.FrameLayout(camera).apply{
+                addView(view,android.widget.FrameLayout.LayoutParams(-1,dp(260)))
+            }
+            val start=(event.atMs-3000L).coerceAtLeast(0L).toInt()
+            val stop=(event.atMs+3000L).coerceAtMost(seek.max.toLong()).toInt()
+            val playback=AlertDialog.Builder(camera).setTitle("${stamp(event.atMs)} · clean original")
+                .setView(holder).setPositiveButton("Close",null).show()
+            view.setVideoURI(uri)
+            view.setOnPreparedListener{player->player.seekTo(start);player.start()
+                view.postDelayed({if(player.isPlaying)player.pause()},(stop-start).toLong())}
+            playback.setOnDismissListener{view.stopPlayback()}
+        })
+        val note=EditText(camera).apply{hint="Operator correction or context";setText(prior.second)}
+        body.addView(note)
+        val count=EditText(camera).apply{
+            hint="Corrected count for this crossing (0 or more)"
+            inputType=android.text.InputType.TYPE_CLASS_NUMBER
+            Tool06Review64.correctedCount(context,uri,index)?.let{setText(it.toString())}
+            visibility=if(event.kind=="CROSS")View.VISIBLE else View.GONE
+        }
+        body.addView(count)
+        AlertDialog.Builder(camera).setTitle("${stamp(event.atMs)} · ${event.kind}").setView(ScrollView(camera).apply{addView(body)})
+            .setPositiveButton("Confirm / save correction"){_,_->
+                val value=count.text.toString().takeIf{it.isNotBlank()}?.toIntOrNull()
+                if(event.kind=="CROSS" && count.text.isNotBlank() && value==null)return@setPositiveButton
+                Tool06Review64.decide(context,uri,index,"CONFIRMED",note.text.toString(),value)
+            }.setNeutralButton("Reject"){_,_->Tool06Review64.decide(context,uri,index,"REJECTED",note.text.toString(),0)}
+            .setNegativeButton("Leave unreviewed",null).show()
+    }
+
+    private fun labelSample(events:List<RecognitionSceneLog.Event>){
+        val previous=Tool06Review64.sample(context,uri)
+        val box=stack()
+        val scene=EditText(camera).apply{hint="Scene type, e.g. loading bay";setText(previous.first)}
+        val counts=EditText(camera).apply{hint="Operator labels: PERSON=2, one category per line";
+            setText(previous.second);isSingleLine=false;minLines=4}
+        box.addView(scene);box.addView(counts)
+        AlertDialog.Builder(camera).setTitle("Label this sample recording")
+            .setMessage("Enter independently checked crossing counts. The app compares them with automatic counts; no accuracy is claimed until labels are supplied.")
+            .setView(box).setPositiveButton("Save and compare"){_,_->
+                Tool06Review64.sample(context,uri,scene.text.toString(),counts.text.toString())
+                AlertDialog.Builder(camera).setTitle("Count accuracy by scene and category")
+                    .setMessage(Tool06Report65.accuracy(context,uri,events)).setPositiveButton("Close",null).show()
+            }.setNegativeButton("Cancel",null).show()
     }
 
     private fun reviewTranscript(){
@@ -448,7 +550,20 @@ internal class TakeReplayDesk(
             canvas.drawBitmap(image, null, destination, paint)
             canvas.save()
             canvas.translate(destination.left, destination.top)
-            boxes.draw(canvas, displaySubjects(current), image.width, image.height, w, h)
+            val visible=displaySubjects(current)
+            boxes.draw(canvas, visible, image.width, image.height, w, h)
+            if(annotationPreview){
+                val ms=current.us/1000
+                val events=RecognitionEventArchive.read(context,uri).filter{it.atMs<=ms}
+                val last=events.lastOrNull()
+                val crossings=events.filter{it.kind=="CROSS"}.groupingBy{it.category}.eachCount()
+                val reading=RecognitionSceneLog.Reading(
+                    visible.groupingBy{it.label}.eachCount().entries.joinToString("  ·  "){"${it.key} ${it.value}"}.ifBlank{"No subjects"},
+                    last?.description ?: "Waiting for a visible subject",events.count{it.kind=="APPEAR"},
+                    crossings.entries.joinToString("  ·  "){"${it.key}: ${it.value}"}.ifBlank{"No line crossings"},last?.atMs ?: 0)
+                val session=data?.recognition?.cueAt(current.us)?.session ?: "GENERAL"
+                RecognitionPanel65.draw(canvas,reading,session,ms,visible,image.width,image.height,w,h)
+            }
             canvas.restore()
         }
 

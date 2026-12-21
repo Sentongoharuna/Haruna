@@ -27,10 +27,14 @@ internal object Tool06Review64 {
         val row=read(c,uri).optJSONObject("events")?.optJSONObject(index.toString())
         return (row?.optString("decision") ?: "UNREVIEWED") to (row?.optString("note") ?: "")
     }
-    fun decide(c:Context,uri:Uri,index:Int,state:String,note:String){
+    fun correctedCount(c:Context,uri:Uri,index:Int):Int?=read(c,uri).optJSONObject("events")
+        ?.optJSONObject(index.toString())?.takeIf{it.has("count") && !it.isNull("count")}?.optInt("count")
+    fun decide(c:Context,uri:Uri,index:Int,state:String,note:String,count:Int?=null){
         require(state in setOf("CONFIRMED","REJECTED","UNREVIEWED"))
+        require(count==null || count>=0)
         val data=read(c,uri);val events=data.optJSONObject("events") ?: JSONObject().also{data.put("events",it)}
-        events.put(index.toString(),JSONObject().put("decision",state).put("note",note.trim().take(500)))
+        events.put(index.toString(),JSONObject().put("decision",state).put("note",note.trim().take(500))
+            .put("count",count ?: JSONObject.NULL))
         save(c,uri,data)
     }
     fun transcript(c:Context,uri:Uri):String=read(c,uri).optString("transcript")
@@ -46,5 +50,14 @@ internal object Tool06Review64 {
         return (0 until array.length()).mapNotNull{array.optJSONObject(it)?.let{row->
             row.optLong("ms") to row.optString("text")
         }}
+    }
+    fun sample(c:Context,uri:Uri):Pair<String,String>{
+        val row=read(c,uri).optJSONObject("sample")
+        return (row?.optString("scene") ?: "") to (row?.optString("labels") ?: "")
+    }
+    fun sample(c:Context,uri:Uri,scene:String,labels:String){
+        val data=read(c,uri)
+        data.put("sample",JSONObject().put("scene",scene.trim().take(80)).put("labels",labels.take(4000)))
+        save(c,uri,data)
     }
 }

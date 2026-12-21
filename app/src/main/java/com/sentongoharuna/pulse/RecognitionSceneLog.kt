@@ -33,7 +33,7 @@ internal class RecognitionSceneLog {
         if(history.size<5000)history.add(Event(at,item.category,description,kind,item.score))
     }
     fun update(timeMs:Long,items:List<DevelopUgandaTypedDetector.Subject>,width:Int,height:Int,
-               countingLine:String="VERTICAL"):Reading {
+               countingLine:String="VERTICAL",pauseCount:Boolean=false):Reading {
         if(width<=0 || height<=0)return Reading("No frame",lastEvent,total,"No crossings",lastEventAt)
         val axis=countingLine.takeIf{it in setOf("OFF","VERTICAL","HORIZONTAL") }?:"VERTICAL"
         if(axisBefore.isNotEmpty() && axisBefore!=axis)reset()
@@ -66,7 +66,7 @@ internal class RecognitionSceneLog {
                 }
                 val before=if(axis=="HORIZONTAL")oldY else oldX
                 val after=if(axis=="HORIZONTAL")centerY else centerX
-                if(axis!="OFF" && !t.crossed &&
+                if(axis!="OFF" && !pauseCount && !t.crossed &&
                     (before<.5f && after>=.5f || before>.5f && after<=.5f)){
                     t.crossed=true
                     val direction=if(axis=="HORIZONTAL")if(after>before)"top → bottom" else "bottom → top"
@@ -116,6 +116,6 @@ internal class RecognitionSceneLog {
             .entries.joinToString("  ·  "){"${it.key} ${it.value}"}.ifEmpty{"No confirmed subjects"}
         val crossingText=passed.entries.joinToString("  ·  "){"${it.key}: ${it.value}"}
             .ifEmpty{"No line crossings"}
-        return Reading(counts,lastEvent,total,crossingText,lastEventAt)
+        return Reading(counts,lastEvent,total,if(pauseCount)"COUNT PAUSED · major frame change" else crossingText,lastEventAt)
     }
 }

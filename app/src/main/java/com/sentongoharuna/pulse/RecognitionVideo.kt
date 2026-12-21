@@ -37,6 +37,11 @@ internal class RecognitionFrames {
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.rgb(72, 255, 193) }
     private val ink = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD }
     private val tag = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(12, 50, 43) }
+    private fun categoryColour(category:String):Int=when(category.uppercase(Locale.US)){
+        "PERSON"->0xff64d9ff.toInt();"VEHICLE","CAR","TRUCK","BUS"->0xffffbc68.toInt()
+        "ANIMAL","BIRD"->0xffb9ed86.toInt();"CONSTRUCTION"->0xffc7a6ff.toInt()
+        else->0xff69f0c1.toInt()
+    }
 
     fun draw(canvas: Canvas, objects: List<DevelopUgandaTypedDetector.Subject>, width: Int, height: Int,
              w: Float = canvas.width.toFloat(), h: Float = canvas.height.toFloat()) {
@@ -49,14 +54,19 @@ internal class RecognitionFrames {
             RectF(r.left * w / width, r.top * h / height, r.right * w / width, r.bottom * h / height)
         }
         boxes.forEachIndexed { index, box ->
-            outline.color=if(objects[index].score<.45f)0xffffbd64.toInt() else Color.rgb(72,255,193)
+            val item=objects[index]
+            val uncertain=item.score<.55f || item.label==item.category
+            outline.color=if(uncertain)0xffb6a5a5.toInt() else categoryColour(item.category)
+            outline.pathEffect=if(uncertain)DashPathEffect(floatArrayOf(9f,6f),0f) else null
             canvas.drawRect(box,outline)
         }
+        outline.pathEffect=null
         val occupied = mutableListOf<RectF>()
         for ((index, item) in objects.withIndex()) {
             val box = boxes[index]
+            val uncertain=item.score<.55f || item.label==item.category
             val caption="${item.label}  ${(item.score*100).roundToInt()}%"+
-                if(item.score<.45f)"  ?" else ""
+                if(uncertain)"  ?" else ""
             val labelText = android.text.TextUtils.ellipsize(caption, ink, (w - 2 * pad).coerceAtLeast(1f),
                 android.text.TextUtils.TruncateAt.END).toString()
             val tw = (ink.measureText(labelText) + 2 * pad).coerceAtMost(w)
@@ -68,19 +78,63 @@ internal class RecognitionFrames {
                 val t = y.coerceIn(0f, h - th)
                 return RectF(l, t, l + tw, t + th)
             }
+            fun clear(r:RectF)=occupied.none{RectF.intersects(it,r)} &&
+                boxes.none{RectF.intersects(it,r)}
             var label = ys.asSequence().flatMap { y -> xs.asSequence().map { x -> position(x, y) } }
-                .firstOrNull { r -> occupied.none { RectF.intersects(it, r) } }
+                .firstOrNull(::clear)
             if (label == null) {
-                label = occupied.asSequence().flatMap { used -> sequenceOf(
+                label = (occupied+boxes).asSequence().flatMap { used -> sequenceOf(
                     position(box.left, used.bottom + pad), position(box.left, used.top - th - pad),
                     position(used.right + pad, box.top), position(used.left - tw - pad, box.top)) }
-                    .filter { r -> occupied.none { RectF.intersects(it, r) } }
+                    .filter(::clear)
                     .minByOrNull { r -> kotlin.math.abs(r.left - box.left) + kotlin.math.abs(r.bottom - box.top) }
             }
             val place = label ?: continue
             occupied.add(place)
+            tag.color=if(uncertain)0xd339343a.toInt() else 0xd30b2430.toInt()
             canvas.drawRoundRect(place, 5f * pad, 5f * pad, tag)
             canvas.drawText(labelText, place.left + pad, place.top + pad - ink.ascent(), ink)
+        }
+    }
+}
+
+/** Shared export/review renderer so the pre-export layout uses the same geometry. */
+internal object RecognitionPanel65 {
+    private val ink=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;typeface=Typeface.create("sans-serif",Typeface.NORMAL)}
+    private val plate=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=0xd7091720.toInt()}
+    fun draw(canvas:Canvas,reading:RecognitionSceneLog.Reading,session:String,timeMs:Long,
+             subjects:List<DevelopUgandaTypedDetector.Subject>,sourceWidth:Int,sourceHeight:Int,
+             w:Float=canvas.width.toFloat(),h:Float=canvas.height.toFloat()){
+        val size=(minOf(w,h)/45f).coerceIn(13f,43f)
+        val pad=size*.55f;val lineHeight=size*1.35f
+        val width=(w*.58f).coerceAtMost(w-pad*2)
+        val height=lineHeight*4+pad*2
+        if(h<height+pad*2 || width<=0f)return
+        val candidates=listOf(RectF(pad,pad,pad+width,pad+height),
+            RectF(w-pad-width,pad,w-pad,pad+height),
+            RectF(pad,h-pad-height,pad+width,h-pad),
+            RectF(w-pad-width,h-pad-height,w-pad,h-pad))
+        val mainIndex=subjects.indices.maxByOrNull{subjects[it].bounds.width()*subjects[it].bounds.height()}
+        fun overlap(panel:RectF):Float{
+            val boxes=subjects.map{RectF(it.bounds.left*w/sourceWidth,it.bounds.top*h/sourceHeight,
+                it.bounds.right*w/sourceWidth,it.bounds.bottom*h/sourceHeight)}
+            return boxes.withIndex().sumOf{(index,box)->
+                val left=maxOf(panel.left,box.left);val right=minOf(panel.right,box.right)
+                val top=maxOf(panel.top,box.top);val bottom=minOf(panel.bottom,box.bottom)
+                ((right-left).coerceAtLeast(0f)*(bottom-top).coerceAtLeast(0f)*
+                    if(index==mainIndex)3f else 1f).toDouble()
+            }.toFloat()
+        }
+        val area=candidates.minByOrNull(::overlap) ?: return
+        ink.textSize=size
+        fun clock(ms:Long)=String.format(Locale.US,"%02d:%02d",ms/60000,(ms/1000)%60)
+        val lines=listOf("TOOL 06  •  ${clock(timeMs)}  •  $session",reading.counts,
+            "${clock(reading.eventAtMs)}  ${reading.event}  •  Seen ~${reading.unique}",reading.crossings)
+        canvas.drawRoundRect(area,pad,pad,plate)
+        lines.forEachIndexed{index,line->
+            val shown=android.text.TextUtils.ellipsize(line,android.text.TextPaint(ink),
+                (area.width()-pad*2).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
+            canvas.drawText(shown,area.left+pad,area.top+pad+size+index*lineHeight,ink)
         }
     }
 }
@@ -96,10 +150,9 @@ internal class RecognitionVideoOverlay(
     private var detector: DevelopUgandaTypedDetector? = null
     private val frames = RecognitionFrames()
     private val scene = RecognitionSceneLog()
+    private val reliability=RecognitionReliability65()
     private var pose:Tool06Pose64?=null
     private var poseUnavailable=false
-    private val sceneInk = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; typeface=Typeface.create("sans-serif",Typeface.NORMAL) }
-    private val scenePlate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0xb9091720.toInt() }
     private val countingRule=Paint(Paint.ANTI_ALIAS_FLAG).apply{
         color=0x9586caff.toInt();style=Paint.Style.STROKE;strokeWidth=2f
         pathEffect=DashPathEffect(floatArrayOf(12f,9f),0f)
@@ -124,7 +177,13 @@ internal class RecognitionVideoOverlay(
             val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode, cue.people), cue.minimumScore)
             val visible=matches.withReplayEdits(edits, presentationTimeUs, bitmap.width, bitmap.height)
             frames.draw(canvas, visible, bitmap.width, bitmap.height)
-            var reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height,cue.countingLine)
+            val quality=reliability.assess(bitmap,presentationTimeUs/1000,visible)
+            var reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height,
+                cue.countingLine,quality.majorChange)
+            if(quality.blurred || quality.small){
+                val issue=if(quality.small)"Subject small · label uncertain" else "Low detail / possible motion blur"
+                reading=reading.copy(event=issue,eventAtMs=presentationTimeUs/1000)
+            }
             if(!poseUnavailable && WorkflowSetup.prefs(context).getBoolean("tool06.pose",true) &&
                 visible.any{it.category=="PERSON"}){
                 val observations=runCatching{
@@ -142,20 +201,8 @@ internal class RecognitionVideoOverlay(
                 "VERTICAL"->canvas.drawLine(w*.5f,0f,w*.5f,h,countingRule)
                 "HORIZONTAL"->canvas.drawLine(0f,h*.5f,w,h*.5f,countingRule)
             }
-            val size=(minOf(w,h)/42f).coerceIn(13f,43f)
-            val pad=size*.55f
-            sceneInk.textSize=size
-            fun clock(ms:Long)=String.format(Locale.US,"%02d:%02d",ms/60000,(ms/1000)%60)
-            val lines=listOf("TOOL 06  •  ${clock(presentationTimeUs/1000)}  •  ${cue.session} (operator)",reading.counts,
-                "${clock(reading.eventAtMs)}  ${reading.event}  •  Appearances ~${reading.unique}",reading.crossings)
-            val lineHeight=size*1.35f
-            val panelHeight=lineHeight*lines.size+pad*2
-            canvas.drawRoundRect(pad,h-panelHeight-pad,w-pad,h-pad,pad,pad,scenePlate)
-            lines.forEachIndexed { index,line ->
-                val display=android.text.TextUtils.ellipsize(line,android.text.TextPaint(sceneInk),
-                    (w-pad*4).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
-                canvas.drawText(display,pad*2,h-panelHeight+pad+size+index*lineHeight,sceneInk)
-            }
+            RecognitionPanel65.draw(canvas,reading,cue.session,presentationTimeUs/1000,
+                visible,bitmap.width,bitmap.height)
         } finally { bitmap.recycle() }
     }
 

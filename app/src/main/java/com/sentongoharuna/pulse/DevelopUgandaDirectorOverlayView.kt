@@ -278,6 +278,11 @@ class DevelopUgandaDirectorOverlayView(
 
     private var typedTarget: DevelopUgandaTypedDetector.Subject? = null
     @Volatile private var nextRecognitionFrameAt = 0L
+    private var lastRecognitionAt=0L
+    private var recognitionFps=0f
+    private val recognitionReliability=RecognitionReliability65()
+    private var recognitionQuality=""
+    private var pauseRecognitionCount=false
     private var pinnedMissing = false
     private var pinAfterTap = false
     internal var recognitionFocus = "AF pending"
@@ -350,6 +355,8 @@ class DevelopUgandaDirectorOverlayView(
             else if (previouslySeenWithoutBox()) append("SEARCHING FOR SUBJECT\n")
             append(counts.ifEmpty { "NO MATCHING SUBJECTS IN FRAME" })
             sceneReading06?.let { append("\nOBSERVED  •  ${it.event}  •  Appearances ~${it.unique}\nCROSSINGS  •  ${it.crossings}") }
+            append("\nANALYSIS  •  ").append(String.format(java.util.Locale.US,"%.1f fps",recognitionFps))
+            if(recognitionQuality.isNotBlank())append("\n").append(recognitionQuality)
             if (target != null) {
                 append("\n$recognitionFocus")
                 append("\nTRACKED  ${target.label}  •  SCORE ${(target.score * 100f).roundToInt()}%")
@@ -744,9 +751,17 @@ class DevelopUgandaDirectorOverlayView(
                         else -> named
                     }
                     val elapsed = SystemClock.uptimeMillis() - started
-                    nextRecognitionFrameAt = SystemClock.uptimeMillis() + if (elapsed > 180L) elapsed.coerceAtMost(350L) else 0L
+                    val quality=recognitionReliability.assess(imageForClose,SystemClock.uptimeMillis(),subjects)
+                    val rate=WorkflowSetup.prefs(context).getString("tool06.rate","BALANCED")
+                    val interval=when(rate){"SAVER"->900L;"FULL"->0L;else->300L}
+                    nextRecognitionFrameAt = SystemClock.uptimeMillis() + maxOf(interval,if(elapsed>180L)elapsed.coerceAtMost(350L) else 0L)
                     post {
                         if (frameIsCurrent(frame) && isTypedTracking() && generation == typedTrackModeGeneration) {
+                            pauseRecognitionCount=quality.majorChange
+                            recognitionQuality=listOfNotNull(
+                                "COUNT PAUSED · major frame change".takeIf{quality.majorChange},
+                                "Small subject · move closer".takeIf{quality.small},
+                                "Low detail / possible blur".takeIf{quality.blurred}).joinToString("  ·  ")
                             updateTypedSubjects(subjects)
                         }
                     }
@@ -971,6 +986,9 @@ class DevelopUgandaDirectorOverlayView(
 
     private fun updateTypedSubjects(subjects: List<DevelopUgandaTypedDetector.Subject>) {
         val now = SystemClock.uptimeMillis()
+        val dt=now-lastRecognitionAt
+        if(dt in 1L..5000L){val fps=1000f/dt;recognitionFps=if(recognitionFps==0f)fps else recognitionFps*.75f+fps*.25f}
+        lastRecognitionAt=now
         val minimumScore = if (trackingMode != "ACTION" &&
             TrackerControls.get(context, TrackerControls.Setting.RECOGNITION_SCORE) == "STRICT"
         ) 0.55f else 0.30f
@@ -981,7 +999,7 @@ class DevelopUgandaDirectorOverlayView(
         itemsHeight = inputHeight
         typedCounts = candidates.groupingBy { it.label }.eachCount().toSortedMap()
         if(trackingMode!="ACTION") sceneReading06=sceneLog06.update(now,candidates,inputWidth,inputHeight,
-            WorkflowSetup.prefs(context).getString("tool06.line","VERTICAL") ?: "VERTICAL")
+            WorkflowSetup.prefs(context).getString("tool06.line","VERTICAL") ?: "VERTICAL",pauseRecognitionCount)
         val previous = typedTarget
         val followed = previous?.let { if (pinAfterTap) DevelopUgandaTypedDetector.followHeld(it, candidates) else DevelopUgandaTypedDetector.follow(it, candidates) }
         val x = trackingAnchorX

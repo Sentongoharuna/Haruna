@@ -594,6 +594,16 @@ object DevelopUgandaV242QualityMatchPro {
                     trackerChoices(box, "PREVIEW LABEL • SCREEN ONLY", TrackerControls.Setting.READOUT, refresh)
                     box.addView(v253LiveValue("Standard includes more candidates. Strict requires a higher detector score. Corners and Box show position. Readout controls the label and count. Focus confirmed appears only after the lens reports success."))
                     trackerChoices(box, "DETECTION SCORE FILTER", TrackerControls.Setting.RECOGNITION_SCORE, refresh)
+                    box.addView(v253SubLabel("LIVE ANALYSIS RATE · EXPORT CHECKS EVERY FRAME"))
+                    v253ChoiceGrid(box,listOf("FULL" to "FULL","BALANCED" to "BALANCED","SAVER" to "SAVER"),
+                        {WorkflowSetup.prefs(activity).getString("tool06.rate","BALANCED") ?: "BALANCED"}){rate->
+                        WorkflowSetup.prefs(activity).edit().putString("tool06.rate",rate).apply();refresh()
+                    }
+                    val availability=listOf("Object model" to "efficientdet_lite0.tflite",
+                        "Pose model" to "interview-pose.task").joinToString("  ·  "){(name,file)->
+                        "$name ${if(runCatching{activity.assets.open(file).use{it.read()}}.isSuccess)"OFFLINE READY" else "UNAVAILABLE"}"
+                    }
+                    box.addView(v253LiveValue(availability))
                     val readout = v253LiveValue(activity.subjectRecognitionReading()).apply { textSize = 12f }
                     box.addView(readout)
                     handler.post(object : Runnable {

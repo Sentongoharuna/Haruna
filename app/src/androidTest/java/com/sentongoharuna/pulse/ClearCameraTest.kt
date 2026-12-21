@@ -212,8 +212,10 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                     var edge = 0; var ink = 0; var blankError = 0L; var leftoverEdges = 0
                     for (y in 0 until tagged.height) for (x in 0 until tagged.width) {
                         val expected = mask.getPixel(x, y); val actual = tagged.getPixel(x, y)
-                        if (Color.alpha(expected) > 225 && Color.green(expected) - Color.red(expected) > 90 &&
-                            Color.green(actual) - Color.red(actual) > 55) edge++
+                        if (Color.alpha(expected) > 225 &&
+                            abs(Color.red(expected)-Color.red(actual))+
+                            abs(Color.green(expected)-Color.green(actual))+
+                            abs(Color.blue(expected)-Color.blue(actual)) < 150) edge++
                         if (Color.alpha(expected) > 225 && Color.red(expected) > 235 && Color.red(actual) > 185 && Color.blue(actual) > 185) ink++
                         if (subjects.isEmpty() && y < tagged.height * .82f) {
                             val baseline = frame.getPixel(x * frame.width / tagged.width, y * frame.height / tagged.height)

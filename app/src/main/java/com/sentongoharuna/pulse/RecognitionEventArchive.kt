@@ -37,10 +37,17 @@ internal object RecognitionEventArchive {
         val out=File(context.cacheDir,"camera-reports/Tool-06-events-${System.currentTimeMillis()}.csv")
         out.parentFile?.mkdirs()
         out.writeText(buildString {
-            appendLine("elapsed_ms,category,event_type,observation,confidence")
-            events.forEach{append(it.atMs).append(',').append(quote(it.category)).append(',')
+            appendLine("elapsed_ms,video_timestamp,category,event_type,observation,confidence,automatic_count,corrected_count,review_status,operator_note")
+            events.forEachIndexed{index,it->
+                val review=Tool06Review64.decision(context,clean,index)
+                val correction=Tool06Review64.correctedCount(context,clean,index)
+                append(it.atMs).append(',').append(quote(String.format(java.util.Locale.US,"%02d:%02d",it.atMs/60000,(it.atMs/1000)%60))).append(',')
+                    .append(quote(it.category)).append(',')
                 .append(quote(it.kind)).append(',').append(quote(it.description)).append(',')
-                .appendLine("%.2f".format(java.util.Locale.US,it.confidence))}
+                .append(String.format(java.util.Locale.US,"%.2f",it.confidence)).append(',')
+                .append(if(it.kind=="CROSS")"1" else "").append(',')
+                .append(correction?.toString().orEmpty()).append(',')
+                .append(quote(review.first)).append(',').appendLine(quote(review.second))}
         })
         return out
     }

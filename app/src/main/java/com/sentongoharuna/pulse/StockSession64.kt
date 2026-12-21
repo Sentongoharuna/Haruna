@@ -19,6 +19,9 @@ internal object StockSession64 {
         return AtomicFile(File(c.filesDir,"stock-sessions/$id.json").apply{parentFile?.mkdirs()})
     }
     private fun read(c:Context,uri:Uri)=runCatching{JSONObject(file(c,uri).readFully().decodeToString())}.getOrDefault(JSONObject())
+    fun summary(c:Context,uri:Uri):String=read(c,uri).let{row->
+        if(!row.optBoolean("operatorConfirmed"))"No operator-confirmed stock session"
+        else "${row.optString("direction")} · ${row.optString("zone")}\n${row.optString("comparison")}" }
     private fun write(c:Context,uri:Uri,record:JSONObject){
         val f=file(c,uri);val out=f.startWrite()
         try{out.write(record.toString().toByteArray());f.finishWrite(out)}
