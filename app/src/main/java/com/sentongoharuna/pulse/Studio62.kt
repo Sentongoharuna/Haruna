@@ -101,7 +101,7 @@ internal class Studio62(private val a:Activity,private val changed:()->Unit){
                 val o=JSONObject()
                 if(i!=3)for(k in listOf("AF","LUT","Mode","Monitor","Q")){
                     o.put("edge62.$cam.$k.time",listOf(2,4,6)[i])
-                    o.put("edge62.$cam.$k.opacity",listOf(2,4,5)[i])
+                    o.put("edge62.$cam.$k.opacity",listOf(2,5,0)[i])
                     if(i==1 && k=="Q")for(r in listOf("wideP","coverP","wideL","coverL"))
                         o.put("edge62.$cam.$r.Q.xy",100020000)
                 }

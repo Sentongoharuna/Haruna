@@ -112,7 +112,7 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                         }
                         image.recycle()
                         Log.i("DU_DESIGN","59 paint "+key+" "+painted+" "+lettering)
-                        check(painted>80 && lettering>4){"Missing label "+key}
+                        check(painted>v.width*v.height/10 && lettering>15){"Missing face or label "+key+" area="+painted+" letters="+lettering}
                     }
                     val dock=requireNotNull(find("field58_dock") as? ViewGroup)
                     check(dock.background==null && dock.childCount==6)

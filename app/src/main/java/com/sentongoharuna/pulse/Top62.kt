@@ -15,7 +15,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
     private val titles=listOf("Focus","LUT","Shooting mode","Monitor","QMAIN")
     private val widths=listOf(61,62,80,76,68)
     private val timeout=listOf(5,1,3,10,15,30,0)
-    private val opacity=listOf(35,0,10,20,50,75,100)
+    private val opacity=listOf(75,0,10,20,35,50,100)
     private fun px(n:Int)=a.px15(n)
     private fun value(k:String,count:Int)=prefs.getInt(prefix+k,0).coerceIn(0,count-1)
     private fun shape()=(if(width>=px(600))"wide" else "cover")+(if(width>height)"L" else "P")
@@ -57,13 +57,21 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
     override fun onAttachedToWindow(){super.onAttachedToWindow();viewTreeObserver.addOnPreDrawListener(hideOld)}
     override fun onDetachedFromWindow(){if(viewTreeObserver.isAlive)viewTreeObserver.removeOnPreDrawListener(hideOld);super.onDetachedFromWindow()}
     fun reveal(){wakeAt=SystemClock.elapsedRealtime();display()}
-    private inner class Key(val keyName:String):TextView(a){
+    private var firstFrame=true
+    private inner class Key(val keyName:String):View(a){
+        val ink=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply{
+            typeface=Typeface.create("sans-serif",Typeface.NORMAL)
+            textAlign=Paint.Align.CENTER
+            strokeJoin=Paint.Join.ROUND
+        }
+        var label=""
+        override fun getAccessibilityClassName():CharSequence=Button::class.java.name
         val face=ToolFace60(this)
         val area=RectF()
         var faceHeight=32
         init{
-            tag="cam62_$keyName";gravity=Gravity.CENTER;maxLines=1;isSingleLine=true
-            setTextColor(Color.WHITE);isFocusable=true;isSoundEffectsEnabled=false
+            tag="cam62_$keyName";setWillNotDraw(false)
+            isFocusable=true;isSoundEffectsEnabled=false
             contentDescription=titles[ids.indexOf(keyName)]
             setOnClickListener{reveal();action(keyName)}
             setOnLongClickListener{
@@ -75,23 +83,21 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             val h=px(faceHeight).toFloat()
             area.set(px(2).toFloat(),(height-h)/2,width-px(2).toFloat(),(height+h)/2)
             face.render(c,area,Field58.colour(a,cam))
-            // Outline only the glyphs. Transparent controls stay legible over snow and sky.
-            val ink=paint
-            val original=ink.style
-            val oldWidth=ink.strokeWidth
-            val oldColour=ink.color
-            val align=ink.textAlign
-            val source=layout
-            if(source!=null && source.lineCount==1){
-                val label=android.text.TextUtils.ellipsize(text,ink,(width-px(3)).coerceAtLeast(1).toFloat(),android.text.TextUtils.TruncateAt.END).toString()
-                ink.style=Paint.Style.STROKE
-                ink.strokeWidth=resources.displayMetrics.density*1.2f
-                ink.color=0xcc0a1421.toInt()
-                ink.textAlign=Paint.Align.CENTER
-                c.drawText(label,width*.5f,baseline.toFloat(),ink)
-                ink.style=original;ink.strokeWidth=oldWidth;ink.color=oldColour;ink.textAlign=align
+            // Paint in the bounds of this key, independent of text scrolling or layout width.
+            // The fine stroke follows the letters without a shadow or a second background.
+            val caption=android.text.TextUtils.ellipsize(label,ink,(width-px(7)).coerceAtLeast(1).toFloat(),android.text.TextUtils.TruncateAt.END).toString()
+            val y=(height-ink.ascent()-ink.descent())*.5f
+            ink.style=Paint.Style.STROKE
+            ink.strokeWidth=resources.displayMetrics.density*1.45f
+            ink.color=0xe6071420.toInt()
+            c.drawText(caption,width*.5f,y,ink)
+            ink.style=Paint.Style.FILL
+            ink.color=if(isEnabled)Color.WHITE else 0xffb1c1d1.toInt()
+            c.drawText(caption,width*.5f,y,ink)
+            if(firstFrame){
+                firstFrame=false
+                wakeAt=SystemClock.elapsedRealtime()
             }
-            super.onDraw(c)
         }
         private var x0=0f;private var y0=0f;private var origin=Rect()
         override fun onTouchEvent(e:MotionEvent):Boolean{
@@ -141,7 +147,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             val seconds=timeout[value("$id.time",timeout.size)]
             val r=slots[id]
             val visible=r!=null && (!open || r.right<=centre.left || r.left>=centre.right) &&
-                (access.isTouchExplorationEnabled || seconds==0 || elapsed<seconds*1000L || dragging!="" || v.isPressed || v.isFocused)
+                (firstFrame || access.isTouchExplorationEnabled || seconds==0 || elapsed<seconds*1000L || dragging!="" || v.isPressed || v.isFocused)
             v.visibility=if(visible)VISIBLE else INVISIBLE
         }
     }
@@ -180,10 +186,9 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 val short=when(mode){"Pro Video"->"Pro V";"Pro Photo"->"Pro P";"Expert Video"->"Exp V";"Expert Photo"->"Exp P";"Slow motion","Slow Motion"->"Slow";"Hyperlapse"->"Hyper";else->mode}
                 val shown=if(id=="Mode" && w<px(76))short else if(w<px(60) && id=="Monitor")"MON" else if(w<px(57) && id=="LUT")"LUT" else label
                 val font=listOf(12,11,13,14)[value("$id.font",4)]
-                if(v.text.toString()!=shown)v.text=shown
+                v.label=shown
                 val size=min(font.toFloat(),(w/resources.displayMetrics.density-7f)/(shown.length.coerceAtLeast(1)*.59f)).coerceAtLeast(10f)
-                if(abs(v.textSize-size*resources.displayMetrics.scaledDensity)>.1f)v.textSize=size
-                v.ellipsize=android.text.TextUtils.TruncateAt.END
+                v.ink.textSize=size*resources.displayMetrics.scaledDensity
                 v.isEnabled= !rolling || id!="Mode"
                 v.contentDescription=titles[ids.indexOf(id)]+"  "+label
             }

@@ -40,11 +40,15 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
         check(SignalPanel61.light(good.copy(hw=good.hw.copy(percent=8)),true,false).label=="ALERT")
         Log.i("DU_DESIGN","61 colour priority and reverse page passed")
         Log.i("DU_DESIGN","58 Android registration and independent widget choices passed")
+        // Keep the shortcut pinned for the Monitor flow. The touch suites exercise automatic hiding.
+        WorkflowSetup.prefs(app).edit().putInt("edge62.MAIN.Monitor.time",6).putInt("edge62.MAIN.Mode.time",6).commit()
         val monitor=test.addMonitor(FieldMonitor58Activity::class.java.name,null,false)
         val camera=start(DevelopUgandaModeProfiles.forPage(Cam19.MAIN).destination){
             putExtra(ModeManager.PAGE,"MAIN");putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
         }
         try{
+            waitFor("Ready for viewfinder touch"){camera.hasWindowFocus() && shown("is17_pill")}
+            ui{(find("is17_layer") as LiveIsland).reveal62()}
             waitFor("Camera monitor shortcut"){shown("cam62_Monitor") && !shown("power58") && shown("cam62_Mode")}
             shot("Finder")
             click("cam62_Monitor")
