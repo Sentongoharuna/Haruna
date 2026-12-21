@@ -535,6 +535,14 @@ object DevelopUgandaV242QualityMatchPro {
                         }
                         refresh()
                     }
+                    box.addView(v253SubLabel("COUNTING LINE • DIRECTIONAL PASSAGES"))
+                    v253ChoiceGrid(box, listOf("OFF" to "OFF", "LEFT ↔ RIGHT" to "VERTICAL",
+                        "TOP ↕ BOTTOM" to "HORIZONTAL"),
+                        { WorkflowSetup.prefs(activity).getString("tool06.line","VERTICAL") ?: "VERTICAL" }) { axis ->
+                        WorkflowSetup.prefs(activity).edit().putString("tool06.line",axis).apply()
+                        activity.markRecognitionChange();refresh()
+                    }
+                    box.addView(v253LiveValue("Line crossings count a tracked object once per appearance. Use Saved References for named stock items. A passage shows direction, not proof of loading or unloading."))
                     box.addView(v253SubLabel("RECOGNITION MEMORY"))
                     box.addView(v253MiniAction("SCAN FRAME AND NAME") {
                         setDrawer(false)
