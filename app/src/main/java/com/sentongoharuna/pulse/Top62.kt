@@ -18,7 +18,8 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
     private val opacity=listOf(0,10,20,35,50,75,100)
     val lens=Lens63(a,cam,action,tick63).also{addView(it,LayoutParams(-2,-2,Gravity.TOP or Gravity.LEFT))}
     private fun px(n:Int)=a.px15(n)
-    private fun value(k:String,count:Int)=prefs.getInt(prefix+k,0).coerceIn(0,count-1)
+    // Top controls stay beside the island by default; an operator may still choose an idle timeout.
+    private fun value(k:String,count:Int)=prefs.getInt(prefix+k,if(k.endsWith(".time"))count-1 else 0).coerceIn(0,count-1)
     private fun shape()=(if(width>=px(600))"wide" else "cover")+(if(width>height)"L" else "P")
     private var wakeAt=SystemClock.elapsedRealtime()
     private val slots=linkedMapOf<String,Rect>()

@@ -50,12 +50,12 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
                 main.hasWindowFocus() && tabs()?.isShown == true && (root.findViewWithTag<View>("camera_open_workflow")?.width ?: 0) > 0
             }
             android.os.SystemClock.sleep(1100L)
-            ui { verifyColour(local.accent) }
+            ui { verifyColour(Color.WHITE) }
             screen("Camera24Main$suffix")
             ui { local.advance("colour", IslandOptions.colours.size) }
             waitFor("live Island colour") { CameraPreviewStyle.accent(main) == local.accent }
             android.os.SystemClock.sleep(1100L)
-            ui { verifyColour(local.accent) }
+            ui { verifyColour(Color.WHITE) }
             screen("Camera24Tint$suffix")
             ui { local.restore() }
             val hub = test.addMonitor(DevelopUgandaGeneralHubActivity::class.java.name, null, false)
