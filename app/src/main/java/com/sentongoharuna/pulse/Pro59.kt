@@ -17,7 +17,7 @@ internal object Pro59 {
         val glyph:Int=0,val names:Int=0,val tint:Int=0,val mark:Int=0,
         val release:Int=0,val diameter:Int=0,val contrast:Boolean=true,
         val flow:Int=0,val sections:Boolean=true,val jumps:Boolean=true,
-        val edge:Int=0,val quick:Int=0,val outline:Boolean=true,val oneAlert:Boolean=true
+        val edge:Int=0,val quick:Int=0,val outline:Boolean=true,val oneAlert:Boolean=true,val mono:Boolean=true
     )
     fun read(c:Context,p:Cam19?):Spec {
         val f=Field58
@@ -25,7 +25,7 @@ internal object Pro59 {
         fun on(k:String)=f.on(c,p,"pro59"+k)
         return Spec(index("Size"),index("Surface",4),on("Short"),index("Icon"),index("Labels"),
             index("Ink"),index("Active"),index("Release"),index("Diameter"),on("Edge"),
-            index("Home"),on("Sections"),on("Jumps"),index("Place"),index("Quick",4),on("Trim"),on("Alert"))
+            index("Home"),on("Sections"),on("Jumps"),index("Place"),index("Quick",4),on("Trim"),on("Alert"),on("Mono"))
     }
     private val sessions=WeakHashMap<Context,Spec>()
     fun attach(c:Context,p:Cam19){sessions[c]=read(c,p)}
@@ -63,15 +63,26 @@ internal object Pro59 {
         pen.style=Paint.Style.FILL
         pen.color=when {
             wait->0xc08896a3.toInt()
+            s.mono->Color.WHITE
             st==ShutterHead.State.PHOTO->Color.WHITE
             else->0xffff3937.toInt()
         }
         if(st==ShutterHead.State.STOP){
             val half=r*.42f
+            if(s.mono){
+                pen.color=0xd4111519.toInt();pen.style=Paint.Style.STROKE;pen.strokeWidth=2.4f*d
+                c.drawRoundRect(x-half,y-half,x+half,y+half,3*d,3*d,pen)
+                pen.color=Color.WHITE;pen.style=Paint.Style.FILL
+            }
             c.drawRoundRect(x-half,y-half,x+half,y+half,3*d,3*d,pen)
         }else if(st==ShutterHead.State.SAVING){
             pen.style=Paint.Style.STROKE;pen.strokeWidth=3*d;pen.color=Color.WHITE
             c.drawArc(x-inner,y-inner,x+inner,y+inner,-90f,245f,false,pen)
+        }else if(s.mono && st!=ShutterHead.State.PHOTO){
+            // A hollow video shutter, a solid photo disc, and a square during a take.
+            pen.style=Paint.Style.STROKE
+            pen.strokeWidth=3.6f*d;pen.color=0xba0b0e12.toInt();c.drawCircle(x,y,inner-d,pen)
+            pen.strokeWidth=1.9f*d;pen.color=Color.WHITE;c.drawCircle(x,y,inner-d,pen)
         }else c.drawCircle(x,y,if(s.release==1)inner*.78f else inner,pen)
         return true
     }
@@ -141,14 +152,15 @@ internal class KeyFace59 {
             val limit=minOf(max,2*half-4*d).coerceAtLeast(d)
             if(paint.measureText(t)>limit)paint.textSize=(paint.textSize*limit/paint.measureText(t)).coerceAtLeast(10f*d)
             val line=if(paint.measureText(t)>limit)TextUtils.ellipsize(t,paint,limit,TextUtils.TruncateAt.END).toString() else t
-            if(q.surface==1){
+            if(q.surface==1 || q.surface==0){
                 paint.color=0xf0121720.toInt();paint.style=Paint.Style.STROKE
                 paint.strokeWidth=1.5f*d;paint.strokeJoin=Paint.Join.ROUND
                 c.drawText(line,x,yy,paint)
             }
             paint.style=Paint.Style.FILL
             paint.color=when{
-                !v.isEnabled->0xffb1bbc8.toInt()
+                !v.isEnabled->0xffb8b8b8.toInt()
+                q.surface==0->Color.WHITE
                 tag=="power58" || tag=="is17_bubble" || tag=="is18_mini"->v.currentTextColor
                 tag=="monitor58" || tag=="key60_jump" || (mode && v.isSelected)->Pro59.ink(v.context,q,true)
                 else->Color.WHITE

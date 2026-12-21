@@ -8,20 +8,19 @@ import android.widget.*
 import kotlin.math.*
 
 /** Transparent sibling. Only the actual controls own touches, never the preview. */
-internal class Top62(private val a:Activity,private val cam:Cam19,private val action:(String)->Unit):FrameLayout(a){
+internal class Top62(private val a:Activity,private val cam:Cam19,private val action:(String)->Unit,private val tick63:()->Unit):FrameLayout(a){
     private val prefs=WorkflowSetup.prefs(a)
     private val prefix="edge62.$cam."
     private val ids=listOf("AF","LUT","Mode","Monitor","Q")
     private val titles=listOf("Focus","LUT","Shooting mode","Monitor","QMAIN")
     private val widths=listOf(61,62,80,76,68)
     private val timeout=listOf(5,1,3,10,15,30,0)
-    private val opacity=listOf(75,0,10,20,35,50,100)
+    private val opacity=listOf(0,10,20,35,50,75,100)
+    val lens=Lens63(a,cam,action,tick63).also{addView(it,LayoutParams(-2,-2,Gravity.TOP or Gravity.LEFT))}
     private fun px(n:Int)=a.px15(n)
     private fun value(k:String,count:Int)=prefs.getInt(prefix+k,0).coerceIn(0,count-1)
     private fun shape()=(if(width>=px(600))"wide" else "cover")+(if(width>height)"L" else "P")
-    private fun position(id:String)=prefix+shape()+".$id.xy"
     private var wakeAt=SystemClock.elapsedRealtime()
-    private var dragging=""
     private val slots=linkedMapOf<String,Rect>()
     private var centre=Rect()
     private var lower=0
@@ -62,7 +61,8 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
         old.clear()
         super.onDetachedFromWindow()
     }
-    fun reveal(){wakeAt=SystemClock.elapsedRealtime();display()}
+    fun reveal(){wakeAt=SystemClock.elapsedRealtime();lens.wake();display()}
+    var suppressed63=false
     private var firstFrame=true
     private inner class Key(val keyName:String):View(a){
         val ink=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply{
@@ -80,10 +80,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             isFocusable=true;isSoundEffectsEnabled=false
             contentDescription=titles[ids.indexOf(keyName)]
             setOnClickListener{reveal();action(keyName)}
-            setOnLongClickListener{
-                if(open || access.isTouchExplorationEnabled){edit(keyName);true}
-                else{dragging=keyName;isPressed=true;true}
-            }
+            setOnLongClickListener{tick63();edit(keyName);true}
         }
         override fun onDraw(c:Canvas){
             val h=px(faceHeight).toFloat()
@@ -105,37 +102,11 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 wakeAt=SystemClock.elapsedRealtime()
             }
         }
-        private var x0=0f;private var y0=0f;private var origin=Rect()
         override fun onTouchEvent(e:MotionEvent):Boolean{
-            val k=slots[keyName]?:return false
-            when(e.actionMasked){
-                MotionEvent.ACTION_DOWN->{
-                    reveal();x0=e.rawX;y0=e.rawY;origin=Rect(k)
-                    if(SignalLights.motion(a))animate().scaleX(.95f).scaleY(.95f).setDuration(70).start()
-                }
-                MotionEvent.ACTION_MOVE->if(dragging==keyName){
-                    val r=Rect(origin)
-                    r.offset((e.rawX-x0).roundToInt(),(e.rawY-y0).roundToInt())
-                    r.offsetTo(r.left.coerceIn(safe.left,max(safe.left,safe.right-r.width())),r.top.coerceIn(safe.top,max(safe.top,lower-r.height())))
-                    val other=slots.filterKeys{it!=keyName}.values+centre
-                    val xs=listOf(safe.left,safe.right-r.width())+other.flatMap{listOf(it.left,it.right,it.left-r.width(),it.right-r.width())}
-                    val ys=listOf(safe.top,lower-r.height())+other.flatMap{listOf(it.top,it.bottom,it.top-r.height())}
-                    fun snap(n:Int,points:List<Int>)=points.minByOrNull{abs(it-n)}?.takeIf{abs(it-n)<=px(9)}?:n
-                    r.offsetTo(snap(r.left,xs),snap(r.top,ys))
-                    if(valid(keyName,r)){k.set(r);place(r)}
-                    return true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN->{
-                    if(SignalLights.motion(a))animate().scaleX(1f).scaleY(1f).setDuration(165).setInterpolator(android.view.animation.OvershootInterpolator(.8f)).start()
-                    if(dragging==keyName){
-                        if(e.actionMasked==MotionEvent.ACTION_UP){
-                            val u=(k.left-safe.left)*10000/max(1,safe.width()-k.width())
-                            val v=(k.top-safe.top)*10000/max(1,lower-safe.top-k.height())
-                            prefs.edit().putInt(position(keyName),u*10001+v).apply()
-                        }else{k.set(origin);place(origin)}
-                        dragging="";reveal()
-                    }
-                }
+            if(e.actionMasked==MotionEvent.ACTION_DOWN)reveal()
+            if(SignalLights.motion(a))when(e.actionMasked){
+                MotionEvent.ACTION_DOWN->animate().scaleX(.95f).scaleY(.95f).setDuration(65).start()
+                MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->animate().scaleX(1f).scaleY(1f).setDuration(140).start()
             }
             return super.onTouchEvent(e)
         }
@@ -145,20 +116,18 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
         }
     }
     private val buttons=ids.associateWith{Key(it).also{v->addView(v,LayoutParams(px(48),px(48)))}}
-    private fun valid(id:String,r:Rect)=safe.contains(r) && r.bottom<=lower && !Rect.intersects(r,centre) &&
-        slots.none{it.key!=id && Rect.intersects(it.value,r)} && (!open || r.right<=centre.left || r.left>=centre.right)
     private fun display(){
         val elapsed=SystemClock.elapsedRealtime()-wakeAt
         for((id,v)in buttons){
             val seconds=timeout[value("$id.time",timeout.size)]
             val r=slots[id]
             val visible=r!=null && (!open || r.right<=centre.left || r.left>=centre.right) &&
-                (firstFrame || access.isTouchExplorationEnabled || seconds==0 || elapsed<seconds*1000L || dragging!="" || v.isPressed || v.isFocused)
+                (firstFrame || access.isTouchExplorationEnabled || seconds==0 || elapsed<seconds*1000L || v.isPressed || v.isFocused)
             v.visibility=if(visible)VISIBLE else INVISIBLE
         }
     }
     fun arrange(left:Int,right:Int,y:Int,bottom:Int,island:Rect,expanded:Boolean,mode:String,focus:String,rolling:Boolean){
-        if(width==0 || height==0 || dragging!="")return
+        if(width==0 || height==0)return
         if(lastMode!=mode || lastFocus!=focus && focus.contains("lock"))reveal()
         lastMode=mode;lastFocus=focus
         if(cam==Cam19.TIKTOK && (open!=expanded || lower!=bottom))invalidate()
@@ -186,8 +155,8 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 val x=if(group===plus)left+used else right-used-w
                 val r=Rect(x,y,x+w,y+px(48));used+=w;slots[id]=r
                 v.invalidate()
-                v.faceHeight=listOf(32,28,36,40)[value("$id.height",4)]
-                v.face.radius62=listOf(8,4,12,18)[value("$id.radius",4)]
+                v.faceHeight=listOf(30,26,34,38)[value("$id.height",4)]
+                v.face.radius62=listOf(10,5,14,18)[value("$id.radius",4)]
                 v.face.alpha=(opacity[value("$id.opacity",opacity.size)]*255/100)
                 val short=when(mode){"Pro Video"->"Pro V";"Pro Photo"->"Pro P";"Expert Video"->"Exp V";"Expert Photo"->"Exp P";"Slow motion","Slow Motion"->"Slow";"Hyperlapse"->"Hyper";else->mode}
                 val shown=if(id=="Mode" && w<px(76))short else if(w<px(60) && id=="Monitor")"MON" else if(w<px(57) && id=="LUT")"LUT" else label
@@ -199,15 +168,9 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 v.contentDescription=titles[ids.indexOf(id)]+"  "+label
             }
         }
-        for((id,k)in slots){
-            val code=prefs.getInt(position(id),-1)
-            if(code>=0){
-                val r=Rect(k)
-                r.offsetTo(left+((safe.width()-k.width())*(code/10001)/10000f).roundToInt(),y+((lower-y-k.height())*(code%10001)/10000f).roundToInt())
-                if(valid(id,r))k.set(r)
-            }
-            buttons.getValue(id).place(k)
-        }
+        for((id,k)in slots)buttons.getValue(id).place(k)
+        val box=Rect(left,y+px(55),right,bottom-px(8))
+        lens.arrange(box,shape(),expanded || suppressed63 || rolling)
         display()
     }
     val speed get()=listOf(260L,0L,145L,420L,prefs.getInt(prefix+"duration",320).coerceIn(80,900).toLong())[value("speed",5)]
@@ -228,13 +191,27 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             body.addView(button,LinearLayout.LayoutParams(-1,-2))
         }
         add("Control   ·   "+titles[ids.indexOf(selected)]+"   ›","next"){dialog.dismiss();edit(ids[(ids.indexOf(selected)+1)%ids.size])}
-        cycle("Background","$selected.opacity",opacity.map{"$it%"})
+        cycle("Neutral tint","$selected.opacity",opacity.map{"$it%"})
         cycle("Hide","$selected.time",timeout.map{if(it==0)"Pinned" else "$it seconds"})
         cycle("Width","$selected.width",listOf("Standard","Narrow","Wide","Extra wide"))
-        cycle("Height","$selected.height",listOf("32 dp","28 dp","36 dp","40 dp"))
+        cycle("Height","$selected.height",listOf("30 dp","26 dp","34 dp","38 dp"))
         cycle("Type size","$selected.font",listOf("12","11","13","14"))
-        cycle("Corner","$selected.radius",listOf("8 dp","4 dp","12 dp","18 dp"))
-        add("Reset position for this screen","reset"){prefs.edit().remove(position(selected)).apply();dialog.dismiss();reveal()}
+        cycle("Corner","$selected.radius",listOf("10 dp","5 dp","14 dp","18 dp"))
+        cycle("Lens controls","Lens.place",Lens63.placement)
+        cycle("Lens size","Lens.size",Lens63.measures)
+        cycle("Hide lens controls","Lens.time",Lens63.clock)
+        add("Reset lens position for this screen","reset"){lens.reset();dialog.dismiss();reveal()}
+        val dockKey=Field58.pref(cam)+"pro59Fold"
+        val presets=FoldDock63.choices
+        var fold=Field58.index(a,cam,"pro59Fold",presets.size)
+        lateinit var shortcut:Button
+        shortcut=WorkflowSetup.button(a,"Unfolded icons   ·   "+presets[fold],"edge63_dock"){
+            fold=(fold+1)%presets.size
+            prefs.edit().putInt(dockKey,fold).apply()
+            shortcut.text="Unfolded icons   ·   "+presets[fold]
+            a.window.decorView.findViewWithTag<FoldDock63>("field58_dock")?.requestLayout()
+        }
+        body.addView(shortcut,LinearLayout.LayoutParams(-1,-2))
         cycle("Island motion","speed",listOf("Smooth","Instant","Fast","Soft","Custom"))
         val caption=TextView(a).apply{setTextColor(Color.WHITE);gravity=Gravity.CENTER}
         body.addView(caption)

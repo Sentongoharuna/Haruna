@@ -101,7 +101,7 @@ object DevelopUgandaCameraModeNavigator {
         )
 
         val strip =
-            LinearLayout(activity).apply {
+            FoldDock63(activity,current).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 tag="field58_dock"
@@ -296,12 +296,12 @@ private class DevelopUgandaCameraModeGlyphView(
         val unit = minOf(width, height).toFloat()
         if (unit <= 0f) return
         val spec=Pro59.spec(context)
-        val hue = if(spec.tint==0) CameraPreviewStyle.accent(context) else Pro59.ink(context,spec,active)
+        val hue = if(spec.tint==0) android.graphics.Color.WHITE else if(spec.tint==1) CameraPreviewStyle.accent(context) else Pro59.ink(context,spec,active)
         val names=Pro59.caption(spec,active)
         val edge = CameraControlInk.edge(this)
         // A fine dark keyline only over bright footage. Never paint a light
         // underlay, blur, shadow or halo on a dark scene.
-        val keyline = if (edge==ControlOutline.DARK) minOf(1.17f,edge.widthDp*.8f) else .40f
+        val keyline = if (spec.tint==0) 1.04f else if (edge==ControlOutline.DARK) minOf(1.17f,edge.widthDp*.8f) else .40f
         val scale = unit / 48f
         val mid = width * .5f
         val z=scale*Pro59.zoom(spec)

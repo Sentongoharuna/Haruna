@@ -22,18 +22,25 @@ internal class Studio62(private val a:Activity,private val changed:()->Unit){
         for(k in listOf("AF","LUT","Mode","Monitor","Q")){
             for((t,n)in mapOf("width" to 3,"height" to 3,"font" to 3,"radius" to 3,"time" to 6,"opacity" to 6))
                 entries["edge62.$cam.$k.$t"]=n
-            for(s in listOf("wideP","wideL","coverP","coverL"))entries["edge62.$cam.$s.$k.xy"]=100020000
+
         }
+        entries["edge62.$cam.Lens.place"]=4
+        entries["edge62.$cam.Lens.size"]=2
+        entries["edge62.$cam.Lens.time"]=6
+        for(shape in listOf("wideP","wideL","coverP","coverL"))entries["edge62.$cam.$shape.Lens.xy"]=100020000
         entries["edge62.$cam.duration"]=900
         entries["edge62.$cam.close"]=5
         entries["edge62.$cam.speed"]=4
         val f=Field58.pref(cam)
+        entries[f+"pro59Fold"]=FoldDock63.choices.lastIndex
+        entries[f+"pro59Mono"]=-1
+        for(k in listOf("pro59Place","pro59Quick"))entries[f+k]=if(k=="pro59Quick")3 else 2
         for(k in listOf("pro59Size","pro59Icon","pro59Labels","pro59Ink","pro59Active","pro59Release","pro59Diameter","pro59Home","crop62","pro59Surface","pace61","colour","first62"))
             entries[f+k]=when(k){"colour","first62"->5;"crop62","pro59Surface"->3;else->2}
         for(k in listOf("guide62","island61","scan61","beacon61","rotate61","source61","pulse61","signals61","colour61","pro59Alert","pro59Trim","pro59Short","pro59Edge","pro59Sections","pro59Jumps"))
             entries[f+k]=-1
         for(i in 0..5)entries[f+"master62_$i"]=-1
-        for(i in 0..9)for((k,n)in mapOf("motion" to 3,"ink" to 11,"density" to 3,"period" to 5,"rotate" to -1,"pulse" to -1,"dots" to -1))
+        for(i in 0..9)for((k,n)in mapOf("motion" to 3,"ink" to 11,"density" to 3,"period" to 5,"rotate" to -1,"pulse" to -1,"dots" to -1,"spectrum" to 3))
             entries[f+"w62_"+i+"_"+k]=n
         return entries
     }
@@ -69,7 +76,7 @@ internal class Studio62(private val a:Activity,private val changed:()->Unit){
     private fun pick(code:Int){
         val intent=Intent(if(code==621)Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType(if(code<=622)"application/json" else "video/*")
-        if(code==621)intent.putExtra(Intent.EXTRA_TITLE,"DU-Camera-62-Layout.json")
+        if(code==621)intent.putExtra(Intent.EXTRA_TITLE,"DU-Camera-63-Layout.json")
         runCatching{a.startActivityForResult(intent,code)}.onFailure{say("Document picker unavailable")}
     }
     fun layouts(cam:Cam19){
@@ -101,9 +108,12 @@ internal class Studio62(private val a:Activity,private val changed:()->Unit){
                 val o=JSONObject()
                 if(i!=3)for(k in listOf("AF","LUT","Mode","Monitor","Q")){
                     o.put("edge62.$cam.$k.time",listOf(2,4,6)[i])
-                    o.put("edge62.$cam.$k.opacity",listOf(2,5,0)[i])
-                    if(i==1 && k=="Q")for(r in listOf("wideP","coverP","wideL","coverL"))
-                        o.put("edge62.$cam.$r.Q.xy",100020000)
+                    o.put("edge62.$cam.$k.opacity",0)
+                    o.put("edge62.$cam.Lens.time",listOf(2,4,6)[i])
+                    if(i==1){
+                        o.put("edge62.$cam.Lens.place",3)
+                        o.put(Field58.pref(cam)+"pro59Fold",2)
+                    }
                 }
                 apply(cam,o)
             }

@@ -130,11 +130,18 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                     val lamp=flip(R.id.fm61_lamp)
                     val text=flip(R.id.fm61_reel)
                     check(lamp.childCount==2 && text.childCount>=2){"Motion disabled or readings absent"}
+                    val frames=(0..1).map{(lamp.getChildAt(it) as ImageView).drawable as android.graphics.drawable.BitmapDrawable}
+                    check(!frames[0].bitmap.sameAs(frames[1].bitmap))
+                    check(lamp.flipInterval==790)
+                    Log.i("DU_DESIGN","63 distinct digital light phases")
                     lamp.displayedChild to text.displayedChild
                 }
                 waitFor("Lamp alternates"){flip(R.id.fm61_lamp).displayedChild!=initial.first}
                 waitFor("Reading rotates"){flip(R.id.fm61_reel).displayedChild!=initial.second}
                 shot("Signals")
+                click("fm58_cycle_w62_0_spectrum")
+                ui{check(Field58.index(a,Cam19.MAIN,"w62_0_spectrum",4)==1)}
+                shot("Ice")
                 press(R.id.fm61_back)
                 waitFor("Reverse to Interview"){find("fm58_preview")?.findViewById<TextView>(R.id.fm58_kicker)?.text?.startsWith("INTERVIEW")==true}
                 press(R.id.fm58_next)

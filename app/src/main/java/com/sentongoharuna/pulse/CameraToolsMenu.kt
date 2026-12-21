@@ -67,14 +67,16 @@ internal class CameraToolsMenu(
     }
 
     private fun dp(value: Int) = (value * camera.resources.displayMetrics.density).roundToInt()
-    private fun button(title: String, id: String, click: (() -> Unit)? = null) = Button(camera).apply {
+    private fun button(title: String, id: String, click: (() -> Unit)? = null) = FinderKey(camera).apply {
         text = title
         tag = id
         isAllCaps = false
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         val numbered = id.startsWith("numbered_tool_") && title.firstOrNull()?.isDigit() == true
         DevelopUgandaBroadcastPresentation.workflowAction(this, primary = !numbered, accent = accent)
-        if(id=="numbered_tools_touch" && Pro59.spec(camera).surface==0)background=ToolFace60(this)
+        if(id=="numbered_tools_touch" && Pro59.spec(camera).surface==0){
+            background=ToolFace60(this);setTextColor(android.graphics.Color.WHITE)
+        }
         if (numbered) {
             WorkflowMenuStyle.label(this, title.substringBefore('\n'), title.substringAfter('\n', ""), accent)
         }

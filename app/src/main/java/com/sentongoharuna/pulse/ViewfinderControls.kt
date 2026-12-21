@@ -246,12 +246,23 @@ internal class ViewfinderControls(
         }
     }
 
+    val busy63 get()=showingAperture || measuringHighlights || showingNight || showingLightScope ||
+        cleanPanel!=null || numberedTools?.expanded==true || exposure!=null
+    fun iris63():Boolean{
+        val bounds=exposureBounds()?:return false
+        if(bounds.width()<dp(100) || bounds.height()<dp(48))return false
+        val root=camera.studioRoot()
+        val z=maxOf(camera.studioPreview().z,root.findViewWithTag<View>("gi4_professional_record_tally")?.z?:0f)+dp(12)
+        openAperture(bounds.left,bounds.right,bounds.top,bounds.bottom,bounds.centerY(),z)
+        return true
+    }
     fun onFocusTap(y: Float) {
         if (showingLightScope || exposureDeck?.tag == "tool04_history_viewport") return
         revealSettings()
         if (numberedTools?.expanded == true) return
         numberedTools?.reveal()
-        if (showingNight || reopenNightOnTap) openNightVideo() else showExposure(false, y)
+        if (showingNight || reopenNightOnTap)openNightVideo()
+        else if(camera.window.decorView.findViewWithTag<LiveIsland>("is17_layer")?.isShown!=true)showExposure(false,y)
     }
 
     fun openNightVideo() = openExposureDeck(

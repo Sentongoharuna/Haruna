@@ -21,6 +21,7 @@ internal class IslandControls57(
     private val id=DevelopUgandaFivemods12Identity.forPage(page)
     private val jobs=InterviewQueue49.state(a)
     private val now get()=SystemClock.elapsedRealtime()
+    val panel63 get()=upperState==1 || lowerState==1
     private var upper:Status57?=null
     private var wheel:ShootingDial?=null
     private var wasReady=false

@@ -272,7 +272,7 @@ internal class ShootingDial(
         shortcuts.visibility=if(full && !work)VISIBLE else GONE
         tray58.visibility=GONE
         compact.visibility=GONE
-        background=if(full)expandedFace else null
+        background=if(full && Pro59.spec(host).surface!=0)expandedFace else null
         if(changed){
             if(full)controller?.enter(this,false)
             else{
@@ -301,6 +301,7 @@ internal class ShootingDial(
             setStroke(dp(1).coerceAtLeast(1),0x887d9fb5.toInt())
         }
         if(skin.instrument30==null)background=Field58.face(host,CameraPreviewStyle.accent(host),20).apply{alpha=233}
+        if(Pro59.spec(host).surface==0)background=null
         expandedFace=background
         shortcuts.visibility=if(work)GONE else VISIBLE
         rail.visibility=GONE
@@ -468,7 +469,7 @@ internal class ShootingDial(
             if(k.isSelected){
                 // A short line remains visible in monochrome skins and in high contrast.
                 k.foreground=GradientDrawable().apply{
-                    setColor(CameraPreviewStyle.accent(host))
+                    setColor(if(Pro59.spec(host).surface==0)Color.WHITE else CameraPreviewStyle.accent(host))
                     cornerRadius=dp(2).toFloat()
                     setSize(dp(21),dp(3))
                 }
@@ -525,6 +526,21 @@ internal class ShootingDial(
             val unit=min(width,height)/110f
             c.save();c.translate(width/2f,height/2f);c.scale(unit,unit)
             val instrument=InterfaceSkin.active(context).instrument30
+            if(Pro59.spec(context).surface==0){
+                ink.style=Paint.Style.STROKE
+                ink.strokeCap=Paint.Cap.ROUND
+                for(pass in 0..1){
+                    ink.color=if(pass==0)0xa3000000.toInt() else Color.WHITE
+                    ink.strokeWidth=if(pass==0)4.2f else 1.5f
+                    c.drawCircle(0f,0f,38f,ink)
+                    for(i in 0..15){
+                        c.drawLine(0f,-31f,0f,if(i%4==0)-23f else -27f,ink);c.rotate(22.5f)
+                    }
+                    c.save();c.rotate(position*45f);ink.strokeWidth=if(pass==0)7f else 3.5f
+                    c.drawLine(0f,0f,0f,-20f,ink);c.restore()
+                }
+                ink.style=Paint.Style.FILL;c.restore();return
+            }
             if(instrument!=null){
                 ink.color=instrument.case or Color.BLACK;c.drawCircle(0f,0f,50f,ink)
                 ink.color=instrument.tones[0];c.drawCircle(0f,0f,43f,ink)

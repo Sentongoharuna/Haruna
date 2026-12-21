@@ -184,7 +184,11 @@ internal class LiveIsland private constructor(
         if(e.actionMasked==MotionEvent.ACTION_DOWN){
             consumePick=pick
             if(expanded)lastUse=SystemClock.elapsedRealtime()
-            post{top62.reveal()}
+            val touchX=e.x;val touchY=e.y;val follow=!pick && !expanded
+            post{
+                top62.reveal()
+                if(follow)top62.lens.preview(touchX,touchY)
+            }
         }
         if(expanded && e.actionMasked==MotionEvent.ACTION_MOVE)lastUse=SystemClock.elapsedRealtime()
         if(pick && e.actionMasked==MotionEvent.ACTION_DOWN){
@@ -407,6 +411,7 @@ internal class LiveIsland private constructor(
         host.findViewWithTag<View>("gi4_professional_record_tally")?.invalidate()
         host.findViewWithTag<View>("du_live_shutter")?.invalidate()
         val dock=host.findViewWithTag<View>("field58_dock")
+        (dock as? FoldDock63)?.refresh63()
         if(dock is ViewGroup){
             dock.background=null
             for(i in 0 until dock.childCount)dock.getChildAt(i).invalidate()
@@ -462,7 +467,7 @@ internal class LiveIsland private constructor(
         buttons["close"]?.setTextColor(accent)
         buttons["next"]?.setTextColor(accent)
     }
-    private val top62=Top62(a,page,::invoke62)
+    private val top62=Top62(a,page,::invoke62){modes57.feedback("step")}
     private val foot62=TextView(a).apply{
         gravity=Gravity.CENTER;isFocusable=true;tag="is62_footer";visibility=GONE;textSize=14f
         background=Field58.face(a,Field58.sky,9)
@@ -630,6 +635,8 @@ internal class LiveIsland private constructor(
         }
         if(expanded)fold(false)
         when(id){
+            "Zoom","Light"->desk.show(id)
+            "Iris"->if((a as? DevelopUgandaCameraActivity)?.openIris63()!=true)desk.show("Optics")
             "AF"->modes57.openStatus()
             "Mode"->a.window.decorView.findViewWithTag<ShootingDial>("m4_console")?.show57() ?: modes57.openModes()
             "Monitor"->Field58.show(a,page)
@@ -750,7 +757,14 @@ internal class LiveIsland private constructor(
         topLimit=max(dp(2),(edges?.top?:0)-origin[1]+dp(2))
         bottom62=min(height,rootView.height-origin[1]-(edges?.bottom?:0))-dp(3)
         val status=a.window.decorView.findViewWithTag<Status57>("upper57")
-        if(status?.full57==true)CameraControlSpace.rect(this,status)?.let{topLimit=max(topLimit,it.bottom+dp(2))}
+        // Make room for the status panel below the fixed header, even after rotation.
+        val lane=status?.parent as? CameraStatusLane
+        if(lane!=null && lane.isLaidOut){
+            val at=IntArray(2);lane.getLocationInWindow(at)
+            val home=at[1]-lane.translationY.roundToInt()-origin[1]
+            val drop=max(0,topLimit+dp(52)-home).toFloat()
+            if(lane.translationY!=drop)lane.translationY=drop
+        }
         val base=CameraControlSpace.rect(this,deck)?.top?.takeIf{it>height/3} ?: (bottom62-dp(134))
         endLimit=min(base-dp(5),bottom62-dp(118))
     }
@@ -776,6 +790,9 @@ internal class LiveIsland private constructor(
             foot62.setTextColor(if(rolling)0xffff847a.toInt() else Color.WHITE)
             if(details.scaleY>=1f)foot62.visibility=VISIBLE
         }
+        top62.suppressed63=desk.open63 || modes57.panel63 ||
+            (a as? DevelopUgandaCameraActivity)?.lensBusy63()==true || !meter.isEnabled ||
+            seen30?.instrument30!=null
         top62.arrange(left62,right62,topLimit,endLimit,Rect(x,topLimit,x+w,topLimit+dp(48)),expanded,mode().title,focus,rolling)
     }
     override fun dispatchDraw(canvas:android.graphics.Canvas){
@@ -851,6 +868,22 @@ internal class LiveIsland private constructor(
         val ev=frame?.ev?.takeIf{frame.manual==false && engine?.limits?.ev!=null}
         val zoom=z?.let{String.format(Locale.US,"%.2f×",it.zoomRatio)}
         val value=ev?.let {String.format(Locale.US,"%+.2f EV",it*(engine?.limits?.step ?: 0.0))}
+        if(!expanded){
+            val hostCamera=a as? DevelopUgandaCameraActivity
+            val iris=hostCamera?.mainApertureState()?.badge?.takeIf{it.startsWith("f/")} ?: "Optics"
+            val format=when(hostCamera?.recordingFormat()){
+                "HLG 10-bit"->"HLG10"
+                "SDR","SDR fallback"->"SDR"
+                "Photo mode"->"Photo"
+                else->""
+            }
+            val correction=when{
+                frame?.manual==true->"Manual"
+                ev!=null->String.format(Locale.US,"EV %+.1f",ev*(engine?.limits?.step ?: 0.0))
+                else->"EV —"
+            }
+            top62.lens.report(z?.let{MainZoomReading.ratio(it.zoomRatio)}?:"Zoom",iris,correction,format)
+        }
         val item=subject()
         val live=ModeFaces.session()?.takeIf{it.page==page}
         val rolling=live!=null || feed.recording

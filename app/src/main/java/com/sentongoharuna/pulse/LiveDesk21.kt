@@ -26,6 +26,7 @@ internal class LiveDesk21(private val e:Engine20,private val command:(String)->U
     private val dial get()=a.window.decorView.findViewWithTag<ShootingDial>("m4_console")
     private val rules=IslandOptions(prefs,p)
     private val box=column().apply{tag="live21_sheet";isClickable=true}
+    val open63 get()=box.parent!=null
     private val body=column()
     private val scroll=ScrollView(a).apply{addView(body);isScrollbarFadingEnabled=false}
     private val hidden=mutableSetOf<View>()

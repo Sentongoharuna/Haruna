@@ -78,7 +78,7 @@ internal object Panel58{
                     (if(Build.VERSION.SDK_INT>=31)PendingIntent.FLAG_MUTABLE else 0))
                 m.requestPinAppWidget(ComponentName(a,MonitorWidget58::class.java),null,callback)
             }.getOrDefault(false)
-        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 62 → Field Monitor",Toast.LENGTH_LONG).show()
+        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 63 → Field Monitor",Toast.LENGTH_LONG).show()
     }
     private val refreshQueued=java.util.concurrent.atomic.AtomicBoolean()
     fun refresh(c:Context){
@@ -132,6 +132,7 @@ internal object Panel58{
         if(signals){
             press(R.id.fm61_back,"back")
         }else{
+        Signal63.attach(v,c,cam,n,SignalPanel61.light(d,rolling,display("exports")))
         val free=if(display("space"))Widget60.free(c) else null
         val cover=shot?.coverage?.takeIf{display("coverage") && it in 0..100}
         val power=if(display("power"))d.power else null
@@ -168,7 +169,7 @@ internal object Panel58{
                 listOfNotNull(d.space.takeIf{display("space")},d.hw.thermal.takeIf{display("thermal")}).joinToString("   ·   ").ifEmpty{"Camera health"},
                 if(display("time"))"Budget   ${d.time}" else "Open run sheet")
         }
-        set(R.id.fm58_title,(if(size==0)"62  ·  " else "DU 62   /   ")+name.uppercase(Locale.ROOT))
+        set(R.id.fm58_title,(if(size==0)"63  ·  " else "DU 63   /   ")+name.uppercase(Locale.ROOT))
         val timer=rolling && display("clock60")
         visible(R.id.fm60_clock,timer)
         visible(R.id.fm58_stamp,!timer)

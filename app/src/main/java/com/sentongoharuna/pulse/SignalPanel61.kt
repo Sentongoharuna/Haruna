@@ -113,15 +113,7 @@ internal object SignalPanel61{
         show(R.id.fm61_rule,true)
         show(R.id.fm58_detail,medium && density!=1 && on("second60"))
         show(R.id.fm58_extra,medium && on("source61"))
-        fun step(holder:Int,layout:Int,key:Int,label:String,tint:Int){
-            val child=RemoteViews(c.packageName,layout)
-            child.setTextViewText(key,label)
-            child.setTextColor(key,tint)
-            v.addView(holder,child)
-        }
-        v.removeAllViews(R.id.fm61_lamp)
-        step(R.id.fm61_lamp,R.layout.fm61_bulb,R.id.fm61_bulb,if(on(pageKey+"dots") && size!=0)"⠿" else "●",light.ink)
-        if(motion && on("pulse61") && on(pageKey+"pulse"))step(R.id.fm61_lamp,R.layout.fm61_bulb,R.id.fm61_bulb,"○",Field58.alpha(light.ink,131))
+        Signal63.attach(v,c,cam,n,light)
         val layouts=intArrayOf(R.layout.fm62_reel_0_4,R.layout.fm62_reel_0_2,R.layout.fm62_reel_0_6,R.layout.fm62_reel_0_10,R.layout.fm62_reel_0_15,R.layout.fm62_reel_0_30,R.layout.fm62_reel_1_4,R.layout.fm62_reel_1_2,R.layout.fm62_reel_1_6,R.layout.fm62_reel_1_10,R.layout.fm62_reel_1_15,R.layout.fm62_reel_1_30,R.layout.fm62_reel_2_4,R.layout.fm62_reel_2_2,R.layout.fm62_reel_2_6,R.layout.fm62_reel_2_10,R.layout.fm62_reel_2_15,R.layout.fm62_reel_2_30,R.layout.fm62_reel_3_4,R.layout.fm62_reel_3_2,R.layout.fm62_reel_3_6,R.layout.fm62_reel_3_10,R.layout.fm62_reel_3_15,R.layout.fm62_reel_3_30)
         val reelView=RemoteViews(c.packageName,layouts[pick("motion",4)*6+pick("period",6)])
         v.removeAllViews(R.id.fm62_lines)

@@ -31,6 +31,31 @@ internal class ToolFace60(private val host:View):Drawable(){
     fun render(c:Canvas,box:RectF,accent:Int){
         val h=box.height()
         if(h<6*d || box.width()<6*d)return
+        if(host.tag!="is17_pill"){
+            val active=host.isPressed || host.isFocused || host.isSelected
+            val rad=minOf(h*.48f,(if(radius62>0)radius62 else 10)*d)
+            pen.shader=null
+            // Keep all the preview pixels inside the frame unless a neutral tint was selected.
+            if(radius62>0 && alpha60>0){
+                pen.style=Paint.Style.FILL;pen.color=Color.argb(alpha60,12,12,12)
+                c.drawRoundRect(box,rad,rad,pen)
+            }
+            pen.style=Paint.Style.STROKE
+            pen.strokeWidth=d*(if(active)2.2f else 1.44f)
+            pen.color=if(active)0xb0000000.toInt() else 0x73000000
+            c.drawRoundRect(box,rad,rad,pen)
+            pen.strokeWidth=d*(if(active)1.18f else .64f)
+            pen.color=if(active)Color.WHITE else if(host.isEnabled)0xd9ffffff.toInt() else 0x90ffffff.toInt()
+            c.drawRoundRect(box,rad,rad,pen)
+            if(active){
+                val x=box.centerX()
+                pen.strokeCap=Paint.Cap.ROUND
+                pen.strokeWidth=d*1.5f
+                c.drawLine(x-d*5,box.bottom-d*3,x+d*5,box.bottom-d*3,pen)
+                pen.strokeCap=Paint.Cap.BUTT
+            }
+            return
+        }
         val down=host.isPressed
         if(gradient==null || previous!=h || pressed!=down){
             previous=h;pressed=down

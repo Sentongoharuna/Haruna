@@ -1945,7 +1945,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU CAMERA 62   /   V298.72\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU CAMERA 63   /   V298.73\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -2776,6 +2776,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     internal fun studioPreview() = previewView
+    internal fun openIris63()= !operatorLocked && viewfinderControls?.iris63()==true
+    internal fun lensBusy63()=operatorLocked || viewfinderControls?.busy63==true
     internal fun revealLensKeys60(y:Float){if(mainControlsEnabled() && !operatorLocked)viewfinderControls?.onFocusTap(y)}
     internal fun openImagingLab(mode: ImagingMode? = null) {
         if (proPhotosPending) { toast("Finish the photo sequence before opening Imaging Lab"); return }
