@@ -17,6 +17,11 @@ class IslandInCallActivity:Activity(){
     private val skin by lazy{IslandMusic21.skin(this)}
     private lateinit var root:LinearLayout
     private var keypad=false
+    private val clock=android.os.Handler(android.os.Looper.getMainLooper())
+    private val clockTick=object:Runnable{override fun run(){
+        if(::root.isInitialized && IslandInCallService.active()?.state==Call.STATE_ACTIVE)render()
+        clock.postDelayed(this,1000)
+    }}
     private val refresh:()->Unit={runOnUiThread{render()}}
     private fun dp(v:Int)=px15(v)
     private fun text(s:String,on:Boolean=false)=TextView(this).apply{
@@ -26,7 +31,7 @@ class IslandInCallActivity:Activity(){
     }
     private fun row()=LinearLayout(this).also{root.addView(it,LinearLayout.LayoutParams(-1,-2))}
     private fun key(parent:LinearLayout,label:String,on:Boolean=false,act:()->Unit){
-        val v=text(label,on);v.setOnClickListener{CameraButtonSetup.feedback(v);act()}
+        val v=text(label,on);v.setOnClickListener{IslandPhone78.feedback(v);act()}
         parent.addView(v,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(3),dp(2),dp(3))})
     }
     override fun onCreate(state:Bundle?){super.onCreate(state)
@@ -38,12 +43,12 @@ class IslandInCallActivity:Activity(){
             setPadding(dp(12),dp(28),dp(12),dp(12))}
         val scroll=android.widget.ScrollView(this)
         scroll.addView(root)
-        setContentView(scroll);IslandInCallService.listeners.add(refresh);render()
+        setContentView(scroll);IslandInCallService.listeners.add(refresh);clock.post(clockTick);render()
     }
     override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent)
         keypad=intent.getBooleanExtra("showDialpad",keypad);render()}
     override fun onResume(){super.onResume();render()}
-    override fun onDestroy(){IslandInCallService.listeners.remove(refresh);super.onDestroy()}
+    override fun onDestroy(){clock.removeCallbacks(clockTick);IslandInCallService.listeners.remove(refresh);super.onDestroy()}
     private fun render(){
         if(!::root.isInitialized)return
         root.removeAllViews()
@@ -56,7 +61,7 @@ class IslandInCallActivity:Activity(){
         if(identity.photo!=null && IslandPhone78.boolean(this,"photo",true) && !privateName)
             root.addView(ImageView(this).apply{setImageURI(identity.photo);minimumHeight=dp(88)})
         root.addView(text(when(state){Call.STATE_RINGING->"Incoming call";Call.STATE_DIALING->"Dialling";
-            Call.STATE_CONNECTING->"Connecting";Call.STATE_ACTIVE->"Call active";
+            Call.STATE_CONNECTING->"Connecting";Call.STATE_ACTIVE->"Call active · ${IslandPhone78.duration(call)}";
             Call.STATE_HOLDING->"On hold";else->"Phone call"},true))
         root.addView(text(if(privateName)"Private caller" else identity.name))
         root.addView(text((if(privateName)"Private number" else identity.number)+" · "+IslandPhone78.sim(this,call)))
@@ -74,6 +79,7 @@ class IslandInCallActivity:Activity(){
             service?.setMuted(service.isMuted().not())
         }
         key(controls,if(keypad)"Hide keys" else "Keypad"){keypad=!keypad;render()}
+        root.addView(text("Audio · ${service?.endpoint() ?: "Phone"} · ${if(service?.isMuted()==true)"Muted" else "Microphone on"}"))
         val route=row()
         key(route,"Speaker"){setRoute(CallAudioState.ROUTE_SPEAKER,CallEndpoint.TYPE_SPEAKER)}
         key(route,"Earpiece"){setRoute(CallAudioState.ROUTE_EARPIECE,CallEndpoint.TYPE_EARPIECE)}

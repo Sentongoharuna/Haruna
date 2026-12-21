@@ -98,7 +98,9 @@ class IslandInCallService:InCallService(){
         if(call==null){manager.cancel(ID);return}
         val ringing=call.state==Call.STATE_RINGING
         val identity=IslandPhone78.identity(this,call)
-        val display=identity.name
+        val locked=(getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+        val privateName=IslandPhone78.boolean(this,"privacy",true) && locked
+        val display=if(privateName)"Private caller" else identity.name
         val intent=Intent(this,IslandInCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi=PendingIntent.getActivity(this,ID,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun action(label:String,code:Int)=PendingIntent.getBroadcast(this,ID+code,
@@ -109,7 +111,12 @@ class IslandInCallService:InCallService(){
             .setContentTitle(if(ringing)"Incoming call" else "Call in progress")
             .setContentText(display)
             .setCategory(Notification.CATEGORY_CALL)
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setVisibility(if(IslandPhone78.boolean(this,"privacy",true))Notification.VISIBILITY_SECRET else Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(this,CHANNEL)
+                .setSmallIcon(android.R.drawable.sym_action_call)
+                .setContentTitle("Phone call")
+                .setContentText("Caller hidden")
+                .build())
             .setOngoing(true)
             .setContentIntent(pi)
         if(ringing)builder.setFullScreenIntent(pi,true)

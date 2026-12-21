@@ -32,6 +32,7 @@ class IslandDialerActivity:Activity() {
     private lateinit var recent:LinearLayout
     private data class Contact(val name:String,val phone:String,val organisation:String,val starred:Boolean)
     private val contacts=mutableListOf<Contact>()
+    private lateinit var speed:LinearLayout
     private var selectedSim:android.telecom.PhoneAccountHandle?=null
     private val contactWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private fun dp(n:Int)=px15(n)
@@ -90,6 +91,7 @@ class IslandDialerActivity:Activity() {
         button(actions,"⌫"){val e=number.text;if(e.isNotEmpty())e.delete(e.length-1,e.length)}
         button(actions,"Call",true){dial()}
         button(actions,"SIM") { chooseSim() }
+        button(actions,"Emergency") { startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:112"))) }
         search=EditText(this).apply {
             tag="is66_search"
             hint="Search phone contacts";setSingleLine(true);textSize=16f
@@ -111,6 +113,8 @@ class IslandDialerActivity:Activity() {
         results=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         scroll.addView(results)
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        speed=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        root.addView(speed);renderSpeed()
         val history=row(root)
         button(history,"Recent calls"){loadRecent()}
         button(history,"Favourites"){renderFavourites()}
@@ -185,12 +189,17 @@ class IslandDialerActivity:Activity() {
                 ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
                 ContactsContract.CommonDataKinds.Phone.STARRED)
             val outcome=runCatching {
+                val organisations=mutableMapOf<Long,String>()
+                contentResolver.query(ContactsContract.Data.CONTENT_URI,
+                    arrayOf(ContactsContract.Data.CONTACT_ID,ContactsContract.CommonDataKinds.Organization.COMPANY),
+                    ContactsContract.Data.MIMETYPE+"=?",arrayOf(ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE),null)
+                    ?.use{org->while(org.moveToNext())organisations[org.getLong(0)]=org.getString(1).orEmpty()}
                 contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,columns,null,null,
                     ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" COLLATE LOCALIZED ASC")?.use { cursor ->
                     while(cursor.moveToNext()){
                         val name=cursor.getString(0) ?: continue
                         val phone=cursor.getString(1) ?: continue
-                        if(phone.isNotBlank())found.add(Contact(name,phone,"",cursor.getInt(3)==1))
+                        if(phone.isNotBlank())found.add(Contact(name,phone,organisations[cursor.getLong(2)].orEmpty(),cursor.getInt(3)==1))
                     }
                 }
             }
@@ -209,12 +218,16 @@ class IslandDialerActivity:Activity() {
         val q=search.text.toString().trim()
         if(q.isEmpty())return
         val matches=contacts.filter { it.name.contains(q,true) || it.phone.contains(q,true) ||
-            it.organisation.contains(q,true) }.take(100)
-        for((name,phone) in matches){
-            val v=label("$name  ·  $phone")
-            v.contentDescription="Choose $name, $phone"
-            v.setOnClickListener { CameraButtonSetup.feedback(v);number.setText(phone);number.setSelection(number.length()) }
-            results.addView(v,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(3) })
+            it.organisation.contains(q,true) }.groupBy{it.name to it.organisation}
+        for((identity,items) in matches){
+            results.addView(label(identity.first+(if(identity.second.isBlank())"" else " · ${identity.second}"),true))
+            for(contact in items){
+                val v=label(contact.phone)
+                v.contentDescription="Choose ${contact.name}, ${contact.phone}"
+                v.setOnClickListener { IslandPhone78.feedback(v);number.setText(contact.phone);number.setSelection(number.length()) }
+                v.setOnLongClickListener { assignSpeed(contact.phone);true }
+                results.addView(v,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(3) })
+            }
         }
         if(matches.isEmpty())results.addView(label("No matching contacts"))
     }
@@ -224,17 +237,41 @@ class IslandDialerActivity:Activity() {
             val v=label("★ ${contact.name} · ${contact.phone}")
             v.setOnClickListener{number.setText(contact.phone)}
             v.setOnLongClickListener{
-                val slot=(1..9).firstOrNull{WorkflowSetup.prefs(this).getString("phone78.speed.$it",null)==null} ?:1
-                WorkflowSetup.prefs(this).edit().putString("phone78.speed.$slot",contact.phone).apply()
-                android.widget.Toast.makeText(this,"Speed dial $slot saved",android.widget.Toast.LENGTH_SHORT).show();true
+                assignSpeed(contact.phone);true
             }
             results.addView(v)
+        }
+    }
+    private fun assignSpeed(phone:String){
+        if(phone.isBlank()){number.error="Enter a number before assigning speed dial";return}
+        val slots=(1..9).map{it.toString()}.toTypedArray()
+        android.app.AlertDialog.Builder(this).setTitle("Assign speed dial")
+            .setItems(slots){_,index->
+                WorkflowSetup.prefs(this).edit().putString("phone78.speed.${index+1}",phone).apply()
+                renderSpeed()
+            }.show()
+    }
+    private fun renderSpeed(){
+        if(!::speed.isInitialized)return
+        speed.removeAllViews()
+        val prefs=WorkflowSetup.prefs(this)
+        for(start in listOf(1,4,7)){
+            val line=row(speed)
+            for(slot in start..start+2){
+                val phone=prefs.getString("phone78.speed.$slot",null)
+                val v=label("$slot · ${phone ?: "Set"}",phone!=null)
+                v.setOnClickListener{if(phone==null)assignSpeed(number.text.toString()) else number.setText(phone)}
+                v.setOnLongClickListener{prefs.edit().remove("phone78.speed.$slot").apply();renderSpeed();true}
+                line.addView(v,LinearLayout.LayoutParams(0,dp(45),1f))
+            }
         }
     }
     private fun chooseSim(){
         val telecom=getSystemService(TELECOM_SERVICE) as TelecomManager
         val accounts=telecom.callCapablePhoneAccounts
-        if(accounts.isEmpty())return
+        if(accounts.isEmpty()){
+            android.widget.Toast.makeText(this,"Android will choose the available SIM",android.widget.Toast.LENGTH_SHORT).show();return
+        }
         val names=accounts.map{telecom.getPhoneAccount(it)?.label?.toString() ?:it.id}
         android.app.AlertDialog.Builder(this).setTitle("Outgoing SIM")
             .setItems(names.toTypedArray()){_,index->selectedSim=accounts[index]}.show()
@@ -275,7 +312,11 @@ class IslandDialerActivity:Activity() {
                         CallLog.Calls.INCOMING_TYPE->"Incoming";else->"Outgoing"}
                     val date=android.text.format.DateFormat.getDateFormat(this).format(java.util.Date(cursor.getLong(2)))
                     val v=label("$kind · $phone · $date")
-                    v.setOnClickListener{number.setText(phone)}
+                    v.setOnClickListener{number.setText(phone);number.setSelection(number.length())}
+                    v.setOnLongClickListener{
+                        startActivity(Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                            .putExtra(ContactsContract.Intents.Insert.PHONE,phone));true
+                    }
                     recent.addView(v)
                 }
             }

@@ -38,10 +38,20 @@ class IslandPhoneSettingsActivity:Activity(){
         body.removeAllViews()
         body.addView(label("CALL ISLAND · ${IslandPhone78.shape(this).uppercase()}",true))
         add("Preview incoming call"){
+            val frame=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL
+                setPadding(dp(12),dp(12),dp(12),dp(12))
+                background=plate15(skin.page,skin.border,skin.corners)}
+            frame.addView(label("◉  Incoming call · Saved contact",true))
+            frame.addView(label("+256 700 000 000 · SIM 1"))
+            val actions=LinearLayout(this)
+            actions.addView(label("Answer",true),LinearLayout.LayoutParams(0,dp(60),1f))
+            actions.addView(label("Decline"),LinearLayout.LayoutParams(0,dp(60),1f))
+            frame.addView(actions)
+            frame.addView(label("Silence                    Full screen"))
+            frame.addView(label("${IslandPhone78.value(this,"size","STANDARD")} · " +
+                "${IslandPhone78.value(this,"position","CENTRE")} · ${IslandPhone78.shape(this)}"))
             AlertDialog.Builder(this).setTitle("Call Island preview")
-                .setMessage("Incoming call · Saved contact\nSIM 1\n\nAnswer          Decline\nSilence          Full screen\n\n"+
-                    "${IslandPhone78.value(this,"size","STANDARD")} · ${IslandPhone78.value(this,"position","CENTRE")}")
-                .setPositiveButton("Done",null).show()
+                .setView(frame).setPositiveButton("Done",null).show()
         }
         add("Size · ${IslandPhone78.value(this,"size","STANDARD")}"){
             choice("Call Island size",IslandPhone78.sizes,IslandPhone78.value(this,"size","STANDARD")){

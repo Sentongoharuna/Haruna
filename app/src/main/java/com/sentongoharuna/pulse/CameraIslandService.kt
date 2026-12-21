@@ -316,7 +316,9 @@ class CameraIslandService:Service() {
             background=CameraLayout21.face(this@CameraIslandService,selected,12,look)
             setTextColor(if(selected)look.accent else look.ink)
             minimumHeight=px15(48);setPadding(px15(3),px15(5),px15(3),px15(5))
-            setOnClickListener{if(IslandAlerts.on(this@CameraIslandService,"touch") && IslandOptions(prefs,page).on("haptic"))performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);fn()}
+            setOnClickListener{if(IslandInCallService.active()!=null)IslandPhone78.feedback(this)
+                else if(IslandAlerts.on(this@CameraIslandService,"touch") && IslandOptions(prefs,page).on("haptic"))performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                fn()}
         }
         host.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(px15(3),px15(3),px15(3),px15(3))})
     }
@@ -601,7 +603,7 @@ class CameraIslandService:Service() {
             background=CameraLayout21.face(this@CameraIslandService,primary,12,look)
         }
         val gesture=IslandPhone78.value(this,"answerGesture","TAP")
-        if(id!="answer" || gesture=="TAP")button.setOnClickListener{button.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);action()}
+        if(id!="answer" || gesture=="TAP")button.setOnClickListener{IslandPhone78.feedback(button);action()}
         else if(gesture=="HOLD"){
             button.setOnClickListener{Toast.makeText(this,"Hold to answer",Toast.LENGTH_SHORT).show()}
             button.setOnLongClickListener{button.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);action();true}
@@ -609,7 +611,7 @@ class CameraIslandService:Service() {
             var start=0f
             button.setOnTouchListener{_,e->when(e.actionMasked){
                 MotionEvent.ACTION_DOWN->{start=e.rawX;true}
-                MotionEvent.ACTION_UP->{if(abs(e.rawX-start)>px15(64)){button.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);action()}else
+                MotionEvent.ACTION_UP->{if(abs(e.rawX-start)>px15(64)){IslandPhone78.feedback(button);action()}else
                     Toast.makeText(this,"Swipe to answer",Toast.LENGTH_SHORT).show();true}
                 else->true
             }}
