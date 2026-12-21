@@ -349,7 +349,7 @@ class DevelopUgandaDirectorOverlayView(
             if (pinnedMissing) append("HELD SUBJECT LOST • TAP TO SELECT AGAIN\n")
             else if (previouslySeenWithoutBox()) append("SEARCHING FOR SUBJECT\n")
             append(counts.ifEmpty { "NO MATCHING SUBJECTS IN FRAME" })
-            sceneReading06?.let { append("\nOBSERVED  •  ${it.event}  •  Seen approximately ${it.unique}") }
+            sceneReading06?.let { append("\nOBSERVED  •  ${it.event}  •  Appearances ~${it.unique}\nCROSSINGS  •  ${it.crossings}") }
             if (target != null) {
                 append("\n$recognitionFocus")
                 append("\nTRACKED  ${target.label}  •  SCORE ${(target.score * 100f).roundToInt()}%")
@@ -980,7 +980,8 @@ class DevelopUgandaDirectorOverlayView(
         itemsWidth = inputWidth
         itemsHeight = inputHeight
         typedCounts = candidates.groupingBy { it.label }.eachCount().toSortedMap()
-        if(trackingMode!="ACTION") sceneReading06=sceneLog06.update(now,candidates,inputWidth,inputHeight)
+        if(trackingMode!="ACTION") sceneReading06=sceneLog06.update(now,candidates,inputWidth,inputHeight,
+            WorkflowSetup.prefs(context).getString("tool06.line","VERTICAL") ?: "VERTICAL")
         val previous = typedTarget
         val followed = previous?.let { if (pinAfterTap) DevelopUgandaTypedDetector.followHeld(it, candidates) else DevelopUgandaTypedDetector.follow(it, candidates) }
         val x = trackingAnchorX
