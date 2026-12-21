@@ -287,6 +287,7 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 }
                 shot(key+"Live")
                 click("is17_key_options57")
+                click("is17_key_islands63")
                 waitFor("Customise"){shown("du57_upper57")}
                 if(page==DevelopUgandaCameraPage.MAIN){
                     for(stage in ProductionPath56.stages){

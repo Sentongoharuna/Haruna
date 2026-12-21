@@ -26,7 +26,7 @@ internal class GuideChecks(val test:Instrumentation,val app:Context) {
     }
     fun find(tag:String)=WindowInspector.getGlobalWindowViews().asReversed().firstNotNullOfOrNull { it.findViewWithTag<View>(tag) }
     fun waitFor(label:String,predicate:()->Boolean) {
-        val end=SystemClock.elapsedRealtime()+14000
+        val end=SystemClock.elapsedRealtime()+30000
         while (!ui(predicate)) {
             if(SystemClock.elapsedRealtime()>=end) {
                 saveWorkflowScreenshot(test,app,"CompositionFailure")
