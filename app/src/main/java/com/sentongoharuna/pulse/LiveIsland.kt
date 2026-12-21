@@ -319,6 +319,12 @@ internal class LiveIsland private constructor(
         key(widgets63,"field58","Field Monitor   /   Widget studio"){
             if(canOpenWorkflow()){fold(false);Field58.show(a,page)}
         }
+        key(widgets63,"music63","Bottom music spectrum   ON / OFF"){
+            val prefs=WorkflowSetup.prefs(a)
+            val enabled=!prefs.getBoolean("music63.edge",true)
+            prefs.edit().putBoolean("music63.edge",enabled).apply()
+            buttons["music63"]?.text="Bottom music spectrum   ${if(enabled)"ON" else "OFF"}"
+        }
         val group57=row()
         key(group57,"top57","Status"){modes57.openStatus()}
         key(group57,"modes57","Modes"){modes57.openModes()}
@@ -498,6 +504,7 @@ internal class LiveIsland private constructor(
         buttons["next"]?.setTextColor(accent)
     }
     private val top62=Top62(a,page,::invoke62){modes57.feedback("step")}
+    private val musicEdge63=MusicEdge63(a)
     private val foot62=TextView(a).apply{
         gravity=Gravity.CENTER;isFocusable=true;tag="is62_footer";visibility=GONE;textSize=14f
         background=Field58.face(a,Field58.sky,9)
@@ -517,6 +524,7 @@ internal class LiveIsland private constructor(
         isClickable=false;isFocusable=false
         post { if(isAttachedToWindow)bringToFront() }
         addView(top62,LayoutParams(-1,-1))
+        addView(musicEdge63,LayoutParams(-1,dp(46),Gravity.BOTTOM))
         buildPanel()
         addView(foot62,LayoutParams(1,dp(48)))
         bubble.apply{
