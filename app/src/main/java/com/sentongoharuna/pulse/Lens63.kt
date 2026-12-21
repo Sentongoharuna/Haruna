@@ -150,7 +150,7 @@ internal class Lens63(private val a:Activity,private val camera:Cam19,
     }
     private fun restore(){
         val code=if(temp>=0)temp else saved
-        val u=if(code<0)1f else code/10001/10000f
+        val u=if(code<0 && Camera65Layout.hand(a)=="Left")0f else if(code<0)1f else code/10001/10000f
         val v=if(code<0).73f else code%10001/10000f
         at(range.left+((range.width()-span)*u).roundToInt(),range.top+((range.height()-row)*v).roundToInt())
     }
@@ -176,8 +176,7 @@ internal class Lens63(private val a:Activity,private val camera:Cam19,
     fun arrange(safe:Rect,shape:String,suppress:Boolean){
         if(held)return
         val id=prefix+shape+".Lens.xy"
-        val defaultPlace=when(Camera65Layout.hand(a)){"Left"->2;"Right","Both"->3;else->0}
-        val pos=prefs.getInt(prefix+"Lens.place",defaultPlace).coerceIn(0,4)
+        val pos=prefs.getInt(prefix+"Lens.place",0).coerceIn(0,4)
         val size=prefs.getInt(prefix+"Lens.size",0).coerceIn(0,2)
         if(key!=id || pos!=place){
             key=id;place=pos;saved=prefs.getInt(key,-1);temp=-1;wake()

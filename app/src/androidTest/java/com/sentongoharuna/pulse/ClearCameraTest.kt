@@ -212,7 +212,7 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
             DevelopUgandaTypedDetector(app).use { detector ->
                 val positions = mutableListOf<List<Int>>()
                 for (time in listOf(400000L, 1300000L, 1900000L, 4200000L)) {
-                    val frame = requireNotNull(original.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, 512, 512))
+                    val frame = requireNotNull(original.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, 512, 512)).copy(Bitmap.Config.ARGB_8888, false)
                     val tagged = requireNotNull(labeled.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST))
                     if(time==400000L){
                         saveCommittedFrame57(app,"Camera65Tool06Clean",frame)
