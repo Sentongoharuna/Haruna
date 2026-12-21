@@ -404,7 +404,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (TrackerControls.get(this, TrackerControls.Setting.RECOGNITION_SCORE) == "STRICT") .55f else .30f,
         if (v255SubjectTracking in setOf(ParticipantRoster.MODE, ObjectReferenceMemory.MODE))
             ParticipantRoster.exportIds(this) else emptyList(),
-        WorkflowSetup.prefs(this).getString("tool06.line","VERTICAL") ?: "VERTICAL")
+        WorkflowSetup.prefs(this).getString("tool06.line","VERTICAL") ?: "VERTICAL",
+        WorkflowSetup.prefs(this).getString("tool06.session","GENERAL") ?: "GENERAL")
     internal fun markRecognitionChange() {
         if (f9ActiveTake != null && mainControlsEnabled() && recognitionStatusAtNs > 0L) {
             recognitionTimeline.update((v255RecordedDurationNs + (SystemClock.elapsedRealtimeNanos() - recognitionStatusAtNs)) / 1000,

@@ -150,7 +150,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: ${{ github.event_name == 'push' && fromJSON('["gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]') || fromJSON('["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]') }}
+        check: ${{ github.event_name == 'push' && fromJSON('["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]') || fromJSON('["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]') }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5

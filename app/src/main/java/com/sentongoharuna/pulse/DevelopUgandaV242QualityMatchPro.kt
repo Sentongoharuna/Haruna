@@ -543,6 +543,14 @@ object DevelopUgandaV242QualityMatchPro {
                         activity.markRecognitionChange();refresh()
                     }
                     box.addView(v253LiveValue("Line crossings count a tracked object once per appearance. Use Saved References for named stock items. A passage shows direction, not proof of loading or unloading."))
+                    box.addView(v253SubLabel("SESSION LABEL • CHOSEN BY OPERATOR"))
+                    v253ChoiceGrid(box,listOf("GENERAL" to "GENERAL","ROAD" to "ROAD",
+                        "STOCK RECEIVING" to "STOCK RECEIVING","STOCK DISPATCH" to "STOCK DISPATCH",
+                        "CONSTRUCTION" to "CONSTRUCTION"),
+                        { WorkflowSetup.prefs(activity).getString("tool06.session","GENERAL") ?: "GENERAL" }){session->
+                        WorkflowSetup.prefs(activity).edit().putString("tool06.session",session).apply()
+                        activity.markRecognitionChange();refresh()
+                    }
                     box.addView(v253SubLabel("RECOGNITION MEMORY"))
                     box.addView(v253MiniAction("SCAN FRAME AND NAME") {
                         setDrawer(false)

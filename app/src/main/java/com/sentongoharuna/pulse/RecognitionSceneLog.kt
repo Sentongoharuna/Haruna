@@ -6,6 +6,8 @@ import kotlin.math.hypot
 
 /** Conservative, bounded observations from detector boxes. No inferred intent or identity. */
 internal class RecognitionSceneLog {
+    data class Event(val atMs:Long,val category:String,val description:String,val kind:String,
+                     val confidence:Float)
     data class Reading(val counts: String, val event: String, val unique: Int, val crossings:String,
                        val eventAtMs:Long)
     private data class Track(var label:String,var box:Rect,var seen:Long,var movingSince:Long=0L,
@@ -16,8 +18,14 @@ internal class RecognitionSceneLog {
     private var lastEventAt=0L
     private var total=0
     private val passed=linkedMapOf<String,Int>()
+    private val history=mutableListOf<Event>()
     private var axisBefore=""
-    fun reset(){tracks.clear();next=0;total=0;passed.clear();axisBefore="";lastEvent="Waiting for a visible subject";lastEventAt=0L}
+    fun events():List<Event> = history.toList()
+    fun reset(){tracks.clear();next=0;total=0;passed.clear();history.clear();axisBefore="";lastEvent="Waiting for a visible subject";lastEventAt=0L}
+    private fun note(at:Long,item:DevelopUgandaTypedDetector.Subject,kind:String,description:String){
+        lastEvent=description;lastEventAt=at
+        if(history.size<5000)history.add(Event(at,item.category,description,kind,item.score))
+    }
     fun update(timeMs:Long,items:List<DevelopUgandaTypedDetector.Subject>,width:Int,height:Int,
                countingLine:String="VERTICAL"):Reading {
         if(width<=0 || height<=0)return Reading("No frame",lastEvent,total,"No crossings",lastEventAt)
@@ -35,7 +43,7 @@ internal class RecognitionSceneLog {
             if(match==null){
                 val id=++next;total++;tracks[id]=Track(item.label,Rect(item.bounds),timeMs)
                 used.add(id)
-                if(timeMs-lastEventAt>600){lastEvent="${item.label} appeared in frame";lastEventAt=timeMs}
+                if(timeMs-lastEventAt>600)note(timeMs,item,"APPEAR","${item.label} appeared in frame")
             }else{
                 val (id,t)=match;used.add(id)
                 val oldX=t.box.centerX().toFloat()/width
@@ -47,7 +55,7 @@ internal class RecognitionSceneLog {
                         val direction=if(abs(centerX-oldX)>=abs(centerY-oldY))
                             if(centerX>oldX)"right" else "left"
                         else if(centerY>oldY)"down" else "up"
-                        lastEvent="${item.label} moving $direction";lastEventAt=timeMs
+                        note(timeMs,item,"MOVE","${item.label} moving $direction")
                     }
                 }
                 val before=if(axis=="HORIZONTAL")oldY else oldX
@@ -59,7 +67,7 @@ internal class RecognitionSceneLog {
                         else if(after>before)"left → right" else "right → left"
                     val key="${item.label} $direction"
                     passed[key]=(passed[key]?:0)+1
-                    lastEvent="${item.label} crossed $direction";lastEventAt=timeMs
+                    note(timeMs,item,"CROSS","${item.label} crossed $direction")
                 }
                 t.box=Rect(item.bounds);t.seen=timeMs
             }
@@ -67,7 +75,8 @@ internal class RecognitionSceneLog {
         val expired=tracks.filterValues{timeMs-it.seen>1800}.keys.toList()
         for(id in expired){
             val departed=tracks.remove(id) ?: continue
-            if(timeMs-lastEventAt>1200){lastEvent="${departed.label} left view";lastEventAt=timeMs}
+            if(timeMs-lastEventAt>1200){lastEvent="${departed.label} left view";lastEventAt=timeMs
+                if(history.size<5000)history.add(Event(timeMs,departed.label,lastEvent,"EXIT",1f))}
         }
         val counts=observations.groupingBy{it.label}.eachCount().toSortedMap()
             .entries.joinToString("  ·  "){"${it.key} ${it.value}"}.ifEmpty{"No confirmed subjects"}

@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.content.Intent
+import androidx.core.content.FileProvider
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -130,6 +132,25 @@ internal class TakeReplayDesk(
                 seek.max = (duration - 1L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
                 seek.isEnabled = true
                 val decisions = saved?.decisions().orEmpty()
+                val observed=RecognitionEventArchive.read(context,uri)
+                if(observed.isNotEmpty()){
+                    markers.addView(action("Tool 06 events · ${observed.size}"){
+                        val rows=observed.map{ "${stamp(it.atMs)}  ${it.description}" }.toTypedArray()
+                        AlertDialog.Builder(camera).setTitle("Observed scene events").setItems(rows){_,i->
+                            seek.progress=observed[i].atMs.coerceIn(0L,seek.max.toLong()).toInt()
+                        }.setNegativeButton("Close",null).show()
+                    })
+                    markers.addView(action("Share Tool 06 CSV"){
+                        runCatching {
+                            val file=RecognitionEventArchive.csv(context,uri)
+                            val link=FileProvider.getUriForFile(camera,camera.packageName+".camera.report",file)
+                            camera.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND)
+                                .setType("text/csv").putExtra(Intent.EXTRA_STREAM,link)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Share observed events"))
+                        }.onFailure { AlertDialog.Builder(camera).setMessage(it.message ?: "CSV unavailable")
+                            .setPositiveButton("OK",null).show() }
+                    })
+                }
                 if (decisions.isNotEmpty()) {
                     markers.addView(action("Camera decisions · ${decisions.size}") {
                         val rows = decisions.map { "${stamp(it.ms)}  ${it.label}" }.toTypedArray()

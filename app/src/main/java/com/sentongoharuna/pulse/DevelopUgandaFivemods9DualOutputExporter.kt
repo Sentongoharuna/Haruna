@@ -481,6 +481,10 @@ class DevelopUgandaFivemods9DualOutputExporter(
                             } else if (previous != null) {
                                 val variant = if (request.replayResult == null) "RECOGNITION" else "REPLAY_CORRECTED"
                                 val uri = publish(temp, request.take.takeId, variant)
+                                overlays.filterIsInstance<RecognitionVideoOverlay>().firstOrNull()?.let { layer ->
+                                    runCatching { RecognitionEventArchive.save(context,request.cleanUri,layer.eventsSnapshot()) }
+                                        .onFailure { android.util.Log.w("DU_TOOL06","Event ledger unavailable",it) }
+                                }
                                 previous.copy(recognitionUri = uri, detail = previous.detail + " • BOXES AND NAMES SAVED")
                             } else {
                                 val brandUri = publish(temp, request.take.takeId,if(faceLayer!=null) (if(smaller48)"FACIAL_ANALYSIS_FHD" else "FACIAL_ANALYSIS") else "BRAND")

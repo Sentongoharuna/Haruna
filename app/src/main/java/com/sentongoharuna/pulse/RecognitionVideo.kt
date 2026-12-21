@@ -11,12 +11,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 internal data class RecognitionSetting(val mode: String, val minimumScore: Float, val people: List<String> = emptyList(),
-                                       val countingLine:String="VERTICAL") {
+                                       val countingLine:String="VERTICAL", val session:String="GENERAL") {
     val enabled get() = DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION" && (mode != ParticipantRoster.MODE || people.isNotEmpty())
 }
 
 data class RecognitionCue(val startUs: Long, val mode: String, val minimumScore: Float, val people: List<String> = emptyList(),
-                          val countingLine:String="VERTICAL")
+                          val countingLine:String="VERTICAL",val session:String="GENERAL")
 
 internal class RecognitionTimeline {
     private val cues = mutableListOf<RecognitionCue>()
@@ -25,10 +25,10 @@ internal class RecognitionTimeline {
         val last = cues.lastOrNull()
         val mode = if (setting.enabled) setting.mode else "OFF"
         if (last?.mode == mode && (mode == "OFF" || last.minimumScore == setting.minimumScore &&
-            last.people == setting.people && last.countingLine == setting.countingLine)) return
+            last.people == setting.people && last.countingLine == setting.countingLine && last.session==setting.session)) return
         val at = maxOf(0, timeUs, last?.startUs ?: 0)
         if (last?.startUs == at) cues.removeAt(cues.lastIndex)
-        cues.add(RecognitionCue(at, mode, setting.minimumScore, setting.people.toList(),setting.countingLine))
+        cues.add(RecognitionCue(at, mode, setting.minimumScore, setting.people.toList(),setting.countingLine,setting.session))
     }
     fun finish() = cues.toList().takeIf { copy -> copy.any { it.mode != "OFF" } }.orEmpty()
 }
@@ -48,11 +48,16 @@ internal class RecognitionFrames {
             val r = item.bounds
             RectF(r.left * w / width, r.top * h / height, r.right * w / width, r.bottom * h / height)
         }
-        boxes.forEach { canvas.drawRect(it, outline) }
+        boxes.forEachIndexed { index, box ->
+            outline.color=if(objects[index].score<.45f)0xffffbd64.toInt() else Color.rgb(72,255,193)
+            canvas.drawRect(box,outline)
+        }
         val occupied = mutableListOf<RectF>()
         for ((index, item) in objects.withIndex()) {
             val box = boxes[index]
-            val labelText = android.text.TextUtils.ellipsize(item.label, ink, (w - 2 * pad).coerceAtLeast(1f),
+            val caption="${item.label}  ${(item.score*100).roundToInt()}%"+
+                if(item.score<.45f)"  ?" else ""
+            val labelText = android.text.TextUtils.ellipsize(caption, ink, (w - 2 * pad).coerceAtLeast(1f),
                 android.text.TextUtils.TruncateAt.END).toString()
             val tw = (ink.measureText(labelText) + 2 * pad).coerceAtMost(w)
             val th = (ink.descent() - ink.ascent() + 2 * pad).coerceAtMost(h)
@@ -93,7 +98,12 @@ internal class RecognitionVideoOverlay(
     private val scene = RecognitionSceneLog()
     private val sceneInk = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; typeface=Typeface.create("sans-serif",Typeface.NORMAL) }
     private val scenePlate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0xb9091720.toInt() }
+    private val countingRule=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+        color=0x9586caff.toInt();style=Paint.Style.STROKE;strokeWidth=2f
+        pathEffect=DashPathEffect(floatArrayOf(12f,9f),0f)
+    }
     private var lastUs = Long.MIN_VALUE
+    fun eventsSnapshot():List<RecognitionSceneLog.Event> = scene.events()
 
     override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
         if (lastUs == presentationTimeUs) return
@@ -115,11 +125,15 @@ internal class RecognitionVideoOverlay(
             val reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height,cue.countingLine)
             // Put the factual scene log in the encoded frames, separate from screen-only controls.
             val w=canvas.width.toFloat();val h=canvas.height.toFloat()
+            when(cue.countingLine){
+                "VERTICAL"->canvas.drawLine(w*.5f,0f,w*.5f,h,countingRule)
+                "HORIZONTAL"->canvas.drawLine(0f,h*.5f,w,h*.5f,countingRule)
+            }
             val size=(minOf(w,h)/42f).coerceIn(13f,43f)
             val pad=size*.55f
             sceneInk.textSize=size
             fun clock(ms:Long)=String.format(Locale.US,"%02d:%02d",ms/60000,(ms/1000)%60)
-            val lines=listOf("TOOL 06  •  ${clock(presentationTimeUs/1000)}",reading.counts,
+            val lines=listOf("TOOL 06  •  ${clock(presentationTimeUs/1000)}  •  ${cue.session} (operator)",reading.counts,
                 "${clock(reading.eventAtMs)}  ${reading.event}  •  Appearances ~${reading.unique}",reading.crossings)
             val lineHeight=size*1.35f
             val panelHeight=lineHeight*lines.size+pad*2
