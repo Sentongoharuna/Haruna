@@ -1110,7 +1110,7 @@ internal class LiveIsland private constructor(
             buttons["inspect62"]?.isEnabled=can && !economy && preview is androidx.camera.view.PreviewView
             if(inspect && now>=refresh62 && preview is androidx.camera.view.PreviewView && details.scrollY<dp(520)){
                 refresh62=now+900
-                val source=runCatching{preview.bitmap}.getOrNull()
+                val source=runCatching{this@LiveIsland.engine.previewFrame()}.getOrNull()
                 if(source!=null){
                     val side=(min(source.width,source.height)/(2*inspect62)).coerceAtLeast(1)
                     val cut=android.graphics.Bitmap.createBitmap(source,(source.width-side)/2,(source.height-side)/2,side,side)
