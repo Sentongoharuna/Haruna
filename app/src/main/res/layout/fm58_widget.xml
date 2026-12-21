@@ -2,7 +2,7 @@
     android:orientation="vertical" android:paddingHorizontal="10dp" android:paddingVertical="4dp" android:background="@drawable/fm58_panel">
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
         <android.widget.TextView android:id="@+id/fm58_title" android:layout_marginEnd="4dp" android:layout_width="0dp" android:layout_height="match_parent"
-        android:gravity="center_vertical|start" android:text="DU  60   /   MAIN" android:textColor="#84E7FF" android:textSize="15sp"
+        android:gravity="center_vertical|start" android:text="DU  61   /   MAIN" android:textColor="#84E7FF" android:textSize="15sp"
         android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"
         android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="15sp" android:autoSizeStepGranularity="1sp" android:layout_weight="1" android:letterSpacing="0.05"/>
         <android.widget.TextView android:id="@+id/fm58_stamp" android:layout_width="66dp" android:layout_height="match_parent"

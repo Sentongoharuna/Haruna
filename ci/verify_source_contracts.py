@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29870' in gradle and 'versionName = "298.70-edge"' in gradle,
+need('versionCode = 29871' in gradle and 'versionName = "298.71-signals"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -914,7 +914,7 @@ for filename, markers in {
     for token in markers:
         need(token in read(filename), filename+" missing Camera 58 feature "+token)
 picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
-for marker in ("codex/du29870-camera60", '["gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.70-edge", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du29871-camera61", '["gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.71-signals", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -924,18 +924,18 @@ for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "va
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera60"' in gradle and
-     'DU Camera 60' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera60' in recovery_workflow,
-     "Camera 60 must install beside Camera 31")
+need('applicationIdSuffix = ".camera61"' in gradle and
+     'DU Camera 61' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera61' in recovery_workflow,
+     "Camera 61 must install beside Camera 31")
 for anchor in (
-    "      - 'codex/du29870-regression'",
-    'versionCode = 29870',
-    'versionName = "298.70-edge"',
+    "      - 'codex/du29871-regression'",
+    'versionCode = 29871',
+    'versionName = "298.71-signals"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29870-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29871-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1337,7 +1337,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.70-edge",
+    "release": "298.71-signals",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),
@@ -1386,6 +1386,14 @@ for file,tokens in {
     "LiveIsland.kt":["modes57.alert!=null && Pro59.spec(a).oneAlert"],
     "MonitorWidget58.kt":["Widget60.gauge","Widget60.stages","Widget60.shortcuts","setChronometer"],
     "Widget60.kt":["Dual meter","Ring","Scale","intArrayOf(1,3,5,0,2,4)"],
+}.items():
+    for token in tokens: need(token in read(file),file+" requires "+token)
+for file,tokens in {
+    "SignalPanel61.kt":["fm61_lamp","fm61_reel","session?.since","d.warning","on(\"rotate61\")","on(\"pulse61\")"],
+    "IslandMeter.kt":["two61","beacon61","micro61"],
+    "IslandSignals61.kt":["class Strip","SignalLights.Sample","CHARGE"],
+    "LiveIsland.kt":["strip61.render","meter.sub61","cycle61"],
+    "MonitorWidget58.kt":["SignalPanel61.watch","SizeF(224f,98f)","AppWidgetManager.EXTRA_APPWIDGET_ID"],
 }.items():
     for token in tokens: need(token in read(file),file+" requires "+token)
 print("PASS: committed-source contracts verified")

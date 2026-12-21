@@ -21,6 +21,12 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     private val face60=ToolFace60(this)
     private val bound60=RectF()
     var line=""
+    var sub61=""
+    var tint61=SignalPanel61.cyan
+    var beacon61=true
+    private val micro61=TextPaint(Paint.ANTI_ALIAS_FLAG).apply{typeface=Typeface.MONOSPACE;textSize=10.5f*d}
+    private var old61=""
+    private var shift61=0L
     var hue=SignalLights.MINT
     var model30:Instrument30?=null
     var surface=0xff040a11.toInt()
@@ -78,8 +84,11 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
         }
         ink.style=Paint.Style.STROKE;ink.strokeWidth=d
+        val two61=sub61.isNotEmpty() && !minimal && w>(if(wave)191f else 141f)*d &&
+            height-2*edge>=33*d && label.textSize<=16*d && aim==null
+        if(old61!=sub61){old61=sub61;shift61=time}
         val instrument=model30
-        if(instrument!=null && !minimal && w>95*d){
+        if(!two61 && instrument!=null && !minimal && w>95*d){
             val y=height-edge-3.5f*d
             ink.strokeWidth=1.15f*d
             for(i in -5..5){
@@ -88,7 +97,7 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
                 canvas.drawLine(pos,y,pos,y-(if(i%5==0)2.8f else 1.4f)*d,ink)
             }
         }
-        if(scale58 && instrument==null && !rolling && !loading && !wave && !minimal && w>125*d){
+        if(!two61 && scale58 && instrument==null && !rolling && !loading && !wave && !minimal && w>125*d){
             val y=height-edge-3*d
             ink.strokeWidth=d
             for(i in -8..8){
@@ -119,16 +128,27 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
                 ink.alpha=if(motion && pulse)(115+100*cos(time*.0055)).toInt() else 130
                 canvas.drawCircle(x,half,9*d,ink);ink.alpha=255
             }
+            if(!rolling && beacon61 && motion && pulse && !minimal){
+                val phase=(time%2100L)/2100f
+                ink.style=Paint.Style.STROKE;ink.strokeWidth=d
+                ink.alpha=(168*(1f-phase)).toInt()
+                canvas.drawCircle(x,half,(5f+phase*6f)*d,ink)
+                ink.alpha=255
+                postInvalidateDelayed(85L)
+            }
             if(!rolling && scale58){
                 ink.style=Paint.Style.STROKE;ink.strokeWidth=d*1.3f
                 repeat(4){canvas.drawArc(x-8*d,half-8*d,x+8*d,half+8*d,10f+it*90f,65f,false,ink)}
             }
             ink.style=Paint.Style.FILL
+            if(!rolling && beacon61 && pulse && motion && time%2100L>1150L){
+                ink.style=Paint.Style.STROKE;ink.strokeWidth=d*1.3f
+            }
             canvas.drawCircle(x,half,if(rolling)5.5f*d else 4.3f*d,ink)
         }
         val left=36*d
         val space=w-left-(if(wave)68 else 30)*d
-        val baseline=half-(label.ascent()+label.descent())*.5f
+        val baseline=half-(label.ascent()+label.descent())*.5f-(if(two61)6.1f*d else 0f)
         canvas.save()
         canvas.clipRect(left-2*d,edge,w-23*d,height-edge)
         canvas.translate(0f,8*d*(1f-morph))
@@ -145,7 +165,17 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
             postInvalidateDelayed(33L)
         }else canvas.drawText(TextUtils.ellipsize(line,label,max(1f,space),TextUtils.TruncateAt.END).toString(),left,baseline,label)
         canvas.restore()
+        if(two61){
+            val ease=if(motion && liquid)((time-shift61)/180f).coerceIn(0f,1f) else 1f
+            micro61.color=tint61
+            micro61.alpha=(255*ease).toInt()
+            val y=half+8.1f*d-(micro61.ascent()+micro61.descent())*.5f
+            val sub=TextUtils.ellipsize(sub61,micro61,space,TextUtils.TruncateAt.END)
+            canvas.drawText(sub,0,sub.length,left,y+2*d*(1-ease),micro61)
+            if(ease<1f)postInvalidateOnAnimation()
+        }
         if(wave){
+            ink.style=Paint.Style.STROKE
             ink.color=hue;ink.strokeWidth=1.75f*d
             if(time-at45>450L || at45==0L){
                 meter45=Studio41.on(context,feed.page,86)

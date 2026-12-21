@@ -1,7 +1,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="242dp" android:minHeight="160dp"
-    android:minResizeWidth="224dp" android:minResizeHeight="160dp"
+    android:minResizeWidth="224dp" android:minResizeHeight="98dp"
     android:targetCellWidth="4" android:targetCellHeight="3"
-    android:initialLayout="@layout/fm58_widget" android:previewLayout="@layout/fm58_widget"
+    android:initialLayout="@layout/fm61_watch" android:previewLayout="@layout/fm61_watch"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
     android:description="@string/fm58_explain" android:updatePeriodMillis="1800000"/>

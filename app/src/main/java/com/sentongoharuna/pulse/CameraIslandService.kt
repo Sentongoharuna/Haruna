@@ -366,7 +366,7 @@ class CameraIslandService:Service() {
         IslandAlerts.moving(heading,move)
         bar.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
         bar.addView(text(if(open)"⌃" else "⌄",18f,look.accent),LinearLayout.LayoutParams(px15(31),px15(thickness)))
-        if(option("animate") && move){
+        if(option("animate") && move && Field58.on(this,page,"beacon61")){
             pulses=ValueAnimator.ofFloat(.55f,1f).apply{
                 duration=950;repeatMode=ValueAnimator.REVERSE;repeatCount=ValueAnimator.INFINITE
                 addUpdateListener{light.alpha=it.animatedValue as Float};start()
@@ -470,10 +470,18 @@ class CameraIslandService:Service() {
             val caption=alert ?: if(live==null && music.playing && option("name21"))"♫   "+music.heading else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(heading.text!=caption)heading.text=caption
             if(alert!=null)light.setTextColor(look.accent) else if(live==null && tasks.isNotEmpty())light.setTextColor(SignalLights.ICE)
-            signalLine?.text="●  "+sample.power+"    ●  "+sample.space+"    ●  "+sample.thermal
+            val rich61=Field58.on(this@CameraIslandService,page,"island61")
+            if(rich61){
+                val data=IslandSignals61.read(sample,rules)
+                signalLine?.text=IslandSignals61.summary(data)
+                signalLine?.contentDescription=data.joinToString(", "){it.title+" "+it.value}
+                if(alert==null && live==null && tasks.isEmpty() && !music.playing && flag.second!=SignalLights.RED && flag.second!=SignalLights.GOLD)
+                    light.setTextColor(SignalPanel61.mint)
+            }else signalLine?.text="●  "+sample.power+"    ●  "+sample.space+"    ●  "+sample.thermal
             signalLine?.setTextColor(if(flag.second==SignalLights.RED || flag.second==SignalLights.GOLD)flag.second else look.accent)
             light.contentDescription=flag.first
-            readings?.text="Power "+sample.power+"    /    "+sample.space+" free    /    "+sample.thermal+tasks.joinToString(""){"\n"+it}
+            readings?.text=if(rich61 && signalLine!=null)tasks.joinToString("\n") else
+                "Power "+sample.power+"    /    "+sample.space+" free    /    "+sample.thermal+tasks.joinToString(""){"\n"+it}
             loop.postDelayed(this,if(music.playing)500L else if(live!=null || tasks.isNotEmpty())1000L else 1200L)
         }
     }

@@ -57,6 +57,10 @@ internal class LiveIsland private constructor(
     private val feed=IslandFeed.forHost(a)
     private val modes57=IslandControls57(a,page,this,flags,feed,busy,{fold(false)},{placeAfterLayout57()})
     private val meter=IslandMeter(a,feed)
+    private val strip61=IslandSignals61.Strip(a)
+    private var detailed61=true
+    private var cycle61=true
+    private var pace61=4000L
     private val bubble=Chip59(a)
     private val liquidPath=android.graphics.Path()
     private val liquidInk=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -256,7 +260,9 @@ internal class LiveIsland private constructor(
             textSize=12f;gravity=Gravity.CENTER;setTextColor(0xffb7cde3.toInt())
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
-        column.addView(readout);column.addView(report)
+        column.addView(readout)
+        column.addView(strip61,LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,dp(2),0,dp(4))})
+        column.addView(report)
         key(row(),"field58","Field Monitor   /   Widget studio"){
             if(canOpenWorkflow()){fold(false);Field58.show(a,page)}
         }
@@ -378,6 +384,10 @@ internal class LiveIsland private constructor(
         Field58.remember(a,page)
         Pro59.attach(a,page)
         meter.scale58=Field58.on(a,page,"marks")
+        detailed61=Field58.on(a,page,"island61")
+        cycle61=Field58.on(a,page,"scan61")
+        pace61=longArrayOf(4000,2000,8000)[Field58.index(a,page,"pace61",3)]
+        meter.beacon61=detailed61 && Field58.on(a,page,"beacon61")
         host.findViewWithTag<View>("gi4_professional_record_tally")?.invalidate()
         host.findViewWithTag<View>("du_live_shutter")?.invalidate()
         val dock=host.findViewWithTag<View>("field58_dock")
@@ -1021,6 +1031,34 @@ internal class LiveIsland private constructor(
             (displayed.startsWith("Light") || channel=="ev") && ev!=null && range!=null->(ev-range.lower).toFloat()/(range.upper-range.lower).coerceAtLeast(1)
             else->null
         }
+        val device61=if(detailed61)IslandSignals61.read(sample,flags) else emptyList()
+        val observations61=if(detailed61)buildList<String>{
+            if(rolling && enabled("clock") && displayed!=clock)add(clock)
+            if(rolling && enabled("quality"))feed.fps?.let{add(String.format(Locale.US,"%.1f FPS",it))}
+            if(enabled("ev"))frame?.iso?.let{add("ISO "+it)}
+            if(enabled("focus") && focus!="AF —" && focus!=displayed && !mode().motion)add(focus)
+            if(rolling && enabled("quality"))feed.mbps()?.let{add(String.format(Locale.US,"%.1f Mb/s",it))}
+            if(enabled("zoom") && zoom!=null && !displayed.contains(zoom))add("LENS  "+zoom)
+            for(v in device61)if(!displayed.contains(v.value))add(v.title+"  "+v.value)
+            if(isEmpty())add(mode().title)
+        } else emptyList()
+        val visible61=when{
+            !detailed61 || meter.aim!=null || pick || voice.listening || notice!=null->""
+            rolling && displayed!=clock && enabled("clock")->clock
+            meter.loading && meter.fraction!=null->"SAVING  "+((meter.fraction?:0f)*100f).roundToInt()+"%"
+            event?.failed==true->"CHECK FILE"
+            event?.saved!=null->"SAVED"
+            else->observations61[if(cycle61 && meter.motion && !economy && (!rolling || enabled("ticker40")))
+                ((now/pace61)%observations61.size).toInt() else 0]
+        }
+        meter.sub61=visible61
+        meter.tint61=when{
+            !enabled("tints")->hue30
+            rolling && visible61==clock->SignalPanel61.red
+            event?.saved!=null->SignalPanel61.mint
+            event?.failed==true->SignalPanel61.gold
+            else->device61.firstOrNull{visible61.startsWith(it.title)}?.ink ?: hue30
+        }
         meter.invalidate()
         val side=when{
             modes57.alert!=null && Pro59.spec(a).oneAlert->if(rolling && enabled("clock"))clock.removePrefix("REC  ") else null
@@ -1064,6 +1102,7 @@ internal class LiveIsland private constructor(
         }
         bubble.setTextColor(when{hot || low->SignalLights.GOLD;side=="AF !"->SignalLights.GOLD;else->hue30})
         if(expanded){
+            strip61.render(device61)
             val can=canLeave()
             val bits=mutableListOf<String>()
             if(rolling)bits+=clock
@@ -1103,9 +1142,9 @@ internal class LiveIsland private constructor(
             if(rolling && feed.bytes>0)lines+=String.format(Locale.US,"%.1f MB",feed.bytes/1e6)
             if(item!=null)lines+=item
             if(enabled("ev"))frame?.iso?.let{lines+="ISO "+it}
-            if(enabled("heat") && sample?.heat!=null)lines+=sample.thermal
-            if(enabled("battery") && sample?.percent!=null)lines+="Power "+sample.power
-            if(enabled("storage") && sample?.free!=null)lines+=sample.space+" free"
+            if(!detailed61 && enabled("heat") && sample?.heat!=null)lines+=sample.thermal
+            if(!detailed61 && enabled("battery") && sample?.percent!=null)lines+="Power "+sample.power
+            if(!detailed61 && enabled("storage") && sample?.free!=null)lines+=sample.space+" free"
             if(rolling && enabled("marks") && feed.moments.isNotEmpty())lines+="Marks  "+feed.moments.size
             if(rolling && feed.picture31!=null){
                 feed.fps?.let{lines+=String.format(Locale.US,"%.1f fps",it)}

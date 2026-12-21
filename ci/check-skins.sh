@@ -17,7 +17,7 @@ save30(){
   fi
   if [[ -n "${observer:-}" ]]; then kill "$observer" 2>/dev/null || true; fi
   timeout 25s adb pull /sdcard/Pictures/develop.uganda/. skin-evidence/ || true
-  adb exec-out run-as com.sentongoharuna.pulse.camera60 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
+  adb exec-out run-as com.sentongoharuna.pulse.camera61 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
   adb logcat -d -s DU28 DU_DESIGN AndroidRuntime MediaCodecVideoRenderer TransformerInternal > skin-evidence/log.txt || true
 }
 trap save30 EXIT
@@ -25,7 +25,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera60)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera61)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 # Only handle an ANR belonging to the emulator launcher. Leave any app
 # failure in place so the screen capture and exit status still report it.
@@ -44,7 +44,10 @@ test -n "$runner"
 ) &
 observer=$!
 suite="${DU_LAYOUT_TEST:-skins30}"
-if [[ "$suite" == touchphone ]]; then
+if [[ "$suite" == monitorphone ]]; then
+  adb shell screenrecord --time-limit 170 --bit-rate 4300000 --size 720x1280 /sdcard/islands57.mp4 &
+  cap=$!
+elif [[ "$suite" == touchphone ]]; then
   adb shell screenrecord --time-limit 52 --bit-rate 3000000 --size 540x960 /sdcard/islands57.mp4 &
   cap=$!
 fi

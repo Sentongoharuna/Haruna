@@ -22,7 +22,11 @@ class MonitorWidget58:AppWidgetProvider(){
                 val m=AppWidgetManager.getInstance(c)
                 ids.filter{it>0 && m.getAppWidgetInfo(it)?.provider==ComponentName(c,MonitorWidget58::class.java)}.forEach{id->
                     runCatching{
-                        if(op=="page"||op=="camera")Panel58.advance(c,id,op)
+                        if(op=="page"||op=="camera"||op=="back")Panel58.advance(c,id,op)
+                        if(op.startsWith("pin.")){
+                            val key=op.substringAfter("pin.").toIntOrNull()
+                            if(key!=null && key in 0..29)Panel58.set(c,id,Field58.cameras[key/6],key%6)
+                        }
                         Panel58.update(c,m,id)
                     }.onFailure{android.util.Log.e("DU58","Widget refresh",it)}
                 }
@@ -33,7 +37,10 @@ class MonitorWidget58:AppWidgetProvider(){
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,options:Bundle)=send(c,intArrayOf(id),"refresh")
     override fun onReceive(c:Context,i:Intent){
         val prefix=c.packageName+".panel58."
-        if(i.action?.startsWith(prefix)==true)send(c,intArrayOf(i.getIntExtra("id",-1)),i.action.orEmpty().removePrefix(prefix))
+        if(i.action?.startsWith(prefix)==true){
+            val op=i.action.orEmpty().removePrefix(prefix)
+            send(c,intArrayOf(i.getIntExtra(if(op.startsWith("pin."))AppWidgetManager.EXTRA_APPWIDGET_ID else "id",-1)),op)
+        }
         else super.onReceive(c,i)
     }
     override fun onDeleted(c:Context,ids:IntArray){ids.forEach{Panel58.clear(c,it)}}
@@ -58,13 +65,20 @@ internal object Panel58{
     }
     fun advance(c:Context,id:Int,op:String){
         val cam=camera(c,id);val n=page(c,id)
-        set(c,id,if(op=="camera") Field58.cameras[(cam.ordinal+1)%5] else cam,if(op=="page")(n+1)%6 else n)
+        set(c,id,if(op=="camera") Field58.cameras[(cam.ordinal+1)%5] else cam,when(op){"page"->(n+1)%6;"back"->(n+5)%6;else->n})
     }
-    fun pin(a:Activity){
+    fun pin(a:Activity,cam:Cam19=Cam19.MAIN,page:Int=0){
         val m=AppWidgetManager.getInstance(a)
         val supported=Build.VERSION.SDK_INT>=26 && m.isRequestPinAppWidgetSupported &&
-            runCatching{m.requestPinAppWidget(ComponentName(a,MonitorWidget58::class.java),null,null)}.getOrDefault(false)
-        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 60 → Field Monitor",Toast.LENGTH_LONG).show()
+            runCatching{
+                // The system fills in the allocated ID. The receiver is private and verifies its provider.
+                val key=cam.ordinal*6+page.coerceIn(0,5)
+                val result=Intent(a,MonitorWidget58::class.java).setAction(a.packageName+".panel58.pin."+key)
+                val callback=PendingIntent.getBroadcast(a,key,result,PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if(Build.VERSION.SDK_INT>=31)PendingIntent.FLAG_MUTABLE else 0))
+                m.requestPinAppWidget(ComponentName(a,MonitorWidget58::class.java),null,callback)
+            }.getOrDefault(false)
+        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 61 → Field Monitor",Toast.LENGTH_LONG).show()
     }
     private val refreshQueued=java.util.concurrent.atomic.AtomicBoolean()
     fun refresh(c:Context){
@@ -78,12 +92,12 @@ internal object Panel58{
             }.onFailure{android.util.Log.w("DU58","Widget refresh",it)}
         }
     }
-    fun size(w:Int,h:Int)=if(w>=300 && h>=274)2 else if(w>=250 && h>=202)1 else 0
+    fun size(w:Int,h:Int)=if(h in 1..159)3 else if(w>=300 && h>=274)2 else if(w>=250 && h>=202)1 else 0
     fun update(c:Context,m:AppWidgetManager,id:Int){
         val cam=camera(c,id);val n=page(c,id);val data=Field58.read(c,cam)
         fun card(s:Int)=views(c,id,cam,n,s,data)
         val remote=if(Build.VERSION.SDK_INT>=31){
-            RemoteViews(mapOf(SizeF(224f,160f) to card(0),SizeF(250f,202f) to card(1),SizeF(300f,274f) to card(2)))
+            RemoteViews(mapOf(SizeF(224f,98f) to card(3),SizeF(224f,160f) to card(0),SizeF(250f,202f) to card(1),SizeF(300f,274f) to card(2)))
         }else{
             val opts=m.getAppWidgetOptions(id)
             card(size(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)))
@@ -91,7 +105,8 @@ internal object Panel58{
         m.updateAppWidget(id,remote)
     }
     fun views(c:Context,id:Int,cam:Cam19,n:Int,size:Int,d:Field58.Data):RemoteViews{
-        val v=RemoteViews(c.packageName,R.layout.fm58_widget)
+        val signals=size==3 || Field58.on(c,cam,"signals61")
+        val v=if(signals)SignalPanel61.watch(c,cam,n,size,d) else RemoteViews(c.packageName,R.layout.fm58_widget)
         val name=Field58.names[cam.ordinal]
         val shot=d.shot
         val mode=Field58.mode(c,cam)
@@ -114,6 +129,9 @@ internal object Panel58{
         val hot=d.warning
         val session=ModeFaces.session()
         val rolling=session!=null
+        if(signals){
+            press(R.id.fm61_back,"back")
+        }else{
         val free=if(display("space"))Widget60.free(c) else null
         val cover=shot?.coverage?.takeIf{display("coverage") && it in 0..100}
         val power=if(display("power"))d.power else null
@@ -150,7 +168,7 @@ internal object Panel58{
                 listOfNotNull(d.space.takeIf{display("space")},d.hw.thermal.takeIf{display("thermal")}).joinToString("   ·   ").ifEmpty{"Camera health"},
                 if(display("time"))"Budget   ${d.time}" else "Open run sheet")
         }
-        set(R.id.fm58_title,(if(size==0)"60  ·  " else "DU 60   /   ")+name.uppercase(Locale.ROOT))
+        set(R.id.fm58_title,(if(size==0)"61  ·  " else "DU 61   /   ")+name.uppercase(Locale.ROOT))
         val timer=rolling && display("clock60")
         visible(R.id.fm60_clock,timer)
         visible(R.id.fm58_stamp,!timer)
@@ -176,6 +194,9 @@ internal object Panel58{
         set(R.id.fm58_camera,"Camera ›");set(R.id.fm58_next,Widget60.pages[(n+1)%6]+" ›")
         set(R.id.fm58_launch,if(rolling)"Recording" else mode.title)
         v.setContentDescription(R.id.fm58_camera,"Next camera. Current camera is $name")
+        v.setContentDescription(R.id.fm58_body,stat[1]+". "+stat[2]+". Open "+Field58.steps[Widget60.stages[n]])
+        v.setContentDescription(R.id.fm58_next,"Show "+Widget60.pages[(n+1)%6]+". Page "+(n+1)+" of 6")
+        }
         press(R.id.fm58_camera,"camera");press(R.id.fm58_next,"page");press(R.id.fm58_refresh,"refresh")
         val links=Widget60.shortcuts(c,cam,n)
         for((k,stage)in listOf(R.id.fm58_prepare,R.id.fm58_direct,R.id.fm58_review).zip(links)){
@@ -185,8 +206,6 @@ internal object Panel58{
         for((key,step) in listOf(R.id.fm58_title to 0,R.id.fm58_stamp to 0,R.id.fm58_body to Widget60.stages[n])){
             if(rolling)press(key,"refresh") else launch(key,Field58.open(c,cam,step,id))
         }
-        v.setContentDescription(R.id.fm58_body,stat[1]+". "+stat[2]+". Open "+Field58.steps[Widget60.stages[n]])
-        v.setContentDescription(R.id.fm58_next,"Show "+Widget60.pages[(n+1)%6]+". Page "+(n+1)+" of 6")
         if(rolling)press(R.id.fm58_launch,"refresh")else launch(R.id.fm58_launch,ModeManager.intent(c,cam,mode))
         return v
     }
@@ -202,8 +221,8 @@ internal object Panel58{
                 if(a.isDestroyed || holder.tag!==tag || !holder.isAttachedToWindow)return@post
                 val panel=WidgetDeck.inflate(card,holder)
                 panel.tag="fm58_workspace"
-                for((k,op)in listOf(R.id.fm58_camera to "camera",R.id.fm58_refresh to "refresh",R.id.fm58_next to "page")){
-                    panel.findViewById<View>(k).setOnClickListener{WorkflowTouch.action(it);advance(a,id,op);workspace(a,holder)}
+                for((k,op)in listOf(R.id.fm58_camera to "camera",R.id.fm58_refresh to "refresh",R.id.fm58_next to "page",R.id.fm61_back to "back")){
+                    panel.findViewById<View>(k)?.setOnClickListener{WorkflowTouch.action(it);advance(a,id,op);workspace(a,holder)}
                 }
                 holder.removeAllViews()
                 holder.addView(panel,FrameLayout.LayoutParams(-1,a.px15(278)))

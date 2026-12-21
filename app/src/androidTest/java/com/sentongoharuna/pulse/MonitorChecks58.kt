@@ -21,12 +21,24 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
         fun shown(tag:String)=find(tag)?.let{it.isShown && it.width>0 && it.height>0}==true
         val comp=ComponentName(app,MonitorWidget58::class.java)
         check(AppWidgetManager.getInstance(app).installedProviders.any{it.provider==comp}){"Widget missing from Android"}
-        check(Panel58.size(224,160)==0 && Panel58.size(250,202)==1 && Panel58.size(330,290)==2)
+        check(Panel58.size(224,98)==3 && Panel58.size(224,160)==0 && Panel58.size(250,202)==1 && Panel58.size(330,290)==2)
         for(id in listOf(-501,-502))Panel58.clear(app,id)
         Panel58.advance(app,-501,"camera");Panel58.advance(app,-501,"page")
         check(Panel58.camera(app,-501)==Cam19.LIVE && Panel58.page(app,-501)==1)
         check(Panel58.camera(app,-502)==Cam19.MAIN && Panel58.page(app,-502)==0)
         Panel58.clear(app,-501)
+        Panel58.advance(app,-501,"back")
+        check(Panel58.page(app,-501)==5 && Panel58.page(app,-502)==0)
+        Panel58.clear(app,-501)
+        val sample=Field58.read(app,Cam19.MAIN)
+        val good=sample.copy(shot=null,hw=SignalLights.Sample(75,9000000000L,0,false,280))
+        check(SignalPanel61.light(good,false,false).ink==SignalPanel61.mint)
+        check(SignalPanel61.light(good,true,false).ink==SignalPanel61.red)
+        check(SignalPanel61.light(good.copy(export=22),false,true).ink==SignalPanel61.violet)
+        check(SignalPanel61.light(good.copy(hw=good.hw.copy(heat=3)),false,false).ink==SignalPanel61.gold)
+        check(SignalPanel61.light(good.copy(hw=good.hw.copy(free=120000L)),false,false).label=="ALERT")
+        check(SignalPanel61.light(good.copy(hw=good.hw.copy(percent=8)),true,false).label=="ALERT")
+        Log.i("DU_DESIGN","61 colour priority and reverse page passed")
         Log.i("DU_DESIGN","58 Android registration and independent widget choices passed")
         val monitor=test.addMonitor(FieldMonitor58Activity::class.java.name,null,false)
         val camera=start(DevelopUgandaModeProfiles.forPage(Cam19.MAIN).destination){
@@ -38,7 +50,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
             click("monitor58")
             val a=requireNotNull(test.waitForMonitorWithTimeout(monitor,18000)){"Monitor did not open from camera"}
             try{
-                waitFor("Camera 60 dashboard"){shown("fm58_readings") && shown("fm58_stage_5")}
+                waitFor("Camera 61 dashboard"){shown("fm58_readings") && shown("fm58_stage_5")}
                 for(i in 0..5){
                     click("fm58_stage_"+i)
                     waitFor("Selected stage "+i){find("fm58_stage_"+i)?.isSelected==true}
@@ -95,7 +107,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                     shot("Widget"+listOf("Compact","Standard","Expanded")[i])
                     ui{
                         val tile=requireNotNull(find("fm58_preview"))
-                        val keys=mutableListOf(R.id.fm58_camera,R.id.fm58_launch,R.id.fm58_next,R.id.fm58_refresh)
+                        val keys=mutableListOf(R.id.fm61_back,R.id.fm58_camera,R.id.fm58_launch,R.id.fm58_next,R.id.fm58_refresh)
                         if(i==2)keys.addAll(listOf(R.id.fm58_prepare,R.id.fm58_direct,R.id.fm58_review))
                         val rects=keys.map{id->
                             val v=tile.findViewById<View>(id)
@@ -107,6 +119,37 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                         Log.i("DU_DESIGN","58 widget layout $i $rects")
                     }
                 }
+                fun flip(key:Int)=requireNotNull(find("fm58_preview")).findViewById<ViewFlipper>(key)
+                click("fm58_option_refresh60")
+                click("fm58_size_2")
+                val initial=ui{
+                    val lamp=flip(R.id.fm61_lamp)
+                    val text=flip(R.id.fm61_reel)
+                    check(lamp.childCount==2 && text.childCount>=2){"Motion disabled or readings absent"}
+                    lamp.displayedChild to text.displayedChild
+                }
+                waitFor("Lamp alternates"){flip(R.id.fm61_lamp).displayedChild!=initial.first}
+                waitFor("Reading rotates"){flip(R.id.fm61_reel).displayedChild!=initial.second}
+                shot("Signals")
+                press(R.id.fm61_back)
+                waitFor("Reverse to Review"){find("fm58_preview")?.findViewById<TextView>(R.id.fm58_kicker)?.text?.startsWith("REVIEW")==true}
+                press(R.id.fm58_next)
+                click("fm58_option_pulse61");click("fm58_option_rotate61")
+                ui{check(flip(R.id.fm61_lamp).childCount==1 && flip(R.id.fm61_reel).childCount==1)}
+                click("fm58_widgetReset")
+                if(wide){
+                    ui{check(requireNotNull(find("stack61_1")).findViewById<View>(R.id.fm58_body).performClick())}
+                    waitFor("Stack chooses shot plan"){find("fm58_page60_1")?.isSelected==true}
+                    click("fm58_page60_0")
+                }
+                click("fm58_size_3")
+                shot("WidgetSlim")
+                ui{
+                    val tile=requireNotNull(find("fm58_preview"))
+                    check(!tile.findViewById<View>(R.id.fm58_base).isShown && tile.findViewById<View>(R.id.fm58_body).height>=a.px15(48))
+                }
+                click("fm58_size_2")
+                Log.i("DU_DESIGN","61 live pulse, rotating text, static mode and slim passed")
                 for(i in 1..4){
                     press(R.id.fm58_camera)
                     waitFor("Camera "+i){title().contains(Field58.names[i].uppercase(java.util.Locale.ROOT))}
@@ -122,6 +165,8 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                     shot("Widget"+Widget60.pages[i])
                 }
                 press(R.id.fm58_next)
+                click("fm58_option_signals61")
+                ui{check(requireNotNull(find("fm58_preview")).findViewById<View>(R.id.fm58_dial).isShown)}
                 click("fm58_cycle_gauge60")
                 check(Field58.index(app,Cam19.INTERVIEW,"gauge60",3)==1)
                 shot("WidgetRing")
@@ -156,6 +201,29 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                 waitFor("Workspace data page"){find("fm58_workspace")?.findViewById<TextView>(R.id.fm58_kicker)?.text?.contains("SHOT PLAN")==true}
                 shot("WorkspacePlan")
                 Log.i("DU_DESIGN","58 all five cameras and widget actions passed")
+                // Exercise Android host inflation and reapplication for three independent live cards.
+                val info=AppWidgetManager.getInstance(app).installedProviders.first{it.provider==comp}
+                val inputs=listOf(0,1,3).map{Panel58.views(app,-550-it,Cam19.MAIN,it,if(it==0)1 else 3,sample)}
+                ui{
+                    host.removeAllViews()
+                    val column=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+                    host.addView(column,FrameLayout.LayoutParams((a.resources.displayMetrics.widthPixels-a.px15(24)).coerceAtMost(a.px15(460)),-2,android.view.Gravity.CENTER))
+                    for((i,rv)in inputs.withIndex()){
+                        val card=android.appwidget.AppWidgetHostView(a)
+                        card.tag="host61_"+i
+                        card.setAppWidget(650+i,info)
+                        column.addView(card,LinearLayout.LayoutParams(-1,a.px15(if(i==0)244 else 146)))
+                        card.updateAppWidget(rv)
+                        card.updateAppWidget(rv)
+                    }
+                }
+                waitFor("Host rendered three panels"){
+                    (0..2).all{find("host61_"+it)?.findViewById<ViewFlipper>(R.id.fm61_lamp)?.childCount==2}
+                }
+                shot("Host")
+                SystemClock.sleep(3850)
+                shot("HostCycle")
+                Log.i("DU_DESIGN","61 Android host inflation and reapply passed")
             }finally{finish(a)}
         }finally{test.removeMonitor(monitor);finish(camera)}
     }

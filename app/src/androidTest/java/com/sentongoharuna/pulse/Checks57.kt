@@ -161,6 +161,8 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 waitFor("Close rail"){!shown("m4_strip")}
                 ui{check(requireNotNull(find("is17_pill")).performLongClick())}
                 waitFor("Live activities"){shown("is17_key_options57") && !shown("m4_current")}
+                waitFor("Three device signals on "+key){shown("is61_channels")}
+                Log.i("DU_DESIGN","61 "+key+" "+suffix+" Island signals attached")
                 shot(key+"Live")
                 click("is17_key_options57")
                 waitFor("Customise"){shown("du57_upper57")}

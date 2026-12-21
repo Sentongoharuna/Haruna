@@ -132,7 +132,7 @@ class FieldMonitor58Activity:Activity(){
         stage=(state?.getInt("stage") ?: intent.getIntExtra("step58",0)).coerceIn(0,5)
         appearance=state?.getBoolean("appearance59") ?: intent.getBooleanExtra("appearance59",false)
         preview=state?.getBoolean("preview") ?: intent.getBooleanExtra("preview58",false)
-        size=(state?.getInt("size") ?: if(wide)2 else 1).coerceIn(0,2)
+        size=(state?.getInt("size") ?: if(wide)2 else 1).coerceIn(0,3)
         index=(state?.getInt("index") ?: Panel58.page(this,widget)).coerceIn(0,5)
         shared=state?.getBoolean("shared")?:false
         val base=FrameLayout(this).apply{setBackgroundColor(f.bg)}
@@ -166,6 +166,19 @@ class FieldMonitor58Activity:Activity(){
         startActivity(i)
     }
     private fun hero(d:Field58.Data):View{
+        if(f.on(this,cam,"signals61")){
+            val panel=FrameLayout(this)
+            val n=Widget60.stages.indexOf(stage).coerceAtLeast(0)
+            val watch=WidgetDeck.inflate(SignalPanel61.watch(this,cam,n,2,d,true),panel)
+            watch.tag="fm58_readings"
+            watch.isFocusable=true
+            for(k in listOf(R.id.fm58_body,R.id.fm58_refresh,R.id.fm58_title)){
+                watch.findViewById<View>(k).setOnClickListener{WorkflowTouch.action(it);load()}
+            }
+            watch.findViewById<View>(R.id.fm58_body).contentDescription="Refresh "+f.steps[stage]+" readings"
+            panel.addView(watch,FrameLayout.LayoutParams(-1,dp(178)))
+            return panel
+        }
         val plate=box(false)
         pad(plate,12,12)
         val value=when(stage){3->d.plan;5->d.export?.takeIf{it in 0..100 && f.on(this,cam,"exports")};else->d.ready}
@@ -232,7 +245,7 @@ class FieldMonitor58Activity:Activity(){
         when(stage){
             0->{
                 eyebrow("Camera  /  "+name)
-                pair("Open "+m.title,"go","Pin widget","pin",{launch(ModeManager.intent(a,cam,m))},{Panel58.pin(a)})
+                pair("Open "+m.title,"go","Pin widget","pin",{launch(ModeManager.intent(a,cam,m))},{Panel58.pin(a,cam,0)})
                 switch("tiles","Shortcuts beside mode")
                 place(key("Appearance   ·   Camera and Workflow","appearance59"){appearance=true;draw()},50,7)
                 cycle("colour","Accent",f.themes)
@@ -254,6 +267,10 @@ class FieldMonitor58Activity:Activity(){
                 pair("Dynamic Islands","islands","Picture Studio","picture",{settings57(a,cam,"Shoot")},{launch(ModeManager.intent(a,cam,ShootMode.VIDEO).putExtra("picture31",true))})
                 switch("quick","Extra widget shortcuts")
                 switch("marks","Live Island scale")
+                switch("island61","Detailed Dynamic Island")
+                switch("beacon61","Pulse the Island signal")
+                switch("scan61","Cycle the second line")
+                cycle("pace61","Reading interval",listOf("4 seconds","2 seconds","8 seconds"))
             }
             3->{
                 eyebrow("Direction   /   "+name)
@@ -299,7 +316,7 @@ class FieldMonitor58Activity:Activity(){
         val a=this@FieldMonitor58Activity
         eyebrow("Widget size")
         val options=box(false)
-        for((i,caption)in listOf("Compact","Standard","Expanded").withIndex())options.place(key(caption,"size_"+i,i==size){
+        for((i,caption)in listOf("Compact","Standard","Expanded","Slim").withIndex())options.place(key(caption,"size_"+i,i==size){
             size=i;draw()
         },48,if(i==0)0 else 5,1f)
         place(options,-2,5)
@@ -315,16 +332,17 @@ class FieldMonitor58Activity:Activity(){
             draw(true)
         }
         bind(R.id.fm58_next){page60((index+1)%6)}
+        tile.findViewById<View>(R.id.fm61_back)?.setOnClickListener{WorkflowTouch.action(it);page60((index+5)%6)}
         bind(R.id.fm58_refresh){load()}
         val shortcuts=listOf(R.id.fm58_prepare,R.id.fm58_direct,R.id.fm58_review).zip(Widget60.shortcuts(a,cam,index))
         for((k,n)in listOf(R.id.fm58_title to 0,R.id.fm58_stamp to 0,R.id.fm58_body to Widget60.stages[index])+shortcuts){
             bind(k){stage=n;preview=false;draw()}
         }
-        val width=intArrayOf(240,319,390)[size].coerceAtMost(if(wide)resources.configuration.screenWidthDp/2-45 else resources.configuration.screenWidthDp-30)
-        holder.addView(tile,FrameLayout.LayoutParams(dp(width),dp(intArrayOf(164,210,280)[size]),Gravity.CENTER))
+        val width=intArrayOf(240,319,390,360)[size].coerceAtMost(if(wide)resources.configuration.screenWidthDp/2-45 else resources.configuration.screenWidthDp-30)
+        holder.addView(tile,FrameLayout.LayoutParams(dp(width),dp(intArrayOf(164,210,280,110)[size]),Gravity.CENTER))
         place(holder,-2,16)
         pair("Pin widget","pin","Next reading","next",{
-            Panel58.pin(a)
+            Panel58.pin(a,cam,index)
         },{tile.findViewById<View>(R.id.fm58_next).performClick()})
         eyebrow("Readings   /   "+f.steps[Widget60.stages[index]])
         for(ids in Widget60.pages.indices.chunked(3)){
@@ -332,16 +350,23 @@ class FieldMonitor58Activity:Activity(){
             for(i in ids)rail.place(key(Widget60.pages[i],"page60_"+i,index==i){page60(i)},48,if(i%3==0)0 else 4,1f)
             place(rail,-2,5)
         }
-        textLine("Tap the reading to open its stage. Each new home widget starts on Main and remembers its own camera and page. Tap ↻ for a fresh reading.")
+        textLine("Pin this camera and page, then resize on your home screen. Each widget remembers its own page. The time shows when data was sampled. Tap ↻ to update.")
         pair(if(shared)"Shared defaults" else "This camera","widgetScope",if(shared)"Reset defaults" else "Use shared","widgetReset",{
             shared=!shared;draw(true)
         },{
             val edit=prefs.edit()
-            for(id in listOf("row60","gauge60","clock60","track60","second60","refresh60","quick","colour","shortcut"))
+            for(id in listOf("signals61","rotate61","pulse61","colour61","source61","row60","gauge60","clock60","track60","second60","refresh60","quick","colour","shortcut"))
                 edit.remove(f.pref(scope)+id)
             edit.apply();changed()
         })
-        cycle("gauge60","Instrument",Widget60.styles)
+        eyebrow("Signal display")
+        switch("signals61","Signal panel")
+        switch("pulse61","Pulse the status light")
+        switch("rotate61","Rotate detail readings")
+        switch("colour61","Colour the changing lines")
+        switch("source61","Show source on expanded cards")
+        textLine("Slim always uses signals. Turn off Signal panel to use the dial styles.")
+        cycle("gauge60","Dial style",Widget60.styles)
         cycle("row60","Stage shortcuts",Widget60.keys)
         switch("clock60","Recording timer")
         switch("second60","Secondary measurement")
@@ -400,7 +425,7 @@ class FieldMonitor58Activity:Activity(){
         root.removeAllViews()
         val head=box(false)
         val title=box()
-        title.place(words("DU  /  60    +    "+name.uppercase(Locale.ROOT),12,ink,true))
+        title.place(words("DU  /  61    +    "+name.uppercase(Locale.ROOT),12,ink,true))
         title.place(words(if(appearance)"Appearance" else if(preview)"Widget studio" else "Field Monitor",24),-2,2)
         head.place(title,-2,0,1f)
         head.addView(key(if(preview || appearance)"Monitor" else "Widget","widget",preview || appearance){if(appearance)appearance=false else preview=!preview;draw()},LinearLayout.LayoutParams(dp(84),dp(48)))
@@ -420,7 +445,27 @@ class FieldMonitor58Activity:Activity(){
             scroll.post{scroll.scrollTo(0,y)}
             return
         }
-        if(!preview || wide){
+        if(preview && wide && f.on(this,cam,"signals61")){
+            left.eyebrow("Production   /   "+name)
+            val pages=listOf(0,1,3,2).filter{it!=index}.take(3)
+            for(i in pages){
+                val box=FrameLayout(this)
+                val tile=WidgetDeck.inflate(SignalPanel61.watch(this,cam,i,3,d,true),box)
+                tile.tag="stack61_"+i
+                tile.findViewById<View>(R.id.fm58_refresh).setOnClickListener{WorkflowTouch.action(it);load()}
+                for(key in listOf(R.id.fm58_title,R.id.fm58_body)){
+                    tile.findViewById<View>(key).setOnClickListener{
+                        WorkflowTouch.action(it);index=i
+                        if(widget!=0){Panel58.set(this,widget,cam,index);Panel58.refresh(this)}
+                        draw(true)
+                    }
+                }
+                tile.findViewById<View>(R.id.fm58_body).contentDescription="Preview "+Widget60.pages[i]
+                box.addView(tile,FrameLayout.LayoutParams(-1,dp(110)))
+                left.place(box,110,9)
+            }
+            left.textLine("Tap a strip to preview and pin that page.")
+        }else if(!preview || wide){
             left.place(hero(d),-2,13)
             left.nav()
             if(wide){
