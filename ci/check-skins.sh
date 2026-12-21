@@ -48,7 +48,7 @@ if [[ "$suite" == monitorphone ]]; then
   adb shell screenrecord --time-limit 170 --bit-rate 4300000 --size 720x1280 /sdcard/islands57.mp4 &
   cap=$!
 elif [[ "$suite" == touchphone ]]; then
-  adb shell screenrecord --time-limit 52 --bit-rate 3000000 --size 540x960 /sdcard/islands57.mp4 &
+  adb shell screenrecord --time-limit 145 --bit-rate 3000000 --size 540x960 /sdcard/islands57.mp4 &
   cap=$!
 fi
 timeout 42m adb shell am instrument -w -e duCheck "$suite" "$runner" | tee skin-evidence/instrumentation.txt

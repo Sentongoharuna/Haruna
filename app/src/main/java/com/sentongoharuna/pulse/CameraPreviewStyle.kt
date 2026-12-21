@@ -187,6 +187,12 @@ internal class CameraStatusLane(context: Context, private val status: View, val 
 /** Draw just the outline of the laid-out glyphs behind the original white text.
  * The shaped lines, ellipsis, hit area, and transparent centre stay with Button. */
 internal class FinderKey(context: Context): Button(context) {
+    // Older HUD controllers keep refreshing their own keys, including the 250 ms
+    // LUT tick. Retain their actions but never restore a second touch target between frames.
+    var replacement62: View? = null
+    override fun setVisibility(visibility: Int) {
+        super.setVisibility(if (visibility == View.VISIBLE && replacement62?.isShown == true) View.INVISIBLE else visibility)
+    }
     private val face59=KeyFace59()
     override fun draw(canvas:android.graphics.Canvas){
         val target=tag

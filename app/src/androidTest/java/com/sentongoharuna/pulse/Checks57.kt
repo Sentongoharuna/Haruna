@@ -150,6 +150,17 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     shot("Edges")
                     close("edge62_Q.opacity")
                     waitFor("Camera after customisation"){cam.hasWindowFocus()}
+                    // Verify both ways into the live mixer with the old chip hidden.
+                    if(wide)click("cam62_LUT") else {click("cam62_Q");click("q62_LUT")}
+                    waitFor("LUT mixer from top row"){shown("camera_open_lut_editor")}
+                    ui{
+                        val previous=requireNotNull(find("develop_uganda_v235_live_grade_panel"))
+                        previous.visibility=View.VISIBLE
+                        check(!previous.isShown){"A legacy refresh restored the old LUT control"}
+                    }
+                    if(wide)click("cam62_LUT") else {click("cam62_Q");click("q62_LUT")}
+                    waitFor("LUT mixer dismissed"){!shown("camera_open_lut_editor") && cam.hasWindowFocus()}
+                    Log.i("DU_DESIGN","62 LUT routing and legacy suppression verified "+suffix)
                 }
                 // PNG encoding can take several seconds on a cold software GPU.
                 // Use the operator's 15-second option for the detailed inspections.

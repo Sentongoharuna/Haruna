@@ -50,12 +50,18 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
     private val hideOld=ViewTreeObserver.OnPreDrawListener{
         if(isShown && windowVisibility==VISIBLE)for(k in legacy){
             val v=old[k]?.takeIf{it.isAttachedToWindow} ?: rootView.findViewWithTag<View>(k)?.also{old[k]=it}
+            if(v is FinderKey && v.replacement62!==this)v.replacement62=this
             if(v?.visibility==VISIBLE)v.visibility=INVISIBLE
         }
         true
     }
     override fun onAttachedToWindow(){super.onAttachedToWindow();viewTreeObserver.addOnPreDrawListener(hideOld)}
-    override fun onDetachedFromWindow(){if(viewTreeObserver.isAlive)viewTreeObserver.removeOnPreDrawListener(hideOld);super.onDetachedFromWindow()}
+    override fun onDetachedFromWindow(){
+        if(viewTreeObserver.isAlive)viewTreeObserver.removeOnPreDrawListener(hideOld)
+        for(v in old.values)if(v is FinderKey && v.replacement62===this)v.replacement62=null
+        old.clear()
+        super.onDetachedFromWindow()
+    }
     fun reveal(){wakeAt=SystemClock.elapsedRealtime();display()}
     private var firstFrame=true
     private inner class Key(val keyName:String):View(a){
