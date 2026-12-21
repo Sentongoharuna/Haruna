@@ -48,7 +48,7 @@ class CameraIslandService:Service() {
     private fun renderAlerts(){
         val parent=alertHost ?:return
         parent.removeAllViews()
-        val items=if(IslandAlerts.on(this,"floating"))IslandAlerts.visible(this) else emptyList()
+        val items=if(IslandAlerts.on(this,"floating"))IslandAlerts.visible(this).filterNot{IslandAlerts.quiet(this,it.pkg)} else emptyList()
         val groups=items.groupBy{it.pkg}.values.toList()
         val line=row(parent)
         key(line,"Alerts  ·  "+items.size+if(alertOpen)"  ▴" else "  ▾","alerts",alertOpen){
@@ -82,7 +82,8 @@ class CameraIslandService:Service() {
             }
             if(active){
                 val summary=IslandAlerts.age(first.time)
-                parent.addView(text("Latest  ·  "+summary+"    /    "+group.count{it.priority}+" important",12f,look.ink))
+                parent.addView(text("Latest  ·  "+summary+"    /    "+group.count{it.priority}+" important",12f,
+                    IslandAlerts.colour(this,first.pkg)))
                 val detail=row(parent)
                 key(detail,"Read","read"){launch(IslandAlerts.activity(this,0,first.pkg))}
                 key(detail,"Hide app","hide"){IslandAlerts.set(this,"app."+first.pkg,false)}
@@ -95,6 +96,7 @@ class CameraIslandService:Service() {
         }
     }
     private var open=false
+    private var dragging=false
     private var stopped=false
     private var page=DevelopUgandaCameraPage.MAIN
     private var pulses:ValueAnimator?=null
@@ -160,7 +162,7 @@ class CameraIslandService:Service() {
         updatePlayer()
     }
     private val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key ->
-        if(visible && !stopped && (key?.startsWith("is15.")==true || key=="current" || key?.startsWith("is17.")==true || key in listOf("expand","floating","motion","signals","speed","touch"))){
+        if(visible && !stopped && !dragging && (key?.startsWith("is15.")==true || key=="current" || key?.startsWith("is17.")==true || key in listOf("expand","floating","motion","signals","speed","touch"))){
             loop.removeCallbacks(rebuild)
             loop.post(rebuild)
         }
@@ -185,8 +187,9 @@ class CameraIslandService:Service() {
     }
     private fun option(id:String)=prefs.getBoolean("is15."+id,true)
     private fun position(){
-        fx=prefs.getFloat("is15.x",.5f).coerceIn(0f,1f)
-        fy=prefs.getFloat("is15.y",0f).coerceIn(0f,1f)
+        val suffix=if(resources.configuration.screenWidthDp>=600)"unfolded" else "folded"
+        fx=prefs.getFloat("is15.$suffix.x",.5f).coerceIn(0f,1f)
+        fy=prefs.getFloat("is15.$suffix.y",0f).coerceIn(0f,1f)
     }
     @Suppress("DEPRECATION")
     private fun notification():Notification {
@@ -216,6 +219,7 @@ class CameraIslandService:Service() {
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT).apply{
                 gravity=Gravity.TOP or Gravity.LEFT
                 title="DU Camera Island"
+                if(Build.VERSION.SDK_INT>=28)layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
             }
             shell=LinearLayout(this).apply{
                 orientation=LinearLayout.VERTICAL
@@ -257,8 +261,9 @@ class CameraIslandService:Service() {
     private fun limitX()=(w-params.width).coerceAtLeast(0)
     private fun limitY()=(h-shell.height-px15(12)).coerceAtLeast(0)
     private fun place(){
-        val x=(limitX()*fx).roundToInt()
-        val y=(limitY()*fy).roundToInt()+px15(6)
+        val snap=prefs.getString("is15.snap","TOP CENTRE")
+        val x=when(snap){"TOP LEFT"->px15(12);"TOP RIGHT"->limitX()-px15(12);"TOP CENTRE"->limitX()/2;else->(limitX()*fx).roundToInt()}.coerceIn(0,limitX())
+        val y=(if(snap=="FREE") (limitY()*fy).roundToInt() else 0)+px15(12)
         if(params.x!=x || params.y!=y){params.x=x;params.y=y;update()}
     }
     private fun update(){
@@ -300,13 +305,14 @@ class CameraIslandService:Service() {
         val hold=Runnable{held=true;if(!open)bar.performClick()}
         bar.setOnTouchListener{v,e->
             when(e.actionMasked){
-                MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;left=params.x;top=params.y;moved=false;held=false
+                MotionEvent.ACTION_DOWN->{dragging=true;x=e.rawX;y=e.rawY;left=params.x;top=params.y;moved=false;held=false
                     bar.postDelayed(hold,ViewConfiguration.getLongPressTimeout().toLong())}
-                MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN->{bar.removeCallbacks(hold);held=true}
+                MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_DOWN->{bar.removeCallbacks(hold);held=true;dragging=false}
                 MotionEvent.ACTION_MOVE->{
                     val dx=e.rawX-x;val dy=e.rawY-y
                     if(abs(dx)+abs(dy)>threshold){moved=true;bar.removeCallbacks(hold)}
                     if(moved && option("drag")){
+                        if(prefs.getString("is15.snap","TOP CENTRE")!="FREE")prefs.edit().putString("is15.snap","FREE").apply()
                         if(limitX()>0)fx=((left+dx)/limitX()).coerceIn(0f,1f)
                         if(limitY()>0)fy=((top+dy-px15(6))/limitY()).coerceIn(0f,1f)
                         place()
@@ -314,8 +320,11 @@ class CameraIslandService:Service() {
                 }
                 MotionEvent.ACTION_UP->{
                     bar.removeCallbacks(hold)
-                    if(!held && !moved)v.performClick() else if(moved && option("drag"))
-                        prefs.edit().putFloat("is15.x",fx).putFloat("is15.y",fy).apply()
+                    if(!held && !moved)v.performClick() else if(moved && option("drag")){
+                        val suffix=if(resources.configuration.screenWidthDp>=600)"unfolded" else "folded"
+                        prefs.edit().putFloat("is15.$suffix.x",fx).putFloat("is15.$suffix.y",fy).apply()
+                    }
+                    dragging=false
                 }
             }
             true
@@ -336,7 +345,12 @@ class CameraIslandService:Service() {
         h=(px15(cfg.screenHeightDp)-px15(64)).coerceAtLeast(px15(120))
         music.sync();look=IslandMusic21.skin(this)
         playerTitle=null;progress=null;positionLabel=null;moving=false
-        val span=if(open)IslandMusic21.dim(this,"open21",IslandMusic21.expanded) else IslandMusic21.dim(this,"width21",IslandMusic21.widths)
+        val configured=when(prefs.getString("is15.size","STANDARD")){
+            "COMPACT"->if(open)280 else 180
+            "EXPANDED"->if(open)420 else 300
+            else->if(open)340 else 240
+        }
+        val span=if(prefs.contains("is15.size"))configured else if(open)IslandMusic21.dim(this,"open21",IslandMusic21.expanded) else IslandMusic21.dim(this,"width21",IslandMusic21.widths)
         val thickness=IslandMusic21.dim(this,"height21",IslandMusic21.heights)
         params.width=minOf(px15(span),w-px15(12)).coerceAtLeast(1)
         shell.background=plate15(look.page,look.border,IslandMusic21.dim(this,"radius21",IslandMusic21.corners))
@@ -382,6 +396,9 @@ class CameraIslandService:Service() {
             scroll.addView(content)
             shell.addView(scroll,LinearLayout.LayoutParams(-1,-2))
             scroll25=scroll
+            content.addView(text("Floating Island  ·  Running",13f,SignalLights.MINT))
+            val stopNow=row(content)
+            key(stopNow,"Stop floating Island","persistentStop"){close()}
             if(IslandAlerts.on(this,"signals")){
                 signalLine=text("",13f,look.accent).also{content.addView(it)}
             }
@@ -454,8 +471,8 @@ class CameraIslandService:Service() {
             val display=when(metric){0->sample.power;1->sample.space;2->sample.thermal;else->android.text.format.DateFormat.getTimeFormat(this@CameraIslandService).format(java.util.Date())}
             val line=if(live!=null){
                 val t=((time-live.since)/1000).coerceAtLeast(0)
-                "REC   "+IslandDesk.name(live.page)+String.format(Locale.US,"   %02d:%02d",t/60,t%60)
-            } else IslandDesk.name(page)+"    ·    "+display
+                "Running · REC   "+IslandDesk.name(live.page)+String.format(Locale.US,"   %02d:%02d",t/60,t%60)
+            } else "Stopped · "+IslandDesk.name(page)+"    ·    "+display
             val rules=IslandOptions(prefs,page)
             if(rules.on("jobs") && rules.on("uploads") && !queueWorker.isShutdown)
                 queueWorker.execute{queueSnapshot=DevelopUgandaDeliveryQueue.items(applicationContext)}
@@ -469,7 +486,11 @@ class CameraIslandService:Service() {
             val alert=if(live==null && flag.second!=SignalLights.RED) IslandAlerts.ticker(this@CameraIslandService,time) else null
             val caption=alert ?: if(live==null && music.playing && option("name21"))"♫   "+music.heading else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(heading.text!=caption)heading.text=caption
-            if(alert!=null)light.setTextColor(look.accent) else if(live==null && tasks.isNotEmpty())light.setTextColor(SignalLights.ICE)
+            if(alert!=null){
+                val sources=IslandAlerts.visible(this@CameraIslandService).filterNot{IslandAlerts.quiet(this@CameraIslandService,it.pkg)}
+                val source=sources.firstOrNull{alert.startsWith(it.app)}
+                light.setTextColor(if(source!=null)IslandAlerts.colour(this@CameraIslandService,source.pkg) else look.accent)
+            }else if(live==null && tasks.isNotEmpty())light.setTextColor(SignalLights.ICE)
             val rich61=Field58.on(this@CameraIslandService,page,"island61")
             if(rich61){
                 val data=IslandSignals61.read(sample,rules)

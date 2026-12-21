@@ -43,6 +43,7 @@ class CameraIslandActivity:Activity() {
     private lateinit var scroll:ScrollView
     private lateinit var list:LinearLayout
     private var posted=false
+    private var islandLevel=0
     private fun action(label:String,id:String,run:()->Unit)=WorkflowSetup.button(this,label,"is15_"+id,run).apply {
         minHeight=px15(48)
     }
@@ -130,6 +131,20 @@ class CameraIslandActivity:Activity() {
                 val panel=group(list)
                 val running=CameraIslandService.visible
                 val granted=Settings.canDrawOverlays(this)
+                panel.addView(label("Run above other apps   ·   "+when{!granted->"Permission needed";running->"Running";else->"Stopped"},
+                    if(granted)SignalLights.MINT else SignalLights.GOLD,16))
+                WorkflowSetup.toggle(this,panel,"Run above other apps   ·   "+if(granted)"Allowed" else "Permission needed",
+                    "is15_overlay",{CameraIslandService.visible}){
+                    if(it && granted)startFloatingIsland() else if(it)openOverlayPermission()
+                    else stopService(Intent(this,CameraIslandService::class.java))
+                    root.postDelayed({if(!isDestroyed)render()},500)
+                }
+                panel.addView(action("Android Settings   /   Appear on top","overlaySettings"){openOverlayPermission()})
+                if(granted && !running)panel.addView(action("Start floating Island","startFloating"){startFloatingIsland();root.postDelayed({if(!isDestroyed)render()},500)})
+                panel.addView(action("Test floating Island above another app","testFloating"){
+                    if(!Settings.canDrawOverlays(this))openOverlayPermission()
+                    else {startFloatingIsland();startActivity(Intent(Settings.ACTION_SETTINGS))}
+                })
                 val sample=SignalLights.read(this)
                 val reading=label("●   DU    /    "+name.uppercase()+"      "+sample.power+"     "+sample.space,SignalLights.MINT,14)
                 reading.setPadding(px15(15),px15(14),px15(15),px15(14))
@@ -165,6 +180,34 @@ class CameraIslandActivity:Activity() {
                     }
                     root.postDelayed({if(!isFinishing && !isDestroyed && tab==0)render()},450)
                 }.apply{setTextColor(if(running)SignalLights.GOLD else SignalLights.MINT)})
+                val levels=group(list)
+                levels.addView(action("Island settings   /   "+listOf("Common","Advanced","Per camera")[islandLevel],"islandLevel"){
+                    islandLevel=(islandLevel+1)%3;render()
+                })
+                when(islandLevel){
+                    0->{
+                        levels.addView(action("Placement   /   "+store.getString("is15.snap","TOP CENTRE"),"snap"){
+                            val choices=arrayOf("TOP CENTRE","TOP LEFT","TOP RIGHT","FREE")
+                            val next=(choices.indexOf(store.getString("is15.snap","TOP CENTRE"))+1)%choices.size
+                            store.edit().putString("is15.snap",choices[next]).apply();render()
+                        })
+                        levels.addView(action("Size   /   "+store.getString("is15.size","STANDARD"),"size"){
+                            val choices=arrayOf("COMPACT","STANDARD","EXPANDED")
+                            val next=(choices.indexOf(store.getString("is15.size","STANDARD"))+1)%choices.size
+                            store.edit().putString("is15.size",choices[next]).apply();render()
+                        })
+                        WorkflowSetup.toggle(this,levels,"Hide names and message text","is15_privacy",{store.getBoolean("is15.privacy",true)}){
+                            store.edit().putBoolean("is15.privacy",it).apply();render()
+                        }
+                    }
+                    1->{
+                        levels.addView(action("Notification sources and quiet modes","sources"){startActivity(IslandAlerts.activity(this,1))})
+                        levels.addView(action("Signal and music display","display"){startActivity(IslandAlerts.activity(this,2))})
+                    }
+                    else->{
+                        levels.addView(action("Settings for "+name,"perCamera"){tab=4;shared=false;islandPage()})
+                    }
+                }
                 val player=group(list)
                 IslandMusic21.controls(this,player,{IslandMusic21.pick(this)},{render()})
                 val options=group(list)
@@ -174,7 +217,10 @@ class CameraIslandActivity:Activity() {
                     store.edit().putInt("is15.metric",(metric+1)%IslandDesk.optics.size).apply();render()
                 })
                 options.addView(action("Move to top centre","resetPosition"){
-                    store.edit().remove("is15.x").remove("is15.y").putLong("is15.reset",SystemClock.elapsedRealtime()).apply()
+                    store.edit().putString("is15.snap","TOP CENTRE")
+                        .remove("is15.folded.x").remove("is15.folded.y")
+                        .remove("is15.unfolded.x").remove("is15.unfolded.y")
+                        .putLong("is15.reset",SystemClock.elapsedRealtime()).apply()
                 })
                 for((id,title) in IslandDesk.choices)WorkflowSetup.toggle(this,options,title,"is15_"+id,{store.getBoolean("is15."+id,true)}){
                     store.edit().putBoolean("is15."+id,it).apply()
@@ -244,6 +290,19 @@ class CameraIslandActivity:Activity() {
                 block.addView(action("Full shot path","path"){StudioPath.show(this,CameraSwitches(this,page)) {}})
             }
         }
+    }
+    private fun openOverlayPermission(){
+        val screen=Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName))
+        if(runCatching{startActivity(screen)}.isFailure)
+            runCatching{startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))}
+                .onFailure{Toast.makeText(this,"Open Special app access in Android Settings",Toast.LENGTH_LONG).show()}
+    }
+    private fun startFloatingIsland(){
+        if(!Settings.canDrawOverlays(this)){openOverlayPermission();return}
+        IslandDesk.save(this,page)
+        val service=Intent(this,CameraIslandService::class.java)
+        runCatching{if(Build.VERSION.SDK_INT>=26)startForegroundService(service) else startService(service)}
+            .onFailure{Toast.makeText(this,"Unable to start the floating Island",Toast.LENGTH_LONG).show()}
     }
     private fun inspect(){
         val clip=VideoReport.lastUri(this,page)

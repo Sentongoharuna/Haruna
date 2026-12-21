@@ -40,6 +40,10 @@ internal object IslandAlerts {
         }
     }
     fun appOn(c:Context,pkg:String)=prefs(c).getBoolean("app."+pkg,true)
+    val sourceColours=intArrayOf(0xff80d7ff.toInt(),0xffa6e75c.toInt(),0xffffb157.toInt(),
+        0xffff7696.toInt(),0xffae95ff.toInt(),0xff56dfd0.toInt())
+    fun colour(c:Context,pkg:String)=sourceColours[prefs(c).getInt("colour."+pkg,0).coerceIn(sourceColours.indices)]
+    fun quiet(c:Context,pkg:String)=prefs(c).getBoolean("quiet."+pkg,false)
     fun set(c:Context,k:String,v:Boolean) {
         prefs(c).edit().putBoolean(k,v).apply()
         reload(c)
@@ -80,7 +84,7 @@ internal object IslandAlerts {
     }
     fun ticker(c:Context,now:Long,compact:Boolean=false):String? {
         if(!on(c,"ticker") || !on(c,if(compact)"finder" else "floating"))return null
-        val items=visible(c)
+        val items=visible(c).filterNot{quiet(c,it.pkg)}
         if(items.isEmpty() || ModeFaces.session()!=null)return null
         val groups=items.groupBy {it.pkg}.values.toList()
         val slot=if(on(c,"motion") && SignalLights.motion(c)) (now/speeds[pace(c)]).toInt() else 0

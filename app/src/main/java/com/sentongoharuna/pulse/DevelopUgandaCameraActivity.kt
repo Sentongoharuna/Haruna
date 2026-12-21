@@ -3005,6 +3005,25 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val fps = requestedVideoFps().takeIf { it > 0 } ?: 30
         val basicModes = mapOf(0 to "Off", 1 to "Fast", 2 to "High quality")
         if (group == 0) {
+            val isoRange=c?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+            val timeRange=c?.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+            dial("Starting light preset","Applies a supported starting shutter, ISO and white balance on this lens. Check the live meter before capture.",
+                if(manual && isoRange!=null && timeRange!=null)listOf("Daylight","Indoor 50 Hz","Night","Movement") else emptyList(),"Daylight") { preset ->
+                val target=when(preset){
+                    "Indoor 50 Hz"->Triple(1_000_000_000L/50,400,CameraCharacteristics.CONTROL_AWB_MODE_AUTO)
+                    "Night"->Triple(1_000_000_000L/30,800,CameraCharacteristics.CONTROL_AWB_MODE_AUTO)
+                    "Movement"->Triple(1_000_000_000L/250,400,CameraCharacteristics.CONTROL_AWB_MODE_DAYLIGHT)
+                    else->Triple(1_000_000_000L/120,100,CameraCharacteristics.CONTROL_AWB_MODE_DAYLIGHT)
+                }
+                commitMainSensor {
+                    s.mode="Manual"
+                    s.timeNs=timeRange!!.clamp(target.first)
+                    s.iso=isoRange!!.clamp(target.second)
+                    s.awb=target.third
+                    s.aeLock=null
+                    s.flicker=if(preset=="Indoor 50 Hz")CaptureRequest.CONTROL_AE_ANTIBANDING_MODE_50HZ else null
+                }
+            }
             val stops = irisStops()
             val priorities = if (android.os.Build.VERSION.SDK_INT >= 36) c?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_PRIORITY_MODES).orEmptyList() else emptyList()
             val modes = buildList {

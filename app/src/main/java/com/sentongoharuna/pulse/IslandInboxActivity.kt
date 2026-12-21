@@ -436,6 +436,15 @@ class IslandInboxActivity:Activity(){
                 IslandAlerts.set(this,"app."+pkg,!b);appList()
             }.contentDescription="$name notifications "+if(b)"on" else "off"
             key(r,"♫","haptic26_"+pkg,prefs.getInt("tap26."+pkg,0)>0,.72f){Haptics26.choose(this,pkg)}.contentDescription="Haptic for "+name
+            val options=row(if(index%2==0)left else right)
+            val quiet=IslandAlerts.quiet(this,pkg)
+            key(options,if(quiet)"Quiet ON" else "Quiet OFF","quiet_"+pkg,quiet){
+                IslandAlerts.set(this,"quiet."+pkg,!quiet);appList()
+            }
+            val colour=prefs.getInt("colour."+pkg,0).coerceIn(IslandAlerts.sourceColours.indices)
+            key(options,"●  Source colour","colour_"+pkg,false){
+                prefs.edit().putInt("colour."+pkg,(colour+1)%IslandAlerts.sourceColours.size).apply();appList()
+            }.setTextColor(IslandAlerts.sourceColours[colour])
         }
         pagination(start,all.size,12,rows){appList();pages.scrollTo(0,0)}
     }
