@@ -513,8 +513,8 @@ object DevelopUgandaV242QualityMatchPro {
                         val mode = activity.v255SubjectTrackingMode()
                         if (DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION") mode else "OFF"
                     },
-                    "Recognize supported objects and add names you can reuse. Saved labels also appear in the recognition export when enabled.",
-                    "Scan a frame, tap a box, and save a name. Saved References combines AI categories with your local item and participant references."
+                    "Recognize supported objects and saved names. During recording, the recognition copy burns in item boxes, visible counts and observed movement events.",
+                    "Select a mode, scan a frame, tap a box and save its name. Record to create a separate recognition video with names, counts and observed movement. Counts are approximate; the camera cannot determine intent or confirm loading, talking or theft from boxes alone."
                 ) { box, refresh ->
                     v253ChoiceGrid(
                         box,
