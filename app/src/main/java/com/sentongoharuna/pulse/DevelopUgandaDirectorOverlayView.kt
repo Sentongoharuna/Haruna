@@ -305,6 +305,18 @@ class DevelopUgandaDirectorOverlayView(
     private var sceneReading06: RecognitionSceneLog.Reading? = null
     private val itemFrames = RecognitionFrames()
     private var visibleItems = emptyList<DevelopUgandaTypedDetector.Subject>()
+    internal fun subjectRectsIn(host:android.view.View):List<android.graphics.Rect>{
+        if(!isShown || SystemClock.uptimeMillis()-visibleItemsAt>1200L || itemsWidth<=0 || itemsHeight<=0)return emptyList()
+        val here=IntArray(2).also{getLocationInWindow(it)}
+        val there=IntArray(2).also{host.getLocationInWindow(it)}
+        return visibleItems.filter{it.score>=.55f}.take(8).map{item->
+            android.graphics.Rect(
+                here[0]-there[0]+item.bounds.left*width/itemsWidth,
+                here[1]-there[1]+item.bounds.top*height/itemsHeight,
+                here[0]-there[0]+item.bounds.right*width/itemsWidth,
+                here[1]-there[1]+item.bounds.bottom*height/itemsHeight)
+        }
+    }
     private var visibleItemsAt = 0L
     private var itemsWidth = 1
     private var itemsHeight = 1

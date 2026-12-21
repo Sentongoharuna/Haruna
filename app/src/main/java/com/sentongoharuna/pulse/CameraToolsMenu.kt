@@ -291,7 +291,8 @@ internal class CameraToolsMenu(
         }
         val decor = camera.window.decorView
         val tags = CameraControlSpace.fixedControls + if (expanded) emptyList() else listOf("du.live.coach")
-        val obstacles = (tags+listOf("is17_pill","is17_bubble","is18_mini","capture60","m4_console")).mapNotNull { CameraControlSpace.rect(root, decor.findViewWithTag<View>(it)) }
+        val subjects=decor.findViewWithTag<DevelopUgandaDirectorOverlayView>("gi6_optional_camera_director")?.subjectRectsIn(root).orEmpty()
+        val obstacles = ((tags+listOf("is17_pill","is17_bubble","is18_mini","capture60","m4_console")).mapNotNull { CameraControlSpace.rect(root, decor.findViewWithTag<View>(it)) }+subjects)
             .onEach { it.inset(-dp(4), -dp(4)) }
         val wide = area.width() >= dp(600)
         val width = if (expanded) {
