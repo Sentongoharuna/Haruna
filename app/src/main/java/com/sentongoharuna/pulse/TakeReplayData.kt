@@ -84,7 +84,8 @@ internal object TakeReplayArchive {
             body.getJSONArray("recognition").mapValues { row ->
                 val cue = row as JSONObject
                 RecognitionCue(cue.getLong("at"), cue.getString("mode"), cue.getDouble("score").toFloat(),
-                    cue.getJSONArray("people").mapValues { it as String },cue.optString("line","VERTICAL"))
+                    cue.getJSONArray("people").mapValues { it as String },cue.optString("line","VERTICAL"),
+                    cue.optString("session","GENERAL"))
             },
             body.getJSONArray("telemetry").mapValues { row ->
                 val cue = row as JSONObject
@@ -110,7 +111,7 @@ internal object TakeReplayArchive {
     private fun write(context: Context, uri: Uri, data: TakeReplayData) {
         val recognition = JSONArray(data.recognition.map { cue ->
             JSONObject().put("at", cue.startUs).put("mode", cue.mode).put("score", cue.minimumScore.toDouble())
-                .put("people", JSONArray(cue.people)).put("line",cue.countingLine)
+                .put("people", JSONArray(cue.people)).put("line",cue.countingLine).put("session",cue.session)
         })
         val telemetry = JSONArray(data.telemetry.map { cue ->
             val fields = JSONObject()

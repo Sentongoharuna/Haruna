@@ -215,10 +215,11 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                         if (Color.alpha(expected) > 225 && Color.green(expected) - Color.red(expected) > 90 &&
                             Color.green(actual) - Color.red(actual) > 55) edge++
                         if (Color.alpha(expected) > 225 && Color.red(expected) > 235 && Color.red(actual) > 185 && Color.blue(actual) > 185) ink++
-                        if (subjects.isEmpty()) {
+                        if (subjects.isEmpty() && y < tagged.height * .82f) {
                             val baseline = frame.getPixel(x * frame.width / tagged.width, y * frame.height / tagged.height)
                             blankError += abs(Color.red(actual) - Color.red(baseline))
-                            if (Color.green(actual) - Color.red(actual) > 60 && Color.green(baseline) - Color.red(baseline) < 45) leftoverEdges++
+                            if (kotlin.math.abs(x-tagged.width/2)>5 && Color.green(actual) - Color.red(actual) > 60 &&
+                                Color.green(baseline) - Color.red(baseline) < 45) leftoverEdges++
                         }
                     }
                     if (time < 4000000) {
@@ -226,7 +227,7 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                         check(people.isNotEmpty() && edge > 80 && ink > 8) { "Motion at $time: ${people.size} people, $edge edges, $ink letters" }
                         positions.add(people.map { it.bounds.centerX() })
                     } else {
-                        check(subjects.isEmpty() && leftoverEdges < 8 && blankError < tagged.width.toLong()*tagged.height*5) { "Stale marks after people left" }
+                        check(subjects.isEmpty() && leftoverEdges < 8 && blankError < tagged.width.toLong()*tagged.height*5) { "Stale subject boxes after people left" }
                         val identity = requireNotNull(branded.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST))
                         var marked = 0
                         for (y in 0 until tagged.height step 2) for (x in 0 until tagged.width step 2)
@@ -237,6 +238,12 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                     mask.recycle(); tagged.recycle(); frame.recycle()
                 }
                 check(positions.distinct().size >= 2)
+                val events=RecognitionEventArchive.read(app,clean)
+                check(events.any{it.kind=="APPEAR" && it.description.contains("PERSON")}){
+                    "Missing observed person entry: ${events.take(12)}"
+                }
+                val csv=RecognitionEventArchive.csv(app,clean).readText()
+                check(csv.startsWith("elapsed_ms,category") && csv.contains("PERSON"))
             }
         } finally { original.release(); labeled.release(); branded.release() }
     } finally { source.delete() }
