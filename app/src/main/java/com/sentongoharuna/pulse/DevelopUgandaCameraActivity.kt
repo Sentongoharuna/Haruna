@@ -2089,6 +2089,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 ?: cameraExperienceDisplayName()
 
         buildUi()
+        CameraFloatingControls62(this, root, currentCameraPage().name).attach()
         cameraUiReady = true
         if (isInterviewCamera()) {
             InterviewQueue49.restore(this)
