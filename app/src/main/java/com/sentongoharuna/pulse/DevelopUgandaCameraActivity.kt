@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 224339)
-Total output lines: 24332
-
 package com.sentongoharuna.pulse
 
 import android.Manifest
@@ -7606,7 +7603,7915 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                                 }
 
                                 toast(
-                                   …64339 tokens truncated…                  Paint.Style.STROKE
+                                    "SM optimization failed • original video is safe"
+                                )
+                            }
+                        }
+                    }.start()
+                }
+
+                override fun onError(
+                    composition: Composition,
+                    result: ExportResult,
+                    exception: ExportException
+                ) {
+                    automaticSocialTransformer =
+                        null
+
+                    automaticSocialExportActive =
+                        false
+
+                    temp.delete()
+
+                    runOnUiThread {
+                        if (
+                            ::statusView.isInitialized
+                        ) {
+                            statusView.text =
+                                "SM EXPORT ERROR"
+
+                            statusView.setTextColor(
+                                DevelopUgandaFivemods8Theme.warning
+                            )
+                        }
+
+                        DevelopUgandaStoryPackager.markSocialMasterFailed(
+                            this@DevelopUgandaCameraActivity,
+                            storyPackageId,
+                            "Media3 social export failed"
+                        )
+
+                        toast(
+                            "SM optimization failed • original video is safe"
+                        )
+                    }
+                }
+            }
+
+        automaticSocialTransformer =
+            Transformer.Builder(
+                this
+            )
+                .setEncoderFactory(
+                    encoderFactory
+                )
+                .setVideoMimeType(
+                    MimeTypes.VIDEO_H264
+                )
+                .setAudioMimeType(
+                    MimeTypes.AUDIO_AAC
+                )
+                .addListener(
+                    listener
+                )
+                .build()
+                .also {
+                    it.start(
+                        composition,
+                        temp.absolutePath
+                    )
+                }
+    }
+
+    /**
+     * Delivery exports are deliberately separate from the CameraX master. A
+     * failed platform copy can never replace, truncate or modify the original
+     * gallery recording.
+     */
+    private fun exportAdditiveDelivery(
+        inputUri: Uri,
+        sourceName: String
+    ) {
+        val profile = additiveModeProfile() ?: return
+        if (
+            profile.deliveryProfile !in
+                setOf(
+                    DevelopUgandaDeliveryProfile.TIKTOK_UPLOAD,
+                    DevelopUgandaDeliveryProfile.WHATSAPP_STATUS
+                )
+        ) {
+            return
+        }
+
+        additiveDeliveryQueue.addLast(
+            AdditiveDeliveryRequest(
+                inputUri = inputUri,
+                sourceName = sourceName,
+                profile = profile,
+                flowerColour = isTikTokCam() && recordedFlower
+            )
+        )
+        startNextAdditiveDelivery()
+    }
+
+    private fun startNextAdditiveDelivery() {
+        if (additiveDeliveryExportActive) return
+
+        val request = additiveDeliveryQueue.pollFirst() ?: return
+        additiveDeliveryExportActive = true
+
+        val isStatus =
+            request.profile.deliveryProfile ==
+                DevelopUgandaDeliveryProfile.WHATSAPP_STATUS
+        val friendlyName = if (isStatus) "STATUS" else "TIKTOK"
+        val outputFolder =
+            if (isStatus) "Movies/develop.uganda/Status Ready" else "Movies/develop.uganda/TikTok Ready"
+        val outputPrefix =
+            if (isStatus) "DEVELOP_UGANDA_STATUS_READY" else "DEVELOP_UGANDA_TIKTOK_READY"
+        val audioBitrate = if (isStatus) 128_000 else 192_000
+
+        runOnUiThread {
+            if (::statusView.isInitialized) {
+                statusView.text = "$friendlyName • PREPARING COPY"
+                statusView.setTextColor(request.profile.chromeAccentColor)
+            }
+            toast("$friendlyName Cam • creating a separate upload copy")
+        }
+
+        val exportDir =
+            File(cacheDir, "v281_${request.profile.page.name.lowercase(Locale.US)}_exports")
+                .apply { mkdirs() }
+        val temp =
+            File(
+                exportDir,
+                "${request.profile.page.name.lowercase(Locale.US)}_${System.currentTimeMillis()}.mp4"
+            )
+
+        if (temp.exists()) temp.delete()
+
+        val sourceItem =
+            MediaItem.Builder()
+                .setUri(request.inputUri)
+                .build()
+
+        val videoEffects =
+            mutableListOf<Effect>(
+                Presentation.createForWidthAndHeight(
+                    1080,
+                    1920,
+                    Presentation.LAYOUT_SCALE_TO_FIT
+                ),
+                // A tiny non-zero grade forces a fresh encode. It is mild
+                // enough to protect natural skin tones and avoids adding
+                // artificial grain before a platform re-encode.
+                Brightness(if (isStatus) 0.0001f else 0.012f)
+            )
+
+        if (!isStatus) {
+            // TikTok's delivery copy gets a restrained, reversible-looking
+            // perceptual lift before its own re-encode.  The CameraX master
+            // remains untouched, and this deliberately avoids grain/noise.
+            videoEffects += TikTokTextureEffect(request.flowerColour)
+            videoEffects += Contrast(0.045f)
+            videoEffects +=
+                HslAdjustment.Builder()
+                    .adjustSaturation(3f)
+                    .build()
+        }
+
+        // FIVEMODS 12 uses the already-established Media3 delivery effect
+        // chain. CLEAN is a different URI and is never opened for writing.
+        videoEffects += f12DeliveryIdentityOverlay(request.profile)
+
+        val effects = Effects(emptyList(), videoEffects)
+
+        val deliveryFrameRate =
+            requireNotNull(request.profile.frameRate) {
+                "${request.profile.page} has no delivery frame-rate profile"
+            }
+        val deliveryBitrate =
+            requireNotNull(request.profile.targetBitrateBps) {
+                "${request.profile.page} has no delivery bitrate profile"
+            }
+
+        val edited =
+            EditedMediaItem.Builder(sourceItem)
+                .setFrameRate(deliveryFrameRate)
+                .setEffects(effects)
+                .build()
+        val sequence =
+            EditedMediaItemSequence.withAudioAndVideoFrom(listOf(edited))
+        val compositionBuilder = Composition.Builder(listOf(sequence))
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            compositionBuilder.setHdrMode(
+                Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL
+            )
+        }
+
+        val videoSettings =
+            VideoEncoderSettings.Builder()
+                .setBitrate(deliveryBitrate)
+                // The delivery copies deliberately request fixed-rate output.
+                // A device may decline this in its codec path; any export
+                // failure leaves the CameraX master untouched.
+                .setBitrateMode(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR)
+                .setiFrameIntervalSeconds(2f)
+                .build()
+        val audioSettings =
+            AudioEncoderSettings.Builder()
+                .setBitrate(audioBitrate)
+                .build()
+        val encoderFactory =
+            DefaultEncoderFactory.Builder(this)
+                .setRequestedVideoEncoderSettings(videoSettings)
+                .setRequestedAudioEncoderSettings(audioSettings)
+                .build()
+
+        val listener =
+            object : Transformer.Listener {
+                override fun onCompleted(
+                    composition: Composition,
+                    result: ExportResult
+                ) {
+                    additiveDeliveryTransformer = null
+
+                    Thread {
+                        try {
+                            val formatVerification =
+                                verifyAdditiveDelivery(
+                                    temp = temp,
+                                    expectedBitrateBps = deliveryBitrate
+                                )
+                            val verification = if (isStatus) formatVerification else {
+                                val fps = TikTokPicture.savedFps(applicationContext, Uri.fromFile(temp))
+                                val measured = fps?.let { String.format(Locale.US, "%.2f fps", it) } ?: "fps unavailable"
+                                "$formatVerification • $measured"
+                            }
+                            val deliveryUri =
+                                publishAdditiveDelivery(
+                                    temp = temp,
+                                    folder = outputFolder,
+                                    filePrefix = if(isStatus) outputPrefix else outputPrefix + if(request.flowerColour) "_FLOWER" else "_NATURAL"
+                                )
+
+                            temp.delete()
+                            additiveDeliveryExportActive = false
+
+                            runOnUiThread {
+                                if (::statusView.isInitialized) {
+                                    statusView.text = "$friendlyName READY"
+                                    statusView.setTextColor(request.profile.chromeAccentColor)
+                                }
+                                if (!isStatus && studioPrefs.getString("original",null)==request.inputUri.toString()) {
+                                    studioPrefs.edit().putString("ready",deliveryUri.toString())
+                                        .putString("readyLook",if(request.flowerColour) "Flower" else "Natural").apply()
+                                }
+                                toast("$friendlyName READY • $verification")
+                                if (isStatus) {
+                                    offerWhatsAppStatusShare(deliveryUri)
+                                }
+                                startNextAdditiveDelivery()
+                            }
+                        } catch (_: Exception) {
+                            additiveDeliveryExportActive = false
+                            temp.delete()
+                            runOnUiThread {
+                                if (::statusView.isInitialized) {
+                                    statusView.text = "$friendlyName EXPORT ERROR"
+                                    statusView.setTextColor(DevelopUgandaFivemods8Theme.warning)
+                                }
+                                toast("$friendlyName copy failed • original video is safe")
+                                startNextAdditiveDelivery()
+                            }
+                        }
+                    }.start()
+                }
+
+                override fun onError(
+                    composition: Composition,
+                    result: ExportResult,
+                    exception: ExportException
+                ) {
+                    additiveDeliveryTransformer = null
+                    additiveDeliveryExportActive = false
+                    temp.delete()
+                    runOnUiThread {
+                        if (::statusView.isInitialized) {
+                            statusView.text = "$friendlyName EXPORT ERROR"
+                            statusView.setTextColor(DevelopUgandaFivemods8Theme.warning)
+                        }
+                        toast("$friendlyName copy failed • original video is safe")
+                        startNextAdditiveDelivery()
+                    }
+                }
+            }
+
+        additiveDeliveryTransformer =
+            Transformer.Builder(this)
+                .setEncoderFactory(encoderFactory)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(listener)
+                .build()
+                .also { transformer ->
+                    transformer.start(compositionBuilder.build(), temp.absolutePath)
+                }
+    }
+
+    private fun f12DeliveryIdentityOverlay(profile: DevelopUgandaModeProfile): Media3OverlayEffect {
+        val identity = DevelopUgandaFivemods12Identity.forPage(profile.page)
+        val label = SpannableString(identity.burnLabel).apply {
+            setSpan(ForegroundColorSpan(Color.WHITE), 0, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(BackgroundColorSpan(Color.argb(184, 0, 0, 0)), 0, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(TypefaceSpan("sans-serif-medium"), 0, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(AbsoluteSizeSpan(28, true), 0, length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return Media3OverlayEffect(
+            listOf(
+                TextOverlay.createStaticTextOverlay(
+                    label,
+                    StaticOverlaySettings.Builder()
+                        .setBackgroundFrameAnchor(-0.92f, -0.88f)
+                        .setOverlayFrameAnchor(-1f, -1f)
+                        .setScale(0.72f, 0.72f)
+                        .build(),
+                ),
+            ),
+        )
+    }
+
+    private fun verifyAdditiveDelivery(
+        temp: File,
+        expectedBitrateBps: Int
+    ): String {
+        if (!temp.exists() || temp.length() <= 0L) {
+            error("Delivery output is empty")
+        }
+
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(temp.absolutePath)
+            val width =
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                    ?.toIntOrNull()
+                    ?: 0
+            val height =
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                    ?.toIntOrNull()
+                    ?: 0
+            val bitrate =
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
+                    ?.toLongOrNull()
+                    ?: 0L
+
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val portrait = if (isTikTokCam()) TikTokPicture.portraitRaster(width, height, rotation)
+                else width == 1080 && height == 1920
+            if (!portrait) {
+                error("Unexpected portrait dimensions ${width}×${height}")
+            }
+
+            val floor = (expectedBitrateBps * 0.45).toLong()
+            val ceiling = (expectedBitrateBps * 1.55).toLong() + 1_000_000L
+            if (bitrate !in floor..ceiling) {
+                error("Unexpected delivery bitrate $bitrate")
+            }
+
+            String.format(
+                Locale.US,
+                "1080×1920 • %.1f Mbps • H.264/AAC",
+                bitrate / 1_000_000.0
+            )
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun publishAdditiveDelivery(
+        temp: File,
+        folder: String,
+        filePrefix: String
+    ): Uri {
+        val stamp =
+            SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val identityPrefix = DevelopUgandaFivemods12Identity.prefixedStem(
+            currentCameraPage(),
+            filePrefix,
+        )
+        val values =
+            ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, "${identityPrefix}_${stamp}.mp4")
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Video.Media.RELATIVE_PATH, folder)
+                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                }
+            }
+
+        val uri =
+            contentResolver.insert(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                values
+            ) ?: error("Could not create delivery video")
+
+        try {
+            contentResolver.openOutputStream(uri, "w")?.use { output ->
+                FileInputStream(temp).use { input ->
+                    input.copyTo(output, 1024 * 1024)
+                }
+            } ?: error("Could not write delivery video")
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                contentResolver.update(
+                    uri,
+                    ContentValues().apply {
+                        put(MediaStore.Video.Media.IS_PENDING, 0)
+                    },
+                    null,
+                    null
+                )
+            }
+            return uri
+        } catch (failure: Exception) {
+            runCatching { contentResolver.delete(uri, null, null) }
+            throw failure
+        }
+    }
+
+    private fun offerWhatsAppStatusShare(uri: Uri) {
+        AlertDialog.Builder(this)
+            .setTitle("STATUS COPY READY")
+            .setMessage("Share the separate Status-ready copy to WhatsApp. Your clean original remains in the gallery.")
+            .setNegativeButton("LATER", null)
+            .setPositiveButton("SHARE") { _, _ ->
+                val share =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "video/mp4"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        setPackage("com.whatsapp")
+                    }
+
+                try {
+                    startActivity(share)
+                } catch (_: Exception) {
+                    startActivity(
+                        Intent.createChooser(
+                            share.setPackage(null),
+                            "Share Status-ready video"
+                        )
+                    )
+                }
+            }
+            .show()
+    }
+
+    private fun verifyAutomaticSocialMaster(
+        temp: File
+    ): String {
+        if (
+            !temp.exists() ||
+            temp.length() <=
+                0L
+        ) {
+            error(
+                "SM output is empty"
+            )
+        }
+
+        val retriever =
+            MediaMetadataRetriever()
+
+        return try {
+            retriever.setDataSource(
+                temp.absolutePath
+            )
+
+            val width =
+                retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
+                )
+                    ?.toIntOrNull()
+                    ?: 0
+
+            val height =
+                retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
+                )
+                    ?.toIntOrNull()
+                    ?: 0
+
+            val totalBitrate =
+                retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_BITRATE
+                )
+                    ?.toLongOrNull()
+                    ?: 0L
+
+            if (
+                width !=
+                    1080 ||
+                height !=
+                    1920
+            ) {
+                error(
+                    "Unexpected SM dimensions ${width}×${height}"
+                )
+            }
+
+            if (
+                totalBitrate >
+                    21_600_000L
+            ) {
+                error(
+                    "SM bitrate remained too close to original"
+                )
+            }
+
+            if (
+                totalBitrate <
+                    4_000_000L
+            ) {
+                error(
+                    "SM bitrate unexpectedly low"
+                )
+            }
+
+            val mbps =
+                String.format(
+                    Locale.US,
+                    "%.1f",
+                    totalBitrate /
+                        1_000_000.0
+                )
+
+            "1080×1920 • $mbps Mbps"
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun publishAutomaticSocialMaster(
+        temp: File
+    ): Uri {
+        val stamp =
+            SimpleDateFormat(
+                "yyyyMMdd_HHmmss",
+                Locale.US
+            ).format(
+                Date()
+            )
+
+        val name =
+            DevelopUgandaFivemods12Identity.forPage(currentCameraPage()).code +
+                "_DEVELOP_UGANDA_V222_SM_POST_" +
+                stamp +
+                ".mp4"
+
+        val values =
+            ContentValues().apply {
+                put(
+                    MediaStore.Video.Media.DISPLAY_NAME,
+                    name
+                )
+
+                put(
+                    MediaStore.Video.Media.MIME_TYPE,
+                    "video/mp4"
+                )
+
+                if (
+                    Build.VERSION.SDK_INT >=
+                        Build.VERSION_CODES.Q
+                ) {
+                    put(
+                        MediaStore.Video.Media.RELATIVE_PATH,
+                        "Movies/develop.uganda/SM Posts"
+                    )
+
+                    put(
+                        MediaStore.Video.Media.IS_PENDING,
+                        1
+                    )
+                }
+            }
+
+        val uri =
+            contentResolver.insert(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                values
+            ) ?: error(
+                "Could not create SM Posts video"
+            )
+
+        try {
+            contentResolver.openOutputStream(
+                uri,
+                "w"
+            )?.use { output ->
+                FileInputStream(
+                    temp
+                ).use { input ->
+                    input.copyTo(
+                        output,
+                        1024 * 1024
+                    )
+                }
+            } ?: error(
+                "Could not write SM Posts video"
+            )
+
+            if (
+                Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.Q
+            ) {
+                contentResolver.update(
+                    uri,
+                    ContentValues().apply {
+                        put(
+                            MediaStore.Video.Media.IS_PENDING,
+                            0
+                        )
+                    },
+                    null,
+                    null
+                )
+            }
+
+            return uri
+        } catch (
+            e: Exception
+        ) {
+            try {
+                contentResolver.delete(
+                    uri,
+                    null,
+                    null
+                )
+            } catch (_: Exception) {
+            }
+
+            throw e
+        }
+    }
+
+
+    private fun startAutoViewDescription() {
+        if (
+            ::autoViewLabeler.isInitialized
+        ) {
+            return
+        }
+
+        autoViewLabeler =
+            ImageLabeling.getClient(
+                ImageLabelerOptions.Builder()
+                    .setConfidenceThreshold(
+                        0.62f
+                    )
+                    .build()
+            )
+
+        uiHandler.removeCallbacks(
+            autoViewRunnable
+        )
+
+        uiHandler.postDelayed(
+            autoViewRunnable,
+            1700L
+        )
+    }
+
+    private fun analyzeAutoViewFrame() {
+        if (
+            autoViewBusy ||
+            !::previewView.isInitialized ||
+            previewView.width <= 0 ||
+            previewView.height <= 0
+        ) {
+            return
+        }
+
+        val bitmap =
+            try {
+                previewView.bitmap
+            } catch (_: Exception) {
+                null
+            } ?: return
+
+        autoViewBusy =
+            true
+
+        autoViewLabeler.process(
+            InputImage.fromBitmap(
+                bitmap,
+                0
+            )
+        )
+            .addOnSuccessListener {
+                    labels ->
+                val top =
+                    labels
+                        .sortedByDescending {
+                            it.confidence
+                        }
+                        .filter {
+                            it.confidence >= 0.62f
+                        }
+                        .take(3)
+                        .map {
+                            it.text.trim()
+                        }
+                        .filter {
+                            it.isNotBlank()
+                        }
+
+                autoViewSummary =
+                    if (
+                        top.isEmpty()
+                    ) {
+                        "AUTO VIEW • scene not confidently identified"
+                    } else {
+                        "AUTO VIEW • likely " +
+                            top.joinToString(
+                                " • "
+                            )
+                    }
+
+                if (
+                    ::autoViewDescriptionView.isInitialized
+                ) {
+                    autoViewDescriptionView.text =
+                        autoViewSummary
+                }
+            }
+            .addOnFailureListener {
+                autoViewSummary =
+                    "AUTO VIEW • analysing scene"
+
+                if (
+                    ::autoViewDescriptionView.isInitialized
+                ) {
+                    autoViewDescriptionView.text =
+                        autoViewSummary
+                }
+            }
+            .addOnCompleteListener {
+                autoViewBusy =
+                    false
+            }
+    }
+
+    private fun createIntegrityRecord(
+        videoUri: Uri,
+        finishedUtc: String
+    ) {
+        if (
+            !integrityEnabled
+        ) {
+            return
+        }
+
+        val reportIdSnapshot =
+            reportId
+        val reporterSnapshot =
+            reporterDisplayName()
+        val storySnapshot =
+            storyDisplayId()
+        val startSnapshot =
+            recordStartUtc
+        val baseSnapshot =
+            baseName
+        val latSnapshot =
+            lat
+        val lonSnapshot =
+            lon
+        val altSnapshot =
+            alt
+        val accSnapshot =
+            accuracy
+        val qualitySnapshot =
+            qualityModes[
+                qualityIndex
+            ]
+
+        val modePurposeSnapshot =
+            reportModePurposeLabel()
+
+        val autoDirectorSnapshot =
+            autoDirectorStateText()
+
+        val cameraExperienceIdSnapshot =
+            cameraExperienceId
+
+        val cameraExperienceLabelSnapshot =
+            cameraExperienceDisplayName()
+
+        val sceneSnapshot =
+            sceneModes[
+                sceneIndex
+            ]
+        val lookSnapshot =
+            lookModes[
+                lookIndex
+            ]
+
+        val colorProfileSnapshot =
+            v229ColorResolved().statusLabel()
+
+        val thermalSnapshot =
+            thermalStateLabel()
+
+        val cameraPageSnapshot =
+            currentCameraPage()
+
+        Thread {
+            try {
+                val digest =
+                    MessageDigest.getInstance(
+                        "SHA-256"
+                    )
+
+                contentResolver
+                    .openInputStream(
+                        videoUri
+                    )
+                    ?.use { input ->
+                        val buffer =
+                            ByteArray(
+                                256 * 1024
+                            )
+
+                        while (true) {
+                            val read =
+                                input.read(
+                                    buffer
+                                )
+
+                            if (read <= 0) {
+                                break
+                            }
+
+                            digest.update(
+                                buffer,
+                                0,
+                                read
+                            )
+                        }
+                    }
+                    ?: error(
+                        "Unable to read final video"
+                    )
+
+                val sha256 =
+                    digest.digest()
+                        .joinToString(
+                            ""
+                        ) {
+                            "%02x".format(
+                                Locale.US,
+                                it
+                            )
+                        }
+
+                val json =
+                    JSONObject().apply {
+                        put(
+                            "schema",
+                            "develop.uganda.report.integrity.v1"
+                        )
+                        put(
+                            "app_version",
+                            "V259 PRO CAM"
+                        )
+                        put(
+                            "camera_engine",
+                            "V217 FULL FRAME HUD + V221 SHOT FINDER"
+                        )
+                        put(
+                            "camera_modules",
+                            "V204,V205,V206,V207,V208,V209,V210,V211,V212,V213,V214,V215,V216,V217"
+                        )
+                        put(
+                            "report_id",
+                            reportIdSnapshot
+                        )
+                        put(
+                            "reporter",
+                            reporterSnapshot
+                        )
+                        put(
+                            "story_id",
+                            storySnapshot
+                        )
+                        put(
+                            "filename",
+                            "$baseSnapshot.mp4"
+                        )
+                        put(
+                            "record_start_utc",
+                            startSnapshot
+                        )
+                        put(
+                            "record_end_utc",
+                            finishedUtc
+                        )
+                        put(
+                            "sha256",
+                            sha256
+                        )
+                        put(
+                            "quality_mode",
+                            qualitySnapshot
+                        )
+                        put(
+                            "mode_purpose",
+                            modePurposeSnapshot
+                        )
+                        put(
+                            "auto_director",
+                            autoDirectorSnapshot
+                        )
+                        put(
+                            "camera_experience_id",
+                            cameraExperienceIdSnapshot
+                        )
+                        put(
+                            "camera_experience_label",
+                            cameraExperienceLabelSnapshot
+                        )
+                        put(
+                            "scene",
+                            sceneSnapshot
+                        )
+                        put(
+                            "look",
+                            lookSnapshot
+                        )
+                        put(
+                            "color_profile",
+                            colorProfileSnapshot
+                        )
+                        put(
+                            "latitude",
+                            latSnapshot
+                        )
+                        put(
+                            "longitude",
+                            lonSnapshot
+                        )
+                        put(
+                            "altitude_m",
+                            altSnapshot
+                        )
+                        put(
+                            "gps_accuracy_m",
+                            accSnapshot
+                        )
+                        put(
+                            "thermal_status",
+                            thermalSnapshot
+                        )
+                        put(
+                            "note",
+                            "SHA-256 identifies this finalized file; it is not a digital signature or proof of authorship."
+                        )
+                    }
+
+                saveIntegrityJson(
+                    "${baseSnapshot}_INTEGRITY.json",
+                    json.toString(
+                        2
+                    )
+                )
+
+                DevelopUgandaSealRegistry.register(
+                    this,
+                    videoUri,
+                    baseSnapshot,
+                    sha256,
+                    finishedUtc,
+                    cameraPageSnapshot,
+                    "${baseSnapshot}_INTEGRITY.json"
+                )
+
+                runOnUiThread {
+                    toast(
+                        "Integrity SHA-256 saved"
+                    )
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    toast(
+                        "Integrity record failed"
+                    )
+                }
+            }
+        }.start()
+    }
+
+    private fun saveIntegrityJson(
+        fileName: String,
+        content: String
+    ) {
+        if (
+            Build.VERSION.SDK_INT >=
+            Build.VERSION_CODES.Q
+        ) {
+            val values =
+                ContentValues().apply {
+                    put(
+                        MediaStore.Downloads.DISPLAY_NAME,
+                        fileName
+                    )
+                    put(
+                        MediaStore.Downloads.MIME_TYPE,
+                        "application/json"
+                    )
+                    put(
+                        MediaStore.Downloads.RELATIVE_PATH,
+                        "Download/develop.uganda/Integrity"
+                    )
+                }
+
+            val uri =
+                contentResolver.insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    values
+                )
+                    ?: error(
+                        "Could not create integrity file"
+                    )
+
+            contentResolver
+                .openOutputStream(
+                    uri
+                )
+                ?.use {
+                    it.write(
+                        content.toByteArray(
+                            Charsets.UTF_8
+                        )
+                    )
+                }
+                ?: error(
+                    "Could not write integrity file"
+                )
+        } else {
+            val dir =
+                File(
+                    getExternalFilesDir(
+                        Environment.DIRECTORY_DOCUMENTS
+                    ),
+                    "develop.uganda/Integrity"
+                )
+
+            dir.mkdirs()
+
+            FileOutputStream(
+                File(
+                    dir,
+                    fileName
+                )
+            ).use {
+                it.write(
+                    content.toByteArray(
+                        Charsets.UTF_8
+                    )
+                )
+            }
+        }
+    }
+
+    private fun applyAdaptiveReportPreviewTypography() {
+        val widthDp =
+            resources.configuration
+                .screenWidthDp
+
+        val scale =
+            reportHudScales[
+                reportHudSizeIndex
+            ]
+
+        val brandSize =
+            when {
+                widthDp <= 360 ->
+                    11.5f
+
+                widthDp <= 420 ->
+                    12.8f
+
+                else ->
+                    13.8f
+            } *
+                scale
+
+        val rowSize =
+            when {
+                widthDp <= 360 ->
+                    5.2f
+
+                widthDp <= 420 ->
+                    5.7f
+
+                else ->
+                    6.1f
+            } *
+                scale
+
+        previewBrandView.textSize =
+            brandSize
+
+        previewTagView.textSize =
+            rowSize +
+                0.8f
+
+        listOf(
+            previewIdentityView,
+            previewClockView,
+            previewModeView,
+            previewPlaceView,
+            previewGpsView,
+            previewNavView,
+            previewSystemView,
+            previewHealthView
+        ).forEach {
+            it.textSize =
+                rowSize
+        }
+    }
+
+    private fun toggleReportCleanMode() {
+        cleanModeEnabled =
+            !cleanModeEnabled
+
+        cleanModeButton.text =
+            "CLEAN ▾\n" +
+                if (cleanModeEnabled) {
+                    "ON"
+                } else {
+                    "OFF"
+                }
+
+        cleanModeButton.isSelected =
+            cleanModeEnabled
+
+        if (
+            cleanModeEnabled
+        ) {
+            listOf(
+                modeRow,
+                identityRow,
+                reportToolsRow,
+                reportAdvancedRow,
+                reportDisplayRow,
+                reportOutputRow,
+                reportDirectorRow,
+                zoomRow,
+                exposureRow
+            ).forEach {
+                it.visibility = View.GONE
+            }
+
+            settingsSummaryView.visibility =
+                View.GONE
+
+            previewIdentityView.visibility =
+                View.GONE
+
+            previewModeView.visibility =
+                View.GONE
+
+            previewPlaceView.visibility =
+                View.GONE
+
+            previewGpsView.visibility =
+                View.GONE
+
+            previewNavView.visibility =
+                View.GONE
+
+            previewSystemView.visibility =
+                View.GONE
+
+            previewClockView.visibility =
+                View.VISIBLE
+
+            previewHealthView.visibility =
+                View.VISIBLE
+
+            actionRow.visibility =
+                View.VISIBLE
+        } else {
+            setReportOperatorControlsHidden(
+                false
+            )
+
+            listOf(
+                previewIdentityView,
+                previewClockView,
+                previewModeView,
+                previewPlaceView,
+                previewGpsView,
+                previewNavView,
+                previewSystemView,
+                previewHealthView
+            ).forEach {
+                it.visibility =
+                    View.VISIBLE
+            }
+        }
+
+        toast(
+            if (cleanModeEnabled) {
+                "Clean operator mode"
+            } else {
+                "Full report controls"
+            }
+        )
+    }
+
+    private data class FieldPreflight(
+        val critical: List<String>,
+        val warnings: List<String>,
+        val ready: List<String>
+    )
+
+    private fun shotQualityWarnings(): List<String> {
+        val warnings =
+            mutableListOf<String>()
+
+        ambientLux?.let {
+            if (
+                it <
+                    25f
+            ) {
+                warnings.add(
+                    "TOO DARK"
+                )
+            }
+        }
+
+        if (
+            v254AudioClipWarningEnabled() &&
+            recording !=
+                null &&
+            audioPeakAmplitude >=
+                0.90
+        ) {
+            warnings.add(
+                "MIC CLIPPING"
+            )
+        }
+
+
+        if (
+            v255AudioHeadroomEnabled() &&
+            recording != null &&
+            v255AudioPeakDbfs() > v255AudioHeadroomTargetDb().toDouble() &&
+            audioPeakAmplitude < 0.90
+        ) {
+            warnings.add(
+                "AUDIO HEADROOM"
+            )
+        }
+
+        if (
+            cameraShakeScore >
+                22f
+        ) {
+            warnings.add(
+                "SHAKE HIGH"
+            )
+        }
+
+        phoneRollDeg?.let {
+            if (
+                kotlin.math.abs(
+                    it
+                ) >
+                    3.0f
+            ) {
+                warnings.add(
+                    "HORIZON OFF"
+                )
+            }
+        }
+
+        if (
+            isThermalSevereOrWorse()
+        ) {
+            warnings.add(
+                "THERMAL RISK"
+            )
+        }
+
+        freeStorageGb()?.let {
+            if (
+                v254StorageGuardEnabled() &&
+                it <= v254StorageThresholdGb().toLong()
+            ) {
+                warnings.add(
+                    "STORAGE LOW"
+                )
+            }
+        }
+
+        val gpsAge =
+            if (
+                lastGpsUpdateMs >
+                    0L
+            ) {
+                System.currentTimeMillis() -
+                    lastGpsUpdateMs
+            } else {
+                Long.MAX_VALUE
+            }
+
+        if (
+            accuracy ==
+                null ||
+            (
+                accuracy ?: 999f
+                ) >
+                50f ||
+            gpsAge >
+                10_000L
+        ) {
+            warnings.add(
+                "GPS WEAK"
+            )
+        }
+
+        if (
+            focusAttempted &&
+            focusSuccessful ==
+                false
+        ) {
+            warnings.add(
+                "SUBJECT NOT FOCUSED"
+            )
+        }
+
+        return warnings.distinct()
+    }
+
+    private fun updateShotQualityGuard() {
+        if (
+            !::shotQualityGuardView.isInitialized
+        ) {
+            return
+        }
+
+        val warnings =
+            shotQualityWarnings()
+
+        if (recording != null) {
+            recordingWarningsSeen.addAll(
+                warnings
+            )
+        }
+
+        shotQualityGuardView.text =
+            if (
+                warnings.isEmpty()
+            ) {
+                "SHOT GUARD • READY"
+            } else {
+                "SHOT GUARD • " +
+                    warnings.joinToString(
+                        " • "
+                    )
+            }
+
+        shotQualityGuardView.setTextColor(
+            if (
+                warnings.isEmpty()
+            ) {
+                DevelopUgandaFivemods8Theme.contentDim
+            } else if (
+                warnings.any {
+                    it ==
+                        "MIC CLIPPING" ||
+                    it ==
+                        "THERMAL RISK"
+                }
+            ) {
+                DevelopUgandaFivemods8Theme.accent
+            } else {
+                DevelopUgandaFivemods8Theme.accent
+            }
+        )
+    }
+
+    private fun fieldPreflight(): FieldPreflight {
+        val critical =
+            mutableListOf<String>()
+
+        val warnings =
+            mutableListOf<String>()
+
+        val ready =
+            mutableListOf<String>()
+
+        if (
+            camera ==
+                null
+        ) {
+            critical.add(
+                "CAMERA NOT READY"
+            )
+        } else {
+            ready.add(
+                "CAM READY"
+            )
+        }
+
+        val storage =
+            freeStorageGb()
+
+        when {
+            storage ==
+                null ->
+                    warnings.add(
+                        "SPACE UNKNOWN"
+                    )
+
+            storage <=
+                1L ->
+                    critical.add(
+                        "STORAGE CRITICAL ${storage}GB"
+                    )
+
+            v260StorageReservationOn &&
+            storage <= v260StorageReserveGbState.toLong() ->
+                    critical.add(
+                        "PROJECT STORAGE RESERVE ${v260StorageReserveGbState}GB • FREE ${storage}GB"
+                    )
+
+            v254StorageGuardEnabled() &&
+            storage <= maxOf(v254StorageThresholdGb(), v260StorageReserveGbState + 2).toLong() ->
+                    warnings.add(
+                        "STORAGE LOW ${storage}GB • RESERVE ${v260StorageReserveGbState}GB"
+                    )
+
+            else ->
+                ready.add(
+                    "SPACE ${storage}GB"
+                )
+        }
+
+        val battery =
+            batteryPct()
+
+        when {
+            battery ==
+                null ->
+                    warnings.add(
+                        "BATTERY UNKNOWN"
+                    )
+
+            battery <=
+                3 ->
+                    critical.add(
+                        "BATTERY CRITICAL $battery%"
+                    )
+
+            battery <=
+                10 ->
+                    warnings.add(
+                        "BATTERY LOW $battery%"
+                    )
+
+            else ->
+                ready.add(
+                    "BATTERY $battery%"
+                )
+        }
+
+        val v260ThermalWarnAt =
+            when (v260ThermalStrategyState) {
+                "ENDURANCE" -> PowerManager.THERMAL_STATUS_MODERATE
+                "QUALITY FIRST" -> PowerManager.THERMAL_STATUS_CRITICAL
+                else -> PowerManager.THERMAL_STATUS_SEVERE
+            }
+
+        if (
+            Build.VERSION.SDK_INT >=
+                Build.VERSION_CODES.Q &&
+            thermalStatus >=
+                PowerManager.THERMAL_STATUS_CRITICAL
+        ) {
+            critical.add(
+                "THERMAL ${thermalStateLabel()}"
+            )
+        } else if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            thermalStatus >= v260ThermalWarnAt
+        ) {
+            warnings.add(
+                "THERMAL ${thermalStateLabel()} • ${v260ThermalStrategyState}"
+            )
+        } else {
+            ready.add(
+                "THERMAL ${thermalStateLabel()} • ${v260ThermalStrategyState}"
+            )
+        }
+
+        val micReady =
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO
+            ) ==
+                PackageManager.PERMISSION_GRANTED
+
+        if (
+            micReady
+        ) {
+            ready.add(
+                "MIC OK"
+            )
+        } else {
+            warnings.add(
+                "MIC OFF"
+            )
+        }
+
+        val gpsAge =
+            if (
+                lastGpsUpdateMs >
+                    0L
+            ) {
+                System.currentTimeMillis() -
+                    lastGpsUpdateMs
+            } else {
+                Long.MAX_VALUE
+            }
+
+        if (
+            accuracy !=
+                null &&
+            (
+                accuracy ?: 999f
+                ) <=
+                50f &&
+            gpsAge <=
+                10_000L
+        ) {
+            ready.add(
+                "GPS FIX"
+            )
+        } else {
+            warnings.add(
+                "GPS WEAK"
+            )
+        }
+
+        if (
+            isSocialMediaCamera()
+        ) {
+            if (
+                automaticSocialExportActive
+            ) {
+                warnings.add(
+                    "SOCIAL EXPORT BUSY"
+                )
+            } else {
+                ready.add(
+                    "SOCIAL MASTER READY"
+                )
+            }
+        }
+
+        shotQualityWarnings()
+            .filterNot {
+                it in
+                    setOf(
+                        "STORAGE LOW",
+                        "GPS WEAK",
+                        "THERMAL RISK"
+                    )
+            }
+            .forEach {
+                if (
+                    it !in
+                        warnings
+                ) {
+                    warnings.add(
+                        it
+                    )
+                }
+            }
+
+        return FieldPreflight(
+            critical =
+                critical.distinct(),
+            warnings =
+                warnings.distinct(),
+            ready =
+                ready.distinct()
+        )
+    }
+
+    private fun runFieldPreflightBeforeRecording(): Boolean {
+        if (!v254PreflightEnabled() && !v259SmartRecordCheckOn) {
+            return true
+        }
+
+        if (
+            preflightApprovedOnce
+        ) {
+            preflightApprovedOnce =
+                false
+            return true
+        }
+
+        val result =
+            fieldPreflight()
+
+        val readyText =
+            result.ready.joinToString(
+                " • "
+            )
+
+        if (
+            result.critical.isEmpty() &&
+            result.warnings.isEmpty()
+        ) {
+            if (
+                ::shotQualityGuardView.isInitialized
+            ) {
+                shotQualityGuardView.text =
+                    "PREFLIGHT GOOD • $readyText"
+                shotQualityGuardView.setTextColor(
+                    DevelopUgandaFivemods8Theme.contentDim
+                )
+            }
+
+            return true
+        }
+
+        if (
+            result.critical.isNotEmpty()
+        ) {
+            AlertDialog.Builder(
+                this
+            )
+                .setTitle(
+                    "RECORDING PREFLIGHT • BLOCKED"
+                )
+                .setMessage(
+                    buildString {
+                        append(
+                            "Critical condition:\n"
+                        )
+
+                        result.critical.forEach {
+                            append(
+                                "• $it\n"
+                            )
+                        }
+
+                        if (
+                            result.warnings.isNotEmpty()
+                        ) {
+                            append(
+                                "\nWarnings:\n"
+                            )
+
+                            result.warnings.forEach {
+                                append(
+                                    "• $it\n"
+                                )
+                            }
+                        }
+
+                        append(
+                            "\nReady: $readyText"
+                        )
+                    }
+                )
+                .setNegativeButton(
+                    "CANCEL",
+                    null
+                )
+                .setPositiveButton(
+                    "EMERGENCY RECORD"
+                ) { _, _ ->
+                    preflightApprovedOnce = true
+                    toggleRecording()
+                }
+                .show()
+
+            return false
+        }
+
+        AlertDialog.Builder(
+            this
+        )
+            .setTitle(
+                "FIELD RECORDING PREFLIGHT"
+            )
+            .setMessage(
+                buildString {
+                    append(
+                        "Warnings:\n"
+                    )
+
+                    result.warnings.forEach {
+                        append(
+                            "• $it\n"
+                        )
+                    }
+
+                    append(
+                        "\nReady: $readyText"
+                    )
+                }
+            )
+            .setNegativeButton(
+                "CANCEL",
+                null
+            )
+            .setPositiveButton(
+                "RECORD ANYWAY"
+            ) { _, _ ->
+                preflightApprovedOnce =
+                    true
+                toggleRecording()
+            }
+            .show()
+
+        return false
+    }
+
+    private fun recordingJournalPrefs() =
+        duSharedPreferences(
+            "develop_uganda_recording_recovery",
+            Context.MODE_PRIVATE
+        )
+
+    private fun markRecordingJournalStarted() {
+        if (!v254RecoveryJournalEnabled()) return
+        recordingJournalPrefs()
+            .edit()
+            .putBoolean(
+                "active",
+                true
+            )
+            .putBoolean(
+                "incomplete",
+                false
+            )
+            .putString(
+                "base_name",
+                baseName
+            )
+            .putString(
+                "report_id",
+                reportId
+            )
+            .putString(
+                "camera",
+                cameraExperienceShortLabel()
+            )
+            .putString(
+                "started_utc",
+                recordStartUtc
+            )
+            .apply()
+    }
+
+    private fun markRecordingJournalFinished(
+        hadError: Boolean
+    ) {
+        if (!v254RecoveryJournalEnabled()) return
+        recordingJournalPrefs()
+            .edit()
+            .putBoolean(
+                "active",
+                false
+            )
+            .putBoolean(
+                "incomplete",
+                hadError
+            )
+            .putString(
+                "last_result",
+                if (
+                    hadError
+                ) {
+                    "INCOMPLETE"
+                } else {
+                    "FINALIZED"
+                }
+            )
+            .apply()
+    }
+
+    private fun showRecordingRecoveryNoticeIfNeeded() {
+        val recoveredSegments = runCatching {
+            DevelopUgandaCrashSafeTake.recoverOnLaunch(this)
+        }.getOrElse { failure ->
+            DevelopUgandaV276RecordingSafety.addEvent(
+                this,
+                "SEGMENT RECOVERY READ FAILED • ${failure.javaClass.simpleName}",
+            )
+            emptyList()
+        }
+        val recoveredAudio = runCatching {
+            DevelopUgandaV272FieldSoundContinuity.recoverSafetyFragments(this)
+        }.getOrElse { failure ->
+            listOf("SAFETY AUDIO RECOVERY FAILED • ${failure.javaClass.simpleName}")
+        }
+        if (!v254RecoveryJournalEnabled() && recoveredSegments.isEmpty() && recoveredAudio.isEmpty()) return
+        val prefs =
+            recordingJournalPrefs()
+
+        val active =
+            prefs.getBoolean(
+                "active",
+                false
+            )
+
+        val incomplete =
+            prefs.getBoolean(
+                "incomplete",
+                false
+            )
+
+        if (
+            !active &&
+            !incomplete &&
+            recoveredSegments.isEmpty() &&
+            recoveredAudio.isEmpty()
+        ) {
+            return
+        }
+
+        val name =
+            prefs.getString(
+                "base_name",
+                "--"
+            ) ?: "--"
+
+        val cameraName =
+            prefs.getString(
+                "camera",
+                "--"
+            ) ?: "--"
+
+        val started =
+            prefs.getString(
+                "started_utc",
+                "--"
+            ) ?: "--"
+
+        val itemFound =
+            name != "--" &&
+            try {
+                contentResolver.query(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    arrayOf(
+                        MediaStore.Video.Media._ID
+                    ),
+                    "${MediaStore.Video.Media.DISPLAY_NAME} LIKE ?",
+                    arrayOf(
+                        "$name%"
+                    ),
+                    "${MediaStore.Video.Media.DATE_ADDED} DESC"
+                )?.use {
+                    it.moveToFirst()
+                } ?: false
+            } catch (_: Exception) {
+                false
+            }
+
+        AlertDialog.Builder(
+            this
+        )
+            .setTitle(
+                "RECOVERED / INCOMPLETE CLIP"
+            )
+            .setMessage(
+                buildString {
+                    append(
+                        "The previous recording session did not reach a clean completion record.\n\n"
+                    )
+                    append(
+                        "CAMERA • $cameraName\n"
+                    )
+                    append(
+                        "START • $started\n"
+                    )
+                    append(
+                        "FILE • $name.mp4\n\n"
+                    )
+                    append(
+                        if (
+                            itemFound
+                        ) {
+                            "A Gallery item with this name exists. Inspect/play it before relying on it. develop.uganda does not claim a damaged MP4 was repaired."
+                        } else {
+                            "No matching Gallery item was confirmed. The recovery journal preserves the recording identity so the loss is not silent."
+                        }
+                    )
+                    if (recoveredSegments.isNotEmpty()) {
+                        append("\n\nSEGMENT RECOVERY\n")
+                        recoveredSegments.forEach { result ->
+                            append("• ").append(result.message).append('\n')
+                        }
+                        append("Raw fragments are preserved. Recovery only creates separate copies.")
+                    }
+                    if (recoveredAudio.isNotEmpty()) {
+                        append("\n\nSAFETY AUDIO RECOVERY\n")
+                        recoveredAudio.forEach { result -> append("• ").append(result).append('\n') }
+                    }
+                }
+            )
+            .setNegativeButton(
+                "KEEP NOTICE",
+                null
+            )
+            .setPositiveButton(
+                "ACKNOWLEDGE"
+            ) { _, _ ->
+                prefs.edit()
+                    .putBoolean(
+                        "active",
+                        false
+                    )
+                    .putBoolean(
+                        "incomplete",
+                        false
+                    )
+                    .apply()
+            }
+            .show()
+    }
+
+    private fun loadV251ProAssistPreferences() {
+        val prefs =
+            duSharedPreferences(
+                "develop_uganda_v251_pro_assist",
+                Context.MODE_PRIVATE
+            )
+
+        v251CleanMasterRecord =
+            DevelopUgandaV271LiveCoach.outputMode(this) ==
+                DevelopUgandaV271LiveCoach.MODE_CLEAN
+
+        v251FaceExposurePriority =
+            prefs.getBoolean(
+                "face_exposure",
+                true
+            )
+
+        syncFieldFocusAssistant()
+    }
+
+    private fun syncFieldFocusAssistant() {
+        shotAssistModeIndex = FieldFocusAssistant.mode(this)
+        v251ProAssistEnabled = shotAssistModeIndex != DevelopUgandaShotAssistView.MODE_OFF
+        if (::shotAssistView.isInitialized) {
+            shotAssistView.updateFocusStyle()
+            markStudioFocus(studioFocusAssist)
+        }
+        if (::assistButton.isInitialized) {
+            assistButton.text = "ASSIST ▾" + System.lineSeparator() + shotAssistModeLabels[shotAssistModeIndex]
+            assistButton.isSelected = v251ProAssistEnabled
+        }
+    }
+
+    private fun saveV251ProAssistPreferences() {
+        duSharedPreferences(
+            "develop_uganda_v251_pro_assist",
+            Context.MODE_PRIVATE
+        )
+            .edit()
+            .putInt("monitor_mode", shotAssistModeIndex)
+            .putBoolean(
+                "clean_master",
+                v251CleanMasterRecord
+            )
+            .putBoolean(
+                "face_exposure",
+                v251FaceExposurePriority
+            )
+            .putBoolean(
+                "pro_assist",
+                v251ProAssistEnabled
+            )
+            .apply()
+    }
+
+    internal fun v251ToggleProAssist(): String {
+        v251ProAssistEnabled =
+            !v251ProAssistEnabled
+
+        shotAssistModeIndex =
+            if (v251ProAssistEnabled) {
+                DevelopUgandaShotAssistView.MODE_BOTH
+            } else {
+                DevelopUgandaShotAssistView.MODE_OFF
+            }
+
+        if (::shotAssistView.isInitialized) {
+            shotAssistView.setAssistMode(
+                shotAssistModeIndex
+            )
+        }
+
+        if (::assistButton.isInitialized) {
+            assistButton.text =
+                "ASSIST ▾\n${shotAssistModeLabels[shotAssistModeIndex]}"
+
+            assistButton.isSelected =
+                v251ProAssistEnabled
+        }
+
+        saveV251ProAssistPreferences()
+
+        val message =
+            if (v251ProAssistEnabled) {
+                "V251 PRO ASSIST ON • PEAK + ZEBRA • SCREEN ONLY"
+            } else {
+                "V251 PRO ASSIST OFF"
+            }
+
+        toast(message)
+        return message
+    }
+
+    internal fun v251ToggleCleanMaster(): String {
+        val next =
+            if (DevelopUgandaV271LiveCoach.outputMode(this) == DevelopUgandaV271LiveCoach.MODE_CLEAN) {
+                DevelopUgandaV271LiveCoach.MODE_REPORTER
+            } else {
+                DevelopUgandaV271LiveCoach.MODE_CLEAN
+            }
+        return v271SetOutputMaster(next)
+    }
+
+    internal fun v251ToggleFaceExposurePriority(): String {
+        v251FaceExposurePriority =
+            !v251FaceExposurePriority
+
+        saveV251ProAssistPreferences()
+
+        val message =
+            if (v251FaceExposurePriority) {
+                "FACE EXPOSURE PRIORITY ON • AE/AWB FOLLOWS PRIMARY FACE"
+            } else {
+                "FACE EXPOSURE PRIORITY OFF"
+            }
+
+        toast(message)
+        return message
+    }
+
+    internal fun v251ProAssistStatus(): String {
+        return buildString {
+            append(
+                if (v251FaceExposurePriority) {
+                    "FACE AE"
+                } else {
+                    "FACE OFF"
+                }
+            )
+            append(" • ")
+            append(
+                if (v251CleanMasterRecord) {
+                    "CLEAN MASTER"
+                } else {
+                    "BURN-IN"
+                }
+            )
+            append(" • ")
+            append(
+                if (v251ProAssistEnabled) {
+                    "PEAK+ZEBRA"
+                } else {
+                    "ASSIST READY"
+                }
+            )
+        }
+    }
+
+    private fun v271RememberSettingChange(label: String) {
+        if (recording != null) return
+        val snapshot = JSONObject()
+            .put("scene", sceneIndex)
+            .put("look", lookIndex)
+            .put("quality", qualityIndex)
+            .put("capture", captureModeIndex)
+            .put("shutter", v244ShutterAngle)
+            .put("iso", v244Iso)
+            .put("wb", v244WhiteBalanceIndex)
+            .toString()
+        v271SettingHistory.addFirst(label to snapshot)
+        while (v271SettingHistory.size > 8) v271SettingHistory.removeLast()
+    }
+
+    internal fun v271UndoLastChange(): String {
+        if (recording != null) return "STOP RECORDING BEFORE UNDO"
+        val item = v271SettingHistory.pollFirst() ?: return "NO CAMERA CHANGE TO UNDO"
+        return try {
+            val json = JSONObject(item.second)
+            sceneIndex = json.optInt("scene", sceneIndex).coerceIn(0, sceneModes.lastIndex)
+            lookIndex = json.optInt("look", lookIndex).coerceIn(0, lookModes.lastIndex)
+            qualityIndex = json.optInt("quality", qualityIndex).coerceIn(0, qualityModes.lastIndex)
+            captureModeIndex = json.optInt("capture", captureModeIndex).coerceIn(0, captureModes.lastIndex)
+            v244ShutterAngle = json.optInt("shutter", v244ShutterAngle)
+            v244Iso = json.optInt("iso", v244Iso)
+            v244WhiteBalanceIndex = json.optInt("wb", v244WhiteBalanceIndex).coerceIn(0, v244WhiteBalanceLabels.lastIndex)
+            saveReportCameraPreferences()
+            applyScenePreset()
+            refreshHud()
+            bindCamera()
+            val message = "UNDO • ${item.first}"
+            toast(message)
+            message
+        } catch (_: Exception) {
+            "UNDO DATA INVALID"
+        }
+    }
+
+    internal fun v271SettingsHistory(): String =
+        if (v271SettingHistory.isEmpty()) "NO CHANGES YET" else v271SettingHistory.joinToString("\n") { "• ${it.first}" }
+
+    internal fun v271SessionSummary(): String {
+        val durationSec = (v255RecordedDurationNs / 1_000_000_000L).coerceAtLeast(0L)
+        val mb = (v255RecordedBytes / 1_000_000L).coerceAtLeast(0L)
+        return "LAST CLIP • ${durationSec}s • ${mb}MB\nSTORY CLIPS • ${DevelopUgandaV269StoryDeskStore.clipCount(this)}\n${v254FieldCapacity()}\nOUTPUT • ${v271OutputMaster()}"
+    }
+
+    internal fun v271OutputMaster(): String =
+        DevelopUgandaV271LiveCoach.outputMode(this)
+
+    internal fun v271SetOutputMaster(mode: String): String {
+        val message = DevelopUgandaV271LiveCoach.setOutputMode(this, mode)
+        v251CleanMasterRecord = DevelopUgandaV271LiveCoach.outputMode(this) == DevelopUgandaV271LiveCoach.MODE_CLEAN
+        saveV251ProAssistPreferences()
+        refreshHud()
+        toast(
+            when (DevelopUgandaV271LiveCoach.outputMode(this)) {
+                DevelopUgandaV271LiveCoach.MODE_REPORTER -> "REPORTER MASTER • SELECTED REPORT / PROJECT / TIMECODE TAGS MAY BE BURNED IN"
+                DevelopUgandaV271LiveCoach.MODE_BRANDED -> "BRANDED MASTER • SMALL develop.uganda BRAND BURN-IN"
+                else -> "CLEAN MASTER • HUD STAYS SCREEN-ONLY"
+            }
+        )
+        return message
+    }
+
+    internal fun v271ToggleCoachSetting(key: String, defaultValue: Boolean, label: String): String {
+        val message = DevelopUgandaV271LiveCoach.toggle(this, key, defaultValue, label)
+        toast(message)
+        return message
+    }
+
+    internal fun v271CoachSetting(key: String, defaultValue: Boolean): Boolean =
+        DevelopUgandaV271LiveCoach.bool(this, key, defaultValue)
+
+    internal fun v271SetInterfaceLevel(value: String): String {
+        val message = DevelopUgandaV271LiveCoach.setInterfaceLevel(this, value)
+        toast(message)
+        return message
+    }
+
+    internal fun v271InterfaceLevel(): String = DevelopUgandaV271LiveCoach.interfaceLevel(this)
+
+    internal fun v271VerificationSummary(): String = DevelopUgandaV271LiveCoach.verificationSummary(this)
+
+    internal fun v271ReadyStrip(): String {
+        val battery = batteryPct() ?: -1
+        val free = freeStorageGb() ?: -1L
+        val thermalBad = thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+        val audioOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        var score = 100
+        if (battery in 0..10) score -= 20
+        if (free in 0..4) score -= 30
+        if (thermalBad) score -= 35
+        if (!audioOk) score -= 15
+        val wb = v254WhiteBalanceLabel()
+        return "READY ${score.coerceIn(0,100)}% • AUDIO ${if (audioOk) "OK" else "CHECK"} • ${v253QualityLabel()} • WB $wb • ${estimatedRecordingTimeText()}"
+    }
+
+    internal fun v271CoachSnapshot(): DevelopUgandaV271LiveCoach.CoachSnapshot {
+        val free = freeStorageGb()
+        if (free != null && free <= 4L) {
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("STORAGE", "STORAGE LOW • ${free}GB LEFT", "OPEN HEALTH")
+        }
+        val battery = batteryPct()
+        if (battery != null && battery <= 10) {
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("BATTERY", "BATTERY LOW • ${battery}%", "OPEN HEALTH")
+        }
+        if (thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("THERMAL", "PHONE HOT • ${thermalStateLabel()}", "OPEN HEALTH")
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("MIC_PERMISSION", "MICROPHONE PERMISSION OFF", "ENABLE MIC")
+        }
+        if (recording != null && DevelopUgandaV272FieldSoundContinuity.audioRouteChanged(this)) {
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("AUDIO_ROUTE", "MIC ROUTE CHANGED • CHECK INPUT", "AUDIO HELP")
+        }
+        if (recording != null && v272Setting("audio_coach", true) && audioAmplitude >= 0.90) {
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("AUDIO_CLIP", "MIC CLIPPING RISK • PEAK TOO HIGH", "AUDIO HELP")
+        }
+        if (recording != null && v272Setting("audio_coach", true) && audioAmplitude < 0.015) {
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("AUDIO_LOW", "MIC TOO LOW • CHECK INPUT", "AUDIO HELP")
+        }
+        if (v273Setting("movement_coach", true) && cameraShakeScore >= 58f) {
+            val move = v273ShotMode()
+            val label = when (move) {
+                "PAN" -> "PAN TOO FAST"
+                "TILT" -> "TILT TOO FAST"
+                "WALKING", "FOLLOW" -> "MOVEMENT TOO ROUGH"
+                else -> "CAMERA MOVE TOO FAST"
+            }
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("MOTION_FAST", "$label • MOTION ${cameraShakeScore.roundToInt()}")
+        }
+        if (recording == null && v272Setting("continuity_engine", true) && DevelopUgandaV272FieldSoundContinuity.hasReference(this)) {
+            val continuity = v272ContinuityStatus()
+            val match = Regex("CONTINUITY (\\d+)%").find(continuity)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 100
+            if (match < 75) {
+                return DevelopUgandaV271LiveCoach.CoachSnapshot("CONTINUITY", continuity, "MATCH LAST")
+            }
+        }
+        val v277Light = DevelopUgandaV277LightingExposure.coachSnapshot(this)
+        if (v277Light.code.isNotBlank()) {
+            return v277Light
+        }
+        if (recording == null && v244WhiteBalanceIndex == 0) {
+            return DevelopUgandaV271LiveCoach.CoachSnapshot("WB_AUTO", "WB AUTO • LOCK WHEN LIGHT IS STABLE")
+        }
+        return DevelopUgandaV271LiveCoach.CoachSnapshot("", "")
+    }
+
+    internal fun v271ApplyCoachFix(code: String) {
+        when (code.uppercase(Locale.US)) {
+            "STORAGE", "BATTERY", "THERMAL" -> openV227CameraHealth()
+            "MIC_PERMISSION" -> ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 173)
+            "AUDIO_LOW", "AUDIO_CLIP", "AUDIO_ROUTE" -> DevelopUgandaV270Guidance.showFeature(this, "AUDIO / MIC", "V272 is reading the live CameraX audio amplitude and expected input route. Confirm the detected input and microphone distance. If clipping is shown, reduce source level or move the mic farther away; if low, move closer or use a stronger external input. The app does not claim a second safety track unless the pipeline exposes one.")
+            "CONTINUITY" -> v272RestoreReference()
+            "FACE_DARK", "BACKLIGHT" -> v277MeterPrimaryFace()
+            "HIGHLIGHT_CLIP", "SPOT_BRIGHT" -> v277ProtectHighlights()
+            "SHADOW_LOW", "SPOT_DARK" -> DevelopUgandaV270Guidance.showFeature(this, "V277 EXPOSURE", "The preview is reading dark. Add light where possible, meter the important subject, or deliberately raise exposure with the existing exposure ruler. V277 does not silently raise ISO or alter shutter during a take.")
+            "FLICKER_RISK" -> DevelopUgandaV270Guidance.showFeature(this, "V277 FLICKER ASSIST", DevelopUgandaV277LightingExposure.shutterGuidance(this, requestedVideoFps().takeIf { it > 0 } ?: 30))
+            else -> DevelopUgandaV270Guidance.showFeature(this, "LIVE COACH", "This hint needs an operator decision rather than an automatic camera change.")
+        }
+    }
+
+    private fun v277MeterPrimaryFace() {
+        val x = v277PrimaryFaceX
+        val y = v277PrimaryFaceY
+        val area = v277PrimaryFaceArea
+        if (x == null || y == null || area == null) {
+            DevelopUgandaV270Guidance.showFeature(this, "V277 FACE METER", "No primary face is currently available. Keep the face visible or tap the subject to meter/focus manually.")
+            return
+        }
+        v251ApplyPrimaryFaceMetering(x, y, area)
+        toast("V277 • METERING PRIMARY FACE")
+    }
+
+    private fun v277ProtectHighlights() {
+        val cam = camera ?: run {
+            toast("V277 • CAMERA NOT READY")
+            return
+        }
+        if (operatorLocked) {
+            toast("V277 • CONTROLS LOCKED")
+            return
+        }
+        val state = cam.cameraInfo.exposureState
+        val range = state.exposureCompensationRange
+        val current = exposureControl.ev
+        val target = (current - 1).coerceIn(range.lower, range.upper)
+        if (target == current) {
+            toast("V277 • EXPOSURE ALREADY AT LOWER LIMIT")
+            return
+        }
+        exposureControl.setEv(target)
+        toast("V277 • HIGHLIGHT PROTECTION • EV STEP DOWN")
+    }
+
+    internal fun v277LightingStatus(): String =
+        DevelopUgandaV277LightingExposure.lightStatus(this)
+
+    internal fun v272AudioInputStatus(): String =
+        DevelopUgandaV272FieldSoundContinuity.audioInputSummary(this)
+
+    internal fun v272LastAudioTest(): String =
+        DevelopUgandaV272FieldSoundContinuity.lastAudioTest(this)
+
+    internal fun v272RunAudioTest(): String {
+        if (recording != null) return "STOP RECORDING BEFORE MIC TEST"
+        val initial = "MIC TEST • LISTENING 1.4s"
+        toast(initial)
+        DevelopUgandaV272FieldSoundContinuity.runAudioTest(this) { result ->
+            toast(result)
+            DevelopUgandaV270Guidance.showFeature(
+                this,
+                "V272 REAL MIC TEST",
+                "$result\n\nThis test samples the Android microphone input directly for about 1.4 seconds. It does not alter or replace CameraX recording audio."
+            )
+        }
+        return initial
+    }
+
+    internal fun v272ToggleSetting(key: String, defaultValue: Boolean, label: String): String {
+        val message = DevelopUgandaV272FieldSoundContinuity.toggle(this, key, defaultValue, label)
+        if (key == "ghost_overlay") DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
+        toast(message)
+        return message
+    }
+
+    internal fun v272Setting(key: String, defaultValue: Boolean): Boolean =
+        DevelopUgandaV272FieldSoundContinuity.bool(this, key, defaultValue)
+
+    internal fun v272GhostStrength(): Int = DevelopUgandaV272FieldSoundContinuity.ghostAlpha(this)
+
+    internal fun v272SetGhostStrength(value: String): String {
+        val number = value.filter { it.isDigit() }.toIntOrNull() ?: 16
+        val message = DevelopUgandaV272FieldSoundContinuity.setGhostAlpha(this, number)
+        DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
+        toast(message)
+        return message
+    }
+
+    internal fun v272PreRollStatus(): String {
+        val seconds = DevelopUgandaV272FieldSoundContinuity.preRollSeconds(this)
+        return if (seconds == 0) "OFF" else "${seconds}s REQUEST • NOT VERIFIED"
+    }
+
+    internal fun v272SetPreRoll(value: String): String {
+        val seconds = value.filter { it.isDigit() }.toIntOrNull() ?: 0
+        val message = DevelopUgandaV272FieldSoundContinuity.setPreRollSeconds(this, seconds)
+        toast(message)
+        return message
+    }
+
+    private fun v272ContinuityState(): JSONObject {
+        val cam = camera
+        val zoom = cam?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
+        val exposure = exposureControl.ev
+        return JSONObject()
+            .put("scene", sceneIndex)
+            .put("look", lookIndex)
+            .put("quality", qualityIndex)
+            .put("shutter", v244ShutterAngle)
+            .put("iso", v244Iso)
+            .put("wb", v244WhiteBalanceIndex)
+            .put("zoom", zoom.toDouble())
+            .put("exposure", exposure)
+            .put("camera_id", selectedCameraDeviceId ?: "")
+            .put("front", useFront)
+            .put("saved_utc", Instant.now().toString())
+    }
+
+    private fun v272SaveContinuityReference(captureFrame: Boolean) {
+        val json = v272ContinuityState()
+            .put("source_take", "LIVE PREVIEW")
+            .put("source_date_utc", Instant.now().toString())
+            .put("origin", "LIVE PREVIEW")
+        DevelopUgandaV272FieldSoundContinuity.saveState(this, json)
+        if (captureFrame && ::previewView.isInitialized) {
+            DevelopUgandaV272FieldSoundContinuity.saveReferenceBitmap(this, previewView.bitmap)
+        }
+        DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
+    }
+
+    internal fun v272CaptureReference(): String {
+        if (recording != null) return "STOP RECORDING BEFORE SAVING REFERENCE"
+        v272SaveContinuityReference(captureFrame = true)
+        val message = if (DevelopUgandaV272FieldSoundContinuity.hasReference(this)) {
+            "V272 REFERENCE SAVED • FRAME + CAMERA SETTINGS"
+        } else {
+            "V272 SETTINGS SAVED • PREVIEW FRAME NOT AVAILABLE YET"
+        }
+        toast(message)
+        return message
+    }
+
+    private fun v272SaveReferenceFromTake(uri: Uri, takeId: String, sourceDateUtc: String) {
+        if (!v272Setting("continuity_engine", true) || uri == Uri.EMPTY) return
+        DevelopUgandaV272FieldSoundContinuity.saveReferenceFromTakeAsync(
+            context = this,
+            takeUri = uri,
+            takeId = takeId,
+            project = v260ProjectName(),
+            sourceDateUtc = sourceDateUtc,
+            state = v272ContinuityState(),
+            activate = false,
+        ) { saved ->
+            if (saved && ::root.isInitialized) {
+                DevelopUgandaV272FieldSoundContinuity.refreshGhost(this, root)
+            }
+        }
+    }
+
+    internal fun v272ContinuityStatus(): String {
+        val ref = DevelopUgandaV272FieldSoundContinuity.loadState(this) ?: return "CONTINUITY • NO REFERENCE"
+        val diffs = mutableListOf<String>()
+        if (ref.optInt("scene", sceneIndex) != sceneIndex) diffs += "SCENE"
+        if (ref.optInt("look", lookIndex) != lookIndex) diffs += "LOOK"
+        if (ref.optInt("quality", qualityIndex) != qualityIndex) diffs += "QUALITY"
+        if (ref.optInt("wb", v244WhiteBalanceIndex) != v244WhiteBalanceIndex) diffs += "WB"
+        if (ref.optInt("shutter", v244ShutterAngle) != v244ShutterAngle) diffs += "SHUTTER"
+        if (ref.optInt("iso", v244Iso) != v244Iso) diffs += "ISO"
+        val currentZoom = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
+        val refZoom = ref.optDouble("zoom", currentZoom.toDouble()).toFloat()
+        if (kotlin.math.abs(currentZoom - refZoom) > 0.08f) diffs += "ZOOM"
+        val currentExp = exposureControl.ev
+        if (kotlin.math.abs(currentExp - ref.optInt("exposure", currentExp)) > 0) diffs += "EXPOSURE"
+        val total = 8
+        val score = (((total - diffs.size).coerceAtLeast(0)) * 100 / total)
+        return if (diffs.isEmpty()) "CONTINUITY 100% • MATCH" else "CONTINUITY $score% • CHECK ${diffs.joinToString(" / ")}"
+    }
+
+    internal fun v272RestoreReference(): String {
+        if (recording != null) return "STOP RECORDING BEFORE MATCHING REFERENCE"
+        val ref = DevelopUgandaV272FieldSoundContinuity.loadState(this) ?: return "NO V272 REFERENCE SAVED"
+        v244WhiteBalanceIndex = ref.optInt("wb", v244WhiteBalanceIndex).coerceIn(0, v244WhiteBalanceLabels.lastIndex)
+        v244ShutterAngle = ref.optInt("shutter", v244ShutterAngle)
+        v244Iso = ref.optInt("iso", v244Iso)
+        saveReportCameraPreferences()
+        matchLastShotContinuity()
+        val message = "V272 MATCH LAST • WB / SHUTTER / ISO + V227 ZOOM / EXPOSURE RESTORE"
+        toast(message)
+        return message
+    }
+
+    internal fun v272VerificationSummary(): String =
+        DevelopUgandaV272FieldSoundContinuity.verificationSummary(this)
+
+    internal fun v272FieldStatus(): String =
+        "${v272AudioInputStatus()} • ${v272ContinuityStatus()} • PRE-ROLL ${v272PreRollStatus()}"
+
+
+    // V273 MOTION + SHOT CONTROL ENGINE ---------------------------------------
+    internal fun v273RollDeg(): Float? = phoneRollDeg
+    internal fun v273PitchDeg(): Float? = phonePitchDeg
+    internal fun v273MotionScore(): Float = cameraShakeScore.coerceIn(0f, 100f)
+    internal fun v273ZoomRatio(): Float = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f
+    internal fun v273StabilizationStatus(): String = activeVideoStabilizationLabel
+
+    internal fun v273Setting(key: String, defaultValue: Boolean): Boolean =
+        DevelopUgandaV273MotionShotControl.bool(this, key, defaultValue)
+
+    internal fun v273ToggleSetting(key: String, defaultValue: Boolean, label: String): String {
+        val message = DevelopUgandaV273MotionShotControl.toggle(this, key, defaultValue, label)
+        DevelopUgandaV273MotionShotControl.refresh(this, root)
+        toast(message)
+        return message
+    }
+
+    internal fun v273ShotMode(): String = DevelopUgandaV273MotionShotControl.shotMode(this)
+
+    internal fun v273SetShotMode(value: String): String {
+        val message = DevelopUgandaV273MotionShotControl.setShotMode(this, value)
+        DevelopUgandaV273MotionShotControl.refresh(this, root)
+        toast(message)
+        return message
+    }
+
+    internal fun v273MotionStatus(): String {
+        val roll = phoneRollDeg
+        val level = if (roll == null) "LEVEL --" else String.format(Locale.US, "LEVEL %+.1f°", roll)
+        val motion = when {
+            cameraShakeScore >= 58f -> "FAST"
+            cameraShakeScore >= 30f -> "MED"
+            else -> "STABLE"
+        }
+        return "$level • MOTION $motion ${cameraShakeScore.roundToInt()} • ${v273ShotMode()} • ${v273StabilizationStatus()}"
+    }
+
+    internal fun v273ZoomRampStatus(): String = String.format(
+        Locale.US,
+        "ZOOM %.1f× → %.1f× • %.1fs",
+        DevelopUgandaV273MotionShotControl.zoomStart(this),
+        DevelopUgandaV273MotionShotControl.zoomEnd(this),
+        DevelopUgandaV273MotionShotControl.zoomDurationMs(this) / 1000f
+    )
+
+    internal fun v273SetZoomStart(value: String): String {
+        val v = value.replace("×", "").trim().toFloatOrNull() ?: 1f
+        val message = DevelopUgandaV273MotionShotControl.setZoomStart(this, v)
+        toast(message); return message
+    }
+
+    internal fun v273SetZoomEnd(value: String): String {
+        val v = value.replace("×", "").trim().toFloatOrNull() ?: 2f
+        val message = DevelopUgandaV273MotionShotControl.setZoomEnd(this, v)
+        toast(message); return message
+    }
+
+    internal fun v273SetZoomDuration(value: String): String {
+        val seconds = value.filter { it.isDigit() }.toIntOrNull() ?: 5
+        val message = DevelopUgandaV273MotionShotControl.setZoomDuration(this, seconds * 1000)
+        toast(message); return message
+    }
+
+    internal fun v273RunZoomRamp(): String {
+        val cam = camera ?: return "CAMERA NOT READY"
+        val z = cam.cameraInfo.zoomState.value ?: return "ZOOM STATE UNAVAILABLE"
+        val requestedStart = DevelopUgandaV273MotionShotControl.zoomStart(this)
+        val requestedEnd = DevelopUgandaV273MotionShotControl.zoomEnd(this)
+        val start = requestedStart.coerceIn(z.minZoomRatio, z.maxZoomRatio)
+        val end = requestedEnd.coerceIn(z.minZoomRatio, z.maxZoomRatio)
+        val duration = DevelopUgandaV273MotionShotControl.zoomDurationMs(this)
+        val steps = (duration / 50).coerceIn(16, 160)
+        val generation = SystemClock.elapsedRealtime()
+        v273ZoomRampGeneration = generation
+        for (i in 0..steps) {
+            val delay = duration.toLong() * i / steps
+            uiHandler.postDelayed({
+                if (v273ZoomRampGeneration != generation) return@postDelayed
+                val t = i.toFloat() / steps.toFloat()
+                val eased = t * t * (3f - 2f * t)
+                val ratio = start + (end - start) * eased
+                try { cam.cameraControl.setZoomRatio(ratio) } catch (_: Exception) {}
+                if (i == steps) toast(String.format(Locale.US, "ZOOM RAMP COMPLETE • %.1f×", end))
+            }, delay)
+        }
+        val message = String.format(Locale.US,"ZOOM RAMP • %.1f× → %.1f× • %.1fs",start,end,duration/1000f)
+        toast(message); return message
+    }
+
+    internal fun v273StopZoomRamp(): String {
+        v273ZoomRampGeneration = -1L
+        val message = "ZOOM RAMP STOPPED"
+        toast(message); return message
+    }
+
+    internal fun v273ExposureRampStatus(): String =
+        "EXPOSURE ${DevelopUgandaV273MotionShotControl.exposureStart(this)} → ${DevelopUgandaV273MotionShotControl.exposureEnd(this)} • ${DevelopUgandaV273MotionShotControl.exposureDurationMs(this)/1000f}s"
+
+    internal fun v273SetExposureStart(value: String): String {
+        val v=value.trim().toIntOrNull() ?: 0
+        val m=DevelopUgandaV273MotionShotControl.setExposureStart(this,v); toast(m); return m
+    }
+    internal fun v273SetExposureEnd(value: String): String {
+        val v=value.trim().toIntOrNull() ?: 0
+        val m=DevelopUgandaV273MotionShotControl.setExposureEnd(this,v); toast(m); return m
+    }
+    internal fun v273SetExposureDuration(value: String): String {
+        val seconds=value.filter{it.isDigit()}.toIntOrNull() ?: 5
+        val m=DevelopUgandaV273MotionShotControl.setExposureDuration(this,seconds*1000); toast(m); return m
+    }
+
+    internal fun v273RunExposureRamp(): String {
+        val cam=camera ?: return "CAMERA NOT READY"
+        val state=cam.cameraInfo.exposureState
+        if (!state.isExposureCompensationSupported) return "EXPOSURE RAMP • DEVICE LIMITED"
+        val start=DevelopUgandaV273MotionShotControl.exposureStart(this).coerceIn(state.exposureCompensationRange.lower,state.exposureCompensationRange.upper)
+        val end=DevelopUgandaV273MotionShotControl.exposureEnd(this).coerceIn(state.exposureCompensationRange.lower,state.exposureCompensationRange.upper)
+        val duration=DevelopUgandaV273MotionShotControl.exposureDurationMs(this)
+        val steps=(duration/120).coerceIn(8,80)
+        if(recording!=null) return "Finish recording before starting an EV ramp"
+        val generation=SystemClock.elapsedRealtime(); v273ExposureRampGeneration=generation
+        for(i in 0..steps){
+            val delay=duration.toLong()*i/steps
+            uiHandler.postDelayed({
+                if(v273ExposureRampGeneration!=generation || recording!=null || cam!==camera) return@postDelayed
+                val t=i.toFloat()/steps.toFloat(); val eased=t*t*(3f-2f*t)
+                val index=(start+(end-start)*eased).roundToInt().coerceIn(state.exposureCompensationRange.lower,state.exposureCompensationRange.upper)
+                try{exposureControl.setEv(index)}catch(_:Exception){}
+                if(i==steps) toast("EXPOSURE RAMP COMPLETE • $end")
+            },delay)
+        }
+        val m="EXPOSURE RAMP • $start → $end • ${duration/1000f}s"; toast(m); return m
+    }
+
+    internal fun v273StopExposureRamp(): String { v273ExposureRampGeneration=-1L; val m="EXPOSURE RAMP STOPPED"; toast(m); return m }
+
+    private fun v273RehearsalJson(): JSONObject = JSONObject()
+        .put("shot_mode", v273ShotMode())
+        .put("roll", phoneRollDeg?.toDouble() ?: JSONObject.NULL)
+        .put("pitch", phonePitchDeg?.toDouble() ?: JSONObject.NULL)
+        .put("motion", cameraShakeScore.toDouble())
+        .put("zoom", v273ZoomRatio().toDouble())
+        .put("exposure", exposureControl.ev)
+        .put("wb", v244WhiteBalanceIndex)
+        .put("shutter", v244ShutterAngle)
+        .put("iso", v244Iso)
+        .put("tracking", v255SubjectTrackingMode())
+        .put("focus_a", v255FocusA())
+        .put("focus_b", v255FocusB())
+        .put("focus_ms", v255FocusPullMs())
+        .put("saved_utc", Instant.now().toString())
+
+    internal fun v273SaveRehearsalStart(): String {
+        val m=DevelopUgandaV273MotionShotControl.saveRehearsal(this,"START",v273RehearsalJson()); toast(m); return m
+    }
+    internal fun v273SaveRehearsalEnd(): String {
+        val m=DevelopUgandaV273MotionShotControl.saveRehearsal(this,"END",v273RehearsalJson()); toast(m); return m
+    }
+    internal fun v273RehearsalStatus(): String = DevelopUgandaV273MotionShotControl.rehearsalStatus(this)
+
+    internal fun v273RestoreRehearsalStart(): String {
+        if(recording!=null) return "STOP RECORDING BEFORE RESTORING REHEARSAL"
+        val j=DevelopUgandaV273MotionShotControl.rehearsal(this,"START") ?: return "NO REHEARSAL START SAVED"
+        v244WhiteBalanceIndex=j.optInt("wb",v244WhiteBalanceIndex).coerceIn(0,v244WhiteBalanceLabels.lastIndex)
+        v244ShutterAngle=j.optInt("shutter",v244ShutterAngle)
+        v244Iso=j.optInt("iso",v244Iso)
+        v255FocusAState=j.optInt("focus_a",v255FocusAState).coerceIn(0,100)
+        v255FocusBState=j.optInt("focus_b",v255FocusBState).coerceIn(0,100)
+        v255FocusPullMsState=j.optInt("focus_ms",v255FocusPullMsState).coerceIn(500,2500)
+        val mode=j.optString("tracking",v255SubjectTrackingMode())
+        if(!v255FocusPullOn) v255SetSubjectTrackingMode(mode)
+        saveReportCameraPreferences()
+        val cam=camera
+        if(cam!=null){
+            val z=cam.cameraInfo.zoomState.value
+            if(z!=null){ val ratio=j.optDouble("zoom",z.zoomRatio.toDouble()).toFloat().coerceIn(z.minZoomRatio,z.maxZoomRatio); try{cam.cameraControl.setZoomRatio(ratio)}catch(_:Exception){} }
+            val e=cam.cameraInfo.exposureState
+            if(e.isExposureCompensationSupported){ val index=j.optInt("exposure",exposureControl.ev).coerceIn(e.exposureCompensationRange.lower,e.exposureCompensationRange.upper); try{exposureControl.setEv(index)}catch(_:Exception){} }
+        }
+        val m="REHEARSAL START RESTORED • WB / SHUTTER / ISO / ZOOM / EXPOSURE / TRACK STATE"; toast(m); return m
+    }
+
+    internal fun v273VerificationSummary(): String = DevelopUgandaV273MotionShotControl.verificationSummary(this)
+
+    private fun v251ApplyPrimaryFaceMetering(
+        normalizedX: Float,
+        normalizedY: Float,
+        areaRatio: Float
+    ) {
+        if (
+            !exposureControl.autoPreview || !(v251FaceExposurePriority || v259SmartExposureAssistOn) ||
+            focusLockActive ||
+            operatorLocked ||
+            areaRatio < 0.012f ||
+            !::previewView.isInitialized
+        ) {
+            return
+        }
+
+        val now =
+            SystemClock.elapsedRealtime()
+
+        if (
+            now - v251LastFaceMeterMs <
+                1800L
+        ) {
+            return
+        }
+
+        val cam =
+            camera
+                ?: return
+
+        if (
+            previewView.width <= 0 ||
+            previewView.height <= 0
+        ) {
+            return
+        }
+
+        val x =
+            normalizedX
+                .coerceIn(
+                    0.08f,
+                    0.92f
+                ) *
+                previewView.width.toFloat()
+
+        val y =
+            normalizedY
+                .coerceIn(
+                    0.08f,
+                    0.92f
+                ) *
+                previewView.height.toFloat()
+
+        try {
+            val point =
+                previewView
+                    .meteringPointFactory
+                    .createPoint(
+                        x,
+                        y,
+                        0.22f
+                    )
+
+            val action =
+                FocusMeteringAction.Builder(
+                    point,
+                    FocusMeteringAction.FLAG_AE or
+                        FocusMeteringAction.FLAG_AWB
+                )
+                    .setAutoCancelDuration(
+                        2,
+                        TimeUnit.SECONDS
+                    )
+                    .build()
+
+            cam.cameraControl
+                .startFocusAndMetering(
+                    action
+                )
+
+            v251LastFaceMeterMs =
+                now
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun startShotAssistLoop() {
+        uiHandler.removeCallbacks(
+            shotAssistRunnable
+        )
+
+        uiHandler.postDelayed(
+            shotAssistRunnable,
+            900L
+        )
+    }
+
+    private fun cycleShotAssist() {
+        shotAssistModeIndex =
+            (
+                shotAssistModeIndex +
+                    1
+                ) %
+                shotAssistModeLabels.size
+
+        if (
+            ::shotAssistView.isInitialized
+        ) {
+            shotAssistView.setAssistMode(
+                shotAssistModeIndex
+            )
+        }
+
+        if (
+            ::assistButton.isInitialized
+        ) {
+            assistButton.text =
+                "ASSIST ▾\n${shotAssistModeLabels[shotAssistModeIndex]}"
+
+            assistButton.isSelected =
+                shotAssistModeIndex !=
+                    DevelopUgandaShotAssistView.MODE_OFF
+        }
+
+        v251ProAssistEnabled = shotAssistModeIndex != DevelopUgandaShotAssistView.MODE_OFF
+        saveV251ProAssistPreferences()
+        toast(
+            when (
+                shotAssistModeIndex
+            ) {
+                DevelopUgandaShotAssistView.MODE_PEAK ->
+                    "Edge peaking ON • screen only"
+
+                DevelopUgandaShotAssistView.MODE_ZEBRA ->
+                    "Exposure zebra ON • screen only"
+
+                DevelopUgandaShotAssistView.MODE_BOTH ->
+                    "Peak + zebra ON • screen only"
+
+                else ->
+                    "Shot assist OFF"
+            }
+        )
+    }
+
+    private fun isDirectorPeopleMode(): Boolean {
+        if (headFocusActive() || v255SubjectTracking != "OFF" || v251FaceExposurePriority || v259SmartExposureAssistOn) {
+            return true
+        }
+
+        return cameraExperienceId in
+            setOf(
+                "V205_FOCUS",
+                "V211_AUDIO"
+            ) ||
+            sceneModes[
+                sceneIndex
+            ] ==
+                "INTERVIEW"
+    }
+
+    private fun startDirectorLoop() {
+        uiHandler.removeCallbacks(
+            directorRunnable
+        )
+
+        uiHandler.postDelayed(
+            directorRunnable,
+            1100L
+        )
+    }
+
+    private fun toggleDirectorGuidance() {
+        directorEnabled =
+            !directorEnabled
+
+        if (
+            ::directorOverlayView.isInitialized
+        ) {
+            directorOverlayView.setDirectorEnabled(
+                isInterviewCamera() || headFocusActive() || directorEnabled || v251FaceExposurePriority || v259SmartExposureAssistOn || v255SubjectTracking != "OFF"
+            )
+
+            directorOverlayView.visibility =
+                if (
+                    directorEnabled
+                ) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
+        }
+
+        if (
+            ::directorButton.isInitialized
+        ) {
+            directorButton.text =
+                "DIRECTOR ▾\n" +
+                    if (
+                        directorEnabled
+                    ) {
+                        "ON"
+                    } else {
+                        "OFF"
+                    }
+
+            directorButton.isSelected =
+                directorEnabled
+        }
+
+        saveReportCameraPreferences()
+
+        toast(
+            if (
+                directorEnabled
+            ) {
+                "Director + preview histogram ON"
+            } else {
+                "Director guidance OFF"
+            }
+        )
+    }
+
+    private fun estimatedRecordingTimeText(): String {
+        return try {
+            val freeBytes =
+                StatFs(
+                    Environment.getExternalStorageDirectory().path
+                ).availableBytes
+
+            val bitsPerSecond =
+                (
+                    targetVideoBitrate()
+                        .toLong() +
+                        320_000L
+                    )
+                    .coerceAtLeast(
+                        1L
+                    )
+
+            val seconds =
+                (
+                    freeBytes *
+                        8L
+                    ) /
+                    bitsPerSecond
+
+            when {
+                seconds <=
+                    0L ->
+                        "EST REC --"
+
+                seconds >=
+                    3600L ->
+                        String.format(
+                            Locale.US,
+                            "EST REC %dh %02dm",
+                            seconds /
+                                3600L,
+                            (
+                                seconds /
+                                    60L
+                                ) %
+                                60L
+                        )
+
+                else ->
+                    String.format(
+                        Locale.US,
+                        "EST REC %dm",
+                        seconds /
+                            60L
+                    )
+            }
+        } catch (_: Exception) {
+            "EST REC --"
+        }
+    }
+
+    private fun currentLensDeckLabel(): String {
+        val selected =
+            selectedCameraDeviceId
+
+        return if (
+            !selected.isNullOrBlank()
+        ) {
+            "ID " +
+                selected.takeLast(
+                    7
+                )
+        } else if (
+            useFront
+        ) {
+            "FRONT"
+        } else {
+            "BACK"
+        }
+    }
+
+    private fun showRealCameraDevicePicker() {
+        val p =
+            provider
+
+        if (
+            p ==
+                null
+        ) {
+            toast(
+                "Camera map is still loading"
+            )
+
+            return
+        }
+
+        val devices =
+            DevelopUgandaLensIntelligence.devices(
+                p
+            )
+
+        if (
+            devices.isEmpty()
+        ) {
+            toast(
+                "No additional CameraX device IDs were exposed"
+            )
+
+            return
+        }
+
+        AlertDialog.Builder(
+            this
+        )
+            .setTitle(
+                "REAL CAMERAS EXPOSED BY ANDROID"
+            )
+            .setMessage(
+                "These are actual CameraX / Camera2 devices exposed by this phone. develop.uganda does not invent 0.5× / 1× / 3× lens buttons."
+            )
+            .setItems(
+                devices
+                    .map {
+                        it.label()
+                    }
+                    .toTypedArray()
+            ) {
+                    _,
+                    which ->
+                val picked =
+                    devices[
+                        which
+                    ]
+
+                selectedCameraDeviceId =
+                    picked.cameraId
+
+                useFront =
+                    picked.facing ==
+                        "FRONT"
+
+                saveReportCameraPreferences()
+
+                bindCamera()
+
+                toast(
+                    "Selected ${picked.shortLabel()}"
+                )
+            }
+            .setNegativeButton(
+                "CANCEL",
+                null
+            )
+            .show()
+    }
+
+    private fun saveV227ContinuitySnapshot() {
+        val cam =
+            camera
+
+        val zoom =
+            cam
+                ?.cameraInfo
+                ?.zoomState
+                ?.value
+                ?.zoomRatio
+                ?: 1f
+
+        val exposure = exposureControl.ev
+
+        DevelopUgandaContinuityMemory.save(
+            this,
+            cameraExperienceId,
+            DevelopUgandaContinuityMemory.Snapshot(
+                sceneIndex =
+                    sceneIndex,
+                lookIndex =
+                    lookIndex,
+                qualityIndex =
+                    qualityIndex,
+                presetIndex =
+                    reportPresetIndex,
+                useFront =
+                    useFront,
+                cameraDeviceId =
+                    selectedCameraDeviceId,
+                zoomRatio =
+                    zoom,
+                exposureCompensation =
+                    exposure,
+                savedUtc =
+                    Instant.now().toString()
+            )
+        )
+
+        if (
+            ::continuityButton.isInitialized
+        ) {
+            continuityButton.text =
+                "MATCH LAST\nREADY"
+
+            continuityButton.isSelected =
+                true
+        }
+
+        // V272 extends the existing continuity memory with professional exposure/WB state
+        // and a real screen-only preview reference frame after a successful take.
+        if (v272Setting("continuity_engine", true)) {
+            v272SaveContinuityReference(captureFrame = true)
+        }
+    }
+
+    private fun matchLastShotContinuity() {
+        if (
+            recording !=
+                null
+        ) {
+            toast(
+                "Stop recording before matching the last shot"
+            )
+
+            return
+        }
+
+        val snapshot =
+            DevelopUgandaContinuityMemory.load(
+                this,
+                cameraExperienceId
+            )
+
+        if (
+            snapshot ==
+                null
+        ) {
+            toast(
+                "No previous shot is stored for this camera"
+            )
+
+            return
+        }
+
+        sceneIndex =
+            snapshot.sceneIndex
+                .coerceIn(
+                    0,
+                    sceneModes.lastIndex
+                )
+
+        lookIndex =
+            snapshot.lookIndex
+                .coerceIn(
+                    0,
+                    lookModes.lastIndex
+                )
+
+        qualityIndex =
+            snapshot.qualityIndex
+                .coerceIn(
+                    0,
+                    qualityModes.lastIndex
+                )
+
+        reportPresetIndex =
+            snapshot.presetIndex
+                .coerceIn(
+                    0,
+                    reportPresetLabels.lastIndex
+                )
+
+        useFront =
+            snapshot.useFront
+
+        selectedCameraDeviceId =
+            snapshot.cameraDeviceId
+                ?.takeIf {
+                    DevelopUgandaLensIntelligence.hasCamera(
+                        provider,
+                        it
+                    )
+                }
+
+        sceneExposureTarget =
+            snapshot.exposureCompensation
+
+        saveReportCameraPreferences()
+
+        bindCamera()
+
+        uiHandler.postDelayed(
+            {
+                val cam =
+                    camera
+
+                val zoomState =
+                    cam
+                        ?.cameraInfo
+                        ?.zoomState
+                        ?.value
+
+                if (
+                    cam !=
+                        null &&
+                    zoomState !=
+                        null
+                ) {
+                    val ratio =
+                        snapshot.zoomRatio
+                            .coerceIn(
+                                zoomState.minZoomRatio,
+                                zoomState.maxZoomRatio
+                            )
+
+                    cam.cameraControl
+                        .setZoomRatio(
+                            ratio
+                        )
+
+                    val span =
+                        (
+                            zoomState.maxZoomRatio -
+                                zoomState.minZoomRatio
+                            )
+                            .coerceAtLeast(
+                                0.01f
+                            )
+
+                    zoomSeek.progress =
+                        (
+                            (
+                                ratio -
+                                    zoomState.minZoomRatio
+                                ) /
+                                span *
+                                100f
+                            )
+                            .roundToInt()
+                            .coerceIn(
+                                0,
+                                100
+                            )
+                }
+
+                val exposure =
+                    cam
+                        ?.cameraInfo
+                        ?.exposureState
+
+                if (
+                    cam !=
+                        null &&
+                    exposure !=
+                        null &&
+                    exposure.isExposureCompensationSupported
+                ) {
+                    val value =
+                        snapshot.exposureCompensation
+                            .coerceIn(
+                                exposure.exposureCompensationRange.lower,
+                                exposure.exposureCompensationRange.upper
+                            )
+
+                    exposureControl.setEv(value)
+
+                    sceneExposureTarget =
+                        value
+
+                    exposureSeek.progress =
+                        (
+                            value +
+                                6
+                            )
+                            .coerceIn(
+                                0,
+                                12
+                            )
+                }
+
+                refreshHud()
+
+                toast(
+                    "MATCH LAST SHOT • restored controllable settings"
+                )
+            },
+            500L
+        )
+    }
+
+    private fun v229ColorHint(): String {
+        return buildString {
+            append(cameraExperienceId)
+            append(" • ")
+            append(cameraExperienceDisplayName())
+            append(" • ")
+            append(sceneModes[sceneIndex])
+            append(" • ")
+            append(lookModes[lookIndex])
+            append(" • ")
+            append(qualityModes[qualityIndex])
+            append(" • ")
+            append(reportDisplayMode)
+        }
+    }
+
+    private fun v229ColorScope(): String =
+        cameraExperienceId.ifBlank {
+            "REPORT"
+        }
+
+    private fun v229ColorResolved(): DevelopUgandaColorEngine.ResolvedSelection =
+        DevelopUgandaColorEngine.resolve(
+            this,
+            v229ColorScope(),
+            v229ColorHint()
+        )
+
+    private fun v229ColorDeckLabel(): String {
+        val value = v229ColorResolved()
+        return when {
+            !value.enabled ->
+                "ORIGINAL"
+
+            value.autoResolved ->
+                "AUTO " +
+                    value.label
+                        .removePrefix("DU ")
+                        .take(10)
+
+            else ->
+                value.label
+                    .removePrefix("DU ")
+                    .take(12)
+        }
+    }
+
+    private fun refreshV233ColorMonitor() {
+        if (
+            !::previewView.isInitialized ||
+            !::colorButton.isInitialized
+        ) {
+            return
+        }
+
+        val value = v229ColorResolved()
+        v229ColorOverlayLabel =
+            if (value.enabled) {
+                value.label
+            } else {
+                "ORIGINAL"
+            }
+
+        val key =
+            "${value.requestedId}:${value.label}:${value.strength}:${DevelopUgandaColorEngine.monitorEnabled(this)}"
+
+        colorButton.text =
+            "COLOR ▾\n${v229ColorDeckLabel()}"
+
+        colorButton.isSelected =
+            value.enabled
+
+        if (
+            key !=
+                lastV233ColorMonitorKey
+        ) {
+            lastV233ColorMonitorKey =
+                key
+
+            DevelopUgandaColorEngine.applyPreviewMonitor(
+                previewView,
+                value,
+                v229ColorScope()
+            )
+        }
+    }
+
+    private fun showV233ColorDropdown(
+        anchor: View
+    ) {
+        if (
+            recording !=
+                null
+        ) {
+            toast(
+                "Choose the V233 color profile before recording"
+            )
+            return
+        }
+
+        val base =
+            DevelopUgandaColorEngine.menuLabels()
+                .toMutableList()
+
+        base.add(
+            "COLOR STUDIO • STRENGTH / MONITOR"
+        )
+
+        val selected =
+            DevelopUgandaColorEngine.selectedMenuIndex(
+                this,
+                v229ColorScope()
+            )
+
+        showReportPillDropdown(
+            anchor,
+            "V233 PROFESSIONAL COLOR",
+            base.toTypedArray(),
+            selected
+        ) {
+                picked ->
+            if (
+                picked >=
+                    base.lastIndex
+            ) {
+                openV233ColorStudio()
+                return@showReportPillDropdown
+            }
+
+            DevelopUgandaColorEngine.setSelectedMenuIndex(
+                this,
+                v229ColorScope(),
+                picked
+            )
+
+            lastV233ColorMonitorKey =
+                ""
+
+            refreshV233ColorMonitor()
+            refreshReportSettingsSummary()
+
+            toast(
+                "V233 COLOR • ${v229ColorResolved().statusLabel()}"
+            )
+        }
+    }
+
+    private fun openV233ColorStudio() {
+        startActivity(
+            android.content.Intent(
+                this,
+                DevelopUgandaColorStudioActivity::class.java
+            ).apply {
+                putExtra(
+                    DevelopUgandaColorStudioActivity.EXTRA_SCOPE,
+                    v229ColorScope()
+                )
+                putExtra(
+                    DevelopUgandaColorStudioActivity.EXTRA_HINT,
+                    v229ColorHint()
+                )
+            }
+        )
+    }
+
+    private fun scheduleV233ColorMaster(
+        sourceUri: Uri,
+        packageId: String
+    ) {
+        val selection =
+            v229ColorResolved()
+
+        if (
+            !selection.enabled
+        ) {
+            DevelopUgandaStoryPackager.markColorMasterSkipped(
+                applicationContext,
+                packageId,
+                "ORIGINAL selected • no V233 color master requested"
+            )
+            return
+        }
+
+        val scopeSnapshot =
+            v229ColorScope()
+        val hintSnapshot =
+            v229ColorHint()
+
+        fun waitForSafeStart(
+            attempt: Int
+        ) {
+            val packageEntry =
+                DevelopUgandaStoryPackager.listRegistry(
+                    applicationContext
+                )
+                    .firstOrNull {
+                        it.packageId ==
+                            packageId
+                    }
+
+            val packageBusy =
+                packageEntry
+                    ?.state
+                    ?.contains(
+                        "BUILDING",
+                        ignoreCase = true
+                    )
+                    ?: false
+
+            val socialBusy =
+                isSocialMediaCamera() &&
+                    automaticSocialExportActive
+
+            if (
+                (packageBusy || socialBusy) &&
+                attempt <
+                    180
+            ) {
+                uiHandler.postDelayed(
+                    {
+                        waitForSafeStart(
+                            attempt +
+                                1
+                        )
+                    },
+                    1000L
+                )
+                return
+            }
+
+            DevelopUgandaStoryPackager.markColorMasterBuilding(
+                applicationContext,
+                packageId,
+                selection.label,
+                selection.strength
+            )
+
+            DevelopUgandaColorEngine.exportVideoMaster(
+                applicationContext,
+                sourceUri,
+                packageId,
+                scopeSnapshot,
+                hintSnapshot
+            ) {
+                    outcome ->
+                if (
+                    outcome.success &&
+                    outcome.uri !=
+                        null
+                ) {
+                    DevelopUgandaStoryPackager.attachColorMaster(
+                        applicationContext,
+                        packageId,
+                        outcome.uri,
+                        outcome.profileLabel,
+                        outcome.strength,
+                        outcome.width,
+                        outcome.height,
+                        outcome.durationMs,
+                        outcome.bitrate
+                    )
+
+                    runOnUiThread {
+                        toast(
+                            "V233 COLOR MASTER READY • ${outcome.profileLabel}"
+                        )
+                    }
+                } else {
+                    DevelopUgandaStoryPackager.markColorMasterFailed(
+                        applicationContext,
+                        packageId,
+                        outcome.message
+                    )
+
+                    runOnUiThread {
+                        toast(
+                            "V233 color master not created • original video is safe"
+                        )
+                    }
+                }
+            }
+        }
+
+        uiHandler.postDelayed(
+            {
+                waitForSafeStart(
+                    0
+                )
+            },
+            if (
+                isSocialMediaCamera()
+            ) {
+                4500L
+            } else {
+                1000L
+            }
+        )
+    }
+
+    private fun refreshV228BrandUi() {
+        if (
+            ::previewBrandView.isInitialized
+        ) {
+            previewBrandView.text =
+                DevelopUgandaBrandMetadataStore.previewTitle(
+                    this,
+                    "V259 PRO CAM"
+                )
+        }
+
+        if (
+            ::brandMetadataButton.isInitialized
+        ) {
+            val config =
+                DevelopUgandaBrandMetadataStore.snapshot(
+                    this
+                )
+
+            brandMetadataButton.text =
+                "BRAND\n" +
+                    config.preset
+                        .take(
+                            9
+                        )
+        }
+    }
+
+    private fun openV228BrandMetadataStudio() {
+        startActivity(
+            android.content.Intent(
+                this,
+                DevelopUgandaBrandMetadataActivity::class.java
+            )
+        )
+    }
+
+    private fun openV227CameraHealth() {
+        startActivity(
+            android.content.Intent(
+                this,
+                DevelopUgandaCameraHealthActivity::class.java
+            )
+        )
+    }
+
+    private fun recordingHealthText(): String {
+        val battery =
+            batteryPct()
+                ?: -1
+
+        val storage =
+            freeStorageGb()
+                ?: -1L
+
+        val gps =
+            accuracy
+
+        val micReady =
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO
+            ) ==
+                PackageManager.PERMISSION_GRANTED
+
+        val state =
+            when {
+                battery in 0..9 ->
+                    "CRITICAL"
+
+                storage in 0..1L ->
+                    "CRITICAL"
+
+                !micReady ->
+                    "CHECK MIC"
+
+                gps != null &&
+                    gps >
+                    50f ->
+                    "GPS WEAK"
+
+                battery in 10..19 ->
+                    "BAT LOW"
+
+                storage in 2..4L ->
+                    "SPACE LOW"
+
+                else ->
+                    "GOOD"
+            }
+
+        return buildString {
+            append("REC HEALTH ")
+            append(state)
+
+            append(" • BAT ")
+            append(
+                if (battery >= 0) {
+                    "$battery%"
+                } else {
+                    "--"
+                }
+            )
+
+            append(" • FREE ")
+            append(
+                if (storage >= 0L) {
+                    "${storage}GB"
+                } else {
+                    "--"
+                }
+            )
+
+            append(" • GPS ")
+            append(
+                gps?.let {
+                    String.format(
+                        Locale.US,
+                        "±%.0fm",
+                        it
+                    )
+                } ?: "--"
+            )
+
+            append(" • MIC ")
+            append(
+                if (micReady) {
+                    "READY"
+                } else {
+                    "OFF"
+                }
+            )
+        }
+    }
+
+    private fun recordingHealthColor(): Int {
+        val text =
+            recordingHealthText()
+
+        return when {
+            text.contains(
+                "CRITICAL"
+            ) ->
+                DevelopUgandaFivemods8Theme.record
+
+            text.contains(
+                "LOW"
+            ) ||
+                text.contains(
+                    "WEAK"
+                ) ||
+                text.contains(
+                    "CHECK"
+                ) ->
+                DevelopUgandaFivemods8Theme.accent
+
+            else ->
+                DevelopUgandaFivemods8Theme.accent
+        }
+    }
+
+    private fun loadReportCameraPreferences() {
+        val prefs =
+            duSharedPreferences(
+                reportCameraPrefsName(),
+                Context.MODE_PRIVATE
+            )
+
+        sceneIndex =
+            prefs.getInt(
+                "scene_index",
+                sceneIndex
+            )
+                .coerceIn(
+                    0,
+                    sceneModes.lastIndex
+                )
+
+        lookIndex =
+            prefs.getInt(
+                "look_index",
+                lookIndex
+            )
+                .coerceIn(
+                    0,
+                    lookModes.lastIndex
+                )
+
+        qualityIndex =
+            prefs.getInt(
+                "quality_index",
+                qualityIndex
+            )
+                .coerceIn(
+                    0,
+                    qualityModes.lastIndex
+                )
+
+        captureModeIndex =
+            prefs.getInt(
+                "capture_index",
+                captureModeIndex
+            )
+                .coerceIn(
+                    0,
+                    captureModes.lastIndex
+                )
+
+        reportHudSizeIndex =
+            prefs.getInt(
+                "hud_size",
+                reportHudSizeIndex
+            )
+                .coerceIn(
+                    0,
+                    reportHudLabels.lastIndex
+                )
+
+        reportHudContrastIndex =
+            prefs.getInt(
+                "hud_contrast",
+                reportHudContrastIndex
+            )
+                .coerceIn(
+                    0,
+                    reportHudContrastLabels.lastIndex
+                )
+
+        reportHudBackingIndex =
+            prefs.getInt(
+                "hud_backing",
+                reportHudBackingIndex
+            )
+                .coerceIn(
+                    0,
+                    reportHudBackingLabels.lastIndex
+                )
+
+        reportPresetIndex =
+            prefs.getInt(
+                "preset_index",
+                reportPresetIndex
+            )
+                .coerceIn(
+                    0,
+                    reportPresetLabels.lastIndex
+                )
+
+        autoDirectorEnabled =
+            prefs.getBoolean(
+                "auto_director",
+                autoDirectorEnabled
+            )
+
+        previewGuidesEnabled =
+            prefs.getBoolean(
+                "guides",
+                previewGuidesEnabled
+            )
+
+        autoHideOperatorUi =
+            prefs.getBoolean(
+                "auto_ui",
+                autoHideOperatorUi
+            )
+
+        integrityEnabled =
+            prefs.getBoolean(
+                "integrity",
+                integrityEnabled
+            )
+
+        selectedCameraDeviceId =
+            prefs.getString(
+                "real_camera_id",
+                selectedCameraDeviceId
+            )
+
+        directorEnabled =
+            prefs.getBoolean(
+                "director_enabled",
+                directorEnabled
+            )
+    }
+
+    /**
+     * One-time migration for phones that previously saved every viewfinder aid
+     * as ON. It removes stacked grids and the legacy Director histogram while
+     * preserving every control: the operator can explicitly re-enable an aid
+     * from Settings after this migration.
+     */
+    private fun applyGeneralImprove4ViewfinderDefaults() {
+        val migration =
+            duSharedPreferences(
+                "develop_uganda_general_improve_4",
+                Context.MODE_PRIVATE
+            )
+
+        if (migration.getBoolean("minimal_viewfinder_migrated_v3", false)) {
+            return
+        }
+
+        previewGuidesEnabled = false
+        directorEnabled = false
+        saveReportCameraPreferences()
+
+        v257ReadyPulseOn = false
+        v257Prefs()
+            .edit()
+            .putBoolean("record_ready_pulse", false)
+            .apply()
+
+        v259HorizonAssistOn = false
+        v259Prefs()
+            .edit()
+            .putBoolean("horizon_assist", false)
+            .apply()
+
+        v261Prefs()
+            .edit()
+            .putBoolean("frame_guides", false)
+            .apply()
+
+        duSharedPreferences(
+            DevelopUgandaV273MotionShotControl.PREFS,
+            Context.MODE_PRIVATE
+        )
+            .edit()
+            .putBoolean("horizon_assist", false)
+            .putBoolean("movement_coach", false)
+            .apply()
+
+        DevelopUgandaCameraPage.values().forEach { page ->
+            DevelopUgandaParts9And10Settings.setEnabled(
+                this,
+                page,
+                DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON,
+                false
+            )
+            duSharedPreferences(
+                "develop_uganda_broadcast_camera_chrome_${page.name.lowercase(Locale.US)}",
+                Context.MODE_PRIVATE
+            )
+                .edit()
+                .putBoolean("guides", false)
+                .apply()
+        }
+
+        migration
+            .edit()
+            .putBoolean("minimal_viewfinder_migrated", true)
+            .putBoolean("minimal_viewfinder_migrated_v2", true)
+            .putBoolean("minimal_viewfinder_migrated_v3", true)
+            .apply()
+    }
+
+    private fun saveReportCameraPreferences() {
+        duSharedPreferences(
+            reportCameraPrefsName(),
+            Context.MODE_PRIVATE
+        )
+            .edit()
+            .putInt(
+                "scene_index",
+                sceneIndex
+            )
+            .putInt(
+                "look_index",
+                lookIndex
+            )
+            .putInt(
+                "quality_index",
+                qualityIndex
+            )
+            .putInt(
+                "capture_index",
+                captureModeIndex
+            )
+            .putInt(
+                "hud_size",
+                reportHudSizeIndex
+            )
+            .putInt(
+                "hud_contrast",
+                reportHudContrastIndex
+            )
+            .putInt(
+                "hud_backing",
+                reportHudBackingIndex
+            )
+            .putInt(
+                "preset_index",
+                reportPresetIndex
+            )
+            .putBoolean(
+                "auto_director",
+                autoDirectorEnabled
+            )
+            .putBoolean(
+                "guides",
+                previewGuidesEnabled
+            )
+            .putBoolean(
+                "auto_ui",
+                autoHideOperatorUi
+            )
+            .putBoolean(
+                "integrity",
+                integrityEnabled
+            )
+            .putString(
+                "real_camera_id",
+                selectedCameraDeviceId
+            )
+            .putBoolean(
+                "director_enabled",
+                directorEnabled
+            )
+            .apply()
+    }
+
+    private fun reportHudBackingAlpha(): Int {
+        return when (
+            reportHudBackingIndex
+        ) {
+            0 ->
+                0
+
+            2 ->
+                58
+
+            else ->
+                32
+        }
+    }
+
+    private fun drawReportTextBackplate(
+        canvas: Canvas,
+        value: String,
+        x: Float,
+        y: Float,
+        paint: Paint
+    ) {
+        val alpha =
+            reportHudBackingAlpha()
+
+        if (
+            alpha <=
+            0
+        ) {
+            return
+        }
+
+        val metrics =
+            paint.fontMetrics
+
+        val padX =
+            paint.textSize *
+                0.22f
+
+        val padY =
+            paint.textSize *
+                0.12f
+
+        val left =
+            x -
+                padX
+
+        val top =
+            y +
+                metrics.ascent -
+                padY
+
+        val right =
+            x +
+                paint.measureText(
+                    value
+                ) +
+                padX
+
+        val bottom =
+            y +
+                metrics.descent +
+                padY
+
+        val background =
+            Paint(
+                Paint.ANTI_ALIAS_FLAG
+            ).apply {
+                color =
+                    Color.argb(
+                        alpha,
+                        0,
+                        0,
+                        0
+                    )
+
+                style =
+                    Paint.Style.FILL
+            }
+
+        canvas.drawRoundRect(
+            left,
+            top,
+            right,
+            bottom,
+            paint.textSize *
+                0.22f,
+            paint.textSize *
+                0.22f,
+            background
+        )
+    }
+
+    private fun reportHudOutlineScale(): Float {
+        return when (
+            reportHudContrastIndex
+        ) {
+            0 ->
+                0.014f
+
+            2 ->
+                0.032f
+
+            else ->
+                0.022f
+        }
+    }
+
+    private fun reportHudOutlineColor(): Int {
+        return when (
+            reportHudContrastIndex
+        ) {
+            0 ->
+                0x26000000
+
+            2 ->
+                0x52000000
+
+            else ->
+                0x38000000
+        }
+    }
+
+    private fun reportHudShadowRadius(
+        u: Float
+    ): Float {
+        return when (
+            reportHudContrastIndex
+        ) {
+            0 ->
+                0.39f * u
+
+            2 ->
+                1.0f * u
+
+            else ->
+                0.65f * u
+        }
+    }
+
+    private fun requestPermissionsAndStart() {
+        val needed = arrayOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+
+        val missing = needed.filter {
+            ContextCompat.checkSelfPermission(
+                this,
+                it
+            ) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (missing.isNotEmpty()) {
+            ActivityCompat.requestPermissions(
+                this,
+                missing.toTypedArray(),
+                173
+            )
+        } else {
+            startEverything()
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            grantResults
+        )
+        if (requestCode == 262) {
+            v262EnsureRemoteServerState()
+            return
+        }
+        startEverything()
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            showCameraRecoveryState(
+                "CAMERA PERMISSION REQUIRED • TAP TO RETRY",
+                actionable = true,
+            )
+        } else {
+            scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+        }
+    }
+
+    private fun showFocusReticle(
+        x: Float,
+        y: Float,
+        locked: Boolean
+    ) {
+        if (
+            !::focusReticleView.isInitialized
+        ) {
+            return
+        }
+
+        val size =
+            dp(76).toFloat()
+
+        val maxX =
+            (
+                previewView.width.toFloat() -
+                    size
+                ).coerceAtLeast(
+                    0f
+                )
+
+        val maxY =
+            (
+                previewView.height.toFloat() -
+                    size
+                ).coerceAtLeast(
+                    0f
+                )
+
+        focusReticleView.x =
+            (
+                x -
+                    size /
+                    2f
+                ).coerceIn(
+                    0f,
+                    maxX
+                )
+
+        focusReticleView.y =
+            (
+                y -
+                    size /
+                    2f
+                ).coerceIn(
+                    0f,
+                    maxY
+                )
+
+        focusReticleView.text =
+            if (locked) {
+                "AF + METER\nLOCK"
+            } else {
+                "AF"
+            }
+
+        focusReticleView.setTextColor(
+            if (locked) {
+                DevelopUgandaFivemods8Theme.accent
+            } else {
+                DevelopUgandaFivemods8Theme.content
+            }
+        )
+
+        focusReticleView.background =
+            GradientDrawable().apply {
+                shape =
+                    GradientDrawable.RECTANGLE
+
+                cornerRadius =
+                    dp(12).toFloat()
+
+                setColor(
+                    if (locked) {
+                        DevelopUgandaFivemods8Theme.surfaceScrim(58)
+                    } else {
+                        DevelopUgandaFivemods8Theme.surfaceScrim(38)
+                    }
+                )
+
+                setStroke(
+                    dp(
+                        if (locked) {
+                            3
+                        } else {
+                            2
+                        }
+                    ),
+                    if (locked) {
+                        DevelopUgandaFivemods8Theme.accent
+                    } else {
+                        DevelopUgandaFivemods8Theme.accent
+                    }
+                )
+            }
+
+        focusReticleView.visibility =
+            View.VISIBLE
+
+        uiHandler.removeCallbacks(
+            hideFocusReticleRunnable
+        )
+
+        if (!locked) {
+            uiHandler.postDelayed(
+                hideFocusReticleRunnable,
+                950L
+            )
+        }
+    }
+
+    /**
+     * Capability-safe focus/metering. It only asks a lens for AF or AE modes
+     * that CameraX reports as supported, and discards callbacks from a prior
+     * lens, rebind, or tap.
+     */
+    private fun coreRequestFocus(
+        x: Float,
+        y: Float,
+        hold: Boolean,
+        retry: Boolean = false
+    ) {
+        val cam = camera ?: run {
+            toast("Camera is not ready")
+            return
+        }
+        if (previewView.width <= 0 || previewView.height <= 0) {
+            toast("Preview is not ready")
+            return
+        }
+
+        val px = x.coerceIn(0f, previewView.width.toFloat())
+        val py = y.coerceIn(0f, previewView.height.toFloat())
+        proMeterX=px/previewView.width; proMeterY=py/previewView.height
+        hasFocusTap=true
+        if(exposureControl.pinned){
+            toast("Release focus in Steady capture to select a new target")
+            return
+        }
+        if(exposureControl.tools?.manualFocus==true || detailOverrides()?.focus!=null || v255FocusPullOn){
+            toast("Manual focus is active · tap saved for metering")
+            return
+        }
+        val token = coreFocusGeneration + 1L
+        coreFocusGeneration = token
+
+        try {
+            exposureControl.touched29()
+            val area=focusArea()
+            val point = previewView.meteringPointFactory.createPoint(px, py, if(retry)maxOf(area,.15f) else area)
+            val afProbe = FocusMeteringAction.Builder(
+                point,
+                FocusMeteringAction.FLAG_AF
+            ).build()
+            val aeProbe = FocusMeteringAction.Builder(
+                point,
+                FocusMeteringAction.FLAG_AE
+            ).build()
+            val fixed=runCatching { Camera2CameraInfo.from(cam.cameraInfo)
+                .getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE)==0f }.getOrDefault(false)
+            val supportsAf = !fixed && cam.cameraInfo.isFocusMeteringSupported(afProbe)
+            val supportsAe = !retry && exposureControl.autoPreview && cam.cameraInfo.isFocusMeteringSupported(aeProbe)
+            val flags =
+                (if (supportsAf) FocusMeteringAction.FLAG_AF else 0) or
+                    (if (supportsAe) FocusMeteringAction.FLAG_AE else 0)
+
+            if (flags == 0) {
+                focusAttempted = false
+                focusSuccessful = null
+                focusLockActive = false
+                toast("Focus and metering are unavailable on this lens")
+                return
+            }
+
+            val action = FocusMeteringAction.Builder(point, flags)
+            if (hold) {
+                action.disableAutoCancel()
+            } else {
+                // Release a temporary video tap sooner so continuous AF can follow distance changes.
+                val still=captureModes[captureModeIndex]=="PHOTO"
+                val colour=if(still) Colour29.off else Colour29.video(this,currentCameraPage())
+                action.setAutoCancelDuration(if(still)3000L else if(colour.enabled && colour.focus)900L else 1600L, TimeUnit.MILLISECONDS)
+            }
+
+            focusAttempted = supportsAf
+            focusSuccessful = null
+            focusLockActive = hold
+            showFocusReticle(px, py, hold)
+            if (::focusReticleView.isInitialized) {
+                focusReticleView.text = if (supportsAf) "FOCUSING…" else "METERING…"
+            }
+
+            val future = cam.cameraControl.startFocusAndMetering(action.build())
+            future.addListener(focusResult@{
+                if (
+                    coreFocusGeneration != token ||
+                    camera !== cam ||
+                    isFinishing
+                ) {
+                    return@focusResult
+                }
+
+                val result = runCatching { future.get() }
+                fun present(ok:Boolean) {
+                    if(coreFocusGeneration!=token || camera!==cam || isFinishing || isDestroyed)return
+                    if(!ok && supportsAf && !supportsAe && !retry && !hold && area<.15f &&
+                        !proSensorTouched && !exposureControl.pinned && !exposureControl.otherFocus &&
+                        result.isSuccess && cameraActivityResumed){
+                        // A small low-contrast subject gets one wider AF-only retry at the same centre.
+                        coreRequestFocus(px,py,false,true)
+                        return
+                    }
+                    focusSuccessful=if(supportsAf)ok else null
+                    val confirmed=result.isSuccess && (!supportsAf || ok)
+                    focusLockActive=hold && confirmed
+
+                    if (::focusReticleView.isInitialized) {
+                        focusReticleView.text =
+                            when {
+                                !confirmed -> "TAP TO RETRY"
+                                !supportsAf && hold -> "METER LOCK"
+                                !supportsAf -> "METER SET"
+                                hold -> "AF LOCK"
+                                else -> "FOCUS OK"
+                            }
+                        focusReticleView.setTextColor(
+                            if (confirmed) DevelopUgandaFivemods8Theme.accent else DevelopUgandaFivemods8Theme.warning
+                        )
+                        if (!focusLockActive) {
+                            uiHandler.postDelayed(hideFocusReticleRunnable, 1200L)
+                        }
+                    }
+
+                    if (hold && isTikTokCam() && supportsAe && confirmed) {
+                        focusLockActive = true
+                        exposureControl.choose(true,remeter=true)
+                    } else if (!confirmed) {
+                        runCatching { cam.cameraControl.cancelFocusAndMetering() }
+                        toast("Subject focus not confirmed")
+                    } else if (hold) {
+                        toast(if (supportsAf && supportsAe) "AF + METER LOCK" else if(supportsAf) "AF LOCK" else "METER LOCK")
+                    }
+                    updateShotQualityGuard()
+                    refreshHud()
+                }
+                if(supportsAf && result.getOrNull()?.isFocusSuccessful==true) {
+                    SubjectFocus.settle(exposureControl,{
+                        coreFocusGeneration==token && camera===cam && !isFinishing && !isDestroyed
+                    },::present)
+                } else present(false)
+            }, ContextCompat.getMainExecutor(this))
+        } catch (_: Exception) {
+            focusLockActive = false
+            focusAttempted = false
+            focusSuccessful = null
+            toast("Focus unavailable on this lens")
+        }
+    }
+
+    private fun togglePersistentFocusLock(
+        x: Float,
+        y: Float
+    ) {
+        if (focusLockActive) {
+            releaseFocusLockForTap()
+            if (::focusReticleView.isInitialized) {
+                focusReticleView.text = "AF AUTO"
+                focusReticleView.visibility = View.VISIBLE
+                uiHandler.removeCallbacks(hideFocusReticleRunnable)
+                uiHandler.postDelayed(hideFocusReticleRunnable, 700L)
+            }
+            toast("AF / METER AUTO")
+            refreshHud()
+        } else {
+            coreRequestFocus(x, y, true)
+        }
+    }
+
+    private fun releaseFocusLockForTap() {
+        coreFocusGeneration += 1L
+        if (focusLockActive) {
+            runCatching { camera?.cameraControl?.cancelFocusAndMetering() }
+        }
+        focusLockActive = false
+        focusAttempted = false
+        focusSuccessful = null
+    }
+
+    private fun focusAssistLabel(): String {
+        if(exposureControl.pinned)return if(exposureControl.focus.confirmed(exposureControl.fresh))"FOCUS HELD" else "CHECK FOCUS"
+        return if (focusLockActive) {
+            "AF+METER LOCK"
+        } else {
+            "AF AUTO"
+        }
+    }
+
+    private fun audioGuardLabel(): String {
+        if (
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.RECORD_AUDIO
+            ) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return "MIC OFF"
+        }
+
+        if (
+            audioStateLabel ==
+                "MIC ERROR"
+        ) {
+            return "MIC ERROR"
+        }
+
+        if (
+            recording ==
+                null
+        ) {
+            return "MIC READY"
+        }
+
+        val level =
+            audioAmplitude.coerceIn(
+                0.0,
+                1.0
+            )
+
+        return when {
+            level <
+                0.015 ->
+                    "LOW"
+
+            v255AudioHeadroomEnabled() &&
+                v255AudioDbfs() > v255AudioHeadroomTargetDb().toDouble() &&
+                level < 0.90 ->
+                    "HEADROOM"
+
+            level <
+                0.70 ->
+                    "GOOD"
+
+            level <
+                0.90 ->
+                    "HOT"
+
+            else ->
+                "CLIP RISK"
+        }
+    }
+
+    private fun updateAudioGuard() {
+        if (
+            !::audioGuardView.isInitialized
+        ) {
+            return
+        }
+
+        // FIVEMODS 12 is the single visible audio-state owner. Keep this
+        // legacy view and tag for compatibility, but it may never float back
+        // over the subject after a meter update.
+        audioGuardView.visibility = View.GONE
+    }
+
+    private fun ambientLightLabel(): String {
+        val lux =
+            ambientLux
+                ?: return "LIGHT --"
+
+        return when {
+            lux <
+                25f ->
+                    "DARK"
+
+            lux <
+                100f ->
+                    "DIM"
+
+            lux <
+                500f ->
+                    "NORMAL"
+
+            else ->
+                "BRIGHT"
+        }
+    }
+
+    private fun ambientLightRecommendation(): String {
+        val lux =
+            ambientLux
+                ?: return "SENSOR --"
+
+        val selected =
+            qualityModes[
+                qualityIndex
+            ]
+
+        return when {
+            lux <
+                25f ->
+                    if (
+                        selected ==
+                            "LOW LIGHT"
+                    ) {
+                        "LOW LIGHT ACTIVE"
+                    } else {
+                        "USE LOW LIGHT"
+                    }
+
+            lux <
+                100f &&
+                (
+                    selected ==
+                        "SOCIAL 60" ||
+                    selected ==
+                        "UHD 60" ||
+                    selected ==
+                        "ACTION 60"
+                    ) ->
+                        "30 FPS ADVISED"
+
+            lux >
+                500f &&
+                (
+                    selected ==
+                        "SOCIAL FHD" ||
+                    selected ==
+                        "ACTION STAB"
+                    ) ->
+                        "60 FPS AVAILABLE"
+
+            else ->
+                "EXPOSURE OK"
+        }
+    }
+
+    private fun updateLightAdvisor() {
+        if (!::lightAdvisorView.isInitialized) return
+
+        if (operatorControlsHidden || cleanModeEnabled) {
+            lightWarningGeneration += 1L
+            lastLightWarningRecommendation = null
+            lightAdvisorView.visibility = View.GONE
+            return
+        }
+
+        val lux = ambientLux
+        if (lux == null) {
+            lightWarningGeneration += 1L
+            lastLightWarningRecommendation = null
+            lightAdvisorView.visibility = View.GONE
+            return
+        }
+
+        val recommendation = ambientLightRecommendation()
+        if (recommendation == "EXPOSURE OK") {
+            lightWarningGeneration += 1L
+            lastLightWarningRecommendation = recommendation
+            lightAdvisorView.visibility = View.GONE
+            return
+        }
+        if (lastLightWarningRecommendation == null) {
+            lastLightWarningRecommendation = recommendation
+            lightAdvisorView.visibility = View.GONE
+            return
+        }
+        if (recommendation == lastLightWarningRecommendation) return
+
+        lastLightWarningRecommendation = recommendation
+        lightAdvisorView.visibility = View.GONE
+        val generation = ++lightWarningGeneration
+        uiHandler.postDelayed(lightAdvisor@{
+            if (
+                generation != lightWarningGeneration ||
+                isFinishing ||
+                isDestroyed ||
+                operatorControlsHidden ||
+                cleanModeEnabled ||
+                ambientLux == null ||
+                ambientLightRecommendation() != recommendation
+            ) {
+                return@lightAdvisor
+            }
+
+            val confirmedLux = ambientLux ?: return@lightAdvisor
+            val label = ambientLightLabel()
+            lightAdvisorView.text = String.format(
+                Locale.US,
+                "LIGHT • %s • %.0f LUX • %s",
+                label,
+                confirmedLux,
+                recommendation,
+            )
+            lightAdvisorView.setTextColor(
+                if (label == "NORMAL") {
+                    DevelopUgandaFivemods8Theme.contentDim
+                } else {
+                    DevelopUgandaFivemods8Theme.accent
+                },
+            )
+            lightAdvisorView.visibility = View.VISIBLE
+            uiHandler.postDelayed({
+                if (generation == lightWarningGeneration && ::lightAdvisorView.isInitialized) {
+                    lightAdvisorView.visibility = View.GONE
+                }
+            }, lightWarningVisibleMs)
+        }, lightWarningStabilizeMs)
+    }
+
+    private fun motionGuardLabel(): String {
+        return when {
+            cameraShakeScore <=
+                8f ->
+                    "STEADY"
+
+            cameraShakeScore <=
+                22f ->
+                    "MOVING"
+
+            else ->
+                "SHAKE"
+        }
+    }
+
+    private fun updateMotionGuard() {
+        if (
+            !::motionGuardView.isInitialized
+        ) {
+            return
+        }
+
+        if (
+            operatorControlsHidden ||
+            cleanModeEnabled ||
+            !v259StabilityAssistOn
+        ) {
+            motionGuardView.visibility =
+                View.GONE
+
+            return
+        }
+
+        val label =
+            motionGuardLabel()
+
+        motionGuardView.visibility = if (label == "SHAKE") View.VISIBLE else View.GONE
+        if (motionGuardView.visibility != View.VISIBLE) return
+
+        motionGuardView.text =
+            String.format(
+                Locale.US,
+                "STEADYSHOT • %s • %.0f",
+                label,
+                cameraShakeScore
+            )
+
+        motionGuardView.setTextColor(
+            when (label) {
+                "STEADY" ->
+                    DevelopUgandaFivemods8Theme.contentDim
+
+                "MOVING" ->
+                    DevelopUgandaFivemods8Theme.accent
+
+                else ->
+                    DevelopUgandaFivemods8Theme.accent
+            }
+        )
+    }
+
+    private fun updateHorizonGuard() {
+        if (
+            !::horizonGuardView.isInitialized
+        ) {
+            return
+        }
+
+        if (
+            operatorControlsHidden ||
+            cleanModeEnabled ||
+            !v259HorizonAssistOn ||
+            !DevelopUgandaParts9And10Settings.enabled(
+                this,
+                currentCameraPage(),
+                DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON,
+                false,
+            )
+        ) {
+            horizonGuardView.visibility =
+                View.GONE
+
+            return
+        }
+
+        horizonGuardView.visibility =
+            View.VISIBLE
+        horizonGuardView.setMeasurement(phoneRollDeg, phonePitchDeg)
+    }
+
+    private fun startEverything() {
+        if (
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            startCamera()
+        }
+
+        startLocation()
+        startGnssMonitor()
+    }
+
+    private fun startLocation() {
+        if (
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        val req = LocationRequest.Builder(
+            Priority.PRIORITY_HIGH_ACCURACY,
+            1000L
+        )
+            .setMinUpdateIntervalMillis(1000L)
+            .setMaxUpdateDelayMillis(1000L)
+            .build()
+
+        fused.requestLocationUpdates(
+            req,
+            locationCallback,
+            Looper.getMainLooper()
+        )
+    }
+
+
+    // Honour the existing Interview profile in BOTH CameraX negotiation and
+    // Camera2 AE. Never choose a faster range merely because it is listed first.
+    private fun f9InterviewFrameRateRange(info: androidx.camera.core.CameraInfo?): android.util.Range<Int>? {
+        if (!isInterviewCamera() || info == null) return null
+        val target = requestedVideoFps()
+        return info.supportedFrameRateRanges
+            .filter { it.upper == target }
+            .maxByOrNull { it.lower }
+    }
+
+    private fun f9AttachCaptureTelemetry(previewBuilder: Preview.Builder) {
+        try {
+            androidx.camera.camera2.interop.Camera2Interop.Extender(previewBuilder)
+                .setSessionCaptureCallback(exposureControl.callback(f9CaptureCallback))
+        } catch (_: Exception) {
+            // No Camera2 callback means no invented ISO/shutter/WB HUD.
+        }
+    }
+
+    private fun f9AeReadout(state: Int?, locked: Boolean?): String =
+        when {
+            locked == true || state == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED -> "LOCKED"
+            state == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_CONVERGED -> "STABLE"
+            state == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_SEARCHING ||
+                state == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_PRECAPTURE -> "DRIFTING"
+            else -> ""
+        }
+
+    private fun f9AwbReadout(state: Int?, locked: Boolean?): String =
+        when {
+            locked == true -> "LOCKED"
+            state == android.hardware.camera2.CaptureResult.CONTROL_AWB_STATE_CONVERGED -> "STABLE"
+            state == android.hardware.camera2.CaptureResult.CONTROL_AWB_STATE_SEARCHING -> "DRIFTING"
+            else -> ""
+        }
+
+    // Neither ambient light nor recorder startup owns EV. Only the exposure controller writes it.
+    private fun f9UpdateAudioTelemetry(amplitude: Double) {
+        audioAmplitude = amplitude.coerceIn(0.0, 1.0)
+        // Peak hold is the greatest actual CameraX sample seen in this take.
+        // It is deliberately not decayed or smoothed.
+        audioPeakAmplitude = maxOf(audioPeakAmplitude, audioAmplitude)
+        val levelDbfs =
+            if (audioAmplitude > 0.000001) 20.0 * log10(audioAmplitude) else -120.0
+        f9AudioPeakDbfs =
+            if (audioPeakAmplitude > 0.000001) 20.0 * log10(audioPeakAmplitude) else -120.0
+        if (levelDbfs <= -45.0) {
+            if (f9SilenceStartedAtMs == 0L) f9SilenceStartedAtMs = SystemClock.elapsedRealtime()
+        } else {
+            f9SilenceStartedAtMs = 0L
+        }
+        f9ActiveMic = f9ActiveRecordingMic()
+    }
+
+    private fun f9ActiveRecordingMic(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null
+        return try {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            audio.activeRecordingConfigurations
+                .firstOrNull()
+                ?.audioDevice
+                ?.productName
+                ?.toString()
+                ?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun f9ExposureEv(): Float? {
+        val state = camera?.cameraInfo?.exposureState ?: return null
+        return state.takeIf { it.isExposureCompensationSupported }
+            ?.let { (exposureControl.fresh?.ev ?: exposureControl.ev) * it.exposureCompensationStep.toFloat() }
+    }
+
+    private fun f9ActualRemainingMinutes(): Long? {
+        if (v255RecordedDurationNs < 1_000_000_000L || v255RecordedBytes <= 0L) return null
+        return try {
+            val bps = (v255RecordedBytes * 8_000_000_000L / v255RecordedDurationNs)
+                .coerceAtLeast(1L)
+            val free = StatFs(Environment.getExternalStorageDirectory().path).availableBytes
+            ((free * 8L / bps) / 60L).coerceAtLeast(0L)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun f9InterviewTelemetry(): DevelopUgandaInterviewHudView.Telemetry {
+        val level = audioAmplitude.coerceIn(0.000001, 1.0)
+        val dbfs = if (recording != null && f9AudioPeakDbfs != null && f9ActiveMic != null)
+            20.0 * log10(level) else null
+        val pause = f9SilenceStartedAtMs.takeIf { it > 0L }?.let {
+            (SystemClock.elapsedRealtime() - it).coerceAtLeast(0L)
+        }
+        return DevelopUgandaInterviewHudView.Telemetry(
+            iso = f9ActualIso,
+            shutterNs = f9ActualShutterNs,
+            // Camera2 has no universal actual Kelvin/CCT key. Do not estimate it.
+            whiteBalanceKelvin = null,
+            exposureEv = f9ExposureEv(),
+            aeState = f9AeReadout.takeIf { it.isNotBlank() },
+            awbState = f9AwbReadout.takeIf { it.isNotBlank() },
+            audioDbfs = dbfs,
+            peakDbfs = f9AudioPeakDbfs,
+            headroomDb = dbfs?.let { -it },
+            activeMic = f9ActiveMic,
+            timecode = if (recording != null) tc() else null,
+            takeNumber = if (recording != null) v260ActiveTakeNumber else null,
+            remainingMinutes = f9ActualRemainingMinutes(),
+            batteryPercent = batteryPct(),
+            thermalState = thermalStateLabel(),
+            currentSilenceMs = pause
+        )
+    }
+
+    private val f9InterviewTelemetryRunnable = object : Runnable {
+        override fun run() {
+            if (isInterviewCamera() && interviewHudView != null) {
+                interviewHudView?.setTelemetry(f9InterviewTelemetry())
+                uiHandler.postDelayed(this, 150L)
+            }
+        }
+    }
+
+    private fun f9StartInterviewTelemetry() {
+        uiHandler.removeCallbacks(f9InterviewTelemetryRunnable)
+        if (isInterviewCamera()) uiHandler.post(f9InterviewTelemetryRunnable)
+    }
+
+    private fun f9NewTakeId(mode: String): String {
+        val page = runCatching { DevelopUgandaCameraPage.valueOf(mode.uppercase(Locale.US)) }
+            .getOrDefault(currentCameraPage())
+        val raw = "${page.name}_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}"
+        return DevelopUgandaFivemods12Identity.prefixedStem(page, raw)
+    }
+
+    private fun f9WeatherAtCapture(): String? = weather.latest.label()
+
+    private fun f9CreateTakeMetadata(takeId: String) =
+        DevelopUgandaFivemods9DualOutputExporter.TakeMetadata(
+            takeId = takeId,
+            mode = currentCameraPage().name,
+            detail28 = Detail28.regular(this,currentCameraPage())?.takeIf{it.active && it.auto && mixedSdr()}
+                ?.finish29(Colour29.read(this,currentCameraPage()),!exposureControl.fixedWhite && !exposureControl.manual),
+            capturedAtMs = System.currentTimeMillis(),
+            operator = reporterName,
+            locationName = placeName.takeIf { it.isNotBlank() && it != "Locating…" },
+            latitude = lat,
+            longitude = lon,
+            altitudeM = alt,
+            weather = f9WeatherAtCapture(),
+            shutterNs = f9ActualShutterNs,
+            iso = f9ActualIso,
+            interviewDisclaimer = isInterviewCamera(),
+            interviewSpeaker = if (isInterviewCamera()) interviewCameraPrefs().getString("speaker_name", "").orEmpty() else "",
+            interviewTitleBurnIn = isInterviewCamera() && interviewCameraPrefs().getBoolean("speaker_export", false),
+            statusSegment = isStatusCamera(),
+            brandSelection = DevelopUgandaBrandMetadataStore.snapshot(this),
+            brandCapture = mapOf(
+                DevelopUgandaBrandMetadataStore.Tag.GPS_ACCURACY to gnssOverlay().takeIf { accuracy != null },
+                DevelopUgandaBrandMetadataStore.Tag.STORY to DevelopUgandaV269StoryDeskStore.storyTitle(this),
+                DevelopUgandaBrandMetadataStore.Tag.NETWORK to "Network ${networkType()}",
+                DevelopUgandaBrandMetadataStore.Tag.SHOT_GUARD to listOf(motionGuardLabel(), audioGuardLabel()).joinToString(" · "),
+                DevelopUgandaBrandMetadataStore.Tag.COMPASS to heading?.let { "Heading ${it.roundToInt()}°" },
+                DevelopUgandaBrandMetadataStore.Tag.SPEED_MOTION to speedKmh?.let { "Speed ${it.roundToInt()} km/h" },
+                DevelopUgandaBrandMetadataStore.Tag.HORIZON to phoneRollDeg?.let { "Roll ${it.roundToInt()}°" },
+                DevelopUgandaBrandMetadataStore.Tag.AUDIO to audioStateLabel,
+                DevelopUgandaBrandMetadataStore.Tag.THERMAL to thermalStateLabel(),
+                DevelopUgandaBrandMetadataStore.Tag.BATTERY_STORAGE to listOfNotNull(
+                    batteryPct()?.let { "Battery $it%" },
+                    freeStorageGb()?.let { "Free ${it} GB" }
+                ).joinToString(" · ")
+            ).mapNotNull { (tag, value) -> value?.takeIf(String::isNotBlank)?.let { tag to it } }.toMap()
+        )
+
+    private fun captureBrandTelemetry(elapsedMs: Long) {
+        val enabled = f9ActiveTake?.brandSelection?.enabled.orEmpty()
+        if (enabled.isEmpty()) return
+        val priority = DevelopUgandaBrandMetadataStore.Tag.ACTION
+        val recognition = DevelopUgandaBrandMetadataStore.Tag.SUBJECTS
+        val fast: (() -> Map<DevelopUgandaBrandMetadataStore.Tag, String?>)? =
+            if (mainControlsEnabled() && (priority in enabled || recognition in enabled)) {
+                { buildMap {
+                    if (priority in enabled) put(priority, when {
+                        v255SubjectTracking != "ACTION" -> "Action priority · Off"
+                        cleanModeEnabled || !cameraPreviewStreaming || !::directorOverlayView.isInitialized -> "Action priority · Analysis paused"
+                        else -> directorOverlayView.recordedActionPriority()
+                    })
+                    if (recognition in enabled) put(recognition, when {
+                        v255SubjectTracking == "OFF" -> "Recognition · Off"
+                        v255SubjectTracking == "ACTION" -> null
+                        DevelopUgandaTypedDetector.isTypedMode(v255SubjectTracking) -> "$v255SubjectTracking · ${subjectRecognitionReading().replace('\n', ' ')}"
+                        else -> "Tracking · $v255SubjectTracking"
+                    })
+                } }
+            } else null
+        brandTimeline.sample(elapsedMs, fast) {
+            val now = System.currentTimeMillis()
+            val freshFix = lastGpsUpdateMs in 1L..now && now - lastGpsUpdateMs <= 30_000L
+            fun location(): String? = placeName.takeIf { freshFix && it.isNotBlank() && it != "Locating…" }
+            fun coordinates(): String? = lat?.takeIf { freshFix }?.let { latitude ->
+                lon?.let { longitude -> String.format(Locale.US, "GPS %.5f, %.5f", latitude, longitude) }
+            }
+            enabled.filter { it in timedBrandFields }.associateWith { tag ->
+                when (tag) {
+                    DevelopUgandaBrandMetadataStore.Tag.OPTICS -> listOfNotNull(
+                        currentLensDeckLabel(), camera?.cameraInfo?.zoomState?.value?.let { String.format(Locale.US, "%.1f×", it.zoomRatio) },
+                        v287FocusModeLabel(), f9ActualIso?.let { "ISO $it" },
+                        f9ActualShutterNs?.takeIf { it > 0 }?.let { "1/${(1_000_000_000.0 / it).roundToInt()} s" }
+                    ).joinToString(" · ")
+                    DevelopUgandaBrandMetadataStore.Tag.GRADE -> v229ColorResolved().let { "LUT · ${it.statusLabel()} · ${it.strength}%" }
+                    DevelopUgandaBrandMetadataStore.Tag.TOOLS_1 -> viewfinderControls?.recordedTools(0)
+                    DevelopUgandaBrandMetadataStore.Tag.TOOLS_2 -> viewfinderControls?.recordedTools(1)
+                    DevelopUgandaBrandMetadataStore.Tag.TOOLS_3 -> viewfinderControls?.recordedTools(2)
+                    DevelopUgandaBrandMetadataStore.Tag.TOOLS_4 -> viewfinderControls?.recordedTools(3)
+                    DevelopUgandaBrandMetadataStore.Tag.LOCATION -> location()
+                    DevelopUgandaBrandMetadataStore.Tag.GPS_COORDS -> coordinates()
+                    DevelopUgandaBrandMetadataStore.Tag.GPS_ACCURACY -> accuracy?.takeIf { freshFix }?.let { gnssOverlay() }
+                    DevelopUgandaBrandMetadataStore.Tag.ALTITUDE -> alt?.takeIf { freshFix }?.let {
+                        String.format(Locale.US, "Altitude %.0f m", it)
+                    }
+                    DevelopUgandaBrandMetadataStore.Tag.WEATHER -> f9WeatherAtCapture()
+                    DevelopUgandaBrandMetadataStore.Tag.COMPASS -> compassAzimuthDeg?.let { "Heading ${it.roundToInt()}°" }
+                    DevelopUgandaBrandMetadataStore.Tag.SPEED_MOTION -> speedKmh?.takeIf { freshFix }?.let { "Speed ${it.roundToInt()} km/h" }
+                    DevelopUgandaBrandMetadataStore.Tag.HORIZON -> listOfNotNull(
+                        phoneRollDeg?.let { "Roll ${it.roundToInt()}°" },
+                        phonePitchDeg?.let { "Pitch ${it.roundToInt()}°" }
+                    ).joinToString(" · ").takeIf(String::isNotBlank)
+                    DevelopUgandaBrandMetadataStore.Tag.NETWORK -> "Network ${networkType()}"
+                    DevelopUgandaBrandMetadataStore.Tag.SHOT_GUARD -> "${motionGuardLabel()} · ${audioGuardLabel()}"
+                    DevelopUgandaBrandMetadataStore.Tag.AUDIO -> audioStateLabel
+                    DevelopUgandaBrandMetadataStore.Tag.THERMAL -> thermalStateLabel()
+                    DevelopUgandaBrandMetadataStore.Tag.BATTERY_STORAGE -> listOfNotNull(
+                        batteryPct()?.let { "Battery $it%" },
+                        freeStorageGb()?.let { "Free ${it} GB" }
+                    ).joinToString(" · ").takeIf(String::isNotBlank)
+                    else -> null
+                }
+            }
+        }
+    }
+
+    private fun f9FinishTakeMetadata(
+        initial: DevelopUgandaFivemods9DualOutputExporter.TakeMetadata,
+        interview: DevelopUgandaInterviewObservationEngine.InterviewRecordingSummary?
+    ): DevelopUgandaFivemods9DualOutputExporter.TakeMetadata {
+        val trend =
+            if (initial.interviewDisclaimer && interviewBurnInEnabled) {
+                interview?.samples
+                    ?.mapNotNull { it.channels["COMPOSURE INDEX"] }
+                    ?.takeLast(24)
+                    ?: emptyList()
+            } else {
+                emptyList()
+            }
+        return initial.copy(
+            shutterNs = f9ActualShutterNs ?: initial.shutterNs,
+            iso = f9ActualIso ?: initial.iso,
+            interviewReadings = interview,
+            interviewPlan = readings27?.finish(if(initial.interviewTitleBurnIn)initial.interviewSpeaker else "",
+                interviewTakeMarkers.map{mark->mark.elapsedMs}),
+            composureTrend = trend,
+            recognition = if (mainControlsEnabled()) recognitionTimeline.finish() else emptyList(),
+            brandTelemetry = brandTimeline.finish(),
+            interviewMarkers = if (initial.interviewDisclaimer) interviewTakeMarkers.toList() else emptyList()
+        )
+    }
+
+    private fun f9HandleDualOutput(outcome: DevelopUgandaFivemods9DualOutputExporter.Outcome) {
+        studioReview?.onExportReady(outcome.cleanUri, outcome.brandUri, outcome.recognitionUri)
+        if (studioPrefs.getString("original", null) == outcome.cleanUri.toString()) {
+            studioPrefs.edit().putString("boxes_copy", outcome.recognitionUri?.toString())
+                .putString("branded_copy", outcome.brandUri?.toString()).apply()
+        }
+        statusView.text = outcome.detail
+        statusView.setTextColor(
+            if (outcome.complete) DevelopUgandaFivemods8Theme.accent
+            else DevelopUgandaFivemods8Theme.warning
+        )
+        val currentGraph = outcome.take.interviewDisclaimer && graphTakeId == outcome.take.takeId
+        if(currentGraph && outcome.take.interviewPlan?.on("Burn into video")==true && !outcome.complete){
+            val reason=outcome.detail.substringAfterLast(": ").take(100)
+            if(::brandResultView.isInitialized){
+                brandResultGeneration++
+                brandResultView.setFailure("Analysis missing · tap to retry",reason)
+                brandResultView.isFocusable=true
+                brandResultView.setOnClickListener{rebuildInterview48()}
+            }
+            toast("Original kept • $reason")
+            return
+        }
+        if (::brandResultView.isInitialized && (!outcome.take.interviewDisclaimer || currentGraph)) {
+            val generation = ++brandResultGeneration
+            if (outcome.complete) {
+                brandResultView.setSuccess(
+                    "Camera burn-in ready",
+                    "Open Review last take to play the annotated video.",
+                )
+            } else {
+                brandResultView.setFailure(
+                    "BRAND FAILED",
+                    outcome.detail.lowercase(Locale.US),
+                )
+            }
+            if (outcome.recognitionUri != null) {
+                val uri = outcome.recognitionUri
+                brandResultView.setSuccess("Play recognition video", "View the saved item boxes and names")
+                brandResultView.isFocusable = true
+                brandResultView.setOnClickListener { openInterviewVideo(uri) }
+                uiHandler.postDelayed({ if (brandResultGeneration == generation) brandResultView.visibility = View.GONE }, 10_000L)
+            } else if (currentGraph && outcome.brandUri != null) {
+                val uri = outcome.brandUri
+                if(outcome.take.interviewPlan?.on("Burn into video")==false)
+                    brandResultView.setSuccess("Play interview", "Movement graphics off")
+                else brandResultView.setSuccess("Play facial analysis", if(outcome.review47!=null)"Review master also ready in Interview → Review" else "Open Interview → Review for reports")
+                brandResultView.isFocusable = true
+                brandResultView.setOnClickListener { openInterviewVideo(uri) }
+            } else uiHandler.postDelayed({
+                if (brandResultGeneration == generation && ::brandResultView.isInitialized) {
+                    brandResultView.visibility = View.GONE
+                }
+            }, 2_400L)
+        }
+        if (!outcome.complete) {
+            toast(if(outcome.cleanUri.scheme=="file")"Export failed • clean master kept in Interview settings"
+                else "${outcome.take.takeId}: BRAND MISSING • CLEAN is in Gallery")
+            return
+        }
+        if (outcome.take.interviewDisclaimer && outcome.brandUri != null) {
+            if(currentGraph && outcome.take.interviewPlan?.on("Burn into video")==true)
+                interviewCameraPrefs().edit().putString("last_graph_video", outcome.brandUri.toString()).apply()
+            toast(if(outcome.take.interviewPlan?.on("Burn into video")==false)"Interview saved without movement graphics"
+                else "Facial analysis saved • Gallery → DU Facial Analysis")
+        } else toast("${outcome.take.takeId}: CLEAN + BRAND saved to Gallery")
+        when (outcome.take.mode) {
+            "STATUS" -> outcome.brandUri?.let {
+                exportAdditiveDelivery(it, "${outcome.take.takeId}_BRAND")
+            }
+        }
+    }
+
+    internal fun openInterviewVideo(uri: Uri) {
+        runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)
+            .setDataAndType(uri, "video/mp4").addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+            .onFailure { toast("Saved video could not be opened") }
+    }
+
+    private fun markInterviewAnswer() {
+        if (recording == null || f9ActiveTake == null) return
+        val extra = (SystemClock.elapsedRealtimeNanos() - interviewStatusAtNs).coerceIn(0, 1_000_000_000L)
+        val mark = (v255RecordedDurationNs + extra) / 1_000_000L
+        if (interviewTakeMarkers.lastOrNull()?.let { mark - it.elapsedMs < 400 } == true) return
+        interviewTakeMarkers.add(InterviewTakeMarker(mark))
+        interviewMarkerButton?.text = "Mark answer · ${interviewTakeMarkers.size}"
+        toast("Answer ${interviewTakeMarkers.size} marked")
+    }
+
+    private fun interviewSpeakerSettings() {
+        if (recording != null) { toast("Finish this take to change the speaker title"); return }
+        val prefs = interviewCameraPrefs()
+        val field = android.widget.EditText(this).apply {
+            hint = "Speaker’s display name"
+            setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(64))
+            setText(prefs.getString("speaker_name", ""))
+        }
+        val burn = android.widget.CheckBox(this).apply {
+            text = "Show the title and answer markers in BRAND"
+            isChecked = prefs.getBoolean("speaker_export", false)
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), 0, dp(20), dp(12))
+            addView(field)
+            addView(burn)
+        }
+        AlertDialog.Builder(this).setTitle("Interview speaker").setView(body)
+            .setPositiveButton("Save") { _, _ ->
+                val name = field.text.toString().filterNot(Char::isISOControl).trim()
+                prefs.edit().putString("speaker_name", name).putBoolean("speaker_export", burn.isChecked).apply()
+                interviewHudView?.speaker = name
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun f9ShowInterviewSettingsSheet() {
+        val items = arrayOf("Focus and framing", "Readings and graphs", "Preview layout",
+            "Play facial analysis", "More settings", "Speaker and answer marks", "Replay last interview", "Interview Intelligence",
+            "Burn into saved video", "Rebuild last interview")
+        AlertDialog.Builder(this)
+            .setTitle("Interview settings")
+            .setItems(items) { _, which ->
+                when (which) {
+                    9 -> if(hasOriginal48())rebuildInterview48() else pickInterview48()
+                    8 -> pickInterview48()
+                    7 -> readings27?.show()
+                    0 -> interviewPictureControls()
+                    1 -> f9ShowInterviewReadoutOptions()
+                    2 -> {
+                        val detailed = interviewCameraPrefs().getBoolean("detailed_preview", false)
+                        AlertDialog.Builder(this).setTitle("Preview layout")
+                            .setSingleChoiceItems(arrayOf("Essential · guest status", "Detailed · all readings"), if (detailed) 1 else 0) { dialog, choice ->
+                                interviewCameraPrefs().edit().putBoolean("detailed_preview", choice == 1).apply()
+                                interviewHudView?.detailedPreview = choice == 1
+                                dialog.dismiss()
+                            }.setNegativeButton("Cancel", null).show()
+                    }
+                    4 -> AlertDialog.Builder(this).setTitle("More settings")
+                        .setItems(arrayOf("Camera setup", "View and guides", "Recording safeguards", "Shot tools and metadata", "Reset camera")) { _, item ->
+                            when (item) {
+                                0 -> f9ShowInterviewCameraSettings()
+                                1 -> f9ShowInterviewViewSettings()
+                                2 -> f9ShowInterviewSafetySettings()
+                                3 -> f9ShowInterviewDirectorSettings()
+                                4 -> AlertDialog.Builder(this).setTitle("Reset camera settings?")
+                                    .setNegativeButton("Cancel", null)
+                                    .setPositiveButton("Reset") { _, _ -> resetReportCameraSettings() }.show()
+                            }
+                        }.setNegativeButton("Back") { _, _ -> f9ShowInterviewSettingsSheet() }.show()
+                    5 -> interviewSpeakerSettings()
+                    6 -> {
+                        val uri = interviewCameraPrefs().getString("last_interview_clean", null)
+                        if (uri == null) toast("Record an interview to open Take Replay")
+                        else openTakeReplay(Uri.parse(uri))
+                    }
+                    3 -> {
+                        val uri = interviewCameraPrefs().getString("last_graph_video", null)
+                        if (uri == null) toast("Record an interview and wait for graph export to finish")
+                        else openInterviewVideo(Uri.parse(uri))
+                    }
+                }
+            }
+            .setPositiveButton("Done", null)
+            .show().also { dialog ->
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                    isAllCaps = false
+                    setTextColor(DevelopUgandaFivemods8Theme.content)
+                }
+            }
+    }
+
+    private fun interviewSwitchFocus() {
+        if(exposureControl.pinned)return
+        val cam = camera ?: return
+        val token = ++interviewRackToken
+        val control = Camera2CameraControl.from(cam.cameraControl)
+        fun restore() {
+            if (camera !== cam || token != interviewRackToken) return
+            val config = androidx.camera.core.impl.MutableOptionsBundle.from(control.getCaptureRequestOptions())
+            for (key in listOf(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.LENS_FOCUS_DISTANCE)) {
+                config.listOptions().firstOrNull { it.token == key }?.let { config.removeOption(it) }
+            }
+            control.setCaptureRequestOptions(CaptureRequestOptions.Builder.from(config).build())
+            interviewRack = false
+            interviewMeterAt = 0L
+        }
+        if (interviewRack) restore()
+        if (!interviewSmooth) return
+        val from = interviewLensDistance ?: return
+        val to = directorOverlayView.interviewTargetId?.let { interviewDistances[it] } ?: return
+        val info = Camera2CameraInfo.from(cam.cameraInfo)
+        if (info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.contains(CaptureRequest.CONTROL_AF_MODE_OFF) != true) return
+        interviewRack = true
+        fun step(i: Int) {
+            if (camera !== cam || token != interviewRackToken) return
+            val t = i / 8f
+            val blend = t * t * (3f - 2f * t)
+            val future = control.addCaptureRequestOptions(CaptureRequestOptions.Builder()
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                .setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, from + (to-from) * blend).build())
+            future.addListener({
+                if (token == interviewRackToken && camera === cam) {
+                    if (!runCatching { future.get() }.isSuccess || i == 8) restore()
+                    else uiHandler.postDelayed({ step(i + 1) }, 50L)
+                }
+            }, ContextCompat.getMainExecutor(this))
+        }
+        step(0)
+    }
+
+    private fun interviewMeterFace(x: Float, y: Float) {
+        if(exposureControl.tracksManually)return
+        val cam = camera ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (interviewLensOwner !== cam) {
+            if (interviewLensOwner != null) directorOverlayView.resetInterviewGuests()
+            interviewLensOwner = cam
+            interviewDistances.clear()
+            interviewRackToken++
+            interviewRack = false
+        }
+        if(interviewRack)return
+        val sensor=exposureControl.fresh
+        val guest=directorOverlayView.interviewTargetId
+        if(interviewMeterAt!=0L && !trackingWindow.due(x,y,.04f,guest,sensor?.lens,cam,
+                now-interviewMeterAt,900L,TrackingWindow.focused(sensor?.af),
+                SubjectFocus.inTransit(sensor?.afMode,sensor?.af,sensor?.lensState)))return
+        trackingWindow.remember(x,y,.04f,guest,sensor?.lens,cam)
+        interviewMeterAt = now
+        val point = previewView.meteringPointFactory.createPoint(x * previewView.width, y * previewView.height, 0.16f)
+        val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).disableAutoCancel().build()
+        if (!cam.cameraInfo.isFocusMeteringSupported(action)) return
+        val future = cam.cameraControl.startFocusAndMetering(action)
+        directorOverlayView.interviewFocus = "Focusing"
+        future.addListener({
+            if (cam === camera && interviewMeterAt == now && guest==directorOverlayView.interviewTargetId) {
+                val confirmed = runCatching { future.get().isFocusSuccessful }.getOrDefault(false)
+                if (confirmed) directorOverlayView.interviewTargetId?.let { id ->
+                    interviewLensDistance?.let { distance -> interviewDistances[id] = distance }
+                }
+                directorOverlayView.interviewFocus = if (confirmed)
+                    "Focus confirmed" else "Focus unconfirmed"
+                directorOverlayView.invalidate()
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun interviewPictureControls() {
+        val cam = camera ?: return
+        val info = Camera2CameraInfo.from(cam.cameraInfo)
+        val controls = mutableListOf("Select / assign A", "Select / assign B", "Framing guide")
+        if ((info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f) > 0f &&
+            info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.contains(CaptureRequest.CONTROL_AF_MODE_OFF) == true)
+            controls += if (interviewSmooth) "Focus transition: smooth" else "Focus transition: direct"
+        val exposure = cam.cameraInfo.exposureState
+        if (exposure.isExposureCompensationSupported) controls += "Face brightness"
+        if (info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true)
+            controls += if (interviewAeLock) "Unlock exposure" else "Lock exposure"
+        if (info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE) == true)
+            controls += if (interviewWbLock) "Unlock colour" else "Lock colour"
+        AlertDialog.Builder(this).setTitle("Interview picture").setItems(controls.toTypedArray()) { _, index ->
+            when (val option = controls[index]) {
+                "Select / assign A", "Select / assign B" -> directorOverlayView.chooseInterviewSlot(index)
+                "Focus transition: smooth", "Focus transition: direct" -> { interviewSmooth = !interviewSmooth; toast(if (interviewSmooth) "Smooth after both faces have confirmed focus" else "Direct focus") }
+                "Framing guide" -> AlertDialog.Builder(this).setTitle("Preview framing")
+                    .setItems(arrayOf("Hidden", "Guest left", "Guest right", "Two people")) { _, guide ->
+                        directorOverlayView.interviewGuide = guide
+                        directorOverlayView.invalidate()
+                    }.show()
+                "Face brightness" -> {
+                    val range = exposure.exposureCompensationRange
+                    val slider = android.widget.SeekBar(this).apply {
+                        max = range.upper - range.lower
+                        progress = exposureControl.ev - range.lower
+                    }
+                    AlertDialog.Builder(this).setTitle("Face exposure compensation").setView(slider)
+                        .setPositiveButton("Apply") { _, _ -> exposureControl.setEv(range.lower + slider.progress) }.show()
+                }
+                else -> {
+                    val ae = option.endsWith("exposure")
+                    val locked = option.startsWith("Lock")
+                    if (recording!=null) toast("Exposure and colour stay fixed during recording")
+                    else if(ae) exposureControl.choose(locked,exposureControl.wantWb)
+                    else exposureControl.whiteBalance(locked)
+                }
+            }
+        }.show()
+    }
+
+    private fun f9ShowInterviewCameraSettings() {
+        val items = arrayOf(
+            "SCENE • ${sceneModes[sceneIndex]}",
+            "LOOK • ${lookModes[lookIndex]}",
+            "FORMAT • ${qualityDeckLabel()}",
+            "CAPTURE • ${captureModes[captureModeIndex]}",
+            "COLOR • ${v229ColorDeckLabel()}"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("INTERVIEW • CAMERA")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showReportSceneDropdown(settingsButton)
+                    1 -> showReportLookDropdown(settingsButton)
+                    2 -> showReportQualityDropdown(settingsButton)
+                    3 -> showReportCaptureDropdown(settingsButton)
+                    4 -> showV233ColorDropdown(settingsButton)
+                }
+            }
+            .setPositiveButton("DONE", null)
+            .show()
+    }
+
+    private fun f9ShowInterviewViewSettings() {
+        AlertDialog.Builder(this)
+            .setTitle("INTERVIEW • VIEW")
+            .setItems(arrayOf("VIEW", "GUIDES", "AUTO UI")) { _, which ->
+                when (which) {
+                    0 -> showReportViewDropdown(settingsButton)
+                    1 -> showReportGuidesDropdown(settingsButton)
+                    2 -> showReportAutoUiDropdown(settingsButton)
+                }
+            }
+            .setPositiveButton("DONE", null)
+            .show()
+    }
+
+    private fun f9ShowInterviewSafetySettings() {
+        AlertDialog.Builder(this)
+            .setTitle("INTERVIEW • OPERATOR SAFETY")
+            .setItems(arrayOf("OPERATOR LOCK", "RECORDING VERIFY")) { _, which ->
+                when (which) {
+                    0 -> showReportLockDropdown(settingsButton)
+                    1 -> showReportIntegrityDropdown(settingsButton)
+                }
+            }
+            .setPositiveButton("DONE", null)
+            .show()
+    }
+
+    private fun f9ShowInterviewDirectorSettings() {
+        val items = arrayOf(
+            "AUTO DIRECTOR",
+            "SHOT ASSIST",
+            "DIRECTOR GUIDANCE",
+            "MATCH LAST SHOT",
+            "CAMERA HEALTH",
+            "BRAND METADATA"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("INTERVIEW • DIRECTOR / METADATA")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> toggleAutoDirector()
+                    1 -> cycleShotAssist()
+                    2 -> toggleDirectorGuidance()
+                    3 -> matchLastShotContinuity()
+                    4 -> openV227CameraHealth()
+                    5 -> openV228BrandMetadataStudio()
+                }
+            }
+            .setPositiveButton("DONE", null)
+            .show()
+    }
+
+    private fun f9ShowInterviewReadoutOptions() {
+        var analysis = interviewAnalysisEnabled
+        var twoShot = interviewTwoShotEnabled
+        var brandTrend = interviewBurnInEnabled
+        val labels = arrayOf(
+            "Measure visible face movements",
+            "Wait for me to select a guest",
+            "Include the additional composure trend"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Readings and graphs")
+            .setMultiChoiceItems(labels, booleanArrayOf(analysis, twoShot, brandTrend)) { _, which, checked ->
+                when (which) {
+                    0 -> analysis = checked
+                    1 -> twoShot = checked
+                    2 -> brandTrend = checked
+                }
+            }
+            .setPositiveButton("SAVE") { _, _ ->
+                if(readings27?.rolling==true){toast("Finish this take before changing readings");return@setPositiveButton}
+                if(analysis && readings27?.allowed!=true){readings27?.show();return@setPositiveButton}
+                interviewAnalysisEnabled = analysis
+                interviewTwoShotEnabled = twoShot
+                readings27?.prefs?.edit()?.putBoolean("readings",analysis)?.apply()
+                readings27?.reset()
+                // BRAND itself is mandatory. This governs only optional trend text.
+                interviewBurnInEnabled = brandTrend
+                interviewObservationEngine?.setAnalysisEnabled(analysis)
+                interviewObservationEngine?.setRequireExplicitSubjectSelection(twoShot)
+                interviewObservationEngine?.setBurnInEnabled(brandTrend)
+                interviewHudView?.setAnalysisEnabled(analysis)
+                directorOverlayView.setTrackingMode(if (twoShot) "OFF" else "PRIMARY FACE")
+                saveInterviewCameraPreferences()
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
+    }
+
+    private fun f9ConstrainInterviewControls() {
+        if (!isInterviewCamera()) return
+        listOf(
+            modeRow, identityRow, reportToolsRow, reportAdvancedRow,
+            reportDisplayRow, reportOutputRow, reportDirectorRow,
+            zoomRow, exposureRow
+        ).forEach { it.visibility = View.GONE }
+        if (::previewNarrationPanel.isInitialized) previewNarrationPanel.visibility = View.GONE
+        if (::audioGuardView.isInitialized) audioGuardView.visibility = View.GONE
+        if (::thermalGuardView.isInitialized) thermalGuardView.visibility = View.GONE
+        settingsButton.text = "SETTINGS • INTERVIEW"
+    }
+
+    private fun attachCameraPreviewRecovery() {
+        val stateView = TextView(this).apply {
+            tag = "gi5_camera_startup_state"
+            text = "STARTING CAMERA"
+            contentDescription = "Camera preview is starting"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTextColor(DevelopUgandaFivemods8Theme.content)
+            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(dp(24), dp(12), dp(24), dp(12))
+            isClickable = false
+            isFocusable = false
+        }
+        cameraRecoveryView = stateView
+        val stateParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            gravity = Gravity.CENTER
+        }
+        root.addView(stateView, stateParams)
+
+        previewView.previewStreamState.observe(this) { streamState ->
+            when (streamState) {
+                PreviewView.StreamState.STREAMING -> {
+                    cameraPreviewStreaming = true
+                    cameraPreviewRecoveryAttempts = 0
+                    uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
+                    stateView.visibility = View.GONE
+                    stateView.isClickable = false
+                    stateView.isFocusable = false
+                }
+                PreviewView.StreamState.IDLE -> {
+                    cameraPreviewStreaming = false
+                    if (cameraUiReady && cameraActivityResumed) {
+                        val message = if (recording != null) {
+                            "PREVIEW INTERRUPTED • RECORDING REMAINS PROTECTED"
+                        } else {
+                            "STARTING CAMERA"
+                        }
+                        showCameraRecoveryState(message, actionable = false)
+                        scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun scheduleCameraPreviewRecovery(delayMs: Long) {
+        uiHandler.removeCallbacks(cameraPreviewWatchdogRunnable)
+        uiHandler.postDelayed(cameraPreviewWatchdogRunnable, delayMs)
+    }
+
+    private fun showCameraRecoveryState(message: String, actionable: Boolean) {
+        cameraRecoveryView?.apply {
+            text = message
+            contentDescription = message
+            visibility = View.VISIBLE
+            isClickable = actionable
+            isFocusable = actionable
+            setOnClickListener(
+                if (actionable) {
+                    View.OnClickListener {
+                        cameraPreviewRecoveryAttempts = 0
+                        showCameraRecoveryState("RETRYING CAMERA", actionable = false)
+                        requestPermissionsAndStart()
+                        scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+
+    private fun handleCameraPreviewTimeout() {
+        if (
+            !cameraUiReady ||
+            !cameraActivityResumed ||
+            cameraPreviewStreaming ||
+            isFinishing ||
+            isDestroyed
+        ) {
+            return
+        }
+
+        if (
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            showCameraRecoveryState(
+                "CAMERA PERMISSION REQUIRED • TAP TO RETRY",
+                actionable = true,
+            )
+            return
+        }
+
+        if (recording != null) {
+            showCameraRecoveryState(
+                "PREVIEW INTERRUPTED • RECORDING REMAINS PROTECTED",
+                actionable = false,
+            )
+            return
+        }
+
+        if (cameraPreviewRecoveryAttempts >= CAMERA_PREVIEW_RECOVERY_MAX_ATTEMPTS) {
+            val failure = IllegalStateException(
+                "Camera preview stayed idle after $CAMERA_PREVIEW_RECOVERY_MAX_ATTEMPTS isolated session restarts",
+            )
+            DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                this,
+                "CAMERA PREVIEW",
+                failure,
+            )
+            showCameraRecoveryState(
+                "CAMERA UNAVAILABLE • TAP TO RETRY",
+                actionable = true,
+            )
+            return
+        }
+
+        cameraPreviewRecoveryAttempts += 1
+        showCameraRecoveryState(
+            "RECOVERING CAMERA • $cameraPreviewRecoveryAttempts/$CAMERA_PREVIEW_RECOVERY_MAX_ATTEMPTS",
+            actionable = false,
+        )
+        runCatching {
+            if (provider == null) startCamera() else bindCamera()
+        }.onFailure { error ->
+            DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                this,
+                "CAMERA PREVIEW RESTART",
+                error,
+            )
+        }
+        scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+    }
+
+    private fun startCamera() {
+        if (
+            !cameraUiReady ||
+            !cameraActivityResumed ||
+            isFinishing ||
+            isDestroyed
+        ) {
+            return
+        }
+        if (provider != null) {
+            bindCamera()
+            return
+        }
+        if (cameraProviderRequestInFlight) return
+
+        cameraOwnershipGeneration += 1L
+        val requestGeneration = cameraOwnershipGeneration
+        cameraProviderRequestGeneration = requestGeneration
+        cameraProviderRequestInFlight = true
+
+        val future = try {
+            ProcessCameraProvider.getInstance(this)
+        } catch (failure: Throwable) {
+            cameraProviderRequestInFlight = false
+            cameraStartFailure("CAMERA PROVIDER", failure)
+            return
+        }
+
+        future.addListener({
+            if (cameraProviderRequestGeneration == requestGeneration) {
+                cameraProviderRequestInFlight = false
+            }
+            if (
+                requestGeneration != cameraOwnershipGeneration ||
+                !cameraActivityResumed ||
+                isFinishing ||
+                isDestroyed
+            ) {
+                return@addListener
+            }
+            try {
+                provider = future.get()
+                bindCamera()
+            } catch (failure: Throwable) {
+                cameraStartFailure("CAMERA START", failure)
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun cameraStartFailure(area: String, failure: Throwable) {
+        releaseIdleCameraOwnership(clearProvider = true)
+        toast("Camera could not start")
+        DevelopUgandaV28012RuntimeGuard.recordUiFault(
+            this,
+            area,
+            failure,
+        )
+        showCameraRecoveryState(
+            "CAMERA COULD NOT START • TAP TO RETRY",
+            actionable = true,
+        )
+    }
+
+    private fun bindCamera() {
+        if (zoomBurstCapturing && cameraActivityResumed) {
+            bindAfterZoomBurst=true
+            return
+        }
+        if (
+            !cameraUiReady ||
+            !cameraActivityResumed ||
+            isFinishing ||
+            isDestroyed ||
+            recording != null
+        ) {
+            return
+        }
+        if (cameraBindInProgress) {
+            cameraBindRequested = true
+            return
+        }
+
+        cameraBindInProgress = true
+        try {
+            bindCameraSession()
+        } catch (failure: Throwable) {
+            cameraBindRequested = false
+            releaseIdleCameraOwnership(clearProvider = false)
+            DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                this,
+                "CAMERA BIND",
+                failure,
+            )
+            showCameraRecoveryState(
+                "CAMERA RELEASED • TAP TO RETRY",
+                actionable = true,
+            )
+        } finally {
+            cameraBindInProgress = false
+            if (
+                cameraBindRequested &&
+                cameraActivityResumed &&
+                !isFinishing &&
+                !isDestroyed
+            ) {
+                cameraBindRequested = false
+                uiHandler.post { bindCamera() }
+            }
+        }
+    }
+
+    private fun bindCameraSession() {
+        val p = provider ?: return
+
+        // Never tear down an active CameraX recording because a UI preference,
+        // telemetry refresh, or lens event arrives while the user is shooting.
+        if (recording != null || exposureControl.betweenSegments) return
+        if (viewfinderControls?.measuringHighlights != true && viewfinderControls?.showingAperture != true && viewfinderControls?.showingNight != true)
+            viewfinderControls?.hideExposure()
+        exposureControl.detach()
+        proBindAt=SystemClock.elapsedRealtime()
+        cameraPreviewStreaming = false
+        if (::directorOverlayView.isInitialized) directorOverlayView.invalidatePendingFrames()
+        subjectZoomBaseline = null
+        subjectZoomLastSeen = 0L
+        tikTokSessionFps = null
+        coreFocusGeneration += 1L
+
+        applyThermalSafeProfileIfNeeded()
+
+        p.unbindAll()
+
+        try {
+            overlayEffect?.close()
+        } catch (_: Exception) {
+        }
+
+        overlayEffect = null
+
+        if (
+            selectedCameraDeviceId != null &&
+            !DevelopUgandaLensIntelligence.hasCamera(
+                p,
+                selectedCameraDeviceId
+            )
+        ) {
+            selectedCameraDeviceId =
+                null
+        }
+
+        val plainSelector =
+            DevelopUgandaLensIntelligence.selectorFor(
+                p,
+                selectedCameraDeviceId,
+                useFront
+            )
+
+        val selectedCameraInfo =
+            try {
+                p.getCameraInfo(plainSelector)
+            } catch (_: Exception) {
+                null
+            }
+
+        val stillRequested=captureModes[captureModeIndex]=="PHOTO"
+        val chosen=if(stillRequested) PhotoSettings.read(this,stillPage()) else PhotoSettings()
+        if(chosen.vendor && CameraDeviceProbe.latest==null && !lastProbeAttempt) {
+            lastProbeAttempt=true
+            statusView.text="Checking manufacturer modes"
+            PhotoControls.probe(this){bindCamera()}
+            return
+        }
+        val vendorSelector=if(chosen.vendor) StillCapabilities.vendorSelector(selectedCameraInfo,chosen.engine) else null
+        boundPhoto=when {
+            chosen.vendor && vendorSelector==null -> {toast("Vendor mode unavailable here · standard JPEG");PhotoSettings()}
+            chosen.raw && !StillCapabilities.raw(selectedCameraInfo) -> {toast("RAW pair unavailable on this lens · JPEG only");chosen.copy(raw=false)}
+            else -> chosen
+        }
+        var selector=vendorSelector ?: plainSelector
+        // Resolve the UI's FORMAT / HDR / stabilization choices against the
+        // camera's actual CameraX capabilities before opening an encoder.
+        resolution.attach(selectedCameraInfo,legacyWantsVideoHdr())
+        if(!masterVideo.prepare(selectedCameraInfo,resolution,!stillRequested,if(nightRate.bound)30 else proFps,::bindCamera)){
+            statusView.text="Checking camera and encoder"
+            return
+        }
+        val preferredQualities = resolution.order(buildQualityOrder())
+        var selectedQuality = Quality.HIGHEST
+        var sdrProfiles: List<Quality> = emptyList()
+        var selectedDynamicRange = DynamicRange.SDR
+        var enableVideoStabilization = false
+
+        if (selectedCameraInfo != null) {
+            try {
+                val capabilities =
+                    Recorder.getVideoCapabilities(selectedCameraInfo)
+                val sdrQualities = capabilities.getSupportedQualities(DynamicRange.SDR)
+                sdrProfiles = sdrQualities
+
+                fun selectFrom(available: List<Quality>): Quality {
+                    return preferredQualities.firstOrNull { it in available }
+                        ?: listOf(Quality.FHD, Quality.HD, Quality.UHD)
+                            .firstOrNull { it in available }
+                        ?: available.firstOrNull()
+                        ?: Quality.HIGHEST
+                }
+
+                selectedQuality = selectFrom(sdrQualities)
+
+                if (
+                    wantsVideoHdr() &&
+                    capabilities.supportedDynamicRanges.contains(DynamicRange.HLG_10_BIT)
+                ) {
+                    val hdrQualities =
+                        capabilities.getSupportedQualities(DynamicRange.HLG_10_BIT)
+                    val keepUhd=preferredQualities.firstOrNull()==Quality.UHD &&
+                        Quality.UHD in sdrQualities && Quality.UHD !in hdrQualities &&
+                        !stillRequested && Colour29.video(this,currentCameraPage()).let{it.enabled && it.match}
+                    if(keepUhd)toast("4K HDR unavailable on this lens · keeping 4K SDR")
+                    if (hdrQualities.isNotEmpty() && !keepUhd) {
+                        selectedQuality = selectFrom(hdrQualities)
+                        selectedDynamicRange = DynamicRange.HLG_10_BIT
+                    }
+                }
+
+                enableVideoStabilization =
+                        !(viewfinderControlsEnabled() && proSensor.optical == CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON) && wantsVideoStabilization() &&
+                        capabilities.isStabilizationSupported
+            } catch (_: Exception) {
+                // Delegate to CameraX when the vendor omits profile metadata.
+                selectedQuality = Quality.HIGHEST
+                selectedDynamicRange = DynamicRange.SDR
+                enableVideoStabilization = false
+            }
+        }
+
+        coreDeliveredBitrateBps = resolution.captureRate(coreBitrateFor(selectedQuality),selectedQuality,requestedVideoFps(),
+            (mainControlsEnabled() && proMbps!=null) || v257BitrateModeState=="SAFE")
+        masterVideo.format?.let {f->
+            selectedQuality=f.quality
+            selectedDynamicRange=f.range
+            enableVideoStabilization=false
+            if(proMbps==null && v257BitrateModeState!="SAFE")coreDeliveredBitrateBps=f.bitrate
+        }
+        val deliveredQualityLabel = coreQualityLabel(selectedQuality)
+        coreDeliveredProfileLabel = when {
+            preferredQualities.firstOrNull() == selectedQuality ->
+                "$deliveredQualityLabel DEVICE"
+            else -> "${qualityDeckLabel()} → $deliveredQualityLabel"
+        }
+        activeVideoFpsLabel =
+            if (qualityModes[qualityIndex] == "LOW LIGHT") {
+                "AUTO LOW-LIGHT FPS"
+            } else {
+                "AUTO FPS"
+            }
+        activeVideoStabilizationLabel =
+            when {
+                enableVideoStabilization -> "STAB ON"
+                wantsVideoStabilization() -> "STAB UNSUPPORTED"
+                else -> "STAB OFF"
+            }
+        activeVideoDynamicRangeLabel =
+            when {
+                selectedDynamicRange == DynamicRange.HLG_10_BIT -> "HLG10 HDR"
+                wantsVideoHdr() -> "SDR HDR-FALLBACK"
+                else -> "SDR"
+            }
+        activeVideoAspectLabel =
+            DevelopUgandaFieldIntelligencePanel.activeFormatLabel(this)
+
+        val surfaceGeneration = ++hdrSurfaceGeneration
+        previewRange = null
+        val finder=FinderPlan.read(this,currentCameraPage())
+        val fourThree=captureModes[captureModeIndex]=="PHOTO" || (mainControlsEnabled() && proAspect==AspectRatio.RATIO_4_3)
+        previewView.scaleType=finder.scale(tabletop?.active==true)
+        val previewBuilder = finder.configure(Preview.Builder(),fourThree)
+        f9AttachCaptureTelemetry(previewBuilder)
+        val preview = previewBuilder
+            .build()
+            .also {
+                if (!mainControlsEnabled()) it.setSurfaceProvider(previewView.surfaceProvider)
+                else it.setSurfaceProvider { request ->
+                    if (surfaceGeneration != hdrSurfaceGeneration) {
+                        request.willNotProvideSurface()
+                    } else {
+                        val hdr = request.dynamicRange == DynamicRange.HLG_10_BIT && hlgDisplay()
+                        val mode = if (hdr) PreviewView.ImplementationMode.PERFORMANCE else PreviewView.ImplementationMode.COMPATIBLE
+                        if (previewView.implementationMode != mode) previewView.implementationMode = mode
+                        useHdrWindow(hdr)
+                        previewRange = request.dynamicRange
+                        previewView.surfaceProvider.onSurfaceRequested(request)
+                    }
+                }
+            }
+
+        val photoMode =
+            captureModes[captureModeIndex] == "PHOTO"
+
+        if (nightRate.queued != null) {
+            nightRate.bind(nightScope(selectedCameraInfo), supportsNight30(selectedCameraInfo))
+        }
+        videoCapture = null
+        imageCapture = null
+
+        val photoTuning=if(photoMode)photoPlan() else PhotoPlan()
+        fun jpegSelector(high:Boolean)=androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+            .setAllowedResolutionMode(if(high)androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE
+                else androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_CAPTURE_RATE_OVER_HIGHER_RESOLUTION)
+            .setResolutionStrategy(androidx.camera.core.resolutionselector.ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+            .build()
+        if (photoMode) {
+            val formats=selectedCameraInfo?.let { runCatching { ImageCapture.getImageCaptureCapabilities(it).supportedOutputFormats }.getOrNull() }.orEmpty()
+            if (mainControlsEnabled() && proPhotoFormat !in formats) proPhotoFormat=ImageCapture.OUTPUT_FORMAT_JPEG
+            imageCapture = stillBuilder()
+                .setOutputFormat(when {
+                    boundPhoto.raw -> ImageCapture.OUTPUT_FORMAT_RAW_JPEG
+                    boundPhoto.enabled -> ImageCapture.OUTPUT_FORMAT_JPEG
+                    mainControlsEnabled() -> proPhotoFormat
+                    else -> ImageCapture.OUTPUT_FORMAT_JPEG
+                })
+                .setResolutionSelector(jpegSelector(boundPhoto.enabled || (photoTuning.high && (!mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG))))
+                .setCaptureMode(
+                    if(EngineIndex.on(this,ModeManager.identity(this,currentCameraPage()),56) &&
+                        !boundPhoto.enabled && proFlash==ImageCapture.FLASH_MODE_OFF && proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG &&
+                        proSeries=="Standard" && proBurst==1 && selectedCameraInfo?.isZslSupported==true)
+                        ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+                )
+                .setJpegQuality(100)
+                .build()
+        } else {
+            fun buildCoreVideoCapture(
+                quality: Quality,
+                dynamicRange: DynamicRange,
+                stabilization: Boolean,
+                bitrate: Int
+            ): VideoCapture<Recorder> {
+                val recorderBuilder =
+                    Recorder.Builder()
+                        .setQualitySelector(
+                            QualitySelector.from(quality)
+                        )
+                        .setTargetVideoEncodingBitRate(bitrate)
+
+                if (mainControlsEnabled()) proAspect?.let { recorderBuilder.setAspectRatio(it) }
+                if (additiveModeProfile()?.portraitOutput == true) {
+                    // CameraX uses the same 16:9 sensor crop in portrait,
+                    // yielding a 1080×1920 rotated MP4 on a portrait device.
+                    recorderBuilder.setAspectRatio(AspectRatio.RATIO_16_9)
+                }
+
+                masterVideo.configure(recorderBuilder)
+                val recorder = recorderBuilder.build()
+
+                val videoBuilder =
+                    VideoCapture.Builder(recorder)
+
+                if(quality==Quality.UHD && requestedVideoFps()==30 && masterVideo.format==null){
+                    selectedCameraInfo?.supportedFrameRateRanges?.firstOrNull{it.lower==30 && it.upper==30}
+                        ?.let{videoBuilder.setTargetFrameRate(it)}
+                }
+                if (mainControlsEnabled() && selectedCameraInfo != null) {
+                    (if (nightRate.bound) 30 else proFps)?.let { target -> selectedCameraInfo.supportedFrameRateRanges.firstOrNull {
+                        it.lower == target && it.upper == target
+                    }?.let { videoBuilder.setTargetFrameRate(it) } }
+                }
+                if (isTikTokCam() && selectedCameraInfo != null) {
+                    tikTokSessionFps = TikTokPicture.captureRange(selectedCameraInfo.supportedFrameRateRanges, requestedVideoFps())
+                    tikTokSessionFps?.let { videoBuilder.setTargetFrameRate(it) }
+                }
+                if (isInterviewCamera()) {
+                    val frameRange = f9InterviewFrameRateRange(selectedCameraInfo)
+                    if (frameRange != null) {
+                        videoBuilder.setTargetFrameRate(frameRange)
+                    }
+                    android.util.Log.i("DU_INTERVIEW_REPAIR", "CameraX FPS request: $frameRange; profile: ${requestedVideoFps()}")
+                }
+
+                resolution.matchingRate(quality,dynamicRange)?.let { hz ->
+                    videoBuilder.setTargetFrameRate(android.util.Range(hz,hz))
+                    activeVideoFpsLabel="$hz fps requested"
+                }
+                if (dynamicRange != DynamicRange.SDR) {
+                    videoBuilder.setDynamicRange(dynamicRange)
+                }
+                if (stabilization) {
+                    videoBuilder.setVideoStabilizationEnabled(true)
+                }
+                masterVideo.format?.let { f->
+                    videoBuilder.setTargetFrameRate(android.util.Range(f.hz,f.hz))
+                    activeVideoFpsLabel=""+f.hz+" fps requested"
+                    activeVideoStabilizationLabel=MoviePlan.stabs[f.stab]+" requested"
+                }
+                return videoBuilder.build()
+            }
+
+            videoCapture = try {
+                buildCoreVideoCapture(
+                    selectedQuality,
+                    selectedDynamicRange,
+                    enableVideoStabilization,
+                    coreDeliveredBitrateBps
+                )
+            } catch (_: Exception) {
+                if (nightRate.bound) { nightRate.clear(); toast("30 fps unavailable for this format") }
+                tikTokSessionFps = null
+                coreDeliveredBitrateBps = 0
+                masterVideo.fallBack()
+                VideoCapture.withOutput(Recorder.Builder().build()).also {
+                    coreDeliveredProfileLabel = "DEVICE AUTO"
+                    activeVideoFpsLabel = "AUTO FPS"
+                    activeVideoStabilizationLabel = "STAB OFF"
+                    activeVideoDynamicRangeLabel = "SDR"
+                }
+            }
+        }
+
+        // V280/5 VIDEO PIPELINE SAFE MODE:
+        // Keep the screen-space camera UI, but do not attach OverlayEffect to VIDEO_CAPTURE.
+        // The recorded-frame effect becomes active only when REC starts and can destabilize
+        // the encoder/surface pipeline on some devices. Photo overlay remains available.
+        var session =
+            if (photoMode && (boundPhoto.enabled || photoTuning.clean || (mainControlsEnabled() && (proPhotoFormat!=ImageCapture.OUTPUT_FORMAT_JPEG || v271OutputMaster()==DevelopUgandaV271LiveCoach.MODE_CLEAN)))) {
+                SessionConfig.Builder(preview,imageCapture!!).build()
+            } else if (photoMode) {
+                overlayEffect = OverlayEffect(
+                    CameraEffect.IMAGE_CAPTURE,
+                    0,
+                    Handler(Looper.getMainLooper())
+                ) { throwable ->
+                    toast(
+                        "Overlay warning: ${throwable.message ?: "unknown"}"
+                    )
+                }.also { effect ->
+                    effect.setOnDrawListener { frame ->
+                        runCatching { drawReporterOverlay(frame) }
+                        true
+                    }
+                }
+
+                SessionConfig.Builder(
+                    preview,
+                    imageCapture!!
+                )
+                    .addEffect(
+                        overlayEffect!!
+                    )
+                    .build()
+            } else {
+                // Do not burn graphics into VIDEO_CAPTURE in the stability build.
+                overlayEffect = null
+                SessionConfig.Builder(
+                    preview,
+                    videoCapture!!
+                )
+                    .build()
+            }
+
+        try {
+            camera = if (photoMode) {
+                try {
+                    p.bindToLifecycle(this, selector, session)
+                } catch (unsupported: IllegalArgumentException) {
+                    p.unbindAll()
+                    if(boundPhoto.vendor) {
+                        selector=plainSelector
+                        boundPhoto=PhotoSettings()
+                        toast("Manufacturer mode declined · standard JPEG")
+                    } else if(boundPhoto.raw) {
+                        boundPhoto=boundPhoto.copy(raw=false)
+                        toast("Camera declined RAW + JPEG · JPEG only")
+                    }
+                    val jpeg=boundPhoto.enabled || !mainControlsEnabled() || proPhotoFormat==ImageCapture.OUTPUT_FORMAT_JPEG
+                    var regular:androidx.camera.core.Camera?=null
+                    if((photoTuning.high || boundPhoto.enabled) && jpeg) {
+                        imageCapture=stillBuilder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                            .setJpegQuality(100).setResolutionSelector(jpegSelector(false)).build()
+                        val retry=SessionConfig.Builder(preview,imageCapture!!)
+                        overlayEffect?.let { retry.addEffect(it) }
+                        try {
+                            regular=p.bindToLifecycle(this,selector,retry.build())
+                            toast("High resolution unavailable • standard photo size")
+                        } catch (_:IllegalArgumentException) {p.unbindAll()}
+                    }
+                    regular ?: run {
+                        overlayEffect?.close()
+                        overlayEffect = null
+                        if (mainControlsEnabled()) proPhotoFormat=ImageCapture.OUTPUT_FORMAT_JPEG
+                        imageCapture = stillBuilder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setJpegQuality(100).build()
+                        p.bindToLifecycle(this, selector, preview, imageCapture!!).also {
+                            toast("Device photo mode • image overlay unavailable")
+                        }
+                    }
+                }
+            } else {
+                try {
+                    p.bindToLifecycle(this, selector, preview, videoCapture!!)
+                } catch (unsupported: IllegalArgumentException) {
+                    masterVideo.fallBack()
+                    // Retry this lens with device-managed bitrate, FPS, SDR and stabilization.
+                    if (nightRate.bound) { nightRate.clear(); toast("30 fps unavailable for this format") }
+                    tikTokSessionFps = null
+                    var bound: androidx.camera.core.Camera? = null
+                    for (profile in (preferredQualities + sdrProfiles).distinct().filter { it in sdrProfiles } + Quality.HIGHEST) {
+                        p.unbindAll()
+                        try {
+                            val builder = Recorder.Builder()
+                            if (profile != Quality.HIGHEST) builder.setQualitySelector(QualitySelector.from(profile))
+                            val attempt = VideoCapture.withOutput(builder.build())
+                            bound = p.bindToLifecycle(this, selector, preview, attempt)
+                            videoCapture = attempt
+                            coreDeliveredBitrateBps = 0
+                            coreDeliveredProfileLabel = "DEVICE AUTO"
+                            activeVideoFpsLabel = "AUTO FPS"
+                            activeVideoStabilizationLabel = "STAB OFF"
+                            activeVideoDynamicRangeLabel = "SDR"
+                            break
+                        } catch (_: IllegalArgumentException) {
+                            // Try the next advertised profile before switching lenses.
+                        }
+                    }
+                    bound ?: throw unsupported
+                }
+            }
+            proCameraData()
+            proMeterX=.5f;proMeterY=.5f;hasFocusTap=false
+            if(!boundPhoto.vendor)camera?.let {exposureControl.bind(it,requestedVideoFps(),photoMode,if(photoMode)null else videoCapture?.resolutionInfo?.resolution)}
+            if (!boundPhoto.enabled && mainControlsEnabled() && photoMode && camera?.cameraInfo?.hasFlashUnit()==true) imageCapture?.flashMode=proFlash
+            val deliveredSize = if (photoMode) imageCapture?.resolutionInfo?.resolution else videoCapture?.resolutionInfo?.resolution
+            if (!photoMode && deliveredSize != null) coreDeliveredProfileLabel += " • ${deliveredSize.width}×${deliveredSize.height}"
+
+            torchOn = false
+            torchButton.text = "LIGHT\nOFF"
+
+            focusLockActive =
+                false
+
+            syncCameraRanges()
+            applyScenePreset()
+            // Apply the current manual/auto, white-balance and supported FPS
+            // request only after CameraX has bound a real camera session.
+            if (!photoMode || (!boundPhoto.vendor && viewfinderControlsEnabled() && proSensorTouched)) {
+                v244ApplyCamera2Controls()
+                v246ApplyCinemaImageEngine()
+                v247ApplyAdaptiveDetail()
+                if (!viewfinderControlsEnabled() || proSensor.focus == null) v255RestoreAutoFocus()
+            }
+
+            if(!photoMode)masterVideo.bound(camera,deliveredSize)
+            if(mainControlsEnabled() || isAdditiveCameraPage())modeConsole.ready()
+            resolution.signal(preview.resolutionInfo?.resolution,deliveredSize,coreDeliveredBitrateBps,photoMode)
+            resolution.bound(if(photoMode) null else deliveredSize,activeVideoDynamicRangeLabel,activeVideoFpsLabel,coreDeliveredBitrateBps)
+            SpotColour.openIfRequested(this, currentCameraPage(), previewView)
+            statusView.text =
+                if (photoMode) (if(boundPhoto.enabled)boundPhoto.title+" · "+PhotoSettings.looks[boundPhoto.look]+(if(boundPhoto.raw)" + DNG" else "") else "PHOTO READY") + (deliveredSize?.let { " • ${it.width}×${it.height}" } ?: "") else "STBY • $coreDeliveredProfileLabel"
+            statusView.setTextColor(DevelopUgandaFivemods8Theme.record)
+            recordButton.text =
+                if (photoMode) "● PHOTO" else "● RECORD"
+
+            if (
+                ::reportRecordState.isInitialized
+            ) {
+                reportRecordState.setRecordingState(
+                    false
+                )
+            }
+
+            refreshHud()
+            if (!cameraPreviewStreaming) {
+                scheduleCameraPreviewRecovery(CAMERA_PREVIEW_START_TIMEOUT_MS)
+            }
+        } catch (e: Exception) {
+            releaseIdleCameraOwnership(clearProvider = false)
+            if (
+                selectedCameraDeviceId !=
+                    null
+            ) {
+                val failedId =
+                    selectedCameraDeviceId
+
+                selectedCameraDeviceId =
+                    null
+
+                saveReportCameraPreferences()
+
+                toast(
+                    "Camera ID $failedId cannot use this capture profile • returning to ${if (useFront) "front" else "back"} camera"
+                )
+
+                uiHandler.post { bindCamera() }
+            } else {
+                toast(
+                    "Selected camera is unavailable"
+                )
+                DevelopUgandaV28012RuntimeGuard.recordUiFault(
+                    this,
+                    "CAMERA BIND",
+                    e,
+                )
+                showCameraRecoveryState(
+                    "CAMERA UNAVAILABLE • TAP TO RETRY",
+                    actionable = true,
+                )
+            }
+        }
+    }
+
+        private fun drawReporterOverlay(
+        frame: Frame
+    ) {
+        val c =
+            frame.overlayCanvas
+
+        val crop =
+            frame.cropRect
+
+        if (
+            crop.width() <=
+                0 ||
+            crop.height() <=
+                0
+        ) {
+            return
+        }
+
+        c.drawColor(
+            Color.TRANSPARENT,
+            android.graphics.PorterDuff.Mode.CLEAR
+        )
+
+        // V271 output policy: CLEAN is screen-only; REPORTER uses the existing
+        // selected report/metadata overlay; BRANDED burns only a small brand mark.
+        val v271OutputMode = DevelopUgandaV271LiveCoach.outputMode(this)
+        if (v271OutputMode == DevelopUgandaV271LiveCoach.MODE_CLEAN) {
+            return
+        }
+
+        val rotation =
+            (
+                (
+                    frame.rotationDegrees %
+                        360
+                    ) +
+                    360
+                ) %
+                360
+
+        val finalWidth =
+            if (
+                rotation ==
+                    90 ||
+                rotation ==
+                    270
+            ) {
+                crop.height()
+                    .toFloat()
+            } else {
+                crop.width()
+                    .toFloat()
+            }
+
+        val finalHeight =
+            if (
+                rotation ==
+                    90 ||
+                rotation ==
+                    270
+            ) {
+                crop.width()
+                    .toFloat()
+            } else {
+                crop.height()
+                    .toFloat()
+            }
+
+        val l =
+            crop.left.toFloat()
+
+        val t =
+            crop.top.toFloat()
+
+        val r =
+            crop.right.toFloat()
+
+        val b =
+            crop.bottom.toFloat()
+
+        val nonMirrored =
+            when (
+                rotation
+            ) {
+                90 ->
+                    floatArrayOf(
+                        l, b,
+                        l, t,
+                        r, t,
+                        r, b
+                    )
+
+                180 ->
+                    floatArrayOf(
+                        r, b,
+                        l, b,
+                        l, t,
+                        r, t
+                    )
+
+                270 ->
+                    floatArrayOf(
+                        r, t,
+                        r, b,
+                        l, b,
+                        l, t
+                    )
+
+                else ->
+                    floatArrayOf(
+                        l, t,
+                        r, t,
+                        r, b,
+                        l, b
+                    )
+            }
+
+        val destination =
+            if (
+                frame.isMirroring
+            ) {
+                floatArrayOf(
+                    nonMirrored[2],
+                    nonMirrored[3],
+                    nonMirrored[0],
+                    nonMirrored[1],
+                    nonMirrored[6],
+                    nonMirrored[7],
+                    nonMirrored[4],
+                    nonMirrored[5]
+                )
+            } else {
+                nonMirrored
+            }
+
+        val source =
+            floatArrayOf(
+                0f,
+                0f,
+                finalWidth,
+                0f,
+                finalWidth,
+                finalHeight,
+                0f,
+                finalHeight
+            )
+
+        val finalToBuffer =
+            Matrix()
+
+        if (
+            !finalToBuffer.setPolyToPoly(
+                source,
+                0,
+                destination,
+                0,
+                4
+            )
+        ) {
+            return
+        }
+
+        c.save()
+        c.concat(
+            finalToBuffer
+        )
+
+        if (v271OutputMode == DevelopUgandaV271LiveCoach.MODE_BRANDED) {
+            val uBrand = minOf(finalWidth, finalHeight) / 1000f
+            val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 25f * uBrand
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val x = finalWidth * 0.045f
+            val yBrand = finalHeight * 0.955f
+            val back = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66031829 }
+            val pad = 10f * uBrand
+            val width = brandPaint.measureText("develop.uganda")
+            c.drawRoundRect(x - pad, yBrand - brandPaint.textSize - pad, x + width + pad, yBrand + pad, 12f * uBrand, 12f * uBrand, back)
+            c.drawText("develop.uganda", x, yBrand, brandPaint)
+            c.restore()
+            return
+        }
+
+        drawCreativeLook(
+            c,
+            finalWidth,
+            finalHeight
+        )
+
+        val u =
+            minOf(
+                finalWidth,
+                finalHeight
+            ) /
+                1000f *
+                reportHudScales[
+                    reportHudSizeIndex
+                ]
+
+        val brandConfig =
+            DevelopUgandaBrandMetadataStore
+                .snapshot(
+                    this
+                )
+
+        val safeLeft =
+            finalWidth *
+                0.050f
+
+        val safeTop =
+            finalHeight *
+                0.100f
+
+        val maxWidth =
+            finalWidth *
+                0.56f
+
+        var y =
+            safeTop
+
+        val railStartY =
+            y -
+                (
+                    14f *
+                        u
+                    )
+
+        val telemetryPanel =
+            Paint(
+                Paint.ANTI_ALIAS_FLAG
+            ).apply {
+                color =
+                    0x30000000
+
+                style =
+                    Paint.Style.FILL
+            }
+
+        c.drawRoundRect(
+            safeLeft -
+                (
+                    14f *
+                        u
+                    ),
+            safeTop -
+                (
+                    26f *
+                        u
+                    ),
+            safeLeft +
+                maxWidth +
+                (
+                    14f *
+                        u
+                    ),
+            safeTop +
+                (
+                    brandConfig
+                        .reportPanelHeightUnits() *
+                        u
+                    ),
+            16f *
+                u,
+            16f *
+                u,
+            telemetryPanel
+        )
+
+        val text =
+            Paint(
+                Paint.ANTI_ALIAS_FLAG
+            ).apply {
+                typeface =
+                    Typeface.create(
+                        Typeface.MONOSPACE,
+                        Typeface.BOLD
+                    )
+
+            }
+
+        val rail =
+            Paint(
+                Paint.ANTI_ALIAS_FLAG
+            ).apply {
+                color =
+                    if (
+                        recording !=
+                            null
+                    ) {
+                        0xFFFF4138.toInt()
+                    } else {
+                        0xFFD8B85B.toInt()
+                    }
+
+                strokeWidth =
+                    2.3f *
+                        u
+            }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .BRAND
+            )
+        ) {
+            text.color =
+                0xFFD8B85B.toInt()
+
+            text.textSize =
+                34f *
+                    u
+
+            drawStrongRecordedText(
+                c,
+                brandConfig.displayName,
+                safeLeft,
+                y,
+                text
+            )
+
+            if (
+                brandConfig.organization
+                    .isNotBlank()
+            ) {
+                y +=
+                    18f *
+                        u
+
+                text.color =
+                    Color.WHITE
+
+                text.textSize =
+                    13.0f *
+                        u
+
+                drawFitText(
+                    c,
+                    brandConfig.organization,
+                    safeLeft,
+                    y,
+                    maxWidth,
+                    text,
+                    10.5f *
+                        u
+                )
+            }
+
+            y +=
+                22f *
+                    u
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .VERSION
+            )
+        ) {
+            text.color =
+                if (
+                    reportDisplayMode ==
+                        "LIVE EFFECT"
+                ) {
+                    0xFFFF5A52.toInt()
+                } else {
+                    Color.WHITE
+                }
+
+            text.textSize =
+                15.8f *
+                    u
+
+            drawFitText(
+                c,
+                "${sceneTag()} • V259 PRO CAM",
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                12.4f *
+                    u
+            )
+
+            y +=
+                18f *
+                    u
+        }
+
+        // The V227 instruments remain, but V228 lets the user decide
+        // which of them is permanently burned into new saved media.
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .COMPASS
+            )
+        ) {
+            drawCompassInstrument(
+                c,
+                finalWidth *
+                    0.80f,
+                finalHeight *
+                    0.875f,
+                43f *
+                    u,
+                u
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .AUDIO
+            )
+        ) {
+            drawAudioMeterInstrument(
+                c,
+                finalWidth *
+                    0.705f,
+                finalHeight *
+                    0.815f,
+                finalWidth *
+                    0.15f,
+                10f *
+                    u,
+                u
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .HORIZON
+            )
+        ) {
+            drawLevelInstrument(
+                c,
+                finalWidth *
+                    0.80f,
+                finalHeight *
+                    0.935f,
+                92f *
+                    u,
+                28f *
+                    u,
+                u
+            )
+        }
+
+        text.color =
+            if (
+                recording !=
+                    null
+            ) {
+                0xFFFF4138.toInt()
+            } else {
+                Color.WHITE
+            }
+
+        text.textSize =
+            18.0f *
+                u
+
+        val recState =
+            when {
+                recording !=
+                    null ->
+                        "● REC"
+
+                captureModes[
+                    captureModeIndex
+                ] ==
+                    "PHOTO" ->
+                        "● PHOTO"
+
+                else ->
+                    "STBY"
+            }
+
+        val stateParts =
+            mutableListOf(
+                recState,
+                "TC ${tc()}"
+            )
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .VERSION
+            )
+        ) {
+            stateParts.add(
+                "V259 PRO CAM"
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .THERMAL
+            )
+        ) {
+            stateParts.add(
+                "THERM ${thermalStateLabel()}"
+            )
+        }
+
+        drawFitText(
+            c,
+            stateParts.joinToString(
+                "   •   "
+            ),
+            safeLeft,
+            y,
+            maxWidth,
+            text,
+            14.2f *
+                u
+        )
+
+        y +=
+            19f *
+                u
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .CAMERA_MODE
+            )
+        ) {
+            text.color =
+                cameraExperienceAccentColor()
+
+            text.textSize =
+                15.3f *
+                    u
+
+            drawFitText(
+                c,
+                "CAMERA • ${cameraExperienceShortLabel()}",
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                13.6f *
+                    u
+            )
+
+            y +=
+                18f *
+                    u
+
+            text.color =
+                reportModeAccentColor()
+
+            text.textSize =
+                15.2f *
+                    u
+
+            drawFitText(
+                c,
+                "MODE • ${qualityModes[qualityIndex]}   •   SCENE ${sceneModes[sceneIndex]}   •   LOOK ${lookModes[lookIndex]}   •   COLOR $v229ColorOverlayLabel",
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                12.8f *
+                    u
+            )
+
+            y +=
+                18f *
+                    u
+
+            text.color =
+                0xFFAEBDEB.toInt()
+
+            text.textSize =
+                14.6f *
+                    u
+
+            drawFitText(
+                c,
+                autoDirectorStateText(),
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                12.6f *
+                    u
+            )
+
+            y +=
+                20f *
+                    u
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .REPORTER
+            ) ||
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .STORY
+            )
+        ) {
+            val identityParts =
+                mutableListOf<String>()
+
+            if (
+                brandConfig.show(
+                    DevelopUgandaBrandMetadataStore
+                        .Tag
+                        .REPORTER
+                )
+            ) {
+                identityParts.add(
+                    "REPORTER • $reporterName"
+                )
+            }
+
+            if (
+                brandConfig.show(
+                    DevelopUgandaBrandMetadataStore
+                        .Tag
+                        .STORY
+                )
+            ) {
+                identityParts.add(
+                    "STORY • $storyId"
+                )
+            }
+
+            text.color =
+                Color.WHITE
+
+            text.textSize =
+                14.4f *
+                    u
+
+            drawFitText(
+                c,
+                identityParts.joinToString(
+                    "   |   "
+                ),
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                11.8f *
+                    u
+            )
+
+            y +=
+                20f *
+                    u
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .DATE_TIME
+            )
+        ) {
+            text.color =
+                Color.WHITE
+
+            text.textSize =
+                16.0f *
+                    u
+
+            drawFitText(
+                c,
+                "LOCAL ${clock.format(Date())}   |   UTC ${utcClockText()}",
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                13.6f *
+                    u
+            )
+
+            y +=
+                20f *
+                    u
+        }
+
+        fun section(
+            heading: String,
+            value: String,
+            accent: Int =
+                0xFF9FD9FF.toInt(),
+            valueColor: Int =
+                0xFF83C7D4.toInt()
+        ) {
+            text.color =
+                accent
+
+            text.textSize =
+                16.8f *
+                    u
+
+            drawFitText(
+                c,
+                heading,
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                15.0f *
+                    u
+            )
+
+            y +=
+                16f *
+                    u
+
+            text.color =
+                valueColor
+
+            text.textSize =
+                15.2f *
+                    u
+
+            drawFitText(
+                c,
+                value,
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                12.9f *
+                    u
+            )
+
+            y +=
+                20f *
+                    u
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .LOCATION
+            )
+        ) {
+            section(
+                "LOCATION",
+                placeName
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .GPS_COORDS
+            ) ||
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .ALTITUDE
+            )
+        ) {
+            val positionParts =
+                mutableListOf<String>()
+
+            if (
+                brandConfig.show(
+                    DevelopUgandaBrandMetadataStore
+                        .Tag
+                        .GPS_COORDS
+                )
+            ) {
+                positionParts.add(
+                    "LAT " +
+                        (
+                            lat?.let {
+                                String.format(
+                                    Locale.US,
+                                    "%.5f",
+                                    it
+                                )
+                            } ?: "--"
+                        )
+                )
+
+                positionParts.add(
+                    "LON " +
+                        (
+                            lon?.let {
+                                String.format(
+                                    Locale.US,
+                                    "%.5f",
+                                    it
+                                )
+                            } ?: "--"
+                        )
+                )
+            }
+
+            if (
+                brandConfig.show(
+                    DevelopUgandaBrandMetadataStore
+                        .Tag
+                        .ALTITUDE
+                )
+            ) {
+                positionParts.add(
+                    "ALT " +
+                        (
+                            alt?.let {
+                                String.format(
+                                    Locale.US,
+                                    "%.0fm",
+                                    it
+                                )
+                            } ?: "--"
+                        )
+                )
+            }
+
+            section(
+                "POSITION",
+                positionParts.joinToString(
+                    " • "
+                )
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .GPS_ACCURACY
+            )
+        ) {
+            val fixAge =
+                if (
+                    lastGpsUpdateMs >
+                        0L
+                ) {
+                    (
+                        System.currentTimeMillis() -
+                            lastGpsUpdateMs
+                        ) /
+                        1000f
+                } else {
+                    null
+                }
+
+            section(
+                "GPS STATUS",
+                buildString {
+                    append(
+                        accuracy?.let {
+                            String.format(
+                                Locale.US,
+                                "ACC ±%.0fm",
+                                it
+                            )
+                        } ?: "ACC --"
+                    )
+
+                    append(
+                        " • SAT ${gnssSatellitesUsed}/${gnssSatellitesVisible}"
+                    )
+
+                    append(
+                        " • FIX " +
+                            (
+                                fixAge?.let {
+                                    String.format(
+                                        Locale.US,
+                                        "%.1fs",
+                                        it
+                                    )
+                                } ?: "--"
+                            )
+                    )
+                }
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .COMPASS
+            ) ||
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .SPEED_MOTION
+            )
+        ) {
+            val navParts =
+                mutableListOf<String>()
+
+            if (
+                brandConfig.show(
+                    DevelopUgandaBrandMetadataStore
+                        .Tag
+                        .COMPASS
+                )
+            ) {
+                navParts.add(
+                    "COMP " +
+                        (
+                            compassAzimuthDeg?.let {
+                                String.format(
+                                    Locale.US,
+                                    "%.0f°",
+                                    it
+                                )
+                            } ?: "--"
+                        )
+                )
+
+                navParts.add(
+                    "GPS HDG " +
+                        (
+                            heading?.let {
+                                String.format(
+                                    Locale.US,
+                                    "%.0f°",
+                                    it
+                                )
+                            } ?: "--"
+                        )
+                )
+            }
+
+            if (
+                brandConfig.show(
+                    DevelopUgandaBrandMetadataStore
+                        .Tag
+                        .SPEED_MOTION
+                )
+            ) {
+                navParts.add(
+                    "SPD " +
+                        (
+                            speedKmh?.let {
+                                String.format(
+                                    Locale.US,
+                                    "%.1fkm/h",
+                                    it
+                                )
+                            } ?: "--"
+                        )
+                )
+
+                navParts.add(
+                    motionGuardLabel()
+                )
+
+                navParts.add(
+                    String.format(
+                        Locale.US,
+                        "DIST %.0fm",
+                        distanceTravelledM
+                    )
+                )
+            }
+
+            section(
+                "NAVIGATION",
+                navParts.joinToString(
+                    " • "
+                )
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .HORIZON
+            )
+        ) {
+            section(
+                "LEVEL",
+                orientationOverlay(),
+                Color.WHITE,
+                Color.WHITE
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .WEATHER
+            )
+        ) {
+            section(
+                "WEATHER",
+                weatherOverlay()
+                    .removePrefix(
+                        "WX "
+                    )
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .AUDIO
+            )
+        ) {
+            section(
+                "AUDIO",
+                audioLevelOverlay(),
+                0xFF83B995.toInt(),
+                0xFF83B995.toInt()
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .BATTERY_STORAGE
+            )
+        ) {
+            val battery =
+                batteryPct()
+
+            val free =
+                freeStorageGb()
+
+            section(
+                "DEVICE",
+                "BAT " +
+                    (
+                        battery?.let {
+                            "$it%"
+                        } ?: "--"
+                    ) +
+                    " • FREE " +
+                    (
+                        free?.let {
+                            "${it}GB"
+                        } ?: "--"
+                    ),
+                0xFF83B995.toInt(),
+                0xFF83B995.toInt()
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .NETWORK
+            )
+        ) {
+            section(
+                "NETWORK",
+                networkType() +
+                    " • " +
+                    (
+                        estimatedUploadKbps?.let {
+                            "UP~${it}kbps"
+                        } ?: "UP~--"
+                    ),
+                0xFF83B995.toInt(),
+                0xFF83B995.toInt()
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .SHOT_GUARD
+            )
+        ) {
+            val warnings =
+                shotQualityWarnings()
+
+            section(
+                "SHOT GUARD",
+                if (
+                    warnings.isEmpty()
+                ) {
+                    "READY"
+                } else {
+                    warnings.joinToString(
+                        " • "
+                    )
+                },
+                if (
+                    warnings.isEmpty()
+                ) {
+                    0xFF83B995.toInt()
+                } else {
+                    0xFFD8B85B.toInt()
+                },
+                if (
+                    warnings.isEmpty()
+                ) {
+                    0xFF83B995.toInt()
+                } else {
+                    0xFFD8B85B.toInt()
+                }
+            )
+        }
+
+        if (
+            brandConfig.show(
+                DevelopUgandaBrandMetadataStore
+                    .Tag
+                    .INTEGRITY
+            )
+        ) {
+            text.color =
+                0xFFAEBDEB.toInt()
+
+            text.textSize =
+                13.0f *
+                    u
+
+            drawFitText(
+                c,
+                "INTEGRITY • " +
+                    if (
+                        integrityEnabled
+                    ) {
+                        "SHA-256 STORY PACKAGE"
+                    } else {
+                        "OFF"
+                    },
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                10.5f *
+                    u
+            )
+
+            y +=
+                18f *
+                    u
+        }
+
+        val credit =
+            brandConfig.creditLine()
+
+        if (
+            credit.isNotBlank()
+        ) {
+            text.color =
+                0xFFAEB7C7.toInt()
+
+            text.textSize =
+                10.0f *
+                    u
+
+            drawFitText(
+                c,
+                credit,
+                safeLeft,
+                y,
+                maxWidth,
+                text,
+                8.4f *
+                    u
+            )
+
+            y +=
+                14f *
+                    u
+        }
+
+        val railEndY =
+            y +
+                (
+                    6f *
+                        u
+                    )
+
+        c.drawLine(
+            safeLeft -
+                (
+                    8f *
+                        u
+                    ),
+            railStartY,
+            safeLeft -
+                (
+                    8f *
+                        u
+                    ),
+            railEndY,
+            rail
+        )
+
+        c.drawLine(
+            safeLeft -
+                (
+                    8f *
+                        u
+                    ),
+            railEndY,
+            safeLeft +
+                (
+                    7f *
+                        u
+                    ),
+            railEndY,
+            rail
+        )
+
+        c.restore()
+    }
+
+
+
+    private fun drawStrongRecordedText(
+        canvas: Canvas,
+        value: String,
+        x: Float,
+        y: Float,
+        paint: Paint
+    ) {
+        drawReportTextBackplate(
+            canvas,
+            value,
+            x,
+            y,
+            paint
+        )
+
+        val savedStyle =
+            paint.style
+
+        val savedColor =
+            paint.color
+
+        val savedStroke =
+            paint.strokeWidth
+
+        paint.style =
+            Paint.Style.STROKE
+
+        paint.strokeWidth =
+            paint.textSize *
+                reportHudOutlineScale()
+
+        paint.color =
+            reportHudOutlineColor()
+
+        canvas.drawText(
+            value,
+            x,
+            y,
+            paint
+        )
+
+        paint.style =
+            Paint.Style.FILL
+
+        paint.strokeWidth =
+            savedStroke
+
+        paint.color =
+            savedColor
+
+        canvas.drawText(
+            value,
+            x,
+            y,
+            paint
+        )
+
+        paint.style =
+            savedStyle
+    }
+
+    private fun instrumentStateColor(): Int {
+        val acc = accuracy
+
+        return when {
+            acc == null ->
+                DevelopUgandaFivemods8Theme.record
+
+            acc <= 8f ->
+                DevelopUgandaFivemods8Theme.accent
+
+            acc <= 25f ->
+                DevelopUgandaFivemods8Theme.accent
+
+            else ->
+                DevelopUgandaFivemods8Theme.record
+        }
+    }
+
+    private fun drawCompassInstrument(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        radius: Float,
+        u: Float
+    ) {
+        val stateColor =
+            instrumentStateColor()
+
+        val ring =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color =
+                    DevelopUgandaFivemods8Theme.outline
+                style =
+                    Paint.Style.STROKE
+                strokeWidth =
+                    2.0f * u
+            }
+
+        val accentPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = stateColor
+                style =
+                    Paint.Style.STROKE
+                strokeWidth =
+                    2.0f * u
+            }
+
+        val tickPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color =
+                    DevelopUgandaFivemods8Theme.content
+                strokeWidth =
+                    1.4f * u
+            }
+
+        val labelPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = DevelopUgandaFivemods8Theme.content
+                typeface = Typeface.create(
+                    Typeface.MONOSPACE,
+                    Typeface.BOLD
+                )
+                textAlign =
+                    Paint.Align.CENTER
+                textSize =
+                    11.0f * u
+            }
+
+        val valuePaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color =
+                    DevelopUgandaFivemods8Theme.accent
+                typeface = Typeface.create(
+                    Typeface.MONOSPACE,
+                    Typeface.BOLD
+                )
+                textAlign =
+                    Paint.Align.CENTER
+                textSize =
+                    9.5f * u
+            }
+
+        canvas.drawCircle(
+            centerX,
+            centerY,
+            radius,
+            ring
+        )
+        canvas.drawCircle(
+            centerX,
+            centerY,
+            radius - (4f * u),
+            accentPaint
+        )
+
+        val headingValue =
+            compassAzimuthDeg
+        val headingDeg =
+            headingValue ?: 0f
+
+        for (index in 0 until 24) {
+            val absoluteDeg =
+                index * 15f
+            val relativeDeg =
+                absoluteDeg - headingDeg
+
+            val rad =
+                Math.toRadians(
+                    (relativeDeg - 90f)
+                        .toDouble()
+                )
+
+            val outer =
+                radius - (3f * u)
+
+            val inner =
+                when {
+                    index % 6 == 0 ->
+                        radius - (12f * u)
+
+                    index % 3 == 0 ->
+                        radius - (9f * u)
+
+                    else ->
+                        radius - (6f * u)
+                }
+
+            val x1 =
+                centerX +
+                    (cos(rad) * inner)
+                        .toFloat()
+            val y1 =
+                centerY +
+                    (sin(rad) * inner)
+                        .toFloat()
+            val x2 =
+                centerX +
+                    (cos(rad) * outer)
+                        .toFloat()
+            val y2 =
+                centerY +
+                    (sin(rad) * outer)
+                        .toFloat()
+
+            canvas.drawLine(
+                x1,
+                y1,
+                x2,
+                y2,
+                tickPaint
+            )
+        }
+
+        listOf(
+            "N" to 0f,
+            "E" to 90f,
+            "S" to 180f,
+            "W" to 270f
+        ).forEach { item ->
+            val relativeDeg =
+                item.second - headingDeg
+
+            val rad =
+                Math.toRadians(
+                    (relativeDeg - 90f)
+                        .toDouble()
+                )
+
+            val labelRadius =
+                radius - (20f * u)
+
+            val x =
+                centerX +
+                    (cos(rad) * labelRadius)
+                        .toFloat()
+            val y =
+                centerY +
+                    (sin(rad) * labelRadius)
+                        .toFloat() +
+                    (3f * u)
+
+            canvas.drawText(
+                item.first,
+                x,
+                y,
+                labelPaint
+            )
+        }
+
+        val pointer =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color =
+                    DevelopUgandaFivemods8Theme.accent
+                style =
+                    Paint.Style.FILL
+            }
+
+        val triangle =
+            android.graphics.Path().apply {
+                moveTo(
+                    centerX,
+                    centerY - radius -
+                        (4f * u)
+                )
+                lineTo(
+                    centerX - (5f * u),
+                    centerY - radius +
+                        (5f * u)
+                )
+                lineTo(
+                    centerX + (5f * u),
+                    centerY - radius +
+                        (5f * u)
+                )
+                close()
+            }
+
+        canvas.drawPath(
+            triangle,
+            pointer
+        )
+
+        val headingText =
+            headingValue?.let {
+                String.format(
+                    Locale.US,
+                    "%.0f° %s",
+                    it,
+                    cardinalDirection(it)
+                )
+            } ?: "--° --"
+
+        canvas.drawText(
+            headingText,
+            centerX,
+            centerY + (3f * u),
+            valuePaint
+        )
+
+        valuePaint.textSize =
+            9.4f * u
+        valuePaint.color =
+            stateColor
+
+        canvas.drawText(
+            "COMPASS",
+            centerX,
+            centerY + (16f * u),
+            valuePaint
+        )
+    }
+
+    private fun drawAudioMeterInstrument(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        u: Float
+    ) {
+        val bg =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color =
+                    DevelopUgandaFivemods8Theme.surfaceScrim(53)
+                style =
+                    Paint.Style.FILL
+            }
+
+        val outline =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color =
+                    DevelopUgandaFivemods8Theme.contentScrim(191)
+                style =
+                    Paint.Style.STROKE
+                strokeWidth =
+                    1f * u
+            }
+
+        canvas.drawRoundRect(
+            left,
+            top,
+            left + width,
+            top + height,
+            height / 2f,
+            height / 2f,
+            bg
+        )
+        canvas.drawRoundRect(
+            left,
+            top,
+            left + width,
+            top + height,
+            height / 2f,
+            height / 2f,
+            outline
+        )
+
+        val level =
+            if (recording != null) {
+                audioAmplitude
+                    .coerceIn(
+                        0.0,
+                        1.0
+                    )
+                    .toFloat()
+            } else {
+                0f
+            }
+
+        val fillColor =
+            when {
+                level >= 0.92f ->
+                    DevelopUgandaFivemods8Theme.record
+
+                level >= 0.72f ->
+                    DevelopUgandaFivemods8Theme.accent
+
+                else ->
+                    DevelopUgandaFivemods8Theme.accent
+            }
+
+        val fill =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = fillColor
+                style =
+                    Paint.Style.FILL
+            }
+
+        val inner =
+            2f * u
+        val usable =
+            (width - (inner * 2f))
+                .coerceAtLeast(0f)
+
+        canvas.drawRoundRect(
+            left + inner,
+            top + inner,
+            left + inner +
+                (usable * level),
+            top + height - inner,
+            (height - (inner * 2f)) / 2f,
+            (height - (inner * 2f)) / 2f,
+            fill
+        )
+
+        val label =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = DevelopUgandaFivemods8Theme.content
+                typeface = Typeface.create(
+                    Typeface.MONOSPACE,
+                    Typeface.BOLD
+                )
+                textSize =
+                    7.2f * u
+            }
+
+        val pct =
+            (level * 100f)
+                .roundToInt()
+
+        canvas.drawText(
+            "MIC $pct%",
+            left,
+            top - (4f * u),
+            label
+        )
+    }
+
+    private fun drawLevelInstrument(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        width: Float,
+        height: Float,
+        u: Float
+    ) {
+        val roll =
+            phoneRollDeg
+        val pitch =
+            phonePitchDeg
+
+        val stateColor =
+            when {
+                roll == null ->
+                    DevelopUgandaFivemods8Theme.record
+
+                kotlin.math.abs(roll) <= 1f ->
+                    DevelopUgandaFivemods8Theme.accent
+
+                kotlin.math.abs(roll) <= 3f ->
+                    DevelopUgandaFivemods8Theme.accent
+
+                else ->
+                    DevelopUgandaFivemods8Theme.record
+            }
+
+        val framePaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color =
+                    DevelopUgandaFivemods8Theme.contentScrim(191)
+                style =
+                    Paint.Style.STROKE
                 strokeWidth =
                     1f * u
             }
