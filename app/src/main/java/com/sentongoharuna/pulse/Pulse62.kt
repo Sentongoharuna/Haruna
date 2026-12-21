@@ -23,6 +23,7 @@ internal object Pulse62{
     }
     private val recent=mutableMapOf<String,Long>()
     @Synchronized fun sample(c:Context,p:Cam19,category:String,report:String){
+        if(!Field58.on(c,p,"cache62"))return
         val k=key(p)+category
         val now=System.currentTimeMillis()
         if(now-(recent[k]?:0) in 0..4999L)return
@@ -56,39 +57,44 @@ internal object Pulse62{
         }
         return items
     }
+    fun latest(c:Context,cam:Cam19,category:String):List<String>{
+        if(!Field58.on(c,cam,"cache62"))return emptyList()
+        val s=WorkflowSetup.prefs(c)
+        val id=key(cam)+category
+        val stamp=s.getLong(id+".time",0)
+        val text=s.getString(id,null)?:return emptyList()
+        val time=android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(stamp))
+        val prefix=if(System.currentTimeMillis()-stamp in 0..10000L)"Sample  " else "Last  "
+        return text.split("|").filter{it.isNotBlank()}.map{prefix+time+"  ·  "+it}
+    }
+    fun files(c:Context):List<String>{
+        val j=InterviewQueue49.state(c)
+        val id=j.getString("latest",null)?:return emptyList()
+        val progress=j.getInt(id+"percent",-1)
+        return listOf("source","two","three").mapIndexed{i,v->
+            val label=when{
+                !j.getString(id+v,null).isNullOrBlank()->"Saved"
+                i==2 && !j.getBoolean(id+"review",true)->"Off"
+                progress<0->"Check"
+                progress==100->"Missing"
+                else->"Pending"
+            }
+            listOf("Clean","Analysis","Review")[i]+"   /   "+label
+        }
+    }
     fun items(c:Context,p:Cam19,n:Int,d:Field58.Data):List<String>{
         val s=WorkflowSetup.prefs(c)
         val k=key(p)
         fun on(id:String)=Field58.on(c,p,id)
-        fun observed(category:String,cam:Cam19=p):List<String>{
-            val id=key(cam)+category
-            val stamp=s.getLong(id+".time",0)
-            val text=s.getString(id,null)?:return emptyList()
-            val time=android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(stamp))
-            val prefix=if(System.currentTimeMillis()-stamp in 0..10000L)"Sample  " else "Last  "
-            return text.split("|").filter{it.isNotBlank()}.map{prefix+time+"  ·  "+it}
-        }
+        fun observed(category:String,cam:Cam19=p)=latest(c,cam,category)
         fun counters():List<String>{
             if(!on("count"))return emptyList()
             val sec=s.getLong(k+"duration",0)/1000
             return listOf(s.getInt(k+"photos",0).toString()+" photos   ·   "+s.getInt(k+"videos",0)+" videos",
                 String.format(Locale.US,"Recorded   %02d:%02d:%02d",sec/3600,sec/60%60,sec%60))
         }
-        fun interview():List<String>{
-            val j=InterviewQueue49.state(c)
-            val id=j.getString("latest",null)
-            val files=if(id==null || !on("exports"))emptyList() else listOf("source","two","three").mapIndexed{i,v->
-                val label=when{
-                    !j.getString(id+v,null).isNullOrBlank()->"Saved"
-                    i==2 && !j.getBoolean(id+"review",true)->"Off"
-                    (d.export?:0)<0->"Check"
-                    d.export==100->"Missing"
-                    else->"Pending"
-                }
-                listOf("Clean","Analysis","Review")[i]+"   /   "+label
-            }
-            return observed("faces",Cam19.INTERVIEW).ifEmpty{listOf("No recent face sample")}+files
-        }
+        fun interview()=observed("faces",Cam19.INTERVIEW).ifEmpty{listOf("No recent face sample")}+
+            (if(on("exports"))files(c) else emptyList())
         return when(n){
             0->{
                 val items=listOf(d.warning,observed("camera").firstOrNull(),counters().firstOrNull(),d.time.takeIf{on("time") && it!="—"}?.let{"Est. $it remaining"},

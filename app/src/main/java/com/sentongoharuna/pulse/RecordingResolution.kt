@@ -237,6 +237,66 @@ internal class RecordingResolution(
         }
         WorkflowSetup.sheet(host,"Viewfinder tags",box)
     }
+    fun report62():String=if(lens.isBlank())"Waiting for camera" else
+        "Camera "+lens+"    /    "+active()+"   "+fpsLabel+"   "+rangeLabel+
+        (if(bitrate>0)"   "+Footage.rate(bitrate)+" target" else "")
+
+    /** Local only. Re-enter through the capability-checked bind for the same camera, lens and mode. */
+    fun profiles62(mode:ShootMode){
+        if(recording() || lens.isEmpty())return
+        val current=lens
+        val body=WorkflowSetup.column(host)
+        val sheet=WorkflowSetup.sheet(host,page.name+"   /   "+mode.title+"   /   "+lens,body)
+        val plan="master3."+page.name+ModeManager.suffix(host)
+        val sensor=host.exposureEngine()?.tools?.prefix
+        val requests=listOf("size","fps","hdr","fallback","policy")
+        val fields=mapOf("wb" to 0,"K" to 0,"tint" to 0,"ev" to 0,"iso" to 0,"ns" to 1,"focus" to 2)
+        val store=host.duSharedPreferences("capture62",android.content.Context.MODE_PRIVATE)
+        val activeSet="capture.$page.$mode.$lens."
+        body.addView(WorkflowSetup.title(host,report62()))
+        body.addView(WorkflowSetup.title(host,"Resolution, frame rate, HDR, bitrate, stabilisation and audio. Pro modes also save focus, ISO, shutter, EV and white balance."))
+        for(bank in listOf("A","B","C")){
+            val k=activeSet+bank+"."
+            val line=android.widget.LinearLayout(host)
+            val saved=store.contains(k+"present")
+            val title=store.getString(k+"label",null)
+            body.addView(WorkflowSetup.title(host,bank+"    ·    "+(title?:"Empty")))
+            for(writeSlot in listOf(true,false)){
+                val b=WorkflowSetup.button(host,if(writeSlot)"Save "+bank else "Apply "+bank,"profile62_"+bank+writeSlot){
+                    if(lens==current && !recording()){
+                        if(writeSlot){
+                            val e=store.edit().putBoolean(k+"present",true).putString(k+"label",report62())
+                            for(id in requests)e.putString(k+id,read(id,"").ifBlank{null})
+                            e.putString(k+"plan",prefs.getString(plan,null))
+                            if(sensor!=null)for(id in fields.keys)e.putString(k+id,prefs.all[sensor+id]?.toString())
+                            e.apply();sheet.dismiss();profiles62(mode)
+                        }else if(saved){
+                            val e=prefs.edit().putString(plan,store.getString(k+"plan",null))
+                            for(id in requests){
+                                val v=store.getString(k+id,null)
+                                if(remember)e.putString(prefix+id,v)
+                                else if(v==null)temporary.remove(prefix+id) else temporary[prefix+id]=v
+                            }
+                            if(sensor!=null)for((id,type)in fields){
+                                val v=store.getString(k+id,null)
+                                if(v==null)e.remove(sensor+id)
+                                else when(type){
+                                    1->e.putLong(sensor+id,v.toLong())
+                                    2->e.putFloat(sensor+id,v.toFloat())
+                                    else->e.putInt(sensor+id,v.toInt())
+                                }
+                            }
+                            e.apply();sheet.dismiss();rebind()
+                        }
+                    }
+                }
+                b.isEnabled=writeSlot || saved
+                line.addView(b,android.widget.LinearLayout.LayoutParams(0,-2,1f))
+            }
+            body.addView(line)
+        }
+    }
+
     fun show() {
         if(menu?.isShowing==true) return
         val body=WorkflowSetup.column(host)

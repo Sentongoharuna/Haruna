@@ -92,6 +92,9 @@ internal class LiveIsland private constructor(
     private var consumePick=false
     private var xShift=0
     private var tuningOnly=false
+    private val detailView62=ImageView(a).apply{visibility=GONE;tag="is62_crop";contentDescription="Centre of the preview"}
+    private var inspect62=0
+    private var refresh62=0L
     private val details=ScrollView(a)
     private val column=LinearLayout(a)
     private val report=TextView(a)
@@ -269,6 +272,13 @@ internal class LiveIsland private constructor(
         column.addView(readout)
         column.addView(strip61,LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,dp(2),0,dp(4))})
         column.addView(report)
+        column.addView(detailView62,LinearLayout.LayoutParams(-1,dp(128)))
+        if(page==Cam19.MAIN || page==Cam19.INTERVIEW){
+            key(row(),"inspect62","Inspect centre"){
+                inspect62=(inspect62+1)%3;refresh62=0
+                buttons["inspect62"]?.text=listOf("Inspect centre","Centre 2×   ›   4×","Centre 4×   ›   Close")[inspect62]
+            }
+        }
         key(row(),"field58","Field Monitor   /   Widget studio"){
             if(canOpenWorkflow()){fold(false);Field58.show(a,page)}
         }
@@ -611,11 +621,11 @@ internal class LiveIsland private constructor(
     internal fun reveal62(){top62.reveal();refresh()}
     private fun invoke62(id:String){
         lastUse=SystemClock.elapsedRealtime()
-        if(!meter.rolling && enabled("haptic"))IslandAlerts.haptic(meter)
+        if(!meter.rolling && id!="AF" && id!="Mode")modes57.feedback("select")
         fun original(k:String){
             if(a.window.decorView.findViewWithTag<View>(k)?.performClick()!=true)desk.show()
         }
-        if(!canOpenWorkflow() && id!="AF"){
+        if(!canOpenWorkflow() && id!="AF" && (meter.rolling || id !in listOf("Q","Edge","Coach"))){
             channel=if(id=="Monitor")"battery" else "status";fold(true);return
         }
         if(expanded)fold(false)
@@ -626,6 +636,9 @@ internal class LiveIsland private constructor(
             "LUT"->original("develop_uganda_v235_live_grade_panel")
             "Settings"->original("camera_mode_settings")
             "Coach"->LiveCoach.open(a,a.window.decorView as ViewGroup)
+            "Profile"->RecordingResolution.owner23(a)?.profiles62(mode()) ?: message("Select a video mode first")
+            "Format"->RecordingResolution.owner23(a)?.show() ?: message("No active recorder")
+            "Level"->CameraLayout21.dialog(a){reveal62()}
             "Picture"->original("v287_main_q_button")
             "Adjust"->adjust("focus",1)
             "Edge"->top62.edit()
@@ -638,7 +651,8 @@ internal class LiveIsland private constructor(
                 val body=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
                 val dialog=WorkflowSetup.sheet(a,"QMAIN    /    "+name,body)
                 for((k,title)in linkedMapOf("Settings" to "Camera settings","Picture" to "QMAIN   ·   Quality controls",
-                    "Mode" to mode().title,"LUT" to "LUT   ·   Colour grade","Adjust" to "Hold or resume focus",
+                    "Mode" to mode().title,"Format" to "Resolution and frame rate","Profile" to "Recording profiles   ·   A / B / C",
+                    "Level" to "Layout   ·   "+CameraLayout21.names[CameraLayout21.level(a)],"LUT" to "LUT   ·   Colour grade","Adjust" to "Hold or resume focus",
                     "Monitor" to "Monitor   ·   Battery and production","Widget" to "Monitor   ·   Widget studio",
                     "Edge" to "Top controls and layouts","Look" to "Appearance","Islands" to "Island options",
                     "Report" to "Picture controls","Compare" to "Compare two takes","Coach" to "Help   ·   Live Coach")){
@@ -649,7 +663,10 @@ internal class LiveIsland private constructor(
     }
     private fun fold(show:Boolean){
         lastUse=SystemClock.elapsedRealtime()
-        if(!show)studio.stop()
+        if(!show){
+            studio.stop();inspect62=0;detailView62.visibility=GONE;detailView62.setImageDrawable(null)
+            buttons["inspect62"]?.text="Inspect centre"
+        }
         expanded=show
         modes57.live(show);meter.expanded=show;flashUntil=0L
         details.animate().cancel()
@@ -946,7 +963,7 @@ internal class LiveIsland private constructor(
             }
             nextHeadline=now+950L
         }
-        val notice=if(rolling || expanded || channel!="status" || warning!=null || hot || low || !hasWindowFocus())null else headline
+        val notice=if(!enabled("notices62") || rolling || expanded || channel!="status" || warning!=null || hot || low || !hasWindowFocus())null else headline
         val primary19=reading19(studio.pin(0))
         val ticker=if(rolling && channel=="status" && enabled("ticker40") && motion() &&
             !expanded && warning==null && !hot && !low && studio.pin(0).isBlank()){
@@ -963,7 +980,7 @@ internal class LiveIsland private constructor(
         val displayed=when{
             modes57.alert!=null->modes57.alert.orEmpty()
             statusLimit!=null && channel=="status" && !hot && !low && warning==null -> "Part "+(time/(statusLimit/1000)+1)+"   ·   "+(statusLimit/1000-time%(statusLimit/1000))+"s left"
-            !rolling && event==null && modes57.task!=null && channel=="status" && !expanded && !pick && !voice.listening->modes57.task.orEmpty()
+            !rolling && enabled("progress") && event==null && modes57.task!=null && channel=="status" && !expanded && !pick && !voice.listening->modes57.task.orEmpty()
             face57!=null && channel=="status" && event==null && !expanded && !flashed && !pick && !voice.listening && (!rolling || time%6==2L)->face57
             (hot || low) && Studio19.on(a,page,7)->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             event!=null->event.label
@@ -984,7 +1001,7 @@ internal class LiveIsland private constructor(
         val timeout=longArrayOf(8000,4000,15000,30000)[flags.index("timeout",4)]
         val tiny=modes57.task==null && modes57.alert==null && enabled("idle") && !expanded && !hot && !low && !rolling && event==null && !pick &&
             !flashed && !voice.listening && tracking==null && now-lastUse>timeout
-        if(tiny && meter.minimal){meter.minimal=false;placeAt=0L}
+        meter.alpha=if(tiny && !top62.isPressed).86f else 1f
         meter.liquid=enabled("liquid") && motion()
         val description=displayed+when{
             expanded->" · Collapse controls"
@@ -1088,6 +1105,19 @@ internal class LiveIsland private constructor(
         if(expanded){
             strip61.render(device61)
             val can=canLeave()
+            val inspect=inspect62>0 && !rolling && !economy && preview is androidx.camera.view.PreviewView
+            detailView62.visibility=if(inspect)VISIBLE else GONE
+            buttons["inspect62"]?.isEnabled=can && !economy && preview is androidx.camera.view.PreviewView
+            if(inspect && now>=refresh62 && preview is androidx.camera.view.PreviewView && details.scrollY<dp(520)){
+                refresh62=now+900
+                val source=runCatching{preview.bitmap}.getOrNull()
+                if(source!=null){
+                    val side=(min(source.width,source.height)/(2*inspect62)).coerceAtLeast(1)
+                    val cut=android.graphics.Bitmap.createBitmap(source,(source.width-side)/2,(source.height-side)/2,side,side)
+                    detailView62.setImageBitmap(cut)
+                    if(cut!==source)source.recycle()
+                }else detailView62.setImageDrawable(null)
+            }
             val bits=mutableListOf<String>()
             if(rolling)bits+=clock
             if(enabled("zoom") && zoom!=null)bits+=zoom
@@ -1097,12 +1127,23 @@ internal class LiveIsland private constructor(
             if(readout.text!=title)readout.text=title
             val lines=mutableListOf<String>()
             lines+=name+"  /  "+mode().title
+            if(enabled("quality"))RecordingResolution.owner23(a)?.report62()?.let{lines+=it}
+            if(page==Cam19.TIKTOK || page==Cam19.STATUS){
+                val c=WorkflowSetup.prefs(a)
+                val prefix="observed62.$page."
+                lines+=c.getInt(prefix+"videos",0).toString()+" clips   /   "+clock27(c.getLong(prefix+"duration",0L))
+            }
+
             if(enabled("heat"))sample?.temp?.let{lines+=String.format(Locale.US,"Battery  %.1f °C",it/10f)}
             if(enabled("ev"))frame?.shutter?.takeIf{it>0L}?.let{lines+="Shutter  1/"+(1e9/it).roundToInt()+" s"}
             if(enabled("ev") && a is DevelopUgandaCameraActivity)lines+=a.mainApertureState().badge
             if(enabled("progress"))modes57.task?.let{lines+=it}
             if(rolling && enabled("audio"))lines+=feed.audioReport54()
-            if(page==DevelopUgandaCameraPage.INTERVIEW)(a as? DevelopUgandaCameraActivity)?.readings27?.summary()?.let{lines+=it}
+            if(page==Cam19.LIVE && enabled("quality"))lines+=Pulse62.latest(a,page,"stream").take(3)
+            if(page==DevelopUgandaCameraPage.INTERVIEW){
+                (a as? DevelopUgandaCameraActivity)?.readings27?.summary()?.let{lines+=it}
+                if(enabled("exports"))lines+=Pulse62.files(a)
+            }
             studio.guide()?.let{lines+=it}
             button("picture31",!rolling,can && !this@LiveIsland.engine.working)
             if(buttons.containsKey("detail28"))button("detail28",!rolling,can && !this@LiveIsland.engine.working)
@@ -1185,7 +1226,7 @@ internal class LiveIsland private constructor(
         }
         if(now>=placeAt){updateBounds();placeAt=now+1150L}
         layoutIsland(focus,rolling)
-        if(expanded && top62.delay>0L && now-lastUse>=top62.delay && !isAccessibilityFocused)fold(false)
+        if(expanded && top62.delay>0L && now-lastUse>=top62.delay && !(a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager).isTouchExplorationEnabled)fold(false)
         if(alpha!=1f)alpha=1f
         postDelayed(this,if(economy)360L else if(rolling || expanded || flashed)125L else 250L)
     }

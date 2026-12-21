@@ -48,7 +48,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
     }
     private val access=a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
     private val hideOld=ViewTreeObserver.OnPreDrawListener{
-        if(isShown)for(k in legacy){
+        if(isShown && windowVisibility==VISIBLE)for(k in legacy){
             val v=old[k]?.takeIf{it.isAttachedToWindow} ?: rootView.findViewWithTag<View>(k)?.also{old[k]=it}
             if(v?.visibility==VISIBLE)v.visibility=INVISIBLE
         }
@@ -75,6 +75,22 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             val h=px(faceHeight).toFloat()
             area.set(px(2).toFloat(),(height-h)/2,width-px(2).toFloat(),(height+h)/2)
             face.render(c,area,Field58.colour(a,cam))
+            // Outline only the glyphs. Transparent controls stay legible over snow and sky.
+            val ink=paint
+            val original=ink.style
+            val oldWidth=ink.strokeWidth
+            val oldColour=ink.color
+            val align=ink.textAlign
+            val source=layout
+            if(source!=null && source.lineCount==1){
+                val label=android.text.TextUtils.ellipsize(text,ink,(width-px(3)).coerceAtLeast(1).toFloat(),android.text.TextUtils.TruncateAt.END).toString()
+                ink.style=Paint.Style.STROKE
+                ink.strokeWidth=resources.displayMetrics.density*1.2f
+                ink.color=0xcc0a1421.toInt()
+                ink.textAlign=Paint.Align.CENTER
+                c.drawText(label,width*.5f,baseline.toFloat(),ink)
+                ink.style=original;ink.strokeWidth=oldWidth;ink.color=oldColour;ink.textAlign=align
+            }
             super.onDraw(c)
         }
         private var x0=0f;private var y0=0f;private var origin=Rect()
@@ -157,10 +173,12 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 if(w<px(48))continue
                 val x=if(group===plus)left+used else right-used-w
                 val r=Rect(x,y,x+w,y+px(48));used+=w;slots[id]=r
+                v.invalidate()
                 v.faceHeight=listOf(32,28,36,40)[value("$id.height",4)]
                 v.face.radius62=listOf(8,4,12,18)[value("$id.radius",4)]
                 v.face.alpha=(opacity[value("$id.opacity",opacity.size)]*255/100)
-                val shown=if(w<px(60) && id=="Monitor")"MON" else if(w<px(57) && id=="LUT")"LUT" else label
+                val short=when(mode){"Pro Video"->"Pro V";"Pro Photo"->"Pro P";"Expert Video"->"Exp V";"Expert Photo"->"Exp P";"Slow motion","Slow Motion"->"Slow";"Hyperlapse"->"Hyper";else->mode}
+                val shown=if(id=="Mode" && w<px(76))short else if(w<px(60) && id=="Monitor")"MON" else if(w<px(57) && id=="LUT")"LUT" else label
                 val font=listOf(12,11,13,14)[value("$id.font",4)]
                 if(v.text.toString()!=shown)v.text=shown
                 val size=min(font.toFloat(),(w/resources.displayMetrics.density-7f)/(shown.length.coerceAtLeast(1)*.59f)).coerceAtLeast(10f)
@@ -184,7 +202,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
     val speed get()=listOf(260L,0L,145L,420L,prefs.getInt(prefix+"duration",320).coerceIn(80,900).toLong())[value("speed",5)]
     val delay get()=listOf(0,3,5,10,15,30)[value("close",6)]*1000L
     fun edit(selected:String="Q"){
-        val body=LinearLayout(a).apply{orientation=VERTICAL}
+        val body=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
         val dialog=WorkflowSetup.sheet(a,Field58.names[cam.ordinal]+"  /  Top controls",body)
         fun add(label:String,k:String,action:()->Unit){
             body.addView(WorkflowSetup.button(a,label,"edge62_$k"){action()},LinearLayout.LayoutParams(-1,-2))

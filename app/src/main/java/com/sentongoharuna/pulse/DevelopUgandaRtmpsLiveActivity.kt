@@ -247,6 +247,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         stateView = label("${DevelopUgandaFivemods12Identity.forPage(DevelopUgandaCameraPage.LIVE).badge} • RTMPS DISCONNECTED", 13f, DevelopUgandaFivemods8Theme.content)
         detailView = label("DESTINATION • NOT SET", 11f, DevelopUgandaFivemods8Theme.contentDim)
         console.addView(stateView)
+        tierIndex=Field58.index(this,Cam19.LIVE,"tier62",tiers.size)
         clock54=label("OFF AIR",12f,DevelopUgandaFivemods8Theme.content)
         console.addView(clock54)
         console.addView(detailView)
@@ -565,7 +566,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         val tier = tiers[tierIndex]
         val candidate = RtmpStream(this, this)
         candidate.getStreamClient().setLogs(false)
-        candidate.getStreamClient().setReTries(3)
+        candidate.getStreamClient().setReTries(listOf(3,1,5,8)[Field58.index(this,Cam19.LIVE,"retries62",4)])
         candidate.getStreamClient().setCheckServerAlive(true)
         adapter = QueueAwareBitrateAdapter(
             tier.bitrate + audioBitrate,

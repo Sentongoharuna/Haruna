@@ -72,7 +72,7 @@ internal object SignalPanel61{
         }?.takeIf{it.isNotBlank()} ?: Field58.steps[Widget60.stages[n]]
         val header=when{
             d.warning!=null->d.warning.orEmpty()
-            running->"Recording  /  "+Field58.names[requireNotNull(session).page.ordinal]
+            running && n in listOf(0,6,7)->"Recording  /  "+Field58.names[requireNotNull(session).page.ordinal]
             n==2 && on("exports") && (d.export?:-1) in 0..99->d.output
             else->primary
         }
@@ -84,14 +84,14 @@ internal object SignalPanel61{
             4->listOf(percent,budget,mode,ready)
             5->listOf(last,cover,plan,next)
             6,7,8,9->listOf(health,budget,mode)
-            else->listOf(scene,budget,plan,count,mode)
+            else->listOf(scene.takeIf{on("master62_4")},budget.takeIf{on("master62_3")},plan.takeIf{on("master62_4")},count.takeIf{on("master62_2")},mode.takeIf{on("master62_1")})
         }
         val stage=Field58.steps[Widget60.stages[n]]
         val detail=second?.takeIf{it.isNotBlank() && it!=header}?:("Source  /  "+sources[n])
         val lines=(listOf(primary)+observations+options+listOf(health,mode,stage)).filterNotNull().distinct()
             .filter{it.isNotBlank() && it!=header && (size==0 || it!=detail)}
         val reel=lines.take(if(on("rotate61") && on(pageKey+"rotate") && motion)7 else 1)
-        put(R.id.fm58_title,names[n]+"  /  "+name,Field58.white)
+        put(R.id.fm58_title,if(expanded && !board && density!=1)"DU   /   "+name else names[n]+"  /  "+name,Field58.white)
         put(R.id.fm61_state,light.label,light.ink)
         val timer=running && on("clock60")
         put(R.id.fm58_stamp,d.stamp,grey)
@@ -107,12 +107,12 @@ internal object SignalPanel61{
         put(R.id.fm58_detail,detail,0xffc3d5eb.toInt())
         put(R.id.fm58_extra,sources[n]+"    ·    Sampled "+d.stamp,grey)
         put(R.id.fm62_more,lines.drop(1).take(if(size==4)4 else if(density==3)2 else 1).joinToString("\n"),0xffd2e5f4.toInt())
-        show(R.id.fm62_more,expanded && !board && density!=1)
+        show(R.id.fm62_more,expanded && !board && density!=1 && lines.size>1)
         v.setTextViewTextSize(R.id.fm58_value,android.util.TypedValue.COMPLEX_UNIT_SP,listOf(16f,17f,15f,14f)[density])
-        show(R.id.fm58_kicker,medium && density!=1 && !board)
-        show(R.id.fm61_rule,!slim)
+        show(R.id.fm58_kicker,expanded && density!=1 && !board)
+        show(R.id.fm61_rule,true)
         show(R.id.fm58_detail,medium && density!=1 && on("second60"))
-        show(R.id.fm58_extra,(medium || board) && on("source61"))
+        show(R.id.fm58_extra,medium && on("source61"))
         fun step(holder:Int,layout:Int,key:Int,label:String,tint:Int){
             val child=RemoteViews(c.packageName,layout)
             child.setTextViewText(key,label)
@@ -142,7 +142,7 @@ internal object SignalPanel61{
         if(medium && on("track60"))v.setImageViewBitmap(R.id.fm60_track,Widget60.track(n,accent))
         show(R.id.fm58_quick,size==4 && on("quick") && !board)
         show(R.id.fm58_base,!slim && !board)
-        put(R.id.fm58_camera,name,Field58.white)
+        put(R.id.fm58_camera,if(size==0)"Cam" else "Camera",Field58.white)
         put(R.id.fm58_launch,if(running)"REC" else mode,accent)
         v.setContentDescription(R.id.fm58_camera,"Next camera. Current camera is $name")
         v.setContentDescription(R.id.fm58_next,"Show "+Widget60.pages[(n+1)%10])

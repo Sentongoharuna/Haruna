@@ -258,6 +258,7 @@ class FieldMonitor58Activity:Activity(){
                 pair("Open "+m.title,"go","Pin widget","pin",{launch(ModeManager.intent(a,cam,m))},{Panel58.pin(a,cam,0)})
                 place(key("Camera layouts   ·   Save or transfer","layouts62"){studio62.layouts(cam)},50,6)
                 switch("tiles","Show camera shortcuts")
+                switch("cache62","Share camera readings with widgets")
                 place(key("Appearance   ·   Camera and Workflow","appearance59"){appearance=true;draw()},50,7)
                 cycle("colour","Accent",f.themes)
             }
@@ -274,6 +275,11 @@ class FieldMonitor58Activity:Activity(){
             2->{
                 eyebrow("Capture  /  "+name)
                 pair("Open "+m.title,"go","All modes","modes",{launch(ModeManager.intent(a,cam,m))},{ModeManager.table(a,cam)})
+                if(cam==Cam19.LIVE){
+                    cycle("tier62","Start broadcast",listOf("720p · 2.5 Mb/s","540p · 1.5 Mb/s","480p · 0.9 Mb/s"))
+                    cycle("retries62","Reconnect attempts",listOf("3","1","5","8"))
+                    textLine("Applies to the next RTMPS session. The encoder can step down on a weak connection.")
+                }
                 if(cam==Cam19.STATUS)place(key("Status clip duration","duration62"){DevelopUgandaStatusPolicy.editLimit(a){load()}},50,5)
                 if(cam==Cam19.TIKTOK){
                     switch("guide62","Vertical safe area")

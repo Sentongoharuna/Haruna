@@ -5,7 +5,7 @@ import android.view.View
 
 /** All rectangles use the viewfinder host's coordinates, even for controls in the decor. */
 internal object CameraControlSpace {
-    val fixedControls = listOf("status57_handle","f12_status_strip", "camera_mode_settings", "v287_main_q_button",
+    val fixedControls = listOf("cam62_AF","cam62_LUT","cam62_Mode","cam62_Monitor","cam62_Q","status57_handle","f12_status_strip", "camera_mode_settings", "v287_main_q_button",
         "develop_uganda_v235_live_grade_panel", "main_aperture_picker", "main_aperture_value",
         "main_zoom_value", "main_ev_scale", "main_ev_value", "main_ev_highlight_protect",
         "main_ev_record_format", "studio_clear_controls", "night_video_reading")
