@@ -296,6 +296,8 @@ class DevelopUgandaDirectorOverlayView(
     private var typedTrackModeGeneration = 0
     private var trackedTypeLabel: String? = null
     private var typedCounts = emptyMap<String, Int>()
+    private val sceneLog06 = RecognitionSceneLog()
+    private var sceneReading06: RecognitionSceneLog.Reading? = null
     private val itemFrames = RecognitionFrames()
     private var visibleItems = emptyList<DevelopUgandaTypedDetector.Subject>()
     private var visibleItemsAt = 0L
@@ -347,6 +349,7 @@ class DevelopUgandaDirectorOverlayView(
             if (pinnedMissing) append("HELD SUBJECT LOST • TAP TO SELECT AGAIN\n")
             else if (previouslySeenWithoutBox()) append("SEARCHING FOR SUBJECT\n")
             append(counts.ifEmpty { "NO MATCHING SUBJECTS IN FRAME" })
+            sceneReading06?.let { append("\nOBSERVED  •  ${it.event}  •  Seen approximately ${it.unique}") }
             if (target != null) {
                 append("\n$recognitionFocus")
                 append("\nTRACKED  ${target.label}  •  SCORE ${(target.score * 100f).roundToInt()}%")
@@ -977,6 +980,7 @@ class DevelopUgandaDirectorOverlayView(
         itemsWidth = inputWidth
         itemsHeight = inputHeight
         typedCounts = candidates.groupingBy { it.label }.eachCount().toSortedMap()
+        if(trackingMode!="ACTION") sceneReading06=sceneLog06.update(now,candidates,inputWidth,inputHeight)
         val previous = typedTarget
         val followed = previous?.let { if (pinAfterTap) DevelopUgandaTypedDetector.followHeld(it, candidates) else DevelopUgandaTypedDetector.follow(it, candidates) }
         val x = trackingAnchorX
