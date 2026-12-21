@@ -108,6 +108,8 @@ internal class CameraFloatingControls62(
     private fun reveal(show: Boolean) {
         hidden = !show
         controls.values.forEach { v ->
+            // Do not leave invisible touch targets blocking the viewfinder.
+            if (!critical(v)) v.isClickable = show
             v.animate().alpha(if (critical(v)) 1f else if (show) opacity / 100f else 0f)
                 .setDuration(150).start()
         }
