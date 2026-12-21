@@ -1,0 +1,99 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.os.Build
+import android.os.Bundle
+import android.telecom.Call
+import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/** The incoming and ongoing call screen required for the default Phone role. */
+class IslandInCallActivity:Activity(){
+    private val skin by lazy{IslandMusic21.skin(this)}
+    private lateinit var root:LinearLayout
+    private var keypad=false
+    private val refresh:()->Unit={runOnUiThread{render()}}
+    private fun dp(v:Int)=px15(v)
+    private fun text(s:String,on:Boolean=false)=TextView(this).apply{
+        text=s;textSize=if(on)21f else 17f;gravity=Gravity.CENTER;minHeight=dp(56)
+        setTextColor(if(on)skin.accent else skin.ink)
+        background=CameraLayout21.face(this@IslandInCallActivity,on,skin.corners,skin)
+    }
+    private fun row()=LinearLayout(this).also{root.addView(it,LinearLayout.LayoutParams(-1,-2))}
+    private fun key(parent:LinearLayout,label:String,on:Boolean=false,act:()->Unit){
+        val v=text(label,on);v.setOnClickListener{CameraButtonSetup.feedback(v);act()}
+        parent.addView(v,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(3),dp(2),dp(3))})
+    }
+    override fun onCreate(state:Bundle?){super.onCreate(state)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or WindowManager.LayoutParams.FLAG_SECURE)
+        keypad=intent.getBooleanExtra("showDialpad",false)
+        root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL
+            background=plate15(skin.page,skin.border,skin.corners)
+            setPadding(dp(12),dp(28),dp(12),dp(12))}
+        setContentView(root);IslandInCallService.listeners.add(refresh);render()
+    }
+    override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent)
+        keypad=intent.getBooleanExtra("showDialpad",keypad);render()}
+    override fun onResume(){super.onResume();render()}
+    override fun onDestroy(){IslandInCallService.listeners.remove(refresh);super.onDestroy()}
+    private fun render(){
+        if(!::root.isInitialized)return
+        root.removeAllViews()
+        val call=IslandInCallService.active()
+        if(call==null){root.addView(text("Call ended").apply{tag="is77_call_ended"});key(row(),"Back to dialler"){finish()};return}
+        val state=call.state
+        root.addView(text(when(state){Call.STATE_RINGING->"Incoming call";Call.STATE_DIALING->"Dialling";
+            Call.STATE_CONNECTING->"Connecting";Call.STATE_ACTIVE->"Call active";
+            Call.STATE_HOLDING->"On hold";else->"Phone call"},true))
+        root.addView(text(call.details.handle?.schemeSpecificPart ?: "Unknown number"))
+        if(state==Call.STATE_RINGING){
+            key(row(),"Answer",true){call.answer(0)}
+            key(row(),"Decline"){call.reject(false,null)}
+            return
+        }
+        val service=IslandInCallService.current
+        val controls=row()
+        key(controls,"Mute"){service?.setMuted(true)}
+        key(controls,"Unmute"){service?.setMuted(false)}
+        key(controls,if(keypad)"Hide keys" else "Keypad"){keypad=!keypad;render()}
+        val route=row()
+        key(route,"Speaker"){setRoute(CallAudioState.ROUTE_SPEAKER,CallEndpoint.TYPE_SPEAKER)}
+        key(route,"Earpiece"){setRoute(CallAudioState.ROUTE_EARPIECE,CallEndpoint.TYPE_EARPIECE)}
+        if(Build.VERSION.SDK_INT>=34){
+            service?.availableCallEndpoints?.filter{it.endpointType==CallEndpoint.TYPE_BLUETOOTH}?.take(1)?.forEach{
+                endpoint->key(route,"Bluetooth"){requestEndpoint(endpoint)}
+            }
+        }
+        val actions=row()
+        if(state==Call.STATE_ACTIVE && call.details.can(Call.Details.CAPABILITY_HOLD))key(actions,"Hold"){call.hold()}
+        if(state==Call.STATE_HOLDING)key(actions,"Resume"){call.unhold()}
+        key(actions,"End call",true){call.disconnect()}
+        if(keypad){
+            for(line in listOf("123","456","789","*0#")){
+                val pad=row()
+                for(c in line)key(pad,c.toString()){
+                    call.playDtmfTone(c);android.os.Handler(mainLooper).postDelayed({call.stopDtmfTone()},180)
+                }
+            }
+        }
+    }
+    private fun setRoute(old:Int,type:Int){
+        val service=IslandInCallService.current ?:return
+        if(Build.VERSION.SDK_INT>=34){
+            service.availableCallEndpoints.firstOrNull{it.endpointType==type}?.let{requestEndpoint(it)}
+        }else @Suppress("DEPRECATION") service.setAudioRoute(old)
+    }
+    private fun requestEndpoint(endpoint:CallEndpoint){
+        if(Build.VERSION.SDK_INT>=34)IslandInCallService.current?.requestCallEndpointChange(endpoint,mainExecutor,
+            object:android.os.OutcomeReceiver<Void,android.telecom.CallEndpointException>{
+                override fun onResult(result:Void?){}
+                override fun onError(error:android.telecom.CallEndpointException){runOnUiThread{
+                    android.widget.Toast.makeText(this@IslandInCallActivity,"Audio route unavailable",android.widget.Toast.LENGTH_SHORT).show()}}
+            })
+    }
+}

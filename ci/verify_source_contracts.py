@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29876' in gradle and 'versionName = "298.76-studio"' in gradle,
+need('versionCode = 29877' in gradle and 'versionName = "298.77-studio"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -914,7 +914,7 @@ for filename, markers in {
     for token in markers:
         need(token in read(filename), filename+" missing Camera 58 feature "+token)
 picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
-for marker in ("codex/du29876-camera65", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.76-studio", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du29877-camera65", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.77-studio", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -1413,4 +1413,13 @@ for file, markers in {
 }.items():
     for item in markers:
         need(item in read(file), f"Camera 63 requires {item} in {file}")
+phone_manifest=(ROOT / "app/src/main/AndroidManifest.xml").read_text()
+for token in ('android.intent.action.DIAL', 'android.telecom.InCallService',
+              'android.permission.BIND_INCALL_SERVICE', 'android.permission.CALL_PHONE',
+              'android.permission.READ_CALL_LOG'):
+    need(token in phone_manifest,"Default Phone requires "+token)
+for token in ('createRequestRoleIntent', 'TelecomManager).placeCall', 'CallLog.Calls.CONTENT_URI'):
+    need(token in read("IslandDialerActivity.kt"),"Phone dialler requires "+token)
+for token in ('onCallAdded', 'onCallRemoved', 'onBringToForeground', 'setFullScreenIntent'):
+    need(token in read("IslandInCallService.kt"),"Call service requires "+token)
 print("PASS: committed-source contracts verified")

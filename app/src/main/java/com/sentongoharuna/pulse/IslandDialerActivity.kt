@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.provider.CallLog
+import android.app.role.RoleManager
+import android.telecom.TelecomManager
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -17,13 +20,15 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** Contacts stay on the device. A call is handed to the system dialler for confirmation. */
+/** The dial pad and call history of the user-selected default Phone app. */
 class IslandDialerActivity:Activity() {
     private val skin by lazy { IslandMusic21.skin(this) }
     private lateinit var number:EditText
     private lateinit var search:EditText
     private lateinit var results:LinearLayout
     private lateinit var access:TextView
+    private lateinit var roleStatus:TextView
+    private lateinit var recent:LinearLayout
     private val contacts=mutableListOf<Pair<String,String>>()
     private fun dp(n:Int)=px15(n)
     private fun label(s:String,accent:Boolean=false)=TextView(this).apply {
@@ -53,13 +58,17 @@ class IslandDialerActivity:Activity() {
         val title=row(root)
         button(title,"‹  Island",false){finish()}
         button(title,"Contacts",true){requestContacts()}
+        roleStatus=label("Make DU Camera your default Phone app",true)
+        roleStatus.tag="is77_role"
+        roleStatus.setOnClickListener{requestPhoneRole()}
+        root.addView(roleStatus)
         number=EditText(this).apply {
             tag="is66_number"
             hint="Phone number";inputType=android.text.InputType.TYPE_CLASS_PHONE
             setSingleLine(true);textSize=24f;setTextColor(skin.ink);setHintTextColor(skin.accent)
             background=CameraLayout21.face(this@IslandDialerActivity,false,skin.corners,skin)
             setPadding(dp(12),dp(7),dp(12),dp(7))
-            setText(intent.getStringExtra("number") ?: "")
+            setText(intent.data?.takeIf{it.scheme=="tel"}?.schemeSpecificPart ?: intent.getStringExtra("number") ?: "")
         }
         root.addView(number,LinearLayout.LayoutParams(-1,dp(58)))
         for(keys in listOf("123","456","789","*0#")){
@@ -68,7 +77,7 @@ class IslandDialerActivity:Activity() {
         }
         val actions=row(root)
         button(actions,"⌫"){val e=number.text;if(e.isNotEmpty())e.delete(e.length-1,e.length)}
-        button(actions,"Call in phone app",true){dial()}
+        button(actions,"Call",true){dial()}
         search=EditText(this).apply {
             tag="is66_search"
             hint="Search phone contacts";setSingleLine(true);textSize=16f
@@ -89,7 +98,32 @@ class IslandDialerActivity:Activity() {
         results=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         scroll.addView(results)
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+        val history=row(root)
+        button(history,"Recent calls"){loadRecent()}
+        button(history,"New contact"){
+            startActivity(Intent(Intent.ACTION_INSERT,ContactsContract.Contacts.CONTENT_URI))
+        }
+        recent=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        root.addView(recent)
         if(checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED)loadContacts()
+        updateRole()
+    }
+    override fun onResume(){super.onResume();if(::roleStatus.isInitialized)updateRole()}
+    private fun isPhoneRole():Boolean = if(android.os.Build.VERSION.SDK_INT>=29){
+        (getSystemService(ROLE_SERVICE) as RoleManager).isRoleHeld(RoleManager.ROLE_DIALER)
+    }else (getSystemService(TELECOM_SERVICE) as TelecomManager).defaultDialerPackage==packageName
+    private fun updateRole(){roleStatus.text=if(isPhoneRole())"Default Phone · active" else "Set as default Phone · tap to choose"}
+    private fun requestPhoneRole(){
+        if(isPhoneRole()){updateRole();return}
+        if(android.os.Build.VERSION.SDK_INT>=29){
+            val roles=getSystemService(ROLE_SERVICE) as RoleManager
+            startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_DIALER),68)
+        }else startActivityForResult(Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
+            .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,packageName),68)
+    }
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==68)updateRole()
     }
     private fun requestContacts(){
         if(checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED)loadContacts()
@@ -99,6 +133,8 @@ class IslandDialerActivity:Activity() {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults)
         if(requestCode==66 && grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)loadContacts()
         else if(requestCode==66)access.text="Contacts access denied · tap to try again"
+        if(requestCode==67 && grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)dial()
+        if(requestCode==69 && grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)loadRecent()
     }
     private fun loadContacts(){
         contacts.clear()
@@ -137,7 +173,38 @@ class IslandDialerActivity:Activity() {
             number.error="Enter a valid phone number";return
         }
         val uri=Uri.fromParts("tel",value,null)
-        runCatching { startActivity(Intent(Intent.ACTION_DIAL,uri)) }
-            .onFailure { number.error="No phone dialler is available" }
+        if(!isPhoneRole()){
+            runCatching { startActivity(Intent(Intent.ACTION_DIAL,uri).setPackage(
+                (getSystemService(TELECOM_SERVICE) as TelecomManager).defaultDialerPackage)) }
+                .onFailure { number.error="Choose a default Phone app" }
+            return
+        }
+        if(checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(arrayOf(Manifest.permission.CALL_PHONE),67);return
+        }
+        runCatching {(getSystemService(TELECOM_SERVICE) as TelecomManager).placeCall(uri,Bundle())}
+            .onFailure { number.error="Call could not be started" }
+    }
+    private fun loadRecent(){
+        if(!isPhoneRole()){recent.removeAllViews();recent.addView(label("Set as default Phone to see call history"));return}
+        if(checkSelfPermission(Manifest.permission.READ_CALL_LOG)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG),69);return
+        }
+        recent.removeAllViews()
+        val columns=arrayOf(CallLog.Calls.NUMBER,CallLog.Calls.TYPE,CallLog.Calls.DATE)
+        runCatching{
+            contentResolver.query(CallLog.Calls.CONTENT_URI,columns,null,null,CallLog.Calls.DATE+" DESC")?.use{cursor->
+                var count=0
+                while(cursor.moveToNext() && count++<8){
+                    val phone=cursor.getString(0) ?: continue
+                    val kind=when(cursor.getInt(1)){CallLog.Calls.MISSED_TYPE->"Missed";
+                        CallLog.Calls.INCOMING_TYPE->"Incoming";else->"Outgoing"}
+                    val date=android.text.format.DateFormat.getDateFormat(this).format(java.util.Date(cursor.getLong(2)))
+                    val v=label("$kind · $phone · $date")
+                    v.setOnClickListener{number.setText(phone)}
+                    recent.addView(v)
+                }
+            }
+        }.onFailure{recent.addView(label("Call history unavailable"))}
     }
 }
