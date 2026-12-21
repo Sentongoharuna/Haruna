@@ -88,7 +88,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-65-APK-${{ github.run_number }}
+          name: DU-Camera-66-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           compression-level: 6
           if-no-files-found: error
@@ -97,7 +97,7 @@ jobs:
       - name: Publish build details
         uses: actions/upload-artifact@v4
         with:
-          name: DU65-build-${{ github.run_number }}
+          name: DU66-build-${{ github.run_number }}
           path: |
             island-apk.sha256
             island-source.txt

@@ -30,7 +30,7 @@ internal fun checkIslandDialler66(test:Instrumentation,app:Context){
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandPhoneSettingsActivity
     try{test.runOnMainSync{
         val view=options.window.decorView
-        val found=mutableListOf<android.view.View>()
+        val found=java.util.ArrayList<android.view.View>()
         view.findViewsWithText(found,"Preview incoming call",android.view.View.FIND_VIEWS_WITH_TEXT)
         check(found.isNotEmpty())
     }}finally{test.runOnMainSync{options.finish()}}
