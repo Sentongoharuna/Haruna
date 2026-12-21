@@ -82,25 +82,44 @@ internal object StockDesk64 {
         com.google.android.gms.tasks.Tasks.whenAllComplete(barTask,textTask).addOnCompleteListener{
             val codes=runCatching{barTask.result.mapNotNull{it.rawValue}.distinct()}.getOrDefault(emptyList())
             val printed=runCatching{textTask.result.text}.getOrDefault("").lines().map(::safe).filter{it.isNotBlank()}.take(12)
-            bitmap.recycle();barcode.close();ocr.close()
-            if(a.isFinishing || a.isDestroyed)return@addOnCompleteListener
-            val items=read(a)
-            val matches=(0 until items.length()).map{items.getJSONObject(it)}.filter{it.optString("barcode") in codes && it.optString("barcode").isNotBlank()}
-            val summary=buildString {
+            barcode.close();ocr.close()
+            Thread({
+                val visual=runCatching{
+                    val saved=ObjectReferenceMemory.all(a)
+                    DevelopUgandaTypedDetector(a.applicationContext).use{detector->
+                        detector.scanCandidates(bitmap).mapNotNull{subject->
+                            if(subject.category=="PERSON")null else runCatching{
+                                val signature=ObjectReferenceMemory.signature(bitmap,subject.bounds)
+                                ObjectReferenceMemory.match(subject.category,signature,saved)?.name
+                            }.getOrNull()
+                        }.distinct()
+                    }
+                }.getOrDefault(emptyList())
+                bitmap.recycle()
+                a.runOnUiThread{
+                    if(a.isFinishing || a.isDestroyed)return@runOnUiThread
+                    val items=read(a)
+                    val matches=(0 until items.length()).map{items.getJSONObject(it)}.filter{it.optString("barcode") in codes && it.optString("barcode").isNotBlank()}
+                    val summary=buildString {
                 appendLine("Barcode: ${codes.joinToString().ifBlank{"none readable"}}")
                 appendLine("Printed text: ${printed.joinToString(" · ").ifBlank{"none readable"}}")
                 appendLine("Catalogue barcode match: ${matches.joinToString{it.optString("name")}.ifBlank{"none"}}")
+                appendLine("Saved visual reference: ${visual.joinToString().ifBlank{"no reliable match"}}")
                 matches.forEach { row ->
                     val name=row.optString("name");val reference=row.optString("reference")
                     val textAgrees=printed.any{it.contains(name,true)}
-                    appendLine("$name: ${if(textAgrees)"printed name agrees" else "printed name unconfirmed"}; visual reference ${reference.ifBlank{"not paired"}}")
+                    val imageAgrees=reference.isNotBlank() && reference in visual
+                    appendLine("$name: ${if(textAgrees)"printed name agrees" else "printed name unconfirmed"}; ${if(imageAgrees)"visual match agrees" else "visual match unconfirmed"}")
+                    if(visual.isNotEmpty() && !imageAgrees)appendLine("DISCREPANCY: barcode and saved visual match disagree")
                 }
                 if(matches.size>1)appendLine("DISCREPANCY: barcode belongs to multiple catalogue entries")
                 if(matches.isEmpty() && codes.isNotEmpty())appendLine("DISCREPANCY: barcode not in catalogue")
                 append("Review the item in frame before confirming. OCR and barcode alone do not verify a visual match.")
-            }
-            AlertDialog.Builder(a).setTitle("Stock identity scan").setMessage(summary)
-                .setPositiveButton("Catalogue"){_,_->open(a)}.setNegativeButton("Close",null).show()
+                    }
+                    AlertDialog.Builder(a).setTitle("Stock identity scan").setMessage(summary)
+                        .setPositiveButton("Catalogue"){_,_->open(a)}.setNegativeButton("Close",null).show()
+                }
+            },"tool06-stock-visual").start()
         }
     }
 }
