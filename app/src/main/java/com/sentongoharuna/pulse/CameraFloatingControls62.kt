@@ -22,7 +22,7 @@ internal class CameraFloatingControls62(
     private val root: FrameLayout,
     private val mode: String,
 ) {
-    private val pref = camera.getSharedPreferences("du62_floating", Context.MODE_PRIVATE)
+    private val pref = camera.duSharedPreferences("du62_floating", Context.MODE_PRIVATE)
     private val controls = linkedMapOf<String, View>()
     private var movable = pref.getBoolean(mode + "_move", true)
     private var autoHide = pref.getBoolean(mode + "_hide", false)
