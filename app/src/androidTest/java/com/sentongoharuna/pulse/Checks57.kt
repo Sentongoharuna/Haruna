@@ -80,6 +80,15 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 }
                 if(page==DevelopUgandaCameraPage.MAIN)shot("Start")
                 waitFor("$key auto fold"){shown("mode57_handle") && shown("status57_handle") && !shown("m4_current") && !shown("f12_status_strip")}
+                // Live has a separate preview startup path. Verify the stream before
+                // saving the reference shot instead of capturing an empty Surface.
+                if(cam is DevelopUgandaLiveActivity){
+                    waitFor("Live preview stream"){
+                        cam.detailPreview().previewStreamState.value==androidx.camera.view.PreviewView.StreamState.STREAMING
+                            && shown("mode57_handle") && shown("status57_handle")
+                    }
+                    Log.i("DU_DESIGN","59 LIVE "+suffix+" preview streaming")
+                }
                 shot(key+"Idle")
                 ui{
                     for(key in listOf("power58","mode57_handle","monitor58","camera_mode_settings")){

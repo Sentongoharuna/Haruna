@@ -63,7 +63,13 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
         t.tag="wf59_"+id;t.contentDescription=label
         t.gravity=Gravity.CENTER;t.isFocusable=true;t.isSelected=selected
         t.maxLines=1;t.includeFontPadding=false
-        t.setAutoSizeTextTypeUniformWithConfiguration(10,if(mode==2)13 else 14,1,TypedValue.COMPLEX_UNIT_SP)
+        if(android.os.Build.VERSION.SDK_INT>=26){
+            t.setAutoSizeTextTypeUniformWithConfiguration(10,if(mode==2)13 else 14,1,TypedValue.COMPLEX_UNIT_SP)
+        }else{
+            t.maxLines=2
+            t.textSize=if(mode==2)11f else 12f
+            t.ellipsize=android.text.TextUtils.TruncateAt.END
+        }
         t.background=StateListDrawable().apply{
             addState(intArrayOf(android.R.attr.state_pressed),shape(0xff28465c.toInt(),accent))
             addState(intArrayOf(android.R.attr.state_focused),shape(0xff172e40.toInt(),accent))
