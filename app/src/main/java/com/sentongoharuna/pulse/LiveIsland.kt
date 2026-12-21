@@ -283,16 +283,46 @@ internal class LiveIsland private constructor(
                 buttons["inspect62"]?.text=listOf("Inspect centre","Centre 2×   ›   4×","Centre 4×   ›   Close")[inspect62]
             }
         }
-        key(row(),"field58","Field Monitor   /   Widget studio"){
-            if(canOpenWorkflow()){fold(false);Field58.show(a,page)}
+        // Keep the first dropdown short. Options open a second level and each category
+        // opens its own third level without taking the operator away from the preview.
+        val options63=row()
+        val categories63=row().apply{visibility=GONE}
+        val camera63=row().apply{visibility=GONE}
+        val layout63=row().apply{visibility=GONE}
+        val widgets63=row().apply{visibility=GONE}
+        fun reveal63(target:LinearLayout){
+            val opening=target.visibility!=VISIBLE
+            for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
+            target.visibility=if(opening)VISIBLE else GONE
+            details.post{details.smoothScrollTo(0,options63.top)}
         }
-        key(row(),"appearance59","Appearance"){
+        key(options63,"options63","Options and settings   ▾"){
+            val opening=categories63.visibility!=VISIBLE
+            categories63.visibility=if(opening)VISIBLE else GONE
+            if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
+        }
+        key(categories63,"camera63","Camera controls   ▾"){reveal63(camera63)}
+        key(categories63,"layout63","Appearance and fold layout   ▾"){reveal63(layout63)}
+        key(categories63,"widgets63","Widgets and signals   ▾"){reveal63(widgets63)}
+        key(camera63,"top63","Top controls and movable lenses"){
+            fold(false);top62.edit()
+        }
+        key(camera63,"islands63","Island behaviour and gestures"){
+            fold(false);modes57.settings()
+        }
+        key(layout63,"appearance59","Appearance"){
             if(canOpenWorkflow()){fold(false);Pro59.edit(a,page)}
+        }
+        key(layout63,"fold63","Fold icon placement"){
+            fold(false);top62.edit()
+        }
+        key(widgets63,"field58","Field Monitor   /   Widget studio"){
+            if(canOpenWorkflow()){fold(false);Field58.show(a,page)}
         }
         val group57=row()
         key(group57,"top57","Status"){modes57.openStatus()}
         key(group57,"modes57","Modes"){modes57.openModes()}
-        key(group57,"options57","Islands"){fold(false);modes57.settings()}
+        key(group57,"options57","Islands"){reveal63(camera63);categories63.visibility=VISIBLE}
         key(row(),"outputs57","Interview take files"){fold(false);TakeFiles56.show(a)}
         if(page==DevelopUgandaCameraPage.INTERVIEW)key(row(),"interview27","Interview Intelligence    ▾"){
             fold(false)
