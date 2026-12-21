@@ -86,10 +86,14 @@ internal class RecognitionVideoOverlay(
     private var reader: MediaMetadataRetriever? = null
     private var detector: DevelopUgandaTypedDetector? = null
     private val frames = RecognitionFrames()
+    private val scene = RecognitionSceneLog()
+    private val sceneInk = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; typeface=Typeface.create("sans-serif",Typeface.NORMAL) }
+    private val scenePlate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0xb9091720.toInt() }
     private var lastUs = Long.MIN_VALUE
 
     override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
         if (lastUs == presentationTimeUs) return
+        if (presentationTimeUs < lastUs) scene.reset()
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         lastUs = presentationTimeUs
         val cue = cues.cueAt(presentationTimeUs) ?: return
@@ -102,7 +106,24 @@ internal class RecognitionVideoOverlay(
         try {
             val model = detector ?: DevelopUgandaTypedDetector(context).also { detector = it }
             val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode, cue.people), cue.minimumScore)
-            frames.draw(canvas, matches.withReplayEdits(edits, presentationTimeUs, bitmap.width, bitmap.height), bitmap.width, bitmap.height)
+            val visible=matches.withReplayEdits(edits, presentationTimeUs, bitmap.width, bitmap.height)
+            frames.draw(canvas, visible, bitmap.width, bitmap.height)
+            val reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height)
+            // Put the factual scene log in the encoded frames, separate from screen-only controls.
+            val w=canvas.width.toFloat();val h=canvas.height.toFloat()
+            val size=(minOf(w,h)/42f).coerceIn(13f,43f)
+            val pad=size*.55f
+            sceneInk.textSize=size
+            val lines=listOf("TOOL 06  •  LIVE OBSERVATIONS",reading.counts,
+                reading.event+"  •  Seen approximately ${reading.unique}")
+            val lineHeight=size*1.35f
+            val panelHeight=lineHeight*lines.size+pad*2
+            canvas.drawRoundRect(pad,h-panelHeight-pad,w-pad,h-pad,pad,pad,scenePlate)
+            lines.forEachIndexed { index,line ->
+                val display=android.text.TextUtils.ellipsize(line,android.text.TextPaint(sceneInk),
+                    (w-pad*4).coerceAtLeast(1f),android.text.TextUtils.TruncateAt.END).toString()
+                canvas.drawText(display,pad*2,h-panelHeight+pad+size+index*lineHeight,sceneInk)
+            }
         } finally { bitmap.recycle() }
     }
 
