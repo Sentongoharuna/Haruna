@@ -239,7 +239,9 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                 }
                 check(positions.distinct().size >= 2)
                 val events=RecognitionEventArchive.read(app,clean)
-                check(events.any{it.kind=="APPEAR" && it.description.contains("PERSON")}){"Missing observed person entry"}
+                check(events.any{it.kind=="APPEAR" && it.description.contains("PERSON")}){
+                    "Missing observed person entry: ${events.take(12)}"
+                }
                 val csv=RecognitionEventArchive.csv(app,clean).readText()
                 check(csv.startsWith("elapsed_ms,category") && csv.contains("PERSON"))
             }

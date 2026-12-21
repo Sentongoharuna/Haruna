@@ -43,7 +43,7 @@ internal class RecognitionSceneLog {
             if(match==null){
                 val id=++next;total++;tracks[id]=Track(item.label,Rect(item.bounds),timeMs)
                 used.add(id)
-                if(timeMs-lastEventAt>600)note(timeMs,item,"APPEAR","${item.label} appeared in frame")
+                note(timeMs,item,"APPEAR","${item.label} appeared in frame")
             }else{
                 val (id,t)=match;used.add(id)
                 val oldX=t.box.centerX().toFloat()/width
