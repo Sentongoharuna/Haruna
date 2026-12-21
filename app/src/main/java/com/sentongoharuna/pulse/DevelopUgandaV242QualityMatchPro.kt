@@ -536,6 +536,12 @@ object DevelopUgandaV242QualityMatchPro {
                         refresh()
                     }
                     box.addView(v253SubLabel("COUNTING LINE • DIRECTIONAL PASSAGES"))
+                    box.addView(v253SubLabel("BODY AND HAND LANDMARKS • ANNOTATED EXPORT"))
+                    v253ChoiceGrid(box,listOf("ON" to "ON","OFF" to "OFF"),
+                        {if(WorkflowSetup.prefs(activity).getBoolean("tool06.pose",true))"ON" else "OFF"}){choice->
+                        WorkflowSetup.prefs(activity).edit().putBoolean("tool06.pose",choice=="ON").apply()
+                        refresh()
+                    }
                     v253ChoiceGrid(box, listOf("OFF" to "OFF", "LEFT ↔ RIGHT" to "VERTICAL",
                         "TOP ↕ BOTTOM" to "HORIZONTAL"),
                         { WorkflowSetup.prefs(activity).getString("tool06.line","VERTICAL") ?: "VERTICAL" }) { axis ->

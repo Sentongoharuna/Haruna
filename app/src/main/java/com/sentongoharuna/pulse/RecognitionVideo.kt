@@ -96,6 +96,8 @@ internal class RecognitionVideoOverlay(
     private var detector: DevelopUgandaTypedDetector? = null
     private val frames = RecognitionFrames()
     private val scene = RecognitionSceneLog()
+    private var pose:Tool06Pose64?=null
+    private var poseUnavailable=false
     private val sceneInk = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=Color.WHITE; typeface=Typeface.create("sans-serif",Typeface.NORMAL) }
     private val scenePlate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0xb9091720.toInt() }
     private val countingRule=Paint(Paint.ANTI_ALIAS_FLAG).apply{
@@ -122,7 +124,18 @@ internal class RecognitionVideoOverlay(
             val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode, cue.people), cue.minimumScore)
             val visible=matches.withReplayEdits(edits, presentationTimeUs, bitmap.width, bitmap.height)
             frames.draw(canvas, visible, bitmap.width, bitmap.height)
-            val reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height,cue.countingLine)
+            var reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height,cue.countingLine)
+            if(!poseUnavailable && WorkflowSetup.prefs(context).getBoolean("tool06.pose",true) &&
+                visible.any{it.category=="PERSON"}){
+                val observations=runCatching{
+                    val analyzer=pose ?: Tool06Pose64(context).also{pose=it}
+                    analyzer.read(bitmap,presentationTimeUs/1000,visible)
+                }.getOrElse{poseUnavailable=true;pose?.close();pose=null;emptyList()}
+                observations.forEach{event->
+                    val update=scene.observe(presentationTimeUs/1000,event)
+                    reading=reading.copy(event=update.event,eventAtMs=update.eventAtMs)
+                }
+            }
             // Put the factual scene log in the encoded frames, separate from screen-only controls.
             val w=canvas.width.toFloat();val h=canvas.height.toFloat()
             when(cue.countingLine){
@@ -149,7 +162,7 @@ internal class RecognitionVideoOverlay(
     override fun release() {
         try { detector?.close() } finally {
             detector = null
-            try { reader?.release() } finally { reader = null; super.release() }
+            try { pose?.close();pose=null;reader?.release() } finally { reader = null; super.release() }
         }
     }
 }

@@ -21,6 +21,12 @@ internal class RecognitionSceneLog {
     private val history=mutableListOf<Event>()
     private var axisBefore=""
     fun events():List<Event> = history.toList()
+    fun observe(at:Long,observation:Tool06Pose64.Observation):Reading {
+        lastEvent=observation.text;lastEventAt=at
+        if(history.size<5000)history.add(Event(at,observation.category,observation.text,
+            observation.kind,observation.score))
+        return Reading("",lastEvent,total,"",lastEventAt)
+    }
     fun reset(){tracks.clear();next=0;total=0;passed.clear();history.clear();axisBefore="";lastEvent="Waiting for a visible subject";lastEventAt=0L}
     private fun note(at:Long,item:DevelopUgandaTypedDetector.Subject,kind:String,description:String){
         lastEvent=description;lastEventAt=at

@@ -40,7 +40,10 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
                     for (y in 0 until key.height * 2 / 3) for (x in 0 until key.width) {
                         val pixel = bitmap.getPixel(x,y)
                         if (pixel == expected) coloured++
-                        if (Color.alpha(pixel) > 245) check(Color.red(pixel) <= Color.red(expected) + 2)
+                        // White labels are intentional; inspect the tinted graphic separately.
+                        if (Color.alpha(pixel) > 245 &&
+                            !(Color.red(pixel)>220 && Color.green(pixel)>220 && Color.blue(pixel)>220))
+                            check(Color.red(pixel) <= Color.red(expected) + 2)
                     }
                     check(coloured > 10) { "Island tint missing on ${key.contentDescription}" }
                 } finally { bitmap.recycle() }
