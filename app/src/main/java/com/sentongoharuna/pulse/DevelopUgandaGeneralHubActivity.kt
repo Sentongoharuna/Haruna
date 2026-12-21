@@ -486,11 +486,14 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 controls.addView(WorkflowSetup.button(this,"$stage checklist","path56_stage_$stage"){checklist56(stage)})
             }
             if(compact && stage in ProductionPath56.stages){
+                // The unfolded layout omits hidden top-level views when pairing cards.
+                // Keep the panel attached to its visible disclosure across every reflow.
                 page.addView(Workflow59(this).apply{
+                    tag=DevelopUgandaAdaptivePageLayout.TAG_FULL_SPAN
                     this.stage(ProductionPath56.stages.indexOf(stage),controls){checklist56(stage)}
+                    addView(controls,LinearLayout.LayoutParams(-1,-2))
                 })
-            }
-            page.addView(controls)
+            } else page.addView(controls)
             return heading
         }
 

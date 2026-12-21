@@ -6887,7 +6887,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             Triple("Detection boxes${if (isInterviewCamera()) "" else " • Interview only"}", DevelopUgandaParts9And10Settings.DETECTION_BOXES, true),
             Triple("Detection band legend", DevelopUgandaParts9And10Settings.DETECTION_LEGEND, false),
             Triple("Ghost frame", DevelopUgandaParts9And10Settings.GHOST_FRAME, false),
-            Triple("Record capacity ring", DevelopUgandaParts9And10Settings.CAPACITY_RING, true),
+            Triple("Record capacity ring", DevelopUgandaParts9And10Settings.CAPACITY_RING, false),
             Triple("Artificial horizon", DevelopUgandaParts9And10Settings.ARTIFICIAL_HORIZON, false),
         )
         val checked = features.map { (_, key, default) ->
@@ -17933,7 +17933,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
             this,
             currentCameraPage(),
             DevelopUgandaParts9And10Settings.CAPACITY_RING,
-            true,
+            false,
         )
         if (!enabled) {
             reportRecordState.setCapacity(null, 1, false)
@@ -23957,7 +23957,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
         private var recording =
             false
-        private var capacityEnabled = true
+        private var capacityEnabled = false
         private var remainingMinutes: Int? = null
         private var plannedMinutes = 10
 

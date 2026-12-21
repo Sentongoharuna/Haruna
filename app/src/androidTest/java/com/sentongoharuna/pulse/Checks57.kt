@@ -94,7 +94,9 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                             val color=image.getPixel(x,y)
                             if(android.graphics.Color.alpha(color)>120){
                                 painted++
-                                if(android.graphics.Color.green(color)>180)lettering++
+                                // The camera accent can be violet, amber or red.
+                                if(maxOf(android.graphics.Color.red(color),android.graphics.Color.green(color),
+                                        android.graphics.Color.blue(color))>175)lettering++
                             }
                         }
                         image.recycle()

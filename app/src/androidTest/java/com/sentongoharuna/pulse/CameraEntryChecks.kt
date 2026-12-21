@@ -75,10 +75,18 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
                     screen("Pro59Tools$suffix")
                     click("wf59_more")
                     waitFor("Collapsed tools"){find("studio_home_card")?.isShown==false}
-                    click("wf59_more1")
-                    waitFor("Prepare options"){find("stage_setting_Prepare_readings")?.isShown==true}
-                    click("wf59_more1")
-                    check(find("stage_setting_Prepare_readings")?.isShown==false)
+                    for(i in 1..5){
+                        val name=ProductionPath56.stages[i]
+                        val target="stage_setting_"+name+"_readings"
+                        click("wf59_more"+i)
+                        waitFor(name+" options"){
+                            val item=find(target)
+                            item?.isShown==true && item.width>0 && item.height>0
+                        }
+                        if(i==1)screen("Pro59Options$suffix")
+                        click("wf59_more"+i)
+                        ui{check(find(target)?.isShown==false)}
+                    }
                     test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                     waitFor("return to the original camera") { main.hasWindowFocus() && tabs()?.isShown == true }
                 } finally { finish(workflow) }
