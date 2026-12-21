@@ -120,13 +120,13 @@ jobs:
           ffmpeg -v error -display_rotation:v:0 -90 -i /tmp/phone48.mp4 -map 0 -c copy app/src/androidTest/assets/portrait48.mp4
           # A synthetic Main 10 stream exercises the HLG header reader. It is not camera footage.
           ffmpeg -v error -f lavfi -i 'testsrc2=size=320x240:rate=30' -frames:v 30 -pix_fmt yuv420p10le -c:v libx265 -x265-params 'pools=2:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc' -color_primaries bt2020 -color_trc arib-std-b67 -colorspace bt2020nc -tag:v hvc1 app/src/androidTest/assets/hlg46.mp4
-      - name: Prepare audio-only fixtures for the level check
+      - name: Verify offline audio samples for the level check
         run: |
-          set -eu
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-          mkdir -p app/src/androidTest/assets
-          ffmpeg -nostdin -v error -f lavfi -i "anullsrc=r=48000:cl=mono" -t 2 -c:a aac -y app/src/androidTest/assets/silence56.m4a
-          ffmpeg -nostdin -v error -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=2" -c:a aac -y app/src/androidTest/assets/tone56.m4a
+          set -euo pipefail
+          # Two seconds of mono AAC at 48 kHz. The Android test decodes both files
+          # and checks the peak, RMS and thirds for silence and a 440 Hz tone.
+          echo '8338088ef4426cd9a310b45da99402018598c7091dec0ec0b5e1e43f83a17ccb  app/src/androidTest/assets/silence56.m4a' | sha256sum -c -
+          echo '37324f784979b92cc31b9702527a671a37443a2f78cbe3b6d4f0b4791e87356e  app/src/androidTest/assets/tone56.m4a' | sha256sum -c -
       - name: Assemble emulator app and instrumentation
         run: |
           set -euo pipefail
