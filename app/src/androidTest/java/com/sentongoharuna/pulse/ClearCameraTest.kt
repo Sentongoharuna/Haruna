@@ -245,7 +245,12 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                     "Missing observed person entry: ${events.take(12)}"
                 }
                 val csv=RecognitionEventArchive.csv(app,clean).readText()
-                check(csv.startsWith("elapsed_ms,category") && csv.contains("PERSON"))
+                check(csv.startsWith("elapsed_ms,video_timestamp,category") && csv.contains("PERSON"))
+                check(Tool06Report65.accuracy(app,clean,events).contains("not evaluated"))
+                Tool06Review64.sample(app,clean,"road crossing fixture","PERSON=2")
+                check(Tool06Report65.accuracy(app,clean,events).contains("PERSON:"))
+                val report=Tool06Report65.pdf(app,clean,events)
+                check(report.length()>500L)
             }
         } finally { original.release(); labeled.release(); branded.release() }
     } finally { source.delete() }
