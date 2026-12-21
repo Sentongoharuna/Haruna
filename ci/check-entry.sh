@@ -13,7 +13,7 @@ adb shell wm size 1080x1920
 adb shell wm density 400
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-sleep 27
+sleep 39
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
@@ -24,8 +24,10 @@ test -n "$runner"
 # failure in place so the screen capture and exit status still report it.
 (
   while sleep 3; do
-    current=$(timeout 6s adb shell dumpsys window windows | grep 'mCurrentFocus=' || true)
+    current=$(timeout 6s adb shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=' || true)
     if [[ "$current" == *"Application Not Responding: com.google.android.apps.nexuslauncher"* ]] ||
+       [[ "$current" == *"Application Not Responding: Pixel Launcher"* ]] ||
+       [[ "$current" == *"Application Not Responding: com.google.android.apps.launcher"* ]] ||
        [[ "$current" == *"Application Not Responding: com.android.launcher3"* ]]; then
       echo "Restarting hung emulator launcher"
       timeout 5s adb shell am force-stop com.google.android.apps.nexuslauncher || true

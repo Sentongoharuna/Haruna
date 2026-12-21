@@ -15,12 +15,12 @@ internal class StageTab59(c:Context):Button(c){
     private val d=resources.displayMetrics.density
     fun prepare(){
         setPadding(0,0,0,0);minimumHeight=(48*d).toInt();minHeight=minimumHeight
-        isAllCaps=false;minWidth=0;minimumWidth=0;textSize=13f
+        isAllCaps=false;setHorizontallyScrolling(false);maxLines=1;minWidth=0;minimumWidth=0;textSize=13f
         background=null;stateListAnimator=null
     }
     override fun draw(canvas:Canvas){
         val active=isSelected || isPressed || isFocused
-        val cx=width/2f;val cy=height/2f
+        val cx=scrollX+width/2f;val cy=scrollY+height/2f
         val label=text.toString()
         pen.typeface=if(active)Typeface.create("sans-serif-medium",0) else Typeface.DEFAULT
         pen.textSize=13f*resources.displayMetrics.scaledDensity

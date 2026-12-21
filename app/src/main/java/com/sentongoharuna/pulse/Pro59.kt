@@ -106,22 +106,25 @@ internal class KeyFace59 {
         val d=v.resources.displayMetrics.density
         val font=v.resources.configuration.fontScale.coerceIn(.94f,1.32f)
         val h=minOf(v.height-2*d,(if(lines.size>1)44f else 38f)*d*Pro59.ratio(q)*font)
-        val x=v.width*.5f;val y=v.height*.5f
-        val pad=if(q.size==1)5*d else 8*d
+        // A centred single-line TextView can scroll over a very wide text layout.
+        // Match View.drawBackground and place the small face in viewport coordinates.
+        val x=v.scrollX+v.width*.5f;val y=v.scrollY+v.height*.5f
+        val mode=tag.startsWith("m4_") || tag.startsWith("layout21_")
+        val pad=if(mode)3*d else if(q.size==1)5*d else 8*d
         val max=(v.width-2*pad-2*d).coerceAtLeast(1f)
         val sp=when(q.size){1->11.5f;2->14f;else->12.5f}
         paint.textSize=minOf(d*sp*font,h/(if(lines.size>1)2.55f else 1.5f))
         var w=0f
         for(t in lines)w=maxOf(w,paint.measureText(t))
         if(w>max)paint.textSize=(paint.textSize*max/w).coerceAtLeast(10f*d)
-        val half=minOf(x-d,(w*.5f+pad).coerceAtLeast(20*d))
+        val half=minOf(v.width*.5f-d,(w*.5f+pad).coerceAtLeast(20*d))
         box.set(x-half,y-h*.5f,x+half,y+h*.5f)
         paint.style=Paint.Style.FILL
         if(q.surface==0 || v.isPressed || v.isFocused){
             paint.color=if(v.isPressed)0xe22d465f.toInt() else 0xca0d1722.toInt()
             c.drawRoundRect(box,h*.45f,h*.45f,paint)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=.65f*d
-            paint.color=if(v.isFocused)Color.WHITE else 0x8096b0ca.toInt()
+            paint.color=if(v.isFocused)Color.WHITE else if(mode && v.isSelected)CameraPreviewStyle.accent(v.context) else 0x8096b0ca.toInt()
             c.drawRoundRect(box,h*.45f,h*.45f,paint)
         }
         val delta=paint.textSize*1.11f
@@ -137,7 +140,7 @@ internal class KeyFace59 {
             paint.color=when{
                 !v.isEnabled->0xffb1bbc8.toInt()
                 tag=="power58" || tag=="is17_bubble" || tag=="is18_mini"->v.currentTextColor
-                tag=="monitor58"->Pro59.ink(v.context,q,true)
+                tag=="monitor58" || (mode && v.isSelected)->Pro59.ink(v.context,q,true)
                 else->Color.WHITE
             }
             c.drawText(line,x,yy,paint)
@@ -161,6 +164,10 @@ internal class MotionKey59(c:Context):android.widget.Button(c){
             !isEnabled->ShutterHead.State.WAIT
             else->ShutterHead.State.READY
         }
-        if(!Pro59.shutter(this,canvas,state,pen))super.draw(canvas)
+        canvas.save()
+        canvas.translate(scrollX.toFloat(),scrollY.toFloat())
+        val drawn=Pro59.shutter(this,canvas,state,pen)
+        canvas.restore()
+        if(!drawn)super.draw(canvas)
     }
 }

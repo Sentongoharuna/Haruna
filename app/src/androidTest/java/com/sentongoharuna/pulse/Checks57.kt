@@ -82,6 +82,25 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 waitFor("$key auto fold"){shown("mode57_handle") && shown("status57_handle") && !shown("m4_current") && !shown("f12_status_strip")}
                 shot(key+"Idle")
                 ui{
+                    for(key in listOf("power58","mode57_handle","monitor58","camera_mode_settings")){
+                        val v=requireNotNull(find(key))
+                        check(v.isShown && v.width>0 && v.height>0)
+                        val image=android.graphics.Bitmap.createBitmap(v.width,v.height,android.graphics.Bitmap.Config.ARGB_8888)
+                        val surface=android.graphics.Canvas(image)
+                        surface.translate(-v.scrollX.toFloat(),-v.scrollY.toFloat())
+                        v.draw(surface)
+                        var painted=0;var lettering=0
+                        for(y in 0 until v.height step 2)for(x in 0 until v.width step 2){
+                            val color=image.getPixel(x,y)
+                            if(android.graphics.Color.alpha(color)>120){
+                                painted++
+                                if(android.graphics.Color.green(color)>180)lettering++
+                            }
+                        }
+                        image.recycle()
+                        Log.i("DU_DESIGN","59 paint "+key+" "+painted+" "+lettering)
+                        check(painted>80 && lettering>4){"Missing label "+key}
+                    }
                     val dock=requireNotNull(find("field58_dock") as? ViewGroup)
                     check(dock.background==null && dock.childCount==6)
                     for(i in 0 until 6){

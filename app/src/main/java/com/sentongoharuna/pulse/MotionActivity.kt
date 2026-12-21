@@ -45,7 +45,7 @@ class MotionActivity:AppCompatActivity(),TextureView.SurfaceTextureListener{
         cameraThread.start();worker=Handler(cameraThread.looper)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val root=FrameLayout(this).apply {setBackgroundColor(0xff061523.toInt())}
-        val bar=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL;setBackgroundColor(0xe0091923.toInt())}
+        val bar=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER_HORIZONTAL;background=null}
         val status=LinearLayout(this).apply {tag="is17_motion_bar";orientation=LinearLayout.VERTICAL;setBackgroundColor(0xe0091923.toInt())}
         preview=TextureView(this).apply {surfaceTextureListener=this@MotionActivity}
         fun textLine(initial:String)=TextView(this).apply {

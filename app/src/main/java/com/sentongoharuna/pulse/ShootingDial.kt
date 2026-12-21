@@ -46,7 +46,7 @@ internal class ShootingDial(
         cornerRadius=dp(14).toFloat()
         setStroke(dp(1).coerceAtLeast(1),if(active)CameraPreviewStyle.accent(host) else skin.border)
     }
-    private fun key(label:String,id:String,active:Boolean=false,action:()->Unit)=TextView(host).apply {
+    private fun key(label:String,id:String,active:Boolean=false,action:()->Unit)=Chip59(host).apply {
         text=label;tag=id;gravity=Gravity.CENTER
         setTextColor(if(active)CameraPreviewStyle.accent(host) else Color.WHITE);textSize=13f
         isFocusable=true;minHeight=dp(48);minWidth=dp(48);includeFontPadding=false
@@ -104,7 +104,7 @@ internal class ShootingDial(
     private lateinit var bar57:HorizontalScrollView
     private var expandedFace:android.graphics.drawable.Drawable?=null
     private val compact=Chip59(host).apply{
-        tag="mode57_handle";gravity=Gravity.CENTER;isFocusable=true;isSingleLine=true
+        tag="mode57_handle";gravity=Gravity.CENTER;isFocusable=true;maxLines=1;setHorizontallyScrolling(false)
         minHeight=dp(48)
         setOnClickListener{show57()}
         setOnLongClickListener{controller?.settings();true}
@@ -112,7 +112,7 @@ internal class ShootingDial(
     private val tray58=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false;tag="tray58"}
     private fun pad58(title:String,key:String,stage:Int)=Chip59(host).apply{
         tag=key;text=title
-        gravity=Gravity.CENTER;isSingleLine=true;textSize=12f;isFocusable=true
+        gravity=Gravity.CENTER;maxLines=1;setHorizontallyScrolling(false);textSize=12f;isFocusable=true
         typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
         minHeight=dp(48);setTextColor(Color.WHITE)
         isSoundEffectsEnabled=false

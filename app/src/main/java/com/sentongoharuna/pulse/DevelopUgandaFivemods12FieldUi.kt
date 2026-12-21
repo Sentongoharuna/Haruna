@@ -456,7 +456,8 @@ object DevelopUgandaFivemods12CameraShell {
         val settings = FinderKey(activity).apply {
             text = "Settings ▾"
             isAllCaps = false
-            isSingleLine = true
+            maxLines = 1
+            setHorizontallyScrolling(false)
             tag = "camera_mode_settings"
             contentDescription = "Open ${identity.name} settings"
             setTextColor(DevelopUgandaFivemods8Theme.content)
