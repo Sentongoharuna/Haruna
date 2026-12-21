@@ -11,7 +11,7 @@ internal object Camera65Layout {
     fun shape(c:Context)=if(c.resources.configuration.screenWidthDp>=600)"unfolded" else "folded"
     private fun key(c:Context,name:String)="cam65.${shape(c)}.$name"
     fun hand(c:Context)=prefs(c).getString(key(c,"hand"),"Both")?.takeIf{it in hands} ?:"Both"
-    fun level(c:Context)=prefs(c).getString(key(c,"level"),"Middle")?.takeIf{it in levels} ?:"Middle"
+    fun level(c:Context)=prefs(c).getString(key(c,"level"),"Pro")?.takeIf{it in levels} ?:"Pro"
     fun haptic(c:Context)=prefs(c).getString("cam65.haptic","Light")?.takeIf{it in haptics} ?:"Light"
     fun top(c:Context,id:String):Boolean=prefs(c).getBoolean(key(c,"top.$id"),
         when(level(c)){"Beginner"->id in setOf("AF","Mode");"Middle"->id in setOf("AF","Mode","Q");else->true})

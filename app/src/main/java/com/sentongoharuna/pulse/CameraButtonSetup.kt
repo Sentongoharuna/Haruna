@@ -94,7 +94,7 @@ internal object CameraButtonSetup {
                 setOnClickListener{
                     AlertDialog.Builder(camera).setTitle("Reset $shape controls?")
                         .setMessage("Current: ${Camera65Layout.hand(camera)} · ${Camera65Layout.level(camera)}.\n"+
-                            "After reset: Both · Middle. The other screen keeps its layout.")
+                            "After reset: Both · Pro. The other screen keeps its layout.")
                         .setNegativeButton("Keep layout",null)
                         .setPositiveButton("Reset this screen"){_,_->Camera65Layout.reset(camera);render()}.show()
                 }
