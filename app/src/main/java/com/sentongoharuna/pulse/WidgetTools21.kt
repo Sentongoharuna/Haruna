@@ -12,7 +12,7 @@ internal object WidgetTools21 {
     private val options=listOf("Engine","Island","Photo","Video","Pro video","Expert photo","Studio","Health","Run sheet","Review","Slow motion","Hyperlapse")
     private val slots=listOf(R.id.widget21_first,R.id.widget21_second,R.id.widget21_third)
     private val displays=listOf("Automatic","Expanded","Compact")
-    private val lampStyles=listOf("Glass","Pin lights","Bars")
+    private val lampStyles=listOf("Glass","Pin lights","Signal bars")
     private val banks=listOf("Camera","Readiness","Budget","Next shot")
     private fun index(p:SharedPreferences,s:String,d:Int,n:Int)=p.getInt("widget21."+s,d).coerceIn(0,n-1)
     fun controls(a:Activity,body:LinearLayout,redraw:()->Unit){
@@ -99,9 +99,12 @@ internal object WidgetTools21 {
             val colour=pair.second
             pen.shader=null;pen.color=0xff07101c.toInt()
             if(style==2){
-                canvas.drawRoundRect(x-11f,7f,x+11f,44f,5f,5f,pen)
-                pen.color=colour;pen.alpha=if(bright)255 else 145
-                for(j in 0..2)canvas.drawRoundRect(x-7f,11f+10*j,x+7f,19f+10*j,2f,2f,pen)
+                canvas.drawRoundRect(x-13f,5f,x+13f,46f,5f,5f,pen)
+                pen.color=0xff536477.toInt();pen.style=Paint.Style.STROKE;pen.strokeWidth=1.5f
+                canvas.drawRoundRect(x-13f,5f,x+13f,46f,5f,5f,pen)
+                pen.style=Paint.Style.FILL
+                pen.color=colour;pen.alpha=if(bright)255 else 120
+                for(j in 0..4)canvas.drawRoundRect(x-8f,36f-j*6f,x+8f,40f-j*6f,1f,1f,pen)
             }else{
                 pen.color=0xff74899b.toInt();canvas.drawCircle(x,26f,15f,pen)
                 pen.color=0xff04101a.toInt();canvas.drawCircle(x,25f,14f,pen)
