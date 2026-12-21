@@ -353,6 +353,7 @@ object DevelopUgandaDeliveryQueue {
 
     private fun notifyChanged(context: Context) {
         context.sendBroadcast(Intent(ACTION_CHANGED).setPackage(context.packageName))
+        Panel58.refresh(context)
     }
 
     private fun toJson(item: DevelopUgandaQueuedDelivery) = JSONObject()

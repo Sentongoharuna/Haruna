@@ -1637,13 +1637,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
         )
 
         modeConsole.attach(liveDeck,root,previewView,resolution.button())
-        liveDeck.addView(
-            recordArea,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(118)
-            )
-        )
+        modeConsole.transport(liveDeck,recordArea,dp(118))
 
         // Additive navigation only.  The existing Live controls and its
         // CameraX/telemetry pipeline are left in their original order.

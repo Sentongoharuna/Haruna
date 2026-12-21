@@ -32,7 +32,7 @@ internal class MainExposureScale(
     private val theme = DevelopUgandaFivemods8Theme
     private val accent = DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.MAIN).chromeAccentColor
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
         textSize = 12f * resources.displayMetrics.scaledDensity * DevelopUgandaAppearance.textSize(context).scale
     }
     private val fade = Runnable { animate().alpha(0f).setDuration(180).withEndAction { dismiss() }.start() }
@@ -46,7 +46,8 @@ internal class MainExposureScale(
         tag = if (expanded) "main_ev_scale" else "main_ev_value"
         isFocusable = true
         isClickable = true
-        background = DevelopUgandaBroadcastPresentation.workflowPanel(android.graphics.Color.TRANSPARENT)
+        background = if(!expanded && Pro59.spec(context).surface==0)ToolFace60(this)
+            else DevelopUgandaBroadcastPresentation.workflowPanel(android.graphics.Color.TRANSPARENT)
         describe()
     }
 

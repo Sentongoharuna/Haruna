@@ -18,6 +18,8 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     }
     fun useFont(face:Typeface){label.typeface=face}
     private val arc=RectF()
+    private val face60=ToolFace60(this)
+    private val bound60=RectF()
     var line=""
     var hue=SignalLights.MINT
     var model30:Instrument30?=null
@@ -63,11 +65,19 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
         val morph=if(motion && liquid && !minimal)((time-changed)/230f).coerceIn(0f,1f) else 1f
         if(morph<1f)postInvalidateOnAnimation()
         ink.style=Paint.Style.FILL
+        val skin60=Pro59.spec(context)
+        if(skin60.surface==0){
+            bound60.set(d,edge,w-d,height-edge)
+            face60.alpha=alphaFill
+            face60.render(canvas,bound60,if(skin60.outline)hue else rim)
+        }else{
         ink.color=(alphaFill shl 24) or (surface and 0x00ffffff)
         canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
         ink.style=Paint.Style.STROKE;ink.strokeWidth=d
         ink.color=rim
         canvas.drawRoundRect(d,edge,w-d,height-edge,half,half,ink)
+        }
+        ink.style=Paint.Style.STROKE;ink.strokeWidth=d
         val instrument=model30
         if(instrument!=null && !minimal && w>95*d){
             val y=height-edge-3.5f*d

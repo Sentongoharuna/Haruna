@@ -109,7 +109,27 @@ internal class ShootingDial(
         setOnClickListener{show57()}
         setOnLongClickListener{controller?.settings();true}
     }
-    private val tray58=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false;tag="tray58"}
+    private val tray58=EdgeTray60(host)
+    private var capture60:FrameLayout?=null
+    fun mount60(target:FrameLayout){capture60=target;style57()}
+    private fun position60(side:Boolean){
+        val target=capture60
+        val q=Pro59.spec(host)
+        val style=InterfaceSkin.active(host)
+        val meters=style.instrument30!=null && style.flag("meters30") && style.cameraDepth!="Flat"
+        val edge=target!=null && q.edge!=2 && !meters && resources.configuration.screenWidthDp>=256
+        tray58.mirrored=q.edge==1
+        if(edge!=tray58.docked){
+            (tray58.parent as? ViewGroup)?.removeView(tray58)
+            tray58.docked=edge
+            if(edge)requireNotNull(target).addView(tray58,FrameLayout.LayoutParams(-1,-1))
+            else addView(tray58,0,LayoutParams(-1,-2))
+        }
+        extra60.visibility=if(edge && side && q.quick!=3)VISIBLE else GONE
+        extra60.text=when(q.quick){1->"Appearance";2->"Review";else->"Widget"}
+        extra60.contentDescription="Open "+extra60.text
+        tray58.requestLayout()
+    }
     private fun pad58(title:String,key:String,stage:Int)=Chip59(host).apply{
         tag=key;text=title
         gravity=Gravity.CENTER;maxLines=1;setHorizontallyScrolling(false);textSize=12f;isFocusable=true
@@ -125,6 +145,19 @@ internal class ShootingDial(
     }
     private val power=pad58("Prepare","power58",1)
     private val monitor=pad58("Monitor","monitor58",0)
+    private val extra60=pad58("Widget","key60_jump",0).apply{
+        setOnClickListener{
+            val c=controller?:return@setOnClickListener
+            if(c.isRolling || ModeFaces.session()!=null)return@setOnClickListener
+            c.feedback("open")
+            when(Pro59.spec(host).quick){
+                1->Pro59.edit(host,c.page)
+                2->Field58.show(host,c.page,4)
+                else->host.startActivity(Field58.open(host,c.page).putExtra("preview58",true))
+            }
+        }
+        setOnLongClickListener{controller?.let{if(!it.isRolling)Pro59.edit(host,it.page)};true}
+    }
     private var powerLabel=""
     fun power58(sample:SignalLights.Sample?){
         val p=sample?.percent
@@ -214,6 +247,8 @@ internal class ShootingDial(
         val page=controller?.page?:Cam19.MAIN
         val side=Field58.on(host,page,"tiles") && resources.configuration.screenWidthDp>=298
         allowPower=Field58.on(host,page,"power")
+        position60(side)
+        for(k in listOf(power,monitor,compact,extra60))k.invalidate()
         for(v in listOf(power,monitor)){
             v.visibility=if(side)VISIBLE else GONE
             v.background=Field58.face(host,CameraPreviewStyle.accent(host),20).apply{alpha=210}
@@ -361,6 +396,8 @@ internal class ShootingDial(
         compact.ellipsize=android.text.TextUtils.TruncateAt.END
         tray58.addView(compact,LayoutParams(-2,-2).apply{marginStart=dp(6);marginEnd=dp(6)})
         tray58.addView(monitor,LayoutParams(span,dp(48)))
+        tray58.addView(extra60,LayoutParams(span,dp(48)))
+        extra60.visibility=GONE
         addView(tray58,LayoutParams(-1,-2))
         addView(hint,LayoutParams(-1,-2))
         addView(rail,LayoutParams(-1,-2))

@@ -74,6 +74,7 @@ internal class CameraToolsMenu(
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
         val numbered = id.startsWith("numbered_tool_") && title.firstOrNull()?.isDigit() == true
         DevelopUgandaBroadcastPresentation.workflowAction(this, primary = !numbered, accent = accent)
+        if(id=="numbered_tools_touch" && Pro59.spec(camera).surface==0)background=ToolFace60(this)
         if (numbered) {
             WorkflowMenuStyle.label(this, title.substringBefore('\n'), title.substringAfter('\n', ""), accent)
         }
@@ -288,7 +289,7 @@ internal class CameraToolsMenu(
         }
         val decor = camera.window.decorView
         val tags = CameraControlSpace.fixedControls + if (expanded) emptyList() else listOf("du.live.coach")
-        val obstacles = tags.mapNotNull { CameraControlSpace.rect(root, decor.findViewWithTag<View>(it)) }
+        val obstacles = (tags+listOf("is17_pill","is17_bubble","is18_mini","capture60","m4_console")).mapNotNull { CameraControlSpace.rect(root, decor.findViewWithTag<View>(it)) }
             .onEach { it.inset(-dp(4), -dp(4)) }
         val wide = area.width() >= dp(600)
         val width = if (expanded) {

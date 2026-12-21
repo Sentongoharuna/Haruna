@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29869' in gradle and 'versionName = "298.69-pro"' in gradle,
+need('versionCode = 29870' in gradle and 'versionName = "298.70-edge"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -773,7 +773,7 @@ for anchor in (
 need('tag = "v244_cinema_status_strip"' in cinema_control and
      'strip.visibility = View.VISIBLE' not in cinema_control,
      "duplicate cinema status strip can return")
-action_slice = camera[camera.index('actionRow = row().apply'):camera.index('bottomDeck.addView(actionRow)')]
+action_slice = camera[camera.index('actionRow = row().apply'):camera.index('modeConsole.transport(bottomDeck,actionRow,dp(94))')]
 need(action_slice.count('actionRow.addView(') == 1 and
      'actionRow.addView(\n            lensButton' not in action_slice and
      'actionRow.addView(\n            torchButton' not in action_slice,
@@ -851,6 +851,7 @@ signal_phase=(ROOT / "app/src/main/res/layout/du_signal_phase.xml").read_text(en
 need('<android.widget.ImageView android:id="@+id/widget21_lamps"' in signal_phase,
      "Android widget lamps require a framework ImageView even in an AppCompat host")
 hardware_shaders = {
+    "Edge60.kt": {"LinearGradient": 2},
     # Ceramic reflections are restricted to these cached UI shaders.
     "Instruments30.kt": {"LinearGradient": 2, "RadialGradient": 3, "SweepGradient": 1},
     "ConsoleStyle.kt": {"LinearGradient": 1, "SweepGradient": 1},
@@ -913,7 +914,7 @@ for filename, markers in {
     for token in markers:
         need(token in read(filename), filename+" missing Camera 58 feature "+token)
 picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
-for marker in ("codex/du29869-camera59", '["gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.69-pro", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du29870-camera60", '["gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.70-edge", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -923,18 +924,18 @@ for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "va
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera59"' in gradle and
-     'DU Camera 59' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera59' in recovery_workflow,
-     "Camera 59 must install beside Camera 31")
+need('applicationIdSuffix = ".camera60"' in gradle and
+     'DU Camera 60' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera60' in recovery_workflow,
+     "Camera 60 must install beside Camera 31")
 for anchor in (
-    "      - 'codex/du29869-regression'",
-    'versionCode = 29869',
-    'versionName = "298.69-pro"',
+    "      - 'codex/du29870-regression'",
+    'versionCode = 29870',
+    'versionName = "298.70-edge"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29869-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29870-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1336,7 +1337,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.69-pro",
+    "release": "298.70-edge",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),
@@ -1377,6 +1378,14 @@ for file, tokens in {
     "DevelopUgandaGeneralHubActivity.kt": ["header59.home","home_camera_controls59","Workflow59(this)"],
     "FieldMonitor58Activity.kt": ["pro59Size","pro59Diameter","pro59Surface","pro59Labels","pro59Sections"],
     "ShutterHead.kt": ["Pro59.shutter"],
+}.items():
+    for token in tokens: need(token in read(file),file+" requires "+token)
+for file,tokens in {
+    "Edge60.kt":["class ToolFace60","class EdgeTray60","override fun onLayout"],
+    "ShootingDial.kt":["key60_jump","position60(side)","tray58.docked"],
+    "LiveIsland.kt":["modes57.alert!=null && Pro59.spec(a).oneAlert"],
+    "MonitorWidget58.kt":["Widget60.gauge","Widget60.stages","Widget60.shortcuts","setChronometer"],
+    "Widget60.kt":["Dual meter","Ring","Scale","intArrayOf(1,3,5,0,2,4)"],
 }.items():
     for token in tokens: need(token in read(file),file+" requires "+token)
 print("PASS: committed-source contracts verified")

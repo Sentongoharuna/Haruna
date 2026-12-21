@@ -137,9 +137,10 @@ internal object CameraPreviewStyle {
             (radius-inset).coerceAtLeast(0f),inset,false,skin)
         val padding = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
         view.backgroundTintList = null
-        view.background = clear
+        val coat=if(Pro59.spec(view.context).surface==0 && cameraContext(view.context))ToolFace60(view) else clear
+        view.background = coat
         view.setPadding(padding[0], padding[1], padding[2], padding[3])
-        view.setTag(R.id.du_camera_clear_edge, clear)
+        view.setTag(R.id.du_camera_clear_edge, coat)
     }
 
     fun action(view: TextView, accent: Int, primary: Boolean) {

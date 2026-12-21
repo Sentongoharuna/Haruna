@@ -528,15 +528,26 @@ internal class ViewfinderControls(
         val margin = minOf(height * .20f, dp(22).toFloat())
         val tickY = if (expanded && dial != null) margin + (dial.indices.last - dial.index).toFloat() /
             (dial.indices.last - dial.indices.first) * (height - 2 * margin) else height / 2f
-        val y = (anchor - tickY).roundToInt().coerceIn(top, bottom - height)
-        val x = if (preferences.getBoolean("main_ev_left", false)) left else right - width
+        val prefs60=Pro59.spec(camera)
+        val preferLeft=preferences.getBoolean("main_ev_left",false) xor (prefs60.edge==1)
+        val x = if (preferLeft) left else right - width
+        val compact60=if(!expanded && prefs60.edge!=2){
+            val avoid=(CameraControlSpace.fixedControls+listOf("is17_pill","is17_bubble","is18_mini","numbered_tools_panel",
+                "du.live.coach","tray58","m4_console","upper57")).mapNotNull{
+                CameraControlSpace.rect(root,camera.window.decorView.findViewWithTag<View>(it))
+            }.onEach{it.inset(-dp(4),-dp(4))}
+            val rail=android.graphics.Rect(x,top,x+width,bottom)
+            val span=dp(if(dial==null)100 else 152)
+            CameraControlSpace.slot(rail,avoid,listOf(width),span,span,preferRight=!preferLeft)
+        }else null
+        val y = compact60?.top ?: (anchor - tickY).roundToInt().coerceIn(top, bottom - height)
         val gap = dp(4)
         val innerWidth = right - left - width - gap
-        val badgeWidth = if (dial == null) width else minOf(dp(92), innerWidth)
+        val badgeWidth = if (compact60!=null || dial == null) width else minOf(dp(92), innerWidth)
         val z = maxOf(preview.z, record?.z ?: 0f) + dp(12)
         if (badgeWidth >= dp(48)) {
-            val bx = if (dial == null) x else if (x == left) x + width + gap else x - badgeWidth - gap
-            val by = if (expanded && height >= dp(144)) y + dp(96) else y
+            val bx = if (compact60!=null || dial == null) x else if (x == left) x + width + gap else x - badgeWidth - gap
+            val by = if(compact60!=null && dial!=null)y+dp(52) else if (expanded && height >= dp(144)) y + dp(96) else y
             // On a short expanded ruler the other actions use this same column.
             val ax = if (expanded && height < dp(144)) {
                 if (x == left) x + width + gap + minOf(dp(110), innerWidth) + gap
@@ -547,11 +558,11 @@ internal class ViewfinderControls(
                     tag = "main_aperture_value"; minHeight = 0; minimumHeight = 0; textSize = 14f
                 }
                 if (!expanded) {
-                    val zoomWidth = minOf(dp(64), right-left)
+                    val zoomWidth = if(compact60!=null)width else minOf(dp(64), right-left)
                     val horizontal = if (x==left && dial!=null || dial==null && preferences.getBoolean("main_ev_left",false))
                         ax+badgeWidth+gap else ax-zoomWidth-gap
-                    val stacked = if (by+dp(98)<=bottom) by+dp(50) else by-dp(50)
-                    val inline = horizontal>=left && horizontal+zoomWidth<=right
+                    val stacked = if(compact60!=null)by+dp(52) else if (by+dp(98)<=bottom) by+dp(50) else by-dp(50)
+                    val inline = compact60==null && horizontal>=left && horizontal+zoomWidth<=right
                     if (inline || stacked>=top && stacked+dp(48)<=bottom) {
                         val zoom = button(camera.zoomCaption()) { openZoom() }.apply {
                             tag="main_zoom_value"; contentDescription="Zoom and active lens"; minHeight=0; minimumHeight=0
@@ -1044,6 +1055,7 @@ internal class ViewfinderControls(
     private fun button(caption: String, edge: Int = theme.outline, action: () -> Unit) = Button(camera).apply {
         text = caption; isAllCaps = false
         DevelopUgandaBroadcastPresentation.workflowAction(this, primary = edge == accent, accent = accent)
+        if(Pro59.spec(camera).surface==0)background=ToolFace60(this)
         minWidth = dp(54); minimumWidth = dp(54)
         minHeight = dp(54); minimumHeight = dp(54)
         setOnClickListener { CameraButtonSetup.feedback(this); action() }

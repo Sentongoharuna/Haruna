@@ -457,7 +457,10 @@ object DevelopUgandaResponsiveDeviceLayout {
         current.rightMargin = 0
         current.bottomMargin = 0
 
-        if (windowState.resolved == Resolved.ORDINARY_PHONE && !windowState.hasPhysicalFold) {
+        val edge60=deck.tag in listOf("v237_camera_deck","v237_live_deck") &&
+            Pro59.spec(activity).edge!=2 && !windowState.isSeparating && !windowState.isOccluding &&
+            windowState.foldAxis!=FoldAxis.HORIZONTAL
+        if (edge60 || windowState.resolved == Resolved.ORDINARY_PHONE && !windowState.hasPhysicalFold) {
             current.width = ViewGroup.LayoutParams.MATCH_PARENT
             deck.layoutParams = current
             return
@@ -513,7 +516,8 @@ object DevelopUgandaResponsiveDeviceLayout {
         lp.gravity = Gravity.TOP or Gravity.START
         lp.leftMargin = 0
         lp.rightMargin = 0
-        if (windowState.resolved == Resolved.ORDINARY_PHONE && !windowState.hasPhysicalFold) {
+        if ((Pro59.spec(activity).edge!=2 && !windowState.isSeparating && !windowState.isOccluding && strip.tag=="camera_status_lane") ||
+            windowState.resolved == Resolved.ORDINARY_PHONE && !windowState.hasPhysicalFold) {
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT
         } else {
             val rootWidth = root.width.takeIf { it > 0 } ?: windowState.bounds.width()

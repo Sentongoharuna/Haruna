@@ -16,15 +16,16 @@ internal object Pro59 {
         val size:Int=0,val surface:Int=0,val detail:Boolean=true,
         val glyph:Int=0,val names:Int=0,val tint:Int=0,val mark:Int=0,
         val release:Int=0,val diameter:Int=0,val contrast:Boolean=true,
-        val flow:Int=0,val sections:Boolean=true,val jumps:Boolean=true
+        val flow:Int=0,val sections:Boolean=true,val jumps:Boolean=true,
+        val edge:Int=0,val quick:Int=0,val outline:Boolean=true,val oneAlert:Boolean=true
     )
     fun read(c:Context,p:Cam19?):Spec {
         val f=Field58
         fun index(k:String,n:Int=3)=f.index(c,p,"pro59"+k,n)
         fun on(k:String)=f.on(c,p,"pro59"+k)
-        return Spec(index("Size"),index("Surface"),on("Short"),index("Icon"),index("Labels"),
+        return Spec(index("Size"),index("Surface",4),on("Short"),index("Icon"),index("Labels"),
             index("Ink"),index("Active"),index("Release"),index("Diameter"),on("Edge"),
-            index("Home"),on("Sections"),on("Jumps"))
+            index("Home"),on("Sections"),on("Jumps"),index("Place"),index("Quick",4),on("Trim"),on("Alert"))
     }
     private val sessions=WeakHashMap<Context,Spec>()
     fun attach(c:Context,p:Cam19){sessions[c]=read(c,p)}
@@ -82,6 +83,7 @@ internal class KeyFace59 {
         typeface=Typeface.create("sans-serif",Typeface.NORMAL);textAlign=Paint.Align.CENTER
     }
     private val box=RectF()
+    private var tool:ToolFace60?=null
     private var old=""
     private var detail=false
     private var lines=listOf<String>()
@@ -117,10 +119,16 @@ internal class KeyFace59 {
         var w=0f
         for(t in lines)w=maxOf(w,paint.measureText(t))
         if(w>max)paint.textSize=(paint.textSize*max/w).coerceAtLeast(10f*d)
-        val half=minOf(v.width*.5f-d,(w*.5f+pad).coerceAtLeast(20*d))
+        val corner=tag in listOf("mode57_handle","monitor58","power58","key60_jump","camera_mode_settings","v287_main_q_button")
+        val half=if(corner && q.surface==0 && q.edge!=2)minOf(v.width*.5f-2*d,if(tag=="mode57_handle" || tag=="power58" || tag=="key60_jump" || tag=="monitor58")49*d else 38*d)
+            else minOf(v.width*.5f-d,(w*.5f+pad).coerceAtLeast(20*d))
         box.set(x-half,y-h*.5f,x+half,y+h*.5f)
         paint.style=Paint.Style.FILL
-        if(q.surface==0 || v.isPressed || v.isFocused){
+        if(q.surface==0){
+            val key=tool ?: ToolFace60(v).also{tool=it}
+            val tint=if(q.outline)CameraPreviewStyle.accent(v.context) else 0xff95aabb.toInt()
+            key.render(c,box,tint)
+        }else if(q.surface==3 || v.isPressed || v.isFocused){
             paint.color=if(v.isPressed)0xe22d465f.toInt() else 0xca0d1722.toInt()
             c.drawRoundRect(box,h*.45f,h*.45f,paint)
             paint.style=Paint.Style.STROKE;paint.strokeWidth=.65f*d
@@ -130,7 +138,9 @@ internal class KeyFace59 {
         val delta=paint.textSize*1.11f
         var yy=y-(paint.ascent()+paint.descent())*.5f-(lines.size-1)*delta*.5f
         for(t in lines){
-            val line=if(paint.measureText(t)>max)TextUtils.ellipsize(t,paint,max,TextUtils.TruncateAt.END).toString() else t
+            val limit=minOf(max,2*half-4*d).coerceAtLeast(d)
+            if(paint.measureText(t)>limit)paint.textSize=(paint.textSize*limit/paint.measureText(t)).coerceAtLeast(10f*d)
+            val line=if(paint.measureText(t)>limit)TextUtils.ellipsize(t,paint,limit,TextUtils.TruncateAt.END).toString() else t
             if(q.surface==1){
                 paint.color=0xf0121720.toInt();paint.style=Paint.Style.STROKE
                 paint.strokeWidth=1.5f*d;paint.strokeJoin=Paint.Join.ROUND
@@ -140,7 +150,7 @@ internal class KeyFace59 {
             paint.color=when{
                 !v.isEnabled->0xffb1bbc8.toInt()
                 tag=="power58" || tag=="is17_bubble" || tag=="is18_mini"->v.currentTextColor
-                tag=="monitor58" || (mode && v.isSelected)->Pro59.ink(v.context,q,true)
+                tag=="monitor58" || tag=="key60_jump" || (mode && v.isSelected)->Pro59.ink(v.context,q,true)
                 else->Color.WHITE
             }
             c.drawText(line,x,yy,paint)

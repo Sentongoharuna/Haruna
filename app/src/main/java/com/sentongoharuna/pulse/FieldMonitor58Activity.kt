@@ -133,7 +133,7 @@ class FieldMonitor58Activity:Activity(){
         appearance=state?.getBoolean("appearance59") ?: intent.getBooleanExtra("appearance59",false)
         preview=state?.getBoolean("preview") ?: intent.getBooleanExtra("preview58",false)
         size=(state?.getInt("size") ?: if(wide)2 else 1).coerceIn(0,2)
-        index=(state?.getInt("index") ?: Panel58.page(this,widget)).coerceIn(0,2)
+        index=(state?.getInt("index") ?: Panel58.page(this,widget)).coerceIn(0,5)
         shared=state?.getBoolean("shared")?:false
         val base=FrameLayout(this).apply{setBackgroundColor(f.bg)}
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
@@ -151,7 +151,15 @@ class FieldMonitor58Activity:Activity(){
         out.putInt("size",size);out.putBoolean("preview",preview);out.putBoolean("shared",shared)
         super.onSaveInstanceState(out)
     }
-    override fun onResume(){super.onResume();load()}
+    private val live60=object:Runnable{
+        override fun run(){
+            if(isFinishing || isDestroyed)return
+            if(!appearance && hasWindowFocus() && !scroll.isPressed && f.on(this@FieldMonitor58Activity,cam,"refresh60"))load()
+            scroll.postDelayed(this,15000L)
+        }
+    }
+    override fun onResume(){super.onResume();load();scroll.postDelayed(live60,15000L)}
+    override fun onPause(){scroll.removeCallbacks(live60);super.onPause()}
     override fun onDestroy(){generation++;super.onDestroy()}
     private fun launch(i:Intent){
         if(ModeFaces.session()!=null){Toast.makeText(this,"Finish the active recording first",Toast.LENGTH_SHORT).show();return}
@@ -301,14 +309,15 @@ class FieldMonitor58Activity:Activity(){
         tile.tag="fm58_preview"
         fun bind(id:Int,action:()->Unit){tile.findViewById<View>(id).setOnClickListener{WorkflowTouch.action(it);action()}}
         bind(R.id.fm58_camera){selectCamera(f.cameras[(cam.ordinal+1)%5])}
-        bind(R.id.fm58_next){
-            index=(index+1)%3
+        fun page60(i:Int){
+            index=i
             if(widget!=0){Panel58.set(a,widget,cam,index);Panel58.refresh(a)}
-            draw()
+            draw(true)
         }
+        bind(R.id.fm58_next){page60((index+1)%6)}
         bind(R.id.fm58_refresh){load()}
-        for((k,n)in listOf(R.id.fm58_title to 0,R.id.fm58_stamp to 0,R.id.fm58_prepare to 1,
-            R.id.fm58_body to intArrayOf(1,3,5)[index],R.id.fm58_direct to 3,R.id.fm58_review to 4)){
+        val shortcuts=listOf(R.id.fm58_prepare,R.id.fm58_direct,R.id.fm58_review).zip(Widget60.shortcuts(a,cam,index))
+        for((k,n)in listOf(R.id.fm58_title to 0,R.id.fm58_stamp to 0,R.id.fm58_body to Widget60.stages[index])+shortcuts){
             bind(k){stage=n;preview=false;draw()}
         }
         val width=intArrayOf(240,319,390)[size].coerceAtMost(if(wide)resources.configuration.screenWidthDp/2-45 else resources.configuration.screenWidthDp-30)
@@ -317,7 +326,27 @@ class FieldMonitor58Activity:Activity(){
         pair("Pin widget","pin","Next reading","next",{
             Panel58.pin(a)
         },{tile.findViewById<View>(R.id.fm58_next).performClick()})
-        textLine("Tap Camera to switch views. Use ↻ for a fresh reading. Each new home widget starts on Main and remembers its own camera and page.")
+        eyebrow("Readings   /   "+f.steps[Widget60.stages[index]])
+        for(ids in Widget60.pages.indices.chunked(3)){
+            val rail=box(false)
+            for(i in ids)rail.place(key(Widget60.pages[i],"page60_"+i,index==i){page60(i)},48,if(i%3==0)0 else 4,1f)
+            place(rail,-2,5)
+        }
+        textLine("Tap the reading to open its stage. Each new home widget starts on Main and remembers its own camera and page. Tap ↻ for a fresh reading.")
+        pair(if(shared)"Shared defaults" else "This camera","widgetScope",if(shared)"Reset defaults" else "Use shared","widgetReset",{
+            shared=!shared;draw(true)
+        },{
+            val edit=prefs.edit()
+            for(id in listOf("row60","gauge60","clock60","track60","second60","refresh60","quick","colour","shortcut"))
+                edit.remove(f.pref(scope)+id)
+            edit.apply();changed()
+        })
+        cycle("gauge60","Instrument",Widget60.styles)
+        cycle("row60","Stage shortcuts",Widget60.keys)
+        switch("clock60","Recording timer")
+        switch("second60","Secondary measurement")
+        switch("track60","Page indicator")
+        switch("refresh60","Refresh in workspace")
         switch("quick","Expanded shortcuts")
         cycle("shortcut","Launch mode",f.actions.map{it.title})
         cycle("colour","Accent",f.themes)
@@ -339,8 +368,12 @@ class FieldMonitor58Activity:Activity(){
             "Changes apply to "+name+". Tap This camera to edit shared defaults.")
         eyebrow("Viewfinder")
         cycle("pro59Size","Control size",listOf("Compact","Small","Full"))
-        cycle("pro59Surface","Button style",listOf("Matte","Text only","Skin"))
+        cycle("pro59Surface","Button style",listOf("Tools 1–12","Text only","Skin","Matte"))
         switch("pro59Short","Short key labels")
+        cycle("pro59Place","Position",listOf("Edges","Mirror edges","Classic row"))
+        cycle("pro59Quick","Corner shortcut",listOf("Widget","Appearance","Review","Off"))
+        switch("pro59Trim","Camera colour on edges")
+        switch("pro59Alert","Single Island warning")
         eyebrow("Record")
         cycle("pro59Release","Shutter",listOf("Classic","Fine ring","Skin"))
         val style=f.index(a,scope,"pro59Release",3)
@@ -367,7 +400,7 @@ class FieldMonitor58Activity:Activity(){
         root.removeAllViews()
         val head=box(false)
         val title=box()
-        title.place(words("DU  /  59    +    "+name.uppercase(Locale.ROOT),12,ink,true))
+        title.place(words("DU  /  60    +    "+name.uppercase(Locale.ROOT),12,ink,true))
         title.place(words(if(appearance)"Appearance" else if(preview)"Widget studio" else "Field Monitor",24),-2,2)
         head.place(title,-2,0,1f)
         head.addView(key(if(preview || appearance)"Monitor" else "Widget","widget",preview || appearance){if(appearance)appearance=false else preview=!preview;draw()},LinearLayout.LayoutParams(dp(84),dp(48)))

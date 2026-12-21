@@ -1945,7 +1945,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         val startupState = TextView(this).apply {
             tag = "gi5_camera_startup_state"
-            text = "DU CAMERA 59   /   V298.69\nOPENING CAMERA • CHECKING DEVICE"
+            text = "DU CAMERA 60   /   V298.70\nOPENING CAMERA • CHECKING DEVICE"
             contentDescription = "Camera is opening"
             gravity = Gravity.CENTER
             textSize = 13f
@@ -2776,6 +2776,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
     }
 
     internal fun studioPreview() = previewView
+    internal fun revealLensKeys60(y:Float){if(mainControlsEnabled() && !operatorLocked)viewfinderControls?.onFocusTap(y)}
     internal fun openImagingLab(mode: ImagingMode? = null) {
         if (proPhotosPending) { toast("Finish the photo sequence before opening Imaging Lab"); return }
         val intent = Intent(this, ImagingLabActivity::class.java)
@@ -6007,7 +6008,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         }
         if(mainControlsEnabled() || isAdditiveCameraPage())modeConsole.attach(bottomDeck,root,previewView,resolution.button())
         else bottomDeck.addView(resolution.button(),LinearLayout.LayoutParams(-2,-2).apply { gravity=Gravity.CENTER_HORIZONTAL })
-        bottomDeck.addView(actionRow)
+        modeConsole.transport(bottomDeck,actionRow,dp(94))
         if (isInterviewCamera()) {
             val markers47=LinearLayout(this).apply { gravity=Gravity.CENTER;visibility=View.GONE }
             markRow47=markers47
@@ -6513,7 +6514,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                             v255ArmTapTracking(event.x, event.y)
                             val view54=root.findViewWithTag<Finder54>("finder54")?.takeIf{it.active}
                             if(view54!=null)view54.focused(event.x/previewView.width.coerceAtLeast(1),event.y/previewView.height.coerceAtLeast(1))
-                            else if (mainControlsEnabled() && !operatorLocked) viewfinderControls?.onFocusTap(event.y)
+                            else if (mainControlsEnabled() && !operatorLocked) revealLensKeys60(event.y)
 
                             tapToFocus(
                                 event.x,

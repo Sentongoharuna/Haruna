@@ -120,7 +120,15 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     }
                     Log.i("DU_DESIGN","59 $key $suffix six transparent controls")
                     val top=listOf("camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel").filter{shown(it)}
-                    noOverlap("status57_handle","power58","mode57_handle","monitor58","is17_pill",trigger,*top.toTypedArray())
+                    noOverlap("status57_handle","power58","mode57_handle","monitor58","key60_jump","is17_pill",trigger,*top.toTypedArray())
+                    val tray=find("tray58") as EdgeTray60
+                    check(tray.docked)
+                    for(k in listOf("power58","mode57_handle","monitor58","key60_jump")){
+                        val item=requireNotNull(find(k))
+                        check(item.left==0 || item.right==tray.width){"Not on edge: $k"}
+                        check(item.width>=cam.px15(48) && item.height>=cam.px15(48))
+                    }
+                    Log.i("DU_DESIGN","60 $key $suffix four edge controls")
                     check(!shown("m4_wheel") && !shown("m4_strip"))
                 }
                 // PNG encoding can take several seconds on a cold software GPU.
@@ -169,6 +177,11 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 }
                 close("du57_upper57")
                 waitFor("Camera restored"){cam.hasWindowFocus() && shown(trigger)}
+                if(page==Cam19.MAIN && cam is DevelopUgandaCameraActivity){
+                    ui{cam.revealLensKeys60(cam.studioPreview().height*.56f)}
+                    SystemClock.sleep(450)
+                    shot("Edge60")
+                }
             }finally{finish(cam)}
         }
         if(suite=="modes57"){

@@ -429,6 +429,8 @@ internal class LiveIsland private constructor(
                 button.setTextColor(if(key=="field58")accent else Color.WHITE)
             }
         }
+        if(Pro59.spec(a).surface==0)for(button in buttons.values)button.background=ToolFace60(button)
+        host.findViewWithTag<ShootingDial>("m4_console")?.style57()
         meter.alphaFill=flags.opacity
         readout.setTextColor(accent)
         buttons["close"]?.setTextColor(accent)
@@ -687,7 +689,7 @@ internal class LiveIsland private constructor(
         if(expanded)topLimit=min(topLimit,(endLimit-dp(165)).coerceAtLeast(top))
         xShift=0
         val faces=vision.obstacles(SystemClock.elapsedRealtime())
-        if(!expanded && faces.isNotEmpty()){
+        if(!expanded && faces.isNotEmpty() && Pro59.spec(a).edge==2){
             val candidate=Rect(left,topLimit,left+occupiedWidth,topLimit+dp(48))
             if(faces.any{Rect.intersects(it,candidate)}){
                 val xs=listOf(left,pad,width-occupiedWidth-pad).distinct()
@@ -699,6 +701,18 @@ internal class LiveIsland private constructor(
             }
         }
         jet=max(pad,max((inset?.left ?: 0)-origin[0],(inset?.right ?: 0)-(rootView.width-origin[0]-width)))
+        // Constrain the whole animated group to the opening between both corner
+        // controls. Keep the legacy free-space search for open sheets or tight windows.
+        if(Pro59.spec(a).edge!=2 && !expanded && openBand==null && flags.index("position",4)==0){
+            var safe=jet
+            for(b in blocks)if(b.bottom>top && b.top<top+dp(48)){
+                safe=max(safe,min(b.right,width-b.left)+dp(5))
+            }
+            if(width-2*safe>=dp(152)){
+                jet=safe
+                topLimit=top
+            }
+        }
     }
     private fun layoutIsland(secondary:String?,wide:Boolean){
         val usable=(width-2*jet).coerceAtLeast(dp(90))
@@ -1009,6 +1023,7 @@ internal class LiveIsland private constructor(
         }
         meter.invalidate()
         val side=when{
+            modes57.alert!=null && Pro59.spec(a).oneAlert->if(rolling && enabled("clock"))clock.removePrefix("REC  ") else null
             !hot && !low && studio.pin(1)=="Off"->null
             !hot && !low && studio.pin(1)!=""->reading19(studio.pin(1))
             hot->"HOT"
@@ -1027,6 +1042,7 @@ internal class LiveIsland private constructor(
             else->null
         }
         companionChannel=when{
+            modes57.alert!=null && Pro59.spec(a).oneAlert->"status"
             !hot && !low && studio.pin(1)!=""->studio.pin(1).lowercase().replace("detail","clarity")
             hot->"heat"
             low->"storage"

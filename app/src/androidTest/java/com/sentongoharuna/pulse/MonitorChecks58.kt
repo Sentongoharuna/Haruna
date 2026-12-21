@@ -38,7 +38,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
             click("monitor58")
             val a=requireNotNull(test.waitForMonitorWithTimeout(monitor,18000)){"Monitor did not open from camera"}
             try{
-                waitFor("Camera 59 dashboard"){shown("fm58_readings") && shown("fm58_stage_5")}
+                waitFor("Camera 60 dashboard"){shown("fm58_readings") && shown("fm58_stage_5")}
                 for(i in 0..5){
                     click("fm58_stage_"+i)
                     waitFor("Selected stage "+i){find("fm58_stage_"+i)?.isSelected==true}
@@ -48,6 +48,10 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                 click("fm58_appearance59")
                 waitFor("Appearance"){shown("fm58_cycle_pro59Size")}
                 shot("Appearance")
+                click("fm58_cycle_pro59Place")
+                click("fm58_cycle_pro59Quick")
+                click("fm58_cycle_pro59Surface")
+                check(Pro59.read(app,Cam19.MAIN).let{it.edge==1 && it.quick==1 && it.surface==1})
                 click("fm58_cycle_pro59Size")
                 click("fm58_cycle_pro59Release")
                 click("fm58_cycle_pro59Labels")
@@ -110,6 +114,29 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                 }
                 press(R.id.fm58_next);shot("WidgetPlan")
                 press(R.id.fm58_next);shot("WidgetDelivery")
+                for(i in 3..5){
+                    press(R.id.fm58_next)
+                    waitFor("Widget page "+i){
+                        find("fm58_preview")?.findViewById<View>(R.id.fm58_body)?.contentDescription?.toString()?.endsWith(Field58.steps[Widget60.stages[i]])==true
+                    }
+                    shot("Widget"+Widget60.pages[i])
+                }
+                press(R.id.fm58_next)
+                click("fm58_cycle_gauge60")
+                check(Field58.index(app,Cam19.INTERVIEW,"gauge60",3)==1)
+                shot("WidgetRing")
+                click("fm58_cycle_gauge60")
+                check(Field58.index(app,Cam19.INTERVIEW,"gauge60",3)==2)
+                shot("WidgetScale")
+                click("fm58_cycle_row60")
+                check(Widget60.shortcuts(app,Cam19.INTERVIEW,0)==listOf(0,2,5))
+                click("fm58_cycle_row60")
+                check(Widget60.shortcuts(app,Cam19.INTERVIEW,0)==listOf(0,1,2))
+                click("fm58_option_track60")
+                check(!Field58.on(app,Cam19.INTERVIEW,"track60"))
+                click("fm58_widgetReset")
+                check(Field58.on(app,Cam19.INTERVIEW,"track60") && Field58.index(app,Cam19.INTERVIEW,"gauge60",3)==0)
+                Log.i("DU_DESIGN","60 six widget pages, three gauges, shortcuts and reset passed")
                 press(R.id.fm58_refresh)
                 waitFor("Still on Interview after refresh"){title().contains("INTERVIEW")}
                 press(R.id.fm58_review)

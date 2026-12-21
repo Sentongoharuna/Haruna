@@ -275,7 +275,8 @@ internal class IslandControls57(
         val statusMode=flags.index("upper57",3)
         val modesMode=flags.index("lower57",3)
         val expanded=displayOpen
-        val critical=alert!=null
+        val islandOwns=flags.on("enabled") && Pro59.spec(a).oneAlert && view.isShown && !expanded
+        val critical=alert!=null && !islandOwns
         if(t>=upperUntil && !read)upperForced=false
         if(t>=lowerUntil && !read && wheel?.held57!=true)lowerForced=false
         val u=when{
@@ -300,7 +301,7 @@ internal class IslandControls57(
             ((u==0 && upperState==1 && upperUntil>0L && t>=upperUntil) ||
                 (l==0 && lowerState==1 && lowerUntil>0L && t>=lowerUntil)))feedback("close")
         upper?.let{
-            it.warning(alert)
+            it.warning(if(islandOwns)null else alert)
             if(u!=upperState){
                 it.render(u,this);upperState=u;relayout()
             }

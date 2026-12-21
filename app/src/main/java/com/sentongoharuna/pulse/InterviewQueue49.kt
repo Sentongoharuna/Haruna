@@ -82,12 +82,13 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
         val nm=app.getSystemService(NotificationManager::class.java)
         if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(NotificationChannel("du49","Interview exports",NotificationManager.IMPORTANCE_LOW))
         val n=NotificationCompat.Builder(app,"du49").setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("DU Camera 59   /   Interview").setContentText("$title  ·  $percent%$eta")
+            .setContentTitle("DU Camera 60   /   Interview").setContentText("$title  ·  $percent%$eta")
             .setProgress(100,percent,false).setOngoing(true).setOnlyAlertOnce(true).build()
         return if(Build.VERSION.SDK_INT>=29)ForegroundInfo(4921,n,if(Build.VERSION.SDK_INT>=35)ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else ForegroundInfo(4921,n)
     }
     private var last=-1
+    private var meterAt60=0L
     private val samples=ArrayDeque<Pair<Int,Long>>()
     private var stage=""
     private fun update(title:String,percent:Int){
@@ -106,6 +107,10 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             "  ·  ~"+(if(secs<60)"$secs s" else "${secs/60}m ${secs%60}s")+" in stage"
         }else ""
         state.edit().putString(key+"status",title).putString(key+"eta",eta).putInt(key+"percent",p).apply()
+        if(p==100 || now-meterAt60>=15000L){
+            meterAt60=now
+            Panel58.refresh(app)
+        }
         if(!isStopped && p in 0..99)runCatching{setForegroundAsync(notification(title,p,eta))}
     }
     override fun onStopped(){
@@ -196,6 +201,7 @@ class InterviewWorker49(c:Context,parameters:WorkerParameters):Worker(c,paramete
             }else{
                 LivePass50.draft(app,state.getString(key+"draft",null))?.delete()
                 state.edit().putString(key+"status",reason).putInt(key+"percent",-1).commit()
+                Panel58.refresh(app)
                 file.delete()
                 // A failed take must not cancel other interviews queued behind it.
                 Result.success(Data.Builder().putString("failed",reason).build())

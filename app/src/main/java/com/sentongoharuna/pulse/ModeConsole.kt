@@ -31,6 +31,14 @@ internal class ModeConsole(
             root.addView(scope,FrameLayout.LayoutParams(-1,-1))
         }
     }
+    fun transport(deck:LinearLayout,row:View,height:Int){
+        val dial=wheel
+        if(dial==null){deck.addView(row,LinearLayout.LayoutParams(-1,height));return}
+        val frame=FrameLayout(a).apply{tag="capture60"}
+        frame.addView(row,FrameLayout.LayoutParams(-1,height,android.view.Gravity.CENTER))
+        deck.addView(frame,LinearLayout.LayoutParams(-1,maxOf(a.px15(102),height)))
+        dial.mount60(frame)
+    }
     fun ready(){
         if(wheel==null)return
         ModeManager.accepted(a,page,m)
