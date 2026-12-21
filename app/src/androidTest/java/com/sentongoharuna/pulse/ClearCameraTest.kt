@@ -215,8 +215,8 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                     val frame = requireNotNull(original.getScaledFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST, 512, 512)).copy(Bitmap.Config.ARGB_8888, false)
                     val tagged = requireNotNull(labeled.getFrameAtTime(time, MediaMetadataRetriever.OPTION_CLOSEST))
                     if(time==400000L){
-                        saveCommittedFrame57(app,"Camera65Tool06Clean",frame)
-                        saveCommittedFrame57(app,"Camera65Tool06Annotated",tagged)
+                        saveCommittedFrame57(app,"Camera65Tool06Clean",frame.copy(Bitmap.Config.ARGB_8888, false))
+                        saveCommittedFrame57(app,"Camera65Tool06Annotated",tagged.copy(Bitmap.Config.ARGB_8888, false))
                     }
                     // MediaPipe owns and closes its input. Keep the original pixels for the export comparison.
                     val subjects = detector.detect(frame.copy(Bitmap.Config.ARGB_8888, false))
