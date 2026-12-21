@@ -125,14 +125,21 @@ class CameraIslandService:Service() {
     private var look=InterfaceSkin()
     private fun updatePlayer(){
         if(!visible || stopped)return
-        playerTitle?.text=music.heading
+        playerTitle?.text=if(prefs.getBoolean("is15.privacy",true))"Music playing" else music.heading
         positionLabel?.text=music.clock()
         if(!moving)progress?.let{it.max=music.duration.coerceAtLeast(1);it.progress=music.position}
         shell.findViewWithTag<TextView>("float15_play21")?.text=if(music.playing || music.loading)"Pause" else "Play"
     }
     private fun player(parent:LinearLayout){
-        playerTitle=text(music.heading,15f,look.accent).apply{tag="float15_title21";maxLines=2}
+        playerTitle=text(if(prefs.getBoolean("is15.privacy",true))"Music playing" else music.heading,15f,look.accent).apply{tag="float15_title21";maxLines=2}
         parent.addView(playerTitle)
+        if(prefs.getBoolean("is15.musicVisual",false)){
+            parent.addView(text("▂ ▅ ▇ ▃ ▆ ▄ ▇ ▂ ▅ ▃ ▆ ▄",21f,look.accent).apply{
+                tag="float15_musicVisual"
+                contentDescription="Music activity, no playback controls"
+            })
+            return
+        }
         if(IslandMusic21.queue(this).isNotEmpty()){
             if(option("time21")){
                 val time=row(parent)
@@ -471,8 +478,10 @@ class CameraIslandService:Service() {
             val display=when(metric){0->sample.power;1->sample.space;2->sample.thermal;else->android.text.format.DateFormat.getTimeFormat(this@CameraIslandService).format(java.util.Date())}
             val line=if(live!=null){
                 val t=((time-live.since)/1000).coerceAtLeast(0)
-                "Running · REC   "+IslandDesk.name(live.page)+String.format(Locale.US,"   %02d:%02d",t/60,t%60)
-            } else "Stopped · "+IslandDesk.name(page)+"    ·    "+display
+                val minutes=(getExternalFilesDir(null)?.usableSpace ?: filesDir.usableSpace)/9_000_000L/60L
+                "Running · REC Video · "+IslandDesk.name(live.page)+String.format(Locale.US,"   %02d:%02d",t/60,t%60)+
+                    " · ≈${minutes}m at 72 Mbps"
+            } else "Running · "+IslandDesk.name(page)+"    ·    "+display
             val rules=IslandOptions(prefs,page)
             if(rules.on("jobs") && rules.on("uploads") && !queueWorker.isShutdown)
                 queueWorker.execute{queueSnapshot=DevelopUgandaDeliveryQueue.items(applicationContext)}
@@ -484,8 +493,14 @@ class CameraIslandService:Service() {
             val tasks=pending54+IslandActivityCentre.lines(page,rules,queueSnapshot)+StudioLive19.dashboard(this@CameraIslandService,page,queueSnapshot,time)
             updatePlayer()
             val alert=if(live==null && flag.second!=SignalLights.RED) IslandAlerts.ticker(this@CameraIslandService,time) else null
-            val caption=alert ?: if(live==null && music.playing && option("name21"))"♫   "+music.heading else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
+            val caption=alert ?: if(live==null && music.playing && option("name21"))
+                "♫   "+if(prefs.getBoolean("is15.privacy",true))"Music playing" else music.heading
+                else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(heading.text!=caption)heading.text=caption
+            shell.findViewWithTag<TextView>("float15_musicVisual")?.let{visual->
+                val bars=arrayOf("▂ ▅ ▇ ▃ ▆ ▄ ▇ ▂ ▅ ▃ ▆ ▄","▆ ▃ ▂ ▇ ▄ ▅ ▂ ▇ ▃ ▆ ▄ ▅","▃ ▇ ▅ ▂ ▄ ▆ ▇ ▃ ▅ ▂ ▄ ▆")
+                visual.text=if(music.playing)bars[((time/500)%bars.size).toInt()] else "▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁"
+            }
             if(alert!=null){
                 val sources=IslandAlerts.visible(this@CameraIslandService).filterNot{IslandAlerts.quiet(this@CameraIslandService,it.pkg)}
                 val source=sources.firstOrNull{alert.startsWith(it.app)}

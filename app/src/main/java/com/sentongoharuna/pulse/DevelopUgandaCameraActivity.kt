@@ -3005,10 +3005,10 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         val fps = requestedVideoFps().takeIf { it > 0 } ?: 30
         val basicModes = mapOf(0 to "Off", 1 to "Fast", 2 to "High quality")
         if (group == 0) {
-            val isoRange=c?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
-            val timeRange=c?.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+            val presetIsoRange=c?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+            val presetTimeRange=c?.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
             dial("Starting light preset","Applies a supported starting shutter, ISO and white balance on this lens. Check the live meter before capture.",
-                if(manual && isoRange!=null && timeRange!=null)listOf("Daylight","Indoor 50 Hz","Night","Movement") else emptyList(),"Daylight") { preset ->
+                if(manual && presetIsoRange!=null && presetTimeRange!=null)listOf("Daylight","Indoor 50 Hz","Night","Movement") else emptyList(),"Daylight") { preset ->
                 val target=when(preset){
                     "Indoor 50 Hz"->Triple(1_000_000_000L/50,400,CameraCharacteristics.CONTROL_AWB_MODE_AUTO)
                     "Night"->Triple(1_000_000_000L/30,800,CameraCharacteristics.CONTROL_AWB_MODE_AUTO)
@@ -3017,8 +3017,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                 }
                 commitMainSensor {
                     s.mode="Manual"
-                    s.timeNs=timeRange!!.clamp(target.first)
-                    s.iso=isoRange!!.clamp(target.second)
+                    s.timeNs=presetTimeRange!!.clamp(target.first)
+                    s.iso=presetIsoRange!!.clamp(target.second)
                     s.awb=target.third
                     s.aeLock=null
                     s.flicker=if(preset=="Indoor 50 Hz")CaptureRequest.CONTROL_AE_ANTIBANDING_MODE_50HZ else null

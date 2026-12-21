@@ -199,6 +199,9 @@ class CameraIslandActivity:Activity() {
                         WorkflowSetup.toggle(this,levels,"Hide names and message text","is15_privacy",{store.getBoolean("is15.privacy",true)}){
                             store.edit().putBoolean("is15.privacy",it).apply();render()
                         }
+                        WorkflowSetup.toggle(this,levels,"Music movement without playback buttons","is15_musicVisual",{store.getBoolean("is15.musicVisual",false)}){
+                            store.edit().putBoolean("is15.musicVisual",it).apply();render()
+                        }
                     }
                     1->{
                         levels.addView(action("Notification sources and quiet modes","sources"){startActivity(IslandAlerts.activity(this,1))})
