@@ -42,6 +42,7 @@ class CameraIslandService:Service() {
     private var dialNumber=""
     private var phoneBefore=false
     private var phoneWasExpanded=false
+    private var phoneRinging=false
     private var callStartedIsland=false
     private var lastCallState=""
     private var callPadOpen=false
@@ -630,13 +631,19 @@ class CameraIslandService:Service() {
                 lastCallState=callKey
                 if(currentCall!=null){
                     if(!phoneBefore){phoneBefore=true;phoneWasExpanded=open}
-                    if(currentCall.state==android.telecom.Call.STATE_RINGING)open=true
+                    if(currentCall.state==android.telecom.Call.STATE_RINGING){open=true;phoneRinging=true}
+                    else if(phoneRinging && currentCall.state==android.telecom.Call.STATE_ACTIVE){
+                        phoneRinging=false
+                        val delay=IslandPhone78.value(this@CameraIslandService,"collapseDelay","3")
+                            .toLongOrNull()?.coerceIn(0,30) ?:3L
+                        loop.postDelayed({if(IslandInCallService.active()?.state==android.telecom.Call.STATE_ACTIVE &&
+                            visible){open=false;drawBar()}},delay*1000)
+                    }
                 }else if(phoneBefore){
-                    phoneBefore=false
-                    val delay=IslandPhone78.value(this@CameraIslandService,"collapseDelay","3").toLongOrNull() ?:3L
-                    loop.postDelayed({if(IslandInCallService.active()==null && visible){
+                    phoneBefore=false;phoneRinging=false
+                    loop.post {if(IslandInCallService.active()==null && visible){
                         if(callStartedIsland)close() else{open=phoneWasExpanded;drawBar()}
-                    }},delay*1000)
+                    }}
                 }
                 if(currentCall!=null){drawBar();return}
             }
