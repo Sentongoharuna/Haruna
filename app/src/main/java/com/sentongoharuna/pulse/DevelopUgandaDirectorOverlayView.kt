@@ -730,6 +730,7 @@ class DevelopUgandaDirectorOverlayView(
                 val mode = trackingMode
                 try {
                     val started = SystemClock.uptimeMillis()
+                    val frameQuality=recognitionReliability.assess(imageForClose,started,emptyList())
                     // Auto Type also needs the original pixels for detail tracking after MediaPipe closes its image.
                     val detectorInput = if (mode == "AUTO TYPE") imageForClose.copy(Bitmap.Config.ARGB_8888, false) else imageForClose
                     val named = try { typedDetector.value.detect(detectorInput, mode) }
@@ -751,7 +752,9 @@ class DevelopUgandaDirectorOverlayView(
                         else -> named
                     }
                     val elapsed = SystemClock.uptimeMillis() - started
-                    val quality=recognitionReliability.assess(imageForClose,SystemClock.uptimeMillis(),subjects)
+                    val quality=frameQuality.copy(
+                        blurred=frameQuality.blurred && subjects.isNotEmpty(),
+                        small=subjects.any{it.bounds.width()<imageForClose.width*.07f || it.bounds.height()<imageForClose.height*.07f})
                     val rate=WorkflowSetup.prefs(context).getString("tool06.rate","BALANCED")
                     val interval=when(rate){"SAVER"->900L;"FULL"->0L;else->300L}
                     nextRecognitionFrameAt = SystemClock.uptimeMillis() + maxOf(interval,if(elapsed>180L)elapsed.coerceAtMost(350L) else 0L)

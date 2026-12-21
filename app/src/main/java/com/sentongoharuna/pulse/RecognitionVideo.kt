@@ -173,11 +173,15 @@ internal class RecognitionVideoOverlay(
         val bitmap = retriever.readRecognitionFrame(presentationTimeUs, 512)
             ?: error("Unable to read the recognition video frame")
         try {
+            // MediaPipe may close its input. Inspect pixels before handing it to the detector.
+            val frameQuality=reliability.assess(bitmap,presentationTimeUs/1000,emptyList())
             val model = detector ?: DevelopUgandaTypedDetector(context).also { detector = it }
             val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode, cue.people), cue.minimumScore)
             val visible=matches.withReplayEdits(edits, presentationTimeUs, bitmap.width, bitmap.height)
             frames.draw(canvas, visible, bitmap.width, bitmap.height)
-            val quality=reliability.assess(bitmap,presentationTimeUs/1000,visible)
+            val quality=frameQuality.copy(
+                blurred=frameQuality.blurred && visible.isNotEmpty(),
+                small=visible.any{it.bounds.width()<bitmap.width*.07f || it.bounds.height()<bitmap.height*.07f})
             var reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height,
                 cue.countingLine,quality.majorChange)
             if(quality.blurred || quality.small){

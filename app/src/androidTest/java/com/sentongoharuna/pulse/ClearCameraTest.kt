@@ -217,7 +217,9 @@ internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
                             abs(Color.green(expected)-Color.green(actual))+
                             abs(Color.blue(expected)-Color.blue(actual)) < 150) edge++
                         if (Color.alpha(expected) > 225 && Color.red(expected) > 235 && Color.red(actual) > 185 && Color.blue(actual) > 185) ink++
-                        if (subjects.isEmpty() && y < tagged.height * .82f) {
+                        // The scene panel may choose any corner. Compare the clear middle band
+                        // when checking that a departed person's old box was not retained.
+                        if (subjects.isEmpty() && y > tagged.height * .30f && y < tagged.height * .70f) {
                             val baseline = frame.getPixel(x * frame.width / tagged.width, y * frame.height / tagged.height)
                             blankError += abs(Color.red(actual) - Color.red(baseline))
                             if (kotlin.math.abs(x-tagged.width/2)>5 && Color.green(actual) - Color.red(actual) > 60 &&

@@ -27,6 +27,6 @@ internal class RecognitionReliability65 {
         previous=pixels;lastAt=atMs
         val tooSmall=items.any{it.bounds.width()<image.width*.07f || it.bounds.height()<image.height*.07f}
         // A frame-wide change is only a warning. It may also be a cut or moving light.
-        return Reading(gradient<380f && items.isNotEmpty(),tooSmall,difference>.32f,rate)
+        return Reading(gradient<380f,tooSmall,difference>.32f,rate)
     }
 }
