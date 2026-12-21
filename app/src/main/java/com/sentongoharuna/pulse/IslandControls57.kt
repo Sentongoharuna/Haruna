@@ -285,7 +285,7 @@ internal class IslandControls57(
             upperForced->1
             critical->2
             statusMode==2 && flags.on("enabled") && CameraLayout21.level(a)!=0->3
-            statusMode==1 || (t<upperUntil && !rolling && flags.on("welcome57"))->1
+            statusMode==1->1
             t<holdUntil && !rolling->2
             else->0
         }
@@ -294,7 +294,7 @@ internal class IslandControls57(
             expanded->0
             lowerForced || wheel?.held57==true->1
             modesMode==2 && flags.on("enabled") && CameraLayout21.level(a)!=0->2
-            modesMode==1 || t<lowerUntil->1
+            modesMode==1->1
             else->0
         }
         if(!rolling && !expanded && !critical && !lowerForced && !upperForced &&
@@ -362,7 +362,7 @@ internal class Status57(private val host:Activity,private val full:View,val stat
         val old=stage;stage=next
         val open=stage==1
         full.visibility=if(open)VISIBLE else GONE
-        handle.visibility=if(open || stage==3)GONE else VISIBLE
+        handle.visibility=GONE
         label()
         if(next!=old && next!=3)c.enter(if(open)full else handle,true)
     }

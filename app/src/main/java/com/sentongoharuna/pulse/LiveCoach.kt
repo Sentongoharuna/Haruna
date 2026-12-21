@@ -223,7 +223,7 @@ internal object LiveCoach {
         visit(root)
         return list.distinctBy {it.title to it.bounds}.sortedWith(compareBy({it.bounds.top},{it.bounds.left}))
     }
-    private fun open(a:Activity,root:ViewGroup){
+    internal fun open(a:Activity,root:ViewGroup){
         val all=items(root).toMutableList()
         fun web(v:View):WebView?{
             if(v is WebView && v.isShown && v.url?.let{it.startsWith("https://scene.invalid/") || it.startsWith("https://reframe.invalid/")}==true)return v

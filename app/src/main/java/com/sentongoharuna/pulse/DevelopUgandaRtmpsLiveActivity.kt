@@ -885,6 +885,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         val active = stream ?: return
         val dropped: Long = cumulativeDropped + active.getStreamClient().getDroppedVideoFrames()
         drops53=dropped
+        Pulse62.sample(this,Cam19.LIVE,"stream",java.lang.String.format(java.util.Locale.US,"%.2f Mb/s|%d dropped frames|Reconnect attempt %d",report.smoothedBitrate.toDouble()/1e6,dropped,reconnectAttempt))
         val elapsedMs = (SystemClock.elapsedRealtime() - segmentStartedElapsed).coerceAtLeast(0L)
         val recordedBytes = localFile?.length()?.coerceAtLeast(0L) ?: 0L
         DevelopUgandaV276RecordingSafety.onRecordingStatus(

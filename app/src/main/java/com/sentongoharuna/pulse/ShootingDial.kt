@@ -270,8 +270,8 @@ internal class ShootingDial(
         val work=layoutLevel==2 || current().motion
         bar57.visibility=if(full && work)VISIBLE else GONE
         shortcuts.visibility=if(full && !work)VISIBLE else GONE
-        tray58.visibility=if(next==0)VISIBLE else GONE
-        compact.visibility=if(next==0)VISIBLE else GONE
+        tray58.visibility=GONE
+        compact.visibility=GONE
         background=if(full)expandedFace else null
         if(changed){
             if(full)controller?.enter(this,false)

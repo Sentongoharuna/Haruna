@@ -9,8 +9,8 @@ import android.graphics.Typeface
 /** Each page opens one of the six production stages. The order preserves the saved
  * indices of Readiness, Shot plan and Delivery in earlier panels. */
 internal object Widget60 {
-    val stages=intArrayOf(1,3,5,0,2,4)
-    val pages=listOf("Ready","Shots","Export","Power","Space","Review")
+    val stages=intArrayOf(1,3,5,0,2,4,1,2,2,4)
+    val pages=listOf("Master","Production","Delivery","Power","Storage","Counters","Alert","Live","Intelligence","Interview")
     val styles=listOf("Dual meter","Ring","Scale")
     val keys=listOf("Prepare · Direct · Review","Home · Shoot · Deliver","Follow page")
     fun shortcuts(c:Context,cam:Cam19,n:Int):List<Int> = when(Field58.index(c,cam,"row60",3)){
@@ -26,9 +26,9 @@ internal object Widget60 {
         val b=Bitmap.createBitmap(600,10,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(b)
         val pen=Paint(Paint.ANTI_ALIAS_FLAG)
-        repeat(6){i->
+        repeat(pages.size){i->
             pen.color=if(i==page)tint else 0xff395164.toInt()
-            canvas.drawRoundRect(i*100f,1f,i*100+93f,9f,4f,4f,pen)
+            canvas.drawRoundRect(i*60f,1f,i*60+54f,9f,4f,4f,pen)
         }
         return b
     }

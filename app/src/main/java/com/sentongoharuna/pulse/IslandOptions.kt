@@ -45,7 +45,7 @@ internal class IslandOptions(private val prefs:SharedPreferences, private val pa
             "Review" to listOf("progress" to "Capture and processing progress", "saved" to "Saved take confirmation", "review" to "Open the latest take",
                 "thumb" to "Preview latest thumbnail", "voiceMarks" to "Find spoken marks after saving"),
             "Deliver" to listOf("report" to "Video report shortcut", "queue" to "Delivery queue shortcut",
-                "jobs" to "Activity centre above other apps", "exports" to "Export and processing progress",
+                "notices62" to "Notification count in Island","jobs" to "Activity centre above other apps", "exports" to "Export and processing progress",
                 "uploads" to "Upload status", "completed" to "Completed tasks")
         )
     }

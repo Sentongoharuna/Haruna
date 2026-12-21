@@ -15,6 +15,7 @@ internal class ToolFace60(private val host:View):Drawable(){
     private var gradient:LinearGradient?=null
     private var previous=0f
     private var pressed=false
+    var radius62=0
     private var alpha60=255
     override fun onStateChange(s:IntArray):Boolean{invalidateSelf();return true}
     override fun isStateful()=true
@@ -37,7 +38,7 @@ internal class ToolFace60(private val host:View):Drawable(){
                 else intArrayOf(0xff657787.toInt(),0xff324354.toInt(),0xff1d2939.toInt(),0xff101923.toInt(),0xff040912.toInt())
             gradient=LinearGradient(0f,0f,0f,h,shades,floatArrayOf(0f,.095f,.43f,.89f,1f),Shader.TileMode.CLAMP)
         }
-        val radius=minOf(h*.28f,13*d)
+        val radius=if(radius62==0)minOf(h*.28f,13*d) else minOf(h*.5f,radius62*d)
         val w=box.width()
         c.save()
         c.translate(box.left,box.top)

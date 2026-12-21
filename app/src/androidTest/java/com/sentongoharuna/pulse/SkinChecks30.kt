@@ -296,7 +296,7 @@ internal fun original55(test:Instrumentation,app:Context,fold:Boolean)=with(Guid
             try{
                 waitFor("Original Main with QMAIN and Workflow"){
                     fresh.hasWindowFocus() && find("finder54")==null &&
-                    listOf("is17_pill","v287_main_q_button","gi4_professional_record_tally","camera_open_workflow").all{
+                    listOf("is17_pill","cam62_Q","gi4_professional_record_tally","camera_open_workflow").all{
                         val key=find(it)
                         key!=null && key.isShown && key.width>0
                     }

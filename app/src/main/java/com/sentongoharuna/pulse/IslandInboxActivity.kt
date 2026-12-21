@@ -301,7 +301,7 @@ class IslandInboxActivity:Activity(){
     private fun inbox(){
         val all=IslandAlerts.visible(this)
         if(!enabled("listen") || !IslandAlerts.granted(this) || IslandAlerts.service==null){
-            val prompt=group("Connect your apps","Switch on notifications, then allow DU Camera 61 in Android notification access. The Island shows app names and counts by default.")
+            val prompt=group("Connect your apps","Switch on notifications, then allow DU Camera 62 in Android notification access. The Island shows app names and counts by default.")
             key(row(prompt),"Set up notifications","setup",true){navigate(3)}
             key(row(prompt),"Choose apps","choose"){navigate(1)}
             return

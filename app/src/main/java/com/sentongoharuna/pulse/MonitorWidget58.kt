@@ -25,7 +25,7 @@ class MonitorWidget58:AppWidgetProvider(){
                         if(op=="page"||op=="camera"||op=="back")Panel58.advance(c,id,op)
                         if(op.startsWith("pin.")){
                             val key=op.substringAfter("pin.").toIntOrNull()
-                            if(key!=null && key in 0..29)Panel58.set(c,id,Field58.cameras[key/6],key%6)
+                            if(key!=null && key in 0..49)Panel58.set(c,id,Field58.cameras[key/10],key%10)
                         }
                         Panel58.update(c,m,id)
                     }.onFailure{android.util.Log.e("DU58","Widget refresh",it)}
@@ -56,7 +56,7 @@ internal object Panel58{
     private const val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     private fun prefix(id:Int)="panel58.$id."
     fun camera(c:Context,id:Int)=Field58.cameras[WorkflowSetup.prefs(c).getInt(prefix(id)+"camera",0).coerceIn(0,4)]
-    fun page(c:Context,id:Int)=WorkflowSetup.prefs(c).getInt(prefix(id)+"page",0).coerceIn(0,5)
+    fun page(c:Context,id:Int)=WorkflowSetup.prefs(c).getInt(prefix(id)+"page",0).coerceIn(0,9)
     fun set(c:Context,id:Int,cam:Cam19,n:Int){
         WorkflowSetup.prefs(c).edit().putInt(prefix(id)+"camera",cam.ordinal).putInt(prefix(id)+"page",n).apply()
     }
@@ -65,20 +65,20 @@ internal object Panel58{
     }
     fun advance(c:Context,id:Int,op:String){
         val cam=camera(c,id);val n=page(c,id)
-        set(c,id,if(op=="camera") Field58.cameras[(cam.ordinal+1)%5] else cam,when(op){"page"->(n+1)%6;"back"->(n+5)%6;else->n})
+        set(c,id,if(op=="camera") Field58.cameras[(cam.ordinal+1)%5] else cam,when(op){"page"->(n+1)%10;"back"->(n+9)%10;else->n})
     }
     fun pin(a:Activity,cam:Cam19=Cam19.MAIN,page:Int=0){
         val m=AppWidgetManager.getInstance(a)
         val supported=Build.VERSION.SDK_INT>=26 && m.isRequestPinAppWidgetSupported &&
             runCatching{
                 // The system fills in the allocated ID. The receiver is private and verifies its provider.
-                val key=cam.ordinal*6+page.coerceIn(0,5)
+                val key=cam.ordinal*10+page.coerceIn(0,9)
                 val result=Intent(a,MonitorWidget58::class.java).setAction(a.packageName+".panel58.pin."+key)
                 val callback=PendingIntent.getBroadcast(a,key,result,PendingIntent.FLAG_UPDATE_CURRENT or
                     (if(Build.VERSION.SDK_INT>=31)PendingIntent.FLAG_MUTABLE else 0))
                 m.requestPinAppWidget(ComponentName(a,MonitorWidget58::class.java),null,callback)
             }.getOrDefault(false)
-        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 61 → Field Monitor",Toast.LENGTH_LONG).show()
+        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 62 → Field Monitor",Toast.LENGTH_LONG).show()
     }
     private val refreshQueued=java.util.concurrent.atomic.AtomicBoolean()
     fun refresh(c:Context){
@@ -92,12 +92,12 @@ internal object Panel58{
             }.onFailure{android.util.Log.w("DU58","Widget refresh",it)}
         }
     }
-    fun size(w:Int,h:Int)=if(h in 1..159)3 else if(w>=300 && h>=274)2 else if(w>=250 && h>=202)1 else 0
+    fun size(w:Int,h:Int)=if(w>=350 && h>=335)4 else if(h in 1..159)3 else if(w>=300 && h>=274)2 else if(w>=250 && h>=202)1 else 0
     fun update(c:Context,m:AppWidgetManager,id:Int){
         val cam=camera(c,id);val n=page(c,id);val data=Field58.read(c,cam)
         fun card(s:Int)=views(c,id,cam,n,s,data)
         val remote=if(Build.VERSION.SDK_INT>=31){
-            RemoteViews(mapOf(SizeF(224f,108f) to card(3),SizeF(224f,160f) to card(0),SizeF(250f,202f) to card(1),SizeF(300f,274f) to card(2)))
+            RemoteViews(mapOf(SizeF(224f,108f) to card(3),SizeF(224f,160f) to card(0),SizeF(250f,202f) to card(1),SizeF(300f,274f) to card(2),SizeF(350f,335f) to card(4)))
         }else{
             val opts=m.getAppWidgetOptions(id)
             card(size(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)))
@@ -105,7 +105,7 @@ internal object Panel58{
         m.updateAppWidget(id,remote)
     }
     fun views(c:Context,id:Int,cam:Cam19,n:Int,size:Int,d:Field58.Data):RemoteViews{
-        val signals=size==3 || Field58.on(c,cam,"signals61")
+        val signals=n>=6 || size>=3 || Field58.on(c,cam,"signals61")
         val v=if(signals)SignalPanel61.watch(c,cam,n,size,d) else RemoteViews(c.packageName,R.layout.fm58_widget)
         val name=Field58.names[cam.ordinal]
         val shot=d.shot
@@ -168,7 +168,7 @@ internal object Panel58{
                 listOfNotNull(d.space.takeIf{display("space")},d.hw.thermal.takeIf{display("thermal")}).joinToString("   ·   ").ifEmpty{"Camera health"},
                 if(display("time"))"Budget   ${d.time}" else "Open run sheet")
         }
-        set(R.id.fm58_title,(if(size==0)"61  ·  " else "DU 61   /   ")+name.uppercase(Locale.ROOT))
+        set(R.id.fm58_title,(if(size==0)"62  ·  " else "DU 62   /   ")+name.uppercase(Locale.ROOT))
         val timer=rolling && display("clock60")
         visible(R.id.fm60_clock,timer)
         visible(R.id.fm58_stamp,!timer)
@@ -191,11 +191,11 @@ internal object Panel58{
         set(R.id.fm58_value,stat[1]);set(R.id.fm58_detail,stat[2]);set(R.id.fm58_extra,stat[3])
         visible(R.id.fm58_extra,size>0)
         visible(R.id.fm58_quick,full && display("quick"))
-        set(R.id.fm58_camera,"Camera ›");set(R.id.fm58_next,Widget60.pages[(n+1)%6]+" ›")
+        set(R.id.fm58_camera,"Camera ›");set(R.id.fm58_next,Widget60.pages[(n+1)%10]+" ›")
         set(R.id.fm58_launch,if(rolling)"Recording" else mode.title)
         v.setContentDescription(R.id.fm58_camera,"Next camera. Current camera is $name")
         v.setContentDescription(R.id.fm58_body,stat[1]+". "+stat[2]+". Open "+Field58.steps[Widget60.stages[n]])
-        v.setContentDescription(R.id.fm58_next,"Show "+Widget60.pages[(n+1)%6]+". Page "+(n+1)+" of 6")
+        v.setContentDescription(R.id.fm58_next,"Show "+Widget60.pages[(n+1)%10]+". Page "+(n+1)+" of 10")
         }
         press(R.id.fm58_camera,"camera");press(R.id.fm58_next,"page");press(R.id.fm58_refresh,"refresh")
         val links=Widget60.shortcuts(c,cam,n)

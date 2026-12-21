@@ -1,0 +1,1 @@
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/fm61_reel" android:layout_width="match_parent" android:layout_height="match_parent" android:flipInterval="30000" android:autoStart="true"  android:importantForAccessibility="noHideDescendants"/>

@@ -28,7 +28,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
         check(Panel58.camera(app,-502)==Cam19.MAIN && Panel58.page(app,-502)==0)
         Panel58.clear(app,-501)
         Panel58.advance(app,-501,"back")
-        check(Panel58.page(app,-501)==5 && Panel58.page(app,-502)==0)
+        check(Panel58.page(app,-501)==9 && Panel58.page(app,-502)==0)
         Panel58.clear(app,-501)
         val sample=Field58.read(app,Cam19.MAIN)
         val good=sample.copy(shot=null,hw=SignalLights.Sample(75,9000000000L,0,false,280))
@@ -45,12 +45,12 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
             putExtra(ModeManager.PAGE,"MAIN");putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
         }
         try{
-            waitFor("Camera monitor shortcut"){shown("monitor58") && shown("power58") && shown("mode57_handle")}
+            waitFor("Camera monitor shortcut"){shown("cam62_Monitor") && !shown("power58") && shown("cam62_Mode")}
             shot("Finder")
-            click("monitor58")
+            click("cam62_Monitor")
             val a=requireNotNull(test.waitForMonitorWithTimeout(monitor,18000)){"Monitor did not open from camera"}
             try{
-                waitFor("Camera 61 dashboard"){shown("fm58_readings") && shown("fm58_stage_5")}
+                waitFor("Camera 62 dashboard"){shown("fm58_readings") && shown("fm58_stage_5")}
                 for(i in 0..5){
                     click("fm58_stage_"+i)
                     waitFor("Selected stage "+i){find("fm58_stage_"+i)?.isSelected==true}
@@ -108,7 +108,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                     ui{
                         val tile=requireNotNull(find("fm58_preview"))
                         val keys=mutableListOf(R.id.fm61_back,R.id.fm58_camera,R.id.fm58_launch,R.id.fm58_next,R.id.fm58_refresh)
-                        if(i==2)keys.addAll(listOf(R.id.fm58_prepare,R.id.fm58_direct,R.id.fm58_review))
+                        check(!tile.findViewById<View>(R.id.fm58_quick).isShown)
                         val rects=keys.map{id->
                             val v=tile.findViewById<View>(id)
                             val r=Rect()
@@ -132,7 +132,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                 waitFor("Reading rotates"){flip(R.id.fm61_reel).displayedChild!=initial.second}
                 shot("Signals")
                 press(R.id.fm61_back)
-                waitFor("Reverse to Review"){find("fm58_preview")?.findViewById<TextView>(R.id.fm58_kicker)?.text?.startsWith("REVIEW")==true}
+                waitFor("Reverse to Interview"){find("fm58_preview")?.findViewById<TextView>(R.id.fm58_kicker)?.text?.startsWith("INTERVIEW")==true}
                 press(R.id.fm58_next)
                 click("fm58_option_pulse61");click("fm58_option_rotate61")
                 ui{check(flip(R.id.fm61_lamp).childCount==1 && flip(R.id.fm61_reel).childCount==1)}
@@ -157,7 +157,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                 }
                 press(R.id.fm58_next);shot("WidgetPlan")
                 press(R.id.fm58_next);shot("WidgetDelivery")
-                for(i in 3..5){
+                for(i in 3..9){
                     press(R.id.fm58_next)
                     waitFor("Widget page "+i){
                         find("fm58_preview")?.findViewById<View>(R.id.fm58_body)?.contentDescription?.toString()?.endsWith(Field58.steps[Widget60.stages[i]])==true
@@ -181,9 +181,12 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                 check(!Field58.on(app,Cam19.INTERVIEW,"track60"))
                 click("fm58_widgetReset")
                 check(Field58.on(app,Cam19.INTERVIEW,"track60") && Field58.index(app,Cam19.INTERVIEW,"gauge60",3)==0)
-                Log.i("DU_DESIGN","60 six widget pages, three gauges, shortcuts and reset passed")
+                Log.i("DU_DESIGN","62 ten widget pages, three gauges, shortcuts and reset passed")
                 press(R.id.fm58_refresh)
                 waitFor("Still on Interview after refresh"){title().contains("INTERVIEW")}
+                click("fm58_size_4")
+                shot("WidgetDashboard")
+                ui{check(requireNotNull(find("fm58_preview")).findViewById<View>(R.id.fm58_quick).isShown)}
                 press(R.id.fm58_review)
                 waitFor("Shortcut to Review"){find("fm58_stage_4")?.isSelected==true}
                 shot("InterviewReview")
@@ -198,7 +201,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                 waitFor("Workspace widget"){shown("fm58_workspace")}
                 shot("Workspace")
                 ui{check(requireNotNull(find("fm58_workspace")).findViewById<View>(R.id.fm58_next).performClick())}
-                waitFor("Workspace data page"){find("fm58_workspace")?.findViewById<TextView>(R.id.fm58_kicker)?.text?.contains("SHOT PLAN")==true}
+                waitFor("Workspace data page"){find("fm58_workspace")?.findViewById<TextView>(R.id.fm58_kicker)?.text?.contains("PRODUCTION")==true}
                 shot("WorkspacePlan")
                 Log.i("DU_DESIGN","58 all five cameras and widget actions passed")
                 // Exercise Android host inflation and reapplication for three independent live cards.

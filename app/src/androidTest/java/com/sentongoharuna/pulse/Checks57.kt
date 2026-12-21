@@ -35,6 +35,8 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
             // First exercise the actual three-second default, including all five pages.
             prefs.edit().remove("is17.all.delay57").commit()
             val key=page.name
+            // Pin individually for repeatable screenshot timing. Verify default hide and reveal separately below.
+            for(id in listOf("AF","Mode","Monitor","LUT","Q"))prefs.edit().putInt("edge62.$page.$id.time",6).commit()
             val cam=start(DevelopUgandaModeProfiles.forPage(page).destination){
                 putExtra(ModeManager.PAGE,key);putExtra(ModeManager.MODE,ShootMode.VIDEO.name)
             }
@@ -66,7 +68,7 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     ui{check(find(trigger)?.isEnabled==true);camera.pressStudioRecord()}
                     saveCommittedFrame57(app,"DU57RecordingPhone",captured)
                     val end=SystemClock.elapsedRealtime()+120000L
-                    while(!ui{!camera.studioRecording() && !feed.recording && shown("mode57_handle")}){
+                    while(!ui{!camera.studioRecording() && !feed.recording && shown("cam62_Mode")}){
                         check(SystemClock.elapsedRealtime()<end){"Stop did not restore camera controls"}
                         SystemClock.sleep(240)
                     }
@@ -79,19 +81,19 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     continue
                 }
                 if(page==DevelopUgandaCameraPage.MAIN)shot("Start")
-                waitFor("$key auto fold"){shown("mode57_handle") && shown("status57_handle") && !shown("m4_current") && !shown("f12_status_strip")}
+                waitFor("$key auto fold"){shown("cam62_Mode") && shown("cam62_AF") && !shown("m4_current") && !shown("f12_status_strip")}
                 // Live has a separate preview startup path. Verify the stream before
                 // saving the reference shot instead of capturing an empty Surface.
                 if(cam is DevelopUgandaLiveActivity){
                     waitFor("Live preview stream"){
                         cam.detailPreview().previewStreamState.value==androidx.camera.view.PreviewView.StreamState.STREAMING
-                            && shown("mode57_handle") && shown("status57_handle")
+                            && shown("cam62_Mode") && shown("cam62_AF")
                     }
                     Log.i("DU_DESIGN","59 LIVE "+suffix+" preview streaming")
                 }
                 shot(key+"Idle")
                 ui{
-                    for(key in listOf("power58","mode57_handle","monitor58","camera_mode_settings")){
+                    for(key in listOf("cam62_AF","cam62_Mode","cam62_Monitor","cam62_Q")){
                         val v=requireNotNull(find(key))
                         check(v.isShown && v.width>0 && v.height>0)
                         val image=android.graphics.Bitmap.createBitmap(v.width,v.height,android.graphics.Bitmap.Config.ARGB_8888)
@@ -101,10 +103,10 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                         var painted=0;var lettering=0
                         for(y in 0 until v.height step 2)for(x in 0 until v.width step 2){
                             val color=image.getPixel(x,y)
-                            if(android.graphics.Color.alpha(color)>120){
+                            if(android.graphics.Color.alpha(color)>70){
                                 painted++
                                 // The camera accent can be violet, amber or red.
-                                if(maxOf(android.graphics.Color.red(color),android.graphics.Color.green(color),
+                                if(android.graphics.Color.alpha(color)>150 && maxOf(android.graphics.Color.red(color),android.graphics.Color.green(color),
                                         android.graphics.Color.blue(color))>175)lettering++
                             }
                         }
@@ -119,22 +121,40 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                         check(item.background==null && item.width>=cam.px15(48) && item.height>=cam.px15(48))
                     }
                     Log.i("DU_DESIGN","59 $key $suffix six transparent controls")
-                    val top=listOf("camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel").filter{shown(it)}
-                    noOverlap("status57_handle","power58","mode57_handle","monitor58","key60_jump","is17_pill",trigger,*top.toTypedArray())
-                    val tray=find("tray58") as EdgeTray60
-                    check(tray.docked)
-                    for(k in listOf("power58","mode57_handle","monitor58","key60_jump")){
+                    val removed=listOf("camera_mode_settings","du.live.coach","power58","key60_jump","monitor58","v287_main_q_button","develop_uganda_v235_live_grade_panel")
+                    check(removed.none{shown(it)}){"Legacy shortcut visible "+removed.filter{shown(it)}}
+                    val top=mutableListOf("cam62_AF","cam62_Mode","cam62_Monitor","cam62_Q")
+                    if(wide)top.add("cam62_LUT")
+                    noOverlap("is17_pill",trigger,*top.toTypedArray())
+                    fun origin(v:View)=IntArray(2).also{v.getLocationOnScreen(it)}
+                    val pill=requireNotNull(find("is17_pill"))
+                    for(k in top){
                         val item=requireNotNull(find(k))
-                        check(item.left==0 || item.right==tray.width){"Not on edge: $k"}
+                        check(origin(item)[1]==origin(pill)[1]){"$k off top row"}
                         check(item.width>=cam.px15(48) && item.height>=cam.px15(48))
                     }
-                    Log.i("DU_DESIGN","60 $key $suffix four edge controls")
+                    Log.i("DU_DESIGN","62 $key $suffix aligned controls")
                     check(!shown("m4_wheel") && !shown("m4_strip"))
+                }
+                if(page==Cam19.MAIN && suite.startsWith("touch")){
+                    prefs.edit().putInt("edge62.$page.AF.time",1).commit()
+                    waitFor("Individual auto-hide"){!shown("cam62_AF") && shown("cam62_Q")}
+                    prefs.edit().putInt("edge62.$page.AF.time",6).commit()
+                    ui{(find("is17_layer") as LiveIsland).reveal62()}
+                    waitFor("Recall control"){shown("cam62_AF")}
+                    click("cam62_Q")
+                    waitFor("QMAIN routes"){shown("q62_Settings") && shown("q62_Coach") && shown("q62_Widget")}
+                    shot("Quick")
+                    click("q62_Edge")
+                    waitFor("Layout editor"){shown("edge62_Q.opacity")}
+                    shot("Edges")
+                    close("edge62_Q.opacity")
+                    waitFor("Camera after customisation"){cam.hasWindowFocus()}
                 }
                 // PNG encoding can take several seconds on a cold software GPU.
                 // Use the operator's 15-second option for the detailed inspections.
                 prefs.edit().putInt("is17.all.delay57",4).commit()
-                click("status57_handle")
+                click("cam62_AF")
                 waitFor("Upper panel"){shown("f12_status_strip") && !shown("status57_handle")}
                 SystemClock.sleep(500)
                 ui{
@@ -143,8 +163,8 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 }
                 shot(key+"Status")
                 click("status57_hide")
-                waitFor("Fold status"){shown("status57_handle")}
-                click("mode57_handle")
+                waitFor("Fold status"){shown("cam62_AF")}
+                click("cam62_Mode")
                 waitFor("Shooting modes"){shown("m4_strip") && shown("m4_current") && shown("m4_pick_VIDEO")}
                 ui{
                     val dial=find("m4_console") as ShootingDial
@@ -159,10 +179,22 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 if(suite=="modes57")continue
                 click("m4_current")
                 waitFor("Close rail"){!shown("m4_strip")}
+                val before=ui{requireNotNull(find("is17_pill")).width}
                 ui{check(requireNotNull(find("is17_pill")).performLongClick())}
                 waitFor("Live activities"){shown("is17_key_options57") && !shown("m4_current")}
                 waitFor("Three device signals on "+key){shown("is61_channels")}
                 Log.i("DU_DESIGN","61 "+key+" "+suffix+" Island signals attached")
+                waitFor("Island open to safe bottom"){shown("is62_footer")}
+                ui{
+                    val bar=requireNotNull(find("is17_pill"))
+                    val panel=requireNotNull(find("is17_panel"))
+                    val footer=requireNotNull(find("is62_footer"))
+                    val parent=bar.parent as View
+                    check(bar.width==before && panel.width==bar.width-2*cam.px15(1))
+                    check(panel.x==bar.x+cam.px15(1) && footer.width==panel.width)
+                    check(footer.y+footer.height>=parent.height-cam.px15(72))
+                    Log.i("DU_DESIGN","62 $key $suffix closed=$before open="+bar.width+" content="+panel.width+" height="+panel.height)
+                }
                 shot(key+"Live")
                 click("is17_key_options57")
                 waitFor("Customise"){shown("du57_upper57")}
@@ -194,9 +226,9 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     if(m.still)putExtra(PhotoLab.EXTRA,"MAIN")else if(!m.motion)putExtra(Footage.VIDEO,true)
                 }
                 try{
-                    waitFor("Mode "+m.name){cam.hasWindowFocus() && shown("mode57_handle")}
+                    waitFor("Mode "+m.name){cam.hasWindowFocus() && shown("cam62_Mode")}
                     prefs.edit().putInt("is17.all.delay57",4).commit()
-                    click("mode57_handle")
+                    click("cam62_Mode")
                     waitFor("Centre "+m.name){shown("m4_pick_"+m.name) && find("m4_pick_"+m.name)?.isSelected==true}
                     SystemClock.sleep(500)
                     ui{

@@ -19,6 +19,12 @@ class FieldMonitor58Activity:Activity(){
     private var shared=false
     private var size=1
     private var index=0
+    private val studio62 by lazy{Studio62(this){load()}}
+    @Deprecated("Document result")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        super.onActivityResult(requestCode,resultCode,data)
+        if(resultCode==Activity.RESULT_OK)data?.data?.let{studio62.document(requestCode,it,cam)}
+    }
     private var widget=0
     private var generation=0
     private var loadedFor:Cam19?=null
@@ -132,8 +138,8 @@ class FieldMonitor58Activity:Activity(){
         stage=(state?.getInt("stage") ?: intent.getIntExtra("step58",0)).coerceIn(0,5)
         appearance=state?.getBoolean("appearance59") ?: intent.getBooleanExtra("appearance59",false)
         preview=state?.getBoolean("preview") ?: intent.getBooleanExtra("preview58",false)
-        size=(state?.getInt("size") ?: if(wide)2 else 1).coerceIn(0,3)
-        index=(state?.getInt("index") ?: Panel58.page(this,widget)).coerceIn(0,5)
+        size=(state?.getInt("size") ?: if(wide)2 else 1).coerceIn(0,4)
+        index=(state?.getInt("index") ?: Panel58.page(this,widget)).coerceIn(0,9)
         shared=state?.getBoolean("shared")?:false
         val base=FrameLayout(this).apply{setBackgroundColor(f.bg)}
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
@@ -145,6 +151,10 @@ class FieldMonitor58Activity:Activity(){
         root=box().apply{gravity=Gravity.TOP;pad(this,if(wide)22 else 14,13)}
         scroll.addView(root,FrameLayout.LayoutParams(-1,-2));base.addView(scroll,FrameLayout.LayoutParams(-1,-1))
         setContentView(base)
+        if(state==null)base.post{
+            if(intent.getBooleanExtra("layouts62",false))studio62.layouts(cam)
+            if(intent.getBooleanExtra("compare62",false))studio62.compare()
+        }
     }
     override fun onSaveInstanceState(out:Bundle){
         out.putBoolean("appearance59",appearance);out.putInt("cam",cam.ordinal);out.putInt("stage",stage);out.putInt("index",index)
@@ -246,7 +256,8 @@ class FieldMonitor58Activity:Activity(){
             0->{
                 eyebrow("Camera  /  "+name)
                 pair("Open "+m.title,"go","Pin widget","pin",{launch(ModeManager.intent(a,cam,m))},{Panel58.pin(a,cam,0)})
-                switch("tiles","Shortcuts beside mode")
+                place(key("Camera layouts   ·   Save or transfer","layouts62"){studio62.layouts(cam)},50,6)
+                switch("tiles","Show camera shortcuts")
                 place(key("Appearance   ·   Camera and Workflow","appearance59"){appearance=true;draw()},50,7)
                 cycle("colour","Accent",f.themes)
             }
@@ -263,6 +274,11 @@ class FieldMonitor58Activity:Activity(){
             2->{
                 eyebrow("Capture  /  "+name)
                 pair("Open "+m.title,"go","All modes","modes",{launch(ModeManager.intent(a,cam,m))},{ModeManager.table(a,cam)})
+                if(cam==Cam19.STATUS)place(key("Status clip duration","duration62"){DevelopUgandaStatusPolicy.editLimit(a){load()}},50,5)
+                if(cam==Cam19.TIKTOK){
+                    switch("guide62","Vertical safe area")
+                    cycle("crop62","Caption area",listOf("20%","15%","25%","30%"))
+                }
                 cycle("shortcut","Launch mode",f.actions.map{it.title})
                 pair("Dynamic Islands","islands","Picture Studio","picture",{settings57(a,cam,"Shoot")},{launch(ModeManager.intent(a,cam,ShootMode.VIDEO).putExtra("picture31",true))})
                 switch("quick","Extra widget shortcuts")
@@ -283,6 +299,7 @@ class FieldMonitor58Activity:Activity(){
             4->{
                 eyebrow("Review   /   "+name)
                 pair("Video report","report","Interview files","files",{VideoReport.show(a,cam)},{TakeFiles56.show(a)})
+                place(key("Compare two takes   ·   A / B","compare62"){studio62.compare()},50,5)
                 if(f.on(a,cam,"latest"))place(key("Review last take","review"){
                     launch(IslandDesk.intent(a,cam,2).putExtra("review15",true))
                 },50,7)
@@ -320,6 +337,7 @@ class FieldMonitor58Activity:Activity(){
             size=i;draw()
         },48,if(i==0)0 else 5,1f)
         place(options,-2,5)
+        place(key("Dashboard   /   5", "size_4",size==4){size=4;draw()},48,4)
         val holder=FrameLayout(a)
         val remote=Panel58.views(a,widget,cam,index,size,d)
         val tile=WidgetDeck.inflate(remote,holder)
@@ -331,15 +349,15 @@ class FieldMonitor58Activity:Activity(){
             if(widget!=0){Panel58.set(a,widget,cam,index);Panel58.refresh(a)}
             draw(true)
         }
-        bind(R.id.fm58_next){page60((index+1)%6)}
-        tile.findViewById<View>(R.id.fm61_back)?.setOnClickListener{WorkflowTouch.action(it);page60((index+5)%6)}
+        bind(R.id.fm58_next){page60((index+1)%10)}
+        tile.findViewById<View>(R.id.fm61_back)?.setOnClickListener{WorkflowTouch.action(it);page60((index+9)%10)}
         bind(R.id.fm58_refresh){load()}
         val shortcuts=listOf(R.id.fm58_prepare,R.id.fm58_direct,R.id.fm58_review).zip(Widget60.shortcuts(a,cam,index))
         for((k,n)in listOf(R.id.fm58_title to 0,R.id.fm58_stamp to 0,R.id.fm58_body to Widget60.stages[index])+shortcuts){
             bind(k){stage=n;preview=false;draw()}
         }
-        val width=intArrayOf(240,319,390,360)[size].coerceAtMost(if(wide)resources.configuration.screenWidthDp/2-45 else resources.configuration.screenWidthDp-30)
-        holder.addView(tile,FrameLayout.LayoutParams(dp(width),dp(intArrayOf(164,210,280,110)[size]),Gravity.CENTER))
+        val width=intArrayOf(240,319,390,360,420)[size].coerceAtMost(if(wide)resources.configuration.screenWidthDp/2-45 else resources.configuration.screenWidthDp-30)
+        holder.addView(tile,FrameLayout.LayoutParams(dp(width),dp(intArrayOf(164,210,280,110,336)[size]),Gravity.CENTER))
         place(holder,-2,16)
         pair("Pin widget","pin","Next reading","next",{
             Panel58.pin(a,cam,index)
@@ -357,14 +375,29 @@ class FieldMonitor58Activity:Activity(){
             val edit=prefs.edit()
             for(id in listOf("signals61","rotate61","pulse61","colour61","source61","row60","gauge60","clock60","track60","second60","refresh60","quick","colour","shortcut"))
                 edit.remove(f.pref(scope)+id)
+            prefs.all.keys.filter{it.startsWith(f.pref(scope)+"w62_") || it.startsWith(f.pref(scope)+"master62_") || it==f.pref(scope)+"first62"}.forEach{edit.remove(it)}
             edit.apply();changed()
         })
+        eyebrow(Widget60.pages[index]+"   /   Display")
+        val k="w62_"+index+"_"
+        cycle(k+"period","Change line every",listOf("4 s","2 s","6 s","10 s","15 s","30 s"))
+        cycle(k+"motion","Movement",listOf("Fade","Vertical","Horizontal","Instant"))
+        cycle(k+"ink","Colour",Pulse62.palette)
+        cycle(k+"density","Detail",listOf("Standard","Minimal","Compact","Detailed"))
+        switch(k+"pulse","Pulse on this page")
+        switch(k+"rotate","Rotate this page")
+        switch(k+"dots","Multiple signal dots")
+        if(index==0){
+            val labels=listOf("Alerts","Camera","Counters","Time","Plan","Files")
+            cycle("first62","First section",labels)
+            for((i,label)in labels.withIndex())switch("master62_$i","Master   /   "+label)
+        }
         eyebrow("Signal display")
         switch("signals61","Signal panel")
         switch("pulse61","Pulse the status light")
         switch("rotate61","Rotate detail readings")
         switch("colour61","Colour the changing lines")
-        switch("source61","Show source on expanded cards")
+        switch("source61","Source and sample time")
         textLine("Slim always uses signals. Turn off Signal panel to use the dial styles.")
         cycle("gauge60","Dial style",Widget60.styles)
         cycle("row60","Stage shortcuts",Widget60.keys)
@@ -372,7 +405,7 @@ class FieldMonitor58Activity:Activity(){
         switch("second60","Secondary measurement")
         switch("track60","Page indicator")
         switch("refresh60","Refresh in workspace")
-        switch("quick","Expanded shortcuts")
+        switch("quick","Dashboard shortcuts")
         cycle("shortcut","Launch mode",f.actions.map{it.title})
         cycle("colour","Accent",f.themes)
         place(key("Existing widget controls","classic"){ModeFaces.setup(a,false){load()}},50,8)
@@ -425,7 +458,7 @@ class FieldMonitor58Activity:Activity(){
         root.removeAllViews()
         val head=box(false)
         val title=box()
-        title.place(words("DU  /  61    +    "+name.uppercase(Locale.ROOT),12,ink,true))
+        title.place(words("DU  /  62    +    "+name.uppercase(Locale.ROOT),12,ink,true))
         title.place(words(if(appearance)"Appearance" else if(preview)"Widget studio" else "Field Monitor",24),-2,2)
         head.place(title,-2,0,1f)
         head.addView(key(if(preview || appearance)"Monitor" else "Widget","widget",preview || appearance){if(appearance)appearance=false else preview=!preview;draw()},LinearLayout.LayoutParams(dp(84),dp(48)))

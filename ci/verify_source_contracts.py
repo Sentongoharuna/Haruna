@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29871' in gradle and 'versionName = "298.71-signals"' in gradle,
+need('versionCode = 29872' in gradle and 'versionName = "298.72-studio"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -914,7 +914,7 @@ for filename, markers in {
     for token in markers:
         need(token in read(filename), filename+" missing Camera 58 feature "+token)
 picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
-for marker in ("codex/du29871-camera61", '["gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.71-signals", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du29872-camera62", '["gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.72-studio", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -924,18 +924,18 @@ for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "va
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera61"' in gradle and
-     'DU Camera 61' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
-     'com.sentongoharuna.pulse.camera61' in recovery_workflow,
-     "Camera 61 must install beside Camera 31")
+need('applicationIdSuffix = ".camera62"' in gradle and
+     'DU Camera 62' in gradle and '-PduFieldStudio19=true' in recovery_workflow and
+     'com.sentongoharuna.pulse.camera62' in recovery_workflow,
+     "Camera 62 must install beside Camera 31")
 for anchor in (
-    "      - 'codex/du29871-regression'",
-    'versionCode = 29871',
-    'versionName = "298.71-signals"',
+    "      - 'codex/du29872-regression'",
+    'versionCode = 29872',
+    'versionName = "298.72-studio"',
     "Run all 190 bounded API 35 device tests",
     "reactivecircus/android-emulator-runner@v2",
     ":app:connectedDebugAndroidTest",
-    "00-DOWNLOAD-DU29871-CAMERA-ENGINE-APK-",
+    "00-DOWNLOAD-DU29872-CAMERA-ENGINE-APK-",
 ):
     need(anchor in recovery_workflow, f"main adjustments workflow missing: {anchor}")
 
@@ -1337,7 +1337,7 @@ for file, tokens in {
 EVIDENCE.mkdir(parents=True, exist_ok=True)
 report = {
     "result": "PASS",
-    "release": "298.71-signals",
+    "release": "298.72-studio",
     "surface_scrim_protected_block": {"38": 1, "66": 4, "82": 1},
     "surface_scrim_complete_file": {"38": 2, "66": 4, "82": 1},
     "feature_module_count": len(feature_files),
@@ -1385,7 +1385,7 @@ for file,tokens in {
     "ShootingDial.kt":["key60_jump","position60(side)","tray58.docked"],
     "LiveIsland.kt":["modes57.alert!=null && Pro59.spec(a).oneAlert"],
     "MonitorWidget58.kt":["Widget60.gauge","Widget60.stages","Widget60.shortcuts","setChronometer"],
-    "Widget60.kt":["Dual meter","Ring","Scale","intArrayOf(1,3,5,0,2,4)"],
+    "Widget60.kt":["Dual meter","Ring","Scale","intArrayOf(1,3,5,0,2,4,1,2,2,4)"],
 }.items():
     for token in tokens: need(token in read(file),file+" requires "+token)
 for file,tokens in {
@@ -1403,4 +1403,12 @@ for layout in (ROOT / "app/src/main/res/layout").glob("fm61_*.xml"):
         if attr+"MinTextSize" in item.attrib:
             need(float(item.attrib[attr+"MinTextSize"][:-2]) < float(item.attrib[attr+"MaxTextSize"][:-2]),
                  "Invalid text size range for " + str(layout))
+for file, markers in {
+    "Top62.kt":["position(id)", "onTouchEvent", "Rect.intersects", "px(48)", "ToolFace60", "isTouchExplorationEnabled"],
+    "LiveIsland.kt":["is62_footer","panelWidth=max(1,w-2*dp(1))","bottom62-y-dp(48)","top62.arrange","q62_"],
+    "SignalPanel61.kt":["Pulse62.items","fm62_lines","fm62_reel_3_30"],
+    "Studio62.kt":["DU62-layout","OPTION_CLOSEST","getScaledFrameAtTime","mappings(cam)"],
+}.items():
+    for item in markers:
+        need(item in read(file), f"Camera 62 requires {item} in {file}")
 print("PASS: committed-source contracts verified")

@@ -1,5 +1,5 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/fm58_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
-    android:background="@drawable/fm61_watch" android:paddingLeft="9dp" android:paddingRight="9dp" android:paddingBottom="2dp">
+    android:background="@drawable/fm61_watch" android:paddingLeft="13dp" android:paddingRight="10dp" android:paddingBottom="2dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:baselineAligned="false">
         <ViewFlipper android:id="@+id/fm61_lamp" android:layout_width="19dp" android:layout_height="26dp" android:flipInterval="1050" android:autoStart="true" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants"/>
         <android.widget.TextView android:id="@+id/fm58_title" android:layout_width="0dp" android:layout_height="match_parent" android:gravity="start|center_vertical"
@@ -10,69 +10,70 @@
             <android.widget.TextView android:id="@+id/fm61_state" android:layout_width="wrap_content" android:layout_height="18dp" android:gravity="center"
     android:text="MONITOR" android:textColor="#67EDBE" android:textSize="11sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp" />
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp"/>
             <android.widget.TextView android:id="@+id/fm58_stamp" android:layout_width="wrap_content" android:layout_height="15dp" android:gravity="center"
     android:text="" android:textColor="#A8C1DF" android:textSize="10sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp" />
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp"/>
             <Chronometer android:id="@+id/fm60_clock" android:layout_width="wrap_content" android:layout_height="16dp" android:gravity="center" android:visibility="gone" android:textColor="#FFD3CB" android:fontFamily="monospace" android:textSize="11sp"/>
         </LinearLayout>
         <android.widget.TextView android:id="@+id/fm58_refresh" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center"
-    android:text="↻" android:textColor="#A6D9FF" android:textSize="23sp" android:fontFamily="sans-serif"
+    android:text="↻" android:textColor="#A6D9FF" android:textSize="20sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="23sp" />
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="23sp"/>
     </LinearLayout>
     <LinearLayout android:id="@+id/fm58_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:orientation="vertical">
         <android.widget.TextView android:id="@+id/fm58_kicker" android:layout_width="match_parent" android:layout_height="17dp" android:gravity="start|center_vertical"
     android:text="FIELD MONITOR" android:textColor="#9FD7FF" android:textSize="11sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp" />
-        <android.widget.TextView android:id="@+id/fm58_value" android:layout_width="match_parent" android:layout_height="22dp" android:gravity="start|center_vertical"
-    android:text="Shoot readiness" android:textColor="#F6FAFF" android:textSize="17sp" android:fontFamily="sans-serif-medium"
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp"/>
+        <android.widget.TextView android:id="@+id/fm58_value" android:layout_width="match_parent" android:layout_height="23dp" android:gravity="start|center_vertical"
+    android:text="Shoot readiness" android:textColor="#F6FAFF" android:textSize="17sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="17sp" />
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="17sp"/>
         <ImageView android:id="@+id/fm61_rule" android:layout_width="match_parent" android:layout_height="1dp" android:background="#70406593" android:layout_marginTop="3dp" android:layout_marginBottom="4dp" android:importantForAccessibility="no"/>
-        <ViewFlipper android:id="@+id/fm61_reel" android:layout_width="match_parent" android:layout_height="18dp" android:flipInterval="3600" android:autoStart="true" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants"/>
+        <FrameLayout android:id="@+id/fm62_lines" android:layout_width="match_parent" android:layout_height="19dp"/>
         <android.widget.TextView android:id="@+id/fm58_detail" android:layout_width="match_parent" android:layout_height="16dp" android:gravity="start|center_vertical"
     android:text="Power · Storage · Thermal" android:textColor="#BDD2E7" android:textSize="11sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp" />
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp"/>
+        <android.widget.TextView android:id="@+id/fm62_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#D4E4F8" android:textSize="12sp" android:fontFamily="monospace" android:maxLines="4" android:ellipsize="end" android:paddingTop="5dp"/>
         <android.widget.TextView android:id="@+id/fm58_extra" android:layout_width="match_parent" android:layout_height="17dp" android:gravity="start|center_vertical"
     android:text="" android:textColor="#98B2D2" android:textSize="11sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp" />
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp"/>
     </LinearLayout>
     <ImageView android:id="@+id/fm60_track" android:layout_width="match_parent" android:layout_height="3dp" android:scaleType="fitXY" android:layout_marginTop="3dp" android:layout_marginBottom="5dp" android:importantForAccessibility="no"/>
     <LinearLayout android:id="@+id/fm58_quick" android:layout_width="match_parent" android:layout_height="48dp" android:baselineAligned="false" android:layout_marginBottom="4dp">
         <android.widget.TextView android:id="@+id/fm58_prepare" android:layout_width="0dp" android:layout_height="48dp" android:gravity="center"
-    android:text="Prepare" android:textColor="#A0DCFF" android:textSize="13sp" android:fontFamily="sans-serif-medium"
+    android:text="Prepare" android:textColor="#A0DCFF" android:textSize="13sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
     android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:paddingLeft="2dp" android:paddingRight="2dp"/>
         <android.widget.TextView android:id="@+id/fm58_direct" android:layout_width="0dp" android:layout_height="48dp" android:gravity="center"
-    android:text="Direct" android:textColor="#A0DCFF" android:textSize="13sp" android:fontFamily="sans-serif-medium"
+    android:text="Direct" android:textColor="#A0DCFF" android:textSize="13sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:layout_marginStart="4dp" android:paddingLeft="2dp" android:paddingRight="2dp"/>
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:paddingLeft="2dp" android:paddingRight="2dp"/>
         <android.widget.TextView android:id="@+id/fm58_review" android:layout_width="0dp" android:layout_height="48dp" android:gravity="center"
-    android:text="Review" android:textColor="#A0DCFF" android:textSize="13sp" android:fontFamily="sans-serif-medium"
+    android:text="Review" android:textColor="#A0DCFF" android:textSize="13sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:layout_marginStart="4dp" android:paddingLeft="2dp" android:paddingRight="2dp"/>
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:paddingLeft="2dp" android:paddingRight="2dp"/>
     </LinearLayout>
     <LinearLayout android:id="@+id/fm58_base" android:layout_width="match_parent" android:layout_height="48dp" android:baselineAligned="false" android:layout_marginBottom="4dp">
         <android.widget.TextView android:id="@+id/fm58_camera" android:layout_width="0dp" android:layout_height="48dp" android:gravity="center"
-    android:text="Camera" android:textColor="#F1F8FF" android:textSize="13sp" android:fontFamily="sans-serif-medium"
+    android:text="Camera" android:textColor="#F1F8FF" android:textSize="13sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:paddingLeft="2dp" android:paddingRight="2dp" android:background="@drawable/fm61_key"/>
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:paddingLeft="2dp" android:paddingRight="2dp"/>
         <android.widget.TextView android:id="@+id/fm58_launch" android:layout_width="0dp" android:layout_height="48dp" android:gravity="center"
-    android:text="Video" android:textColor="#F1F8FF" android:textSize="13sp" android:fontFamily="sans-serif-medium"
+    android:text="Video" android:textColor="#F1F8FF" android:textSize="13sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:layout_marginStart="4dp" android:paddingLeft="2dp" android:paddingRight="2dp" android:background="@drawable/fm61_launch"/>
-        <android.widget.TextView android:id="@+id/fm61_back" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center"
-    android:text="‹" android:textColor="#A0DCFF" android:textSize="23sp" android:fontFamily="sans-serif-medium"
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="13sp" android:layout_weight="1" android:paddingLeft="2dp" android:paddingRight="2dp"/>
+        <android.widget.TextView android:id="@+id/fm61_back" android:background="@drawable/fm62_arrow" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center"
+    android:text="‹" android:textColor="#A0DCFF" android:textSize="20sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="23sp"  android:layout_marginStart="4dp" android:paddingLeft="2dp" android:paddingRight="2dp" android:background="@drawable/fm61_key"/>
-        <android.widget.TextView android:id="@+id/fm58_next" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center"
-    android:text="›" android:textColor="#A0DCFF" android:textSize="23sp" android:fontFamily="sans-serif-medium"
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="23sp"  android:paddingLeft="2dp" android:paddingRight="2dp"/>
+        <android.widget.TextView android:id="@+id/fm58_next" android:background="@drawable/fm62_arrow" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center"
+    android:text="›" android:textColor="#A0DCFF" android:textSize="20sp" android:fontFamily="sans-serif"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="23sp"  android:layout_marginStart="4dp" android:paddingLeft="2dp" android:paddingRight="2dp" android:background="@drawable/fm61_key"/>
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="23sp"  android:paddingLeft="2dp" android:paddingRight="2dp"/>
     </LinearLayout>
 </LinearLayout>

@@ -39,13 +39,13 @@ internal object IslandSignals61{
         private var before=listOf<Item>()
         init{
             tag="is61_channels"
-            orientation=HORIZONTAL
+            orientation=VERTICAL
             isBaselineAligned=false
             visibility=GONE
             background=c.getDrawable(R.drawable.fm61_focus)
             repeat(3){
-                val lane=LinearLayout(c).apply{orientation=VERTICAL;gravity=Gravity.CENTER}
-                addView(lane,LayoutParams(0,c.px15(54),1f))
+                val lane=LinearLayout(c).apply{orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+                addView(lane,LayoutParams(-1,c.px15(35)))
                 for(height in listOf(18,21)){
                     val word=TextView(c).apply{
                         includeFontPadding=false
@@ -56,7 +56,7 @@ internal object IslandSignals61{
                         if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,if(height==18)11 else 15,1,android.util.TypedValue.COMPLEX_UNIT_SP)
                         setTextColor(Field58.white)
                     }
-                    lane.addView(word,LayoutParams(-1,c.px15(height)));fields.add(word)
+                    lane.addView(word,LayoutParams(0,c.px15(25),1f));fields.add(word)
                 }
             }
         }

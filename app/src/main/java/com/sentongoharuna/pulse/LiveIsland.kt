@@ -109,6 +109,7 @@ internal class LiveIsland private constructor(
     private var oldZoom:Float?=null
     private var oldEv:Int?=null
     private var oldAf=""
+    private var sampleAt62=0L
     private var previousRoll=false
     private var health:SignalLights.Sample?=null
     private var refreshAt=0L
@@ -177,7 +178,12 @@ internal class LiveIsland private constructor(
     }
     private val endPick=Runnable{pick=false;message("Selection ended")}
     override fun onInterceptTouchEvent(e:MotionEvent):Boolean{
-        if(e.actionMasked==MotionEvent.ACTION_DOWN)consumePick=pick
+        if(e.actionMasked==MotionEvent.ACTION_DOWN){
+            consumePick=pick
+            if(expanded)lastUse=SystemClock.elapsedRealtime()
+            post{top62.reveal()}
+        }
+        if(expanded && e.actionMasked==MotionEvent.ACTION_MOVE)lastUse=SystemClock.elapsedRealtime()
         if(pick && e.actionMasked==MotionEvent.ACTION_DOWN){
             pick=false;removeCallbacks(endPick)
             if(e.y in (topLimit+dp(48)).toFloat()..endLimit.toFloat()){
@@ -218,7 +224,7 @@ internal class LiveIsland private constructor(
         channel=id
     }
     private fun next(dir:Int){
-        val choices=listOf("status","zoom","ev","focus","audio","clarity","follow","remaining","quality","subject","storage","battery","heat").filter{
+        val choices=listOf("status","battery","zoom","ev","focus","audio","quality","heat","storage","progress","notices62","clarity","follow","remaining","subject").filter{
             it=="status" || (enabled(it) && when(it){
                 "audio"->feed.recording && !mode().motion
                 "clarity"->detail!=null
@@ -236,7 +242,7 @@ internal class LiveIsland private constructor(
         sound();refresh()
     }
     private fun subject()=if(enabled("subject"))(a as? DevelopUgandaCameraActivity)?.islandSubject() else null
-    private fun row():LinearLayout=LinearLayout(a).also{column.addView(it,LinearLayout.LayoutParams(-1,-2))}
+    private fun row():LinearLayout=LinearLayout(a).also{it.orientation=LinearLayout.VERTICAL;column.addView(it,LinearLayout.LayoutParams(-1,-2))}
     private fun key(r:LinearLayout,id:String,label:String,action:()->Unit){
         val item=TextView(a).apply{
             text=label;tag="is17_key_"+id
@@ -247,7 +253,7 @@ internal class LiveIsland private constructor(
             setOnClickListener{lastUse=SystemClock.elapsedRealtime();if(!modes57.isRolling && !id.endsWith("57"))IslandAlerts.haptic(it);action();refresh()}
         }
         buttons[id]=item
-        r.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
+        r.addView(item,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
     }
     private fun buildPanel(){
         column.orientation=LinearLayout.VERTICAL
@@ -429,7 +435,7 @@ internal class LiveIsland private constructor(
             btn.background=CameraLayout21.face(a,false,skin.corners,skin)
         }
         if(instrument==null){
-            details.background=Field58.face(a,accent,22).apply{alpha=flags.opacity}
+            details.background=Field58.face(a,accent,8).apply{alpha=flags.opacity}
             bubble.background=Field58.face(a,accent,18).apply{alpha=flags.opacity}
             mini.background=Field58.face(a,accent,18).apply{alpha=flags.opacity}
             meter.surface=0xff0b1b2b.toInt();meter.rim=0xff658097.toInt()
@@ -446,13 +452,28 @@ internal class LiveIsland private constructor(
         buttons["close"]?.setTextColor(accent)
         buttons["next"]?.setTextColor(accent)
     }
+    private val top62=Top62(a,page,::invoke62)
+    private val foot62=TextView(a).apply{
+        gravity=Gravity.CENTER;isFocusable=true;tag="is62_footer";visibility=GONE;textSize=14f
+        background=Field58.face(a,Field58.sky,9)
+        setOnClickListener{
+            val stop=meter.rolling
+            fold(false)
+            if(stop){
+                if(a is DevelopUgandaCameraActivity)a.pressStudioRecord()
+                else host.findViewWithTag<View>(if(a is MotionActivity)"m4_record" else "du_live_shutter")?.performClick()
+            }
+        }
+    }
     init{
         feed.page=page
         tag="is17_layer"
         clipChildren=true
         isClickable=false;isFocusable=false
         post { if(isAttachedToWindow)bringToFront() }
+        addView(top62,LayoutParams(-1,-1))
         buildPanel()
+        addView(foot62,LayoutParams(1,dp(48)))
         bubble.apply{
             tag="is17_bubble";gravity=Gravity.CENTER;textSize=12f
             typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
@@ -478,9 +499,7 @@ internal class LiveIsland private constructor(
             tag="is17_pill";isFocusable=true
             setOnClickListener{
                 lastUse=SystemClock.elapsedRealtime();sound()
-                if(!expanded && modes57.task!=null && currentEvent==null && modes57.alert==null && canLeave())TakeFiles56.show(a)
-                else if(!expanded && currentEvent?.saved!=null && enabled("review") && canLeave())review()
-                else fold(!expanded)
+                fold(!expanded)
             }
             setOnLongClickListener{sound();fold(true);true}
         }
@@ -513,6 +532,14 @@ internal class LiveIsland private constructor(
                 }
                 MotionEvent.ACTION_MOVE->{
                     if(abs(dx)+abs(dy)>slop){cancelled=true;v.removeCallbacks(hold)}
+                    if(!held && enabled("swipe") && (axis==4 || (axis==0 && abs(dy)>slop && abs(dy)>abs(dx)))){
+                        if(axis!=4){
+                            axis=4;details.animate().cancel();details.visibility=VISIBLE
+                            details.pivotY=0f;details.alpha=1f;removeCallbacks(tap);tapAt=0L
+                        }
+                        details.scaleY=((if(wasOpen)1f else 0f)+dy/max(1,details.height)).coerceIn(.001f,1f)
+                        lastUse=SystemClock.elapsedRealtime()
+                    }
                     if(held && enabled("slide") && canLeave() && !mode().motion){
                         if(axis==0 && max(abs(dx),abs(dy))>dp(12))axis=if(abs(dx)>abs(dy))1 else 2
                         if(axis==1 && enabled("zoom")){
@@ -534,12 +561,14 @@ internal class LiveIsland private constructor(
                     }
                 }
                 MotionEvent.ACTION_POINTER_DOWN,MotionEvent.ACTION_CANCEL->{
+                    if(axis==4)fold(wasOpen)
                     v.removeCallbacks(hold);held=true;axis=3;tapAt=0L;removeCallbacks(tap)
                 }
                 MotionEvent.ACTION_UP->{
                     v.removeCallbacks(hold)
                     if(held && axis in 1..2 && !wasOpen)fold(false)
                     if(!held)when{
+                        axis==4->{sound();fold(if(abs(dy)>dp(24))dy>0 else wasOpen)}
                         !cancelled && abs(dx)+abs(dy)<=slop->{
                             val now=SystemClock.uptimeMillis()
                             val delay=ViewConfiguration.getDoubleTapTimeout().toLong()
@@ -552,7 +581,7 @@ internal class LiveIsland private constructor(
                         }
                         !enabled("swipe")->Unit
                         abs(dx)>abs(dy) && abs(dx)>dp(32)->next(if(dx<0)1 else -1)
-                        abs(dy)>dp(25)->{sound();fold(dy>0);if(dy>0)studio.history()}
+                        abs(dy)>dp(25)->{sound();fold(dy>0)}
                     }
                 }
             }
@@ -579,31 +608,65 @@ internal class LiveIsland private constructor(
         studio.clear();vision.pause();voice.stop();modes57.release()
         pick=false;removeCallbacks(endPick);removeCallbacks(tap);tapAt=0L
     }
+    internal fun reveal62(){top62.reveal();refresh()}
+    private fun invoke62(id:String){
+        lastUse=SystemClock.elapsedRealtime()
+        if(!meter.rolling && enabled("haptic"))IslandAlerts.haptic(meter)
+        fun original(k:String){
+            if(a.window.decorView.findViewWithTag<View>(k)?.performClick()!=true)desk.show()
+        }
+        if(!canOpenWorkflow() && id!="AF"){
+            channel=if(id=="Monitor")"battery" else "status";fold(true);return
+        }
+        if(expanded)fold(false)
+        when(id){
+            "AF"->modes57.openStatus()
+            "Mode"->a.window.decorView.findViewWithTag<ShootingDial>("m4_console")?.show57() ?: modes57.openModes()
+            "Monitor"->Field58.show(a,page)
+            "LUT"->original("develop_uganda_v235_live_grade_panel")
+            "Settings"->original("camera_mode_settings")
+            "Coach"->LiveCoach.open(a,a.window.decorView as ViewGroup)
+            "Picture"->original("v287_main_q_button")
+            "Adjust"->adjust("focus",1)
+            "Edge"->top62.edit()
+            "Islands"->modes57.settings()
+            "Look"->Pro59.edit(a,page)
+            "Widget"->a.startActivity(Field58.open(a,page).putExtra("preview58",true))
+            "Compare"->a.startActivity(Field58.open(a,page,4).putExtra("compare62",true))
+            "Report"->PictureDesk31(engine).show(0)
+            else->{
+                val body=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
+                val dialog=WorkflowSetup.sheet(a,"QMAIN    /    "+name,body)
+                for((k,title)in linkedMapOf("Settings" to "Camera settings","Picture" to "QMAIN   ·   Quality controls",
+                    "Mode" to mode().title,"LUT" to "LUT   ·   Colour grade","Adjust" to "Hold or resume focus",
+                    "Monitor" to "Monitor   ·   Battery and production","Widget" to "Monitor   ·   Widget studio",
+                    "Edge" to "Top controls and layouts","Look" to "Appearance","Islands" to "Island options",
+                    "Report" to "Picture controls","Compare" to "Compare two takes","Coach" to "Help   ·   Live Coach")){
+                    body.addView(WorkflowSetup.button(a,title,"q62_"+k){dialog.dismiss();invoke62(k)},LinearLayout.LayoutParams(-1,-2))
+                }
+            }
+        }
+    }
     private fun fold(show:Boolean){
-        if(show && CameraLayout21.level(a)==0 && !mode().motion){desk.show();return}
-        if(show==expanded)return
         lastUse=SystemClock.elapsedRealtime()
         if(!show)studio.stop()
         expanded=show
-        modes57.live(show)
-        meter.expanded=show
-        flashUntil=0L
+        modes57.live(show);meter.expanded=show;flashUntil=0L
         details.animate().cancel()
-        if(show){
-            tuningOnly=false
-            details.scrollTo(0,0)
-            details.visibility=VISIBLE
-            details.pivotY=0f
-            if(motion()){
-                details.scaleX=.78f;details.scaleY=.32f;details.alpha=0f
-                details.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(flags.duration)
-                    .setInterpolator(OvershootInterpolator(flags.spring)).start()
-            }else{details.alpha=1f;details.scaleX=1f;details.scaleY=1f}
-        }else if(motion()){
-            details.animate().scaleY(.18f).scaleX(.74f).alpha(0f).setDuration(flags.duration/2)
-                .setInterpolator(android.view.animation.AccelerateInterpolator())
-                .withEndAction{if(!expanded)details.visibility=GONE}.start()
-        }else details.visibility=GONE
+        details.pivotY=0f;details.scaleX=1f;details.alpha=1f
+        val start=if(details.visibility==VISIBLE)details.scaleY else 0f
+        if(show){tuningOnly=false;details.visibility=VISIBLE}
+        foot62.visibility=GONE
+        val end=if(show)1f else 0f
+        if(motion() && top62.speed>0 && start!=end){
+            details.scaleY=start
+            details.animate().scaleY(end).setDuration((top62.speed*abs(start-end)).toLong().coerceAtLeast(50L))
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .withEndAction{if(!expanded)details.visibility=GONE else foot62.visibility=VISIBLE}.start()
+        }else{
+            details.scaleY=end;details.visibility=if(show)VISIBLE else GONE
+            foot62.visibility=details.visibility
+        }
         placeAt=0L;refresh()
     }
     private val onPaletteChange = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -626,7 +689,7 @@ internal class LiveIsland private constructor(
     }
     override fun onWindowFocusChanged(hasWindowFocus:Boolean){
         super.onWindowFocusChanged(hasWindowFocus)
-        if(hasWindowFocus){modes57.recheck();headline=null;nextHeadline=0L;style();placeAt=0L;post(this)}
+        if(hasWindowFocus){top62.reveal();modes57.recheck();headline=null;nextHeadline=0L;style();placeAt=0L;post(this)}
         else {
             // A modal window can arrive between the first preview and the final LUT layout.
             suspendUI();alpha=0f;meter.motion=false;meter.invalidate();removeCallbacks(this)
@@ -651,148 +714,52 @@ internal class LiveIsland private constructor(
             placementPending57=false
             if(isShown && width>0 && height>0){
                 updateBounds()
-                meter.translationY=topLimit.toFloat()
-                mini.translationY=topLimit.toFloat()
-                bubble.translationY=topLimit.toFloat()
-                if(expanded)details.translationY=(topLimit+dp(52)).toFloat()
+                layoutIsland(lastFocus62,previousRoll)
                 placeAt=0L
             }
         }
         refresh()
     }
+    private var left62=0
+    private var right62=0
+    private var bottom62=0
+    private var lastFocus62="AF"
     private fun updateBounds(){
-        val inset=androidx.core.view.ViewCompat.getRootWindowInsets(this)?.getInsets(
+        val edges=androidx.core.view.ViewCompat.getRootWindowInsets(this)?.getInsets(
             androidx.core.view.WindowInsetsCompat.Type.displayCutout() or androidx.core.view.WindowInsetsCompat.Type.systemBars())
         val origin=IntArray(2);getLocationInWindow(origin)
-        val top=max(pad,(inset?.top ?: 0)-origin[1]+dp(3))
-        val bottom=min(height-pad,rootView.height-origin[1]-(inset?.bottom ?: 0)-pad)
-        val base=CameraControlSpace.rect(this,deck)?.top?.takeIf{it>height/3} ?: (height*.73f).toInt()
-        endLimit=min(base-pad,bottom)
-        val blocks=(CameraControlSpace.fixedControls+listOf("v3_meter","is17_motion_bar")).mapNotNull {
-            CameraControlSpace.rect(this,a.window.decorView.findViewWithTag<View>(it))
-        }.filter{it.height()<height/2}.toMutableList()
-        host.findViewWithTag<DevelopUgandaV255ProMonitorView>("studio_exposure_monitor")
-            ?.exposureBoundsIn(this)?.let {blocks.add(it)}
-        // The animated status child can be much smaller than its occupied
-        // space. Reserve the unscaled parent until the strip actually closes.
+        left62=max(dp(4),(edges?.left?:0)-origin[0]+dp(3))
+        right62=min(width-dp(4),rootView.width-origin[0]-(edges?.right?:0)-dp(3))
+        topLimit=max(dp(2),(edges?.top?:0)-origin[1]+dp(2))
+        bottom62=min(height,rootView.height-origin[1]-(edges?.bottom?:0))-dp(3)
         val status=a.window.decorView.findViewWithTag<Status57>("upper57")
-        val openBand=if(status?.full57==true)CameraControlSpace.rect(this,status) else null
-        if(openBand!=null)blocks.add(openBand)
-        var start=if(openBand==null)top else max(top,openBand.bottom+dp(5))
-        val middle=width/2
-        val offset=if(flags.index("position",4)==3) endLimit-dp(48) else top
-        val widthBudget=when{
-            expanded->348
-            meter.minimal && meter.width<=dp(54)->52
-            enabled("triple")->max(380,244+modes57.span+134)
-            else->max(316,244+modes57.span+70)
-        }
-        val occupiedWidth=min(width-pad*2,dp(widthBudget))
-        val left=when(flags.index("position",4)){1->pad;2->width-pad-occupiedWidth;else->middle-occupiedWidth/2}
-        val occupied=Rect(left,offset,left+occupiedWidth,offset+dp(48))
-        for(r in blocks.sortedBy{it.top}){
-            if(r.left<occupied.right && r.right>occupied.left && r.bottom>start && r.top<start+dp(52))
-                start=r.bottom+dp(4)
-        }
-        val upper=(endLimit-dp(48)).coerceAtLeast(top)
-        topLimit=if(!expanded && offset>top && blocks.none{Rect.intersects(occupied,it)})upper else start.coerceIn(top,upper)
-        if(expanded)topLimit=min(topLimit,(endLimit-dp(165)).coerceAtLeast(top))
-        xShift=0
-        val faces=vision.obstacles(SystemClock.elapsedRealtime())
-        if(!expanded && faces.isNotEmpty() && Pro59.spec(a).edge==2){
-            val candidate=Rect(left,topLimit,left+occupiedWidth,topLimit+dp(48))
-            if(faces.any{Rect.intersects(it,candidate)}){
-                val xs=listOf(left,pad,width-occupiedWidth-pad).distinct()
-                val ys=(listOf(topLimit,upper)+faces.flatMap{listOf(it.bottom+pad,it.top-pad-dp(48))})
-                    .filter{it in top..upper}.distinct().sortedBy{abs(it-topLimit)}
-                val free=ys.flatMap{y->xs.map{x->Rect(x,y,x+occupiedWidth,y+dp(48))}}
-                    .firstOrNull{box->(blocks+faces).none{Rect.intersects(it,box)}}
-                if(free!=null){xShift=free.left-left;topLimit=free.top}
-            }
-        }
-        jet=max(pad,max((inset?.left ?: 0)-origin[0],(inset?.right ?: 0)-(rootView.width-origin[0]-width)))
-        // Constrain the whole animated group to the opening between both corner
-        // controls. Keep the legacy free-space search for open sheets or tight windows.
-        if(Pro59.spec(a).edge!=2 && !expanded && openBand==null && flags.index("position",4)==0){
-            var safe=jet
-            for(b in blocks)if(b.bottom>top && b.top<top+dp(48)){
-                safe=max(safe,min(b.right,width-b.left)+dp(5))
-            }
-            if(width-2*safe>=dp(152)){
-                jet=safe
-                topLimit=top
-            }
-        }
+        if(status?.full57==true)CameraControlSpace.rect(this,status)?.let{topLimit=max(topLimit,it.bottom+dp(2))}
+        val base=CameraControlSpace.rect(this,deck)?.top?.takeIf{it>height/3} ?: (bottom62-dp(134))
+        endLimit=min(base-dp(5),bottom62-dp(118))
     }
-    private fun layoutIsland(secondary:String?,wide:Boolean){
-        val usable=(width-2*jet).coerceAtLeast(dp(90))
-        val split=!expanded && !meter.minimal && secondary!=null && usable>=dp(248) && enabled("split")
-        val third=split && enabled("triple") && usable>=dp(292) && accessory.isNotEmpty()
-        val right=(if(split)dp(70) else 0)+(if(third)dp(64) else 0)
-        val changed=third!=(mini.visibility==VISIBLE)
-        if(third){
-            mini.visibility=VISIBLE
-            val value=when(accessory){
-                "audio"->feed.level?.let{if(it<=0)"Quiet" else (20*log10(it)).roundToInt().toString()+" dB"} ?: "Mic —"
-                "clarity"->"D "+detail?.substringAfterLast(" ")?.substringBefore("/")
-                "remaining"->remaining?.substringBefore(" ")+"m"
-                else->health?.power ?: "—"
-            }
-            mini.text=studio.pinned.ifBlank{value}
-            mini.contentDescription="Open "+accessory+" "+value
-            mini.setTextColor(if(accessory=="audio")SignalLights.ICE else hue30)
-            if(changed && motion() && enabled("liquid")){
-                mergeAt=SystemClock.elapsedRealtime();invalidate()
-                mini.scaleX=.25f;mini.scaleY=.6f
-                mini.animate().scaleX(1f).scaleY(1f).setDuration(flags.duration).setInterpolator(OvershootInterpolator(flags.spring)).start()
-            }
-        }else mini.visibility=GONE
-        if(split && bubble.visibility!=VISIBLE){
-            bubble.visibility=VISIBLE
-            if(motion()){
-                bubble.scaleX=.45f;bubble.scaleY=.45f
-                bubble.animate().scaleX(1f).scaleY(1f).setDuration(flags.duration).setInterpolator(OvershootInterpolator(flags.spring)).start()
-            }
-        }else if(!split)bubble.visibility=GONE
-        if(split && bubble.text!=secondary){bubble.text=secondary;bubble.contentDescription="Open activity · "+secondary}
-        val desired=min(usable-right,dp(when{meter.minimal->50;expanded->348;wide->244+modes57.span;meter.wave->205+studio.size()+modes57.span;else->180+studio.size()+modes57.span}))
-        fun position(w:Int){
-            val total=w+right
-            val anchor=when(flags.index("position",4)){
-                1->jet;2->width-jet-total;else->(width-total)/2
-            }
-            val left=(anchor+xShift).coerceIn(jet,max(jet,width-jet-total))
-            meter.translationX=left.toFloat();meter.translationY=topLimit.toFloat()
-            if(meter.layoutParams.width!=w)meter.layoutParams=meter.layoutParams.apply{width=w}
-            mini.translationX=(left+w+dp(78)).toFloat();mini.translationY=topLimit.toFloat()
-            bubble.translationX=(left+w+dp(8)).toFloat();bubble.translationY=topLimit.toFloat()
-        }
+    private fun layoutIsland(focus:String,rolling:Boolean){
+        lastFocus62=focus
+        val usable=max(1,right62-left62)
+        val count=when{usable>=dp(502)->3;usable>=dp(355)->2;else->1}
+        val w=min(usable,min(dp(256),max(dp(150),min(usable-dp(98*count),(usable*.46f).toInt()))))
+        val x=left62+(usable-w)/2
+        meter.translationX=x.toFloat();meter.translationY=topLimit.toFloat()
+        if(meter.layoutParams.width!=w)meter.layoutParams=LayoutParams(w,dp(48))
+        bubble.visibility=GONE;mini.visibility=GONE
+        val y=topLimit+dp(44)
+        val h=max(dp(48),bottom62-y-dp(48))
+        val panelWidth=max(1,w-2*dp(1))
+        if(details.layoutParams.width!=panelWidth || details.layoutParams.height!=h)
+            details.layoutParams=LayoutParams(panelWidth,h)
+        details.translationX=(x+dp(1)).toFloat();details.translationY=y.toFloat()
+        if(foot62.layoutParams.width!=panelWidth)foot62.layoutParams=LayoutParams(panelWidth,dp(48))
+        foot62.translationX=details.translationX;foot62.translationY=(y+h).toFloat()
         if(expanded){
-            val cap=(endLimit-topLimit-dp(56)).coerceIn(dp(48),dp(340))
-            val h=if(column.height>0 && column.width==desired)min(cap,column.height) else cap
-            if(details.layoutParams.width!=desired || details.layoutParams.height!=h)
-                details.layoutParams=LayoutParams(desired,h)
-            details.translationX=when(flags.index("position",4)){
-                1->jet;2->width-jet-desired;else->(width-desired)/2
-            }.toFloat()
-            details.translationY=(topLimit+dp(52)).toFloat()
+            foot62.text=if(rolling)"■   Stop recording" else "⌃    Close"
+            foot62.setTextColor(if(rolling)0xffff847a.toInt() else Color.WHITE)
+            if(details.scaleY>=1f)foot62.visibility=VISIBLE
         }
-        if(desired!=targetWidth){
-            if(motion() && enabled("liquid") && split){mergeAt=SystemClock.elapsedRealtime();invalidate()}
-            shape?.cancel()
-            val animate=targetWidth!=0 && motion()
-            targetWidth=desired
-            if(animate)shape=ValueAnimator.ofInt(meter.layoutParams.width,desired).apply{
-                duration=flags.duration;interpolator=OvershootInterpolator(flags.spring)
-                addUpdateListener{
-                    meter.stretch=if(enabled("liquid"))sin(Math.PI*it.animatedFraction.coerceIn(0f,1f)).toFloat() else 0f
-                    position((it.animatedValue as Int).coerceIn(dp(48),usable-right))
-                    meter.invalidate()
-                    if(meter.minimal && it.animatedFraction>=1f)placeAt=0L
-                }
-                start()
-            }else {meter.stretch=0f;position(desired)}
-        }else if(shape?.isRunning!=true)position(desired)
+        top62.arrange(left62,right62,topLimit,endLimit,Rect(x,topLimit,x+w,topLimit+dp(48)),expanded,mode().title,focus,rolling)
     }
     override fun dispatchDraw(canvas:android.graphics.Canvas){
         val progress=(SystemClock.elapsedRealtime()-mergeAt).toFloat()/flags.duration
@@ -831,11 +798,11 @@ internal class LiveIsland private constructor(
         if(width<=0 || height<=0){postDelayed(this,120);return}
         // Respect Clean and the existing camera's lock, including a GONE set by broadcast chrome.
         if(visibility==GONE || (a as? DevelopUgandaCameraActivity)?.islandSuppressed()==true ||
-            host.findViewWithTag<View>("studio_review")?.isShown==true || !enabled("enabled")){
+            host.findViewWithTag<View>("studio_review")?.isShown==true){
             suspendUI()
             if(enabled("enabled"))visibleOwners[this]=true else visibleOwners.remove(this)
             if(visibility!=GONE)visibility=INVISIBLE
-            if(expanded){expanded=false;meter.expanded=false;details.visibility=GONE;modes57.live(false)}
+            if(expanded){expanded=false;meter.expanded=false;details.visibility=GONE;foot62.visibility=GONE;modes57.live(false)}
             if(!enabled("enabled") && visibility!=GONE){
                 val stamp=SystemClock.elapsedRealtime()
                 if(stamp>=refreshAt){health=SignalLights.read(a);refreshAt=stamp+4000}
@@ -849,6 +816,8 @@ internal class LiveIsland private constructor(
         if(channel!="status" && !enabled(channel))channel="status"
         visibleOwners[this]=true
         visibility=VISIBLE
+        meter.visibility=if(enabled("enabled"))VISIBLE else INVISIBLE
+        if(!enabled("enabled") && expanded)fold(false)
         val now=SystemClock.elapsedRealtime()
         studio.mount();desk.tidy()
         if(now>=refreshAt){
@@ -896,7 +865,7 @@ internal class LiveIsland private constructor(
         modes57.tick(rolling,sample,audioAlert,(sample?.heat?:0)>=3,(sample?.free?:Long.MAX_VALUE)<512000000L)
         val face57=(a as? DevelopUgandaCameraActivity)?.readings27?.takeIf{
             page==DevelopUgandaCameraPage.INTERVIEW && it.enabled && enabled("tracking57")
-        }?.sample()?.let{if(it.active>=0)"Face tracked" else "Finding face"}
+        }?.sample()?.let{if(it.active>=0)it.boxes.size.toString()+" tracked" else "Finding face"}
         warning=studio.tick(now,hot,low,audioAlert ?: vision.warning(now),focus)
         if(warning!=previousWarning && warning!=null && enabled("alerts")){
             brief(requireNotNull(warning),now,2700L)
@@ -917,12 +886,21 @@ internal class LiveIsland private constructor(
                 feed.gaps?.let{add("~"+it+" gaps")}
             }
         }.joinToString(" · ").ifEmpty{null} else null
-        if(previousRoll!=rolling){lastUse=now;channel="status";flashUntil=0;placeAt=0;previousRoll=rolling}
+        if(now>=sampleAt62){
+            sampleAt62=now+5500L
+            Pulse62.sample(a,page,"camera",listOfNotNull(mode().title+"  "+(zoom?:""),quality,remaining).joinToString("|"))
+            Pulse62.sample(a,page,"analysis",listOfNotNull(focus,detail,vision.lighting40(now),tracking,frame?.iso?.let{"ISO "+it},audioAlert).joinToString("|"))
+            warning?.let{Pulse62.sample(a,page,"warning",it)}
+            if(page==Cam19.INTERVIEW)(a as? DevelopUgandaCameraActivity)?.readings27?.sample()?.let{
+                Pulse62.sample(a,page,"faces",it.boxes.size.toString()+" faces  ·  "+it.status+"|"+it.coverage)
+            }
+        }
+        if(previousRoll!=rolling){top62.reveal();lastUse=now;channel="status";flashUntil=0;placeAt=0;previousRoll=rolling}
         if(enabled("focus") && focus!=oldAf && oldAf in listOf("AF seeking","Lens moving") &&
             focus in listOf("AF locked","AF focused","AF missed")){modes57.pulse(focus,true);brief(focus,now,1000);feedback(if(focus=="AF missed")"warn" else "focus")}
         if(enabled("zoom") && z!=null && oldZoom!=null && abs(z.zoomRatio-requireNotNull(oldZoom))>.001f)
-            brief("Zoom  "+zoom,now)
-        if(enabled("ev") && ev!=null && oldEv!=null && ev!=oldEv){brief("Light  "+value,now);modes57.pulse("Exposure   "+value)}
+            {top62.reveal();brief("Zoom  "+zoom,now)}
+        if(enabled("ev") && ev!=null && oldEv!=null && ev!=oldEv){top62.reveal();brief("Light  "+value,now);modes57.pulse("Exposure   "+value)}
         if(hot && !oldHeat)brief("Heat  ·  "+sample?.thermal,now,4000)
         if(low && !oldStorage)brief("Low storage",now,4000)
         if((hot && !oldHeat)||(low && !oldStorage))feedback("warn")
@@ -943,6 +921,8 @@ internal class LiveIsland private constructor(
             "remaining"->remaining ?: status
             "subject"->item ?: status
             "storage"->(sample?.space ?: "—")+" free"
+            "progress"->modes57.task ?: event?.label ?: "No active job"
+            "notices62"->if(IslandAlerts.on(a,"finder"))"Inbox  ·  "+IslandAlerts.visible(a).size else "Inbox off"
             "battery"->"Battery  "+sample?.power
             "heat"->"Heat  ·  "+sample?.thermal
             else->status
@@ -979,9 +959,11 @@ internal class LiveIsland private constructor(
                 else -> null
             }
         }else null
+        val statusLimit=if(page==Cam19.STATUS && rolling)DevelopUgandaStatusPolicy.segmentDurationMs(a)?.takeIf{it>=1000L} else null
         val displayed=when{
             modes57.alert!=null->modes57.alert.orEmpty()
-            event==null && modes57.task!=null && channel=="status" && !expanded && !pick && !voice.listening->modes57.task.orEmpty()
+            statusLimit!=null && channel=="status" && !hot && !low && warning==null -> "Part "+(time/(statusLimit/1000)+1)+"   ·   "+(statusLimit/1000-time%(statusLimit/1000))+"s left"
+            !rolling && event==null && modes57.task!=null && channel=="status" && !expanded && !pick && !voice.listening->modes57.task.orEmpty()
             face57!=null && channel=="status" && event==null && !expanded && !flashed && !pick && !voice.listening && (!rolling || time%6==2L)->face57
             (hot || low) && Studio19.on(a,page,7)->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
             event!=null->event.label
@@ -1002,7 +984,7 @@ internal class LiveIsland private constructor(
         val timeout=longArrayOf(8000,4000,15000,30000)[flags.index("timeout",4)]
         val tiny=modes57.task==null && modes57.alert==null && enabled("idle") && !expanded && !hot && !low && !rolling && event==null && !pick &&
             !flashed && !voice.listening && tracking==null && now-lastUse>timeout
-        if(tiny!=meter.minimal){meter.minimal=tiny;placeAt=0L}
+        if(tiny && meter.minimal){meter.minimal=false;placeAt=0L}
         meter.liquid=enabled("liquid") && motion()
         val description=displayed+when{
             expanded->" · Collapse controls"
@@ -1035,6 +1017,8 @@ internal class LiveIsland private constructor(
         val observations61=if(detailed61)buildList<String>{
             if(rolling && enabled("clock") && displayed!=clock)add(clock)
             if(rolling && enabled("quality"))feed.fps?.let{add(String.format(Locale.US,"%.1f FPS",it))}
+            add(name+"  ·  "+mode().title)
+            if(enabled("ev"))frame?.shutter?.takeIf{it>0L}?.let{add("1/"+(1e9/it).roundToInt()+" s")}
             if(enabled("ev"))frame?.iso?.let{add("ISO "+it)}
             if(enabled("focus") && focus!="AF —" && focus!=displayed && !mode().motion)add(focus)
             if(rolling && enabled("quality"))feed.mbps()?.let{add(String.format(Locale.US,"%.1f Mb/s",it))}
@@ -1112,6 +1096,12 @@ internal class LiveIsland private constructor(
             val title=bits.joinToString("   ·   ").ifBlank{name+"   ·   "+mode().title}
             if(readout.text!=title)readout.text=title
             val lines=mutableListOf<String>()
+            lines+=name+"  /  "+mode().title
+            if(enabled("heat"))sample?.temp?.let{lines+=String.format(Locale.US,"Battery  %.1f °C",it/10f)}
+            if(enabled("ev"))frame?.shutter?.takeIf{it>0L}?.let{lines+="Shutter  1/"+(1e9/it).roundToInt()+" s"}
+            if(enabled("ev") && a is DevelopUgandaCameraActivity)lines+=a.mainApertureState().badge
+            if(enabled("progress"))modes57.task?.let{lines+=it}
+            if(rolling && enabled("audio"))lines+=feed.audioReport54()
             if(page==DevelopUgandaCameraPage.INTERVIEW)(a as? DevelopUgandaCameraActivity)?.readings27?.summary()?.let{lines+=it}
             studio.guide()?.let{lines+=it}
             button("picture31",!rolling,can && !this@LiveIsland.engine.working)
@@ -1194,7 +1184,8 @@ internal class LiveIsland private constructor(
             button("settings",!rolling,can)
         }
         if(now>=placeAt){updateBounds();placeAt=now+1150L}
-        layoutIsland(side,flashed || event!=null || displayed==item || displayed.length>15)
+        layoutIsland(focus,rolling)
+        if(expanded && top62.delay>0L && now-lastUse>=top62.delay && !isAccessibilityFocused)fold(false)
         if(alpha!=1f)alpha=1f
         postDelayed(this,if(economy)360L else if(rolling || expanded || flashed)125L else 250L)
     }
