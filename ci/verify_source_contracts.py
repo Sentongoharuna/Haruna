@@ -1396,4 +1396,11 @@ for file,tokens in {
     "MonitorWidget58.kt":["SignalPanel61.watch","SizeF(224f,98f)","AppWidgetManager.EXTRA_APPWIDGET_ID"],
 }.items():
     for token in tokens: need(token in read(file),file+" requires "+token)
+import xml.etree.ElementTree as signal_xml
+for layout in (ROOT / "app/src/main/res/layout").glob("fm61_*.xml"):
+    for item in signal_xml.parse(layout).iter():
+        attr="{http://schemas.android.com/apk/res/android}autoSize"
+        if attr+"MinTextSize" in item.attrib:
+            need(float(item.attrib[attr+"MinTextSize"][:-2]) < float(item.attrib[attr+"MaxTextSize"][:-2]),
+                 "Invalid text size range for " + str(layout))
 print("PASS: committed-source contracts verified")

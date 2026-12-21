@@ -1,5 +1,5 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/fm58_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
-    android:background="@drawable/fm61_watch" android:paddingLeft="11dp" android:paddingRight="11dp" android:paddingBottom="2dp">
+    android:background="@drawable/fm61_watch" android:paddingLeft="9dp" android:paddingRight="9dp" android:paddingBottom="2dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:baselineAligned="false">
         <ViewFlipper android:id="@+id/fm61_lamp" android:layout_width="19dp" android:layout_height="26dp" android:flipInterval="1050" android:autoStart="true" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants"/>
         <android.widget.TextView android:id="@+id/fm58_title" android:layout_width="0dp" android:layout_height="match_parent" android:gravity="start|center_vertical"
@@ -14,7 +14,7 @@
             <android.widget.TextView android:id="@+id/fm58_stamp" android:layout_width="wrap_content" android:layout_height="15dp" android:gravity="center"
     android:text="" android:textColor="#A8C1DF" android:textSize="10sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
-    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="10sp" />
+    android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp" />
             <Chronometer android:id="@+id/fm60_clock" android:layout_width="wrap_content" android:layout_height="16dp" android:gravity="center" android:visibility="gone" android:textColor="#FFD3CB" android:fontFamily="monospace" android:textSize="11sp"/>
         </LinearLayout>
         <android.widget.TextView android:id="@+id/fm58_refresh" android:layout_width="48dp" android:layout_height="48dp" android:gravity="center"

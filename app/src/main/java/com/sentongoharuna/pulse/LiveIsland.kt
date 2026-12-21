@@ -1045,7 +1045,7 @@ internal class LiveIsland private constructor(
         val visible61=when{
             !detailed61 || meter.aim!=null || pick || voice.listening || notice!=null->""
             rolling && displayed!=clock && enabled("clock")->clock
-            meter.loading && meter.fraction!=null->"SAVING  "+((meter.fraction?:0f)*100f).roundToInt()+"%"
+            meter.loading && meter.fraction!=null->"PROGRESS  "+((meter.fraction?:0f)*100f).roundToInt()+"%"
             event?.failed==true->"CHECK FILE"
             event?.saved!=null->"SAVED"
             else->observations61[if(cycle61 && meter.motion && !economy && (!rolling || enabled("ticker40")))
