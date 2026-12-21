@@ -536,7 +536,7 @@ class CameraIslandService:Service() {
             phoneAction(actions,"Answer","answer",true){call.answer(0)}
             phoneAction(actions,"Decline","decline",false){call.reject(false,null)}
             val other=row(host)
-            key(other,"Silence","silence"){service?.silenceRinger()}
+            key(other,"Silence","silence"){service?.silenceCallRinger()}
             key(other,"Full screen","callScreen"){launchCall()}
         }else{
             val status=row(host)

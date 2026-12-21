@@ -31,7 +31,7 @@ class IslandInCallService:InCallService(){
             when(action){"ANSWER"->if(call.state==Call.STATE_RINGING)call.answer(0)
                 "DECLINE"->if(call.state==Call.STATE_RINGING)call.reject(false,null)
                 "END"->call.disconnect()
-                "SILENCE"->current?.silenceRinger()
+                "SILENCE"->current?.silenceCallRinger()
             }
         }
     }
@@ -39,6 +39,9 @@ class IslandInCallService:InCallService(){
     private val watched=linkedMapOf<Call,Call.Callback>()
     private var muted=false
     private var currentEndpoint:CallEndpoint?=null
+    fun silenceCallRinger(){
+        runCatching{(getSystemService(TELECOM_SERVICE) as android.telecom.TelecomManager).silenceRinger()}
+    }
     fun isMuted()=muted
     fun endpoint()=currentEndpoint?.endpointName?.toString() ?: "Phone"
     fun route(type:Int){

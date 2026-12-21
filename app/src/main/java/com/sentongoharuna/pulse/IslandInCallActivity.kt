@@ -63,7 +63,7 @@ class IslandInCallActivity:Activity(){
         if(state==Call.STATE_RINGING){
             key(row(),"Answer",true){call.answer(0)}
             key(row(),"Decline"){call.reject(false,null)}
-            key(row(),"Silence"){IslandInCallService.current?.silenceRinger()}
+            key(row(),"Silence"){IslandInCallService.current?.silenceCallRinger()}
             renderOtherCalls(call)
 
             return
