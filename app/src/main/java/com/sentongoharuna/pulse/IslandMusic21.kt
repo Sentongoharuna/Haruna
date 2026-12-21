@@ -96,6 +96,9 @@ internal class IslandPlayer21(private val c:Context,private val promote:(Boolean
         .setAudioAttributes(attrs).setOnAudioFocusChangeListener(focus).build() else null
     private var held=false
     private var player:MediaPlayer?=null
+    private var visualizer:android.media.audiofx.Visualizer?=null
+    @Volatile var levels:IntArray?=null
+        private set
     private var prepared=false
     private var waiting=false
     private var current:Uri?=null
@@ -162,6 +165,7 @@ internal class IslandPlayer21(private val c:Context,private val promote:(Boolean
     }
     fun release(){
         waiting=false;prepared=false;current=null
+        runCatching{visualizer?.enabled=false;visualizer?.release()};visualizer=null;levels=null
         player?.release();player=null;session?.release();session=null
         abandon()
     }
@@ -188,7 +192,7 @@ internal class IslandPlayer21(private val c:Context,private val promote:(Boolean
         val mp=MediaPlayer();player=mp
         mp.setAudioAttributes(attrs)
         mp.setOnPreparedListener{
-            if(player===it){prepared=true;if(waiting)play() else changed()}
+            if(player===it){prepared=true;attachVisualizer(it);if(waiting)play() else changed()}
         }
         mp.setOnCompletionListener{if(player===it && files.isNotEmpty())complete()}
         mp.setOnErrorListener{bad,_,_->if(player===bad)fail("Cannot read this track. Choose music again.");true}
@@ -209,6 +213,29 @@ internal class IslandPlayer21(private val c:Context,private val promote:(Boolean
             }
         }
         changed()
+    }
+    private fun attachVisualizer(mp:MediaPlayer){
+        if(c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)return
+        runCatching{
+            val visual=android.media.audiofx.Visualizer(mp.audioSessionId)
+            val size=android.media.audiofx.Visualizer.getCaptureSizeRange()[0].coerceAtLeast(128)
+            visual.captureSize=size
+            visual.setDataCaptureListener(object:android.media.audiofx.Visualizer.OnDataCaptureListener{
+                override fun onWaveFormDataCapture(v:android.media.audiofx.Visualizer?,wave:ByteArray?,rate:Int){
+                    if(wave==null || player!==mp)return
+                    levels=IntArray(12){index->
+                        val start=index*wave.size/12
+                        val end=(index+1)*wave.size/12
+                        var peak=0
+                        for(i in start until end)peak=maxOf(peak,kotlin.math.abs((wave[i].toInt() and 255)-128))
+                        (peak*8/128).coerceIn(0,7)
+                    }
+                }
+                override fun onFftDataCapture(v:android.media.audiofx.Visualizer?,fft:ByteArray?,rate:Int){}
+            },android.media.audiofx.Visualizer.getMaxCaptureRate()/3,true,false)
+            visual.enabled=true
+            visualizer=visual
+        }.onFailure{levels=null}
     }
     fun play(){
         if(files.isEmpty() || LiveIsland.inViewfinder() || ModeFaces.session()!=null){waiting=false;changed();return}

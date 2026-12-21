@@ -182,6 +182,15 @@ internal fun checkCameraControlSpace(test: Instrumentation, app: Context) {
 /** A pedestrian crosses two others while the background pans, then all subjects leave. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun checkMovingRecognition(test: Instrumentation, app: Context) {
+    val zone=RecognitionSceneLog()
+    fun tracked(x:Int)=DevelopUgandaTypedDetector.Subject("BOX",android.graphics.Rect(x,40,x+15,55),.88f,"BOX")
+    zone.update(0,listOf(tracked(15)),100,100,"ZONE")
+    val stable=zone.ids().single()
+    zone.update(200,listOf(tracked(24)),100,100,"ZONE")
+    check(zone.ids().single()==stable && zone.events().any{it.kind=="ENTRY"})
+    for((time,x) in listOf(400L to 36,600L to 48,800L to 60,1000L to 72))
+        zone.update(time,listOf(tracked(x)),100,100,"ZONE")
+    check(zone.ids().single()==stable && zone.events().any{it.kind=="EXIT"})
     val source = File(app.cacheDir, "moving-recognition-source.mp4")
     try {
         test.context.assets.open("recognition-crossing.mp4").use { input -> source.outputStream().use(input::copyTo) }

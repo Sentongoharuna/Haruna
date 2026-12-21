@@ -299,7 +299,7 @@ internal class CameraToolsMenu(
         } else minOf(dp(158), area.width())
         val target = CameraControlSpace.slot(area, obstacles, listOf(width, minOf(width, dp(if (expanded) 208 else 116))),
             if (expanded) minOf(dp(490), area.height()) else dp(54), dp(if (expanded) 108 else 48),
-            CameraButtonSetup.get(camera,CameraButtonSetup.Option.EDGE) == "Right")
+            Camera65Layout.hand(camera) == "Right")
         if (target == null) { view.visibility = View.INVISIBLE; return }
         view.visibility = View.VISIBLE
         val lp = view.layoutParams as FrameLayout.LayoutParams

@@ -25,7 +25,12 @@ internal object CameraButtonSetup {
         if (option == Option.OUTLINE) CameraControlInk.reloadStrength(c)
     }
     fun feedback(v: View, kind: Int = HapticFeedbackConstants.CLOCK_TICK) {
-        WorkflowTouch.action(v, kind)
+        when(Camera65Layout.haptic(v.context)) {
+            "Off"->Unit
+            "Light"->WorkflowTouch.action(v,HapticFeedbackConstants.CLOCK_TICK)
+            "Strong"->WorkflowTouch.action(v,HapticFeedbackConstants.LONG_PRESS)
+            else->WorkflowTouch.action(v,kind)
+        }
     }
     fun volume(c: Context, key: Int) = when (key) {
         KeyEvent.KEYCODE_VOLUME_UP -> get(c,Option.UP)
@@ -38,6 +43,62 @@ internal object CameraButtonSetup {
         rows.setPadding(padding,0,padding,padding)
         fun render() {
             rows.removeAllViews()
+            val shape=Camera65Layout.shape(camera)
+            rows.addView(Button(camera).apply{
+                text="Control layout · $shape · ${Camera65Layout.hand(camera)}"
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
+                setOnClickListener{
+                    val choices=Camera65Layout.hands.toTypedArray()
+                    AlertDialog.Builder(camera).setTitle("Controls on $shape screen")
+                        .setSingleChoiceItems(choices,choices.indexOf(Camera65Layout.hand(camera))){d,index->
+                            Camera65Layout.save(camera,"hand",choices[index]);d.dismiss();render()
+                        }.setNegativeButton("Cancel",null).show()
+                }
+            })
+            rows.addView(Button(camera).apply{
+                text="Control set · ${Camera65Layout.level(camera)}"
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
+                setOnClickListener{
+                    val choices=Camera65Layout.levels.toTypedArray()
+                    AlertDialog.Builder(camera).setTitle("$shape control set")
+                        .setSingleChoiceItems(choices,choices.indexOf(Camera65Layout.level(camera))){d,index->
+                            Camera65Layout.save(camera,"level",choices[index]);d.dismiss();render()
+                        }.setNegativeButton("Cancel",null).show()
+                }
+            })
+            rows.addView(Button(camera).apply{
+                text="Haptic · ${Camera65Layout.haptic(camera)}"
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
+                setOnClickListener{
+                    val choices=Camera65Layout.haptics.toTypedArray()
+                    AlertDialog.Builder(camera).setTitle("Button haptic")
+                        .setSingleChoiceItems(choices,choices.indexOf(Camera65Layout.haptic(camera))){d,index->
+                            Camera65Layout.haptic(camera,choices[index]);d.dismiss();render()
+                        }.setNegativeButton("Cancel",null).show()
+                }
+            })
+            rows.addView(Button(camera).apply{
+                text="Top row · choose controls"
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
+                setOnClickListener{
+                    val ids=arrayOf("AF","LUT","Mode","Monitor","Q")
+                    AlertDialog.Builder(camera).setTitle("Top row beside Island")
+                        .setMultiChoiceItems(ids,BooleanArray(ids.size){Camera65Layout.top(camera,ids[it])}){_,index,checked->
+                            Camera65Layout.top(camera,ids[index],checked)
+                        }.setPositiveButton("Done"){_,_->render()}.show()
+                }
+            })
+            rows.addView(Button(camera).apply{
+                text="Reset $shape layout · preview"
+                DevelopUgandaBroadcastPresentation.workflowAction(this)
+                setOnClickListener{
+                    AlertDialog.Builder(camera).setTitle("Reset $shape controls?")
+                        .setMessage("Current: ${Camera65Layout.hand(camera)} · ${Camera65Layout.level(camera)}.\n"+
+                            "After reset: Both · Middle. The other screen keeps its layout.")
+                        .setNegativeButton("Keep layout",null)
+                        .setPositiveButton("Reset this screen"){_,_->Camera65Layout.reset(camera);render()}.show()
+                }
+            })
             rows.addView(Button(camera).apply {
                 tag = "button_setup_TOUCH"
                 DevelopUgandaBroadcastPresentation.workflowAction(this)

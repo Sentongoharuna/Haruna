@@ -11,12 +11,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 internal data class RecognitionSetting(val mode: String, val minimumScore: Float, val people: List<String> = emptyList(),
-                                       val countingLine:String="VERTICAL", val session:String="GENERAL") {
+                                       val countingLine:String="VERTICAL", val session:String="GENERAL",val lineFraction:Float=.5f) {
     val enabled get() = DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION" && (mode != ParticipantRoster.MODE || people.isNotEmpty())
 }
 
 data class RecognitionCue(val startUs: Long, val mode: String, val minimumScore: Float, val people: List<String> = emptyList(),
-                          val countingLine:String="VERTICAL",val session:String="GENERAL")
+                          val countingLine:String="VERTICAL",val session:String="GENERAL",val lineFraction:Float=.5f)
 
 internal class RecognitionTimeline {
     private val cues = mutableListOf<RecognitionCue>()
@@ -25,10 +25,11 @@ internal class RecognitionTimeline {
         val last = cues.lastOrNull()
         val mode = if (setting.enabled) setting.mode else "OFF"
         if (last?.mode == mode && (mode == "OFF" || last.minimumScore == setting.minimumScore &&
-            last.people == setting.people && last.countingLine == setting.countingLine && last.session==setting.session)) return
+            last.people == setting.people && last.countingLine == setting.countingLine && last.session==setting.session &&
+            last.lineFraction==setting.lineFraction)) return
         val at = maxOf(0, timeUs, last?.startUs ?: 0)
         if (last?.startUs == at) cues.removeAt(cues.lastIndex)
-        cues.add(RecognitionCue(at, mode, setting.minimumScore, setting.people.toList(),setting.countingLine,setting.session))
+        cues.add(RecognitionCue(at, mode, setting.minimumScore, setting.people.toList(),setting.countingLine,setting.session,setting.lineFraction))
     }
     fun finish() = cues.toList().takeIf { copy -> copy.any { it.mode != "OFF" } }.orEmpty()
 }
@@ -65,7 +66,7 @@ internal class RecognitionFrames {
         for ((index, item) in objects.withIndex()) {
             val box = boxes[index]
             val uncertain=item.score<.55f || item.label==item.category
-            val caption="${item.label}  ${(item.score*100).roundToInt()}%"+
+            val caption="${item.label}${item.trackId?.let { " #$it" } ?: ""}  ${(item.score*100).roundToInt()}%"+
                 if(uncertain)"  ?" else ""
             val labelText = android.text.TextUtils.ellipsize(caption, ink, (w - 2 * pad).coerceAtLeast(1f),
                 android.text.TextUtils.TruncateAt.END).toString()
@@ -178,12 +179,22 @@ internal class RecognitionVideoOverlay(
             val model = detector ?: DevelopUgandaTypedDetector(context).also { detector = it }
             val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode, cue.people), cue.minimumScore)
             val visible=matches.withReplayEdits(edits, presentationTimeUs, bitmap.width, bitmap.height)
-            frames.draw(canvas, visible, bitmap.width, bitmap.height)
             val quality=frameQuality.copy(
                 blurred=frameQuality.blurred && visible.isNotEmpty(),
                 small=visible.any{it.bounds.width()<bitmap.width*.07f || it.bounds.height()<bitmap.height*.07f})
             var reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height,
-                cue.countingLine,quality.majorChange)
+                cue.countingLine,quality.majorChange,cue.lineFraction)
+            if(cue.countingLine=="ZONE" && reading.event.contains("entry in selected area") &&
+                cue.session in setOf("STOCK RECEIVING","STOCK DISPATCH")){
+                val suggestion=if(cue.session=="STOCK RECEIVING")"possible unloading" else "possible loading"
+                reading=reading.copy(event="$suggestion · ${reading.event}")
+            }
+            val tracked=visible.mapIndexed{index,item->item.copy(trackId=scene.ids().getOrNull(index))}
+            val maxLabels=WorkflowSetup.prefs(context).getInt("tool06.maxLabels",20).coerceIn(1,20)
+            val shown=when(WorkflowSetup.prefs(context).getString("tool06.density","FULL")){
+                "MINIMAL"->tracked.take(3);"BALANCED"->tracked.take(8);else->tracked
+            }.take(maxLabels)
+            frames.draw(canvas, shown, bitmap.width, bitmap.height)
             if(quality.blurred || quality.small){
                 val issue=if(quality.small)"Subject small · label uncertain" else "Low detail / possible motion blur"
                 reading=reading.copy(event=issue,eventAtMs=presentationTimeUs/1000)
@@ -202,11 +213,12 @@ internal class RecognitionVideoOverlay(
             // Put the factual scene log in the encoded frames, separate from screen-only controls.
             val w=canvas.width.toFloat();val h=canvas.height.toFloat()
             when(cue.countingLine){
-                "VERTICAL"->canvas.drawLine(w*.5f,0f,w*.5f,h,countingRule)
-                "HORIZONTAL"->canvas.drawLine(0f,h*.5f,w,h*.5f,countingRule)
+                "VERTICAL"->canvas.drawLine(w*cue.lineFraction,0f,w*cue.lineFraction,h,countingRule)
+                "HORIZONTAL"->canvas.drawLine(0f,h*cue.lineFraction,w,h*cue.lineFraction,countingRule)
+                "ZONE"->canvas.drawRect(w*.25f,h*.25f,w*.75f,h*.75f,countingRule)
             }
             RecognitionPanel65.draw(canvas,reading,cue.session,presentationTimeUs/1000,
-                visible,bitmap.width,bitmap.height)
+                shown,bitmap.width,bitmap.height)
         } finally { bitmap.recycle() }
     }
 

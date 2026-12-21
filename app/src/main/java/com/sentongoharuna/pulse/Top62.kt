@@ -80,7 +80,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             tag="cam62_$keyName";setWillNotDraw(false)
             isFocusable=true;isSoundEffectsEnabled=false
             contentDescription=titles[ids.indexOf(keyName)]
-            setOnClickListener{reveal();action(keyName)}
+            setOnClickListener{CameraButtonSetup.feedback(this);reveal();action(keyName)}
             setOnLongClickListener{tick63();edit(keyName);true}
         }
         override fun onDraw(c:Canvas){
@@ -122,7 +122,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
         for((id,v)in buttons){
             val seconds=timeout[value("$id.time",timeout.size)]
             val r=slots[id]
-            val visible=r!=null && (!open || r.right<=centre.left || r.left>=centre.right) &&
+            val visible=r!=null && Camera65Layout.top(a,id) && (!open || r.right<=centre.left || r.left>=centre.right) &&
                 (firstFrame || access.isTouchExplorationEnabled || seconds==0 || elapsed<seconds*1000L || v.isPressed || v.isFocused)
             v.visibility=if(visible)VISIBLE else INVISIBLE
         }

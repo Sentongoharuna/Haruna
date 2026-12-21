@@ -498,8 +498,9 @@ class CameraIslandService:Service() {
                 else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(heading.text!=caption)heading.text=caption
             shell.findViewWithTag<TextView>("float15_musicVisual")?.let{visual->
-                val bars=arrayOf("▂ ▅ ▇ ▃ ▆ ▄ ▇ ▂ ▅ ▃ ▆ ▄","▆ ▃ ▂ ▇ ▄ ▅ ▂ ▇ ▃ ▆ ▄ ▅","▃ ▇ ▅ ▂ ▄ ▆ ▇ ▃ ▅ ▂ ▄ ▆")
-                visual.text=if(music.playing)bars[((time/500)%bars.size).toInt()] else "▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁"
+                val symbols=listOf("▁","▂","▃","▄","▅","▆","▇","█")
+                visual.text=if(!music.playing)"▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁ ▁"
+                    else music.levels?.joinToString(" "){symbols[it.coerceIn(symbols.indices)]} ?: "Audio visual unavailable"
             }
             if(alert!=null){
                 val sources=IslandAlerts.visible(this@CameraIslandService).filterNot{IslandAlerts.quiet(this@CameraIslandService,it.pkg)}

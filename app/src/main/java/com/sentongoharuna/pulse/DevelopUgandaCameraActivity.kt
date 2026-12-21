@@ -405,7 +405,8 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         if (v255SubjectTracking in setOf(ParticipantRoster.MODE, ObjectReferenceMemory.MODE))
             ParticipantRoster.exportIds(this) else emptyList(),
         WorkflowSetup.prefs(this).getString("tool06.line","VERTICAL") ?: "VERTICAL",
-        WorkflowSetup.prefs(this).getString("tool06.session","GENERAL") ?: "GENERAL")
+        WorkflowSetup.prefs(this).getString("tool06.session","GENERAL") ?: "GENERAL",
+        WorkflowSetup.prefs(this).getInt("tool06.linePercent",50).coerceIn(15,85)/100f)
     internal fun markRecognitionChange() {
         if (f9ActiveTake != null && mainControlsEnabled() && recognitionStatusAtNs > 0L) {
             recognitionTimeline.update((v255RecordedDurationNs + (SystemClock.elapsedRealtimeNanos() - recognitionStatusAtNs)) / 1000,

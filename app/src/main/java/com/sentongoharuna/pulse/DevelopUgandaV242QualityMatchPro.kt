@@ -536,6 +536,27 @@ object DevelopUgandaV242QualityMatchPro {
                         refresh()
                     }
                     box.addView(v253SubLabel("COUNTING LINE • DIRECTIONAL PASSAGES"))
+                    v253ChoiceGrid(box,listOf("BURN-IN PREVIEW ON" to "ON","PREVIEW OFF" to "OFF"),
+                        {if(WorkflowSetup.prefs(activity).getBoolean("tool06.previewBurn",true))"ON" else "OFF"}){choice->
+                        WorkflowSetup.prefs(activity).edit().putBoolean("tool06.previewBurn",choice=="ON").apply();refresh()
+                    }
+                    v253ChoiceGrid(box,listOf("MINIMAL" to "MINIMAL","BALANCED" to "BALANCED","FULL" to "FULL"),
+                        {WorkflowSetup.prefs(activity).getString("tool06.density","FULL") ?: "FULL"}){choice->
+                        WorkflowSetup.prefs(activity).edit().putString("tool06.density",choice).apply();refresh()
+                    }
+                    val overlayLimit=v253SubLabel("MAXIMUM VISIBLE LABELS · "+WorkflowSetup.prefs(activity).getInt("tool06.maxLabels",20))
+                    box.addView(overlayLimit)
+                    box.addView(android.widget.SeekBar(activity).apply{
+                        max=19;progress=WorkflowSetup.prefs(activity).getInt("tool06.maxLabels",20).coerceIn(1,20)-1
+                        contentDescription="Maximum recognition labels"
+                        setOnSeekBarChangeListener(object:android.widget.SeekBar.OnSeekBarChangeListener{
+                            override fun onProgressChanged(v:android.widget.SeekBar,value:Int,user:Boolean){if(user)overlayLimit.text="MAXIMUM VISIBLE LABELS · ${value+1}"}
+                            override fun onStartTrackingTouch(v:android.widget.SeekBar){}
+                            override fun onStopTrackingTouch(v:android.widget.SeekBar){
+                                WorkflowSetup.prefs(activity).edit().putInt("tool06.maxLabels",v.progress+1).apply()
+                            }
+                        })
+                    })
                     box.addView(v253SubLabel("BODY AND HAND LANDMARKS • ANNOTATED EXPORT"))
                     v253ChoiceGrid(box,listOf("ON" to "ON","OFF" to "OFF"),
                         {if(WorkflowSetup.prefs(activity).getBoolean("tool06.pose",true))"ON" else "OFF"}){choice->
@@ -543,11 +564,29 @@ object DevelopUgandaV242QualityMatchPro {
                         refresh()
                     }
                     v253ChoiceGrid(box, listOf("OFF" to "OFF", "LEFT ↔ RIGHT" to "VERTICAL",
-                        "TOP ↕ BOTTOM" to "HORIZONTAL"),
+                        "TOP ↕ BOTTOM" to "HORIZONTAL", "AREA ENTRY / EXIT" to "ZONE"),
                         { WorkflowSetup.prefs(activity).getString("tool06.line","VERTICAL") ?: "VERTICAL" }) { axis ->
                         WorkflowSetup.prefs(activity).edit().putString("tool06.line",axis).apply()
                         activity.markRecognitionChange();refresh()
                     }
+                    val linePosition=v253SubLabel("COUNTING LINE POSITION · "+
+                        WorkflowSetup.prefs(activity).getInt("tool06.linePercent",50)+"%")
+                    box.addView(linePosition)
+                    box.addView(android.widget.SeekBar(activity).apply{
+                        max=70
+                        progress=WorkflowSetup.prefs(activity).getInt("tool06.linePercent",50).coerceIn(15,85)-15
+                        contentDescription="Counting line position"
+                        setOnSeekBarChangeListener(object:android.widget.SeekBar.OnSeekBarChangeListener{
+                            override fun onProgressChanged(v:android.widget.SeekBar,value:Int,user:Boolean){
+                                if(user)linePosition.text="COUNTING LINE POSITION · ${value+15}%"
+                            }
+                            override fun onStartTrackingTouch(v:android.widget.SeekBar){}
+                            override fun onStopTrackingTouch(v:android.widget.SeekBar){
+                                WorkflowSetup.prefs(activity).edit().putInt("tool06.linePercent",v.progress+15).apply()
+                                activity.markRecognitionChange()
+                            }
+                        })
+                    })
                     box.addView(v253LiveValue("Line crossings count a tracked object once per appearance. Use Saved References for named stock items. A passage shows direction, not proof of loading or unloading."))
                     box.addView(v253SubLabel("SESSION LABEL • CHOSEN BY OPERATOR"))
                     v253ChoiceGrid(box,listOf("GENERAL" to "GENERAL","ROAD" to "ROAD",

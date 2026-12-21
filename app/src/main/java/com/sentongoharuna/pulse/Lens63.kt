@@ -53,7 +53,7 @@ internal class Lens63(private val a:Activity,private val camera:Cam19,
             tag="lens63_"+ids[slot]
             isFocusable=true;isSoundEffectsEnabled=false
             contentDescription=captions[slot]
-            setOnClickListener{wake();invoke(ids[slot])}
+            setOnClickListener{CameraButtonSetup.feedback(this);wake();invoke(ids[slot])}
         }
         override fun getAccessibilityClassName():CharSequence=Button::class.java.name
         fun change(value:String,detail:String=""){
@@ -176,7 +176,8 @@ internal class Lens63(private val a:Activity,private val camera:Cam19,
     fun arrange(safe:Rect,shape:String,suppress:Boolean){
         if(held)return
         val id=prefix+shape+".Lens.xy"
-        val pos=prefs.getInt(prefix+"Lens.place",0).coerceIn(0,4)
+        val defaultPlace=when(Camera65Layout.hand(a)){"Left"->2;"Right","Both"->3;else->0}
+        val pos=prefs.getInt(prefix+"Lens.place",defaultPlace).coerceIn(0,4)
         val size=prefs.getInt(prefix+"Lens.size",0).coerceIn(0,2)
         if(key!=id || pos!=place){
             key=id;place=pos;saved=prefs.getInt(key,-1);temp=-1;wake()

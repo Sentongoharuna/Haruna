@@ -1002,7 +1002,9 @@ class DevelopUgandaDirectorOverlayView(
         itemsHeight = inputHeight
         typedCounts = candidates.groupingBy { it.label }.eachCount().toSortedMap()
         if(trackingMode!="ACTION") sceneReading06=sceneLog06.update(now,candidates,inputWidth,inputHeight,
-            WorkflowSetup.prefs(context).getString("tool06.line","VERTICAL") ?: "VERTICAL",pauseRecognitionCount)
+            WorkflowSetup.prefs(context).getString("tool06.line","VERTICAL") ?: "VERTICAL",pauseRecognitionCount,
+            WorkflowSetup.prefs(context).getInt("tool06.linePercent",50).coerceIn(15,85)/100f)
+        if(trackingMode!="ACTION")visibleItems=candidates.mapIndexed{index,item->item.copy(trackId=sceneLog06.ids().getOrNull(index))}
         val previous = typedTarget
         val followed = previous?.let { if (pinAfterTap) DevelopUgandaTypedDetector.followHeld(it, candidates) else DevelopUgandaTypedDetector.follow(it, candidates) }
         val x = trackingAnchorX
@@ -1606,10 +1608,35 @@ class DevelopUgandaDirectorOverlayView(
         if (interviewObservationsEnabled) drawInterviewGuide(canvas, w, h)
         if (compactSubjectGuide && trackingMode != "OFF") {
             drawCompactSubjectGuide(canvas, w, h)
+            if(isTypedTracking() && trackingMode!="ACTION"){
+                val p=WorkflowSetup.prefs(context)
+                val fraction=p.getInt("tool06.linePercent",50).coerceIn(15,85)/100f
+                val rule=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{
+                    color=0x997fcfff.toInt();style=android.graphics.Paint.Style.STROKE;strokeWidth=2f*resources.displayMetrics.density
+                    pathEffect=android.graphics.DashPathEffect(floatArrayOf(12f,8f),0f)
+                }
+                when(p.getString("tool06.line","VERTICAL")){
+                    "VERTICAL"->canvas.drawLine(w*fraction,0f,w*fraction,h,rule)
+                    "HORIZONTAL"->canvas.drawLine(0f,h*fraction,w,h*fraction,rule)
+                    "ZONE"->canvas.drawRect(w*.25f,h*.25f,w*.75f,h*.75f,rule)
+                }
+            }
             if (visibleItems.isNotEmpty() && isTypedTracking() && trackingMode != "ACTION") {
                 val age = SystemClock.uptimeMillis() - visibleItemsAt
                 if (age < 1200) {
-                    itemFrames.draw(canvas, visibleItems, itemsWidth, itemsHeight)
+                    val prefs=WorkflowSetup.prefs(context)
+                    val shown=when(prefs.getString("tool06.density","FULL")){
+                        "MINIMAL"->visibleItems.take(3);"BALANCED"->visibleItems.take(8);else->visibleItems
+                    }.take(prefs.getInt("tool06.maxLabels",20).coerceIn(1,20))
+                    itemFrames.draw(canvas, shown, itemsWidth, itemsHeight)
+                    if(prefs.getBoolean("tool06.previewBurn",true)){
+                        val elapsed=ModeFaces.session()?.let{(SystemClock.elapsedRealtime()-it.since).coerceAtLeast(0)} ?: 0L
+                        val current=sceneReading06 ?: RecognitionSceneLog.Reading("No confirmed subjects",
+                            "Waiting for a visible event",0,"No crossings",0)
+                        RecognitionPanel65.draw(canvas,current.copy(eventAtMs=elapsed),
+                            prefs.getString("tool06.session","GENERAL") ?: "GENERAL",elapsed,
+                            shown,itemsWidth,itemsHeight)
+                    }
                     postInvalidateDelayed(1200 - age)
                 }
             }
