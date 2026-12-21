@@ -6670,6 +6670,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
         CameraButtonSetup.feedback(recordButton,HapticFeedbackConstants.KEYBOARD_TAP)
         toast("MARK ${DevelopUgandaTakeMarks.format(mark.elapsedMs)}")
     }
+    internal fun markTool06SpokenNote() = addCurrentTakeMark()
 
     private fun enforceFullFramePreview() {
         halfPreviewMode =

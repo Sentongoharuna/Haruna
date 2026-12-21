@@ -134,13 +134,25 @@ internal class TakeReplayDesk(
                 val decisions = saved?.decisions().orEmpty()
                 val observed=RecognitionEventArchive.read(context,uri)
                 if(observed.isNotEmpty()){
+                    markers.addView(action("Tool 06 speech · separate from visual events"){
+                        reviewTranscript()
+                    })
                     markers.addView(action("Review stock session / delivery note"){
                         StockSession64.open(camera,uri,observed)
                     })
                     markers.addView(action("Tool 06 events · ${observed.size}"){
                         val rows=observed.map{ "${stamp(it.atMs)}  ${it.description}" }.toTypedArray()
                         AlertDialog.Builder(camera).setTitle("Observed scene events").setItems(rows){_,i->
-                            seek.progress=observed[i].atMs.coerceIn(0L,seek.max.toLong()).toInt()
+                            val event=observed[i]
+                            seek.progress=event.atMs.coerceIn(0L,seek.max.toLong()).toInt()
+                            val prior=Tool06Review64.decision(context,uri,i)
+                            val note=EditText(camera).apply{hint="Operator correction or context";setText(prior.second)}
+                            AlertDialog.Builder(camera).setTitle("${stamp(event.atMs)} · ${event.kind} · ${prior.first}")
+                                .setMessage("${event.description}\nAI observation; review the footage before confirming an action.")
+                                .setView(note)
+                                .setPositiveButton("Confirm"){_,_->Tool06Review64.decide(context,uri,i,"CONFIRMED",note.text.toString())}
+                                .setNeutralButton("Reject"){_,_->Tool06Review64.decide(context,uri,i,"REJECTED",note.text.toString())}
+                                .setNegativeButton("Leave unreviewed",null).show()
                         }.setNegativeButton("Close",null).show()
                     })
                     markers.addView(action("Share Tool 06 CSV"){
@@ -171,6 +183,38 @@ internal class TakeReplayDesk(
                 loadFrame(0L)
             }
         }
+    }
+
+    private fun reviewTranscript(){
+        fun edit(text:String){
+            val input=EditText(camera).apply{setText(text);minLines=5;gravity=Gravity.TOP}
+            AlertDialog.Builder(camera).setTitle("Speech transcript · operator editable")
+                .setMessage("Speech is separate from camera observations. Check the words against the recording.")
+                .setView(input).setPositiveButton("Save correction"){_,_->
+                    Tool06Review64.transcript(context,uri,input.text.toString(),Tool06Review64.words(context,uri))
+                }.setNeutralButton("Word times"){_,_->
+                    val words=Tool06Review64.words(context,uri)
+                    if(words.isEmpty())return@setNeutralButton
+                    AlertDialog.Builder(camera).setTitle("Speech time points")
+                        .setItems(words.take(300).map{(ms,word)->"${stamp(ms)}  $word"}.toTypedArray()){_,i->
+                            seek.progress=words[i].first.coerceIn(0L,seek.max.toLong()).toInt()
+                        }.setNegativeButton("Close",null).show()
+                }.setNegativeButton("Close",null).show()
+        }
+        val prior=Tool06Review64.transcript(context,uri)
+        if(prior.isNotBlank()){edit(prior);return}
+        val pending=AlertDialog.Builder(camera).setMessage("Transcribing saved audio on this device…")
+            .setNegativeButton("Cancel",null).show()
+        DevelopUgandaTranscriptEngine.transcribe(context,uri){result->camera.runOnUiThread{
+            if(closed || !pending.isShowing)return@runOnUiThread
+            pending.dismiss()
+            if(result.status!="READY" && result.transcript.isBlank()){
+                AlertDialog.Builder(camera).setMessage(result.detail).setPositiveButton("OK",null).show()
+            }else{
+                Tool06Review64.transcript(context,uri,result.transcript,result.wordTimes)
+                edit(result.transcript)
+            }
+        }}
     }
 
     private fun dialogHeight(window: DevelopUgandaResponsiveDeviceLayout.WindowState, wide: Boolean): Int {

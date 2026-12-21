@@ -10,8 +10,8 @@ internal class RecognitionSceneLog {
                      val confidence:Float)
     data class Reading(val counts: String, val event: String, val unique: Int, val crossings:String,
                        val eventAtMs:Long)
-    private data class Track(var label:String,var box:Rect,var seen:Long,var movingSince:Long=0L,
-                             var crossed:Boolean=false)
+    private data class Track(var label:String,var category:String,var box:Rect,var seen:Long,var movingSince:Long=0L,
+                             var crossed:Boolean=false,var nearObject:Int?=null,var nearSince:Long=0L)
     private val tracks=linkedMapOf<Int,Track>()
     private var next=0
     private var lastEvent="Waiting for a visible subject"
@@ -41,7 +41,7 @@ internal class RecognitionSceneLog {
                 .minByOrNull{(_,t)->hypot(centerX-t.box.centerX().toFloat()/width,centerY-t.box.centerY().toFloat()/height)}
                 ?.takeIf{(_,t)->hypot(centerX-t.box.centerX().toFloat()/width,centerY-t.box.centerY().toFloat()/height)<.15f}
             if(match==null){
-                val id=++next;total++;tracks[id]=Track(item.label,Rect(item.bounds),timeMs)
+                val id=++next;total++;tracks[id]=Track(item.label,item.category,Rect(item.bounds),timeMs)
                 used.add(id)
                 note(timeMs,item,"APPEAR","${item.label} appeared in frame")
             }else{
@@ -70,6 +70,34 @@ internal class RecognitionSceneLog {
                     note(timeMs,item,"CROSS","${item.label} crossed $direction")
                 }
                 t.box=Rect(item.bounds);t.seen=timeMs
+            }
+        }
+        // Only same-frame spatial proximity is observed. No hand contact or transfer is inferred.
+        val visible=tracks.filterKeys{it in used}
+        val objects=visible.filterValues{it.category!="PERSON"}
+        visible.filterValues{it.category=="PERSON"}.forEach { (personId,person) ->
+            val nearest=objects.minByOrNull{(_,objectTrack)->
+                hypot((person.box.centerX()-objectTrack.box.centerX()).toFloat()/width,
+                    (person.box.centerY()-objectTrack.box.centerY()).toFloat()/height)
+            }
+            val distance=nearest?.let{(_,objectTrack)->
+                hypot((person.box.centerX()-objectTrack.box.centerX()).toFloat()/width,
+                    (person.box.centerY()-objectTrack.box.centerY()).toFloat()/height)
+            } ?: 1f
+            val previous=person.nearObject
+            if(distance<.16f && nearest!=null){
+                if(previous!=nearest.key){person.nearObject=nearest.key;person.nearSince=timeMs}
+                if(timeMs-person.nearSince in 550L..900L && timeMs-lastEventAt>900L){
+                    val subject=DevelopUgandaTypedDetector.Subject(person.label,person.box,.55f,"PERSON")
+                    note(timeMs,subject,"NEAR","${person.label} near ${nearest.value.label} · tracks $personId/${nearest.key}")
+                }
+            }else if(previous!=null && distance>.23f){
+                val old=tracks[previous]
+                person.nearObject=null
+                if(old!=null && timeMs-lastEventAt>900L){
+                    val subject=DevelopUgandaTypedDetector.Subject(person.label,person.box,.55f,"PERSON")
+                    note(timeMs,subject,"APART","${person.label} moved away from ${old.label} · tracks $personId/$previous")
+                }
             }
         }
         val expired=tracks.filterValues{timeMs-it.seen>1800}.keys.toList()

@@ -558,6 +558,9 @@ object DevelopUgandaV242QualityMatchPro {
                     box.addView(v253MiniAction("SCAN BARCODE AND PRINTED LABEL") {
                         setDrawer(false);StockDesk64.scan(activity)
                     })
+                    box.addView(v253MiniAction("MARK SPOKEN NOTE · WHILE RECORDING") {
+                        setDrawer(false);activity.markTool06SpokenNote()
+                    })
                     box.addView(v253MiniAction("SCAN FRAME AND NAME") {
                         setDrawer(false)
                         activity.scanRecognitionReferences()
