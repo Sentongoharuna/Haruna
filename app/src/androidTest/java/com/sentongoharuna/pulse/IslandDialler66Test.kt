@@ -7,6 +7,11 @@ import android.widget.EditText
 import android.widget.TextView
 
 internal fun checkIslandDialler66(test:Instrumentation,app:Context){
+    val dial=Intent(Intent.ACTION_DIAL,android.net.Uri.parse("tel:+256700123456")).setPackage(app.packageName)
+    check(dial.resolveActivity(app.packageManager)?.className==IslandDialerActivity::class.java.name)
+    val services=app.packageManager.getPackageInfo(app.packageName,android.content.pm.PackageManager.GET_SERVICES).services
+    check(services?.any{it.name==IslandInCallService::class.java.name && it.exported &&
+        it.permission==android.Manifest.permission.BIND_INCALL_SERVICE}==true)
     val activity=test.startActivitySync(Intent(app,IslandDialerActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandDialerActivity
     try {

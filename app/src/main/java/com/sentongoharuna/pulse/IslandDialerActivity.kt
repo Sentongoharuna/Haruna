@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.provider.CallLog
+import android.provider.Settings
 import android.app.role.RoleManager
 import android.telecom.TelecomManager
 import android.text.Editable
@@ -30,6 +31,7 @@ class IslandDialerActivity:Activity() {
     private lateinit var roleStatus:TextView
     private lateinit var recent:LinearLayout
     private val contacts=mutableListOf<Pair<String,String>>()
+    private val contactWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private fun dp(n:Int)=px15(n)
     private fun label(s:String,accent:Boolean=false)=TextView(this).apply {
         text=s;textSize=16f*skin.size/100f;setTextColor(if(accent)skin.accent else skin.ink)
@@ -62,6 +64,9 @@ class IslandDialerActivity:Activity() {
         roleStatus.tag="is77_role"
         roleStatus.setOnClickListener{requestPhoneRole()}
         root.addView(roleStatus)
+        val accessRow=row(root)
+        button(accessRow,"Call alerts"){requestCallAlerts()}
+        button(accessRow,"Incoming screen"){openFullScreenAccess()}
         number=EditText(this).apply {
             tag="is66_number"
             hint="Phone number";inputType=android.text.InputType.TYPE_CLASS_PHONE
@@ -103,12 +108,18 @@ class IslandDialerActivity:Activity() {
         button(history,"New contact"){
             startActivity(Intent(Intent.ACTION_INSERT,ContactsContract.Contacts.CONTENT_URI))
         }
+        val sync=row(root)
+        button(sync,"Google contacts sync"){
+            runCatching{startActivity(Intent(Settings.ACTION_SYNC_SETTINGS))}
+                .onFailure{android.widget.Toast.makeText(this,"Open Android account settings to sync contacts",android.widget.Toast.LENGTH_SHORT).show()}
+        }
         recent=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         root.addView(recent)
         if(checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED)loadContacts()
         updateRole()
     }
     override fun onResume(){super.onResume();if(::roleStatus.isInitialized)updateRole()}
+    override fun onDestroy(){contactWorker.shutdownNow();super.onDestroy()}
     private fun isPhoneRole():Boolean = if(android.os.Build.VERSION.SDK_INT>=29){
         (getSystemService(ROLE_SERVICE) as RoleManager).isRoleHeld(RoleManager.ROLE_DIALER)
     }else (getSystemService(TELECOM_SERVICE) as TelecomManager).defaultDialerPackage==packageName
@@ -123,7 +134,24 @@ class IslandDialerActivity:Activity() {
     }
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
         super.onActivityResult(requestCode,resultCode,data)
-        if(requestCode==68)updateRole()
+        if(requestCode==68){updateRole();if(isPhoneRole())requestCallAlerts()}
+    }
+    private fun requestCallAlerts(){
+        if(android.os.Build.VERSION.SDK_INT>=33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),70)
+        else android.widget.Toast.makeText(this,"Call alerts are available",android.widget.Toast.LENGTH_SHORT).show()
+    }
+    private fun openFullScreenAccess(){
+        if(android.os.Build.VERSION.SDK_INT>=34){
+            val manager=getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if(!manager.canUseFullScreenIntent()){
+                startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:$packageName")))
+                return
+            }
+        }
+        android.widget.Toast.makeText(this,"Incoming call screen is available",android.widget.Toast.LENGTH_SHORT).show()
     }
     private fun requestContacts(){
         if(checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED)loadContacts()
@@ -137,21 +165,29 @@ class IslandDialerActivity:Activity() {
         if(requestCode==69 && grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)loadRecent()
     }
     private fun loadContacts(){
-        contacts.clear()
-        val columns=arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER)
-        runCatching {
-            contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,columns,null,null,
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" COLLATE LOCALIZED ASC")?.use { cursor ->
-                while(cursor.moveToNext() && contacts.size<2000){
-                    val name=cursor.getString(0) ?: continue
-                    val phone=cursor.getString(1) ?: continue
-                    if(phone.isNotBlank())contacts.add(name to phone)
+        access.text="Loading phone and synced contacts…"
+        contactWorker.execute{
+            val found=mutableListOf<Pair<String,String>>()
+            val columns=arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER)
+            val outcome=runCatching {
+                contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,columns,null,null,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" COLLATE LOCALIZED ASC")?.use { cursor ->
+                    while(cursor.moveToNext()){
+                        val name=cursor.getString(0) ?: continue
+                        val phone=cursor.getString(1) ?: continue
+                        if(phone.isNotBlank())found.add(name to phone)
+                    }
                 }
             }
-        }.onFailure { access.text="Could not read contacts";return }
-        access.text="Phone contacts · ${contacts.size} available"
-        renderContacts()
+            runOnUiThread{
+                if(isFinishing || isDestroyed)return@runOnUiThread
+                if(outcome.isFailure){access.text="Could not read contacts";return@runOnUiThread}
+                contacts.clear();contacts.addAll(found)
+                access.text="Phone and synced contacts · ${contacts.size} available"
+                renderContacts()
+            }
+        }
     }
     private fun renderContacts(){
         if(!::results.isInitialized || !::search.isInitialized)return

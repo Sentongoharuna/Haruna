@@ -32,6 +32,10 @@ class IslandInCallService:InCallService(){
         super.onAvailableCallEndpointsChanged(availableEndpoints)
         endpoints=availableEndpoints.toList();notifyViews()
     }
+    override fun onMuteStateChanged(isMuted:Boolean){super.onMuteStateChanged(isMuted);notifyViews()}
+    override fun onCallEndpointChanged(callEndpoint:CallEndpoint){
+        super.onCallEndpointChanged(callEndpoint);notifyViews()
+    }
     override fun onCreate(){super.onCreate();current=this
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
             NotificationChannel(CHANNEL,"Phone calls",NotificationManager.IMPORTANCE_HIGH))

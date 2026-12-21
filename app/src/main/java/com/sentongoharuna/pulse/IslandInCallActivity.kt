@@ -35,7 +35,9 @@ class IslandInCallActivity:Activity(){
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL
             background=plate15(skin.page,skin.border,skin.corners)
             setPadding(dp(12),dp(28),dp(12),dp(12))}
-        setContentView(root);IslandInCallService.listeners.add(refresh);render()
+        val scroll=android.widget.ScrollView(this)
+        scroll.addView(root)
+        setContentView(scroll);IslandInCallService.listeners.add(refresh);render()
     }
     override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent)
         keypad=intent.getBooleanExtra("showDialpad",keypad);render()}
