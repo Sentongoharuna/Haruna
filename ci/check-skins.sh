@@ -55,6 +55,7 @@ timeout 42m adb shell am instrument -w -e duCheck "$suite" "$runner" | tee skin-
 case "$suite" in
   skins30) grep -F 'OK (4 device tests)' skin-evidence/instrumentation.txt ;;
   stage56) grep -F 'OK (2 device tests)' skin-evidence/instrumentation.txt ;;
-  tool06|gridphone|gridfold|touchphone|touchfold|modes57|record57|monitorphone|monitorfold) grep -F 'OK (1 device tests)' skin-evidence/instrumentation.txt ;;
+  touchphone|touchfold|modes57|record57) grep -F 'OK (2 device tests)' skin-evidence/instrumentation.txt ;;
+  tool06|gridphone|gridfold|monitorphone|monitorfold) grep -F 'OK (1 device tests)' skin-evidence/instrumentation.txt ;;
   *) exit 1 ;;
 esac
