@@ -61,6 +61,7 @@ object DevelopUgandaCameraModeNavigator {
         canNavigate: () -> Boolean,
         releaseCamera: () -> Unit
     ): View {
+        Pro59.attach(activity,current)
         var handoffInFlight = false
         val outer =
             FrameLayout(activity).apply {
@@ -90,7 +91,7 @@ object DevelopUgandaCameraModeNavigator {
 
         outer.addView(
             View(activity).apply {
-                setBackgroundColor(DevelopUgandaFivemods8Theme.outlineScrim(53))
+                background=null;visibility=View.GONE
             },
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -104,7 +105,7 @@ object DevelopUgandaCameraModeNavigator {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 tag="field58_dock"
-                if(Field58.on(activity,current,"deck"))background=Field58.face(activity,Field58.colour(activity,current),20).apply{alpha=215}
+                background=null
                 setPadding(dp(3), dp(4), dp(3), dp(4))
             }
         outer.addView(
@@ -294,23 +295,27 @@ private class DevelopUgandaCameraModeGlyphView(
     override fun onDraw(canvas: Canvas) {
         val unit = minOf(width, height).toFloat()
         if (unit <= 0f) return
-        val hue = CameraPreviewStyle.accent(context)
+        val spec=Pro59.spec(context)
+        val hue = if(spec.tint==0) CameraPreviewStyle.accent(context) else Pro59.ink(context,spec,active)
+        val names=Pro59.caption(spec,active)
         val edge = CameraControlInk.edge(this)
         // A fine dark keyline only over bright footage. Never paint a light
         // underlay, blur, shadow or halo on a dark scene.
-        val keyline = if (edge == ControlOutline.DARK) minOf(.85f, edge.widthDp * .55f) else 0f
+        val keyline = if (edge==ControlOutline.DARK) minOf(1.17f,edge.widthDp*.8f) else .40f
         val scale = unit / 48f
         val mid = width * .5f
-        if(active){
-            ink.color=hue;ink.strokeWidth=scale*1.8f
-            canvas.drawLine(mid-17*scale,2*scale,mid+17*scale,2*scale,ink)
-            ink.strokeWidth=scale
-            canvas.drawLine(mid-21*scale,2*scale,mid-21*scale,5*scale,ink)
-            canvas.drawLine(mid+21*scale,2*scale,mid+21*scale,5*scale,ink)
+        val z=scale*Pro59.zoom(spec)
+        if(active && spec.mark!=2){
+            val span=if(spec.mark==0)8f else 1f
+            for(pass in 0..1){
+                ink.color=if(pass==0)0xb20a0f15.toInt() else hue
+                ink.strokeWidth=scale*(if(spec.mark==0)1.7f else 3.5f)+if(pass==0)scale*1.2f else 0f
+                canvas.drawLine(mid-span*scale,4*scale,mid+span*scale,4*scale,ink)
+            }
         }
         canvas.save()
-        canvas.translate(mid, height * .415f)
-        canvas.scale(scale, scale)
+        canvas.translate(mid,height*(if(names).405f else .51f))
+        canvas.scale(z,z)
         canvas.translate(-12f, -12f)
         fun symbolPass(colour: Int, extra: Float) {
             ink.color = colour
@@ -321,14 +326,15 @@ private class DevelopUgandaCameraModeGlyphView(
                 canvas.drawLine(5f, -4.5f, 19f, -4.5f, ink)
             }
         }
-        if (keyline > 0f) symbolPass(edge.ink, 2f * keyline)
+        if (keyline > 0f) symbolPass(0xff10151b.toInt(), 2f * keyline)
         symbolPass(hue, 0f)
         canvas.restore()
+        if(!names)return
         val baseline = height - caption.descent() - 1.5f * scale
         if (keyline > 0f) {
-            caption.color = edge.ink
+            caption.color = 0xff10151b.toInt()
             caption.style = Paint.Style.STROKE
-            caption.strokeWidth = 2f * keyline * scale
+            caption.strokeWidth = 1.7f * keyline * scale
             canvas.drawText(label, mid, baseline, caption)
         }
         caption.color = android.graphics.Color.WHITE

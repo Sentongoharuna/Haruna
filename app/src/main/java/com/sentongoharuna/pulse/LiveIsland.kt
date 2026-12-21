@@ -57,12 +57,12 @@ internal class LiveIsland private constructor(
     private val feed=IslandFeed.forHost(a)
     private val modes57=IslandControls57(a,page,this,flags,feed,busy,{fold(false)},{placeAfterLayout57()})
     private val meter=IslandMeter(a,feed)
-    private val bubble=TextView(a)
+    private val bubble=Chip59(a)
     private val liquidPath=android.graphics.Path()
     private val liquidInk=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private var mergeAt=0L
     private var preferredUntil=0L
-    private val mini=TextView(a)
+    private val mini=Chip59(a)
     private val vision=IslandVision(this,preview,flags,page)
     internal val engine=Engine20(a,page,host,preview,camera,feed,mode,{fold(false)},{pick=true;removeCallbacks(endPick);postDelayed(endPick,12000);message("Tap a subject")})
     internal val desk=LiveDesk21(engine,::command,::canLeave)
@@ -260,6 +260,9 @@ internal class LiveIsland private constructor(
         key(row(),"field58","Field Monitor   /   Widget studio"){
             if(canOpenWorkflow()){fold(false);Field58.show(a,page)}
         }
+        key(row(),"appearance59","Appearance"){
+            if(canOpenWorkflow()){fold(false);Pro59.edit(a,page)}
+        }
         val group57=row()
         key(group57,"top57","Status"){modes57.openStatus()}
         key(group57,"modes57","Modes"){modes57.openModes()}
@@ -373,11 +376,18 @@ internal class LiveIsland private constructor(
         val instrument=skin.instrument30
         tint30=if(instrument!=null && skin.flag("match30"))skin.accent else null
         Field58.remember(a,page)
+        Pro59.attach(a,page)
         meter.scale58=Field58.on(a,page,"marks")
         host.findViewWithTag<View>("gi4_professional_record_tally")?.invalidate()
         host.findViewWithTag<View>("du_live_shutter")?.invalidate()
         val dock=host.findViewWithTag<View>("field58_dock")
-        if(dock!=null)dock.background=if(Field58.on(a,page,"deck"))Field58.face(a,hue30,20).apply{alpha=215} else null
+        if(dock is ViewGroup){
+            dock.background=null
+            for(i in 0 until dock.childCount)dock.getChildAt(i).invalidate()
+        }
+        for(tag in listOf("camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel","mode57_handle","status57_handle","monitor58","power58")){
+            a.window.decorView.findViewWithTag<View>(tag)?.invalidate()
+        }
         val accent=hue30
         CameraPreviewStyle.islandColour(a,host,accent)
         if(seen30!==skin){
@@ -414,7 +424,7 @@ internal class LiveIsland private constructor(
             mini.background=Field58.face(a,accent,18).apply{alpha=flags.opacity}
             meter.surface=0xff0b1b2b.toInt();meter.rim=0xff658097.toInt()
             meter.letters=Color.WHITE
-            for((key,button)in buttons)if(key in listOf("field58","top57","modes57","options57")){
+            for((key,button)in buttons)if(key in listOf("appearance59","field58","top57","modes57","options57")){
                 button.background=Field58.face(a,accent,14,key=="field58")
                 button.setTextColor(if(key=="field58")accent else Color.WHITE)
             }
@@ -1089,6 +1099,7 @@ internal class LiveIsland private constructor(
             face57?.let{lines+=it}
             modes57.details?.let{lines+=it}
             button("field58",!rolling,can)
+            button("appearance59",!rolling,can)
             button("modes57",!rolling,can)
             button("options57",!rolling,can)
             button("outputs57",!rolling && (page==DevelopUgandaCameraPage.INTERVIEW || modes57.details!=null),can)

@@ -457,6 +457,7 @@ object DevelopUgandaBroadcastPresentation {
     }
 
     private fun walk(view: View, action: (View) -> Unit) {
+        if(view is Workflow59 || view is StageTab59)return
         // Media3 draws the skip arrows in its button backgrounds and the duration as text.
         if (view is androidx.media3.ui.PlayerView || view.tag=="engine20_sheet" || view.tag=="live21_sheet") return
         action(view)

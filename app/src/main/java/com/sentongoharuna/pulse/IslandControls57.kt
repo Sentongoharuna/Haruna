@@ -325,7 +325,7 @@ internal class Status57(private val host:Activity,private val full:View,val stat
     }
     var ready=false
     var fault=false
-    val handle=TextView(host).apply{
+    val handle=Chip59(host).apply{
         tag="status57_handle";gravity=Gravity.CENTER;isFocusable=true;maxLines=2
         setOnClickListener{controls?.openStatus()}
         setOnLongClickListener{controls?.settings();true}

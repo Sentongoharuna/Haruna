@@ -37,6 +37,7 @@ internal object StudioHardware {
     }
     fun layer(v:View,ripple:RippleDrawable,accent:Int,part:Part,round:Float,
               inset:Int,selected:Boolean=false,skin:InterfaceSkin=InterfaceSkin.active(v.context)):Boolean {
+        if(v.context is DevelopUgandaGeneralHubActivity && Pro59.spec(v.context).sections)return false
         if(part==Part.FINDER){
             if(!cameraRaised(v.context,skin))return false
         }else if(!on(skin) || (skin.instrument30==null && !SwitchDesign.raised(v.context)))return false

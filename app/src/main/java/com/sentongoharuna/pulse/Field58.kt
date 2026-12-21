@@ -61,7 +61,7 @@ internal object Field58{
     fun clear(c:Context,p:Cam19?){
         val s=WorkflowSetup.prefs(c)
         val e=s.edit()
-        s.all.keys.filter{it.startsWith(pref(p))}.forEach{e.remove(it)}
+        s.all.keys.filter{it.startsWith(pref(p)) && !it.startsWith(pref(p)+"pro59")}.forEach{e.remove(it)}
         e.apply()
     }
     data class Data(val hw:SignalLights.Sample,val shot:DevelopUgandaV28012ProWorkflowConsole.Snapshot?,

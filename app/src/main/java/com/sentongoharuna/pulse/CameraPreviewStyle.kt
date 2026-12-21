@@ -186,6 +186,13 @@ internal class CameraStatusLane(context: Context, private val status: View, val 
 /** Draw just the outline of the laid-out glyphs behind the original white text.
  * The shaped lines, ellipsis, hit area, and transparent centre stay with Button. */
 internal class FinderKey(context: Context): Button(context) {
+    private val face59=KeyFace59()
+    override fun draw(canvas:android.graphics.Canvas){
+        val target=tag
+        if((target=="camera_mode_settings" || target=="v287_main_q_button" || target=="develop_uganda_v235_live_grade_panel") &&
+            face59.draw(this,canvas))return
+        super.draw(canvas)
+    }
     private val contour = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private val enabledEdge = InterfaceSkin.active(context).flag("finderInk")
     override fun onDraw(canvas:android.graphics.Canvas) {

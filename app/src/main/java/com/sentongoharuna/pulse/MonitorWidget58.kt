@@ -64,7 +64,7 @@ internal object Panel58{
         val m=AppWidgetManager.getInstance(a)
         val supported=Build.VERSION.SDK_INT>=26 && m.isRequestPinAppWidgetSupported &&
             runCatching{m.requestPinAppWidget(ComponentName(a,MonitorWidget58::class.java),null,null)}.getOrDefault(false)
-        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 58 → Field Monitor",Toast.LENGTH_LONG).show()
+        if(!supported)Toast.makeText(a,"Hold the home screen and open Widgets → DU Camera 59 → Field Monitor",Toast.LENGTH_LONG).show()
     }
     fun refresh(c:Context){
         val app=c.applicationContext
@@ -124,7 +124,7 @@ internal object Panel58{
                 listOfNotNull(d.space.takeIf{display("space")},d.hw.thermal.takeIf{display("thermal")}).joinToString("   ·   ").ifEmpty{"Camera health"},
                 if(display("time"))"Budget   ${d.time}" else "Open run sheet")
         }
-        set(R.id.fm58_title,(if(size==0)"58  ·  " else "DU 58   /   ")+name.uppercase(Locale.ROOT))
+        set(R.id.fm58_title,(if(size==0)"59  ·  " else "DU 59   /   ")+name.uppercase(Locale.ROOT))
         set(R.id.fm58_stamp,if(rolling)"● REC" else d.stamp)
         v.setTextColor(R.id.fm58_stamp,if(rolling)SignalLights.RED else Field58.muted)
         v.setContentDescription(R.id.fm58_stamp,if(rolling)"Recording at refresh" else "Updated "+d.stamp)

@@ -18,12 +18,15 @@ internal class Trigger54(private val f:Finder54):View(f.a){
     init{isHapticFeedbackEnabled=false;tag="f54_record";isFocusable=true;setOnClickListener{f.record()}}
     override fun onDraw(c:Canvas){
         val x=width/2f;val y=height/2f;val r=min(x,y)*.77f
+        val state=if(f.shooting)ShutterHead.State.STOP else if(f.e.mode().still)ShutterHead.State.PHOTO else ShutterHead.State.READY
+        if(!Pro59.shutter(this,c,state,pen)){
         pen.color=Color.WHITE;pen.strokeWidth=r/11;pen.style=Paint.Style.STROKE
         c.drawCircle(x,y,r,pen)
         pen.color=if(f.e.mode().still)Color.WHITE else f.tint("Record",0xffed454d.toInt())
         pen.style=Paint.Style.FILL
         if(f.shooting)c.drawRoundRect(x-r*.47f,y-r*.47f,x+r*.47f,y+r*.47f,r*.15f,r*.15f,pen)
         else c.drawCircle(x,y,r*.78f,pen)
+        }
         if(f.p==Cam19.STATUS && f.shooting)DevelopUgandaStatusPolicy.segmentDurationMs(context)?.takeIf{it>0}?.let{
             pen.color=f.mint;pen.style=Paint.Style.STROKE;pen.strokeWidth=r*.14f
             c.drawArc(x-r*1.16f,y-r*1.16f,x+r*1.16f,y+r*1.16f,-90f,360f*(f.feed.elapsed()%it)/it,false,pen)

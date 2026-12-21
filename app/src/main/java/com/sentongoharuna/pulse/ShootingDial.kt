@@ -103,14 +103,14 @@ internal class ShootingDial(
     private var layoutLevel=-1
     private lateinit var bar57:HorizontalScrollView
     private var expandedFace:android.graphics.drawable.Drawable?=null
-    private val compact=TextView(host).apply{
+    private val compact=Chip59(host).apply{
         tag="mode57_handle";gravity=Gravity.CENTER;isFocusable=true;isSingleLine=true
         minHeight=dp(48)
         setOnClickListener{show57()}
         setOnLongClickListener{controller?.settings();true}
     }
     private val tray58=LinearLayout(host).apply{gravity=Gravity.CENTER;isBaselineAligned=false;tag="tray58"}
-    private fun pad58(title:String,key:String,stage:Int)=TextView(host).apply{
+    private fun pad58(title:String,key:String,stage:Int)=Chip59(host).apply{
         tag=key;text=title
         gravity=Gravity.CENTER;isSingleLine=true;textSize=12f;isFocusable=true
         typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
@@ -128,7 +128,7 @@ internal class ShootingDial(
     private var powerLabel=""
     fun power58(sample:SignalLights.Sample?){
         val p=sample?.percent
-        val text=if(p==null || !allowPower)"Prepare" else "⚡  $p%"
+        val text=if(p==null || !allowPower)"Prepare" else "$p%"
         if(powerLabel==text)return
         powerLabel=text;power.text=text
         power.contentDescription="Prepare  ·  "+(if(allowPower && p!=null)"Battery $p percent" else "Check equipment")

@@ -36,9 +36,11 @@ internal class PictureHome23(private val host:Activity,private val camera:()->Ca
             CameraLayout21.dialog(host){render()}
         }
         fun knobs(r:LinearLayout)=item(r,"3D picture","dials",1.24f,true){launch(ShootMode.VIDEO,true)}
-        item(strip(),"Picture ${Studio41.stage}    /    Video looks and scopes","picture31"){
+        val first=strip()
+        item(first,"Picture Studio","picture31"){
             host.startActivity(ModeManager.intent(host,camera(),ShootMode.VIDEO).putExtra("picture31",true))
         }
+        item(first,"Camera style","appearance59"){Pro59.edit(host,camera())}
         when(shown){
             0->{
                 val r=strip()

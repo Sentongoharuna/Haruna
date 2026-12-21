@@ -324,6 +324,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (isFinishing) return
+        if(shown59!=null && shown59!=choice59()){recreate();return}
         homeActive = true
         deviceSpecAt = 0L
         monitor?.reload()
@@ -447,7 +448,17 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
     private fun liveCardDataEnabled(): Boolean =
         v258Prefs().getBoolean("live_card_data", true)
 
+    private var shown59:Pair<Cam19,Pro59.Spec>?=null
+    private fun choice59():Pair<Cam19,Pro59.Spec>{
+        val page=DevelopUgandaModeProfiles.selected(this).page
+        return page to Pro59.read(this,page)
+    }
     private fun buildHome(): View {
+        val choice=choice59()
+        shown59=choice
+        Pro59.attach(this,choice.first)
+        val compact=choice.second.sections
+        val header59=Workflow59(this)
         val scroll = ScrollView(this).apply {
             setBackgroundColor(ink)
             isFillViewport = true
@@ -474,6 +485,11 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             if(stage in ProductionPath56.stages && controls is ViewGroup){
                 controls.addView(WorkflowSetup.button(this,"$stage checklist","path56_stage_$stage"){checklist56(stage)})
             }
+            if(compact && stage in ProductionPath56.stages){
+                page.addView(Workflow59(this).apply{
+                    this.stage(ProductionPath56.stages.indexOf(stage),controls){checklist56(stage)}
+                })
+            }
             page.addView(controls)
             return heading
         }
@@ -496,7 +512,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             titleRow.addView(
-                text(if(compactTitle)"Develop\nUganda" else "Develop Uganda", if(compactTitle)17f else 21f, white, true).apply {
+                text(if(compactTitle)"Tools" else "Develop Uganda",16f,white,false).apply {
                     tag = "du_page_title"
                     androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,12,21,1,android.util.TypedValue.COMPLEX_UNIT_SP)
                     isSingleLine = false
@@ -687,7 +703,9 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
                     addView(shortcutsQ,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(5)})
                 })
             }
-            put(session.dial)
+            put(WorkflowSetup.button(home,"Camera controls","home_camera_controls59"){
+                session.current.show(home){session.sync()}
+            })
             when(deck){
                 ConsoleStyle.CERAMIC->{put(modeRow);knobs();pair()}
                 ConsoleStyle.LINES->{put(modeRow);pair();knobs()}
@@ -932,7 +950,21 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
             }
             addView(lastRefreshView)
         }
-        page.addView(hero)
+        val hub=this
+        header59.home(hero,{p->
+            DevelopUgandaModeProfiles.rememberSelected(hub,p)
+            hub.recreate()
+        },{v267OpenSelectedMode()},{
+            CameraSwitches(hub,choice.first).show(hub){refreshModeSelection?.invoke()}
+        },{checklist56("Home")},{
+            startActivity(Intent(ModeManager.intent(hub,choice.first,ShootMode.VIDEO)).putExtra("picture31",true))
+        })
+        val first59=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL
+            addView(header59,LinearLayout.LayoutParams(-1,-2))
+            addView(hero,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        }
+        page.addView(first59)
         val console = buildV28012ProWorkflowConsole()
         val consolePrefs = v267Prefs()
         var expanded = consolePrefs.getBoolean("show_production_console", false)
@@ -1223,7 +1255,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         scroll.addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         DevelopUgandaAdaptivePageLayout.attach(this, scroll, page, fullSpanCount = 2)
         DevelopUgandaFivemods8Theme.enforceTouchTargets(scroll)
-        scroll.post { animateEntrance(hero) }
+        scroll.post { if(hero.isShown)animateEntrance(hero) }
         val nav = WorkflowPageNavigation.bar(this,scroll,stageLinks)
         for ((stage,_) in stageLinks) homeActions["section."+stage] = OperatorAction("section."+stage,"Navigation","Go to "+stage) {
             val button=nav.findViewsWithTextForHome(stage)

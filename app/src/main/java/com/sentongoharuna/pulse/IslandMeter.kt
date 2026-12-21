@@ -45,6 +45,15 @@ internal class IslandMeter(c:Context,private val feed:IslandFeed):View(c) {
     private var high45=0f
     private var at45=0L
     private var meter45=true
+    override fun draw(canvas:Canvas){
+        val spec=Pro59.spec(context)
+        if(spec.surface==2 || spec.size==2){super.draw(canvas);return}
+        val factor=if(spec.size==1).82f else .91f
+        canvas.save()
+        canvas.scale(factor,factor,width*.5f,height*.5f)
+        super.draw(canvas)
+        canvas.restore()
+    }
     override fun onDraw(canvas:Canvas){
         val time=android.os.SystemClock.uptimeMillis()
         val half=height*.5f

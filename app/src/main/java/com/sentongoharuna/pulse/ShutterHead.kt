@@ -32,8 +32,10 @@ internal class ShutterHead(look:InterfaceSkin){
         0xff0c151d.toInt(),0xffb7cddc.toInt(),0xffeaf2fd.toInt(),0xff3c5265.toInt()),null)
     private var fallback30:Pair<InterfaceSkin,ShutterHead>?=null
     private var head30=skin.instrument30?.let{Face30(it)}
+    private val standard59=Paint(Paint.ANTI_ALIAS_FLAG)
     private val optical58 by lazy{Optical58()}
     fun draw(v:View,c:Canvas,state:State):Boolean{
+        if(Pro59.shutter(v,c,state,standard59))return true
         val live=InterfaceSkin.active(v.context)
         val k=live.instrument30
         if(k==null && Field58.ring(v.context) && !live.spec.has("releaseCap") && live.cameraDepth!="Flat" && live.flag("shutter3d")){

@@ -20,6 +20,7 @@ internal object WorkflowPageNavigation {
         sections: List<Pair<String, View>>,
         beforeJump: () -> Unit = {}
     ): View {
+        val pro=context is DevelopUgandaGeneralHubActivity
         val theme = DevelopUgandaFivemods8Theme
         val row = LinearLayout(context).apply {
             setPadding(theme.spacingUnitPx, 0, theme.spacingUnitPx, 0)
@@ -68,7 +69,7 @@ internal object WorkflowPageNavigation {
             select(index)
         }
         sections.forEachIndexed { index, (title, section) ->
-            val button = Button(context).apply {
+            val button = (if(pro)StageTab59(context) else Button(context)).apply {
                 text = title
                 tag = "studio_section_tab"
                 contentDescription = "Jump to $title"
@@ -86,6 +87,7 @@ internal object WorkflowPageNavigation {
                     }
                 }
             }
+            if(button is StageTab59)button.prepare()
             buttons += button
             val slot = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -97,7 +99,7 @@ internal object WorkflowPageNavigation {
         scroll.setOnScrollChangeListener { _, _, _, _, _ -> follow() }
         scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> follow() }
         if (sections.size < 2) return rail
-        val directory = Button(context).apply {
+        val directory = (if(pro)StageTab59(context) else Button(context)).apply {
             tag = "studio_section_picker"
             text = "Sections ▾"
             contentDescription = "Choose a page section"
@@ -107,6 +109,7 @@ internal object WorkflowPageNavigation {
                 openDirectory(context, sections.map { it.first }, current) { index -> buttons[index].performClick() }
             }
         }
+        if(directory is StageTab59)directory.prepare()
         // On a portrait phone give all seven stages and the directory their own cells.
         // A scroll rail remains available in short landscape windows and other pages.
         val config=context.resources.configuration

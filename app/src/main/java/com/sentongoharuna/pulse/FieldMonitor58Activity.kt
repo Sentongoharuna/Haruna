@@ -15,6 +15,7 @@ class FieldMonitor58Activity:Activity(){
     private var cam=Cam19.MAIN
     private var stage=0
     private var preview=false
+    private var appearance=false
     private var shared=false
     private var size=1
     private var index=0
@@ -129,6 +130,7 @@ class FieldMonitor58Activity:Activity(){
         widget=intent.getIntExtra("widget58",0)
         cam=f.cameras[(state?.getInt("cam") ?: intent.getIntExtra("camera58",0)).coerceIn(0,4)]
         stage=(state?.getInt("stage") ?: intent.getIntExtra("step58",0)).coerceIn(0,5)
+        appearance=state?.getBoolean("appearance59") ?: intent.getBooleanExtra("appearance59",false)
         preview=state?.getBoolean("preview") ?: intent.getBooleanExtra("preview58",false)
         size=(state?.getInt("size") ?: if(wide)2 else 1).coerceIn(0,2)
         index=(state?.getInt("index") ?: Panel58.page(this,widget)).coerceIn(0,2)
@@ -145,7 +147,7 @@ class FieldMonitor58Activity:Activity(){
         setContentView(base)
     }
     override fun onSaveInstanceState(out:Bundle){
-        out.putInt("cam",cam.ordinal);out.putInt("stage",stage);out.putInt("index",index)
+        out.putBoolean("appearance59",appearance);out.putInt("cam",cam.ordinal);out.putInt("stage",stage);out.putInt("index",index)
         out.putInt("size",size);out.putBoolean("preview",preview);out.putBoolean("shared",shared)
         super.onSaveInstanceState(out)
     }
@@ -224,8 +226,7 @@ class FieldMonitor58Activity:Activity(){
                 eyebrow("Camera  /  "+name)
                 pair("Open "+m.title,"go","Pin widget","pin",{launch(ModeManager.intent(a,cam,m))},{Panel58.pin(a)})
                 switch("tiles","Shortcuts beside mode")
-                switch("dial","Precision shutter ring")
-                switch("deck","Camera dock contrast")
+                place(key("Appearance   ·   Camera and Workflow","appearance59"){appearance=true;draw()},50,7)
                 cycle("colour","Accent",f.themes)
             }
             1->{
@@ -322,16 +323,54 @@ class FieldMonitor58Activity:Activity(){
         cycle("colour","Accent",f.themes)
         place(key("Existing widget controls","classic"){ModeFaces.setup(a,false){load()}},50,8)
     }
+    private fun LinearLayout.appearanceKeys(other:LinearLayout){
+        val a=this@FieldMonitor58Activity
+        val who=if(shared)"All cameras" else name
+        eyebrow("Apply to   /   "+who)
+        pair(if(shared)"Shared defaults" else "This camera","scope",if(shared)"Reset defaults" else "Use shared","reset",{
+            shared=!shared;draw(true)
+        },{
+            val prefix=f.pref(scope)+"pro59"
+            val editor=prefs.edit()
+            prefs.all.keys.filter{it.startsWith(prefix)}.forEach{editor.remove(it)}
+            editor.apply();changed()
+        })
+        textLine(if(shared)"Editing shared settings. Individual camera choices take priority." else
+            "Changes apply to "+name+". Tap This camera to edit shared defaults.")
+        eyebrow("Viewfinder")
+        cycle("pro59Size","Control size",listOf("Compact","Small","Full"))
+        cycle("pro59Surface","Button style",listOf("Matte","Text only","Skin"))
+        switch("pro59Short","Short key labels")
+        eyebrow("Record")
+        cycle("pro59Release","Shutter",listOf("Classic","Fine ring","Skin"))
+        val style=f.index(a,scope,"pro59Release",3)
+        if(style==2)textLine("The selected camera skin controls the shutter finish and size.")
+        else{
+            cycle("pro59Diameter","Diameter",listOf("54 dp","46 dp","64 dp"))
+            switch("pro59Edge","Dark outer edge")
+        }
+        other.eyebrow("Camera row")
+        other.cycle("pro59Icon","Icon size",listOf("Compact","Small","Full"))
+        other.cycle("pro59Labels","Labels",listOf("All","Selected","Hidden"))
+        other.cycle("pro59Ink","Icon colour",listOf("Island","White","Selected only"))
+        other.cycle("pro59Active","Selection",listOf("Line","Dot","None"))
+        other.textLine("The row stays transparent. Each icon keeps its full touch area.")
+        other.eyebrow("Workflow")
+        other.cycle("pro59Home","Home tools",listOf("Collapsed","Expanded","Minimal"))
+        other.switch("pro59Jumps","Quick links")
+        other.switch("pro59Sections","Compact stage controls")
+        other.place(key("Done","done"){finish()},52,12)
+    }
     private fun draw(preserve:Boolean=false){
         val d=latest?:return
         val y=if(preserve)scroll.scrollY else 0
         root.removeAllViews()
         val head=box(false)
         val title=box()
-        title.place(words("DU  /  58    +    "+name.uppercase(Locale.ROOT),12,ink,true))
-        title.place(words(if(preview)"Widget studio" else "Field Monitor",24),-2,2)
+        title.place(words("DU  /  59    +    "+name.uppercase(Locale.ROOT),12,ink,true))
+        title.place(words(if(appearance)"Appearance" else if(preview)"Widget studio" else "Field Monitor",24),-2,2)
         head.place(title,-2,0,1f)
-        head.addView(key(if(preview)"Monitor" else "Widget","widget",preview){preview=!preview;draw()},LinearLayout.LayoutParams(dp(84),dp(48)))
+        head.addView(key(if(preview || appearance)"Monitor" else "Widget","widget",preview || appearance){if(appearance)appearance=false else preview=!preview;draw()},LinearLayout.LayoutParams(dp(84),dp(48)))
         head.addView(key("×","close"){finish()}.apply{contentDescription="Close Field Monitor";textSize=22f},LinearLayout.LayoutParams(dp(48),dp(48)).apply{marginStart=dp(7)})
         root.place(head,56)
         val cams=box(false)
@@ -343,6 +382,11 @@ class FieldMonitor58Activity:Activity(){
             val both=box(false).apply{gravity=Gravity.TOP}
             both.place(left,-2,0,1f);both.place(right,-2,18,1f);root.place(both)
         }else root.place(left)
+        if(appearance){
+            left.appearanceKeys(right)
+            scroll.post{scroll.scrollTo(0,y)}
+            return
+        }
         if(!preview || wide){
             left.place(hero(d),-2,13)
             left.nav()

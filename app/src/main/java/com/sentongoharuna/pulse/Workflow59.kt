@@ -1,0 +1,134 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.view.*
+import android.widget.*
+import android.util.TypedValue
+
+/** The original scroll targets and section directory remain the navigation model. */
+internal class StageTab59(c:Context):Button(c){
+    private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val d=resources.displayMetrics.density
+    fun prepare(){
+        setPadding(0,0,0,0);minimumHeight=(48*d).toInt();minHeight=minimumHeight
+        isAllCaps=false;minWidth=0;minimumWidth=0;textSize=13f
+        background=null;stateListAnimator=null
+    }
+    override fun draw(canvas:Canvas){
+        val active=isSelected || isPressed || isFocused
+        val cx=width/2f;val cy=height/2f
+        val label=text.toString()
+        pen.typeface=if(active)Typeface.create("sans-serif-medium",0) else Typeface.DEFAULT
+        pen.textSize=13f*resources.displayMetrics.scaledDensity
+        val limit=width-6*d
+        val len=pen.measureText(label)
+        if(len>limit && limit>0)pen.textSize*=limit/len
+        pen.textAlign=Paint.Align.CENTER
+        pen.color=if(active)0xff95d9fa.toInt() else 0xffd3dce6.toInt()
+        canvas.drawText(label,cx,cy-(pen.descent()+pen.ascent())*.5f,pen)
+        if(active){
+            val span=pen.measureText(label)*.5f
+            canvas.drawRect(cx-span,cy+12*d,cx+span,cy+14*d,pen)
+        }
+    }
+}
+
+/** A short launch row in front of the existing full tool set. */
+internal class Workflow59(private val a:Activity):LinearLayout(a){
+    private val d=resources.displayMetrics.density
+    private fun px(n:Int)=(d*n+.5f).toInt()
+    private val fg=0xffeef3f8.toInt()
+    private val pale=0xffb2c5d5.toInt()
+    private val accent=0xff9adbf7.toInt()
+    init{orientation=VERTICAL;tag="workflow59"}
+    private fun shape(fill:Int,edge:Int)=GradientDrawable().apply{
+        cornerRadius=px(10).toFloat()
+        setColor(fill)
+        setStroke((d*.65f).toInt().coerceAtLeast(1),edge)
+    }
+    private fun row(gap:Int=6)=LinearLayout(a).also{
+        it.gravity=Gravity.CENTER_VERTICAL;it.isBaselineAligned=false
+        addView(it,LayoutParams(-1,-2).apply{topMargin=px(gap)})
+    }
+    private fun title(label:String,sz:Int,col:Int)=TextView(a).apply{
+        text=label;setTextColor(col);textSize=sz.toFloat()
+        typeface=Typeface.create("sans-serif-medium",0);gravity=Gravity.CENTER_VERTICAL
+    }
+    private fun key(row:LinearLayout,id:String,label:String,mode:Int=0,selected:Boolean=false,weight:Float=1f,action:()->Unit):TextView{
+        val t=title(label,14,if(mode==1 || selected)accent else fg)
+        t.tag="wf59_"+id;t.contentDescription=label
+        t.gravity=Gravity.CENTER;t.isFocusable=true;t.isSelected=selected
+        t.maxLines=1;t.includeFontPadding=false
+        t.setAutoSizeTextTypeUniformWithConfiguration(10,if(mode==2)13 else 14,1,TypedValue.COMPLEX_UNIT_SP)
+        t.background=StateListDrawable().apply{
+            addState(intArrayOf(android.R.attr.state_pressed),shape(0xff28465c.toInt(),accent))
+            addState(intArrayOf(android.R.attr.state_focused),shape(0xff172e40.toInt(),accent))
+            addState(intArrayOf(android.R.attr.state_selected),shape(0xff162d3f.toInt(),0xff82b7ce.toInt()))
+            addState(intArrayOf(),when(mode){
+                1->shape(0xff162e40.toInt(),0xff5b8199.toInt())
+                2->shape(Color.TRANSPARENT,Color.TRANSPARENT)
+                else->shape(0xff111e2a.toInt(),0xff415567.toInt())
+            })
+        }
+        t.setOnClickListener{WorkflowTouch.action(it);action()}
+        row.addView(t,LayoutParams(0,px(48),weight).apply{if(row.childCount>0)marginStart=px(if(mode==2)2 else 6)})
+        return t
+    }
+    fun home(hero:View,choose:(Cam19)->Unit,open:()->Unit,options:()->Unit,check:()->Unit,studio:()->Unit){
+        val cam=DevelopUgandaModeProfiles.selected(a).page
+        val spec=Pro59.read(a,cam)
+        val name=Field58.names[cam.ordinal]
+        val minimal=spec.flow==2
+        background=shape(0xff09141e.toInt(),0xff425a6c.toInt())
+        setPadding(px(11),px(5),px(11),px(10))
+        val head=row(0)
+        head.addView(title("Workflow",21,fg),LayoutParams(0,px(48),1.3f))
+        key(head,"style","Appearance",2,false,.9f){Pro59.edit(a,cam)}
+        val bank=row(1)
+        for(p in Field58.cameras){
+            key(bank,p.name,Field58.names[p.ordinal],2,p==cam,if(p==Cam19.INTERVIEW)1.28f else 1f){
+                if(p!=cam)choose(p)
+            }.contentDescription="Select "+Field58.names[p.ordinal]+" camera"
+        }
+        val actions=row(8)
+        key(actions,"open","Open "+name,1,false,1.27f){open()}
+        key(actions,"controls","Controls"){options()}
+        key(actions,"monitor","Monitor"){Field58.show(a,cam)}
+        if(spec.jumps && !minimal){
+            val jumps=row()
+            key(jumps,"check","Checklist"){check()}
+            key(jumps,"studio","Picture"){studio()}
+            key(jumps,"widget","Widget"){
+                a.startActivity(Field58.open(a,cam).putExtra("preview58",true))
+            }
+        }
+        val more=row()
+        var expanded=spec.flow==1
+        fun update(){
+            val button=findViewWithTag<TextView>("wf59_more")
+            hero.visibility=if(expanded)View.VISIBLE else View.GONE
+            button.text=if(expanded)"Fewer tools   −" else "All tools   +"
+            button.contentDescription=if(expanded)"Collapse camera tools" else "Expand camera tools"
+        }
+        key(more,"more","All tools",2){expanded=!expanded;update()}
+        update()
+    }
+    fun stage(index:Int,controls:View,check:()->Unit){
+        val p=DevelopUgandaModeProfiles.selected(a).page
+        val r=row(0)
+        controls.visibility=View.GONE
+        val stage=Field58.steps[index]
+        key(r,"list"+index,"Checklist"){check()}.contentDescription=stage+" checklist"
+        key(r,"monitor"+index,"Monitor"){Field58.show(a,p,index)}.contentDescription=stage+" monitor"
+        key(r,"more"+index,"Options  +"){
+            val show=controls.visibility!=View.VISIBLE
+            controls.visibility=if(show)View.VISIBLE else View.GONE
+            findViewWithTag<TextView>("wf59_more"+index).text=if(show)"Options  −" else "Options  +"
+        }
+        setPadding(0,px(2),0,px(8))
+    }
+}

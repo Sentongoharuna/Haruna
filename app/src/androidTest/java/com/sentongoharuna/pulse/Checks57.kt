@@ -4,6 +4,7 @@ import android.app.Instrumentation
 import android.content.Context
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import android.widget.*
 import android.graphics.Rect
@@ -81,6 +82,13 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 waitFor("$key auto fold"){shown("mode57_handle") && shown("status57_handle") && !shown("m4_current") && !shown("f12_status_strip")}
                 shot(key+"Idle")
                 ui{
+                    val dock=requireNotNull(find("field58_dock") as? ViewGroup)
+                    check(dock.background==null && dock.childCount==6)
+                    for(i in 0 until 6){
+                        val item=dock.getChildAt(i)
+                        check(item.background==null && item.width>=cam.px15(48) && item.height>=cam.px15(48))
+                    }
+                    Log.i("DU_DESIGN","59 $key $suffix six transparent controls")
                     val top=listOf("camera_mode_settings","v287_main_q_button","develop_uganda_v235_live_grade_panel").filter{shown(it)}
                     noOverlap("status57_handle","power58","mode57_handle","monitor58","is17_pill",trigger,*top.toTypedArray())
                     check(!shown("m4_wheel") && !shown("m4_strip"))

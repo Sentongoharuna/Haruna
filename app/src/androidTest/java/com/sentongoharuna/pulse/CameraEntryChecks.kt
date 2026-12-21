@@ -23,6 +23,10 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
         fun verifyColour(expected: Int) {
             val row = requireNotNull(tabs())
             check(row.childCount == 6 && row.getChildAt(0).isSelected)
+            check(row.background==null){"Camera row was painted"}
+            val outer=row.parent as ViewGroup
+            check(outer.getChildAt(0).visibility==View.GONE)
+            check((outer.background as? android.graphics.drawable.ColorDrawable)?.color==Color.TRANSPARENT || outer.background==null)
             for (i in 0 until row.childCount) {
                 val key = row.getChildAt(i)
                 val bounds = android.graphics.Rect()
@@ -63,7 +67,18 @@ internal fun GuideChecks.cameraEntryChecks(suffix: String) {
                     waitFor("Workflow page") { workflow.hasWindowFocus() && find("home_mode_MAIN") != null }
                     check(workflow.intent.action == DevelopUgandaGeneralHubActivity.ACTION_WORKFLOW)
                     check(DevelopUgandaModeProfiles.selected(app).page == DevelopUgandaCameraPage.MAIN)
+                    waitFor("Compact workflow controls"){ find("wf59_open")?.isShown==true && find("wf59_more")?.isShown==true }
+                    check(find("studio_home_card")?.isShown==false)
                     screen("Camera24Workflow$suffix")
+                    click("wf59_more")
+                    waitFor("Original tools"){find("home_mode_MAIN")?.isShown==true}
+                    screen("Pro59Tools$suffix")
+                    click("wf59_more")
+                    waitFor("Collapsed tools"){find("studio_home_card")?.isShown==false}
+                    click("wf59_more1")
+                    waitFor("Prepare options"){find("stage_setting_Prepare_readings")?.isShown==true}
+                    click("wf59_more1")
+                    check(find("stage_setting_Prepare_readings")?.isShown==false)
                     test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
                     waitFor("return to the original camera") { main.hasWindowFocus() && tabs()?.isShown == true }
                 } finally { finish(workflow) }

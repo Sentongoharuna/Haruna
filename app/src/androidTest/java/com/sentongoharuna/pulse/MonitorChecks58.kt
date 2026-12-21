@@ -38,13 +38,33 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
             click("monitor58")
             val a=requireNotNull(test.waitForMonitorWithTimeout(monitor,18000)){"Monitor did not open from camera"}
             try{
-                waitFor("Camera 58 dashboard"){shown("fm58_readings") && shown("fm58_stage_5")}
+                waitFor("Camera 59 dashboard"){shown("fm58_readings") && shown("fm58_stage_5")}
                 for(i in 0..5){
                     click("fm58_stage_"+i)
                     waitFor("Selected stage "+i){find("fm58_stage_"+i)?.isSelected==true}
                     shot("Monitor"+Field58.steps[i])
                 }
                 click("fm58_stage_0")
+                click("fm58_appearance59")
+                waitFor("Appearance"){shown("fm58_cycle_pro59Size")}
+                shot("Appearance")
+                click("fm58_cycle_pro59Size")
+                click("fm58_cycle_pro59Release")
+                click("fm58_cycle_pro59Labels")
+                click("fm58_option_pro59Jumps")
+                check(Pro59.read(app,Cam19.MAIN).let{it.size==1 && it.release==1 && it.names==1 && !it.jumps})
+                check(Pro59.read(app,Cam19.LIVE)==Pro59.Spec())
+                click("fm58_reset")
+                check(Pro59.read(app,Cam19.MAIN)==Pro59.Spec())
+                click("fm58_scope")
+                click("fm58_cycle_pro59Icon")
+                check(Field58.cameras.all{Pro59.read(app,it).glyph==1})
+                click("fm58_reset")
+                click("fm58_scope")
+                check(Field58.cameras.all{Pro59.read(app,it)==Pro59.Spec()})
+                click("fm58_widget")
+                waitFor("Field Monitor home"){shown("fm58_option_tiles")}
+                Log.i("DU_DESIGN","59 Appearance overrides, shared settings and restore passed")
                 click("fm58_option_tiles")
                 check(!Field58.on(app,Cam19.MAIN,"tiles") && Field58.on(app,Cam19.LIVE,"tiles"))
                 click("fm58_reset")
