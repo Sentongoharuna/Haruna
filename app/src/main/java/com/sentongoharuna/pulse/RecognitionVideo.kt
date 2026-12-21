@@ -7,13 +7,16 @@ import android.net.Uri
 import android.os.Build
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.CanvasOverlay
+import java.util.Locale
 import kotlin.math.roundToInt
 
-internal data class RecognitionSetting(val mode: String, val minimumScore: Float, val people: List<String> = emptyList()) {
+internal data class RecognitionSetting(val mode: String, val minimumScore: Float, val people: List<String> = emptyList(),
+                                       val countingLine:String="VERTICAL") {
     val enabled get() = DevelopUgandaTypedDetector.isTypedMode(mode) && mode != "ACTION" && (mode != ParticipantRoster.MODE || people.isNotEmpty())
 }
 
-data class RecognitionCue(val startUs: Long, val mode: String, val minimumScore: Float, val people: List<String> = emptyList())
+data class RecognitionCue(val startUs: Long, val mode: String, val minimumScore: Float, val people: List<String> = emptyList(),
+                          val countingLine:String="VERTICAL")
 
 internal class RecognitionTimeline {
     private val cues = mutableListOf<RecognitionCue>()
@@ -21,10 +24,11 @@ internal class RecognitionTimeline {
     fun update(timeUs: Long, setting: RecognitionSetting) {
         val last = cues.lastOrNull()
         val mode = if (setting.enabled) setting.mode else "OFF"
-        if (last?.mode == mode && (mode == "OFF" || last.minimumScore == setting.minimumScore && last.people == setting.people)) return
+        if (last?.mode == mode && (mode == "OFF" || last.minimumScore == setting.minimumScore &&
+            last.people == setting.people && last.countingLine == setting.countingLine)) return
         val at = maxOf(0, timeUs, last?.startUs ?: 0)
         if (last?.startUs == at) cues.removeAt(cues.lastIndex)
-        cues.add(RecognitionCue(at, mode, setting.minimumScore, setting.people.toList()))
+        cues.add(RecognitionCue(at, mode, setting.minimumScore, setting.people.toList(),setting.countingLine))
     }
     fun finish() = cues.toList().takeIf { copy -> copy.any { it.mode != "OFF" } }.orEmpty()
 }
@@ -108,14 +112,15 @@ internal class RecognitionVideoOverlay(
             val matches = DevelopUgandaTypedDetector.subjectsFor(cue.mode, model.detect(bitmap, cue.mode, cue.people), cue.minimumScore)
             val visible=matches.withReplayEdits(edits, presentationTimeUs, bitmap.width, bitmap.height)
             frames.draw(canvas, visible, bitmap.width, bitmap.height)
-            val reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height)
+            val reading=scene.update(presentationTimeUs/1000,visible,bitmap.width,bitmap.height,cue.countingLine)
             // Put the factual scene log in the encoded frames, separate from screen-only controls.
             val w=canvas.width.toFloat();val h=canvas.height.toFloat()
             val size=(minOf(w,h)/42f).coerceIn(13f,43f)
             val pad=size*.55f
             sceneInk.textSize=size
-            val lines=listOf("TOOL 06  •  LIVE OBSERVATIONS",reading.counts,
-                reading.event+"  •  Seen approximately ${reading.unique}")
+            fun clock(ms:Long)=String.format(Locale.US,"%02d:%02d",ms/60000,(ms/1000)%60)
+            val lines=listOf("TOOL 06  •  ${clock(presentationTimeUs/1000)}",reading.counts,
+                "${clock(reading.eventAtMs)}  ${reading.event}  •  Appearances ~${reading.unique}",reading.crossings)
             val lineHeight=size*1.35f
             val panelHeight=lineHeight*lines.size+pad*2
             canvas.drawRoundRect(pad,h-panelHeight-pad,w-pad,h-pad,pad,pad,scenePlate)
