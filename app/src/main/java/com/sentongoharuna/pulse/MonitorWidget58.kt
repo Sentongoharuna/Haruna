@@ -97,7 +97,7 @@ internal object Panel58{
         val cam=camera(c,id);val n=page(c,id);val data=Field58.read(c,cam)
         fun card(s:Int)=views(c,id,cam,n,s,data)
         val remote=if(Build.VERSION.SDK_INT>=31){
-            RemoteViews(mapOf(SizeF(224f,98f) to card(3),SizeF(224f,160f) to card(0),SizeF(250f,202f) to card(1),SizeF(300f,274f) to card(2)))
+            RemoteViews(mapOf(SizeF(224f,108f) to card(3),SizeF(224f,160f) to card(0),SizeF(250f,202f) to card(1),SizeF(300f,274f) to card(2)))
         }else{
             val opts=m.getAppWidgetOptions(id)
             card(size(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)))

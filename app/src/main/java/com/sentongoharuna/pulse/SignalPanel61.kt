@@ -50,7 +50,7 @@ internal object SignalPanel61{
         val charge=if(on("power"))when(d.hw.charging){true->"Charging";false->"On battery";else->null} else null
         val temp=if(on("power") && d.hw.temp!=null)"Battery "+d.temp else null
         val scene=shot?.let{"Scene "+it.scene+"  /  Take "+it.take}
-        val ready=d.ready?.let{"Readiness  $it%"}
+        val ready=d.ready?.let{"$it% ready to shoot"}
         val plan=d.plan?.let{"Plan  $it%"}
         val cover=shot?.coverage?.takeIf{on("coverage") && it in 0..100}?.let{"Coverage  $it%"}
         val count=shot?.takeIf{on("count")}?.let{it.clipCount.toString()+" takes  ·  "+it.bestCount+" best"}
@@ -73,15 +73,15 @@ internal object SignalPanel61{
         val options=when(n){
             1->listOf(plan,cover,next,ready)
             2->listOf(export,queue,shot?.deliveryPreset?.takeIf{on("queue")},count)
-            3->listOf(temp,thermal?.let{"Thermal  /  "+it},free,budget)
+            3->listOf(temp,free,budget,mode)
             4->listOf(percent,budget,mode,ready)
             5->listOf(last,cover,plan,next)
             else->listOf(scene,budget,plan,count,mode)
         }
         val stage=Field58.steps[Widget60.stages[n]]
-        val detail=second?.takeIf{it.isNotBlank() && it!=header}?:("$name  /  "+stage)
+        val detail=second?.takeIf{it.isNotBlank() && it!=header}?:("Source  /  "+sources[n])
         val lines=(listOf(primary)+options+listOf(health,mode,stage)).filterNotNull().distinct()
-            .filter{it.isNotBlank() && it!=header && (!medium || it!=detail)}
+            .filter{it.isNotBlank() && it!=header && (size==0 || it!=detail)}
         val reel=lines.take(if(on("rotate61") && motion)3 else 1)
         put(R.id.fm58_title,if(medium)"DU  /  $name" else if(slim)name+"   /   "+names[n] else name,Field58.white)
         put(R.id.fm61_state,light.label,light.ink)
@@ -100,7 +100,7 @@ internal object SignalPanel61{
         put(R.id.fm58_extra,"Source   /   "+sources[n],grey)
         show(R.id.fm58_kicker,medium)
         show(R.id.fm61_rule,medium)
-        show(R.id.fm58_detail,medium && on("second60"))
+        show(R.id.fm58_detail,(slim || medium) && on("second60"))
         show(R.id.fm58_extra,expanded && on("source61"))
         fun step(holder:Int,layout:Int,key:Int,label:String,tint:Int){
             val child=RemoteViews(c.packageName,layout)
@@ -113,7 +113,11 @@ internal object SignalPanel61{
         if(motion && on("pulse61"))step(R.id.fm61_lamp,R.layout.fm61_bulb,R.id.fm61_bulb,"○",Field58.alpha(light.ink,131))
         v.removeAllViews(R.id.fm61_reel)
         for((i,msg)in reel.withIndex()){
-            val tint=when{!on("colour61")->accent;d.warning!=null && i==0->gold;i==0->mint;i==1->cyan;else->violet}
+            val tint=when{
+                !on("colour61")->accent
+                d.warning!=null && i==0->gold
+                else->when((i+n)%4){0->mint;1->cyan;2->violet;else->gold}
+            }
             step(R.id.fm61_reel,R.layout.fm61_line,R.id.fm61_line,msg,tint)
         }
         v.setContentDescription(R.id.fm58_body,join(listOf(header,detail)+reel)+". Open "+stage)

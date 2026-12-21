@@ -21,7 +21,7 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
         fun shown(tag:String)=find(tag)?.let{it.isShown && it.width>0 && it.height>0}==true
         val comp=ComponentName(app,MonitorWidget58::class.java)
         check(AppWidgetManager.getInstance(app).installedProviders.any{it.provider==comp}){"Widget missing from Android"}
-        check(Panel58.size(224,98)==3 && Panel58.size(224,160)==0 && Panel58.size(250,202)==1 && Panel58.size(330,290)==2)
+        check(Panel58.size(224,108)==3 && Panel58.size(224,160)==0 && Panel58.size(250,202)==1 && Panel58.size(330,290)==2)
         for(id in listOf(-501,-502))Panel58.clear(app,id)
         Panel58.advance(app,-501,"camera");Panel58.advance(app,-501,"page")
         check(Panel58.camera(app,-501)==Cam19.LIVE && Panel58.page(app,-501)==1)
@@ -203,25 +203,47 @@ internal fun monitor58(test:Instrumentation,app:Context,wide:Boolean)=with(Guide
                 Log.i("DU_DESIGN","58 all five cameras and widget actions passed")
                 // Exercise Android host inflation and reapplication for three independent live cards.
                 val info=AppWidgetManager.getInstance(app).installedProviders.first{it.provider==comp}
-                val inputs=listOf(0,1,3).map{Panel58.views(app,-550-it,Cam19.MAIN,it,if(it==0)1 else 3,sample)}
+                val cards=ArrayList<android.appwidget.AppWidgetHostView>()
+                fun panels(d:Field58.Data)=listOf(0,1,3).map{Panel58.views(app,-550-it,Cam19.MAIN,it,if(it==0)1 else 3,d)}
+                val inputs=panels(sample)
+                // Each host has its own root namespace. Inspect the views inside that host.
+                fun locate(v:View,id:Int):View?{
+                    if(v.id==id)return v
+                    if(v is android.view.ViewGroup){
+                        for(i in 0 until v.childCount)locate(v.getChildAt(i),id)?.let{return it}
+                    }
+                    return null
+                }
+                fun rendered()=cards.size==3 && cards.all{card->
+                    val lamp=locate(card,R.id.fm61_lamp) as? ViewFlipper
+                    val reel=locate(card,R.id.fm61_reel) as? ViewFlipper
+                    card.isShown && lamp!=null && lamp.childCount==2 && lamp.width>0 && lamp.isFlipping &&
+                        reel!=null && reel.childCount>=2 && reel.height>0 && reel.isFlipping
+                }
                 ui{
                     host.removeAllViews()
                     val column=LinearLayout(a).apply{orientation=LinearLayout.VERTICAL}
                     host.addView(column,FrameLayout.LayoutParams((a.resources.displayMetrics.widthPixels-a.px15(24)).coerceAtMost(a.px15(460)),-2,android.view.Gravity.CENTER))
                     for((i,rv)in inputs.withIndex()){
                         val card=android.appwidget.AppWidgetHostView(a)
-                        card.tag="host61_"+i
+                        cards.add(card)
                         card.setAppWidget(650+i,info)
                         column.addView(card,LinearLayout.LayoutParams(-1,a.px15(if(i==0)244 else 146)))
                         card.updateAppWidget(rv)
-                        card.updateAppWidget(rv)
                     }
                 }
-                waitFor("Host rendered three panels"){
-                    (0..2).all{find("host61_"+it)?.findViewById<ViewFlipper>(R.id.fm61_lamp)?.childCount==2}
+                waitFor("Host rendered three panels"){rendered()}
+                val current=Field58.read(app,Cam19.MAIN)
+                val updates=panels(current)
+                ui{for((card,rv)in cards.zip(updates))card.updateAppWidget(rv)}
+                waitFor("Fresh data on every card"){
+                    rendered() && cards.all{(locate(it,R.id.fm58_stamp) as? TextView)?.text?.toString()==current.stamp}
                 }
+                fun positions()=cards.map{(locate(it,R.id.fm61_reel) as ViewFlipper).displayedChild}
+                val first=ui{positions()}
                 shot("Host")
-                SystemClock.sleep(3850)
+                waitFor("All three hosts cycle after refresh"){positions().zip(first).all{it.first!=it.second}}
+                SystemClock.sleep(550)
                 shot("HostCycle")
                 Log.i("DU_DESIGN","61 Android host inflation and reapply passed")
             }finally{finish(a)}

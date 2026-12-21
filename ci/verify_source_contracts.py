@@ -1393,7 +1393,7 @@ for file,tokens in {
     "IslandMeter.kt":["two61","beacon61","micro61"],
     "IslandSignals61.kt":["class Strip","SignalLights.Sample","CHARGE"],
     "LiveIsland.kt":["strip61.render","meter.sub61","cycle61"],
-    "MonitorWidget58.kt":["SignalPanel61.watch","SizeF(224f,98f)","AppWidgetManager.EXTRA_APPWIDGET_ID"],
+    "MonitorWidget58.kt":["SignalPanel61.watch","SizeF(224f,108f)","AppWidgetManager.EXTRA_APPWIDGET_ID"],
 }.items():
     for token in tokens: need(token in read(file),file+" requires "+token)
 import xml.etree.ElementTree as signal_xml

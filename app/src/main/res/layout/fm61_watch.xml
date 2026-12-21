@@ -27,13 +27,13 @@
     android:text="FIELD MONITOR" android:textColor="#9FD7FF" android:textSize="11sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
     android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp" />
-        <android.widget.TextView android:id="@+id/fm58_value" android:layout_width="match_parent" android:layout_height="24dp" android:gravity="start|center_vertical"
+        <android.widget.TextView android:id="@+id/fm58_value" android:layout_width="match_parent" android:layout_height="22dp" android:gravity="start|center_vertical"
     android:text="Shoot readiness" android:textColor="#F6FAFF" android:textSize="17sp" android:fontFamily="sans-serif-medium"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
     android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="17sp" />
         <ImageView android:id="@+id/fm61_rule" android:layout_width="match_parent" android:layout_height="1dp" android:background="#70406593" android:layout_marginTop="3dp" android:layout_marginBottom="4dp" android:importantForAccessibility="no"/>
-        <ViewFlipper android:id="@+id/fm61_reel" android:layout_width="match_parent" android:layout_height="20dp" android:flipInterval="3600" android:autoStart="true" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants"/>
-        <android.widget.TextView android:id="@+id/fm58_detail" android:layout_width="match_parent" android:layout_height="18dp" android:gravity="start|center_vertical"
+        <ViewFlipper android:id="@+id/fm61_reel" android:layout_width="match_parent" android:layout_height="18dp" android:flipInterval="3600" android:autoStart="true" android:inAnimation="@android:anim/fade_in" android:outAnimation="@android:anim/fade_out" android:importantForAccessibility="noHideDescendants"/>
+        <android.widget.TextView android:id="@+id/fm58_detail" android:layout_width="match_parent" android:layout_height="16dp" android:gravity="start|center_vertical"
     android:text="Power · Storage · Thermal" android:textColor="#BDD2E7" android:textSize="11sp" android:fontFamily="monospace"
     android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:autoSizeTextType="uniform"
     android:autoSizeMinTextSize="10sp" android:autoSizeStepGranularity="1sp" android:autoSizeMaxTextSize="11sp" />

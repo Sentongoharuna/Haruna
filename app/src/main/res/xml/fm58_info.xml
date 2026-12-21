@@ -1,6 +1,6 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="242dp" android:minHeight="160dp"
-    android:minResizeWidth="224dp" android:minResizeHeight="98dp"
+    android:minResizeWidth="224dp" android:minResizeHeight="108dp"
     android:targetCellWidth="4" android:targetCellHeight="3"
     android:initialLayout="@layout/fm61_watch" android:previewLayout="@layout/fm61_watch"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
