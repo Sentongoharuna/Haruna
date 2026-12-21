@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ImageView
 
 /** The incoming and ongoing call screen required for the default Phone role. */
 class IslandInCallActivity:Activity(){
@@ -49,19 +50,29 @@ class IslandInCallActivity:Activity(){
         val call=IslandInCallService.active()
         if(call==null){root.addView(text("Call ended").apply{tag="is77_call_ended"});key(row(),"Back to dialler"){finish()};return}
         val state=call.state
+        val identity=IslandPhone78.identity(this,call)
+        val privateName=IslandPhone78.boolean(this,"privacy",true) &&
+            (getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+        if(identity.photo!=null && IslandPhone78.boolean(this,"photo",true) && !privateName)
+            root.addView(ImageView(this).apply{setImageURI(identity.photo);minimumHeight=dp(88)})
         root.addView(text(when(state){Call.STATE_RINGING->"Incoming call";Call.STATE_DIALING->"Dialling";
             Call.STATE_CONNECTING->"Connecting";Call.STATE_ACTIVE->"Call active";
             Call.STATE_HOLDING->"On hold";else->"Phone call"},true))
-        root.addView(text(call.details.handle?.schemeSpecificPart ?: "Unknown number"))
+        root.addView(text(if(privateName)"Private caller" else identity.name))
+        root.addView(text((if(privateName)"Private number" else identity.number)+" · "+IslandPhone78.sim(this,call)))
         if(state==Call.STATE_RINGING){
             key(row(),"Answer",true){call.answer(0)}
             key(row(),"Decline"){call.reject(false,null)}
+            key(row(),"Silence"){IslandInCallService.current?.silenceRinger()}
+            renderOtherCalls(call)
+
             return
         }
         val service=IslandInCallService.current
         val controls=row()
-        key(controls,"Mute"){service?.setMuted(true)}
-        key(controls,"Unmute"){service?.setMuted(false)}
+        key(controls,if(service?.isMuted()==true)"Unmute" else "Mute",service?.isMuted()==true){
+            service?.setMuted(service.isMuted().not())
+        }
         key(controls,if(keypad)"Hide keys" else "Keypad"){keypad=!keypad;render()}
         val route=row()
         key(route,"Speaker"){setRoute(CallAudioState.ROUTE_SPEAKER,CallEndpoint.TYPE_SPEAKER)}
@@ -75,6 +86,12 @@ class IslandInCallActivity:Activity(){
         if(state==Call.STATE_ACTIVE && call.details.can(Call.Details.CAPABILITY_HOLD))key(actions,"Hold"){call.hold()}
         if(state==Call.STATE_HOLDING)key(actions,"Resume"){call.unhold()}
         key(actions,"End call",true){call.disconnect()}
+        renderOtherCalls(call)
+        if(call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE))
+            key(row(),"Merge calls"){call.mergeConference()}
+        key(row(),"Add call"){
+            startActivity(android.content.Intent(this,IslandDialerActivity::class.java))
+        }
         if(keypad){
             for(line in listOf("123","456","789","*0#")){
                 val pad=row()
@@ -83,6 +100,20 @@ class IslandInCallActivity:Activity(){
                 }
             }
         }
+    }
+    private fun renderOtherCalls(primary:Call){
+        IslandInCallService.current?.calls?.filter{it!==primary && it.state!=Call.STATE_DISCONNECTED}
+            ?.forEach{other->
+                val person=IslandPhone78.identity(this,other)
+                root.addView(text("${person.name} · ${IslandPhone78.state(other)}"))
+                if(other.state==Call.STATE_RINGING){
+                    val actions=row()
+                    key(actions,"Answer waiting",true){other.answer(0)}
+                    key(actions,"Decline waiting"){other.reject(false,null)}
+                }else if(other.state==Call.STATE_HOLDING){
+                    key(row(),"Switch call"){other.unhold()}
+                }
+            }
     }
     private fun setRoute(old:Int,type:Int){
         val service=IslandInCallService.current ?:return

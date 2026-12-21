@@ -8,9 +8,13 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.telecom.Call
 import android.telecom.InCallService
 import android.telecom.CallEndpoint
+import android.telecom.CallAudioState
+import android.app.Person
+import android.provider.Settings
 
 /** Telecom owns the call. This service presents and controls it only while selected as default Phone. */
 class IslandInCallService:InCallService(){
@@ -23,18 +27,41 @@ class IslandInCallService:InCallService(){
         fun active():Call?=current?.calls?.firstOrNull{it.state==Call.STATE_RINGING}
             ?:current?.calls?.firstOrNull{it.state!=Call.STATE_DISCONNECTED}
         fun notifyViews(){listeners.toList().forEach{runCatching{it()}}}
+        fun handle(action:String){val call=active() ?:return
+            when(action){"ANSWER"->if(call.state==Call.STATE_RINGING)call.answer(0)
+                "DECLINE"->if(call.state==Call.STATE_RINGING)call.reject(false,null)
+                "END"->call.disconnect()
+                "SILENCE"->current?.silenceRinger()
+            }
+        }
     }
     private val main=Handler(Looper.getMainLooper())
     private val watched=linkedMapOf<Call,Call.Callback>()
+    private var muted=false
+    private var currentEndpoint:CallEndpoint?=null
+    fun isMuted()=muted
+    fun endpoint()=currentEndpoint?.endpointName?.toString() ?: "Phone"
+    fun route(type:Int){
+        if(Build.VERSION.SDK_INT>=34){
+            endpoints.firstOrNull{it.endpointType==type}?.let{target->
+                requestCallEndpointChange(target,mainExecutor,
+                    object:android.os.OutcomeReceiver<Void,android.telecom.CallEndpointException>{
+                        override fun onResult(result:Void?){}
+                        override fun onError(error:android.telecom.CallEndpointException){}
+                    })
+            }
+        }else @Suppress("DEPRECATION") setAudioRoute(if(type==CallEndpoint.TYPE_SPEAKER)
+            CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE)
+    }
     var endpoints:List<CallEndpoint> = emptyList()
         private set
     override fun onAvailableCallEndpointsChanged(availableEndpoints:MutableList<CallEndpoint>){
         super.onAvailableCallEndpointsChanged(availableEndpoints)
         endpoints=availableEndpoints.toList();notifyViews()
     }
-    override fun onMuteStateChanged(isMuted:Boolean){super.onMuteStateChanged(isMuted);notifyViews()}
+    override fun onMuteStateChanged(isMuted:Boolean){super.onMuteStateChanged(isMuted);muted=isMuted;notifyViews()}
     override fun onCallEndpointChanged(callEndpoint:CallEndpoint){
-        super.onCallEndpointChanged(callEndpoint);notifyViews()
+        super.onCallEndpointChanged(callEndpoint);currentEndpoint=callEndpoint;notifyViews()
     }
     override fun onCreate(){super.onCreate();current=this
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
@@ -47,6 +74,10 @@ class IslandInCallService:InCallService(){
             override fun onDetailsChanged(call:Call,details:Call.Details){main.post{publish()}}
         }
         watched[call]=callback;call.registerCallback(callback);publish()
+        if(Settings.canDrawOverlays(this) && !CameraIslandService.visible){
+            val i=Intent(this,CameraIslandService::class.java).setAction("du.phone.call")
+            runCatching{if(Build.VERSION.SDK_INT>=26)startForegroundService(i) else startService(i)}
+        }
     }
     override fun onCallRemoved(call:Call){
         watched.remove(call)?.let{call.unregisterCallback(it)}
@@ -63,9 +94,13 @@ class IslandInCallService:InCallService(){
         val manager=getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if(call==null){manager.cancel(ID);return}
         val ringing=call.state==Call.STATE_RINGING
-        val display=call.details.handle?.schemeSpecificPart ?: "Unknown number"
+        val identity=IslandPhone78.identity(this,call)
+        val display=identity.name
         val intent=Intent(this,IslandInCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi=PendingIntent.getActivity(this,ID,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        fun action(label:String,code:Int)=PendingIntent.getBroadcast(this,ID+code,
+            Intent(this,IslandCallActionReceiver::class.java).setAction(label),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder=Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle(if(ringing)"Incoming call" else "Call in progress")
@@ -75,6 +110,14 @@ class IslandInCallService:InCallService(){
             .setOngoing(true)
             .setContentIntent(pi)
         if(ringing)builder.setFullScreenIntent(pi,true)
+        if(Build.VERSION.SDK_INT>=31){
+            val person=Person.Builder().setName(display.ifBlank{"Unknown caller"}).build()
+            builder.setStyle(if(ringing)Notification.CallStyle.forIncomingCall(person,action("DECLINE",1),action("ANSWER",2))
+                else Notification.CallStyle.forOngoingCall(person,action("END",3)))
+        }else if(ringing){
+            builder.addAction(android.R.drawable.ic_menu_close_clear_cancel,"Decline",action("DECLINE",1))
+            builder.addAction(android.R.drawable.sym_action_call,"Answer",action("ANSWER",2))
+        }else builder.addAction(android.R.drawable.ic_menu_close_clear_cancel,"End",action("END",3))
         manager.notify(ID,builder.build())
     }
     override fun onDestroy(){

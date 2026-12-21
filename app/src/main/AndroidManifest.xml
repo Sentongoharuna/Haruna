@@ -69,6 +69,8 @@
         </activity>
         <activity android:name=".IslandInCallActivity" android:exported="false"
             android:showWhenLocked="true" android:turnScreenOn="true"/>
+        <activity android:name=".IslandPhoneSettingsActivity" android:exported="false"/>
+        <receiver android:name=".IslandCallActionReceiver" android:exported="false"/>
         <service android:name=".IslandInCallService" android:exported="true"
             android:permission="android.permission.BIND_INCALL_SERVICE">
             <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true"/>

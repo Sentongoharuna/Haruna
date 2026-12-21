@@ -30,7 +30,9 @@ class IslandDialerActivity:Activity() {
     private lateinit var access:TextView
     private lateinit var roleStatus:TextView
     private lateinit var recent:LinearLayout
-    private val contacts=mutableListOf<Pair<String,String>>()
+    private data class Contact(val name:String,val phone:String,val organisation:String,val starred:Boolean)
+    private val contacts=mutableListOf<Contact>()
+    private var selectedSim:android.telecom.PhoneAccountHandle?=null
     private val contactWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private fun dp(n:Int)=px15(n)
     private fun label(s:String,accent:Boolean=false)=TextView(this).apply {
@@ -60,6 +62,9 @@ class IslandDialerActivity:Activity() {
         val title=row(root)
         button(title,"‹  Island",false){finish()}
         button(title,"Contacts",true){requestContacts()}
+        button(title,"Options"){
+            startActivity(Intent(this,IslandPhoneSettingsActivity::class.java))
+        }
         roleStatus=label("Make DU Camera your default Phone app",true)
         roleStatus.tag="is77_role"
         roleStatus.setOnClickListener{requestPhoneRole()}
@@ -73,7 +78,8 @@ class IslandDialerActivity:Activity() {
             setSingleLine(true);textSize=24f;setTextColor(skin.ink);setHintTextColor(skin.accent)
             background=CameraLayout21.face(this@IslandDialerActivity,false,skin.corners,skin)
             setPadding(dp(12),dp(7),dp(12),dp(7))
-            setText(intent.data?.takeIf{it.scheme=="tel"}?.schemeSpecificPart ?: intent.getStringExtra("number") ?: "")
+            setText(intent.data?.takeIf{it.scheme=="tel"}?.schemeSpecificPart ?: intent.getStringExtra("number")
+                ?: WorkflowSetup.prefs(this@IslandDialerActivity).getString("phone78.draft.number","") ?: "")
         }
         root.addView(number,LinearLayout.LayoutParams(-1,dp(58)))
         for(keys in listOf("123","456","789","*0#")){
@@ -83,6 +89,7 @@ class IslandDialerActivity:Activity() {
         val actions=row(root)
         button(actions,"⌫"){val e=number.text;if(e.isNotEmpty())e.delete(e.length-1,e.length)}
         button(actions,"Call",true){dial()}
+        button(actions,"SIM") { chooseSim() }
         search=EditText(this).apply {
             tag="is66_search"
             hint="Search phone contacts";setSingleLine(true);textSize=16f
@@ -96,6 +103,7 @@ class IslandDialerActivity:Activity() {
             })
         }
         root.addView(search,LinearLayout.LayoutParams(-1,dp(52)))
+        search.setText(WorkflowSetup.prefs(this).getString("phone78.draft.search",""))
         access=label("Allow contacts to search saved names").also { root.addView(it) }
         access.tag="is66_contacts_access"
         access.setOnClickListener { requestContacts() }
@@ -105,6 +113,7 @@ class IslandDialerActivity:Activity() {
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val history=row(root)
         button(history,"Recent calls"){loadRecent()}
+        button(history,"Favourites"){renderFavourites()}
         button(history,"New contact"){
             startActivity(Intent(Intent.ACTION_INSERT,ContactsContract.Contacts.CONTENT_URI))
         }
@@ -119,6 +128,9 @@ class IslandDialerActivity:Activity() {
         updateRole()
     }
     override fun onResume(){super.onResume();if(::roleStatus.isInitialized)updateRole()}
+    override fun onPause(){super.onPause();WorkflowSetup.prefs(this).edit()
+        .putString("phone78.draft.number",number.text.toString())
+        .putString("phone78.draft.search",search.text.toString()).apply()}
     override fun onDestroy(){contactWorker.shutdownNow();super.onDestroy()}
     private fun isPhoneRole():Boolean = if(android.os.Build.VERSION.SDK_INT>=29){
         (getSystemService(ROLE_SERVICE) as RoleManager).isRoleHeld(RoleManager.ROLE_DIALER)
@@ -167,16 +179,18 @@ class IslandDialerActivity:Activity() {
     private fun loadContacts(){
         access.text="Loading phone and synced contacts…"
         contactWorker.execute{
-            val found=mutableListOf<Pair<String,String>>()
+            val found=mutableListOf<Contact>()
             val columns=arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                ContactsContract.CommonDataKinds.Phone.NUMBER)
+                ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                ContactsContract.CommonDataKinds.Phone.STARRED)
             val outcome=runCatching {
                 contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,columns,null,null,
                     ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" COLLATE LOCALIZED ASC")?.use { cursor ->
                     while(cursor.moveToNext()){
                         val name=cursor.getString(0) ?: continue
                         val phone=cursor.getString(1) ?: continue
-                        if(phone.isNotBlank())found.add(name to phone)
+                        if(phone.isNotBlank())found.add(Contact(name,phone,"",cursor.getInt(3)==1))
                     }
                 }
             }
@@ -194,7 +208,8 @@ class IslandDialerActivity:Activity() {
         results.removeAllViews()
         val q=search.text.toString().trim()
         if(q.isEmpty())return
-        val matches=contacts.filter { it.first.contains(q,true) || it.second.contains(q,true) }.take(30)
+        val matches=contacts.filter { it.name.contains(q,true) || it.phone.contains(q,true) ||
+            it.organisation.contains(q,true) }.take(100)
         for((name,phone) in matches){
             val v=label("$name  ·  $phone")
             v.contentDescription="Choose $name, $phone"
@@ -202,6 +217,27 @@ class IslandDialerActivity:Activity() {
             results.addView(v,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(3) })
         }
         if(matches.isEmpty())results.addView(label("No matching contacts"))
+    }
+    private fun renderFavourites(){
+        results.removeAllViews()
+        contacts.filter{it.starred}.forEach{contact->
+            val v=label("★ ${contact.name} · ${contact.phone}")
+            v.setOnClickListener{number.setText(contact.phone)}
+            v.setOnLongClickListener{
+                val slot=(1..9).firstOrNull{WorkflowSetup.prefs(this).getString("phone78.speed.$it",null)==null} ?:1
+                WorkflowSetup.prefs(this).edit().putString("phone78.speed.$slot",contact.phone).apply()
+                android.widget.Toast.makeText(this,"Speed dial $slot saved",android.widget.Toast.LENGTH_SHORT).show();true
+            }
+            results.addView(v)
+        }
+    }
+    private fun chooseSim(){
+        val telecom=getSystemService(TELECOM_SERVICE) as TelecomManager
+        val accounts=telecom.callCapablePhoneAccounts
+        if(accounts.isEmpty())return
+        val names=accounts.map{telecom.getPhoneAccount(it)?.label?.toString() ?:it.id}
+        android.app.AlertDialog.Builder(this).setTitle("Outgoing SIM")
+            .setItems(names.toTypedArray()){_,index->selectedSim=accounts[index]}.show()
     }
     private fun dial(){
         val value=number.text.toString().trim()
@@ -218,7 +254,9 @@ class IslandDialerActivity:Activity() {
         if(checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(arrayOf(Manifest.permission.CALL_PHONE),67);return
         }
-        runCatching {(getSystemService(TELECOM_SERVICE) as TelecomManager).placeCall(uri,Bundle())}
+        runCatching {(getSystemService(TELECOM_SERVICE) as TelecomManager).placeCall(uri,Bundle().apply{
+            selectedSim?.let{putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,it)}
+        })}
             .onFailure { number.error="Call could not be started" }
     }
     private fun loadRecent(){
