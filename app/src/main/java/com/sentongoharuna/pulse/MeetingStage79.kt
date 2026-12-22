@@ -266,7 +266,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         invite.visibility=if(selfAdmin)View.VISIBLE else View.GONE
         screen.text=when{presenter==local->"Stop";presenter.isNotEmpty()->"Sharing";else->"Share"}
         screen.setTextColor(if(presenter==local)warm76 else mint76)
-        val sig=listOf(mesh.voice81,order81,turn81,members,lead,focus,wide,connected,presenter,mutedHere,camOn,mesh.focus).joinToString("|")
+        val sig=listOf(members.keys.map{role(it)},mesh.voice81,order81,turn81,members,lead,focus,wide,connected,presenter,mutedHere,camOn,mesh.focus).joinToString("|")
         if(last==sig)return
         last=sig;grid.removeAllViews();tiles.clear()
         if(mesh.voice81)cache.clear()
@@ -299,8 +299,9 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
                     background=a.shape76(if(h==turn81)mint76 else warm76,0,10);pad76(7,2)}
                 box.addView(mark,FrameLayout.LayoutParams(-2,a.dp76(23),Gravity.TOP or Gravity.END).apply{setMargins(0,margin,margin,0)})
             }
-            if(seat.co || h==host || chosen){
+            if(seat.co || room82.moderator(h) || h==host || chosen){
                 val flag=label(if(h==mesh.focus)"Speaking" else role(h),11,if(chosen)mint76 else sky76,true).apply{
+                    this.tag="du82_role_"+h
                     background=a.shape76(0xdc06111c.toInt(),0,10);pad76(7,2)}
                 box.addView(flag,FrameLayout.LayoutParams(-2,a.dp76(23),Gravity.TOP or Gravity.START).apply{setMargins(margin,margin,margin,0)})
             }

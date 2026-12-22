@@ -142,7 +142,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
                     route(if(e.optString("notice")=="Agenda saved")"topics" else if(e.optString("notice")=="Private link ready" && links().has(guest))"qr" else "detail")
                 }else if(current!="" && selected()==null && !waiting){
                     route("agenda")
-                }else if(page=="agenda" || page=="detail")render()
+                }else if(page in listOf("agenda","detail","sync","personal","topics"))render()
                 if(changeNotice.isNotEmpty()){notice(changeNotice);changeNotice=""}
                 if(e.optString("notice").isNotBlank())notice(e.optString("notice"))
             }
@@ -211,7 +211,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
     private fun btn(s:String,key:String="",focus:Boolean=false,action:()->Unit)=a.btn76(s,action).apply{
         textSize=14f;maxLines=2;pad76(6,2)
         if(key!="")tag="du80_"+key
-        if(key in listOf("new","test","reminders","reports","minutes","topics","calendar") && a.resources.configuration.screenWidthDp>=360){
+        if(key in listOf("new","test","reminders","reports","minutes","topics","calendar","personal","pdf","xlsx","syncNow") && a.resources.configuration.screenWidthDp>=360){
             pad76(10,2);mark82(key,if(focus)night76 else sky76,17)
         }
         if(focus){background=a.shape76(mint76,0,14);setTextColor(night76)}
@@ -564,12 +564,12 @@ internal class Planner80(private val a:IslandLanCallActivity){
         rows.firstOrNull()?.let{report(box,it)}
         val info=card(right)
         if(rows.isNotEmpty()){
-            label(info,"EXPORT   /   "+rows.size+" REPORTS")
+            label(info,"EXPORT   /   "+rows.size+if(rows.size==1)" REPORT" else " REPORTS")
             pair(info,btn("PDF","pdf",true){export82.start(false)},btn("Excel","xlsx"){export82.start(true)})
             line(info,"Choose where to save. The export excludes names and minutes.",13)
         }
         label(info,"PRIVACY")
-        line(info,"Only duration, connection breaks, automatic fallbacks and estimated data sent and received are kept. No names, text, audio or video.")
+        line(info,"Only times, connection breaks, estimated data, fallbacks and video restores are kept. No names, text, audio or video.")
         pair(info,btn(if(on)"Saving on" else "Saving off","keep",on){Reports81.enable(a,!on);render()},btn("Clear history"){
             AlertDialog.Builder(a).setTitle("Clear all meeting reports?").setNegativeButton("Back",null)
                 .setPositiveButton("Clear"){_,_->Reports81.clear(a);render()}.show()
@@ -582,7 +582,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         val mine=item.has("links");val linked=calendar82.linked(current)
         val box=card(left,true)
         label(box,if(mine)"TWO-WAY SYNC   /   HOST" else "FOLLOW HOST   /   GUEST")
-        line(box,item.getString("title"),21,ice76,true)
+        line(box,item.getString("title"),21,ice76,true).tag="du82_calendar_title"
         line(box,fmt(item.getLong("at"),item.getString("zone"),"EEE d MMM, HH:mm z"),15,mint76,true)
         line(box,if(mine)"Link this date. Changing its start in your calendar moves this date for the guests. A new title renames the series."
             else "Your calendar can follow the host’s changes. Only the host can change the shared schedule.")
@@ -630,7 +630,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         val box=card(left,true);label(box,"DISCUSSION PLAN")
         line(box,item.getString("title"),21,ice76,true)
         val total=data.sumOf{it.getInt("minutes")}
-        line(box,data.size.toString()+" topics    ·    "+total+" min",18,mint76,true)
+        line(box,data.size.toString()+(if(data.size==1)" topic" else " topics")+"    ·    "+total+" min",18,mint76,true)
         if(total>0){
             val bar=a.row76()
             data.forEachIndexed{i,t->bar.add76(View(a).apply{background=a.shape76(listOf(mint76,sky76,warm76)[i%3],0,5)},0,9,t.getInt("minutes").toFloat(),2)}
@@ -657,7 +657,8 @@ internal class Planner80(private val a:IslandLanCallActivity){
         for((i,t) in data.withIndex()){
             val panel=card(right)
             val n=t.getInt("minutes")
-            label(panel,fmt(at,item.getString("zone"),"HH:mm")+"    /    $n MIN")
+            val colour=listOf(mint76,sky76,warm76)[i%3]
+            line(panel,"●   "+fmt(at,item.getString("zone"),"HH:mm")+"     /     $n MIN",13,colour,true)
             line(panel,(i+1).toString()+"   "+t.getString("label"),17,ice76,true)
             at+=60000L*n
             if(owner){

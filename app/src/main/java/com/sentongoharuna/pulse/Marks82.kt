@@ -27,7 +27,11 @@ internal class Mark82(private val kind:String,private val ink:Int):Drawable(){
             "test"->{for(i in 0..4){val h=listOf(2,6,9,5,3)[i];line(4+4*i,12-h,4+4*i,12+h)}}
             "topics"->{for(i in 0..2){line(3,i*7+5,5,i*7+5);line(9,i*7+5,21,i*7+5)}}
             "minutes"->{c.drawRoundRect(4f,10f,20f,21f,3f,3f,p);c.drawArc(7f,2f,17f,14f,180f,180f,false,p);line(7,8,7,10);line(17,8,17,10);line(12,14,12,17)}
-            "reminders"->{c.drawCircle(12f,12f,9f,p);line(12,6,12,12);line(12,12,16,14)}
+            "xlsx"->{c.drawRoundRect(3f,4f,21f,20f,2f,2f,p);line(4,9,20,9);line(4,15,20,15);line(10,5,10,19)}
+            "pdf"->{line(5,2,14,2);line(14,2,19,7);line(14,2,14,7);line(14,7,19,7);line(19,7,19,22);line(5,22,19,22);line(5,22,5,2);line(9,12,15,12);line(9,16,13,16)}
+            "syncNow"->{c.drawArc(4f,4f,20f,20f,192f,145f,false,p);c.drawArc(4f,4f,20f,20f,12f,145f,false,p)
+                line(20,4,20,9);line(20,9,15,9);line(4,20,4,15);line(4,15,9,15)}
+            "personal","reminders"->{c.drawCircle(12f,12f,9f,p);line(12,6,12,12);line(12,12,16,14)}
             else->{c.drawRoundRect(3f,5f,21f,21f,3f,3f,p);line(3,10,21,10);line(8,3,8,7);line(16,3,16,7);line(9,15,11,17);line(11,17,16,13)}
         }
         c.restore()

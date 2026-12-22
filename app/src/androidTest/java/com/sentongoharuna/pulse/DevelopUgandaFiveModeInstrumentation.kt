@@ -363,6 +363,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         else if(name.startsWith("island17")) future.get(840L,TimeUnit.SECONDS)
                         else if(ceramicLayout || name.startsWith("shootMode")) future.get(180L,TimeUnit.SECONDS)
                         // Four CameraX finalizations, a manual stop, and the exposure CSV.
+                        // Three local clients, the Android calendar provider, two document exports and 35 screenshots.
+                        // Retain per-operation timeouts and the 220 s shell watchdog.
+                        else if(name=="duPhone76") future.get(190L,TimeUnit.SECONDS)
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)
                         else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
                         else if(name=="videoHomePhone" || name=="videoHomeFold" || name=="photoEngineShutterAndRaw" || name=="exposureContinuousLocalVideo") future.get(120L, TimeUnit.SECONDS)

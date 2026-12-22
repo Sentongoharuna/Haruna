@@ -229,6 +229,7 @@ internal fun verify76(test:Instrumentation,app:Context){
         check(provider.update(event82,ContentValues().apply{put(Events.TITLE,"Site planning review")},null,null)==1)
         ui{planner.calendar82.sync()}
         waitFor("calendar title reaches server and guest"){planner.rows.first().getString("title")=="Site planning review" && peer.plans80.optJSONObject(0)?.optString("title")=="Site planning review"}
+        waitFor("calendar label refreshed"){pane.findViewWithTag<android.widget.TextView>("du82_calendar_title")?.text=="Site planning review"}
         snap(c,"Calendar");action80("back")
         action80("move");snap(c,"Move")
         ui{planner.reschedule81(at81,at81+60000)}
@@ -329,6 +330,7 @@ internal fun verify76(test:Instrumentation,app:Context){
         ui{group.command("moderate","office",true)}
         val roomPanel=group.stage.room82
         waitFor("moderator"){roomPanel.moderator("office") && roomPanel.duration("office")>0}
+        waitFor("moderator badge refreshed"){pane.findViewWithTag<android.widget.TextView>("du82_role_office")?.text=="Moderator"}
         action79("room82");action79("timer/start")
         waitFor("running timer"){roomPanel.running}
         snap(c,"Timer")
