@@ -1,0 +1,36 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DU_CALL_TOKEN_SECRET: ${DU_CALL_TOKEN_SECRET:?set_a_random_secret}
+      DU_TURN_SHARED_SECRET: ${DU_TURN_SHARED_SECRET:?set_an_independent_random_secret}
+      DU_TURN_HOST: ${DU_TURN_HOST:?set_a_public_turn_host}
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DU_SIGNAL_DOMAIN: ${DU_SIGNAL_DOMAIN:?set_a_public_signalling_domain}
+    volumes:
+      - ./Caddyfile.example:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+  turn:
+    image: coturn/coturn:4.6
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --use-auth-secret
+      - --static-auth-secret=${DU_TURN_SHARED_SECRET:?set_an_independent_random_secret}
+      - --realm=${DU_TURN_HOST:?set_a_public_turn_host}
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+volumes:
+  caddy_data:
+  caddy_config:

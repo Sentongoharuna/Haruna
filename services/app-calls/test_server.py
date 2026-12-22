@@ -43,6 +43,22 @@ class SignallingTests(unittest.TestCase):
                     self.assertEqual(received["from"], "alice:phone")
                     self.assertIsInstance(received["time"], int)
 
+    def test_turn_credentials_are_short_lived_and_authenticated(self):
+        os.environ["DU_TURN_SHARED_SECRET"] = "t" * 40
+        os.environ["DU_TURN_HOST"] = "turn.example.org"
+        try:
+            with TestClient(app) as client:
+                self.assertEqual(client.get("/v1/turn").status_code, 403)
+                response = client.get("/v1/turn", headers={"Authorization": "Bearer " + token("alice", "phone")})
+                self.assertEqual(response.status_code, 200)
+                result = response.json()
+                self.assertEqual(result["ttl_seconds"], 300)
+                self.assertTrue(result["username"].endswith(":alice"))
+                self.assertEqual(len(result["credential"]), 28)
+        finally:
+            os.environ.pop("DU_TURN_SHARED_SECRET", None)
+            os.environ.pop("DU_TURN_HOST", None)
+
 
 if __name__ == "__main__":
     unittest.main()

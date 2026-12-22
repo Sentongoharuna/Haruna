@@ -7,3 +7,9 @@ Set a random `DU_CALL_TOKEN_SECRET` of at least 32 characters in your secret man
 Connect to `wss://<host>/v1/call` with `Authorization: Bearer <token>`. Accepted event types are `offer`, `answer`, `ice`, `hangup`, `text`, `handoff_request`, `handoff_ready`, and `consent`. The relay stamps sender and time. Each event is bounded to 16 KiB, each room to four simultaneous devices. Messages are ephemeral; reconnect requires a fresh state exchange. The `/health` route reports configuration, not media readiness.
 
 Before production, add an authenticated account and invitation service, rate limits, TURN credential issuance, persistence for consent/text delivery, TLS deployment, abuse monitoring and end-to-end encryption for notes. Do not transmit shared summaries through this unencrypted-in-application relay.
+
+## Public-host deployment preparation
+
+`compose.example.yml` runs the Python relay behind Caddy HTTPS/WSS and coturn on a Linux host. Supply distinct 32+ character `DU_CALL_TOKEN_SECRET` and `DU_TURN_SHARED_SECRET`, a public `DU_SIGNAL_DOMAIN`, and a public `DU_TURN_HOST` through a protected `.env` on that host. Open 80/443 TCP for certificate management and signalling, 3478 UDP/TCP and 49160–49200 UDP/TCP for TURN; adjust the relay range to the host's firewall. `/v1/turn` issues five-minute credentials only after it verifies a short-lived device token. Do not put either shared secret in the APK.
+
+This configuration is **not deployed**. The LAN Camera client still uses `ws://` and a shared pairing key. A production client must use `wss://`, verify the host certificate, obtain authenticated per-device credentials and retrieve TURN credentials before it can claim internet-wide calling. Account registration, notification delivery and call-room authorisation remain required.

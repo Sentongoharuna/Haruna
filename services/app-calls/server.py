@@ -13,7 +13,7 @@ import json
 import os
 import time
 from collections import defaultdict
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Header, HTTPException
 
 app = FastAPI(title="DU App Calls signalling")
 peers: dict[str, dict[str, WebSocket]] = defaultdict(dict)
@@ -42,6 +42,25 @@ def verify_token(token: str) -> dict:
 @app.get("/health")
 def health():
     return {"service": "signalling", "ready": len(os.environ.get("DU_CALL_TOKEN_SECRET", "")) >= 32}
+
+
+@app.get("/v1/turn")
+def turn_credentials(authorization: str = Header(default="")):
+    """Issue per-call, five-minute coturn REST credentials to an authenticated device."""
+    try:
+        if not authorization.startswith("Bearer "):
+            raise ValueError("Missing token")
+        identity = verify_token(authorization[7:])
+        secret = os.environ["DU_TURN_SHARED_SECRET"]
+        host = os.environ["DU_TURN_HOST"]
+        if len(secret) < 32 or not host or ":" in host or "/" in host:
+            raise ValueError("TURN unavailable")
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(status_code=403, detail="TURN credentials unavailable")
+    username = f"{int(time.time()) + 300}:{identity['user']}"
+    password = base64.b64encode(hmac.new(secret.encode(), username.encode(), hashlib.sha1).digest()).decode()
+    return {"urls": [f"turn:{host}:3478?transport=udp", f"turn:{host}:3478?transport=tcp"],
+            "username": username, "credential": password, "ttl_seconds": 300}
 
 
 @app.websocket("/v1/call")
