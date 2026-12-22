@@ -1,0 +1,476 @@
+// DU Camera application API. No browser session, exports of the directory, or public contact list.
+const enc=new TextEncoder(), id=()=>crypto.randomUUID(), now=()=>Date.now(), day=86400000
+const bytes=h=>Uint8Array.from(h.match(/../g)||[],x=>parseInt(x,16))
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("")
+const digest=async s=>hex(await crypto.subtle.digest("SHA-256",enc.encode(s)))
+const valid=h=>typeof h==="string"&&/^d[1-9][0-9]{8}$/.test(h)
+const uuid=s=>typeof s==="string"&&/^[a-f0-9-]{36}$/.test(s)
+const du=h=>"DU-"+h.slice(1)
+class Refused extends Error {constructor(msg,code=400){super(msg);this.code=code}}
+function need(ok,msg="Check your details",code=400){if(!ok)throw new Refused(msg,code)}
+const clean=(s,len,optional=false)=>{need(typeof s==='string'&&s.length<=len&&!/[\x00-\x1f]/.test(s)&&(optional||s.trim()));return s.trim()}
+const json=(v,s=200)=>Response.json(v,{status:s,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}})
+function store(db){
+ const q=(s,...args)=>db.prepare(s).bind(...args)
+ return {q,first:(...a)=>q(...a).first(),rows:async(...a)=>(await q(...a).all()).results,run:(...a)=>q(...a).run(),batch:a=>db.batch(a)}
+}
+async function limit(d,key,max,ms=60000){
+ const row=await d.first("INSERT INTO guards(k,n,expiry) VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 WHERE n<? RETURNING n",key+":"+Math.floor(now()/ms),now()+ms,max)
+ need(row,"Too many attempts. Please wait.",429)
+}
+const queue=(d,h,event,ms=90000)=>d.q("INSERT INTO inbox(recipient,body,expiry) VALUES(?,?,?)",h,JSON.stringify(event),now()+ms)
+async function signed(d,r){
+ need(+(r.headers.get('content-length')||0)<95000,"Request too large",413)
+ const raw=await r.text();need(raw.length<95000)
+ let a,b;try{a=JSON.parse(raw);b=JSON.parse(a.body)}catch{throw new Refused("Check request")}
+ need(typeof a.pub==="string"&&/^[a-f0-9]{182}$/.test(a.pub)&&/^[a-f0-9]{128}$/.test(a.sig)&&b&&typeof b==="object")
+ need(Number.isSafeInteger(b.time)&&Math.abs(b.time-now())<240000,"Check phone date and time",401)
+ need(uuid(b.nonce))
+ let ok=false
+ try{
+  const key=await crypto.subtle.importKey("spki",bytes(a.pub),{name:"ECDSA",namedCurve:"P-256"},false,["verify"])
+  ok=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,bytes(a.sig),enc.encode("DU84\n"+a.body))
+ }catch{}
+ need(ok,"Device proof failed",403)
+ const addr=await digest("du-cloud/"+(r.headers.get("CF-Connecting-IP")||"local")+"/"+Math.floor(now()/day))
+ let owner=await d.first("SELECT h,touch FROM accounts WHERE pub=?",a.pub)
+ if(b.action==="enrol" && !owner){
+  need(/^[0-9a-f]{64}$/.test(b.recovery))
+  await limit(d,"signup/"+addr,32,3600000)
+  for(let t=0;t<4&&!owner;t++){
+    const h='d'+(100000000+crypto.getRandomValues(new Uint32Array(1))[0]%900000000)
+    await d.run("INSERT OR IGNORE INTO accounts(h,pub,recovery,touch) VALUES(?,?,?,?)",h,a.pub,b.recovery,now())
+    owner=await d.first("SELECT h,touch FROM accounts WHERE pub=?",a.pub)
+  }
+ }
+ if(b.action==="recover"){
+  await limit(d,"restore/"+addr,12,3600000)
+  need(/^[a-f0-9]{48}$/.test(b.code)&&/^[a-f0-9]{64}$/.test(b.recovery)&&valid(b.target))
+  const old=await digest("DU84:"+b.code)
+  need(old!==b.recovery&&(!owner||owner.h!==b.target))
+  const claimed=await d.first("SELECT h FROM accounts WHERE recovery=? AND h=?",old,b.target)
+  need(claimed,"Check your DU number and recovery key",403)
+  // A replacement phone may already have an automatically allocated ID. Retire only that key.
+  const tag=id()
+  const [a1,a2]=await d.batch([
+   d.q("UPDATE accounts SET pub=? WHERE pub=? AND EXISTS(SELECT 1 FROM accounts WHERE h=? AND recovery=?)","retired:"+tag,a.pub,b.target,old),
+   d.q("UPDATE accounts SET pub=?,recovery=?,touch=? WHERE h=? AND recovery=?",a.pub,b.recovery,now(),b.target,old)])
+  need(a2.meta.changes===1,"Recovery was already used",409)
+  owner=claimed
+ }
+ need(owner,"Sign in or recover your DU number",403)
+ const h=owner.h
+ if(b.action!=="poll"){
+  const nonce=await d.run("INSERT OR IGNORE INTO guards(k,n,expiry) VALUES(?,1,?)",h+"/"+b.nonce,now()+510000)
+  need(nonce.meta.changes===1,"Already received",409)
+ }
+ if(owner.touch<now()-25000)await d.run("UPDATE accounts SET touch=? WHERE h=?",now(),h)
+ return [h,b]
+}
+const blocked=async(d,u,v)=>!!await d.first("SELECT 1 FROM blocks WHERE (owner=? AND peer=?) OR (owner=? AND peer=?)",u,v,v,u)
+async function reach(d,u,v){
+ need(valid(v)&&u!==v,"Enter another DU number")
+ const a=await d.first("SELECT h,name,photo,touch,private FROM accounts WHERE h=? AND pub NOT LIKE 'retired:%'",v)
+ need(a&&!(await blocked(d,u,v)),"Number unavailable",404)
+ if(a.private)need(await d.first("SELECT 1 FROM calls WHERE a=? AND b=? AND accepted=1",v,u),"Incoming calls restricted",403)
+ return a
+}
+async function rtc(d,h,m){
+ const to=m.to,k=m.kind,key=m.id
+ need(uuid(key)&&valid(to)&&h!==to&&["offer","answer","ice","bye","restart_offer","restart_answer","recheck","question","reply"].includes(k))
+ const e={type:'rtc',from:h,kind:k,id:key,mode:'call',mid:String(m.mid||'').slice(0,48),line:+m.line||0,sdp:String(m.sdp||'').slice(0,32000),body:String(m.body||'').slice(0,180)}
+ if(k==="offer"){
+  need(m.mode==="call")
+  await limit(d,"dial/"+h,12);await limit(d,"ring/"+h+to,4)
+  const a=await reach(d,h,to)
+  const profile=await d.first("SELECT name,photo FROM accounts WHERE h=?",h)
+  Object.assign(e,{video78:!!m.video78,questions:true,name:profile.name||du(h),photo:profile.photo,purpose:String(m.purpose||'').slice(0,140)})
+  const made=await d.run("INSERT OR IGNORE INTO calls(id,a,b,expiry) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM calls WHERE (a IN (?,?) OR b IN (?,?)) AND expiry>?)",key,h,to,now()+45000,h,to,h,to,now())
+  need(made.meta.changes,"Busy or already ringing",409)
+  e.until=now()+44000
+  await d.batch([queue(d,to,e,44000),queue(d,to,{type:'history84',from:h,id:key,at:now(),video:!!m.video78},7*day)])
+  return []
+ }
+ const c=await d.first("SELECT * FROM calls WHERE id=? AND expiry>?",key,now())
+ if(!c)return []
+ need(c.a===h&&c.b===to||c.b===h&&c.a===to,"No call",403)
+ if(k==='answer'){
+  need(h===c.b&&!c.accepted)
+  await d.run("UPDATE calls SET accepted=1,expiry=? WHERE id=?",now()+180000,key)
+ }else if(k==='bye'){
+  await d.batch([d.q("DELETE FROM calls WHERE id=?",key),d.q("DELETE FROM inbox WHERE recipient IN (?,?) AND json_extract(body,'$.id')=? AND json_extract(body,'$.type')='rtc'",h,to,key)])
+ }else if(k!=="ice"&&k!=="question"&&k!=="reply")need(c.accepted)
+ if(k!=="bye"&&await blocked(d,h,to))return []
+ await queue(d,to,e,50000).run()
+ return []
+}
+async function cloud(d,h,b,env){
+ const action=b.action
+ if(action==='poll'){
+  const ack=Number.isSafeInteger(b.ack)?Math.max(0,b.ack):0
+  if(ack>0&&b.clear===true)await d.run("DELETE FROM inbox WHERE recipient=? AND seq<=?",h,ack)
+  if(b.live===true)await d.run("UPDATE calls SET expiry=? WHERE (a=? OR b=?) AND accepted=1 AND expiry>?",now()+180000,h,h,now())
+  const rows=await d.rows("SELECT seq,body FROM inbox WHERE recipient=? AND seq>? AND expiry>? ORDER BY seq LIMIT 32",h,ack,now())
+  return {events:rows.map(x=>JSON.parse(x.body)),ack:rows.at(-1)?.seq||ack}
+ }
+ if(action==='profile'){
+  const name=clean(b.name,52,true),photo=b.photo||""
+  need(typeof photo==='string'&&photo.length<=15000&&/^[a-zA-Z0-9+/=]*$/.test(photo))
+  await d.run("UPDATE accounts SET name=?,photo=?,private=? WHERE h=?",name,photo,b.quiet?1:0,h)
+ }else if(action==='find'){
+  await limit(d,"lookup/"+h,100)
+  const a=await reach(d,h,b.target)
+  return {h:a.h,name:a.name,photo:a.photo,online:a.touch>now()-65000}
+ }else if(action==='block'||action==='report'){
+  need(valid(b.target)&&b.target!==h)
+  if(action==='report')await d.run("INSERT OR REPLACE INTO reports(reporter,subject,at84) VALUES(?,?,?)",h,b.target,now())
+  if(b.on!==false){
+   await d.run("INSERT OR IGNORE INTO blocks(owner,peer) VALUES(?,?)",h,b.target)
+   await d.run("DELETE FROM calls WHERE (a=? AND b=?) OR (b=? AND a=?)",h,b.target,b.target,h)
+  }else await d.run("DELETE FROM blocks WHERE owner=? AND peer=?",h,b.target)
+ }else if(action==='send'){
+  const m=b.event; need(m&&typeof m==='object')
+  if (m.type==='rtc')return {events:await rtc(d,h,m)}
+  if (m.type==='plan80')return {events:await planner(d,h,m)}
+  if (m.type==='group79')return {events:await group(d,h,m)}
+  throw new Refused("Unsupported operation")
+ }else need(["enrol","recover","me"].includes(action))
+ const me=await d.first('SELECT h,name,photo,private FROM accounts WHERE h=?',h)
+ return {...me,number:du(h),blocked:(await d.rows("SELECT peer FROM blocks WHERE owner=?",h)).map(x=>x.peer)}
+}
+async function cleanDB(d){
+ for(const [t,time] of [["guards","expiry"],["calls","expiry"],["inbox","expiry"],["chunks","expiry"],["docs","expiry"]])
+   await d.run("DELETE FROM "+t+" WHERE rowid IN (SELECT rowid FROM "+t+" WHERE "+time+"<? LIMIT 100)",now())
+}
+function status(){
+ return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.0</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.0</h1><b>DU Camera 84 &nbsp; / &nbsp; Internet calling</b><p>Use the Camera app on your Android phone. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
+}
+export default {async fetch(request,env,ctx){
+ try{
+  const path=new URL(request.url).pathname
+  if(path==='/')return status()
+  const d=store(env.DB)
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5,ready:true,time:now()})}
+  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 84"},404)
+  const [h,b]=await signed(d,request)
+  if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
+  return json(await cloud(d,h,b,env))
+ }catch(e){return json({error:e instanceof Refused?e.message:"Network busy. Try again."},e.code&&e instanceof Refused?e.code:503)}
+}}
+const get=async(d,key)=>{const row=await d.first("SELECT version,value FROM docs WHERE id=? AND expiry>?",key,now());if(!row)return null;const val=JSON.parse(row.value);val._rev=row.version;return val}
+async function put(d,key,obj,ttl=3650*day){
+ const prev=obj._rev||0
+ const saved=await d.run("INSERT INTO docs(id,owner,version,value,expiry) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value,version=excluded.version,expiry=excluded.expiry WHERE docs.version=?",key,obj.owner,prev+1,JSON.stringify(obj),now()+ttl,prev)
+ need(saved.meta.changes,"Another update arrived. Refresh and try again.",409)
+ obj._rev=prev+1
+}
+const has=(p,h)=>p&&(p.owner===h||valid(h)&&!!p.guests[h])
+const people=p=>[p.owner,...Object.keys(p.guests)]
+const formatters=new Map()
+function wall(w,z){
+ let time=Date.parse(w+':00Z');need(Number.isFinite(time))
+ let fmt=formatters.get(z)
+ if(!fmt){
+  try{fmt=new Intl.DateTimeFormat("sv-SE",{timeZone:z,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}catch{throw new Refused("Check time zone")}
+  if(formatters.size>64)formatters.clear()
+  formatters.set(z,fmt)
+ }
+ let at=time
+ for(let i=0;i<3;i++){
+  const shown=fmt.format(at).replace(' ','T')
+  if(shown===w)return at
+  at+=time-Date.parse(shown+':00Z')
+ }
+ return at
+}
+function dates(p){
+ const start=Date.parse(p.wall+':00Z'),first=new Date(start),out=Object.values(p.moves),floor=now()-7200000
+ const skip=p.repeat==='daily'?day:p.repeat==='weekly'?day*7:day*31
+ let n=p.repeat==='once'?0:Math.max(0,Math.floor((floor-start)/skip)-2)
+ for(let i=0;i<22+Object.keys(p.moves).length;i++,n++){
+  const t=new Date(start)
+  if(p.repeat==='monthly'){
+   t.setUTCDate(1);t.setUTCMonth(first.getUTCMonth()+n+1,0);t.setUTCDate(Math.min(first.getUTCDate(),t.getUTCDate()))
+  }else t.setTime(start+n*skip)
+  const a=wall(t.toISOString().slice(0,16),p.zone)
+  if(!p.moves[a])out.push(a)
+  if(p.repeat==='once')break
+ }
+ return [...new Set(out.filter(t=>t>=floor))].sort((a,b)=>a-b).slice(0,8)
+}
+function view(p,h){
+ const {id,owner,title,zone,wall,repeat,moves,topics,revision,files83,tasks83}=p
+ const x={id,owner,title,zone,wall,repeat,moves,topics,revision,files83,tasks83,dates:dates(p)}
+ x.at=x.dates[0]||0
+ const answer=g=>g.replyAt===x.at?g.reply:'pending'
+ if(owner===h){
+  x.links={};x.answers={};x.receipts={}
+  for(const [v,g] of Object.entries(p.guests)){
+   x.links[v]=g.token;x.answers[v]=answer(g);x.receipts[v]={delivered:g.delivered||0,read:g.read||0}
+  }
+ }else{
+  const g=p.guests[h]
+  Object.assign(x,{invitation:g.invitation,delivered:g.delivered||0,read:g.read||0,reply:answer(g)})
+ }
+ if(p.poll83){
+  const {votes,...poll}=p.poll83
+  x.poll83={...poll,mine:votes[h]??-1,counts:poll.options.map((v,i)=>Object.values(votes).filter(j=>j===i).length)}
+ }
+ if(p.summary83){
+  const {answers,...summary}=p.summary83,yes=Object.values(answers).filter(Boolean).length,total=people(p).length
+  x.summary83={...summary,yes,total,approved:yes===total,revise:Object.values(answers).includes(false),mine:answers[h]==null?'waiting':answers[h]?'yes':'no'}
+ }
+ return x
+}
+async function list(d,h,focus='',notice='',token=''){
+ const all=await d.rows("SELECT value FROM docs JOIN access84 ON docs.id=access84.id WHERE h=? AND expiry>? ORDER BY expiry DESC LIMIT 96",h,now())
+ const event={type:"plan80",op:"list",focus,notice,rows:[],past83:[]}
+ for(const row of all){
+  const p=JSON.parse(row.value)
+  if(!has(p,h)||p.deleted)continue
+  const x=view(p,h)
+  if(token&&p.guests[h]?.token===token)event.focus=p.id
+  if(x.at)event.rows.push(x);else if(p.keep>now())event.past83.push(x)
+ }
+ if(token)need(event.focus,'Link unavailable')
+ return [event]
+}
+async function document83(d,p,h,m){
+ const head={type:'plan80',op:'part83',id:p.id}
+ if(m.op==='begin83'){
+  need(p.files83.length<8&&Number.isInteger(m.size)&&m.size>0&&m.size<=4194304)
+  const f={owner:h,plan:p.id,size:m.size,name:clean(m.name,90),format:m.format,key:id(),next:0}
+  need(!/[\/\\]/.test(f.name)&&['application/pdf','image/jpeg','image/png','text/plain','application/octet-stream'].includes(f.format))
+  await limit(d,'file/'+h,10)
+  await put(d,'upload/'+f.key,f,600000);return [{...head,item:f.key,next:0}]
+ }
+ const key=m.item;need(uuid(key))
+ if(m.op==='part83'){
+  const f=await get(d,'upload/'+key)
+  need(f&&f.owner===h&&f.plan===p.id&&p.files83.length<8&&f.next===m.offset&&m.bytes.length<=16384)
+  const len=atob(m.bytes).length
+  need(len===Math.min(12288,f.size-f.next)&&len>0)
+  await d.run('INSERT OR IGNORE INTO chunks(file,part,data,expiry) VALUES(?,?,?,?)',key,f.next,m.bytes,now()+3600000)
+  f.next+=len
+  if(f.next<f.size){await put(d,'upload/'+key,f,600000);return [{...head,item:key,next:f.next}]}
+  need(!p.files83.find(x=>x.key===key));p.files83.push({key,by:h,saved:now(),format:f.format,name:f.name,size:f.size})
+  await d.run('UPDATE chunks SET expiry=? WHERE file=?',now()+3650*day,key)
+ }else{
+  const f=p.files83.find(x=>x.key===key);need(f)
+  if(m.op==='read83'){
+   const data=await d.rows('SELECT data FROM chunks WHERE file=? ORDER BY part',key)
+   const bytes=data.map(c=>c.data).join('');need(atob(bytes).length===f.size)
+   return [{...head,item:key,bytes}]
+  }
+  need(f.by===h||p.owner===h);p.files83=p.files83.filter(x=>x.key!==key)
+ }
+}
+async function planner(d,h,m){
+ const o=m.op,to=m.to
+ if(o==='list')return list(d,h)
+ if(o==='ack82')return []
+ if(o==='lookup')return list(d,h,'','Private invitation confirmed',clean(m.token,48))
+ if(o==='probe')return [{type:'plan80',op:'probe',nonce:m.nonce}]
+ let p,notice='Meeting updated',focus='',removed=[]
+ if(o==='save'){
+  await limit(d,'schedule/'+h,12)
+  need(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(m.wall)&&['once','daily','weekly','monthly'].includes(m.repeat))
+  const t=wall(m.wall,clean(m.zone,70))
+  need(t>=now()-60000&&t<now()+5*366*day,'Choose a future time')
+  need((await d.first("SELECT COUNT(*) AS n FROM docs WHERE owner=? AND id LIKE 'plan/%' AND expiry>?",h,now())).n<48,'Schedule full')
+  p={id:id(),owner:h,title:clean(m.title,60),wall:m.wall,zone:m.zone,repeat:m.repeat,moves:{},topics:[],revision:0,guests:{},files83:[],tasks83:[]}
+  notice='Meeting scheduled';focus=p.id
+ }else{
+  need(uuid(m.id));p=await get(d,'plan/'+m.id)
+  need(p&&!p.deleted&&has(p,h),'Schedule unavailable',403)
+  const host=p.owner===h,g=p.guests[h],slots=dates(p)
+  const item=p.tasks83.find(x=>x.key===m.item)
+  if(o==='enter'){
+   need(m.at===slots[0]&&m.at<=now()+900000,'Check the start time')
+   return group(d,h,{op:host?'create':'request'},p)
+  }
+  if(o==='receipt'){
+   if(!g||g.invitation!==m.invitation)return []
+   g.delivered ||= now();if(m.read)g.read ||=now()
+  }else if(o==='rsvp'){
+   need(g&&m.at===slots[0]&&['accepted','declined','tentative'].includes(m.reply))
+   g.reply=m.reply;g.replyAt=m.at;notice='Response saved';focus=p.id
+  }else if(['begin83','part83','read83','removeFile83'].includes(o)){
+   const response=await document83(d,p,h,m);if(response)return response
+   notice=o==='part83'?'File shared':'File removed'
+  }else if(o==='done83'){
+   need(item&&(host||item.assignee===h));item.done=!!m.on
+   if(item.done)item.finished=now();else delete item.finished
+   notice=item.done?'Task completed':'Task reopened'
+  }else if(o==='vote83'){
+   const q=p.poll83;need(q&&q.key===m.item&&!q.closed&&Number.isInteger(m.choice)&&q.options[m.choice])
+   q.votes[h]=m.choice;notice='Vote saved'
+  }else if(o==='review83'){
+   need(!host&&p.summary83&&m.item===p.summary83.key&&typeof m.on==='boolean')
+   p.summary83.answers[h]=m.on;notice='Review saved'
+  }else{
+   need(host,'Host access required',403)
+   if(!o.endsWith('83'))focus=p.id
+   if(o==='issue'){
+    await limit(d,'guests/'+h,18);await reach(d,h,to)
+    need(p.guests[to]||people(p).length<4,'Three guests maximum')
+    delete p.summary83;p.guests[to]={token:hex(crypto.getRandomValues(new Uint8Array(24))),invitation:id()};notice='Participant added'
+   }else if(o==='revoke'){
+    need(valid(to)&&p.guests[to]);removed=[to];delete p.guests[to];delete p.summary83
+    if(p.poll83)delete p.poll83.votes[to]
+    for(const t of p.tasks83)if(t.assignee===to)t.assignee=h
+    notice='Invitation cancelled'
+   }else if(o==='delete'){
+    p.deleted=true;removed=people(p);focus='';notice='Meeting cancelled'
+   }else if(o==='topics'){
+    need(Array.isArray(m.topics)&&m.topics.length<=24)
+    p.topics=m.topics.map(x=>{need(Number.isInteger(x.minutes)&&x.minutes>=1&&x.minutes<=180);return {label:clean(x.label,70),minutes:x.minutes}})
+    notice='Agenda saved'
+   }else if(o==='move'||o==='calendar'){
+    need(slots.includes(m.at)&&Number.isInteger(m.newAt)&&m.newAt>=now()&&m.newAt<now()+5*366*day&&m.newAt%60000===0)
+    const live=await get(d,'active/'+p.id)
+    need(!live||live.at!==m.at,'Meeting already active')
+    if(o==='calendar'){need(m.revision===p.revision,'Calendar conflict');p.title=clean(m.title,60)}
+    if(m.newAt!==m.at){
+     const orig=Object.keys(p.moves).find(k=>p.moves[k]===m.at)||m.at
+     need(!slots.includes(m.newAt)&&Object.keys(p.moves).length<128)
+     if(+orig===m.newAt)delete p.moves[orig];else p.moves[orig]=m.newAt
+    }
+    p.revision++
+   }else if(o==='task83'||o==='edit83'){
+    need(has(p,to)&&Number.isInteger(m.due)&&m.due>now()&&m.due<now()+5*366*day)
+    const t=o==='task83'?{key:id()}:item;need(t)
+    if(o==='task83'){need(p.tasks83.length<50);p.tasks83.push(t)}
+    Object.assign(t,{text:clean(m.text,140),assignee:to,due:m.due,done:false});delete t.finished;notice='Meeting task assigned'
+   }else if(o==='removeTask83'){need(item);p.tasks83=p.tasks83.filter(v=>v!==item)}
+   else if(o==='ask83'){
+    need(!p.poll83||p.poll83.closed);need(Array.isArray(m.options)&&m.options.length>=2&&m.options.length<=6)
+    const options=m.options.map(x=>clean(x,60));need(new Set(options.map(x=>x.toLowerCase())).size===options.length)
+    p.poll83={key:id(),question:clean(m.text,140),options,votes:{},closed:false};notice='Poll opened'
+   }else if(o==='close83'){need(p.poll83&&p.poll83.key===m.item);p.poll83.closed=true}
+   else if(o==='summary83'){need(people(p).length>=2);p.summary83={key:id(),text:clean(m.text,2000),answers:{[h]:true}};notice='Summary ready for review'}
+   else throw new Refused("Check meeting action")
+  }
+ }
+ if(o.endsWith('83'))p.keep=Math.max(now(),...p.tasks83.map(t=>t.due))+30*day
+ const key='plan/'+p.id
+ await put(d,key,p,p.deleted?300000:3650*day)
+ const users=p.deleted?[]:people(p)
+ const changes=[...users.map(u=>d.q('INSERT OR IGNORE INTO access84(h,id) VALUES(?,?)',u,key)),...removed.map(u=>d.q('DELETE FROM access84 WHERE h=? AND id=?',u,key))]
+ if(o==='removeFile83')changes.push(d.q('DELETE FROM chunks WHERE file=?',m.item))
+ if(p.deleted)for(const f of p.files83)changes.push(d.q('DELETE FROM chunks WHERE file=?',f.key))
+ for(const u of [...users,...removed])if(u!==h&&(o!=='receipt'||u===p.owner))
+   changes.push(queue(d,u,{type:'sync84',id:p.id,notice:o==='receipt'?'':notice},30*day))
+ if(changes.length)await d.batch(changes)
+ return o==='receipt'?[]:list(d,h,focus,notice)
+}
+// Shared meeting state is versioned. A stale device cannot admit itself or vote on an older request.
+const voteClear=r=>{r.minutes='';r.vote='';r.requester='';r.share='';for(const p of Object.values(r.seats)){p.yes=p.consent=false}}
+const seat=h=>({name:h,session:id(),start:now(),co:false,online:true,moderator:false,lock:false,mic:false,camera:false,voiceOnly:false})
+async function group(d,h,m,plan=null){
+ const o=m.op,t=m.to,ok=!!m.on,ev=(op,x={})=>({type:'group79',op,id:rid,...x})
+ let rid=m.id,r,active,drop=false,events=[],out=[]
+ if(plan)active=await get(d,'active/'+plan.id)
+ if(o==='create'){
+  await limit(d,'room/'+h,12)
+  need(!active||active.at!==dates(plan)[0],'Room is already open')
+  rid=id();r={owner:h,seats:{[h]:seat(h)},guests:{},waiting:{},ban:[],hands:[],turn:'',locked:false,topic:0,topics:plan?.topics||[],clock:0,run:0,plan83:plan?.id||''}
+  voteClear(r)
+  if(plan)await put(d,'active/'+plan.id,{owner:h,rid,at:dates(plan)[0],_rev:active?._rev},2*3600000)
+ }else{
+  if(plan){need(active&&active.at===dates(plan)[0],'The host has not started this meeting');rid=active.rid}
+  need(uuid(rid));r=await get(d,'room/'+rid);need(r&&!r.ended,'This meeting has ended')
+  const me=r.seats[h],peer=valid(t)?r.seats[t]:null,host=h===r.owner,admin=host||me?.co,manage=admin||me?.moderator
+  const lower=v=>{r.hands=r.hands.filter(x=>x!==v);if(r.turn===v)r.turn=''}
+  const all=k=>Object.values(r.seats).every(p=>p[k])
+  for(const v of Object.keys(r.guests))if(r.guests[v]<now())delete r.guests[v]
+  for(const v of Object.keys(r.waiting))if(r.waiting[v]<now())delete r.waiting[v]
+  if(r.minutes&&r.deadline<now()&&!all('consent')){r.minutes='';for(const p of Object.values(r.seats))p.consent=false}
+  if(r.vote&&r.until<now()&&!all('yes')){r.vote='';for(const p of Object.values(r.seats))p.yes=false}
+  if(o==='join'||o==='request'){
+   need(!me&&!r.locked&&!r.ban.includes(h)&&(plan||r.guests[h]>now())&&Object.keys(r.seats).length<4,'Room unavailable')
+   delete r.guests[h];r.waiting[h]=now()+300000;events.push(ev("waiting",{host:r.owner}))
+  }else if(o==='decline'||o==='withdraw'){delete r.guests[h];delete r.waiting[h]}
+  else{
+   need(me,'Join this room first',403)
+   if(o==='signal'){
+    need(peer&&t!==h&&m.src===me.session&&m.dst===peer.session&&['offer','answer','ice'].includes(m.kind),'Stale media connection')
+    need((m.kind!=='offer'||h<t)&&(m.kind!=='answer'||h>t))
+    await queue(d,t,ev('signal',{from:h,src:me.session,dst:peer.session,kind:m.kind,sdp:String(m.sdp||'').slice(0,32000),line:+m.line||0,mid:String(m.mid||'').slice(0,48)}),45000).run()
+    return []
+   }
+   if(o==='invite'){
+    need(admin&&!r.locked&&!r.ban.includes(t)&&!peer&&Object.keys(r.guests).length<3);await reach(d,h,t);await limit(d,'invite/'+h,20)
+    r.guests[t]=now()+90000;out.push(queue(d,t,ev("invite",{until:r.guests[t],from:h,host:r.owner,count:Object.keys(r.seats).length})))
+   }else if(['admit','deny','retract'].includes(o)){
+    need(manage&&valid(t)&&(r.waiting[t]||r.guests[t]))
+    if(o==='admit'){
+     need(!r.locked&&r.waiting[t]&&Object.keys(r.seats).length<4&&!r.ban.includes(t))
+     r.seats[t]=seat(t);voteClear(r)
+    }else out.push(queue(d,t,ev('cancel',{notice:'Entry cancelled'})))
+    delete r.guests[t];delete r.waiting[t]
+   }else if(o==='lock'){
+    need(host);r.locked=ok
+    if(ok){for(const v of [...Object.keys(r.waiting),...Object.keys(r.guests)])out.push(queue(d,v,ev('cancel',{notice:'Meeting locked'})));r.waiting={};r.guests={}}
+   }else if(o==='devices'){me.mic=!me.lock&&!!m.mic;me.camera=!me.voiceOnly&&!!m.camera}
+   else if(o==='voiceOnly'){me.voiceOnly=ok;if(ok){me.camera=false;if(r.share===h)r.share=''}}
+   else if(o==='rejoin'||o==='repair'){me.session=id();me.mic=false;me.camera=false;voteClear(r)}
+   else if(o==='hand'){lower(h);if(ok)r.hands.push(h)}
+   else if(['grant','done','lower','first'].includes(o)){
+    need(manage&&peer&&(o==='done'?r.turn===t:r.hands.includes(t)));lower(t)
+    if(o==='first')r.hands.unshift(t);if(o==='grant')r.turn=t
+   }else if(['moderate','co','mute','release','remove'].includes(o)){
+    need(peer&&t!==h&&t!==r.owner&&(host||(!(peer.co||peer.moderator)&&(admin&&o==='remove'||manage&&['mute','release'].includes(o)))))
+    if(o==='moderate')peer.moderator=ok
+    if(o==='co')peer.co=ok
+    if(o==='mute'){peer.lock=true;peer.mic=false}
+    if(o==='release')peer.lock=false
+    if(o==='remove'){delete r.seats[t];r.ban.push(t);lower(t);voteClear(r);out.push(queue(d,t,ev('closed',{notice:'Removed by host'})))}
+   }else if(o==='timer'){
+    need(manage&&r.topic===m.index&&r.topics.length>0)
+    if(m.action==='start')r.run ||= now()
+    if(m.action==='pause'&&r.run){r.clock+=now()-r.run;r.run=0}
+    if(m.action==='reset'){r.clock=r.run=0}
+    if(['next','previous'].includes(m.action)){r.topic+=m.action==='next'?1:-1;need(r.topics[r.topic]);r.clock=0;if(r.run)r.run=now()}
+   }else if(o==='share'){
+    if(ok){
+     if(me.voiceOnly||r.share||m.src!==me.session||m.roster!==Object.keys(r.seats).join(','))return [ev('shareDenied',{notice:'Check the roster and try again'})]
+     r.share=h;me.camera=false
+    }else if(admin||r.share===h)r.share=''
+   }else if(o==='ask'){
+    need(!r.vote&&Object.keys(r.seats).length>1);r.vote=id();r.until=now()+30000;r.requester=h;me.yes=true
+   }else if(o==='yes'||o==='stop'){
+    need(r.vote&&r.vote===m.vote)
+    if(o==='stop'){r.vote='';for(const p of Object.values(r.seats))p.yes=false}else me.yes=true
+   }else if(o==='minuteAsk'){
+    need(host&&!r.minutes&&Object.keys(r.seats).length>1);r.minutes=id();me.consent=true;r.deadline=now()+60000
+   }else if(['minuteAllow','minuteStop','minuteSave'].includes(o)){
+    need(r.minutes&&r.minutes===m.minutes)
+    if(o==='minuteAllow')me.consent=true
+    else{
+     if(o==='minuteSave'){need(host&&all('consent'));events.push(ev('minuteSaved',{minutes:r.minutes}))}
+     r.minutes='';for(const p of Object.values(r.seats))p.consent=false
+    }
+   }else if(o==='end'||o==='leave'){
+    if(o==='end')need(host)
+    delete r.seats[h];lower(h);voteClear(r)
+    drop=o==='end'||!Object.keys(r.seats).length
+    if(host&&!drop)r.owner=Object.keys(r.seats)[0]
+    events.push(ev('closed',{notice:'You left the call'}))
+   }else throw new Refused('Unknown command')
+  }
+ }
+ if(drop)r.ended=true
+ await put(d,'room/'+rid,r,drop?120000:7200000)
+ if(drop&&r.plan83)await d.run('DELETE FROM docs WHERE id=? AND json_extract(value,\'$.rid\')=?','active/'+r.plan83,rid)
+ const members=Object.values(r.seats).map(x=>({...x,attended:now()-x.start}))
+ const state=ev('state',{host:r.owner,members,share:r.share,vote:r.vote,requester:r.requester,captions:!!r.vote&&members.every(x=>x.yes),
+  plan83:r.plan83,topics:r.topics,topic:r.topic,elapsed82:r.clock+(r.run?now()-r.run:0),running82:!!r.run,minutes:r.minutes,
+  approved:!!r.minutes&&members.every(x=>x.consent),permits:members.filter(x=>x.consent).length,locked:r.locked,hands:r.hands,turn:r.turn,revision84:r._rev})
+ for(const p of members){
+  const msg=drop?ev('closed',{notice:'Meeting ended'}):p.name===r.owner||p.co||p.moderator?{...state,waiting:Object.keys(r.waiting),invited:Object.keys(r.guests)}:state
+  if(p.name===h)events.push(msg);else out.push(queue(d,p.name,msg,60000))
+ }
+ if(out.length)await d.batch(out)
+ return events
+}

@@ -1,0 +1,75 @@
+import worker from './worker/index.js'
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync} from 'node:fs'
+import {strict as assert} from 'node:assert'
+const db=new DatabaseSync(':memory:')
+db.exec(readFileSync('drizzle/0000_du.sql','utf8'))
+const DB={prepare:s=>({bind:(...p)=>{
+ const st=db.prepare(s)
+ return {first:()=>st.get(...p),all:()=>({results:st.all(...p)}),run:()=>({meta:st.run(...p)})}
+}}),batch:a=>a.map(t=>t.run())}
+const host=process.env.DU_SERVER||"https://testing.invalid"
+const sender=req=>process.env.DU_SERVER?fetch(req):worker.fetch(req,{DB},{waitUntil:()=>{}})
+const cv=crypto.subtle,hex=b=>Buffer.from(b).toString('hex')
+async function client(){
+ const key=await cv.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"])
+ const pub=hex(await cv.exportKey('spki',key.publicKey))
+ const code=hex(crypto.getRandomValues(new Uint8Array(24)))
+ const recovery=hex(await cv.digest('SHA-256',Buffer.from("DU84:"+code)))
+ let ack=0
+ async function go(action,args={},status=200){
+  const body=JSON.stringify({action,nonce:crypto.randomUUID(),time:Date.now(),...args})
+  const sig=hex(await cv.sign({name:"ECDSA",hash:"SHA-256"},key.privateKey,Buffer.from("DU84\n"+body)))
+  const req=new Request(host+'/v5',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body,pub,sig})})
+  const actual=await sender(req)
+  if(actual.status!==status)console.log(action,args.event?.op,actual.status,(await actual.clone().text()).slice(0,90))
+  assert.equal(actual.status,status)
+  return actual.json()
+ }
+ const enrol=()=>go("enrol",{recovery})
+ const send=async(event,s)=>(await go("send",{event},s)).events
+ const poll=async()=>{const r=await go("poll",{ack,clear:true});ack=r.ack;return r.events}
+ const plan=(op,p={},s)=>send({type:'plan80',op,...p},s)
+ const group=(op,id,p={},s)=>send({type:'group79',op,id,...p},s)
+ return {code,recovery,go,enrol,send,poll,plan,group}
+}
+const a=await client(),b=await client(),c=await client(),x=await a.enrol(),y=await b.enrol(),z=await c.enrol()
+assert(x.number.match(/^DU-\d{9}$/));assert.equal(x.h,(await a.enrol()).h);assert.notEqual(x.number,y.number)
+console.log('Independent numbers and repeat registration OK')
+await a.go("profile",{name:"Test host",photo:""})
+assert.equal((await b.go("find",{target:x.h})).name,"Test host")
+const call=crypto.randomUUID(),msg={type:'rtc',mode:'call',kind:'offer',id:call,to:y.h,sdp:'test',video78:true,from:z.h}
+await a.send(msg);let e=await b.poll();assert.equal(e[0].from,x.h);assert(e[0].video78)
+await c.send({...msg,kind:'answer'},403)
+await b.send({...msg,to:x.h,kind:'answer'});assert.equal((await a.poll())[0].kind,'answer')
+await a.send({...msg,kind:'ice'});assert.equal((await b.poll())[0].kind,'ice')
+await b.send({...msg,to:x.h,kind:'bye'})
+await b.go('block',{target:x.h});await a.go("find",{target:y.h},404);await b.go('block',{target:x.h,on:false})
+console.log('Direct call, answer, ICE, hangup, block and caller identity OK')
+const w=new Date(Date.now()+600000).toISOString().slice(0,16)
+const meeting=(await a.plan("save",{wall:w,title:"Trial",zone:"UTC",repeat:"weekly"}))[0].rows[0]
+const {id,at}=meeting
+assert.equal(meeting.dates.length,8)
+await a.plan("issue",{id,to:y.h});await c.plan("enter",{id,at},403);await b.plan("delete",{id},403)
+await b.plan("rsvp",{id,at,reply:'accepted'})
+assert.equal((await a.plan("list"))[0].rows[0].answers[y.h],"accepted")
+const q=(await a.plan("ask83",{id,text:"Date?",options:["Fri","Sun"]}))[0].rows[0].poll83
+await b.plan('vote83',{id,item:q.key,choice:1})
+assert.deepEqual((await a.plan("list"))[0].rows[0].poll83.counts,[0,1])
+const f=(await a.plan('begin83',{id,size:4,format:'text/plain',name:'test.txt'}))[0].item
+await a.plan('part83',{id,item:f,offset:0,bytes:"ZmlsZQ=="})
+assert.equal((await b.plan('read83',{id,item:f}))[0].bytes,'ZmlsZQ==')
+const g=(await a.plan("enter",{id,at}))[0].id
+await b.plan("enter",{id,at});await c.group('admit',g,{to:z.h},403)
+await a.group('admit',g,{to:y.h})
+const state=(await b.poll()).findLast(v=>v.op==='state')
+assert.equal(state.members.length,2)
+await b.group('hand',g,{on:true});assert.equal((await a.group('grant',g,{to:y.h}))[0].turn,y.h)
+await a.group('end',g)
+await a.plan('delete',{id})
+console.log('Scheduling, approval boundaries, voting, attachments, group admission and moderation OK')
+const r=await client()
+await r.go('recover',{target:y.h,recovery:r.recovery,code:c.code},403)
+assert.equal((await r.go('recover',{target:y.h,recovery:r.recovery,code:b.code})).h,y.h)
+await b.go('me',{},403)
+console.log('Recovery, rejecting wrong key and revoking old access OK')

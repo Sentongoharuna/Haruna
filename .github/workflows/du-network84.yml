@@ -1,0 +1,26 @@
+name: Internet calling checks 84
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/du29897-camera84-internet']
+permissions:
+  contents: read
+jobs:
+  signalling:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Test the service on a disposable SQLite database
+        working-directory: cloud84
+        run: node check.mjs
+      - name: Verify public health from an external network
+        run: curl --retry 2 --connect-timeout 10 --max-time 30 -fsS https://du-call-network.haruna52.chatgpt.site/health | grep '"ready":true'
+      - name: Exercise the live service with fresh temporary identities
+        env:
+          DU_SERVER: https://du-call-network.haruna52.chatgpt.site
+        working-directory: cloud84
+        run: node check.mjs
