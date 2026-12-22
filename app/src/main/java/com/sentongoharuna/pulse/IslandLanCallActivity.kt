@@ -279,7 +279,7 @@ class IslandLanCallActivity : Activity() {
             finally { runCatching { recorder?.stop() }; recorder?.release() }
         }.start()
     }
-    private val profile by lazy{getSharedPreferences("du.private75",MODE_PRIVATE)}
+    private val profile by lazy{duSharedPreferences("du.private75",MODE_PRIVATE)}
     private var invited=""
     private var issuer=false
     private var wake=false
@@ -379,7 +379,7 @@ class IslandLanCallActivity : Activity() {
         val now=System.currentTimeMillis()
         val expires=e.optLong("expires")
         val signer=e.optString("issuer")
-        val cache=getSharedPreferences("du75.replay",MODE_PRIVATE)
+        val cache=duSharedPreferences("du75.replay",MODE_PRIVATE)
         val reason=DuBusiness75.reason(e.optString("issuerKey"),signer,e.optString("signature"),id,who,mine,
             expires,purpose,now,cache.contains(id))
         val editor=cache.edit()
@@ -417,7 +417,7 @@ class IslandLanCallActivity : Activity() {
             "Call notifications · "+if(nm.areNotificationsEnabled())"enabled" else "blocked",
             "Full-screen access · "+if(Build.VERSION.SDK_INT>=34 && !nm.canUseFullScreenIntent())"blocked" else "test on locked phone",
             "Network · "+when{isWifi()->"Wi-Fi";net.activeNetwork!=null->"other network";else->"offline"},
-            "Pinned server · "+if(registered)"authenticated · $count connections" else "disconnected",
+            "Pinned server · "+if(registered)"authenticated · $count devices" else "disconnected",
             "Invitation receiver · "+if(wake)"connected · test alert" else "offline",
             "TURN · "+if(turnServers().isEmpty())"no valid credential" else "credential valid · relay untested",
             "Telecom · "+if(IslandAppTelecomService.current?.registered75()==true)"registered for this call" else "no registered call",

@@ -29,7 +29,7 @@ public final class ServerActivity extends Activity {
     private LinearLayout body;
     private TextView health;
     private final Runnable update=new Runnable(){public void run(){
-        health.setText((CallServerService.running?"Online · TLS · "+CallServerService.connected+" active connections":
+        health.setText((CallServerService.running?"Online · TLS · "+CallServerService.connected+" active devices":
             CallServerService.starting?"Starting…":"Stopped")+"\n"+WakeService.state+
             "\nPurpose reports · "+CallServerService.reports+
             (CallServerService.relay!=null && !CallServerService.relay.lastFlag.isEmpty()?" · Latest @"+CallServerService.relay.lastFlag:"")+

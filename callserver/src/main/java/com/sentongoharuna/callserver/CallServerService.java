@@ -106,8 +106,7 @@ public final class CallServerService extends Service {
             for(WebSocket ws:new ArrayList<>(pending.keySet()))if(pending.get(ws)<now)ws.close(1008);
         }
         private void presence()throws Exception{
-            connected=accounts.size();
-            Set<String> handles=new HashSet<>(phones.keySet());handles.addAll(receivers.keySet());
+            Set<String> handles=new HashSet<>(phones.keySet());handles.addAll(receivers.keySet());connected=handles.size();
             for(Map.Entry<String,WebSocket> entry:phones.entrySet()){
                 org.json.JSONArray list=new org.json.JSONArray();
                 for(String h:handles){
@@ -165,7 +164,10 @@ public final class CallServerService extends Service {
                     return;
                 }
                 if(phones.get(from)!=ws)return;
-                if(type.equals("status")){settings(ws,from,e);return;}
+                if(type.equals("status")){
+                    if(policy.allow("state/"+from,now,120))settings(ws,from,e);
+                    return;
+                }
                 if(type.equals("renew")){
                     ws.send(new JSONObject().put("type","renew").put("turn",Rooms75.turn(turnUrl,turnSecret,from,now)).toString());return;
                 }

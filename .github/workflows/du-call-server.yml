@@ -34,3 +34,4 @@ jobs:
           path: |
             callserver/build/outputs/apk/debug/callserver-debug.apk
             callserver.sha256
+            callserver/build/test-results/testDebugUnitTest/*.xml
