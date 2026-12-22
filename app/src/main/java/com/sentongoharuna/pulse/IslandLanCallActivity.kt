@@ -114,8 +114,7 @@ class IslandLanCallActivity : Activity() {
         val number=DuDirectory.number(this,leg.handle).orEmpty()
         val group=if(number.isBlank())"Unknown" else IslandPhone67.get(this,"group",number).ifBlank{"Unknown"}
         val template=if(incoming)prefs.getString("d76.ask.$group","Why are you calling?").orEmpty() else ""
-        val history=dialog76.joinToString("
-")
+        val history=dialog76.joinToString("\n")
         if(incoming==reply76 || round76>=8){info76("Before answering",history.ifBlank{"Waiting for the other person"});return}
         val last=dialog76.lastOrNull().orEmpty()
         val round=round76
@@ -215,12 +214,34 @@ class IslandLanCallActivity : Activity() {
         voice=TextView(this).apply{setTextColor(skin.ink);textSize=15f;gravity=Gravity.CENTER;maxLines=3}
         voice.setOnClickListener{diagnostics()}
         controls.addView(voice)
-        tabs76=pages76{i->when(i){
-            0->{currentFocus?.clearFocus();voice.requestFocus();diagnostics()}
+        var page76=0
+        fun jump76(i:Int){
+            if(!active())return
+            page76=i
+            when(i){
+            0->{
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(voice.windowToken,0)
+                currentFocus?.clearFocus()
+                show("Call controls · "+IslandAppCallState.audioRoute)
+            }
             1->live.focus76()
             2->if(active() && !moving() && liveChannel() && IslandInCallService.active()==null)session75.notes()
             3->info76("Participants","You · @"+mine+"\nCaller · @"+remote())
         }}
+        tabs76=pages76(::jump76)
+        var start76=0f
+        voice.setOnTouchListener{_,e->
+            when(e.actionMasked){
+                android.view.MotionEvent.ACTION_DOWN->{start76=e.x;true}
+                android.view.MotionEvent.ACTION_UP->{
+                    val distance=e.x-start76
+                    if(kotlin.math.abs(distance)>dp(48) && active())jump76((page76+if(distance<0)1 else 3)%4)
+                    else voice.performClick()
+                    true
+                }
+                else->true
+            }
+        }
         controls.addView(tabs76)
         prompt76=action(""){screen76()}.apply{maxLines=3;textSize=14f}
         controls.addView(prompt76)

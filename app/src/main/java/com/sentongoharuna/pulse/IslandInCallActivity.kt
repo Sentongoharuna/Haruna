@@ -127,9 +127,27 @@ class IslandInCallActivity:Activity(){
         root.addView(text(when(state){Call.STATE_RINGING->"Incoming call";Call.STATE_DIALING->"Dialling";
             Call.STATE_CONNECTING->"Connecting";Call.STATE_ACTIVE->"Call active · ${IslandPhone78.duration(call)}";
             Call.STATE_HOLDING->"On hold";else->"Phone call"},true).apply{tag="phone67_timer";tap76{info76("Call time",Call76.timing(call))}})
-        root.addView(text(if(privateName)"Private caller" else identity.name))
+        root.addView(text(if(privateName)"Private caller" else identity.name).apply{
+            if(!privateName){
+                setTextColor(DuDirectory.colour(IslandPhone67.get(this@IslandInCallActivity,"colour",identity.number),mint76))
+                typeface=when(Data76.get(this@IslandInCallActivity,identity.number,"font")){
+                    "0"->android.graphics.Typeface.create("sans-serif-light",0)
+                    "2"->android.graphics.Typeface.DEFAULT_BOLD
+                    else->android.graphics.Typeface.create("sans-serif-medium",0)
+                }
+            }
+        })
         root.addView(text((if(privateName)"Private number" else identity.number)+" · "+IslandPhone78.sim(this,call)))
-        if(!privateName){
+        if(state==Call.STATE_RINGING){
+            val actions=row()
+            key(actions,"Decline"){if(call.state==Call.STATE_RINGING)call.reject(false,null)}
+            key(actions,"Answer",true){Call76.answer(this){if(call.state==Call.STATE_RINGING)call.answer(0)}}
+            val other=row()
+            key(other,"Silence"){IslandInCallService.current?.silenceCallRinger()}
+            if(Build.VERSION.SDK_INT>=28 && !privateName && call.details.can(Call.Details.CAPABILITY_SUPPORT_DEFLECT))
+                key(other,"Redirect"){route76(call,true)}
+        }
+        if(!privateName && !Call76.locked(this)){
             val group=IslandPhone67.get(this,"group",identity.number)
             if(group.isNotBlank())root.addView(text("Contact group · $group"))
             val lastOutcome=IslandPhone69.lastOutcome(this,identity.number)
@@ -174,11 +192,6 @@ class IslandInCallActivity:Activity(){
         }
         if(state==Call.STATE_RINGING){
             root.addView(text("Ringing · ${IslandPhone69.ringingSeconds(call)} s"))
-            key(row(),"Answer",true){Call76.answer(this){if(call.state==Call.STATE_RINGING)call.answer(0)}}
-            if(Build.VERSION.SDK_INT>=28 && !privateName && call.details.can(Call.Details.CAPABILITY_DEFLECT))
-                key(row(),"Redirect"){route76(call,true)}
-            key(row(),"Decline"){call.reject(false,null)}
-            key(row(),"Silence"){IslandInCallService.current?.silenceCallRinger()}
             renderOtherCalls(call)
 
             return
@@ -192,8 +205,7 @@ class IslandInCallActivity:Activity(){
         if(!privateName && state==Call.STATE_ACTIVE){
             val options=row()
             key(options,"Telephone menus"){if(!Call76.locked(this))menu76(call)}
-            if(Build.VERSION.SDK_INT>=31 && (call.details.can(Call.Details.CAPABILITY_TRANSFER) ||
-                call.details.can(Call.Details.CAPABILITY_TRANSFER_CONSULTATIVE)))key(options,"Transfer"){route76(call,false)}
+            if(Transfer76.available(call))key(options,"Transfer"){route76(call,false)}
         }
         val diagnostics=IslandInCallService.current?.diagnostics().orEmpty()
         root.addView(text(if(diagnostics.isEmpty())"No network diagnostic reported" else

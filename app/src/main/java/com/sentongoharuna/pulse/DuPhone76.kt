@@ -86,7 +86,14 @@ class DuPhone76:Activity(){
         out.putString("ext",ext);out.putString("sim",chosen);out.putBoolean("wait",waitKey)
         super.onSaveInstanceState(out)
     }
-    override fun onResume(){super.onResume();if(!fixture)reload()}
+    override fun onResume(){
+        super.onResume()
+        if(!fixture){
+            val q=pref.getString("phone68.search","").orEmpty()
+            if(tab==1 && q!=query && selected==null){query=q;render()}
+            reload()
+        }
+    }
     override fun onPause(){super.onPause();pref.edit().putString("phone78.draft.number",raw).putString("phone68.search",query).apply()}
     override fun onDestroy(){tasks.cancel();worker.shutdownNow();super.onDestroy()}
     override fun onBackPressed(){when{selected!=null->{selected=null;render()};tab!=0->go(0);else->super.onBackPressed()}}
@@ -116,7 +123,7 @@ class DuPhone76:Activity(){
         letterSpacing=.12f;pad76(6,10);minHeight=dp(38)
     }
     internal fun title(s:String)=type76(s,28,ice76,true).apply{letterSpacing=-.028f;pad76(4,6)}
-    internal fun pageScroll(view:View)=ScrollView(this).apply{isVerticalScrollBarEnabled=false;addView(view,ScrollView.LayoutParams(-1,-2))}
+    internal fun pageScroll(view:View)=ScrollView(this).apply{isVerticalScrollBarEnabled=false;addView(view,FrameLayout.LayoutParams(-1,-2))}
     private fun header():View{
         val top=row76()
         top.add76(icon("back","Back to camera"){onBackPressed()},44,44)
@@ -178,7 +185,7 @@ class DuPhone76:Activity(){
                 stage.add76(before,0,-1,if(bounds==null)1f else 0f)
                 if(bounds!=null)before.layoutParams.width=(bounds.left-root.paddingLeft-dp(10)).coerceAtLeast(dp(150))
                 stage.add76(View(this).apply{setBackgroundColor(line76)},1,-1,0f,9)
-                stage.getChildAt(1).layoutParams.width=max(dp(1),bounds?.width() ?:0)
+                stage.getChildAt(1).layoutParams.width=maxOf(dp(1),bounds?.width() ?:0)
                 stage.add76(after,0,-1,1f)
             }
         }
@@ -216,7 +223,7 @@ class DuPhone76:Activity(){
         matchBox=row76()
         body.add76(matchBox,-1,if(tight)58 else 72)
         val grid=row76(true)
-        val keyH=if(tight)54 else ((resources.configuration.screenHeightDp-390)/4).coerceIn(62,84)
+        val keyH=if(tight)54 else ((resources.configuration.screenHeightDp-493)/4).coerceIn(55,84)
         for(keys in listOf("123","456","789","*0#")){
             val line=row76()
             for(digit in keys){
@@ -318,9 +325,23 @@ class DuPhone76:Activity(){
         val box=row76().apply{pad76(10,6);background=shape76(if(active)0xff102f35.toInt() else slate76,if(active)0xff275a57.toInt() else 0,16)}
         box.add76(badge76(p),40,40)
         val label=row76(true).apply{pad76(11,0)}
-        label.add76(type76(p.name,16,if(active)mint76 else ice76,true),-1,23)
+        val term=if(tab==1)query.trim() else raw
+        fun TextView.highlight76(s:String,offsets:List<Int> = emptyList()){
+            if(term.isBlank())return
+            var first=s.indexOf(term,ignoreCase=true)
+            var last=first+term.length
+            if(first<0 && offsets.isNotEmpty() && term.all{it.isDigit()}){
+                val k=Rules76.t9(s).indexOf(term)
+                if(k>=0 && k+term.length<=offsets.size){first=offsets[k];last=offsets[k+term.length-1]+1}
+            }
+            if(first>=0 && last<=s.length)text=SpannableString(s).apply{
+                setSpan(android.text.style.BackgroundColorSpan(0xff27554f.toInt()),first,last,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(android.text.style.ForegroundColorSpan(0xffabffe6.toInt()),first,last,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        label.add76(type76(p.name,16,if(active)mint76 else ice76,true).apply{highlight76(p.name,p.name.indices.filter{p.name[it].isLetter()})},-1,23)
         val sub=caption.ifEmpty{listOf(if(p.work)"Work" else p.org,p.phone).filter{it.isNotBlank()}.joinToString("  ·  ")}
-        label.add76(type76(sub,13,hint76),-1,20)
+        label.add76(type76(sub,13,hint76).apply{highlight76(sub)},-1,20)
         box.add76(label,0,-2,1f);box.add76(Icon76(this,if(active)"arrow" else "next",if(active)mint76 else hint76),22,22)
         box.tap76(act);return box
     }

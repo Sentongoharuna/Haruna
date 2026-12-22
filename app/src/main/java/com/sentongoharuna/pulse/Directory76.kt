@@ -47,7 +47,7 @@ internal fun DuPhone76.profile76(p:Person76):View{
     val n=p.phone
     val col=row76(true)
     val card=row76(true).apply{pad76(12,16);background=shape76(slate76,line76,23)}
-    val face=badge76(p,true,96)
+    val face=portrait76(p,88)
     card.add76(face,88,88)
     face.tap76{card76(p)}
     card.add76(type76(p.name,23,ice76,true).apply{gravity=Gravity.CENTER},-1,42)

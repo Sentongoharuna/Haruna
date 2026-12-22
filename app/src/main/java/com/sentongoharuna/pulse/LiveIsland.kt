@@ -633,7 +633,12 @@ internal class LiveIsland private constructor(
                             else if(tapAt>0 && now-tapAt in 0..delay){
                                 tapAt=0;removeCallbacks(tap);sound()
                                 val all=IslandOptions.actions
-                                command(if(feed.recording && enabled("marks"))"Mark moment" else all[flags.index("action",all.size)])
+                                val shortcut=IslandPhone78.value(a,"double76","Off")
+                                if(canLeave() && shortcut!="Off"){
+                                    fold(false)
+                                    if(shortcut=="DU call")a.startActivity(Intent(a,IslandLanCallActivity::class.java))
+                                    else a.startActivity(Intent(a,DuPhone76::class.java).putExtra("tab",when(shortcut){"Contacts"->1;"Recent"->2;else->0}))
+                                }else command(if(feed.recording && enabled("marks"))"Mark moment" else all[flags.index("action",all.size)])
                             }else{tapAt=now;removeCallbacks(tap);postDelayed(tap,delay)}
                         }
                         !enabled("swipe")->Unit

@@ -130,11 +130,27 @@ internal object Call76{
         else->cause.description?.toString() ?:cause.label?.toString() ?:"Call ended"
     }
 }
+// These public transfer members were added after the app's compile SDK.
+// Require both the public capability constant and the matching method.
+internal object Transfer76{
+    fun method(call:Call,consult:Boolean):java.lang.reflect.Method?{
+        if(Build.VERSION.SDK_INT<37 || call.state!=Call.STATE_ACTIVE)return null
+        return runCatching{
+            val name=if(consult)"CAPABILITY_TRANSFER_CONSULTATIVE" else "CAPABILITY_TRANSFER"
+            val flag=Call.Details::class.java.getField(name).getInt(null)
+            if(flag==0 || !call.details.can(flag))return@runCatching null
+            if(consult)Call::class.java.getMethod("transfer",Call::class.java)
+            else Call::class.java.getMethod("transfer",Uri::class.java,java.lang.Boolean.TYPE)
+        }.getOrNull()
+    }
+    fun available(call:Call)=method(call,false)!=null || method(call,true)!=null &&
+        IslandInCallService.current?.calls?.any{it!==call && it.state==Call.STATE_HOLDING}==true
+}
 internal fun Activity.route76(call:Call,deflect:Boolean){
     if(Build.VERSION.SDK_INT<28 || Call76.locked(this))return
     val options=mutableListOf<Pair<String,()->Unit>>()
-    if((deflect && call.details.can(Call.Details.CAPABILITY_DEFLECT)) ||
-        (!deflect && Build.VERSION.SDK_INT>=31 && call.details.can(Call.Details.CAPABILITY_TRANSFER))){
+    if((deflect && call.details.can(Call.Details.CAPABILITY_SUPPORT_DEFLECT)) ||
+        (!deflect && Transfer76.method(call,false)!=null)){
         options.add((if(deflect)"Redirect incoming call" else "Transfer to number") to {
             val edit=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_PHONE;hint="Destination"}
             AlertDialog.Builder(this).setTitle("Confirm destination").setView(edit).setNegativeButton("Cancel",null)
@@ -143,18 +159,19 @@ internal fun Activity.route76(call:Call,deflect:Boolean){
                     if(!n.matches(Regex("\\+?[0-9]{6,15}")))return@setPositiveButton
                     val u=Uri.fromParts("tel",n,null)
                     runCatching{
-                        if(deflect && call.state==Call.STATE_RINGING && call.details.can(Call.Details.CAPABILITY_DEFLECT))call.deflect(u)
-                        else if(!deflect && Build.VERSION.SDK_INT>=31 && call.state==Call.STATE_ACTIVE && call.details.can(Call.Details.CAPABILITY_TRANSFER))call.transfer(u,true)
+                        if(deflect && call.state==Call.STATE_RINGING && call.details.can(Call.Details.CAPABILITY_SUPPORT_DEFLECT))call.deflect(u)
+                        else if(!deflect)requireNotNull(Transfer76.method(call,false)).invoke(call,u,true)
+                        Unit
                     }.onFailure{info76("Network","Transfer unavailable")}
                 }.show()
             Unit
         })
     }
-    if(!deflect && Build.VERSION.SDK_INT>=31 && call.details.can(Call.Details.CAPABILITY_TRANSFER_CONSULTATIVE)){
+    if(!deflect && Transfer76.method(call,true)!=null){
         IslandInCallService.current?.calls?.filter{it!==call && it.state==Call.STATE_HOLDING}?.forEach{peer->
             options.add(("Complete consultation with "+IslandPhone78.identity(this,peer).name) to {
                 if(peer.state==Call.STATE_HOLDING && call.state==Call.STATE_ACTIVE)
-                    runCatching{call.transfer(peer)}.onFailure{info76("Transfer","Network refused the transfer")}
+                    runCatching{requireNotNull(Transfer76.method(call,true)).invoke(call,peer)}.onFailure{info76("Transfer","Network refused the transfer")}
                 Unit
             })
         }

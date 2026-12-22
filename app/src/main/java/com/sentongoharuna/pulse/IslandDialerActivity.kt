@@ -159,6 +159,12 @@ class IslandDialerActivity:Activity() {
             startActivity(Intent(this,IslandLanCallActivity::class.java).putExtra("checkSecureInvites",true))
             finish();return
         }
+        if(intent.action==Intent.ACTION_DIAL && state==null){
+            val n=intent.data?.schemeSpecificPart.orEmpty().replace(Regex("[(). -]"),"")
+            if(n.isEmpty() || n.matches(Regex("[+]?[0-9]{6,15}"))){
+                startActivity(Intent(this,DuPhone76::class.java).putExtra("number",n));finish();return
+            }
+        }
         if(intent.getBooleanExtra("confirmSim",false) && state==null)root.post{dial()}
     }
     override fun onResume(){super.onResume();if(::roleStatus.isInitialized){

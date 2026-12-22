@@ -190,7 +190,9 @@ class IslandInCallService:InCallService(){
                 .build())
             .setOngoing(true)
             .setContentIntent(pi)
-        if(Build.VERSION.SDK_INT>=36 && !ringing && Data76.settings(this,"live"))builder.setRequestPromotedOngoing(true)
+        if(Build.VERSION.SDK_INT>=36 && !ringing && Data76.settings(this,"live"))runCatching{
+            Notification.Builder::class.java.getMethod("setRequestPromotedOngoing",java.lang.Boolean.TYPE).invoke(builder,true)
+        }
         if(ringing)builder.setFullScreenIntent(pi,true)
         if(Build.VERSION.SDK_INT>=31){
             val person=Person.Builder().setName(display.ifBlank{"Unknown caller"}).build()

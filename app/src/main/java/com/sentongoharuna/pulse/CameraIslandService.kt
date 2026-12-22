@@ -338,7 +338,7 @@ class CameraIslandService:Service() {
         val second=now-lastTap76 in 1L..350L
         lastTap76=if(second)0 else now
         if(!second || keyguard.isKeyguardLocked || ModeFaces.session()!=null)return false
-        val route=IslandPhone78.value(this,"double76","Dialler")
+        val route=IslandPhone78.value(this,"double76","Off")
         if(route=="Off")return false
         if(route=="DU call")launch(Intent(this,IslandLanCallActivity::class.java))
         else launch(Intent(this,DuPhone76::class.java).putExtra("tab",when(route){"Contacts"->1;"Recent"->2;else->0}))
