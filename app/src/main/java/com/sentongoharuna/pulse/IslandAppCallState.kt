@@ -11,6 +11,7 @@ object IslandAppCallState {
         private set
     @Volatile var startedAt = 0L
         private set
+    @Volatile var diagnostic = ""
     private var screen = WeakReference<IslandLanCallActivity>(null)
 
     fun attach(activity: IslandLanCallActivity) { screen = WeakReference(activity) }

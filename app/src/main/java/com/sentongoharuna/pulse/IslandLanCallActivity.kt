@@ -12,6 +12,8 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.ToneGenerator
 import android.os.Bundle
+import android.os.Build
+import android.content.Intent
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
@@ -229,6 +231,7 @@ class IslandLanCallActivity : Activity() {
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
                 if (state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED) {
                     IslandAppCallState.update(IslandAppCallState.Stage.ACTIVE, remoteAccount)
+                    IslandAppTelecomService.current?.mediaConnected()
                     show("VOICE CONNECTED · private LAN")
                 }
                 if (state == PeerConnection.IceConnectionState.FAILED) show("Media connection failed · check Wi-Fi")
@@ -259,6 +262,7 @@ class IslandLanCallActivity : Activity() {
         remoteAccount = desired
         IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING, desired)
         if (!preparePeer()) return
+        telecom(IslandAppTelecomService.START_OUTGOING)
         peer?.createOffer(sdp("offer") { description ->
             peer?.setLocalDescription(sdp("local offer") {
                 send(JSONObject().put("type", "offer").put("sdp", description.description))
@@ -300,6 +304,7 @@ class IslandLanCallActivity : Activity() {
                 if (!Regex("[a-zA-Z0-9_.-]{3,48}").matches(remoteAccount)) return
                 pendingOffer = SessionDescription(SessionDescription.Type.OFFER, event.getString("sdp"))
                 IslandAppCallState.update(IslandAppCallState.Stage.RINGING, remoteAccount)
+                telecom(IslandAppTelecomService.START_INCOMING)
                 runOnUiThread { answer.isEnabled = true }
                 show("Incoming app voice call from $remoteAccount · tap Answer")
             }
@@ -326,6 +331,13 @@ class IslandLanCallActivity : Activity() {
         synchronized(pendingIce) { pendingIce.clear() }
         runOnUiThread { if (::answer.isInitialized) answer.isEnabled = false }
         IslandAppCallState.update(if (connected) IslandAppCallState.Stage.SERVER_PAIRED else IslandAppCallState.Stage.IDLE)
+        IslandAppTelecomService.current?.finish(false)
+    }
+    private fun telecom(action:String) {
+        if(Build.VERSION.SDK_INT >= 26) {
+            val intent=Intent(this,IslandAppTelecomService::class.java).setAction(action).putExtra("peer",remoteAccount)
+            startForegroundService(intent)
+        }
     }
     internal fun islandAnswer() = runOnUiThread { answerCall() }
     internal fun islandDecline() = runOnUiThread {

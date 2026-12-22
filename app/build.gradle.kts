@@ -133,6 +133,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.java-websocket:Java-WebSocket:1.6.0")
     implementation("io.github.webrtc-sdk:android:150.7871.10")
+    implementation("androidx.core:core-telecom:1.0.0")
     // Stable Jetpack WindowManager: real fold/hinge/posture information and
     // current app-window metrics. This is presentation-only; capture remains
     // owned by the existing CameraX and RootEncoder paths.
