@@ -25,7 +25,7 @@ internal object Cloud84 {
     private val inbox=Executors.newSingleThreadExecutor()
     private val handler=Handler(Looper.getMainLooper())
     private lateinit var app:Context
-    private val prefs get()=app.getSharedPreferences("network84",Context.MODE_PRIVATE)
+    private val prefs get()=app.duSharedPreferences("network84",Context.MODE_PRIVATE)
     private var event:((JSONObject)->Unit)?=null
     private var lost:(()->Unit)?=null
     private var pollPending=false
@@ -44,8 +44,8 @@ internal object Cloud84 {
         return if(n.matches(Regex("[1-9][0-9]{8}")))"d"+n else ""
     }
     fun init(c:Context){app=c.applicationContext}
-    fun privateHost(c:Context)=c.getSharedPreferences("network84",0).getBoolean("private",false)
-    fun alerts(c:Context)=c.getSharedPreferences("network84",0).getBoolean("listen",false)
+    fun privateHost(c:Context)=c.duSharedPreferences("network84",0).getBoolean("private",false)
+    fun alerts(c:Context)=c.duSharedPreferences("network84",0).getBoolean("listen",false)
     fun local(on:Boolean){prefs.edit().putBoolean("private",on).apply();if(on)listen(false)}
     fun launch(a:Activity){
         init(a)

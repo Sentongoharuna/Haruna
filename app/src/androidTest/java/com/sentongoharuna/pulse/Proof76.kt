@@ -105,7 +105,7 @@ internal fun verify76(test:Instrumentation,app:Context){
         snap(cloud,"Account")
     }finally{ui{cloud.finish()}}
     test.waitForIdleSync()
-    app.getSharedPreferences("network84",0).edit().putBoolean("private",true).commit()
+    app.duSharedPreferences("network84",0).edit().putBoolean("private",true).commit()
     app.duSharedPreferences("du.private75",0).edit().putBoolean("wifi77",true).commit()
     val c=test.startActivitySync(Intent(app,IslandLanCallActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandLanCallActivity

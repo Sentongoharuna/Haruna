@@ -26,7 +26,6 @@ internal class Orbit84(a:Context):View(a){
     }
 }
 internal class People84(val a:IslandLanCallActivity,val use:(String)->Unit,val voice:()->Unit,val video:()->Unit,val reload:()->Unit){
-    private val p get()=a.getSharedPreferences("network84",0)
     private fun fail(s:String){if(!a.isDestroyed)a.show(s)}
     fun remember(h:String,name:String){
         if(Cloud84.handle(h).isEmpty()||h==Cloud84.me)return
