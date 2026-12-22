@@ -455,6 +455,18 @@ class CameraIslandService:Service() {
             key(phone,"Call settings","callSettings"){
                 launch(Intent(this,IslandPhoneSettingsActivity::class.java))
             }
+            val unsaved=WorkflowSetup.prefs(this).getString("phone74.unsaved","").orEmpty()
+            if(call==null && unsaved.isNotBlank() && !keyguard.isKeyguardLocked){
+                val save=row(content)
+                key(save,"Save last caller","saveCaller"){
+                    launch(Intent(Intent.ACTION_INSERT_OR_EDIT).setType(android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                        .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE,unsaved))
+                    WorkflowSetup.prefs(this).edit().remove("phone74.unsaved").apply()
+                }
+                key(save,"Dismiss","dismissCaller"){
+                    WorkflowSetup.prefs(this).edit().remove("phone74.unsaved").apply();drawBar()
+                }
+            }
             if(dialOpen){
                 val input=EditText(this).apply{
                     tag="float15_dialNumber";hint="Phone number";setSingleLine(true)

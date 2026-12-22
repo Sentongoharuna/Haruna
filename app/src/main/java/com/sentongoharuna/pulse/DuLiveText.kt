@@ -66,10 +66,10 @@ internal class DuLiveText(private val a:IslandLanCallActivity) {
     private fun style(){
         val fg=if(contrast)Color.WHITE else skin.ink
         val accent=if(contrast)Color.YELLOW else skin.accent
-        panel.background=plate15(if(contrast)Color.BLACK else skin.page,accent,skin.corners)
+        panel.background=a.plate15(if(contrast)Color.BLACK else skin.page,accent,skin.corners)
         listOf(summary,preset,options,send).forEach{it.setTextColor(accent)}
         listOf(preset,options,send).forEach{
-            it.background=if(contrast)plate15(Color.BLACK,Color.WHITE,skin.corners)
+            it.background=if(contrast)a.plate15(Color.BLACK,Color.WHITE,skin.corners)
                 else CameraLayout21.face(a,false,skin.corners,skin)
         }
         listOf(input,messages).forEach{it.setTextColor(fg);it.textSize=size.toFloat()}

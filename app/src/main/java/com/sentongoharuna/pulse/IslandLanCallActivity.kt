@@ -21,7 +21,6 @@ import android.os.Bundle
 import android.os.Build
 import android.content.Intent
 import android.view.Gravity
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -31,22 +30,13 @@ import org.java_websocket.handshake.ServerHandshake
 import org.json.JSONObject
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
-import org.webrtc.DataChannel
-import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
-import org.webrtc.MediaStream
-import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
-import org.webrtc.RtpReceiver
-import org.webrtc.SdpObserver
-import org.webrtc.SessionDescription
 import java.net.URI
 import android.app.AlertDialog
 import android.os.Handler
 import android.os.SystemClock
 import android.view.View
-import android.widget.FrameLayout
-import org.webrtc.*
 
 /** Foreground LAN voice prototype. SIM calls and audio remain entirely separate. */
 class IslandLanCallActivity : Activity() {
@@ -146,6 +136,14 @@ class IslandLanCallActivity : Activity() {
             android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;isSaveEnabled=false}
         account=field("My handle").apply{setText(prefs.getString("phone.appCall.handle",""))}
         button("Connect to server"){connect()}
+        button("Disconnect and clear key"){
+            if(!move.busy && link==null){
+                dropPair();socket?.close();key.text.clear()
+                registered=false;connected=false;DuDirectory.clear()
+                IslandAppCallState.update(IslandAppCallState.Stage.IDLE)
+                show("Disconnected");refresh()
+            }
+        }
         target=field("Person to call · DU handle").apply{setText(intent.getStringExtra("target") ?: prefs.getString("phone.appCall.target",""))}
         button("Choose a contact"){startActivity(Intent(this,IslandContactsSearch68Activity::class.java))}
         button("Start voice call"){startCall()}
@@ -394,6 +392,7 @@ class IslandLanCallActivity : Activity() {
     }
     private fun startCall(){
         val who=target.text.toString().trim()
+        if(who==pair?.handle){show("Choose someone other than your paired device");return}
         if(!registered || who !in DuDirectory.available || move.busy || link!=null){
             show("Connect both clients and select an available handle");return
         }
@@ -510,7 +509,7 @@ class IslandLanCallActivity : Activity() {
         if(type=="end"){endCall(false);show("Peer ended the call")}
         else if(active())live.event(e)
     }
-    private fun canMove()=active() && !held && paired() && registered && audioReady && permission() &&
+    private fun canMove()=active() && pair?.handle!=remote() && !held && paired() && registered && audioReady && permission() &&
         pair?.handle.orEmpty() in DuDirectory.available && pair?.handle.orEmpty() in DuDirectory.devices &&
         remote() in DuDirectory.devices && book.unsent().isEmpty() && link?.open==true
     private fun refresh(){
@@ -610,6 +609,7 @@ class IslandLanCallActivity : Activity() {
         private var checking=false
         private var savedMute=false
         private var savedText=false
+        private var readySent=false
         private var sentHistory=false
         private var committing=false
         private var prompt:AlertDialog?=null
@@ -645,7 +645,7 @@ class IslandLanCallActivity : Activity() {
             val destination=e.optString("peer")
             val id=e.optString("tx");val session=e.optString("call")
             if(id.length!=36 || session.length!=36 || destination !in DuDirectory.devices)return
-            val targetDevice=from===pair && paired() && link==null
+            val targetDevice=from===pair && paired() && link==null && destination!=from.handle
             val participant=from===link && active() && session==book.call && !held && audioReady && book.unsent().isEmpty()
             if(!targetDevice && !participant)return
             start(if(targetDevice)"target" else "peer",id,session,destination)
@@ -669,6 +669,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun check(leg:DuRtcLeg){
             val g=gate ?:return
+            if(leg===spare && g.local && !leg.open){cancel();return}
             if(leg!==spare || !leg.open || checking || g.local)return
             checking=true
             leg.checkAudio{ok->
@@ -676,10 +677,16 @@ class IslandLanCallActivity : Activity() {
                     checking=false
                     if(ok){
                         g.local=true
-                        leg.post(packet("heard"))
-                        coordinator()?.post(packet("ready"))
+                        if(leg.post(packet("heard")))reportReady() else cancel()
                     }else main.postDelayed({check(leg)},400)
                 }
+            }
+        }
+        private fun reportReady(){
+            val g=gate ?:return
+            if(g.local && g.other && !readySent && spare?.open==true){
+                readySent=coordinator()?.post(packet("ready"))==true
+                if(!readySent)cancel()
             }
         }
         private fun history(){
@@ -724,7 +731,7 @@ class IslandLanCallActivity : Activity() {
             }
             if(from===spare){
                 when(type){
-                    "heard"->g.other=true
+                    "heard"->{g.other=true;reportReady()}
                     "activate"->if(role=="peer" && g.local && g.other && from.open){
                         g.copied=true
                         if(g.ready(g.id,now()) && from.post(packet("active")))adopt()
@@ -786,7 +793,7 @@ class IslandLanCallActivity : Activity() {
         }
         private fun reset(){
             prompt?.dismiss();prompt=null
-            gate=null;role="";copied=null;checking=false;sentHistory=false;incomingCount=0;committing=false
+            gate=null;role="";copied=null;checking=false;readySent=false;sentHistory=false;incomingCount=0;committing=false
             val old=spare;spare=null;old?.close()
             sendStatus();refresh()
         }
