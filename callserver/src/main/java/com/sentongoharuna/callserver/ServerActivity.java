@@ -15,7 +15,9 @@ import android.widget.TextView;
 import java.net.Inet4Address;
 import java.net.NetworkInterface;
 import java.util.Collections;
-import java.net.URI;
+import android.widget.EditText;
+import android.widget.Toast;
+import android.app.AlertDialog;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.java_websocket.client.WebSocketClient;
@@ -25,10 +27,15 @@ import org.java_websocket.handshake.ServerHandshake;
 public final class ServerActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout body;
-    private volatile String testResult = "Not tested";
-    private final Runnable update = new Runnable() {
-        @Override public void run() { render(); handler.postDelayed(this, 1500); }
-    };
+    private TextView health;
+    private final Runnable update=new Runnable(){public void run(){
+        health.setText((CallServerService.running?"Online · TLS · "+CallServerService.connected+" active connections":
+            CallServerService.starting?"Starting…":"Stopped")+"\n"+WakeService.state+
+            "\nPurpose reports · "+CallServerService.reports+
+            (CallServerService.relay!=null && !CallServerService.relay.lastFlag.isEmpty()?" · Latest @"+CallServerService.relay.lastFlag:"")+
+            "\n"+CallServerService.error);
+        handler.postDelayed(this,1000);
+    }};
     private int dp(int n) { return (int)(n * getResources().getDisplayMetrics().density + .5f); }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -37,7 +44,7 @@ public final class ServerActivity extends Activity {
         scroll.setBackgroundColor(Color.rgb(8, 22, 35));
         body = new LinearLayout(this); body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(18), dp(28), dp(18), dp(30));
-        scroll.addView(body); setContentView(scroll);
+        scroll.addView(body);setContentView(scroll);render();
     }
     @Override public void onResume() { super.onResume(); handler.post(update); }
     @Override public void onPause() { handler.removeCallbacks(update); super.onPause(); }
@@ -53,18 +60,6 @@ public final class ServerActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(10); body.addView(view, params);
     }
-    private void button(String title, boolean start) {
-        Button b = new Button(this); b.setText(title); b.setAllCaps(false);
-        b.setTextColor(Color.WHITE); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-            start ? Color.rgb(14, 116, 116) : Color.rgb(126, 52, 58)));
-        b.setMinHeight(dp(58)); b.setOnClickListener(v -> {
-            if (title.startsWith("Test ")) { testRelay(); return; }
-            Intent intent = new Intent(this, CallServerService.class).setAction(start ? CallServerService.START : CallServerService.STOP);
-            if (start) startForegroundService(intent); else startService(intent);
-            handler.postDelayed(this::render, 300);
-        });
-        body.addView(b, new LinearLayout.LayoutParams(-1, dp(62)));
-    }
     private String address() {
         try {
             for (NetworkInterface nic : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -75,59 +70,68 @@ public final class ServerActivity extends Activity {
         } catch (Exception ignored) { }
         return "Connect both phones to the same private Wi-Fi or hotspot";
     }
-    private void render() {
-        if (isFinishing()) return;
-        body.removeAllViews();
-        card("DU CALL SERVER  ·  LAN PREVIEW", true);
-        card(CallServerService.running ? "RUNNING · " + CallServerService.connected + " paired device(s)" : "STOPPED", CallServerService.running);
-        if (CallServerService.running) {
-            card("Host: ws://" + address() + ":8765/v1/call", false);
-            card("Temporary pairing key (share only with your devices):\n" + CallServerService.pairingKey, true);
-            button("Test two local clients", true);
-            card("Relay test · " + testResult, false);
-            button("Stop server", false);
-        } else button("Start private-network server", true);
-        if (!CallServerService.error.isEmpty()) card(CallServerService.error, false);
-        card("Targeted signalling only. Camera 74 uses unique handles on up to four clients. Voice, live text and handoff notes travel between devices over WebRTC. All paired Camera 74 clients can see connected handles and busy status. This server does not carry audio, provide TURN, or make internet-wide calls.", false);
-        card("This preview uses ws:// without transport encryption. Use only on a trusted private hotspot for development. Stop it after testing. Do not expose port 8765 to the internet.", false);
+    private void say(String value){Toast.makeText(this,value,Toast.LENGTH_LONG).show();}
+    private void button(String title,Runnable action){
+        Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setMinHeight(dp(54));
+        b.setTextColor(Color.WHITE);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(13,89,103)));
+        b.setOnClickListener(v->action.run());body.addView(b,new LinearLayout.LayoutParams(-1,-2));
     }
-    private void testRelay() {
-        testResult = "Testing…"; render();
-        new Thread(() -> {
-            WebSocketClient sender = null, receiver = null;
-            try {
-                String key = CallServerService.pairingKey;
-                URI uri = new URI("ws://127.0.0.1:8765/v1/call");
-                CountDownLatch arrived = new CountDownLatch(1);
-                CountDownLatch registered = new CountDownLatch(2);
-                receiver = client(uri, key, "test_receiver", arrived, registered);
-                sender = client(uri, key, "test_sender", null, registered);
-                if (!receiver.connectBlocking(4, TimeUnit.SECONDS) ||
-                    !sender.connectBlocking(4, TimeUnit.SECONDS)) throw new IllegalStateException("Pairing failed");
-                if (!registered.await(4, TimeUnit.SECONDS)) throw new IllegalStateException("Registration failed");
-                sender.send("{\"type\":\"text\",\"to\":\"test_receiver\",\"body\":\"relay-test\"}");
-                testResult = arrived.await(4, TimeUnit.SECONDS) ? "PASS · two paired clients exchanged an event" : "FAIL · event not delivered";
-            } catch (Exception e) { testResult = "FAIL · check server and local network"; }
-            finally {
-                if (sender != null) sender.close();
-                if (receiver != null) receiver.close();
-                runOnUiThread(this::render);
-            }
-        }, "du-relay-test").start();
+    private EditText field(String label,boolean secret){
+        EditText e=new EditText(this);e.setHint(label);e.setTextColor(Color.WHITE);e.setSingleLine();e.setSaveEnabled(false);
+        if(secret)e.setInputType(129);body.addView(e);return e;
     }
-    private WebSocketClient client(URI uri, String key, String account,
-                                   CountDownLatch arrived, CountDownLatch registered) {
-        return new WebSocketClient(uri, Collections.singletonMap("Authorization", "Bearer " + key)) {
-            @Override public void onOpen(ServerHandshake handshake) {
-                send("{\"type\":\"hello\",\"account\":\"" + account +
-                    "\",\"device\":\"test-device-12345\"}");
+    private void render(){
+        card("DU CALL SERVER   /   2.0",true);health=new TextView(this);
+        health.setTextColor(Color.WHITE);health.setTextSize(17);health.setPadding(8,16,8,16);body.addView(health);
+        card("Host · start once per network. Stopping clears accounts, invitations and rooms. Create a separate invitation for each phone and receiver.",false);
+        button("Start encrypted server",()->{
+            String ip=address();
+            if(!ip.matches("[0-9.]{7,15}")){say(ip);return;}
+            startForegroundService(new Intent(this,CallServerService.class).setAction(CallServerService.START).putExtra("address",ip));
+        });
+        EditText name=field("Handle · 3–48 characters",false);
+        button("Issue device invitation",()->{
+            if(!CallServerService.running)return;
+            new AlertDialog.Builder(this).setTitle("Choose account authority")
+                .setItems(new String[]{"Phone","Notification receiver only","Business phone · issuer trusted by this server"},(dialog,i)->{
+                    CallServerService.Relay relay=CallServerService.relay;
+                    if(relay==null)return;
+                    String code=relay.invite(name.getText().toString().trim(),i==1?"wake":"phone",i==2);
+                    if(code.isEmpty()){say("Use a valid, unclaimed handle");return;}
+                    TextView value=new TextView(this);value.setTextIsSelectable(true);value.setPadding(30,26,30,26);
+                    value.setText("Private · one use · expires in 5 minutes\n\n"+code);
+                    new AlertDialog.Builder(this).setTitle("Share only with this device").setView(value)
+                        .setNegativeButton("Close",null).setPositiveButton("Copy invitation",(d,w)->{
+                            android.content.ClipData clip=android.content.ClipData.newPlainText("DU invitation",code);
+                            if(android.os.Build.VERSION.SDK_INT>=33){
+                                android.os.PersistableBundle data=new android.os.PersistableBundle();
+                                data.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(data);
+                            }
+                            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(clip);
+                        }).show();
+                }).show();
+        });
+        button("Stop and clear server",()->stopService(new Intent(this,CallServerService.class)));
+        card("Receive invitations while Camera 75 is closed. On this phone, paste a receiver-only invitation for the same handle. Keep this receiver running and connected.",false);
+        EditText invite=field("Receiver invitation · blank to reconnect",true);
+        button("Connect receiver",()->{
+            if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},75);return;
             }
-            @Override public void onMessage(String message) {
-                if (message.contains("\"type\":\"registered\"")) registered.countDown();
-                if (arrived != null && message.contains("relay-test")) arrived.countDown();
-            }
-            @Override public void onClose(int code, String reason, boolean remote) { }
-            @Override public void onError(Exception error) { }
-        };
+            startForegroundService(new Intent(this,WakeService.class).putExtra("code",invite.getText().toString().trim()));
+            invite.setText("");
+        });
+        button("Disconnect receiver",()->stopService(new Intent(this,WakeService.class)));
+        card("Optional TURN relay · for the operator of a compatible coturn server. The shared secret stays on this host for this session.",false);
+        EditText url=field("turns:relay.example.org:5349",false);
+        EditText secret=field("TURN REST secret",true);
+        button("Use ten-minute TURN credentials",()->{
+            try{
+                String u=url.getText().toString().trim(),s=secret.getText().toString();
+                if(!CallServerService.running || Rooms75.turn(u,s,"test",System.currentTimeMillis())==null){say("Start the server and check the TLS URL and secret");return;}
+                CallServerService.turnUrl=u;CallServerService.turnSecret=s;secret.setText("");
+                say("Configured · transport requires a successful relay connection");
+            }catch(Exception ex){say("TURN configuration unavailable");}
+        });
     }
 }

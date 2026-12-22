@@ -1,14 +1,15 @@
 plugins { id("com.android.application") }
 
 android {
+    sourceSets.getByName("main").java.srcDir("../callcommon")
     namespace = "com.sentongoharuna.callserver"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.sentongoharuna.callserver"
+        applicationId = "com.sentongoharuna.callserver2"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3-paired-devices"
+        versionCode = 5
+        versionName = "2.0-secure"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -17,5 +18,8 @@ android {
 }
 
 dependencies {
+    implementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     implementation("org.java-websocket:Java-WebSocket:1.6.0")
 }
