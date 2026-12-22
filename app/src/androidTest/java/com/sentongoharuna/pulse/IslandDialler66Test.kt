@@ -12,6 +12,13 @@ internal fun checkIslandDialler66(test:Instrumentation,app:Context){
     val services=app.packageManager.getPackageInfo(app.packageName,android.content.pm.PackageManager.GET_SERVICES).services
     check(services?.any{it.name==IslandInCallService::class.java.name && it.exported &&
         it.permission==android.Manifest.permission.BIND_INCALL_SERVICE}==true)
+    check(services?.any{it.name==IslandCallScreening67::class.java.name && it.exported &&
+        it.permission==android.Manifest.permission.BIND_SCREENING_SERVICE}==true)
+    check(!IslandPhone67.screening(app,"blockFailed") && !IslandPhone67.screening(app,"silenceUnknown"))
+    check(IslandPhone67.verification(android.telecom.Connection.VERIFICATION_STATUS_FAILED).contains("failed"))
+    IslandPhone67.put(app,"note","+256700123456","Site inspection")
+    check(IslandPhone67.get(app,"note","0700123456")=="Site inspection")
+    IslandPhone67.put(app,"note","+256700123456","")
     val activity=test.startActivitySync(Intent(app,IslandDialerActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandDialerActivity
     try {

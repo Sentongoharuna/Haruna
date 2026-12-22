@@ -11,15 +11,25 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ImageView
+import android.widget.EditText
+import android.view.SurfaceView
+import android.telecom.VideoProfile
 
 /** The incoming and ongoing call screen required for the default Phone role. */
 class IslandInCallActivity:Activity(){
     private val skin by lazy{IslandMusic21.skin(this)}
     private lateinit var root:LinearLayout
     private var keypad=false
+    private var rttReading=false
+    private val rttText=StringBuilder()
+    private var remoteVideo:SurfaceView?=null
     private val clock=android.os.Handler(android.os.Looper.getMainLooper())
     private val clockTick=object:Runnable{override fun run(){
-        if(::root.isInitialized && IslandInCallService.active()?.state==Call.STATE_ACTIVE)render()
+        if(::root.isInitialized){
+            val call=IslandInCallService.active()
+            root.findViewWithTag<TextView>("phone67_timer")?.text=call?.let{
+                "${IslandPhone78.state(it)} · ${IslandPhone78.duration(it)}"}
+        }
         clock.postDelayed(this,1000)
     }}
     private val refresh:()->Unit={runOnUiThread{render()}}
@@ -62,9 +72,11 @@ class IslandInCallActivity:Activity(){
             root.addView(ImageView(this).apply{setImageURI(identity.photo);minimumHeight=dp(88)})
         root.addView(text(when(state){Call.STATE_RINGING->"Incoming call";Call.STATE_DIALING->"Dialling";
             Call.STATE_CONNECTING->"Connecting";Call.STATE_ACTIVE->"Call active · ${IslandPhone78.duration(call)}";
-            Call.STATE_HOLDING->"On hold";else->"Phone call"},true))
+            Call.STATE_HOLDING->"On hold";else->"Phone call"},true).apply{tag="phone67_timer"})
         root.addView(text(if(privateName)"Private caller" else identity.name))
         root.addView(text((if(privateName)"Private number" else identity.number)+" · "+IslandPhone78.sim(this,call)))
+        if(Build.VERSION.SDK_INT>=30 && !privateName)
+            root.addView(text(IslandPhone67.verification(call.details.callerNumberVerificationStatus)))
         if(state==Call.STATE_RINGING){
             key(row(),"Answer",true){call.answer(0)}
             key(row(),"Decline"){call.reject(false,null)}
@@ -95,6 +107,19 @@ class IslandInCallActivity:Activity(){
         renderOtherCalls(call)
         if(call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE))
             key(row(),"Merge calls"){call.mergeConference()}
+        if(call.children.isNotEmpty()){
+            root.addView(text("Conference · ${call.children.size} participants",true))
+            call.children.forEach{participant->
+                val who=IslandPhone78.identity(this,participant)
+                val actions=row()
+                key(actions,who.name){ }
+                if(participant.details.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE))
+                    key(actions,"Separate"){participant.splitFromConference()}
+                if(participant.details.can(Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE))
+                    key(actions,"Remove"){participant.disconnect()}
+            }
+        }
+        renderAdvanced(call)
         key(row(),"Add call"){
             startActivity(android.content.Intent(this,IslandDialerActivity::class.java))
         }
@@ -104,6 +129,52 @@ class IslandInCallActivity:Activity(){
                 for(c in line)key(pad,c.toString()){
                     call.playDtmfTone(c);android.os.Handler(mainLooper).postDelayed({call.stopDtmfTone()},180)
                 }
+            }
+        }
+    }
+    private fun renderAdvanced(call:Call){
+        if(Build.VERSION.SDK_INT>=26){
+            val rtt=call.rttCall
+            if(rtt!=null){
+                root.addView(text("RTT conversation",true))
+                root.addView(text(rttText.toString().takeLast(500).ifBlank{"Connected · type below"}))
+                val input=EditText(this).apply{hint="RTT message";setSingleLine(true);setTextColor(skin.ink)}
+                root.addView(input)
+                key(row(),"Send RTT"){val message=input.text.toString();if(message.isNotBlank()){
+                    runCatching{rtt.write(message+"\n")}
+                    rttText.append("You: ").append(message).append('\n');input.text.clear();render()
+                }}
+                if(!rttReading){rttReading=true
+                    Thread({while(!isFinishing){
+                        val incoming=runCatching{rtt.read()}.getOrNull() ?:break
+                        runOnUiThread{rttText.append(incoming);if(!isFinishing)render()}
+                    };rttReading=false},"DU-RTT-reader").apply{isDaemon=true;start()}
+                }
+            }else if(call.state==Call.STATE_ACTIVE && Build.VERSION.SDK_INT>=33 &&
+                call.details.can(Call.Details.CAPABILITY_REMOTE_PARTY_SUPPORTS_RTT)){
+                key(row(),"Request RTT"){call.sendRttRequest()}
+            }
+        }
+        val video=call.videoCall
+        if(video!=null && call.state==Call.STATE_ACTIVE){
+            val state=call.details.videoState
+            val possible=call.details.can(Call.Details.CAPABILITY_SUPPORTS_VT_LOCAL_BIDIRECTIONAL) &&
+                call.details.can(Call.Details.CAPABILITY_SUPPORTS_VT_REMOTE_BIDIRECTIONAL)
+            if(possible && state==VideoProfile.STATE_AUDIO_ONLY)
+                key(row(),"Request video"){video.sendSessionModifyRequest(VideoProfile(VideoProfile.STATE_BIDIRECTIONAL))}
+            if(state!=VideoProfile.STATE_AUDIO_ONLY){
+                root.addView(text("Video call active",true))
+                val remote=remoteVideo ?:SurfaceView(this).also{surface->
+                    remoteVideo=surface
+                    surface.holder.addCallback(object:android.view.SurfaceHolder.Callback{
+                        override fun surfaceCreated(holder:android.view.SurfaceHolder){video.setDisplaySurface(holder.surface)}
+                        override fun surfaceChanged(holder:android.view.SurfaceHolder,format:Int,width:Int,height:Int){}
+                        override fun surfaceDestroyed(holder:android.view.SurfaceHolder){video.setDisplaySurface(null)}
+                    })
+                }
+                (remote.parent as? android.view.ViewGroup)?.removeView(remote)
+                root.addView(remote,LinearLayout.LayoutParams(-1,dp(220)))
+                key(row(),"Audio only"){video.sendSessionModifyRequest(VideoProfile(VideoProfile.STATE_AUDIO_ONLY))}
             }
         }
     }

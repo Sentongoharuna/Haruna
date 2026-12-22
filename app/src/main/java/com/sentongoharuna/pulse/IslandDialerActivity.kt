@@ -30,10 +30,13 @@ class IslandDialerActivity:Activity() {
     private lateinit var access:TextView
     private lateinit var roleStatus:TextView
     private lateinit var recent:LinearLayout
-    private data class Contact(val name:String,val phone:String,val organisation:String,val starred:Boolean)
+    private data class Contact(val id:Long,val name:String,val phone:String,val organisation:String,val starred:Boolean)
     private val contacts=mutableListOf<Contact>()
     private lateinit var speed:LinearLayout
     private var selectedSim:android.telecom.PhoneAccountHandle?=null
+    private var historyTab="All"
+    private var historyQuery=""
+    private var contactGroup="All"
     private val contactWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private fun dp(n:Int)=px15(n)
     private fun label(s:String,accent:Boolean=false)=TextView(this).apply {
@@ -116,12 +119,14 @@ class IslandDialerActivity:Activity() {
         speed=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         root.addView(speed);renderSpeed()
         val history=row(root)
-        button(history,"Recent calls"){loadRecent()}
+        button(history,"Call history"){chooseHistory()}
+        button(history,"Groups"){chooseGroup()}
         button(history,"Favourites"){renderFavourites()}
         button(history,"New contact"){
             startActivity(Intent(Intent.ACTION_INSERT,ContactsContract.Contacts.CONTENT_URI))
         }
         val sync=row(root)
+        button(sync,"Duplicate review"){reviewDuplicates()}
         button(sync,"Google contacts sync"){
             runCatching{startActivity(Intent(Settings.ACTION_SYNC_SETTINGS))}
                 .onFailure{android.widget.Toast.makeText(this,"Open Android account settings to sync contacts",android.widget.Toast.LENGTH_SHORT).show()}
@@ -199,7 +204,8 @@ class IslandDialerActivity:Activity() {
                     while(cursor.moveToNext()){
                         val name=cursor.getString(0) ?: continue
                         val phone=cursor.getString(1) ?: continue
-                        if(phone.isNotBlank())found.add(Contact(name,phone,organisations[cursor.getLong(2)].orEmpty(),cursor.getInt(3)==1))
+                        if(phone.isNotBlank())found.add(Contact(cursor.getLong(2),name,phone,
+                            organisations[cursor.getLong(2)].orEmpty(),cursor.getInt(3)==1))
                     }
                 }
             }
@@ -216,16 +222,17 @@ class IslandDialerActivity:Activity() {
         if(!::results.isInitialized || !::search.isInitialized)return
         results.removeAllViews()
         val q=search.text.toString().trim()
-        if(q.isEmpty())return
-        val matches=contacts.filter { it.name.contains(q,true) || it.phone.contains(q,true) ||
-            it.organisation.contains(q,true) }.groupBy{it.name to it.organisation}
+        if(q.isEmpty() && contactGroup=="All")return
+        val matches=contacts.filter { (contactGroup=="All" || IslandPhone67.get(this,"group",it.phone)==contactGroup) &&
+            (q.isEmpty() || it.name.contains(q,true) || it.phone.contains(q,true) ||
+                it.organisation.contains(q,true)) }.groupBy{it.name to it.organisation}
         for((identity,items) in matches){
             results.addView(label(identity.first+(if(identity.second.isBlank())"" else " · ${identity.second}"),true))
             for(contact in items){
                 val v=label(contact.phone)
                 v.contentDescription="Choose ${contact.name}, ${contact.phone}"
                 v.setOnClickListener { IslandPhone78.feedback(v);number.setText(contact.phone);number.setSelection(number.length()) }
-                v.setOnLongClickListener { assignSpeed(contact.phone);true }
+                v.setOnLongClickListener { contactOptions(contact);true }
                 results.addView(v,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(3) })
             }
         }
@@ -282,6 +289,11 @@ class IslandDialerActivity:Activity() {
             number.error="Enter a valid phone number";return
         }
         val uri=Uri.fromParts("tel",value,null)
+        if(selectedSim==null){
+            val preferred=IslandPhone67.get(this,"sim",value)
+            selectedSim=(getSystemService(TELECOM_SERVICE) as TelecomManager)
+                .callCapablePhoneAccounts.firstOrNull{it.id==preferred}
+        }
         if(!isPhoneRole()){
             runCatching { startActivity(Intent(Intent.ACTION_DIAL,uri).setPackage(
                 (getSystemService(TELECOM_SERVICE) as TelecomManager).defaultDialerPackage)) }
@@ -296,29 +308,134 @@ class IslandDialerActivity:Activity() {
         })}
             .onFailure { number.error="Call could not be started" }
     }
+    private fun chooseHistory(){
+        val choices=IslandPhone67.history+"Search calls"
+        android.app.AlertDialog.Builder(this).setTitle("Call history")
+            .setItems(choices.toTypedArray()){_,index->
+                if(index==IslandPhone67.history.size){
+                    val input=EditText(this).apply{hint="Number or category";setText(historyQuery)}
+                    android.app.AlertDialog.Builder(this).setTitle("Search call history")
+                        .setView(input).setPositiveButton("Search"){_,_->
+                            historyQuery=input.text.toString().trim();loadRecent()
+                        }.setNegativeButton("Cancel",null).show()
+                }else{historyTab=IslandPhone67.history[index];loadRecent()}
+            }.show()
+    }
+    private fun chooseGroup(){
+        val names=listOf("All")+IslandPhone67.groups
+        android.app.AlertDialog.Builder(this).setTitle("Contact group")
+            .setItems(names.toTypedArray()){_,index->contactGroup=names[index];renderContacts()}.show()
+    }
+    private fun contactOptions(contact:Contact){
+        val options=arrayOf("Call note","Group","Follow-up","Block / allow","Preferred SIM","Speed dial","Edit contact")
+        android.app.AlertDialog.Builder(this).setTitle(contact.name).setItems(options){_,choice->when(choice){
+            0->editNote(contact.phone)
+            1->android.app.AlertDialog.Builder(this).setTitle("Group for ${contact.name}")
+                .setItems(IslandPhone67.groups.toTypedArray()){_,which->
+                    IslandPhone67.put(this,"group",contact.phone,IslandPhone67.groups[which]);renderContacts()
+                }.show()
+            2->setFollowup(contact.phone)
+            3->toggleBlock(contact.phone)
+            4->chooseSimFor(contact.phone)
+            5->assignSpeed(contact.phone)
+            6->startActivity(Intent(Intent.ACTION_EDIT,
+                Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI,contact.id.toString())))
+        }}.show()
+    }
+    private fun editNote(phone:String){
+        val input=EditText(this).apply{setText(IslandPhone67.get(this@IslandDialerActivity,"note",phone))}
+        android.app.AlertDialog.Builder(this).setTitle("Private call note · $phone")
+            .setView(input).setPositiveButton("Save"){_,_->IslandPhone67.put(this,"note",phone,input.text.toString())}
+            .setNegativeButton("Cancel",null).show()
+    }
+    private fun setFollowup(phone:String){
+        val states=arrayOf("Pending","Returned","Remind in 1 hour","Remind tomorrow","Clear")
+        android.app.AlertDialog.Builder(this).setTitle("Missed-call follow-up")
+            .setItems(states){_,which->
+                val value=when(which){0->"Pending";1->"Returned";2,3->"Reminder";else->""}
+                IslandPhone67.put(this,"followup",phone,value)
+                if(which==2 || which==3){
+                    val hours=if(which==2)1L else 24L
+                    val data=androidx.work.Data.Builder().putString("number",phone).build()
+                    val work=androidx.work.OneTimeWorkRequest.Builder(IslandCallReminder67::class.java)
+                        .setInputData(data).setInitialDelay(hours,java.util.concurrent.TimeUnit.HOURS).build()
+                    androidx.work.WorkManager.getInstance(this).enqueueUniqueWork("phone67.call.${IslandPhone67.number(phone)}",
+                        androidx.work.ExistingWorkPolicy.REPLACE,work)
+                }else androidx.work.WorkManager.getInstance(this)
+                    .cancelUniqueWork("phone67.call.${IslandPhone67.number(phone)}")
+                loadRecent()
+            }.show()
+    }
+    private fun toggleBlock(phone:String){
+        val next=!IslandPhone67.flag(this,"block",phone)
+        IslandPhone67.flag(this,"block",phone,next)
+        android.widget.Toast.makeText(this,if(next)"Number added to block list" else "Number allowed",
+            android.widget.Toast.LENGTH_SHORT).show()
+    }
+    private fun chooseSimFor(phone:String){
+        val telecom=getSystemService(TELECOM_SERVICE) as TelecomManager
+        val accounts=telecom.callCapablePhoneAccounts
+        if(accounts.isEmpty())return
+        val names=accounts.map{telecom.getPhoneAccount(it)?.label?.toString() ?:it.id}
+        android.app.AlertDialog.Builder(this).setTitle("Preferred SIM for $phone")
+            .setItems(names.toTypedArray()){_,which->
+                IslandPhone67.put(this,"sim",phone,accounts[which].id)
+                selectedSim=accounts[which]
+            }.show()
+    }
+    private fun reviewDuplicates(){
+        if(contacts.isEmpty()){requestContacts();return}
+        val duplicate=contacts.groupBy{IslandPhone67.number(it.phone)}
+            .filter{it.key.length>=7 && it.value.map(Contact::id).distinct().size>1}
+        results.removeAllViews()
+        results.addView(label("Possible duplicates · ${duplicate.size} · review before editing",true))
+        for((phone,items) in duplicate){
+            for(item in items){
+                val v=label("${item.name} · ${item.phone} · ${item.organisation}")
+                v.setOnClickListener{startActivity(Intent(Intent.ACTION_EDIT,
+                    Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI,item.id.toString())))}
+                results.addView(v)
+            }
+        }
+        if(duplicate.isEmpty())results.addView(label("No duplicate numbers across separate contacts"))
+    }
     private fun loadRecent(){
         if(!isPhoneRole()){recent.removeAllViews();recent.addView(label("Set as default Phone to see call history"));return}
         if(checkSelfPermission(Manifest.permission.READ_CALL_LOG)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG),69);return
         }
         recent.removeAllViews()
+        recent.addView(label("$historyTab calls"+(if(historyQuery.isBlank())"" else " · $historyQuery")+
+            " · tap for callback · hold for options",true))
         val columns=arrayOf(CallLog.Calls.NUMBER,CallLog.Calls.TYPE,CallLog.Calls.DATE)
+        val kinds=mapOf(CallLog.Calls.MISSED_TYPE to "Missed",CallLog.Calls.REJECTED_TYPE to "Rejected",
+            CallLog.Calls.BLOCKED_TYPE to "Blocked",CallLog.Calls.VOICEMAIL_TYPE to "Voicemail",
+            CallLog.Calls.INCOMING_TYPE to "Incoming",CallLog.Calls.OUTGOING_TYPE to "Outgoing")
         runCatching{
             contentResolver.query(CallLog.Calls.CONTENT_URI,columns,null,null,CallLog.Calls.DATE+" DESC")?.use{cursor->
                 var count=0
-                while(cursor.moveToNext() && count++<8){
+                while(cursor.moveToNext() && count<100){
                     val phone=cursor.getString(0) ?: continue
-                    val kind=when(cursor.getInt(1)){CallLog.Calls.MISSED_TYPE->"Missed";
-                        CallLog.Calls.INCOMING_TYPE->"Incoming";else->"Outgoing"}
+                    val kind=kinds[cursor.getInt(1)] ?:continue
+                    if(historyTab!="All" && historyTab!=kind)continue
+                    if(historyQuery.isNotBlank() && !phone.contains(historyQuery,true) &&
+                        !kind.contains(historyQuery,true))continue
                     val date=android.text.format.DateFormat.getDateFormat(this).format(java.util.Date(cursor.getLong(2)))
-                    val v=label("$kind · $phone · $date")
+                    val follow=IslandPhone67.get(this,"followup",phone)
+                    val v=label("$kind · $phone · $date"+(if(follow.isBlank())"" else " · $follow"))
                     v.setOnClickListener{number.setText(phone);number.setSelection(number.length())}
                     v.setOnLongClickListener{
-                        startActivity(Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
-                            .putExtra(ContactsContract.Intents.Insert.PHONE,phone));true
+                        val names=arrayOf("Follow-up","Call note","Block / allow","Save contact")
+                        android.app.AlertDialog.Builder(this).setTitle(phone).setItems(names){_,choice->when(choice){
+                            0->setFollowup(phone);1->editNote(phone);2->toggleBlock(phone)
+                            3->startActivity(Intent(Intent.ACTION_INSERT_OR_EDIT)
+                                .setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                                .putExtra(ContactsContract.Intents.Insert.PHONE,phone))
+                        }}.show();true
                     }
-                    recent.addView(v)
+                    recent.addView(v);count++
                 }
+                if(count==0)recent.addView(label("No calls in this category"))
             }
         }.onFailure{recent.addView(label("Call history unavailable"))}
     }

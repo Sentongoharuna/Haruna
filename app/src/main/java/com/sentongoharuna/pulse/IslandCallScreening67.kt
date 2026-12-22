@@ -1,0 +1,31 @@
+package com.sentongoharuna.pulse
+
+import android.os.Build
+import android.provider.ContactsContract
+import android.telecom.Call
+import android.telecom.CallScreeningService
+import android.telecom.Connection
+
+/** Opt-in screening; every decision is returned promptly to Telecom. */
+class IslandCallScreening67:CallScreeningService(){
+    override fun onScreenCall(details:Call.Details){
+        val number=details.handle?.schemeSpecificPart.orEmpty()
+        val listed=number.isNotBlank() && IslandPhone67.flag(this,"block",number)
+        val failed=Build.VERSION.SDK_INT>=30 && details.callerNumberVerificationStatus==
+            Connection.VERIFICATION_STATUS_FAILED
+        val unknown=runCatching{
+            if(number.isBlank())false else {
+                val uri=android.net.Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                    android.net.Uri.encode(number))
+                contentResolver.query(uri,arrayOf(ContactsContract.PhoneLookup._ID),null,null,null)
+                    ?.use{!it.moveToFirst()} ?:true
+            }
+        }.getOrDefault(false)
+        val block=listed || (failed && IslandPhone67.screening(this,"blockFailed"))
+        val silence=!block && Build.VERSION.SDK_INT>=29 && unknown && IslandPhone67.screening(this,"silenceUnknown")
+        val reply=CallResponse.Builder()
+        if(block)reply.setDisallowCall(true).setRejectCall(true)
+        if(silence)reply.setSilenceCall(true)
+        respondToCall(details,reply.build())
+    }
+}

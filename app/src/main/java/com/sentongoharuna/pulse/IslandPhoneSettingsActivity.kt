@@ -84,6 +84,24 @@ class IslandPhoneSettingsActivity:Activity(){
                 WorkflowSetup.prefs(this).edit().putString("phone78.haptic",it).apply()
             }
         }
+        body.addView(label("CALL SCREENING · default allow",true))
+        add("Call screening access"){
+            if(android.os.Build.VERSION.SDK_INT>=29){
+                val manager=getSystemService(ROLE_SERVICE) as android.app.role.RoleManager
+                if(manager.isRoleAvailable(android.app.role.RoleManager.ROLE_CALL_SCREENING) &&
+                    !manager.isRoleHeld(android.app.role.RoleManager.ROLE_CALL_SCREENING))
+                    startActivity(manager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_CALL_SCREENING))
+                else android.widget.Toast.makeText(this,"Screening role already active or unavailable",
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        for((id,title) in listOf("blockFailed" to "Block failed network verification",
+            "silenceUnknown" to "Silence unknown numbers")){
+            val on=IslandPhone67.screening(this,id)
+            add("$title · ${if(on)"ON" else "OFF"}"){
+                IslandPhone67.screening(this,id,!on);render()
+            }
+        }
         add("Reset call controls"){
             AlertDialog.Builder(this).setTitle("Reset phone choices?")
                 .setMessage("Phone Island settings will return to their defaults. Camera settings stay as they are.")

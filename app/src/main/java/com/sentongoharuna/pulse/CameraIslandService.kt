@@ -529,6 +529,8 @@ class CameraIslandService:Service() {
         head.addView(text("$name · ${IslandPhone78.state(call)}",15f,look.accent),
             LinearLayout.LayoutParams(0,px15(48),1f))
         host.addView(text((if(privateName)"Private number" else identity.number)+"  ·  "+IslandPhone78.sim(this,call),12f,look.ink))
+        if(Build.VERSION.SDK_INT>=30 && !privateName)
+            host.addView(text(IslandPhone67.verification(call.details.callerNumberVerificationStatus),11f,look.ink))
         val configure=row(host)
         key(configure,"Call options","callOptions"){
             launch(Intent(this,IslandPhoneSettingsActivity::class.java))
