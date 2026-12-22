@@ -80,6 +80,11 @@ class IslandDialerActivity:Activity() {
             tag="is66_number"
             hint="Phone number";inputType=android.text.InputType.TYPE_CLASS_PHONE
             setSingleLine(true);textSize=24f;setTextColor(skin.ink);setHintTextColor(skin.accent)
+            addTextChangedListener(object:TextWatcher{
+                override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){selectedSim=null}
+                override fun afterTextChanged(s:Editable?){}
+            })
             background=CameraLayout21.face(this@IslandDialerActivity,false,skin.corners,skin)
             setPadding(dp(12),dp(7),dp(12),dp(7))
             setText(intent.data?.takeIf{it.scheme=="tel"}?.schemeSpecificPart ?: intent.getStringExtra("number")
