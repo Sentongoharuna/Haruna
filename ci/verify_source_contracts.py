@@ -266,7 +266,7 @@ for screen, hooks in {
 for capture in ("setZoomRatio(", "setLinearZoom(", "setTargetResolution(", "bindToLifecycle(", "Recorder.Builder"):
     need(capture not in read("FinderFraming.kt"), f"framing control is modifying capture: {capture}")
 gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-need('versionCode = 29880' in gradle and 'versionName = "298.80-studio"' in gradle,
+need('versionCode = 29881' in gradle and 'versionName = "298.81-studio"' in gradle,
      "main adjustments version identity changed")
 need('implementation("androidx.window:window:1.5.1")' in gradle,
      "stable Jetpack WindowManager dependency missing")
@@ -914,7 +914,7 @@ for filename, markers in {
     for token in markers:
         need(token in read(filename), filename+" missing Camera 58 feature "+token)
 picture_workflow = (ROOT / ".github/workflows/du-camera40.yml").read_text()
-for marker in ("codex/du29880-camera67", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.80-studio", ":app:assembleDebugAndroidTest"):
+for marker in ("codex/du29881-camera68", '["tool06","gridphone","gridfold","entry","stage56","touchphone","touchfold","modes57","record57","monitorphone","monitorfold"]', '["tool06","stop","gaps","interview","front","landscape","resume","noface","detail","skins","entry","gridphone","gridfold","stage56"]', "bash ci/check-${{ matrix.check }}.sh", "apksigner", "298.81-studio", ":app:assembleDebugAndroidTest"):
     need(marker in picture_workflow, "Missing picture workflow element " + marker)
 for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "val trace="),
                          ("LiveIsland.kt", "PictureDesk31("), ("DetailEffect28.kt", "amber31"),
@@ -924,9 +924,9 @@ for filename, marker in (("Picture31.kt", "fun resolveFile"), ("Scope31.kt", "va
 recovery_workflow_path = ROOT / ".github/workflows/00-DU28700-HYBRID-PRO-CAMERA-APK.yml"
 need(recovery_workflow_path.is_file(), "push-triggered hybrid-pro-camera workflow missing")
 recovery_workflow = recovery_workflow_path.read_text(encoding="utf-8")
-need('applicationIdSuffix = ".camera67"' in gradle and
-     'DU Camera 67' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
-     "Camera 67 must install beside Camera 31")
+need('applicationIdSuffix = ".camera68"' in gradle and
+     'DU Camera 68' in gradle and '-PduFieldStudio19=true' in recovery_workflow,
+     "Camera 68 must install beside Camera 31")
 for anchor in (
     "      - 'codex/du29873-regression'",
     'versionCode = 29873',

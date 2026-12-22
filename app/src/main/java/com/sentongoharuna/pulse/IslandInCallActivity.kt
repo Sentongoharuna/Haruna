@@ -1,5 +1,8 @@
 package com.sentongoharuna.pulse
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.content.Intent
 import android.app.Activity
 import android.os.Build
 import android.os.Bundle
@@ -119,6 +122,14 @@ class IslandInCallActivity:Activity(){
                     key(actions,"Remove"){participant.disconnect()}
             }
         }
+        root.addView(text("Microphone note · records local microphone only; call audio is not guaranteed"))
+        val noteActive=WorkflowSetup.prefs(this).getString("active",null)!=null
+        key(row(),if(noteActive)"Stop microphone note" else "Start microphone note",noteActive){
+            if(noteActive){startService(Intent(this,IslandVoiceNote68::class.java).setAction(IslandVoiceNote68.STOP));render()}
+            else if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),680)
+            else startNote()
+        }
         renderAdvanced(call)
         key(row(),"Add call"){
             startActivity(android.content.Intent(this,IslandDialerActivity::class.java))
@@ -131,6 +142,16 @@ class IslandInCallActivity:Activity(){
                 }
             }
         }
+    }
+    private fun startNote(){
+        try{androidx.core.content.ContextCompat.startForegroundService(this,Intent(this,IslandVoiceNote68::class.java))
+            android.widget.Toast.makeText(this,"Microphone note requested · check notification",android.widget.Toast.LENGTH_SHORT).show()
+        }catch(error:Exception){android.widget.Toast.makeText(this,"Microphone unavailable: ${error.message}",android.widget.Toast.LENGTH_LONG).show()}
+        render()
+    }
+    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        if(requestCode==680 && grantResults.firstOrNull()==PackageManager.PERMISSION_GRANTED)startNote()
     }
     private fun renderAdvanced(call:Call){
         if(Build.VERSION.SDK_INT>=26){

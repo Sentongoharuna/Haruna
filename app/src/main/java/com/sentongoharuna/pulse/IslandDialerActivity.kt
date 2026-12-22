@@ -65,7 +65,7 @@ class IslandDialerActivity:Activity() {
         setContentView(root)
         val title=row(root)
         button(title,"‹  Island",false){finish()}
-        button(title,"Contacts",true){requestContacts()}
+        button(title,"Contacts",true){openFullSearch()}
         button(title,"Options"){
             startActivity(Intent(this,IslandPhoneSettingsActivity::class.java))
         }
@@ -113,6 +113,7 @@ class IslandDialerActivity:Activity() {
             })
         }
         root.addView(search,LinearLayout.LayoutParams(-1,dp(52)))
+        search.setOnFocusChangeListener { _, focused -> if(focused)openFullSearch() }
         search.setText(WorkflowSetup.prefs(this).getString("phone78.draft.search",""))
         access=label("Allow contacts to search saved names").also { root.addView(it) }
         access.tag="is66_contacts_access"
@@ -179,6 +180,8 @@ class IslandDialerActivity:Activity() {
         }
         android.widget.Toast.makeText(this,"Incoming call screen is available",android.widget.Toast.LENGTH_SHORT).show()
     }
+    private fun openFullSearch(){ startActivity(Intent(this,IslandContactsSearch68Activity::class.java)
+        .putExtra("query",search.text.toString()));search.clearFocus() }
     private fun requestContacts(){
         if(checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED)loadContacts()
         else requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS),66)
