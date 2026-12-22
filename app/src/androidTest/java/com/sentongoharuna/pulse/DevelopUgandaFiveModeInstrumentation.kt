@@ -270,7 +270,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if(grid55=="calls74")listOf<Pair<String,()->Unit>>(Pair("du74Calls",{verifyDuCalls74(this,app)}))
+            if(grid55=="calls75")listOf<Pair<String,()->Unit>>(Pair("private75",{com.sentongoharuna.callserver.checkPrivate75(this,app)}))
+            else if(grid55=="calls74")listOf<Pair<String,()->Unit>>(Pair("du74Calls",{verifyDuCalls74(this,app)}))
             else if(grid55=="tool06")listOf<Pair<String,()->Unit>>(
                 Pair("movingRecognitionAndThreeSavedCopies",{checkMovingRecognition(this,app)}))
             else if(grid55=="monitorphone" || grid55=="monitorfold")listOf<Pair<String,()->Unit>>(
@@ -342,7 +343,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                     val ceramicLayout=name=="graphitePhone" || name=="graphiteFold"
                     val future = executor.submit { body() }
                     try {
-                        if(name=="sixPhone" || name=="sixFold") future.get(480L,TimeUnit.SECONDS)
+                        if(name=="private75")future.get(200L,TimeUnit.SECONDS)
+                        else if(name=="sixPhone" || name=="sixFold") future.get(480L,TimeUnit.SECONDS)
                         // The route walk edits and reopens the full setup on two displays.
                         // It is longer than a single 90 s interaction on a software GPU.
                         else if(name=="studioHomeRoutesAndSettings") future.get(480L,TimeUnit.SECONDS)
