@@ -178,16 +178,36 @@ internal object Cloud84 {
     private val tick=Runnable{poll()}
     fun speed(){pulse=SystemClock.elapsedRealtime()+9000;handler.removeCallbacks(tick);handler.post(tick)}
     private fun schedule(ms:Long){handler.removeCallbacks(tick);handler.postDelayed(tick,ms)}
+    // The device can discover several candidate routes while the call is already up.
+    // Once it ends, discard any unsent candidates and allow the ordered bye to go next.
+    private val ending=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    internal fun finishing84()=ending.isNotEmpty()
     fun send(e:JSONObject,deliver:(JSONObject)->Unit,failure:(String)->Unit):Boolean{
         val type=e.optString("type")
         if(type !in setOf("plan80","rtc","group79"))return false
         if(type!="plan80")speed()
         val clone=JSONObject(e.toString())
         val owner=me
+        val id=clone.optString("id")
+        val kind=if(type=="rtc")clone.optString("kind")else ""
+        if(kind=="bye")ending.add(id)
         async({
             check(me==owner)
-            request(JSONObject().put("action","send").put("event",clone))
-        },{r->if(owner==me)events(r,deliver)},failure)
+            if(kind=="ice"&&ending.contains(id))JSONObject()
+            else{
+                val payload=JSONObject().put("action","send").put("event",clone)
+                try{request(payload)}catch(t:java.io.IOException){
+                    if(kind!="bye"||owner!=me)throw t
+                    request(payload)
+                }
+            }
+        },{r->
+            if(kind=="bye")ending.remove(id)
+            if(owner==me)events(r,deliver)
+        },{why->
+            if(kind=="bye")ending.remove(id)
+            failure(why)
+        })
         return true
     }
     private fun events(r:JSONObject,action:(JSONObject)->Unit){

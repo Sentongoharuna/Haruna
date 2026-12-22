@@ -45,7 +45,7 @@ internal fun verifyCloud84(test:Instrumentation,app:Context){
         until("WebRTC media and the data channel",210){c.active()}
         val packets=IslandLanCallActivity::class.java.getDeclaredField("audioReady").apply{isAccessible=true}
         until("audio received",75){c.active()&&packets.getBoolean(c)}
-        Thread.sleep(2200)
+        Thread.sleep(5000)
         lateinit var bmp:Bitmap
         ui{
             val v=c.findViewById<View>(android.R.id.content)
@@ -56,6 +56,7 @@ internal fun verifyCloud84(test:Instrumentation,app:Context){
         bmp.recycle()
         ui{check(IslandAppCallState.end())}
         until("hang up",45){!c.active()}
-        Thread.sleep(3000)
+        until("cloud hang-up delivery",180){!Cloud84.finishing84()}
+        Thread.sleep(800)
     }finally{ui{c.finish()}}
 }

@@ -20,6 +20,14 @@ async def main():
     pc=RTCPeerConnection(RTCConfiguration(iceServers=[]))
     pc.addTrack(AudioStreamTrack())
     channels=[]
+    counts=[0,0]
+    async def measure():
+        while pc.connectionState not in ('failed','closed'):
+            stats=(await pc.getStats()).values()
+            for i,(typ,attr) in enumerate([('outbound-rtp','packetsSent'),('inbound-rtp','packetsReceived')]):
+                counts[i]=max(counts[i],sum(getattr(x,attr) for x in stats if x.type==typ and x.kind=='audio'))
+            await asyncio.sleep(.2)
+    observer=asyncio.create_task(measure())
     @pc.on('connectionstatechange')
     async def state():print('Transport',pc.connectionState,flush=True)
     @pc.on('datachannel')
@@ -28,7 +36,7 @@ async def main():
         print("Data channel established",flush=True)
     pathlib.Path('/tmp/du84.peer').write_text(account['number'])
     print('Ready for a test call',flush=True)
-    mark=0;session=None;ended=False
+    mark=0;session=None;ended=False;started=None;closed=None
     try:
         for i in range(240):
             res=await ask(action='poll',ack=mark,clear=True)
@@ -37,7 +45,7 @@ async def main():
                 kind=m.get('kind')
                 if kind=='offer':
                     assert not session
-                    session=m['id']
+                    session=m['id'];started=time.monotonic()
                     await pc.setRemoteDescription(RTCSessionDescription(sdp=m['sdp'],type='offer'))
                     await pc.setLocalDescription(await pc.createAnswer())
                     await ask(action='send',event=dict(type='rtc',to=m['from'],id=session,kind='answer',sdp=pc.localDescription.sdp))
@@ -48,13 +56,20 @@ async def main():
                     await pc.addIceCandidate(v)
                 elif kind=='bye' and m['id']==session:ended=True
             if ended:break
+            if pc.connectionState=='closed':
+                if not closed:
+                    closed=time.monotonic()
+                    print(f'Audio packets before disconnect: sent {counts[0]}, received {counts[1]}',flush=True)
+                if time.monotonic()-closed>35:break
+            if started and time.monotonic()-started>115:break
             await asyncio.sleep(.4)
+        up,down=counts
+        print(f'Hang-up received from Android over HTTPS: {ended}',flush=True)
         assert ended and 'du74' in channels
-        stats=(await pc.getStats()).values()
-        up=sum(x.packetsSent for x in stats if x.type=='outbound-rtp' and x.kind=='audio')
-        down=sum(x.packetsReceived for x in stats if x.type=='inbound-rtp' and x.kind=='audio')
         print(f'Audio packets sent {up}, received {down}',flush=True)
         assert up>10 and down>10
         print('PASS · signed cloud call with bidirectional RTP and remote hang-up')
-    finally:await pc.close()
+    finally:
+        observer.cancel()
+        await pc.close()
 asyncio.run(main())
