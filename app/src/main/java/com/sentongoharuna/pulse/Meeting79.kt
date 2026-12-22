@@ -460,7 +460,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             }
             val up=m.online.size
             val healthy=lost==0L && up==m.people.size-1
-            stage.elapsed("%02d:%02d".format(elapsed/60,elapsed%60),healthy,m.people.size)
+            stage.elapsed("%02d:%02d".format(java.util.Locale.ROOT,elapsed/60,elapsed%60),healthy,m.people.size)
             if(now-lastBanner>4600 || lost!=0L)stage.status(when{
                 lost!=0L->"Reconnecting · mic and camera off"
                 screen!=null->"Screen shared · tap Stop to finish"
