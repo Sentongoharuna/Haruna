@@ -132,7 +132,7 @@ class DuPhone76:Activity(){
         val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
         logo.add76(type76(if(active)"  DU call   " else "  DU  PHONE   ",12,ice76,true).apply{letterSpacing=.05f},-2,32)
         if(active)logo.add76(Wave76(this),46,25)
-        else logo.add76(type76("78",12,mint76,true),-2,28)
+        else logo.add76(type76("79",12,mint76,true),-2,28)
         logo.tap76{if(active)du() else open(IslandPhoneSettingsActivity::class.java)}
         val mid=row76().apply{gravity=Gravity.CENTER}
         mid.add76(logo,-2,36)

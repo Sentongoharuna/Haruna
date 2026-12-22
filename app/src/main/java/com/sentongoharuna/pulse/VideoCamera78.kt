@@ -7,7 +7,7 @@ import org.webrtc.*
 
 /** Only an explicit local action may create a capturer. */
 internal class VideoCamera78(
-    private val ctx:Context,private val leg:VideoLink78,
+    private val ctx:Context,private val leg:VideoSender79,
     private val preview:Preview78,private val error:(String)->Unit,
     private val first:()->Unit
 ){

@@ -25,7 +25,9 @@ internal class DuSession75(private val a:IslandLanCallActivity,private val live:
     private val seen=mutableSetOf<String>()
     private var revision=0
     private var localMute=true
-    val speech=DuSpeech75(a,::spoken,::audioFailure)
+    val speech=DuSpeech75(a,{id,text->
+        if(!a.groupLine79(id,text))spoken(id,text)
+    },{if(!a.groupFailure79())audioFailure()})
     val requested get()=vote.request.isNotEmpty()
     private fun members()=setOf(a.ownHandle(),a.remote())
     private fun eligible()=a.active() && !a.moving() && a.liveChannel() && IslandInCallService.active()==null &&

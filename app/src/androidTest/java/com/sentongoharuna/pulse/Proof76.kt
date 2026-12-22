@@ -37,7 +37,7 @@ internal fun verify76(test:Instrumentation,app:Context){
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(bmp))
         }
-        File(app.filesDir,file+"-78.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(app.filesDir,file+"-79.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
         bmp.recycle()
     }
     val people=listOf("Amina Kato","Daniel Ouma","Grace Nakato","Irene Nanyonga","James Okello","Josephine Ali","Mark Ssenyonga","Patricia Naki","Sarah Musa","Tim Atim").mapIndexed{i,n->
@@ -90,6 +90,9 @@ internal fun verify76(test:Instrumentation,app:Context){
     val peer=DuPeer77(peerFile.readText().trim())
     peerFile.delete()
     peer.enrol()
+    val extra=File(app.filesDir,"third79")
+    val third=DuPeer77(extra.readText().trim());extra.delete()
+    third.enrol()
     val pane=c.window.decorView
     fun tap(tag:String){ui{check(pane.findViewWithTag<View>("du77_"+tag).performClick())}}
     try{
@@ -176,9 +179,55 @@ internal fun verify76(test:Instrumentation,app:Context){
             c.islandEnd()
         }
         Thread.sleep(500)
+        val group=c.meeting79
+        fun action79(name:String){ui{check(pane.findViewWithTag<View>("du79_"+name).performClick())}}
+        ui{group.create()}
+        waitFor("group host"){group.mesh?.people?.size==1}
+        ui{group.invite("office")}
+        waitFor("first seat"){group.mesh?.online?.contains("office")==true}
+        ui{group.invite("studioeast")}
+        waitFor("three member mesh"){
+            group.mesh?.online?.size==2 && peer.room?.online?.size==2 && third.room?.online?.size==2
+        }
+        waitFor("two remote video tracks"){
+            val m=group.mesh!!;m.frames("office")>=2 && m.frames("studioeast")>=2
+        }
+        ui{
+            group.command("co","office",true)
+            pane.findViewWithTag<EditText>("du79_text").setText("Can everyone see the video?")
+        }
+        action79("send")
+        waitFor("group delivery and promotion"){
+            peer.replied && third.replied && group.mesh?.people?.get("office")?.co==true && group.messages79.size==3 && group.messages79.firstOrNull()?.status()?.contains("Delivered")==true
+        }
+        action79("cam")
+        waitFor("camera received by both peers"){
+            (peer.room?.frames("studio") ?:0)>1 && (third.room?.frames("studio") ?:0)>1
+        }
+        ui{
+            for(tag in listOf("mic","cam","invite","share","leave","send","text","grid")){
+                val v=pane.findViewWithTag<View>("du79_"+tag)
+                val rect=android.graphics.Rect()
+                check(v.getGlobalVisibleRect(rect) && rect.height()>=v.height-2 && rect.width()>=v.width-2){"Group action clipped "+tag}
+            }
+        }
+        Thread.sleep(1400)
+        snap(c,"Group")
+        action79("people")
+        ui{group.command("mute","studioeast")}
+        waitFor("moderator mute"){group.mesh?.people?.get("studioeast")?.locked==true}
+        snap(c,"People")
+        action79("chat")
+        action79("tile_office")
+        snap(c,"Focus")
+        action79("cam")
+        ui{group.command("remove","studioeast")}
+        waitFor("member removal"){group.mesh?.people?.size==2 && third.room==null}
+        ui{group.leave(true)}
+        waitFor("end for everyone"){!group.active && peer.room==null}
         tap("checks");snap(c,"Checks")
         tap("connect")
         ui{c.forgetServer()}
-    }finally{ui{c.finish();peer.release()}}
-    println("DU Phone 78 · two accounts, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
+    }finally{ui{c.finish();peer.release();third.release()}}
+    println("DU Phone 79 · three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
 }

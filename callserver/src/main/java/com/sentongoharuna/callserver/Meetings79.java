@@ -1,0 +1,183 @@
+package com.sentongoharuna.callserver;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.*;
+import java.util.function.Predicate;
+
+/** Accessed only under the relay monitor. This router never receives chat, captions or media. */
+final class Meetings79 {
+    interface Dispatch { void deliver(String to, JSONObject msg) throws Exception; }
+    private final Dispatch dispatch;
+    private final Predicate<String> online;
+    private final Predicate<String> busy;
+    private final Rooms75 limits;
+    private static final class Person {
+        boolean co, locked, mic, camera;
+        long away;
+        String session=uuid();
+    }
+    private static final class Room {
+        final String id=uuid();
+        String host, speaker="", request="", requester="";
+        long until;
+        final Map<String,Person> members=new LinkedHashMap<>();
+        final Map<String,Long> invited=new HashMap<>();
+        final Set<String> approvals=new HashSet<>();
+        final Set<String> removed=new HashSet<>();
+        Room(String h){host=h;members.put(h,new Person());}
+        boolean admin(String h){return h.equals(host) || members.containsKey(h) && members.get(h).co;}
+        boolean online(String h){Person p=members.get(h);return p!=null && p.away==0;}
+        boolean all(){return !request.isEmpty() && approvals.containsAll(members.keySet());}
+        void resetVote(){request="";requester="";approvals.clear();until=0;}
+        void changed(){resetVote();speaker="";}
+    }
+    private final Map<String,Room> rooms=new HashMap<>();
+    private final Map<String,Room> active=new HashMap<>();
+    Meetings79(Rooms75 limits, Predicate<String> online, Predicate<String> busy, Dispatch dispatch){
+        this.limits=limits;this.online=online;this.busy=busy;this.dispatch=dispatch;
+    }
+    static String uuid(){return UUID.randomUUID().toString();}
+    int size(){return rooms.size();}
+    boolean inRoom(String user){return active.containsKey(user);}
+    private JSONObject out(String op,String id)throws Exception{
+        return new JSONObject().put("type","group79").put("op",op).put("id",id);
+    }
+    private void notify(String user, String op, String id,String text)throws Exception{
+        dispatch.deliver(user,out(op,id).put("notice",text));
+    }
+    private void roster(Room r)throws Exception{
+        JSONArray list=new JSONArray();
+        for(Map.Entry<String,Person> entry:r.members.entrySet()){
+            String h=entry.getKey();Person p=entry.getValue();
+            list.put(new JSONObject().put("name",h).put("session",p.session).put("co",p.co)
+                .put("lock",p.locked).put("mic",p.mic && !p.locked).put("camera",p.camera)
+                .put("online",p.away==0).put("yes",r.approvals.contains(h)));
+        }
+        JSONObject e=out("state",r.id).put("host",r.host).put("members",list)
+            .put("share",r.speaker).put("vote",r.request).put("requester",r.requester).put("captions",r.all());
+        for(String h:r.members.keySet())if(r.online(h))dispatch.deliver(h,e);
+    }
+    private void exit(Room r,String who,String reason)throws Exception{
+        r.changed();r.members.remove(who);active.remove(who);
+        notify(who,"closed",r.id,reason);
+        if(r.members.isEmpty()){
+            rooms.remove(r.id);
+            for(String h:r.invited.keySet())notify(h,"cancel",r.id,"Meeting ended");
+            return;
+        }
+        if(who.equals(r.host)){
+            r.host=r.members.keySet().stream().filter(r::online).filter(r::admin).findFirst()
+                .orElseGet(()->r.members.keySet().stream().filter(r::online).findFirst().orElse(r.members.keySet().iterator().next()));
+            r.members.get(r.host).co=false;
+        }
+        roster(r);
+    }
+    void offline(String who,long now)throws Exception{
+        Room r=active.get(who);if(r==null)return;
+        Person p=r.members.get(who);p.away=now+35000;p.mic=false;p.camera=false;
+        r.changed();roster(r);
+    }
+    void revoke(String h)throws Exception{
+        Room r=active.get(h);if(r!=null)exit(r,h,"Access revoked");
+        for(Room other:rooms.values())other.invited.remove(h);
+    }
+    void sweep(long now)throws Exception{
+        for(Room r:new ArrayList<>(rooms.values())){
+            for(String h:new ArrayList<>(r.invited.keySet()))if(r.invited.get(h)<=now){
+                r.invited.remove(h);notify(h,"cancel",r.id,"Invitation expired");
+                notify(r.host,"notice",r.id,"@"+h+" did not join");
+            }
+            if(r.until>0 && r.until<=now && !r.all()){r.resetVote();roster(r);}
+            for(String h:new ArrayList<>(r.members.keySet())){
+                Person p=r.members.get(h);
+                if(p.away>0 && p.away<=now)exit(r,h,"Rejoin window expired");
+            }
+        }
+    }
+    void receive(String who,JSONObject m,long now)throws Exception{
+        String op=m.optString("op"),id=m.optString("id"),to=m.optString("to");
+        Room r=active.get(who);
+        if(op.equals("create")){
+            if(r!=null || busy.test(who) || !limits.allow("new79/"+who,now,10)){
+                notify(who,"error",id,"Finish the current call or try again later");return;
+            }
+            r=new Room(who);rooms.put(r.id,r);active.put(who,r);roster(r);return;
+        }
+        if(op.equals("join") || op.equals("decline")){
+            Room target=rooms.get(id);
+            Long expires=target==null?null:target.invited.remove(who);
+            if(expires==null || expires<=now || r!=null || busy.test(who) || target.members.size()>=4 || target.removed.contains(who)){
+                notify(who,"error",id,"Invitation expired or room full");return;
+            }
+            if(op.equals("decline")){notify(target.host,"notice",id,"@"+who+" declined");return;}
+            target.members.put(who,new Person());active.put(who,target);
+            target.changed();roster(target);return;
+        }
+        if(r==null || !r.id.equals(id)){
+            if(op.equals("rejoin"))notify(who,"closed",id,"Meeting no longer available");
+            return;
+        }
+        Person me=r.members.get(who);
+        if(op.equals("leave")){exit(r,who,"You left the call");return;}
+        if(op.equals("rejoin")){
+            if(me.away>0 && me.away<=now){exit(r,who,"Rejoin window expired");return;}
+            me.away=0;me.session=uuid();me.mic=false;me.camera=false;
+            r.changed();roster(r);return;
+        }
+        if(me.away!=0)return;
+        if(op.equals("invite")){
+            if(!r.admin(who) || r.members.size()+r.invited.size()>=4 || active.containsKey(to) ||
+                r.invited.containsKey(to) || r.removed.contains(to) || !online.test(to) || busy.test(to) ||
+                !limits.allow("ask79/"+who,now,10) || !limits.allow("target79/"+to,now,8)){
+                notify(who,"notice",id,"Cannot invite this person now · check capacity and availability");return;
+            }
+            r.invited.put(to,now+30000);
+            dispatch.deliver(to,out("invite",id).put("from",who).put("host",r.host).put("count",r.members.size()));
+            notify(who,"notice",id,"Invited @"+to+" · 30 seconds");return;
+        }
+        Person peer=r.members.get(to);
+        if(op.equals("signal")){
+            if(who.equals(to) || !r.online(to) || !me.session.equals(m.optString("src")) ||
+                !peer.session.equals(m.optString("dst")) || !limits.allow("media79/"+who,now,480))return;
+            String kind=m.optString("kind");
+            if(!kind.matches("offer|answer|ice"))return;
+            if((kind.equals("offer") && who.compareTo(to)>0) || (kind.equals("answer") && who.compareTo(to)<0))return;
+            dispatch.deliver(to,out(op,id).put("from",who).put("kind",kind).put("src",me.session)
+                .put("dst",peer.session).put("sdp",m.optString("sdp")).put("mid",m.optString("mid")).put("line",m.optInt("line")));
+            return;
+        }
+        if(op.equals("repair")){
+            if(peer==null || !peer.session.equals(m.optString("dst")) || !limits.allow("repair79/"+who,now,6))return;
+            me.session=uuid();r.changed();
+        }else if(op.equals("devices")){
+            me.mic=!me.locked && m.optBoolean("mic");me.camera=m.optBoolean("camera");
+        }else if(op.matches("co|release|mute|remove")){
+            if(!r.admin(who) || peer==null || r.host.equals(to) || who.equals(to) || (peer.co && !r.host.equals(who)))return;
+            if(op.equals("co")){if(!who.equals(r.host))return;peer.co=m.optBoolean("on");}
+            if(op.equals("mute")){peer.locked=true;peer.mic=false;}
+            if(op.equals("release"))peer.locked=false;
+            if(op.equals("remove")){r.removed.add(to);exit(r,to,"Removed by a meeting host");return;}
+        }else if(op.equals("ask")){
+            if(!r.request.isEmpty() || r.members.size()<2 || r.members.values().stream().anyMatch(p->p.away!=0))return;
+            r.request=uuid();r.requester=who;r.approvals.add(who);r.until=now+30000;
+        }else if(op.equals("yes") || op.equals("stop")){
+            if(r.request.isEmpty() || !r.request.equals(m.optString("vote")))return;
+            if(op.equals("stop") || (!r.all() && r.until<=now))r.resetVote();
+            else r.approvals.add(who);
+        }else if(op.equals("share")){
+            if(m.optBoolean("on")){
+                if(!r.speaker.isEmpty() || r.members.size()<2 || !me.session.equals(m.optString("src")) ||
+                   !m.optString("roster").equals(String.join(",",r.members.keySet()))){
+                    notify(who,"shareDenied",id,"The room changed or another screen is active");return;
+                }
+                r.speaker=who;me.camera=false;
+            }else if(who.equals(r.speaker) || r.admin(who))r.speaker="";
+            else return;
+        }else if(op.equals("end") && who.equals(r.host)){
+            for(String h:new ArrayList<>(r.members.keySet()))exit(r,h,"Meeting ended by host");
+            return;
+        }else return;
+        roster(r);
+    }
+}

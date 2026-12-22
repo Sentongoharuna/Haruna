@@ -302,7 +302,7 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
-        key(row(),"dial76","Dialler   ·   DU 78"){
+        key(row(),"dial76","Dialler   ·   DU 79"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
             else message("Finish the take before opening the dialler")
         }

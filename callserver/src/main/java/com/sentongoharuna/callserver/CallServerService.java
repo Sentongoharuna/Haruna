@@ -100,6 +100,14 @@ public final class CallServerService extends Service {
         final Map<String,WebSocket> phones=new HashMap<>(),receivers=new HashMap<>();
         final Set<String> busy=new HashSet<>(),move=new HashSet<>();
         final Set<String> flags=new HashSet<>();
+        final Set<WebSocket> groupClients=new HashSet<>();
+        final Meetings79 groups=new Meetings79(policy,h->groupClients.contains(phones.get(h)),busy::contains,(h,msg)->{
+            WebSocket dst=phones.get(h);
+            if(dst!=null && dst.isOpen() && groupClients.contains(dst)){
+                try{dst.send(msg.toString());}catch(org.java_websocket.exceptions.WebsocketNotConnectedException ignored){}
+            }
+        });
+        synchronized int groupCount(){return groups.size();}
         Relay(String ip,int port)throws Exception{
             this(ip,port,false,null);
         }
@@ -156,6 +164,7 @@ public final class CallServerService extends Service {
         private void drop(String key){
             String who=key.substring(key.indexOf('/')+1);
             if(key.startsWith("phone/")){
+                try{groups.revoke(who);}catch(Exception ignored){}
                 for(Map.Entry<String,Rooms75.Room> entry:policy.rooms.entrySet()){
                     Rooms75.Room room=entry.getValue();
                     if(!room.a.equals(who) && !room.b.equals(who))continue;
@@ -204,6 +213,7 @@ public final class CallServerService extends Service {
             wake.send(e.toString());
         }
         synchronized void sweep(){
+            try{groups.sweep(System.currentTimeMillis());}catch(Exception ignored){}
             long now=System.currentTimeMillis();
             for(Map.Entry<String,Rooms75.Room> en:policy.rooms.entrySet()){
                 Rooms75.Room r=en.getValue();
@@ -225,7 +235,7 @@ public final class CallServerService extends Service {
                         Rooms75.Member a=policy.accounts.get("phone/"+other);
                         return a!=null && a.owner.equals(m.owner);
                     }).min(String::compareTo).orElse(h).equals(h);
-                    list.put(new JSONObject().put("handle",h).put("number",selected?m.number:"").put("busy",busy.contains(h))
+                    list.put(new JSONObject().put("handle",h).put("number",selected?m.number:"").put("busy",busy.contains(h) || groups.inRoom(h)).put("group79",groupClients.contains(phones.get(h)))
                         .put("video78",videoClients.contains(phones.get(h))).put("push",!phones.containsKey(h)).put("move",move.contains(h)));
                 }
                 if(entry.getValue().isOpen())entry.getValue().send(new JSONObject().put("type","presence")
@@ -252,16 +262,20 @@ public final class CallServerService extends Service {
                 !policy.authenticate(pin,nonce,who,role,e.optString("ticket"),e.optString("pub"),e.optString("signature"),now)){
                 ws.close(1008,"Device invitation rejected");return;
             }
+            if(e.optInt("v")>=79 && role.equals("phone"))groupClients.add(ws);
             if(e.optInt("v")>=77)modern.add(ws);
-            if(e.optInt("v")==78 && role.equals("phone") && e.optBoolean("video78"))videoClients.add(ws);
+            if(e.optInt("v")>=78 && role.equals("phone") && e.optBoolean("video78"))videoClients.add(ws);
             persist();
             pending.remove(ws);accounts.put(ws,who);
             boolean wake=role.equals("wake");
             WebSocket prev=(wake?receivers:phones).put(who,ws);
-            if(prev!=null && prev!=ws)prev.close(1008);
+            if(prev!=null && prev!=ws){
+                if(!wake)groups.offline(who,now);
+                prev.close(1008);
+            }
             Rooms75.Member m=policy.accounts.get(role+"/"+who);
             ws.send(new JSONObject().put("type","registered").put("protocol",75).put("questions",true).put("account",who)
-                .put("generation",78).put("owner",m.owner).put("number",m.number)
+                .put("generation",79).put("owner",m.owner).put("number",m.number)
                 .put("business",m.issuer).put("turn",wake?null:Rooms75.turn(turnUrl,turnSecret,who,now)).toString());
             if(wake){
                 presence();
@@ -311,6 +325,14 @@ public final class CallServerService extends Service {
                     return;
                 }
                 if(phones.get(from)!=ws)return;
+                if(type.equals("group79") && groupClients.contains(ws)){
+                    boolean signal="signal".equals(e.optString("op"));
+                    boolean before=groups.inRoom(from);
+                    int total=groups.size();
+                    if(signal || policy.allow("group79/"+from,now,180))groups.receive(from,e,now);
+                    if(!signal && (before!=groups.inRoom(from) || total!=groups.size() || "remove".equals(e.optString("op"))))presence();
+                    return;
+                }
                 if(type.equals("devices77") || type.equals("link77") || type.equals("remove77")){
                     if(!policy.allow("manage/"+from,now,30))return;
                     Rooms75.Member user=policy.accounts.get("phone/"+from);
@@ -345,7 +367,7 @@ public final class CallServerService extends Service {
                 if(!type.equals("rtc"))return;
                 String to=e.optString("to"),kind=e.optString("kind"),mode=e.optString("mode");
                 WebSocket target=phones.get(to),receiver=receivers.get(to);
-                if("offer".equals(kind) && ((target==null && receiver==null) || busy.contains(to) ||
+                if("offer".equals(kind) && ((target==null && receiver==null) || busy.contains(to) || groups.inRoom(to) || groups.inRoom(from) ||
                      (target==null && !mode.equals("call")) || policy.rooms.values().stream().anyMatch(r->!r.answered &&
                         r.b.equals(to) && r.mode.equals("call") && r.deadline>now))){
                     ws.send("{\"type\":\"unavailable\"}");return;
@@ -379,10 +401,11 @@ public final class CallServerService extends Service {
         }
         volatile String lastFlag="";
         @Override public synchronized void onClose(WebSocket ws,int code,String reason,boolean remote){
-            pending.remove(ws);open.remove(ws);modern.remove(ws);videoClients.remove(ws);
+            pending.remove(ws);open.remove(ws);modern.remove(ws);groupClients.remove(ws);videoClients.remove(ws);
             String name=accounts.remove(ws);
             if(name!=null){
                 if(phones.remove(name,ws)){
+                    try{groups.offline(name,System.currentTimeMillis());}catch(Exception ignored){}
                     busy.remove(name);move.remove(name);
                     for(Map.Entry<String,Rooms75.Room> en:policy.rooms.entrySet()){
                         Rooms75.Room r=en.getValue();

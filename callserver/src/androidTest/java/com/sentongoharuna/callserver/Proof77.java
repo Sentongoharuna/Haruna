@@ -69,13 +69,16 @@ public class Proof77 extends Instrumentation {
             if(!seed)capture("Start-77");
             CallServerService.Relay r=host();
             if(seed){
+                try(FileOutputStream stream=app.openFileOutput("third.tmp",0)){
+                    stream.write(r.invite("studioeast","phone",false).getBytes("UTF-8"));
+                }
                 try(FileOutputStream stream=app.openFileOutput("peer.tmp",0)){
                     stream.write(r.invite("office","phone",false).getBytes("UTF-8"));
                 }
                 String code=r.invite("studio","phone",false);
                 if(code.isEmpty())throw new IOException("No test invitation");
                 try(FileOutputStream stream=app.openFileOutput("session.tmp",0)){stream.write(code.getBytes("UTF-8"));}
-                Thread.sleep(180000);
+                Thread.sleep(260000);
             }else{
                 String[] cfg=Device75.parse(r.invite("studio","phone",false),"phone");
                 signIn(cfg);

@@ -1,7 +1,7 @@
-name: DU Call Server 3.2 companion
+name: DU Call Server 4.0 companion
 on:
   push:
-    branches: ['codex/du29891-camera78-video-calls']
+    branches: ['codex/du29892-camera79-group-calls']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,12 +25,12 @@ jobs:
           set -euo pipefail
           apk=callserver/build/outputs/apk/debug/callserver-debug.apk
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
-          "$aapt" dump badging "$apk" | grep -F "package: name='com.sentongoharuna.callserver32'"
+          "$aapt" dump badging "$apk" | grep -F "package: name='com.sentongoharuna.callserver40'"
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           sha256sum "$apk" > callserver.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: DU-Call-Server-3.2-APK
+          name: DU-Call-Server-4.0-APK
           path: |
             callserver/build/outputs/apk/debug/callserver-debug.apk
             callserver.sha256
@@ -53,5 +53,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: DU-Server-78-evidence
+          name: DU-Server-79-evidence
           path: proof/

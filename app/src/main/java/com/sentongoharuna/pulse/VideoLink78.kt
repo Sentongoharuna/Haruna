@@ -7,16 +7,20 @@ import org.webrtc.*
 
 /** Additional video transport. Its SDP and ICE travel inside the authorised call data channel.
  * Closing it cannot remove the original audio sender, text channel or transcript. */
+internal interface VideoSender79{
+    val input:CapturerObserver
+    fun enable(on:Boolean)
+}
 internal class VideoLink78(
     factory:PeerConnectionFactory,servers:List<PeerConnection.IceServer>,
     val caller:Boolean,private val output:VideoSink,
     private val send:(JSONObject)->Boolean,private val connected:()->Unit,
     private val problem:()->Unit,private val adjust:(Int)->Unit
-){
+):VideoSender79{
     private val main=Handler(Looper.getMainLooper())
     @Volatile private var done=false
     private val source=factory.createVideoSource(false)
-    val input:CapturerObserver get()=source.capturerObserver
+    override val input:CapturerObserver get()=source.capturerObserver
     private val track=factory.createVideoTrack("du-v78-"+newDuId(),source)
     private var incoming:VideoTrack?=null
     private var announced=false
@@ -67,7 +71,7 @@ internal class VideoLink78(
     },observer))
     private val sender=pc.addTrack(track,listOf("du78"))
     init{track.setEnabled(false);quality(1)}
-    fun enable(on:Boolean){if(!done)track.setEnabled(on)}
+    override fun enable(on:Boolean){if(!done)track.setEnabled(on)}
     fun offer(){if(caller && !done)pc.createOffer(callback{local(it)},MediaConstraints())}
     private fun callback(next:(SessionDescription)->Unit)=object:SdpObserver{
         override fun onCreateSuccess(d:SessionDescription?)=later{if(d!=null)next(d)else problem()}

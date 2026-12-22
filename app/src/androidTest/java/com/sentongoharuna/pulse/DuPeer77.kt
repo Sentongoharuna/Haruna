@@ -28,7 +28,7 @@ internal class DuPeer77(code:String):WebSocketClient(URI("wss://127.0.0.1:8765/v
     private val receipt=UUID.randomUUID().toString()
     @Volatile private var done=false
     init{
-        check(cfg[0]=="127.0.0.1" && cfg[1]=="office")
+        check(cfg[0]=="127.0.0.1" && cfg[1] in setOf("office","studioeast"))
         setSocketFactory(Device75.pinned(cfg[3]))
     }
     fun enrol(){
@@ -45,12 +45,49 @@ internal class DuPeer77(code:String):WebSocketClient(URI("wss://127.0.0.1:8765/v
                 val signer=Signature.getInstance("SHA256withECDSA")
                 signer.initSign(key.private)
                 signer.update(Device75.proof(cfg[3],e.getString("nonce"),cfg[1],cfg[2]).toByteArray())
-                send(JSONObject().put("type","hello").put("v",78).put("video78",true).put("account",cfg[1]).put("role",cfg[2])
+                send(JSONObject().put("type","hello").put("v",79).put("video78",true).put("account",cfg[1]).put("role",cfg[2])
                     .put("ticket",cfg[4]).put("pub",Device75.hex(key.public.encoded))
                     .put("signature",Device75.hex(signer.sign())).toString())
             }
             "registered"->{duId=e.getString("number");login.countDown()}
+            "group79"->main.post{if(!done)groupEvent(e)}
             "rtc"->if(e.optString("from")=="studio")main.post{if(!done)accept(e)}
+        }
+    }
+    var room:GroupMesh79?=null
+        private set
+    var replied=false
+    private fun groupEvent(e:JSONObject){
+        val roomId=e.getString("id")
+        when(e.getString("op")){
+            "invite"->if(e.optString("host")=="studio"){
+                connection?.close();connection=null;leg?.close();leg=null
+                send(JSONObject().put("type","group79").put("id",roomId).put("op","join").toString())
+            }
+            "state"->{
+                val f=factory ?:PeerConnectionFactory.builder()
+                    .setVideoEncoderFactory(org.webrtc.DefaultVideoEncoderFactory(null,true,true))
+                    .setVideoDecoderFactory(org.webrtc.DefaultVideoDecoderFactory(null)).createPeerConnectionFactory().also{factory=it}
+                val fresh=room==null
+                val m=room ?: GroupMesh79(roomId,cfg[1],f,null,{emptyList()},{event->send(event.toString())},{_,_->},
+                    {h,msg->
+                        if(h=="studio" && msg.optString("kind")=="typed"){
+                            room?.post(h,JSONObject().put("kind","receipt").put("key",msg.getString("key")))
+                            if(!replied){
+                                val body=if(cfg[1]=="office")"The picture is clear here." else "I can see both feeds."
+                                val reply=JSONObject().put("kind","typed").put("key",newDuId()).put("body",body)
+                                room?.post(h,reply);room?.post(h,reply);replied=true
+                            }
+                        }
+                    },{}).also{room=it}
+                m.roster(e)
+                if(fresh){
+                    send(JSONObject().put("type","group79").put("id",roomId).put("op","devices").put("camera",true).toString())
+                    m.input.onCapturerStarted(true);m.enable(true);pattern(true)
+                }
+            }
+            "signal"->room?.signal(e)
+            "closed"->{room?.close();room=null}
         }
     }
     private fun accept(e:JSONObject){
@@ -108,9 +145,9 @@ internal class DuPeer77(code:String):WebSocketClient(URI("wss://127.0.0.1:8765/v
         }
     }
     // A moving YUV test signal sent over the negotiated video track, never drawn into app views.
-    private fun pattern(){
-        val v=connection ?:return
-        val w=480;val h=270
+    private fun pattern(group:Boolean=false){
+        val v:VideoSender79=(if(group)room else connection) ?:return
+        val w=if(group)320 else 480;val h=if(group)180 else 270
         val y=ByteArray(w*h)
         val u=ByteArray(w*h/4)
         val vv=ByteArray(w*h/4)
@@ -118,9 +155,9 @@ internal class DuPeer77(code:String):WebSocketClient(URI("wss://127.0.0.1:8765/v
         val blue=intArrayOf(128,47,149,60,196,103,206)
         val red=intArrayOf(128,145,43,60,196,209,111)
         for(j in 0 until h)for(i in 0 until w){
-            val stripe=i*7/w
-            val band=j>=202
-            val mark=i in count%440 until count%440+27 && j in 215..252
+            val stripe=if(group && cfg[1]=="studioeast")6-j*7/h else i*7/w
+            val band=j>=h*3/4
+            val mark=i in count%(w-40) until count%(w-40)+27 && j in h*4/5..h*9/10
             y[j*w+i]=(if(mark)217 else if(band)27 else luma[stripe]).toByte()
             if(i%2==0 && j%2==0){
                 val index=j/2*w/2+i/2
@@ -134,9 +171,9 @@ internal class DuPeer77(code:String):WebSocketClient(URI("wss://127.0.0.1:8765/v
             b.dataY.put(y);b.dataU.put(u);b.dataV.put(vv)
             v.input.onFrameCaptured(org.webrtc.VideoFrame(b,0,System.nanoTime()))
         }finally{b.release()}
-        main.postDelayed({if(!done && v===connection)pattern()},99)
+        main.postDelayed({if(!done && (v===connection || v===room))pattern(group)},if(group)180L else 99L)
     }
     fun release(){
-        done=true;connection?.close();connection=null;leg?.close();factory?.dispose();close()
+        done=true;room?.close();room=null;connection?.close();connection=null;leg?.close();factory?.dispose();close()
     }
 }

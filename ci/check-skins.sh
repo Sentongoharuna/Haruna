@@ -17,7 +17,7 @@ save30(){
   fi
   if [[ -n "${observer:-}" ]]; then kill "$observer" 2>/dev/null || true; fi
   timeout 25s adb pull /sdcard/Pictures/develop.uganda/. skin-evidence/ || true
-  adb exec-out run-as com.sentongoharuna.pulse.camera78 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
+  adb exec-out run-as com.sentongoharuna.pulse.camera79 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
   adb logcat -d -s DU28 DU_DESIGN AndroidRuntime MediaCodecVideoRenderer TransformerInternal > skin-evidence/log.txt || true
 }
 trap save30 EXIT
@@ -25,7 +25,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera78)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera79)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 # Only handle an ANR belonging to the emulator launcher. Leave any app
 # failure in place so the screen capture and exit status still report it.
@@ -53,25 +53,26 @@ if [[ "$suite" == tool06 || "$suite" == gridfold ]]; then
   # A real host in a separate Android process. Only a temporary invitation crosses the pipe.
   adb install -g runner/server.apk
   adb install -g runner/server-test.apk
-  hostrunner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.callserver32)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+  hostrunner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.callserver40)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
   test -n "$hostrunner"
   adb shell am instrument -w -e seed77 true "$hostrunner" > /tmp/du77-host.txt &
   hostpid=$!
   for i in $(seq 1 60); do
-    if adb shell 'run-as com.sentongoharuna.callserver32 test -s files/session.tmp' 2>/dev/null; then break;fi
+    if adb shell 'run-as com.sentongoharuna.callserver40 test -s files/session.tmp' 2>/dev/null; then break;fi
     sleep 1
   done
-  adb shell 'run-as com.sentongoharuna.pulse.camera78 mkdir -p files'
-  adb exec-out run-as com.sentongoharuna.callserver32 cat files/session.tmp | adb shell -T 'run-as com.sentongoharuna.pulse.camera78 sh -c "cat > files/seed77"'
-  adb exec-out run-as com.sentongoharuna.callserver32 cat files/peer.tmp | adb shell -T 'run-as com.sentongoharuna.pulse.camera78 sh -c "cat > files/peer77"'
-  timeout 150s adb shell am instrument -w -e duCheck phone76 "$runner" | tee skin-evidence/phone76.txt
-  adb shell am force-stop com.sentongoharuna.callserver32
+  adb shell 'run-as com.sentongoharuna.pulse.camera79 mkdir -p files'
+  adb exec-out run-as com.sentongoharuna.callserver40 cat files/session.tmp | adb shell -T 'run-as com.sentongoharuna.pulse.camera79 sh -c "cat > files/seed77"'
+  adb exec-out run-as com.sentongoharuna.callserver40 cat files/peer.tmp | adb shell -T 'run-as com.sentongoharuna.pulse.camera79 sh -c "cat > files/peer77"'
+  adb exec-out run-as com.sentongoharuna.callserver40 cat files/third.tmp | adb shell -T 'run-as com.sentongoharuna.pulse.camera79 sh -c "cat > files/third79"'
+  timeout 220s adb shell am instrument -w -e duCheck phone76 "$runner" | tee skin-evidence/phone76.txt
+  adb shell am force-stop com.sentongoharuna.callserver40
   wait "$hostpid" || true
-  for page76 in Dialler Profile Settings Ringing Voice Setup Network Devices Checks TextCall Video Both; do
-    adb exec-out run-as com.sentongoharuna.pulse.camera78 cat "files/$page76-78.png" > "skin-evidence/$page76-78.png"
+  for page76 in Dialler Profile Settings Ringing Voice Setup Network Devices Checks TextCall Video Both Group People Focus; do
+    adb exec-out run-as com.sentongoharuna.pulse.camera79 cat "files/$page76-79.png" > "skin-evidence/$page76-79.png"
   done
   grep -F "OK (1 device tests)" skin-evidence/phone76.txt
-  adb shell am force-stop com.sentongoharuna.pulse.camera78
+  adb shell am force-stop com.sentongoharuna.pulse.camera79
   adb shell wm size 1080x1920
   adb shell wm density 400
   sleep 5

@@ -3,6 +3,7 @@
     <uses-sdk tools:overrideLibrary="org.contentauth.c2pa"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL"/>
@@ -87,6 +88,7 @@
             android:showWhenLocked="true" android:turnScreenOn="true"/>
         <activity android:name=".IslandPhoneSettingsActivity" android:exported="false"/>
         <activity android:name=".IslandAppCallsActivity" android:exported="false"/>
+        <service android:name=".Projection79" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <activity android:name=".IslandLanCallActivity" android:exported="false" android:supportsPictureInPicture="true" android:resizeableActivity="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden"/>
         <service android:name=".IslandAppTelecomService" android:exported="false"

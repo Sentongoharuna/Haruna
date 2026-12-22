@@ -13,11 +13,16 @@ internal class DuRtcLeg(
     private val data:(DuRtcLeg,JSONObject)->Unit,
     private val changed:(DuRtcLeg)->Unit,
     private val failed:(DuRtcLeg)->Unit,
-    iceServers:List<PeerConnection.IceServer> = emptyList()
+    iceServers:List<PeerConnection.IceServer> = emptyList(),
+    outbound79:VideoTrack?=null,private val render79:VideoSink?=null
 ) {
     private val main=Handler(Looper.getMainLooper())
     private var closed=false
     private var incoming:AudioTrack?=null
+    private var picture79:VideoTrack?=null
+    private var duration79=0.0
+    private var energy79=0.0
+    private val rate79=Rate78()
     private var channel:DataChannel?=null
     private val ice=mutableListOf<IceCandidate>()
     private var remoteSet=false
@@ -74,8 +79,12 @@ internal class DuRtcLeg(
         override fun onDataChannel(channel:DataChannel?)=later{if(channel!=null)listen(channel)}
         override fun onRenegotiationNeeded(){}
         override fun onAddTrack(receiver:RtpReceiver?,streams:Array<out MediaStream>?)=later{
-            incoming=receiver?.track() as? AudioTrack
-            incoming?.setEnabled(audible)
+            when(val track=receiver?.track()){
+                is AudioTrack->{incoming=track;track.setEnabled(audible)}
+                is VideoTrack->if(render79!=null && picture79!==track){
+                    picture79?.removeSink(render79);picture79=track;track.addSink(render79)
+                }
+            }
             changed(this@DuRtcLeg)
         }
     }
@@ -83,6 +92,41 @@ internal class DuRtcLeg(
         sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
     },observer))
     init{if(mine!=null)pc.addTrack(mine,listOf("du"))}
+    private val send79=outbound79?.let{pc.addTrack(it,listOf("du"))}
+    private var previous79=-1
+    fun limit79(level:Int){
+        val sender=send79 ?:return
+        if(closed || level==previous79)return
+        runCatching{
+            val params=sender.parameters
+            if(params.encodings.isEmpty())return
+            params.encodings.forEach{
+                it.maxBitrateBps=intArrayOf(175000,460000,930000)[level]
+                it.maxFramerate=intArrayOf(10,16,20)[level]
+                it.scaleResolutionDownBy=if(level==0)2.0 else 1.0
+            }
+            if(sender.setParameters(params))previous79=level
+        }
+    }
+    fun sample79(result:(Double,Int)->Unit){
+        if(closed || !open)return
+        pc.getStats(RTCStatsCollectorCallback{report->
+            val stats=report.statsMap.values
+            val audio=stats.firstOrNull{it.type=="inbound-rtp" && it.members["kind"]=="audio"}?.members
+            val direct=(audio?.get("audioLevel") as? Number)?.toDouble()
+            val d=(audio?.get("totalSamplesDuration") as? Number)?.toDouble() ?:0.0
+            val e=(audio?.get("totalAudioEnergy") as? Number)?.toDouble() ?:0.0
+            val pair=stats.firstOrNull{it.type=="candidate-pair" && it.members["nominated"]==true && it.members["state"]=="succeeded"}
+            val bps=(pair?.members?.get("availableOutgoingBitrate") as? Number)?.toDouble() ?:-1.0
+            val rtt=(pair?.members?.get("currentRoundTripTime") as? Number)?.toDouble() ?:-1.0
+            val loss=stats.filter{it.type=="remote-inbound-rtp"}.mapNotNull{(it.members["fractionLost"] as? Number)?.toDouble()}.maxOrNull() ?:0.0
+            later{
+                val power=if(d>duration79 && e>=energy79)kotlin.math.sqrt((e-energy79)/(d-duration79)) else 0.0
+                duration79=d;energy79=e
+                result(maxOf(direct ?:0.0,power),rate79.sample(bps,rtt,loss))
+            }
+        })
+    }
     fun post(event:JSONObject):Boolean=runCatching{
         val bytes=event.toString().toByteArray()
         open && bytes.size<=63000 && channel!!.send(DataChannel.Buffer(ByteBuffer.wrap(bytes),false))
@@ -180,6 +224,7 @@ internal class DuRtcLeg(
         if(closed)return
         closed=true
         channel?.unregisterObserver();channel?.close();channel?.dispose();channel=null
-        pc.close();pc.dispose()
+        if(render79!=null)picture79?.removeSink(render79)
+        picture79=null;pc.close();pc.dispose()
     }
 }
