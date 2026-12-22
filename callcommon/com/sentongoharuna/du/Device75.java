@@ -59,14 +59,31 @@ public final class Device75 {
         return "du75/purpose/"+room+"/"+from+"/"+to+"/"+expires+"/"+text;
     }
     public static JSONObject hello(String[] config,String nonce,boolean move)throws Exception{
-        return new JSONObject().put("type","hello").put("account",config[1]).put("role",config[2])
+        return new JSONObject().put("v",77).put("type","hello").put("account",config[1]).put("role",config[2])
             .put("ticket",config.length==5?config[4]:"").put("move",move)
             .put("pub",hex(identity().getCertificate().getPublicKey().getEncoded()))
             .put("signature",sign(proof(config[3],nonce,config[1],config[2])));
     }
+    public static boolean address(String host){
+        if(host==null || host.length()>253 || host.isEmpty())return false;
+        if(host.startsWith("[") && host.endsWith("]")){
+            if(!host.matches("\\[[0-9A-Fa-f:]+\\]") || host.indexOf(':')<0)return false;
+            try{return java.net.InetAddress.getByName(host.substring(1,host.length()-1)) instanceof java.net.Inet6Address;}
+            catch(Exception bad){return false;}
+        }
+        String[] parts=host.split("[.]",-1);
+        if(host.matches("[0-9.]+")){
+            if(parts.length!=4 || "0.0.0.0".equals(host))return false;
+            for(String part:parts)if(!part.matches("0|[1-9][0-9]{0,2}") || Integer.parseInt(part)>255)return false;
+            return true;
+        }
+        if(parts.length<2 || !parts[parts.length-1].matches("[a-zA-Z]{2,63}"))return false;
+        for(String part:parts)if(!part.matches("[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"))return false;
+        return true;
+    }
     public static String[] parse(String code,String role){
         String[] t=code.trim().split("[|]",-1);
-        if((t.length!=5 && t.length!=4)|| !t[0].matches("[0-9.]{7,15}") ||
+        if((t.length!=5 && t.length!=4)|| !address(t[0]) ||
             !t[1].matches("[a-zA-Z0-9_.-]{3,48}") || !role.equals(t[2]) ||
             !t[3].matches("[a-f0-9]{64}") || (t.length==5 && !t[4].matches("[a-f0-9]{48}")))
             throw new IllegalArgumentException("Invalid device invitation");

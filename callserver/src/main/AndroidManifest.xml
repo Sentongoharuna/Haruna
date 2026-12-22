@@ -5,8 +5,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <queries><package android:name="com.sentongoharuna.pulse.camera76"/></queries>
-    <application android:label="DU Call Server 3 Preview" android:theme="@android:style/Theme.Material.NoActionBar"
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <queries><package android:name="com.sentongoharuna.pulse.camera77"/></queries>
+    <application android:label="DU Call Server 3.1" android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".ServerActivity" android:exported="true">
             <intent-filter>
@@ -14,6 +15,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".Incoming77" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" />
         <service android:name=".WakeService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
         <service android:name=".CallServerService" android:exported="false"
             android:foregroundServiceType="connectedDevice"/>
