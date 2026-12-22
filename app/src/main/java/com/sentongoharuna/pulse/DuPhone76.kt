@@ -132,7 +132,7 @@ class DuPhone76:Activity(){
         val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
         logo.add76(type76(if(active)"  DU call   " else "  DU  PHONE   ",12,ice76,true).apply{letterSpacing=.05f},-2,32)
         if(active)logo.add76(Wave76(this),46,25)
-        else logo.add76(type76("83",12,mint76,true),-2,28)
+        else logo.add76(type76("84",12,mint76,true),-2,28)
         logo.tap76{if(active)du() else open(IslandPhoneSettingsActivity::class.java)}
         val mid=row76().apply{gravity=Gravity.CENTER}
         mid.add76(logo,-2,36)
@@ -250,13 +250,23 @@ class DuPhone76:Activity(){
         val callRow=row76()
         val simCall=row76().apply{gravity=Gravity.CENTER;background=shape76(mint76,0,24);tag="du76_call";tap76{dial76()}}
         simCall.add76(Icon76(this,"call",night76),24,24)
-        simCall.add76(type76("  Call",17,night76,true),-2,39)
+        simCall.add76(type76("  SIM Call",15,night76,true),-2,39)
         callRow.add76(simCall,0,55,1.25f,3)
-        val appCall=row76().apply{tag="du76_app";gravity=Gravity.CENTER;background=shape76(0xff102e36.toInt(),0xff21564e.toInt(),24);tap76{du(raw)}}
+        val appCall=row76().apply{tag="du76_app";gravity=Gravity.CENTER;background=shape76(0xff102e36.toInt(),0xff21564e.toInt(),24);tap76{
+            if(!Cloud84.privateHost(this@DuPhone76)&&Cloud84.handle(raw).isNotEmpty())open(IslandLanCallActivity::class.java){putExtra("target",raw);putExtra("page","voice84")}else du(raw)
+        }}
         appCall.add76(Icon76(this,"signal",mint76),22,22)
-        appCall.add76(type76("  DU call",16,mint76,true),-2,39)
+        appCall.add76(type76("  DU Voice",15,mint76,true),-2,39)
         callRow.add76(appCall,0,55,1f,3)
         body.add76(callRow)
+        if(!Cloud84.privateHost(this)){
+            val web=row76()
+            web.add76(btn76("DU Video"){
+                open(IslandLanCallActivity::class.java){putExtra("target",raw);putExtra("page","video84")}
+            }.apply{tag="du84_video"},0,45,1.25f,3)
+            web.add76(btn76("Meeting"){startActivity(MeetingReminder80.open(this))}.apply{tag="du84_meeting"},0,45,1f,3)
+            body.add76(web)
+        }
         val side=IslandPhone78.value(this,"side76","Full")
         val frame=FrameLayout(this)
         frame.addView(pageScroll(body),FrameLayout.LayoutParams(if(!wide && side!="Full" && resources.configuration.screenWidthDp>400)dp(372) else -1,-2,

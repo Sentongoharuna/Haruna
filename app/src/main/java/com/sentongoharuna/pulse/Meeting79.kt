@@ -176,7 +176,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             .setNegativeButton("Cancel",null).show()
     }
     private fun join(room:String){
-        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 4.4 and finish any other call");return}
+        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 5.0 and finish any other call");return}
         if(!canShare()){show("Return to the unlocked phone and finish recording first");return}
         pending=room.ifEmpty{"new"}
         if(!send(packet(if(room.isEmpty())"create" else "join",room))){pending="";show("Reconnect to the server");return}
@@ -186,7 +186,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     }
     fun create()=join("")
     fun start(){
-        if(!a.canJoin79()){show("Sign in to DU Call Server 4.4 first");return}
+        if(!a.canJoin79()){show("Sign in to DU Call Server 5.0 first");return}
         val ok=a.groupMic79()
         val dialog=AlertDialog.Builder(a).setTitle("Start a group call")
             .setMessage("Invite up to three online people. Your camera and microphone start off. "+
@@ -223,7 +223,16 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         if(!admin){show("Ask the host for an invitation");return}
         if(current.people.size>=4){show("All four seats are in use");return}
         val options=(a.groupPeers79-current.people.keys-DuDirectory.busy).sorted()
-        if(options.isEmpty()){show("No other Camera 83 phones online");return}
+        if(a.internet84){
+            a.pick76("Add to this call",listOf("Enter DU number")+options.map{Cloud84.label(it)}){i->
+                if(i==0)a.edit76("Add to call","","DU number",32){s->
+                    val h=Cloud84.handle(s)
+                    if(h.isNotEmpty()){a.cloudPeer84(h);invite(h)}else show("Check the DU number")
+                }else invite(options[i-1])
+            }
+            return
+        }
+        if(options.isEmpty()){show("No other Camera 84 phones online");return}
         select("Invite to this call",options.map{"@"+it}){invite(options[it])}
     }
     fun event(e:JSONObject){

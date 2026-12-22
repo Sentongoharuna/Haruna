@@ -264,6 +264,7 @@ class DevelopUgandaGeneralHubActivity : AppCompatActivity() {
         // Only a launcher tap should take this path. Explicit Workflow and widget
         // intents belong here, even when the last used camera was different.
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            Cloud84.launch(this)
             val camera = Intent(this, DevelopUgandaAllProCameraActivity::class.java)
                 .putExtra(DevelopUgandaAllProCameraActivity.RECOVERY_CHECK, recoveryNeedsReview)
             try {

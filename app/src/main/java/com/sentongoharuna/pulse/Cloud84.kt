@@ -1,0 +1,240 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.content.*
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.*
+import android.security.keystore.*
+import android.util.Base64
+import com.sentongoharuna.du.Device75
+import org.json.*
+import java.net.URL
+import java.security.KeyStore
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.crypto.*
+import javax.crypto.spec.GCMParameterSpec
+import javax.net.ssl.HttpsURLConnection
+
+internal object Cloud84 {
+    const val ENDPOINT="https://du-call-network.haruna52.chatgpt.site"
+    private const val alias="du84.recovery"
+    private val io=Executors.newSingleThreadExecutor()
+    private val inbox=Executors.newSingleThreadExecutor()
+    private val handler=Handler(Looper.getMainLooper())
+    private lateinit var app:Context
+    private val prefs get()=app.getSharedPreferences("network84",Context.MODE_PRIVATE)
+    private var event:((JSONObject)->Unit)?=null
+    private var lost:(()->Unit)?=null
+    private var pollPending=false
+    private var gen=0
+    private var clear=false
+    private var failures=0
+    private var heartbeat=0L
+    private var pulse=0L
+    var live=false
+    var listener=false
+    val me get()=prefs.getString("me","").orEmpty()
+    val number get()=if(me.isEmpty())"" else label(me)
+    fun label(h:String)=if(h.matches(Regex("d[1-9][0-9]{8}")))"DU-"+h.drop(1) else h
+    fun handle(raw:String):String{
+        val n=raw.trim().lowercase(java.util.Locale.ROOT).removePrefix("@").replace(Regex("[ -]"),"").removePrefix("du").removePrefix("d")
+        return if(n.matches(Regex("[1-9][0-9]{8}")))"d"+n else ""
+    }
+    fun init(c:Context){app=c.applicationContext}
+    fun privateHost(c:Context)=c.getSharedPreferences("network84",0).getBoolean("private",false)
+    fun alerts(c:Context)=c.getSharedPreferences("network84",0).getBoolean("listen",false)
+    fun local(on:Boolean){prefs.edit().putBoolean("private",on).apply();if(on)listen(false)}
+    fun launch(a:Activity){
+        init(a)
+        if(privateHost(a))return
+        ensure({if(alerts(a)&&!a.isFinishing)listen(true)},{})
+        if(alerts(a))listen(true)
+    }
+    fun listen(on:Boolean){
+        prefs.edit().putBoolean("listen",on).apply()
+        val i=Intent(app,CloudReceiver84::class.java)
+        if(!on){app.stopService(i);return}
+        runCatching{if(Build.VERSION.SDK_INT>=26)app.startForegroundService(i) else app.startService(i)}
+            .onFailure{prefs.edit().putBoolean("listen",false).apply()}
+    }
+    private fun secret(key:String,new:String?=null):String{
+        val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+        val k=ks.getKey(alias,null) as? SecretKey ?:KeyGenerator.getInstance("AES","AndroidKeyStore").run{
+            init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+            generateKey()
+        }
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+        if(new!=null){
+            cipher.init(Cipher.ENCRYPT_MODE,k)
+            check(prefs.edit().putString(key,Base64.encodeToString(cipher.iv+cipher.doFinal(new.toByteArray()),Base64.NO_WRAP)).commit())
+            return new
+        }
+        val raw=Base64.decode(requireNotNull(prefs.getString(key,null)),Base64.NO_WRAP)
+        cipher.init(Cipher.DECRYPT_MODE,k,GCMParameterSpec(128,raw,0,12))
+        return String(cipher.doFinal(raw,12,raw.size-12),Charsets.UTF_8)
+    }
+    // Android KeyStore returns a DER signature. Web Crypto transports fixed-width r and s.
+    private fun signature(text:String):String{
+        val der=Device75.bytes(Device75.sign("DU84\n"+text))
+        check(der.size in 8..72&&der[0].toInt()==48)
+        var pos=2
+        val raw=ByteArray(64)
+        for(i in 0..1){
+            check(der[pos++].toInt()==2)
+            val length=der[pos++].toInt()
+            check(length in 1..33 && pos+length<=der.size)
+            val n=minOf(32,length)
+            System.arraycopy(der,pos+length-n,raw,(i+1)*32-n,n)
+            pos+=length
+        }
+        check(pos==der.size)
+        return Device75.hex(raw)
+    }
+    private class ServiceError(val description:String):Exception()
+    private fun request(data:JSONObject):JSONObject{
+        val settings=app.duSharedPreferences("du.private75",0)
+        if(settings.getBoolean("wifi77",false)){
+            val cm=app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            if(cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)!=true)
+                throw ServiceError("Wi-Fi only · waiting for Wi-Fi")
+        }
+        val body=data.put("nonce",UUID.randomUUID().toString()).put("time",System.currentTimeMillis()).toString()
+        val payload=JSONObject().put("body",body).put("pub",Device75.public84()).put("sig",signature(body)).toString().toByteArray()
+        val c=URL(ENDPOINT+"/v5").openConnection() as HttpsURLConnection
+        try{
+            c.connectTimeout=8500;c.readTimeout=16000;c.instanceFollowRedirects=false
+            c.doOutput=true;c.requestMethod="POST";c.useCaches=false
+            c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(payload.size)
+            c.outputStream.use{it.write(payload)}
+            val ok=c.responseCode==200
+            val result=JSONObject((if(ok)c.inputStream else c.errorStream).bufferedReader().use{it.readText()})
+            if(!ok)throw ServiceError(result.optString("error","Check your DU account"))
+            return result
+        }finally{c.disconnect()}
+    }
+    private fun error(t:Throwable)=(t as? ServiceError)?.description?:"Network unavailable · try again"
+    private fun async(work:()->JSONObject,ok:(JSONObject)->Unit,fail:(String)->Unit){
+        io.execute{
+            try{val v=work();handler.post{ok(v)}}catch(t:Exception){handler.post{fail(error(t))}}
+        }
+    }
+    private fun remember(v:JSONObject):JSONObject{
+        val h=v.getString("h");check(handle(h)==h)
+        val e=prefs.edit()
+        if(h!=me)e.remove("ack").remove("recent").remove("saved")
+        check(e.putString("me",h).putString("card",v.toString()).commit())
+        return v
+    }
+    private fun verifier(s:String)=Device75.digest(("DU84:"+s).toByteArray())
+    fun ensure(ok:(JSONObject)->Unit,fail:(String)->Unit)=async({
+        if(me.isNotBlank())remember(request(JSONObject().put("action","me")))
+        else{
+            val s=if(prefs.contains("secret"))secret("secret")else secret("secret",Device75.random())
+            remember(request(JSONObject().put("action","enrol").put("recovery",verifier(s))))
+        }
+    },ok,fail)
+    fun recover(h:String,code:String,ok:(JSONObject)->Unit,fail:(String)->Unit)=async({
+        val s=secret("new",Device75.random())
+        val res=request(JSONObject().put("action","recover").put("target",h).put("code",code).put("recovery",verifier(s)))
+        secret("secret",s);prefs.edit().remove("new").apply();remember(res)
+    },ok,fail)
+    fun showKey(ok:(String)->Unit,fail:(String)->Unit)=async({JSONObject().put("code",secret("secret"))},{ok(it.getString("code"))},fail)
+    fun card():JSONObject=JSONObject(prefs.getString("card","{}")?:"{}")
+    fun update(name:String,photo:String,quiet:Boolean,ok:(JSONObject)->Unit,fail:(String)->Unit)=async({
+        remember(request(JSONObject().put("action","profile").put("name",name).put("photo",photo).put("quiet",quiet)))
+    },ok,fail)
+    fun find(h:String,ok:(JSONObject)->Unit,fail:(String)->Unit)=async({request(JSONObject().put("action","find").put("target",h))},ok,fail)
+    fun block(h:String,on:Boolean,report:Boolean,ok:(JSONObject)->Unit,fail:(String)->Unit)=async({
+        remember(request(JSONObject().put("action",if(report)"report" else "block").put("target",h).put("on",on)))
+    },ok,fail)
+    fun save(h:String,n:String){
+        val list=saved()
+        if(n.isBlank())list.remove(h)else list.put(h,n.trim().take(65))
+        prefs.edit().putString("saved",list.toString()).apply()
+    }
+    fun saved()=JSONObject(prefs.getString("saved","{}")?:"{}")
+    fun history()=JSONArray(prefs.getString("recent","[]")?:"[]")
+    fun record(h:String,key:String,what:String,at:Long=System.currentTimeMillis()){
+        if(handle(h).isBlank())return
+        val old=history();val list=JSONArray()
+        list.put(JSONObject().put("h",h).put("id",key).put("when",at).put("what",what))
+        for(i in 0 until minOf(old.length(),59)){
+            val v=old.getJSONObject(i)
+            if(v.optString("id")!=key)list.put(v)
+            else if(what=="Missed"&&v.optString("what")!="Missed")return
+        }
+        prefs.edit().putString("recent",list.toString()).apply()
+    }
+    fun clearHistory(){prefs.edit().remove("recent").apply()}
+    fun attach(receive:(JSONObject)->Unit,offline:()->Unit){
+        event=receive;lost=offline;gen++;failures=0;speed()
+    }
+    fun detach(){gen++;event=null;lost=null;live=false}
+    private val tick=Runnable{poll()}
+    fun speed(){pulse=SystemClock.elapsedRealtime()+9000;handler.removeCallbacks(tick);handler.post(tick)}
+    private fun schedule(ms:Long){handler.removeCallbacks(tick);handler.postDelayed(tick,ms)}
+    fun send(e:JSONObject,deliver:(JSONObject)->Unit,failure:(String)->Unit):Boolean{
+        val type=e.optString("type")
+        if(type !in setOf("plan80","rtc","group79"))return false
+        if(type!="plan80")speed()
+        val clone=JSONObject(e.toString())
+        val owner=me
+        async({
+            check(me==owner)
+            request(JSONObject().put("action","send").put("event",clone))
+        },{r->if(owner==me)events(r,deliver)},failure)
+        return true
+    }
+    private fun events(r:JSONObject,action:(JSONObject)->Unit){
+        val stream=r.optJSONArray("events")?:return
+        for(i in 0 until stream.length())action(stream.getJSONObject(i))
+    }
+    private fun poll(){
+        if(pollPending||privateHost(app)||(!listener&&event==null))return
+        if(me.isBlank()){schedule(5000);return}
+        val seq=prefs.getLong("ack",0L);val epoch=gen
+        val beat=live&&SystemClock.elapsedRealtime()-heartbeat>25000
+        val b=JSONObject().put("action","poll").put("ack",seq).put("clear",clear).put("live",beat)
+        pollPending=true
+        inbox.execute{
+            val r=runCatching{request(b)}.getOrNull()
+            handler.post{
+                pollPending=false
+                if(epoch!=gen){schedule(120);return@post}
+                if(r==null){
+                    if(++failures==2)lost?.invoke()
+                    schedule(if(failures<3)1500L else 8500L);return@post
+                }
+                failures=0
+                if(beat)heartbeat=SystemClock.elapsedRealtime()
+                val callback=event
+                val next=r.optLong("ack",seq)
+                var hold=false
+                events(r){v->
+                    val kind=v.optString("kind")
+                    val h=v.optString("from")
+                    if(v.optString("type")=="history84"){
+                        record(h,v.optString("id"),"Missed",v.optLong("at"))
+                    }else if(callback!=null){
+                        if(kind!="offer"||v.optLong("until")>System.currentTimeMillis())callback(v)
+                    }else{
+                        if(kind=="offer"||kind=="ice"||v.optString("op")=="invite")hold=true
+                        CloudReceiver84.incoming(app,v)
+                    }
+                }
+                clear=next>seq&&!hold
+                if(clear)prefs.edit().putLong("ack",next).apply()
+                schedule(when{
+                    live||pulse>SystemClock.elapsedRealtime()->420L
+                    callback!=null->1900L
+                    hold->2600L
+                    else->7000L
+                })
+            }
+        }
+    }
+}

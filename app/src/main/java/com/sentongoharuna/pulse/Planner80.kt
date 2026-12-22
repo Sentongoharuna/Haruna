@@ -88,7 +88,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(ready){
             send("list")
             if(requested)open(token)
-        }else if(requested) a.show("Meetings require DU Call Server 4.4")
+        }else if(requested) a.show("Meetings require DU Call Server 5.0")
     }
     fun connectionLost83(){
         ready=false;calendar82.offline();received.clear();opened.clear()
@@ -117,7 +117,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(a.meeting79.active || a.active() || a.moving()){a.show("Finish the call first");return}
         if(waiting)return
         requested=true;token=input
-        if(!ready){a.show("Connect to DU Call Server 4.4 to open meetings");return}
+        if(!ready){a.show("Connect to DU Call Server 5.0 to open meetings");return}
         requested=false;route("agenda")
         if(token.isNotEmpty())lookup("du-meet://private/"+token)else send("list")
         token=""
@@ -206,7 +206,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         }
         title.text=when(page){"work83"->"Workspace";"tasks83"->"My tasks";"polls83"->"Polls";"files83"->"Documents";"sync"->"Calendar";"topics"->"Agenda";"personal"->"Meeting alerts";"minutes"->"Private minutes";"reports"->"Private reports";"move"->"Move a date";"alerts"->"Reminders";"new"->"Schedule";"detail"->"Meeting";"qr"->"Private invitation";"check"->if(waiting)"Waiting room" else "Before you join";else->"Meetings"}
         back.text=if(waiting)"Leave" else "Back"
-        notice("DU    /    @"+a.ownHandle()+"    ·    Server 4.4")
+        notice("DU    /    @"+a.ownHandle()+"    ·    Server 5.0")
         when(page){
             "work83"->selected()?.let{desk83.show(it,left,right,false)}
             "tasks83","files83","polls83"->desk83.directory(page,left,right,all83){id,section->
@@ -433,7 +433,8 @@ internal class Planner80(private val a:IslandLanCallActivity){
         })
     }
     fun invite(name:String){
-        guest=name.trim().removePrefix("@")
+        guest=if(a.internet84)Cloud84.handle(name)else name.trim().removePrefix("@")
+        if(guest.isBlank()){notice("Enter a DU number");return}
         send("issue"){it.put("to",guest)}
     }
     fun revoke(name:String){send("revoke"){it.put("to",name)}}
@@ -461,9 +462,9 @@ internal class Planner80(private val a:IslandLanCallActivity){
         val box=card(right)
         if(item.has("links")){
             label(box,"PRIVATE GUESTS    /    "+links().length()+" OF 3")
-            line(box,"Each link works only for its named DU account. You approve entry in People.")
-            if(links().length()<3)pair(box,btn("Invite by DU handle","invite"){
-                a.edit76("Enrolled DU account","","@handle",49,::invite)
+            line(box,if(a.internet84)"Enter a DU number. The meeting appears in their agenda. Approve entry in People." else "Each link works only for its named DU account. You approve entry in People.")
+            if(links().length()<3)pair(box,btn(if(a.internet84)"Add DU number" else "Invite by DU handle","invite"){
+                a.edit76(if(a.internet84)"Add a participant" else "Enrolled DU account","",if(a.internet84)"DU-123456789" else "@handle",49,::invite)
             })
             for(name in links().keys().asSequence().toList().sorted()){
                 line(box,"@"+name,17,ice76,true)

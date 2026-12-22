@@ -1,0 +1,97 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.content.*
+import android.os.*
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import org.json.JSONObject
+
+/** Opt-in listener remains in Camera. It never acquires the microphone or camera. */
+class CloudReceiver84:Service(){
+    companion object {
+        private const val calls="du84.calls"
+        private const val alerts="du84.alerts"
+        private const val service="du84.receiver"
+        private const val flag=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        private fun channels(c:Context){
+            if(Build.VERSION.SDK_INT<26)return
+            val manager=requireNotNull(c.getSystemService(NotificationManager::class.java))
+            manager.createNotificationChannel(NotificationChannel(service,"DU incoming call listener",NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(alerts,"DU missed calls and meetings",NotificationManager.IMPORTANCE_DEFAULT))
+            manager.createNotificationChannel(NotificationChannel(calls,"Incoming DU calls",NotificationManager.IMPORTANCE_HIGH).apply{
+                lockscreenVisibility=Notification.VISIBILITY_PRIVATE
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build())
+                enableVibration(true)
+            })
+        }
+        private fun action(c:Context,op:String,h:String="",key:String="")=PendingIntent.getBroadcast(c,(key+op).hashCode(),
+            Intent(c,CloudAction84::class.java).setAction(op).putExtra("peer",h).putExtra("key",key),flag)
+        private fun open(c:Context,op:String,h:String="",key:String="")=PendingIntent.getActivity(c,(op+key).hashCode(),
+            Intent(c,IslandLanCallActivity::class.java).putExtra("ring84",key).putExtra("page",op)
+                .putExtra("target",Cloud84.label(h)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),flag)
+        fun dismiss(c:Context){requireNotNull(c.getSystemService(NotificationManager::class.java)).cancel(8481)}
+        fun incoming(c:Context,e:JSONObject){
+            val m=requireNotNull(c.getSystemService(NotificationManager::class.java))
+            val h=e.optString("from");val key=e.optString("id")
+            val type=e.optString("type")
+            if(e.optString("kind")=="bye"){dismiss(c);return}
+            if(!m.areNotificationsEnabled())return
+            channels(c)
+            val name=Cloud84.label(h)
+            if(e.optString("kind")=="offer"){
+                val left=e.optLong("until")-System.currentTimeMillis()
+                if(left<0L)return
+                val person=Person.Builder().setName(name).setImportant(true).build()
+                val b=NotificationCompat.Builder(c,calls).setSmallIcon(android.R.drawable.sym_call_incoming)
+                    .setContentTitle(name).setCategory(NotificationCompat.CATEGORY_CALL).setOngoing(true)
+                    .setContentText(if(e.optBoolean("video78"))"DU video call" else "DU voice call")
+                    .setStyle(NotificationCompat.CallStyle.forIncomingCall(person,action(c,"decline",h,key),open(c,"answer84",h,key)).setIsVideo(e.optBoolean("video78")))
+                    .setContentIntent(open(c,"ring84",h,key)).setFullScreenIntent(open(c,"ring84",h,key),true)
+                    .setOnlyAlertOnce(true).setTimeoutAfter(left).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                runCatching{m.notify(8481,b.build())};return
+            }
+            val missed=type=="history84"
+            if(!missed&&type!="sync84"&&e.optString("op")!="invite")return
+            if(missed&&System.currentTimeMillis()-e.optLong("at")<44000)return
+            if(type=="sync84"&&e.optString("notice").isBlank())return
+            val note=NotificationCompat.Builder(c,alerts).setSmallIcon(android.R.drawable.sym_call_missed)
+                .setContentTitle(if(missed)"Missed DU call" else "DU meeting")
+                .setContentText(if(missed)name else e.optString("notice","Open DU calls to join"))
+                .setOnlyAlertOnce(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true)
+                .setContentIntent(open(c,if(missed)"callback84" else if(type=="sync84")"meetings" else "ring84",h,key))
+            runCatching{m.notify(key.hashCode(),note.build())}
+        }
+    }
+    override fun onBind(intent:Intent?)=null
+    override fun onCreate(){
+        super.onCreate();Cloud84.init(this);channels(this)
+        val note=NotificationCompat.Builder(this,service).setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setContentTitle("DU calls are on").setContentText("Ready for internet calls · tap to open")
+            .setOngoing(true).setSilent(true).setContentIntent(open(this,"home84"))
+            .addAction(android.R.drawable.ic_media_pause,"Pause",action(this,"pause")).build()
+        startForeground(8480,note)
+        if(!Cloud84.alerts(this)||Cloud84.privateHost(this)){stopSelf();return}
+        Cloud84.listener=true
+        if(Cloud84.me.isBlank())Cloud84.ensure({Cloud84.speed()},{}) else Cloud84.speed()
+    }
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int)=START_STICKY
+    override fun onDestroy(){Cloud84.listener=false;super.onDestroy()}
+}
+class CloudAction84:BroadcastReceiver(){
+    override fun onReceive(c:Context,i:Intent){
+        Cloud84.init(c)
+        if(i.action=="pause"){Cloud84.listen(false);return}
+        if(i.action!="decline")return
+        val h=i.getStringExtra("peer")?:return
+        val key=i.getStringExtra("key")?:return
+        CloudReceiver84.dismiss(c)
+        Cloud84.record(h,key,"Declined")
+        val active=IslandAppCallState.current84()
+        if(active!=null&&active.decline84(key))return
+        Cloud84.send(JSONObject().put("type","rtc").put("kind","bye").put("id",key).put("to",h),{},{})
+    }
+}

@@ -40,6 +40,7 @@ public final class Device75 {
         }
         return (KeyStore.PrivateKeyEntry)ks.getEntry(ALIAS,null);
     }
+    public static String public84() throws Exception { return hex(identity().getCertificate().getPublicKey().getEncoded()); }
     public static String sign(String data)throws Exception{
         Signature s=Signature.getInstance("SHA256withECDSA");s.initSign(identity().getPrivateKey());
         s.update(data.getBytes("UTF-8"));return hex(s.sign());
@@ -59,7 +60,7 @@ public final class Device75 {
         return "du75/purpose/"+room+"/"+from+"/"+to+"/"+expires+"/"+text;
     }
     public static JSONObject hello(String[] config,String nonce,boolean move)throws Exception{
-        return new JSONObject().put("v",83).put("type","hello").put("account",config[1]).put("role",config[2])
+        return new JSONObject().put("v",84).put("type","hello").put("account",config[1]).put("role",config[2])
             .put("ticket",config.length==5?config[4]:"").put("move",move)
             .put("pub",hex(identity().getCertificate().getPublicKey().getEncoded()))
             .put("signature",sign(proof(config[3],nonce,config[1],config[2])));

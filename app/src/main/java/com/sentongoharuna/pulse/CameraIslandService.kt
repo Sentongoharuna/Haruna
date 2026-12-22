@@ -539,7 +539,8 @@ class CameraIslandService:Service() {
                 key(people,"Full dialler","dialFull"){
                     launch(Intent(this,DuPhone76::class.java).putExtra("number",dialNumber))
                 }
-                key(people,"DU call","dialApp"){launch(Intent(this,IslandLanCallActivity::class.java))}
+                key(people,"DU Voice","dialApp"){launch(Intent(this,IslandLanCallActivity::class.java).putExtra("target",dialNumber).putExtra("page","voice84"))}
+                key(row(content),"DU Video","video84"){launch(Intent(this,IslandLanCallActivity::class.java).putExtra("target",dialNumber).putExtra("page","video84"))}
                 key(row(content),"Meetings   ·   Tasks","meet80"){launch(MeetingReminder80.open(this))}
                 key(dialActions,"Call","dialCall"){
                     val value=dialNumber.trim()

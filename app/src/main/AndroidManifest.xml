@@ -109,6 +109,10 @@
                 <data android:scheme="du-meet" android:host="private" android:pathPrefix="/"/>
             </intent-filter>
         </activity>
+        <service android:name=".CloudReceiver84" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled incoming DU internet call listener with persistent pause control"/>
+        </service>
+        <receiver android:name=".CloudAction84" android:exported="false"/>
         <activity android:name=".IslandLanCallActivity" android:exported="false" android:supportsPictureInPicture="true" android:resizeableActivity="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden"/>
         <service android:name=".IslandAppTelecomService" android:exported="false"

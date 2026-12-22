@@ -307,9 +307,12 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
-        key(row(),"dial76","Dialler   ·   DU 83"){
+        key(row(),"dial76","Dialler   ·   DU 84"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
             else message("Finish the take before opening the dialler")
+        }
+        key(row(),"cloud84","DU calls   ·   Voice & video"){
+            if(canLeave()){fold(false);a.startActivity(Intent(a,IslandLanCallActivity::class.java))}
         }
         key(row(),"meet80","Meetings   ·   Tasks"){
             if(canLeave()){fold(false);a.startActivity(MeetingReminder80.open(a))}

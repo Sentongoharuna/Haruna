@@ -101,7 +101,7 @@ internal class MeetingExport82(private val a:IslandLanCallActivity,private val s
                     c.drawText(t,x,y,p)
                 }
                 box(0f,0f,595f,143f,dark)
-                line("DU CAMERA 83     /     PRIVATE REPORT",32f,42f,11f,0xff83e6ce.toInt(),true)
+                line("DU CAMERA 84     /     PRIVATE REPORT",32f,42f,11f,0xff83e6ce.toInt(),true)
                 line("Meeting performance",32f,84f,28f,Color.WHITE,true)
                 line("This device   •   Latest "+rows.size+" meetings   •   Times in UTC",32f,115f,12f,0xffd0e4f0.toInt())
                 val total=rows.sumOf{it.getLong("elapsed")}
@@ -120,7 +120,7 @@ internal class MeetingExport82(private val a:IslandLanCallActivity,private val s
                 line("Breaks are connection interruptions. Fallbacks count automatic switches to audio.",32f,734f,10.5f,grey)
                 line("Participant names, meeting minutes, media and messages are excluded.",32f,753f,10.5f,grey)
                 box(32f,780f,530f,1f,0xffbed1de.toInt())
-                line("DEVELOP UGANDA    /    DU CALL SERVER 4.4",32f,808f,10f,teal,true)
+                line("DEVELOP UGANDA    /    DU CALL SERVER 5.0",32f,808f,10f,teal,true)
                 doc.finishPage(page);doc.writeTo(out)
             }finally{doc.close()}
         }

@@ -27,6 +27,7 @@ object IslandAppCallState {
     @Volatile var diagnostic = ""
     private var screen = WeakReference<IslandLanCallActivity>(null)
 
+    internal fun current84()=screen.get()
     fun attach(activity: IslandLanCallActivity) { screen = WeakReference(activity) }
     fun detach(activity: IslandLanCallActivity) {
         if (screen.get() === activity) screen.clear()

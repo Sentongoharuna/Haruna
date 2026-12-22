@@ -77,7 +77,7 @@ class IslandDialerActivity:Activity() {
         roleStatus.tag="is77_role"
         roleStatus.setOnClickListener{requestPhoneRole()}
         root.addView(roleStatus)
-        button(row(root),"Open DU Phone 83",true){
+        button(row(root),"Open DU Phone 84",true){
             startActivity(Intent(this,DuPhone76::class.java).putExtra("number",number.text.toString()))
         }
         val accessRow=row(root)
