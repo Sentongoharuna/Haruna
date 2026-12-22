@@ -228,4 +228,8 @@ tasks.named("preBuild") { dependsOn(prepareInterviewModels) }
 
 // Test-only branch. Exercise the same LAN relay in the Android test process.
 android.sourceSets.getByName("androidTest").java.srcDir("../callserver/src/main/java")
-dependencies { androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0") }
+dependencies {
+    debugImplementation("com.squareup.okhttp3:okhttp:4.12.0")
+    debugImplementation("com.squareup.okio:okio:3.6.0")
+    androidTestImplementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+}

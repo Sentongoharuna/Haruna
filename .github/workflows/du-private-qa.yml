@@ -28,8 +28,8 @@ jobs:
       - name: Prepare the same checked English model for offline Android testing
         run: |
           set -eu
-          if curl -fLsS --max-time 85 -o /tmp/model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip ||
-             curl -fLsS --max-time 85 -o /tmp/model.zip https://huggingface.co/rhasspy/vosk-models/resolve/main/en/vosk-model-small-en-us-0.15.zip; then
+          if curl -fLsS --max-time 85 -o /tmp/model.zip https://huggingface.co/rhasspy/vosk-models/resolve/main/en/vosk-model-small-en-us-0.15.zip ||
+             curl -fLsS --max-time 160 -o /tmp/model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip; then
              echo '30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498  /tmp/model.zip' | sha256sum -c -
              unzip -q /tmp/model.zip -d /tmp
              mv /tmp/vosk-model-small-en-us-0.15 /tmp/du-speech-en15
