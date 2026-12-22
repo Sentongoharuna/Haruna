@@ -4,7 +4,7 @@ name: DU Camera 69 - Full Phone role and call screen
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29882-camera69-*']
+    branches: ['codex/du29882-camera69-*', 'codex/du-appcalls-foundation']
 
 permissions:
   contents: read
