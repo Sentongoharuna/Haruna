@@ -7,8 +7,8 @@ android {
         applicationId = "com.sentongoharuna.callserver"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1-targeted-lan"
+        versionCode = 3
+        versionName = "1.2-text-ack"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

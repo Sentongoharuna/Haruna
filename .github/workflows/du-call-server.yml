@@ -1,7 +1,7 @@
-name: DU Call Server targeted LAN APK
+name: DU Call Server text acknowledgements LAN APK
 on:
   push:
-    branches: ['codex/du29884-camera71-targeted']
+    branches: ['codex/du29886-camera73-contacts-text']
   workflow_dispatch:
 permissions:
   contents: read

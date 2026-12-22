@@ -105,7 +105,7 @@ public final class CallServerService extends Service {
                     return;
                 }
                 if (!(type.equals("invite") || type.equals("identity") || type.equals("offer") || type.equals("answer") ||
-                    type.equals("ice") || type.equals("hangup") || type.equals("text") ||
+                    type.equals("ice") || type.equals("hangup") || type.equals("text") || type.equals("text_ack") ||
                     type.equals("consent") || type.equals("handoff_request") ||
                     type.equals("handoff_ready"))) return;
                 String account = accounts.get(socket);

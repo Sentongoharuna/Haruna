@@ -20,6 +20,7 @@ object IslandAppCallState {
         private set
     @Volatile var muted = false
     @Volatile var audioRoute = "Device"
+    @Volatile var controlDevice = "Phone"
     @Volatile var startedAt = 0L
         private set
     @Volatile var diagnostic = ""
@@ -38,7 +39,7 @@ object IslandAppCallState {
         if (next == Stage.IDLE || next == Stage.ENDED || next == Stage.SERVER_PAIRED) {
             startedAt = 0L
             if(next == Stage.IDLE || next == Stage.SERVER_PAIRED){
-                displayName="";callPurpose="";photo=null;muted=false
+                displayName="";callPurpose="";photo=null;muted=false;controlDevice="Phone"
             }
         }
     }
@@ -47,6 +48,7 @@ object IslandAppCallState {
     }
     fun silence(): Boolean = screen.get()?.let { it.islandSilence(); true } ?: false
     fun toggleMute(): Boolean = screen.get()?.let { it.islandToggleMute(); true } ?: false
+    fun systemMute(value:Boolean){muted=value;screen.get()?.islandSystemMute(value)}
     fun answer(): Boolean = screen.get()?.isFinishing?.takeIf { !it }?.let {
         screen.get()?.islandAnswer(); true
     } ?: false

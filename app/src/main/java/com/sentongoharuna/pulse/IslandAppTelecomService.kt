@@ -69,7 +69,8 @@ class IslandAppTelecomService : Service() {
                         callCapabilities = 0
                     )
                     manager.addCall(attributes,
-                        { if(!IslandAppCallState.answer()) throw IllegalStateException("App call no longer ringing") },
+                        { IslandAppCallState.controlDevice="Telecom remote control"
+                            if(!IslandAppCallState.answer()) throw IllegalStateException("App call no longer ringing") },
                         { if(!finishing) IslandAppCallState.end() },
                         { /* Media is controlled by its connected WebRTC peer. */ },
                         { /* No hold capability advertised for this LAN call. */ }
@@ -78,7 +79,7 @@ class IslandAppTelecomService : Service() {
                         val callScope=this
                         tasks.launch { callScope.availableEndpoints.collect { endpoints = it } }
                         tasks.launch { callScope.currentCallEndpoint.collect { IslandAppCallState.audioRoute = it.name.toString() } }
-                        tasks.launch { callScope.isMuted.collect { IslandAppCallState.muted = it } }
+                        tasks.launch { callScope.isMuted.collect { IslandAppCallState.systemMute(it) } }
                     }
                 } catch (error: Exception) {
                     IslandAppCallState.diagnostic = "Telecom registration failed: ${error.javaClass.simpleName}"

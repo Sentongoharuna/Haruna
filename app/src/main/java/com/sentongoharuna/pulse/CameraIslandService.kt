@@ -668,6 +668,7 @@ class CameraIslandService:Service() {
                 ((System.currentTimeMillis()-it)/1000).coerceAtLeast(0L)}
             host.addView(text(if(elapsed!=null)"Voice connected · ${elapsed/60}:${(elapsed%60).toString().padStart(2,'0')}" else "Connecting media…",17f,look.ink))
             host.addView(text("Audio · ${IslandAppCallState.audioRoute} · Microphone ${if(IslandAppCallState.muted)"muted" else "on"}",12f,look.ink))
+            host.addView(text("Control · ${IslandAppCallState.controlDevice}",11f,look.ink))
             phoneAction(actions,"Open call","appOpen",false){launch(Intent(this,IslandLanCallActivity::class.java))}
             phoneAction(row(host),if(IslandAppCallState.muted)"Unmute" else "Mute","appMute",false){IslandAppCallState.toggleMute()}
             phoneAction(row(host),"Speaker","appSpeaker",false){IslandAppTelecomService.current?.requestRoute("speaker")}

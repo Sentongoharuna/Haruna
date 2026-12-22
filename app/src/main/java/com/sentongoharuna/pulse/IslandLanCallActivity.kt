@@ -55,6 +55,12 @@ class IslandLanCallActivity : Activity() {
     private lateinit var textInput: EditText
     private lateinit var status: TextView
     private lateinit var messages: TextView
+    private lateinit var textPanel: LinearLayout
+    private val pendingText=linkedMapOf<String,String>()
+    private val receivedText=mutableSetOf<String>()
+    private val transcript=mutableListOf<String>()
+    private var textOnly=false
+    private var exportPermission=false
     private lateinit var answer: Button
     private var socket: WebSocketClient? = null
     private var factory: PeerConnectionFactory? = null
@@ -113,6 +119,7 @@ class IslandLanCallActivity : Activity() {
         account = field("My app-call handle (3–48 letters/numbers)")
         account.setText(prefs.getString("phone.appCall.handle", ""))
         target = field("Person to call · their app-call handle")
+        target.setText(intent.getStringExtra("target") ?: prefs.getString("phone.appCall.target", ""))
         displayName = field("My display name for this app call")
         displayName.setText(prefs.getString("phone.appCall.displayName", ""))
         callPurpose = field("Call purpose (optional · shown as caller-supplied)")
@@ -136,16 +143,31 @@ class IslandLanCallActivity : Activity() {
             islandToggleMute()
         }
         button("End voice call") { send(JSONObject().put("type", "hangup")); endCall() }
-        textInput = field("Live text during the app call")
+        textPanel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL
+            background=plate15(skin.page,skin.border,skin.corners);setPadding(dp(8),dp(8),dp(8),dp(8))}
+        body.addView(textPanel,LinearLayout.LayoutParams(-1,dp(340)))
+        textInput = EditText(this).apply{hint="Live text · voice optional";textSize=20f
+            setTextColor(skin.ink);setHintTextColor(skin.accent);minHeight=dp(58)}
+        textPanel.addView(textInput)
         button("Send live text") {
             val text = textInput.text.toString().trim().take(1000)
             if (connected && text.isNotEmpty()) {
-                send(JSONObject().put("type", "text").put("body", text))
-                append("Me: $text"); textInput.text.clear()
+                val id=java.util.UUID.randomUUID().toString()
+                pendingText[id]=text
+                sendText(id,text)
+                append("Me: $text · sent")
+                textInput.text.clear()
             } else show("Connect both clients before sending text")
         }
-        messages = TextView(this).apply { setTextColor(skin.ink); textSize = 16f }
-        body.addView(messages)
+        button("Text-only participation · off") {textOnly=!textOnly
+            audio?.setEnabled(!textOnly && !muted)
+            IslandAppCallState.muted=textOnly || muted
+            show(if(textOnly)"Voice muted · text active" else "Voice active · text available")}
+        button("Quick text · Please give me a moment") {textInput.setText("Please give me a moment")}
+        button("Text size · larger") {messages.textSize=if(messages.textSize / resources.displayMetrics.scaledDensity > 23)18f else 26f}
+        button("Export text transcript · permission required") {requestTranscriptExport()}
+        messages = TextView(this).apply { setTextColor(skin.ink); textSize = 20f;minHeight=dp(185) }
+        textPanel.addView(ScrollView(this).apply{addView(messages)},LinearLayout.LayoutParams(-1,0,1f))
         show("Disconnected · open this page on two phones")
         IslandAppCallState.attach(this)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
@@ -155,6 +177,13 @@ class IslandLanCallActivity : Activity() {
     private fun show(value: String) = runOnUiThread { status.text = value }
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==712 && resultCode==RESULT_OK && data?.data!=null && exportPermission){
+            runCatching{contentResolver.openOutputStream(data.data!!)?.bufferedWriter()?.use{out->
+                transcript.forEach{out.appendLine(it)}
+            }}.onSuccess{show("Transcript saved with both participants' consent")}
+                .onFailure{show("Transcript export failed")}
+            exportPermission=false
+        }
         if(requestCode==711 && resultCode==RESULT_OK && data?.data!=null) runCatching {
             val raw=contentResolver.openInputStream(data.data!!).use{BitmapFactory.decodeStream(it)}
                 ?: error("Photo unreadable")
@@ -166,7 +195,25 @@ class IslandLanCallActivity : Activity() {
             show(if(selectedPhoto.isNotEmpty())"App-call photo ready" else "Choose a smaller photo")
         }.onFailure{show("Could not read that image")}
     }
-    private fun append(value: String) = runOnUiThread { messages.append("$value\n") }
+    private fun append(value: String) = runOnUiThread { messages.append("$value\n");transcript.add(value) }
+    private fun sendText(id:String,body:String){send(JSONObject().put("type","text").put("id",id).put("body",body))}
+    private fun retryText(){if(remoteAccount.isNotBlank())pendingText.forEach{(id,body)->sendText(id,body)}}
+    private fun requestTranscriptExport(){
+        if(remoteAccount.isBlank() || IslandAppCallState.stage!=IslandAppCallState.Stage.ACTIVE){
+            show("Connect a call before requesting transcript consent");return
+        }
+        android.app.AlertDialog.Builder(this).setTitle("Export call text")
+            .setMessage("Your messages and the other participant's messages will be saved. Ask their permission now?")
+            .setPositiveButton("Request"){_,_->send(JSONObject().put("type","consent")
+                .put("purpose","text-export").put("allow",false).put("request",true))
+                show("Waiting for participant's permission")}
+            .setNegativeButton("Cancel",null).show()
+    }
+    private fun createTranscript(){exportPermission=true
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
+            .putExtra(Intent.EXTRA_TITLE,"DU-call-text.txt"),712)
+    }
     private fun connect() {
         val address = host.text.toString().trim()
         val secret = key.text.toString().trim()
@@ -343,7 +390,7 @@ class IslandLanCallActivity : Activity() {
                 }.getOrNull()
                 IslandAppCallState.identity(event.optString("name"),event.optString("purpose"),image)
             }
-            "registered" -> { registered = true; show("Server paired · handle registered · ${event.optString("account")}") }
+            "registered" -> { registered = true; retryText();show("Server paired · handle registered · ${event.optString("account")}") }
             "peer_found" -> {
                 IslandAppCallState.update(IslandAppCallState.Stage.PEER_FOUND, event.optString("account"))
                 show("Peer found · ${event.optString("account")}")
@@ -369,7 +416,26 @@ class IslandLanCallActivity : Activity() {
                 if (peer?.remoteDescription == null) synchronized(pendingIce) { pendingIce.add(ice) }
                 else peer?.addIceCandidate(ice)
             }
-            "text" -> append("Peer: ${event.optString("body").take(1000)}")
+            "text" -> {
+                val id=event.optString("id")
+                if(id.isBlank() || receivedText.add(id))append("Peer: ${event.optString("body").take(1000)}")
+                if(id.isNotBlank())send(JSONObject().put("type","text_ack").put("id",id))
+            }
+            "text_ack" -> {
+                val id=event.optString("id")
+                if(pendingText.remove(id)!=null)append("Message delivered · ${id.take(8)}")
+            }
+            "consent" -> if(event.optString("purpose")=="text-export"){
+                if(event.optBoolean("request"))runOnUiThread{
+                    android.app.AlertDialog.Builder(this).setTitle("Allow text transcript export?")
+                        .setMessage("The other participant wants to save this call's text messages.")
+                        .setPositiveButton("Allow"){_,_->send(JSONObject().put("type","consent")
+                            .put("purpose","text-export").put("allow",true))}
+                        .setNegativeButton("Decline"){_,_->send(JSONObject().put("type","consent")
+                            .put("purpose","text-export").put("allow",false))}.show()
+                }else if(event.optBoolean("allow"))runOnUiThread{createTranscript()}
+                else show("Participant declined transcript export")
+            }
             "hangup" -> { endCall(); show("Peer ended the voice call") }
         }
     }
@@ -399,6 +465,10 @@ class IslandLanCallActivity : Activity() {
     internal fun islandToggleMute() = runOnUiThread {
         muted=!muted;audio?.setEnabled(!muted);IslandAppCallState.muted=muted
         show(if(muted)"Microphone muted" else "Microphone active")
+    }
+    internal fun islandSystemMute(value:Boolean)=runOnUiThread {
+        muted=value;audio?.setEnabled(!value && !textOnly)
+        show(if(value)"Microphone muted by system" else "Microphone active")
     }
     private fun silenceRingtone(){runCatching{ringtone?.stop()};ringtone=null}
     internal fun islandDecline() = runOnUiThread {

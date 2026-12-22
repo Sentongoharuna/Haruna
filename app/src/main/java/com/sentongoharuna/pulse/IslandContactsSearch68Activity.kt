@@ -130,7 +130,8 @@ class IslandContactsSearch68Activity:Activity(){
         }
     }
     private fun options(item:Entry){
-        val commands=arrayOf("Pin / unpin","Contact ringtone","Preferred outgoing SIM","Edit contact")
+        val commands=arrayOf("Pin / unpin","Contact ringtone","Preferred outgoing SIM","DU app-call handle",
+            "Make preferred number","Island contact colour","Edit contact")
         android.app.AlertDialog.Builder(this).setTitle(item.name).setItems(commands){_,which->when(which){
             0->{IslandPhone67.flag(this,"pin",item.number,!IslandPhone67.flag(this,"pin",item.number));render()}
             1->ringtone(item)
@@ -141,7 +142,19 @@ class IslandContactsSearch68Activity:Activity(){
                     .setItems(accounts.map{telecom.getPhoneAccount(it)?.label?.toString() ?:it.id}.toTypedArray())
                     {_,index->IslandPhone67.put(this,"sim",item.number,accounts[index].id);render()}.show()
             }
-            3->startActivity(Intent(Intent.ACTION_EDIT,Uri.withAppendedPath(
+            3->{val input=EditText(this).apply{setText(IslandPhone67.get(this@IslandContactsSearch68Activity,"appHandle",item.number));hint="DU handle"}
+                android.app.AlertDialog.Builder(this).setTitle("DU handle for ${item.name}").setView(input)
+                    .setPositiveButton("Save"){_,_->val handle=input.text.toString().trim()
+                        if(handle.isEmpty() || Regex("[a-zA-Z0-9_.-]{3,48}").matches(handle)){
+                            IslandPhone67.put(this,"appHandle",item.number,handle);render()
+                        }else android.widget.Toast.makeText(this,"Use 3–48 letters, numbers, dots or dashes",android.widget.Toast.LENGTH_SHORT).show()
+                    }.setNegativeButton("Cancel",null).show()
+            }
+            4->{IslandPhone67.put(this,"preferred",item.id.toString(),item.number);render()}
+            5->{val colours=arrayOf("Default","Cyan","Amber","Green","Violet")
+                android.app.AlertDialog.Builder(this).setTitle("Island colour for ${item.name}")
+                    .setItems(colours){_,index->IslandPhone67.put(this,"colour",item.number,colours[index]);render()}.show()}
+            6->startActivity(Intent(Intent.ACTION_EDIT,Uri.withAppendedPath(
                 ContactsContract.Contacts.CONTENT_URI,item.id.toString())))
         }}.show()
     }
@@ -183,7 +196,8 @@ class IslandContactsSearch68Activity:Activity(){
             it.organisation.contains(term,true) || it.nickname.contains(term,true) || it.label.contains(term,true) ||
             IslandPhone67.get(this,"group",it.number).contains(term,true))}
             .sortedWith(compareByDescending<Entry>{IslandPhone67.flag(this,"pin",it.number)}
-                .thenByDescending{it.starred}.thenBy{it.name.lowercase()})
+                .thenByDescending{it.starred}.thenBy{it.name.lowercase()}
+                .thenByDescending{IslandPhone67.get(this,"preferred",it.id.toString())==it.number})
         count.text="${matches.size} numbers · ${matches.map{it.id}.distinct().size} contacts"
         for(item in matches.take(shown)){
             val group=IslandPhone67.get(this,"group",item.number)
@@ -193,9 +207,16 @@ class IslandContactsSearch68Activity:Activity(){
                 telecom.getPhoneAccount(it)?.label?.toString() ?:it.id} ?:sim
             val meta=listOf(item.nickname,item.organisation,group,item.label,
                 if(simName.isBlank())"" else "Preferred SIM: $simName").filter{it.isNotBlank()}.joinToString(" · ")
+            val handle=IslandPhone67.get(this,"appHandle",item.number)
             val title=(if(IslandPhone67.flag(this,"pin",item.number))"★  " else "")+item.name+
-                "\n${item.number}"+(if(meta.isBlank())"" else "\n$meta")
+                "\n${item.number}"+(if(meta.isBlank())"" else "\n$meta")+
+                (if(IslandPhone67.get(this,"preferred",item.id.toString())==item.number)" · Preferred" else "")+
+                (if(handle.isBlank())"" else "\nDU @$handle · availability not checked")
             val view=tile(title,item.starred)
+            val colour=IslandPhone67.get(this,"colour",item.number)
+            if(colour.isNotBlank() && colour!="Default")view.setTextColor(when(colour){
+                "Amber"->0xffffbb55.toInt();"Green"->0xff66d6a5.toInt();"Violet"->0xffb69cff.toInt()
+                else->0xff67d9e8.toInt()})
             if(term.isNotBlank()){
                 val marked=android.text.SpannableString(title)
                 var at=title.indexOf(term,ignoreCase=true)
@@ -217,6 +238,10 @@ class IslandContactsSearch68Activity:Activity(){
             },LinearLayout.LayoutParams(dp(48),dp(48)))
             contactRow.addView(view,LinearLayout.LayoutParams(0,-2,1f))
             results.addView(contactRow,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
+            if(handle.isNotBlank())results.addView(tile("DU app call · @$handle").apply{
+                setOnClickListener{startActivity(Intent(this@IslandContactsSearch68Activity,IslandLanCallActivity::class.java)
+                    .putExtra("target",handle).putExtra("contact",item.name))}
+            })
         }
         if(matches.size>shown)results.addView(tile("Show more · ${matches.size-shown} remaining",true).apply{
             setOnClickListener{shown+=100;render()}
