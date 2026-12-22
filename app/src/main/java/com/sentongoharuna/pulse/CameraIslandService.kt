@@ -539,7 +539,7 @@ class CameraIslandService:Service() {
                     launch(Intent(this,DuPhone76::class.java).putExtra("number",dialNumber))
                 }
                 key(people,"DU call","dialApp"){launch(Intent(this,IslandLanCallActivity::class.java))}
-                key(row(content),"Meetings   ·   Schedule & join","meet80"){launch(MeetingReminder80.open(this))}
+                key(row(content),"Meetings   ·   Agenda & RSVP","meet80"){launch(MeetingReminder80.open(this))}
                 key(dialActions,"Call","dialCall"){
                     val value=dialNumber.trim()
                     if(value.isNotEmpty() && value.matches(Regex("[+0-9*#() .-]{1,32}")))

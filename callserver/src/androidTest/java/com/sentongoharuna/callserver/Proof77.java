@@ -32,6 +32,20 @@ public class Proof77 extends Instrumentation {
         if(!CallServerService.running)throw new IOException("Could not start "+CallServerService.error);
         return CallServerService.relay;
     }
+    private volatile String planId="";
+    private void expectUpdate(String expected)throws Exception{
+        for(int j=0;j<60;j++){
+            for(android.service.notification.StatusBarNotification entry:getTargetContext().getSystemService(NotificationManager.class).getActiveNotifications()){
+                Notification n=entry.getNotification();
+                if(entry.getId()==83 && expected.contentEquals(n.extras.getCharSequence(Notification.EXTRA_TITLE,""))){
+                    if(n.extras.toString().contains("Secret subject"))throw new IOException("Private title leaked");
+                    return;
+                }
+            }
+            Thread.sleep(120);
+        }
+        throw new IOException("Missing receiver update "+expected);
+    }
     private void signIn(String[] cfg)throws Exception{
         CountDownLatch connected=new CountDownLatch(1);
         client=new WebSocketClient(URI.create("wss://127.0.0.1:8765/v2/call")){
@@ -42,6 +56,7 @@ public class Proof77 extends Instrumentation {
                 try{
                     JSONObject e=new JSONObject(data);
                     if(e.getString("type").equals("challenge"))send(Device75.hello(cfg,e.getString("nonce"),false).toString());
+                    else if(e.optString("type").equals("plan80") && !e.optString("focus").isEmpty())planId=e.getString("focus");
                     else if(e.optString("type").equals("group79") && e.optString("op").equals("state"))group=e.getString("id");
                     else if(e.optString("kind").equals("bye"))ended=e.getString("id");
                     else if(e.getString("type").equals("registered")){number=e.getString("number");connected.countDown();}
@@ -109,6 +124,17 @@ public class Proof77 extends Instrumentation {
                 if(!WakeService.state.startsWith("Listening"))throw new IOException("Receiver did not start");
                 signIn(Device75.parse(r.invite("office","phone",false),"phone"));
                 capture("Alerts-77");
+                planId="";
+                client.send(new JSONObject().put("type","plan80").put("op","save").put("wall",wall)
+                    .put("zone","Africa/Kampala").put("repeat","weekly").put("title","Secret subject").toString());
+                for(int j=0;j<60 && planId.isEmpty();j++)Thread.sleep(100);
+                if(planId.isEmpty())throw new IOException("No meeting id");
+                JSONObject change=new JSONObject().put("type","plan80").put("id",planId).put("to","studio");
+                client.send(change.put("op","issue").toString());expectUpdate("New meeting invitation");
+                long stamp=java.time.LocalDateTime.parse(wall).atZone(java.time.ZoneId.of("Africa/Kampala")).toInstant().toEpochMilli();
+                client.send(change.put("op","move").put("at",stamp).put("newAt",stamp+1200000).toString());
+                expectUpdate("Meeting time changed");
+                client.send(change.put("op","delete").toString());expectUpdate("Meeting cancelled");
                 String id=java.util.UUID.randomUUID().toString();
                 client.send(new JSONObject().put("type","rtc").put("kind","offer").put("mode","call")
                     .put("id",id).put("to","studio").put("name","Do not show").toString());

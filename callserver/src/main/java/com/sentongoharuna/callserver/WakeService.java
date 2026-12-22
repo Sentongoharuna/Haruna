@@ -123,6 +123,17 @@ public final class WakeService extends Service {
         if(!online)return;
         String id=e.optString("id");
         if("cancel".equals(type) && (ringing.equals(id)||id.isEmpty())){clear();return;}
+        if("agenda81".equals(type)){
+            nm.createNotificationChannel(new NotificationChannel("du_changes81","Meeting changes",NotificationManager.IMPORTANCE_DEFAULT));
+            Intent intent=new Intent("com.sentongoharuna.AGENDA81").setClassName(
+                "com.sentongoharuna.pulse.camera81","com.sentongoharuna.pulse.MeetingLink80");
+            Notification note=new Notification.Builder(this,"du_changes81").setSmallIcon(android.R.drawable.ic_menu_today)
+                .setContentTitle(e.optString("notice","DU agenda updated")).setContentText("Open DU Camera to refresh your agenda and reminders")
+                .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentIntent(PendingIntent.getActivity(this,83,intent,PendingIntent.FLAG_IMMUTABLE)).build();
+            try{nm.notify(id,83,note);}catch(SecurityException denied){state="Allow meeting notifications";foreground();}
+            return;
+        }
         boolean group="groupWake80".equals(type);
         if((!group && !"wake".equals(type)) || id.equals(ringing) || !id.matches("[a-f0-9-]{36}"))return;
         long left=Math.min(group?90000:45000,e.optLong("until")-System.currentTimeMillis());

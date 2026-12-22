@@ -162,7 +162,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun request(withCamera:Boolean){
             if(!idle || !ready()){show("Return to your connected call to request video");return}
-            if(remote() !in videoPeers78){show("Video needs Camera 80 online on both phones");return}
+            if(remote() !in videoPeers78){show("Video needs Camera 81 online on both phones");return}
             val id=newDuId()
             if(!gate.request(id,true,SystemClock.elapsedRealtime()))return
             share=withCamera
@@ -559,7 +559,14 @@ class IslandLanCallActivity : Activity() {
             panel.pad76(4,2)
             val title=row76()
             title.add76(type76("DU calls",29,ice76,true),0,48,1f)
-            title.add76(btn76("Meetings"){planner80.open()}.apply{tag="du80_open"},108,48,m=2)
+            val meet=row76().apply{
+                tag="du80_open";gravity=Gravity.CENTER;contentDescription="Open meetings"
+                background=shape76(0xff102b33.toInt(),0xff2c625d.toInt(),16)
+                tap76{planner80.open()}
+            }
+            meet.add76(Orbit81(ctx),44,37)
+            meet.add76(type76("Meetings",14,mint76,true),-2,42)
+            title.add76(meet,130,48,m=2)
             panel.add76(title,m=4)
             panel.add76(row76(),h=1,m=3)
             panel.add76(columns)
@@ -635,7 +642,7 @@ class IslandLanCallActivity : Activity() {
                     second.add76(deviceAction)
                     second.add76(cards)
                     second.add76(buttons(btn76("Refresh"){
-                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 4.1")
+                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 4.2")
                     },btn76("Pair for handoff"){if(registered)pairDevice() else show("Sign in first")}))
                     second.add76(btn76("Forget this sign-in"){
                         AlertDialog.Builder(ctx).setTitle("Clear this sign-in?")
@@ -664,7 +671,7 @@ class IslandLanCallActivity : Activity() {
             sub.text=when{
                 registered->"@"+mine+"   ·   "+host.text+"   ·   Encrypted"
                 profile.contains("profile")->"Saved device   ·   "+host.text
-                else->"Use a one-time invitation from DU Call Server 4.1."
+                else->"Use a one-time invitation from DU Call Server 4.2."
             }
             fields.visibility=if(registered)View.GONE else View.VISIBLE
             scan.visibility=fields.visibility
@@ -695,7 +702,7 @@ class IslandLanCallActivity : Activity() {
             if(tab!=1)return
             cards.removeAllViews();deviceAction.removeAllViews()
             if(!registered || !modern77){
-                cards.add76(note("Connect to DU Call Server 4.1 to check devices and manage access."));return
+                cards.add76(note("Connect to DU Call Server 4.2 to check devices and manage access."));return
             }
             if(owner77==mine)deviceAction.add76(btn76("＋   Link another phone or tablet"){
                 edit76("Link a device","","Device name",28){label->
@@ -840,7 +847,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun button(title:String,fn:()->Unit)=action(title,fn).also{body.addView(it,LinearLayout.LayoutParams(-1,-2))}
         body.addView(TextView(this).apply{
-            text="More call options   ·   DU 80"
+            text="More call options   ·   DU 81"
             setTextColor(skin.ink);textSize=15f
         })
         wifiOnly=profile.getBoolean("wifi77",true)
@@ -1100,6 +1107,7 @@ class IslandLanCallActivity : Activity() {
         if(link!=null || move.busy || inGroup79()){show("Finish this call or move first");return}
         disconnect()
         MeetingReminder80.update(this,emptyList())
+        Reports81.clear(this)
         profile.edit().remove("profile").apply()
         prefs.edit().remove("phone.appCall.handle").remove("phone.appCall.target")
             .remove("phone68.search").remove("phone68.recent").apply()
@@ -1110,7 +1118,7 @@ class IslandLanCallActivity : Activity() {
         if(((link!=null || inGroup79()) && !retry77) || move.busy || (savedOnly && (registered || socket!=null)))return
         val ticket=if(savedOnly)"" else key.text.toString().trim()
         val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
-        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 4.1");return}
+        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 4.2");return}
         if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
         if(!retry77)disconnect()
         wanted77=ticket.isEmpty() && profile.contains("profile")
@@ -1317,11 +1325,12 @@ class IslandLanCallActivity : Activity() {
                 generation79=e.optInt("generation")>=79
                 modern77=e.optInt("generation")>=77
                 owner77=e.optString("owner",mine);number77=e.optString("number")
+                if(profile.getString("profile","")!=invited)Reports81.clear(this)
                 profile.edit().putString("profile",invited).putBoolean("auto77",true).apply()
                 prefs.edit().putString("phone.appCall.handle",mine).apply()
                 key.text.clear();issuer=e.optBoolean("business");refreshTurn(e)
                 registered=true;DuDirectory.online=true
-                planner80.registered(e.optInt("generation")>=80)
+                planner80.registered(e.optInt("generation")>=81)
                 groupRelay79(JSONObject().put("type","visible80").put("on",visible78))
                 if(inGroup79())meeting79.rejoin()
                 else if(link==null)IslandAppCallState.update(IslandAppCallState.Stage.SERVER_PAIRED)
@@ -1449,7 +1458,7 @@ class IslandLanCallActivity : Activity() {
         if(!registered || who !in DuDirectory.available || move.busy || link!=null){
             show("Choose an available DU number or @handle");return
         }
-        if(video!=null && who !in videoPeers78){show("Video needs Camera 80 open on both phones and Server 4.1");return}
+        if(video!=null && who !in videoPeers78){show("Video needs Camera 81 open on both phones and Server 4.2");return}
         if(!textOnly && !requireMic())return
         initial78=video
         prefs.edit().putString("phone.appCall.target",who)

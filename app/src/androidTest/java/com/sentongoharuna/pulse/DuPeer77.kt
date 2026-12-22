@@ -45,7 +45,7 @@ internal class DuPeer77(code:String):WebSocketClient(URI("wss://127.0.0.1:8765/v
                 val signer=Signature.getInstance("SHA256withECDSA")
                 signer.initSign(key.private)
                 signer.update(Device75.proof(cfg[3],e.getString("nonce"),cfg[1],cfg[2]).toByteArray())
-                send(JSONObject().put("type","hello").put("v",80).put("video78",true).put("account",cfg[1]).put("role",cfg[2])
+                send(JSONObject().put("type","hello").put("v",81).put("video78",true).put("account",cfg[1]).put("role",cfg[2])
                     .put("ticket",cfg[4]).put("pub",Device75.hex(key.public.encoded))
                     .put("signature",Device75.hex(signer.sign())).toString())
             }
@@ -58,6 +58,7 @@ internal class DuPeer77(code:String):WebSocketClient(URI("wss://127.0.0.1:8765/v
     @Volatile var plans80=org.json.JSONArray()
     fun plan80(op:String){
         val e=JSONObject().put("type","plan80").put("op",op).put("to","studio")
+        if(op=="rsvp")e.put("reply","accepted")
         if(op=="save")e.put("wall",wall80()).put("zone","Africa/Kampala").put("title","Project review").put("repeat","weekly")
         else{val row=plans80.getJSONObject(0);e.put("id",row.getString("id")).put("at",row.getLong("at"))}
         send(e.toString())

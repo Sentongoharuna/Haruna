@@ -44,26 +44,50 @@ final class Planner80 {
         long n=Math.max(0,ChronoUnit.DAYS.between(first.toLocalDate(),day));
         if(repeat.equals("weekly"))n/=7;
         if(repeat.equals("monthly"))n=Math.max(0,ChronoUnit.MONTHS.between(YearMonth.from(first),YearMonth.from(day)));
-        for(int tries=0;tries<3;tries++,n++){
+        JSONObject moves=p.optJSONObject("moves");
+        long best=Long.MAX_VALUE;
+        if(moves!=null)for(Iterator<String> it=moves.keys();it.hasNext();){
+            long shifted=moves.getLong(it.next());
+            if(shifted>=floor)best=Math.min(best,shifted);
+        }
+        for(int tries=0;tries<3+(moves==null?0:moves.length());tries++,n++){
             LocalDateTime tick=repeat.equals("monthly")?first.plusMonths(n):repeat.equals("weekly")?first.plusWeeks(n):repeat.equals("daily")?first.plusDays(n):first;
             long at=tick.atZone(zone).toInstant().toEpochMilli();
-            if(at>=floor)return at;
+            if(at>=floor && (moves==null || !moves.has(Long.toString(at))))return Math.min(best,at);
             if(repeat.equals("once"))break;
         }
-        return 0;
+        return best==Long.MAX_VALUE?0:best;
+    }
+    // A change is indexed by the original instant. A second edit replaces the first.
+    static JSONArray dates(JSONObject p,long now)throws Exception{
+        JSONArray result=new JSONArray();
+        for(int i=0;i<8;i++){
+            long at=occurrence(p,now);
+            if(at==0)break;
+            result.put(at);now=at+7200001;
+        }
+        return result;
+    }
+    private String answer(JSONObject guest,long at){
+        return guest.optLong("replyAt")==at?guest.optString("reply","pending"):"pending";
     }
     private JSONObject view(JSONObject p,String who,long at)throws Exception{
         JSONObject x=new JSONObject();
         for(String k:new String[]{"id","owner","title","wall","zone","repeat"})x.put(k,p.getString(k));
-        x.put("at",at);
+        x.put("at",at).put("dates",dates(p,at+7200000));
+        if(p.has("moves"))x.put("moves",p.getJSONObject("moves"));
+        JSONObject answers=new JSONObject();
         if(p.getString("owner").equals(who)){
             JSONObject links=new JSONObject(),guests=p.getJSONObject("guests");
             for(Iterator<String> it=guests.keys();it.hasNext();){
                 String name=it.next();
-                if(eligible(p,name))links.put(name,guests.getJSONObject(name).getString("token"));
+                if(eligible(p,name)){
+                    links.put(name,guests.getJSONObject(name).getString("token"));
+                    answers.put(name,answer(guests.getJSONObject(name),at));
+                }
             }
-            x.put("links",links);
-        }
+            x.put("links",links).put("answers",answers);
+        }else x.put("reply",answer(p.getJSONObject("guests").getJSONObject(who),at));
         return x;
     }
     private void list(String who,long now,String focus,String message)throws Exception{
@@ -148,10 +172,41 @@ final class Planner80 {
                 if(at==0 || at!=m.optLong("at") || at-now>900000){error(who,"Entry opens 15 minutes before this occurrence · refresh the agenda");return;}
                 groups.planned(who,id+"/"+at,owner,now);return;
             }
-            if(!owner){error(who,"Host access required");return;}
-            changed.addAll(affected(p));
+            if(!owner && !op.equals("rsvp")){error(who,"Host access required");return;}
             JSONObject guests=p.getJSONObject("guests");
-            if(op.equals("issue")){
+            if(op.equals("rsvp")){
+                long at=occurrence(p,now);
+                String reply=m.optString("reply");
+                if(owner || at==0 || at!=m.optLong("at") || !reply.matches("accepted|declined|tentative")){
+                    error(who,"Check this invitation and refresh the agenda");return;
+                }
+                guests.getJSONObject(who).put("reply",reply).put("replyAt",at);
+                message="Response saved";
+                changed.add(p.getString("owner"));
+            }else if(op.equals("move")){
+                long old=m.optLong("at"),at=m.optLong("newAt");
+                boolean found=false;
+                JSONArray choices=dates(p,now);
+                for(int i=0;i<choices.length();i++)if(choices.getLong(i)==old)found=true;
+                if(!found || at<now || at>now+5L*366*86400000 || at==old || at%60000!=0 ||
+                    groups.live(id+"/"+old)){
+                    error(who,"Choose a new future time for a meeting that has not started");return;
+                }
+                JSONObject moves=p.optJSONObject("moves");
+                if(moves==null){moves=new JSONObject();p.put("moves",moves);}
+                String key=Long.toString(old);
+                for(Iterator<String> it=moves.keys();it.hasNext();){
+                    String k=it.next();if(moves.getLong(k)==old){key=k;break;}
+                }
+                if(moves.length()>=128 && !moves.has(key)){error(who,"Start a new series to add more changes");return;}
+                if(occurrence(p,at+7200000)==at){error(who,"Another date in this series uses that time");return;}
+                if(key.equals(Long.toString(at)))moves.remove(key);else moves.put(key,at);
+                for(Iterator<String> it=guests.keys();it.hasNext();){
+                    JSONObject g=guests.getJSONObject(it.next());
+                    if(g.optLong("replyAt")==old){g.remove("reply");g.remove("replyAt");}
+                }
+                message="One date rescheduled";
+            }else if(op.equals("issue")){
                 if(guest.equals(who) || key(guest).isEmpty() || (!guests.has(guest) && guests.length()>=3) ||
                     !accounts.allow("private/"+who,now,18) || !accounts.allow("guest/"+guest,now,12)){
                     error(who,"Choose an enrolled DU account · up to three guests");return;
@@ -159,16 +214,22 @@ final class Planner80 {
                 guests.put(guest,new JSONObject().put("key",key(guest)).put("token",Device75.random()));
                 message="Private link ready";
             }else if(op.equals("revoke") && guests.has(guest)){
-                guests.remove(guest);message="Invitation cancelled";
+                changed.add(guest);guests.remove(guest);message="Invitation cancelled";
             }else if(op.equals("delete")){
                 next.remove(id);message="Schedule cancelled";
             }else{error(who,"Invalid request");return;}
         }
-        changed.addAll(affected(p));
+        if(!op.equals("rsvp"))changed.addAll(affected(p));
         try{commit(next);}catch(Exception storage){error(who,"Could not save · check server storage");return;}
         if(op.equals("delete") || op.equals("revoke"))groups.cancelPlan(id,op.equals("delete")?"":guest);
         changed.remove(who);
         list(who,now,next.has(id)?id:"",message);
-        for(String h:changed)list(h,now,"","");
+        for(String h:changed){
+            String notice=op.equals("move")?"Meeting time changed":op.equals("delete")?"Meeting cancelled":
+                op.equals("revoke") && h.equals(guest)?"Invitation cancelled":
+                op.equals("issue") && h.equals(guest)?"New meeting invitation":"";
+            if(!notice.isEmpty())send.deliver(h,out("change").put("notice",notice).put("id",id));
+            list(h,now,"","");
+        }
     }
 }

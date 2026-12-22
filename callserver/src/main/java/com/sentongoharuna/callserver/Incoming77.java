@@ -20,10 +20,10 @@ public final class Incoming77 extends Activity{
     private void open(){
         if(!valid()){finish();return;}
         try{
-            startActivity(new Intent().setClassName("com.sentongoharuna.pulse.camera80","com.sentongoharuna.pulse.IslandDialerActivity")
+            startActivity(new Intent().setClassName("com.sentongoharuna.pulse.camera81","com.sentongoharuna.pulse.IslandDialerActivity")
                 .putExtra("checkSecureInvites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             action(WakeService.CLEAR);
-        }catch(Exception missing){Toast.makeText(this,"Install DU Camera 80 to answer",Toast.LENGTH_LONG).show();}
+        }catch(Exception missing){Toast.makeText(this,"Install DU Camera 81 to answer",Toast.LENGTH_LONG).show();}
     }
     private int dp(int v){return (int)(getResources().getDisplayMetrics().density*v+.5f);}
     private TextView text(String value,int size,int colour){
@@ -36,7 +36,7 @@ public final class Incoming77 extends Activity{
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);
         box.setPadding(dp(24),dp(34),dp(24),dp(38));box.setBackgroundColor(0xff08131f);
-        TextView banner=text("DU CALLS     /     80",13,0xff68e3c6);
+        TextView banner=text("DU CALLS     /     81",13,0xff68e3c6);
         banner.setLetterSpacing(.13f);
         box.addView(banner,new LinearLayout.LayoutParams(-1,0,1f));
         android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();

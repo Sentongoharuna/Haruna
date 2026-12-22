@@ -31,6 +31,39 @@ public class Planner80Test {
         create();plan("lily","enter");room=last.get("lily").getString("id");plan("sam","enter");
         assertEquals("waiting",last.get("sam").getString("op"));assertFalse(groups.inRoom("sam"));
     }
+    @Test public void repliesArePrivateAndScoped()throws Exception{
+        create();engine.receive("lily",command("issue").put("to","tom"),now);
+        for(String value:new String[]{"accepted","declined","tentative"}){
+            engine.receive("sam",command("rsvp").put("reply",value),now);
+            assertEquals(value,first("sam").getString("reply"));
+            assertEquals(value,first("lily").getJSONObject("answers").getString("sam"));
+            assertFalse(first("tom").has("answers"));
+        }
+        engine.restore(saved);plan("sam","list");assertEquals("tentative",first("sam").getString("reply"));
+        now+=86400000;plan("sam","list");assertEquals("pending",first("sam").getString("reply"));
+    }
+    @Test public void moveOnlyOneAndRejectReplay()throws Exception{
+        create();engine.receive("sam",command("rsvp").put("reply","accepted"),now);
+        JSONObject move=command("move").put("newAt",now+3600000);
+        engine.receive("sam",move,now);assertEquals("error",last.get("sam").getString("op"));
+        engine.receive("lily",move,now);assertEquals(now+3600000,first("sam").getLong("at"));
+        assertEquals("pending",first("sam").getString("reply"));
+        assertEquals(Instant.parse("2027-02-28T09:00:00Z").toEpochMilli(),first("sam").getJSONArray("dates").getLong(1));
+        engine.receive("lily",move,now);assertEquals("error",last.get("lily").getString("op"));
+        engine.restore(saved);plan("lily","list");assertEquals(now+3600000,first("lily").getLong("at"));
+    }
+    @Test public void movingPastOtherDatesPreservesOrder()throws Exception{
+        create();long future=Instant.parse("2027-03-02T09:00:00Z").toEpochMilli();
+        engine.receive("lily",command("move").put("newAt",future),now);
+        JSONArray d=first("sam").getJSONArray("dates");
+        assertEquals(Instant.parse("2027-02-28T09:00:00Z").toEpochMilli(),d.getLong(0));
+        assertEquals(future,d.getLong(1));
+        assertEquals(Instant.parse("2027-03-31T09:00:00Z").toEpochMilli(),d.getLong(2));
+    }
+    @Test public void liveRoomCannotBeMoved()throws Exception{
+        start();engine.receive("lily",command("move").put("newAt",now+600000),now);
+        assertEquals("error",last.get("lily").getString("op"));
+    }
     @Test public void repeatFromOriginalDay()throws Exception{
         JSONObject row=schedule();
         assertEquals(Instant.parse("2027-02-28T09:00:00Z").toEpochMilli(),Planner80.occurrence(row,now+86400000));

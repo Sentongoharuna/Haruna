@@ -40,6 +40,11 @@ internal class Planner80(private val a:IslandLanCallActivity){
     private var repeat="once"
     private var whenLocal=Calendar.getInstance().apply{add(Calendar.MINUTE,10)}
     private var clock:TextView?=null
+    private var moveAt=0L
+    private var moveDate=0L
+    private var moveTime=0L
+    private var moveZone=""
+    private var changeNotice=""
     private val ticker=object:Runnable{
         override fun run(){
             if(!visible)return
@@ -67,7 +72,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(ready){
             send("list")
             if(requested)open(token)
-        }else if(requested) a.show("Meetings require DU Call Server 4.1")
+        }else if(requested) a.show("Meetings require DU Call Server 4.2")
     }
     fun offline(){
         ready=false;rows=emptyList()
@@ -84,13 +89,13 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(page=="check" && (waiting || instant.isNotEmpty() || a.meeting79.requesting80())){
             a.meeting79.cancel80(instant);close();return
         }
-        if(page=="agenda")close() else route(if(page=="qr" || (page=="check" && selected()!=null))"detail" else "agenda")
+        if(page=="agenda")close() else route(if(page=="qr" || page=="move" || (page=="check" && selected()!=null))"detail" else "agenda")
     }
     fun open(input:String=""){
         if(a.meeting79.active || a.active() || a.moving()){a.show("Finish the call first");return}
         if(waiting)return
         requested=true;token=input
-        if(!ready){a.show("Connect to DU Call Server 4.1 to open meetings");return}
+        if(!ready){a.show("Connect to DU Call Server 4.2 to open meetings");return}
         requested=false;route("agenda")
         if(token.isNotEmpty())lookup("du-meet://private/"+token)else send("list")
         token=""
@@ -105,6 +110,11 @@ internal class Planner80(private val a:IslandLanCallActivity){
     }
     fun event(e:JSONObject){
         when(e.optString("op")){
+            "change"->{
+                changeNotice=e.optString("notice")
+                MeetingReminder80.change(a,e.optString("id"),changeNotice)
+                if(!visible)a.show(changeNotice)
+            }
             "probe"->checks.response(e.optLong("nonce"))
             "error"->{a.meeting79.failed80();notice(e.optString("notice"))}
             "list"->{
@@ -119,6 +129,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
                 }else if(current!="" && selected()==null && !waiting){
                     route("agenda")
                 }else if(page=="agenda" || page=="detail")render()
+                if(changeNotice.isNotEmpty()){notice(changeNotice);changeNotice=""}
                 if(e.optString("notice").isNotBlank())notice(e.optString("notice"))
             }
         }
@@ -156,10 +167,13 @@ internal class Planner80(private val a:IslandLanCallActivity){
         }else{
             col.add76(left);col.add76(right);body.add76(scroll(col),-1,-1)
         }
-        title.text=when(page){"new"->"Schedule";"detail"->"Meeting";"qr"->"Private invitation";"check"->if(waiting)"Waiting room" else "Before you join";else->"Meetings"}
+        title.text=when(page){"reports"->"Private reports";"move"->"Move a date";"alerts"->"Reminders";"new"->"Schedule";"detail"->"Meeting";"qr"->"Private invitation";"check"->if(waiting)"Waiting room" else "Before you join";else->"Meetings"}
         back.text=if(waiting)"Leave" else "Back"
-        notice("DU    /    @"+a.ownHandle()+"    ·    Server 4.1")
+        notice("DU    /    @"+a.ownHandle()+"    ·    Server 4.2")
         when(page){
+            "alerts"->alerts81()
+            "move"->move81()
+            "reports"->reports81()
             "new"->editor()
             "detail"->detail()
             "qr"->qr()
@@ -177,6 +191,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
     }
     private fun label(col:LinearLayout,s:String)=line(col,s,12,sky76,true).apply{letterSpacing=.12f}
     private fun btn(s:String,key:String="",focus:Boolean=false,action:()->Unit)=a.btn76(s,action).apply{
+        textSize=14f;maxLines=2;pad76(6,2)
         if(key!="")tag="du80_"+key
         if(focus){background=a.shape76(mint76,0,14);setTextColor(night76)}
     }
@@ -198,10 +213,19 @@ internal class Planner80(private val a:IslandLanCallActivity){
         val text=a.row76(true)
         line(text,item.getString("title"),20,ice76,true)
         line(text,fmt(at,z,"EEE, HH:mm")+"  ·  "+item.getString("repeat").replaceFirstChar{it.uppercase()},15,mint76,true)
-        top.add76(text,0,-2,1f,5);box.add76(top)
+        top.add76(text,0,-2,1f,5)
+        if(first && a.resources.configuration.screenWidthDp>=360)top.add76(Orbit81(a),72,62)
+        box.add76(top)
         line(box,z.replace('_',' ')+"   /   "+if(mine)"You host" else "Host @"+owner,14,ice76)
         if(z!=TimeZone.getDefault().id)line(box,"On this phone  ·  "+fmt(at,TimeZone.getDefault().id,"EEE d MMM, HH:mm z"),13)
         if(first)clock=line(box,"",16,warm76,true)
+        if(page=="agenda"){
+            if(mine){
+                val answers=item.optJSONObject("answers") ?:JSONObject()
+                val values=answers.keys().asSequence().map{answers.optString(it)}.toList()
+                if(values.isNotEmpty())line(box,values.count{it=="accepted"}.toString()+" confirmed   ·   "+values.count{it=="pending"}+" awaiting reply",14,sky76,true)
+            }else line(box,"Your reply   ·   "+response81(item.optString("reply")),14,sky76,true)
+        }
         if(page=="agenda"){
             pair(box,btn(if(mine)"Manage" else "Details","detail"){current=item.getString("id");route("detail")},
                 btn("Check & join","check",first){current=item.getString("id");route("check")})
@@ -210,6 +234,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
     private fun agenda(){
         if(rows.isEmpty()){
             val box=card(left,true);label(box,"VIDEO MEETINGS")
+            box.add76(Orbit81(a),h=90)
             line(box,"Your agenda is clear",22,ice76,true)
             line(box,"Schedule a session or open an invitation for this DU account.")
         }else{
@@ -223,12 +248,10 @@ internal class Planner80(private val a:IslandLanCallActivity){
         },btn("Test devices","test"){route("check")})
         pair(tools,btn("Scan QR"){a.scan76(false){lookup(it.rawValue.orEmpty())}},btn("Paste link"){a.edit76("Private invitation","","du-meet://private/…",120,::lookup)})
         val alerts=card(right)
-        label(alerts,"DYNAMIC ISLAND")
+        label(alerts,"MEETING PREFERENCES")
         val enabled=MeetingReminder80.enabled(a)
-        line(alerts,"Countdown from 15 minutes. A private reminder is scheduled 10 minutes before the start.")
-        pair(alerts,btn(if(enabled)"Reminders on" else "Reminders off","reminders"){
-            MeetingReminder80.set(a,!enabled);if(!enabled)permission();render()
-        },btn("Reset"){MeetingReminder80.set(a,true);permission();render()})
+        line(alerts,if(enabled)"Alerts   ·   "+MeetingReminder80.offsets(a).joinToString(" / ")+" min before" else "Meeting reminders off")
+        pair(alerts,btn("Reminders","reminders"){route("alerts")},btn("Reports","reports"){route("reports")})
         if(enabled && !androidx.core.app.NotificationManagerCompat.from(a).areNotificationsEnabled())
             pair(alerts,btn("Allow notifications"){permission()})
         pair(right,btn("Refresh agenda"){send("list")})
@@ -306,7 +329,13 @@ internal class Planner80(private val a:IslandLanCallActivity){
     private fun detail(){
         val item=selected() ?:return
         header(item)
-        pair(left,btn("Check devices & join","check",true){route("check")})
+        if(!item.has("links"))reply81(item)
+        pair(left,btn("Check & join","check",true){route("check")},btn("Calendar","calendar"){export81(item)})
+        if(item.has("links")){
+            attendance81(item)
+            pair(left,btn("Reschedule one date","move"){selectMove81(item,item.getLong("at"))})
+        }
+        line(left,"Calendar saves a separate copy of this date. Update that copy if the time changes.",12)
         val box=card(right)
         if(item.has("links")){
             label(box,"PRIVATE GUESTS    /    "+links().length()+" OF 3")
@@ -371,5 +400,141 @@ internal class Planner80(private val a:IslandLanCallActivity){
             })
         }else pair(right,btn("Done"){back()})
         checks.probe()
+    }
+    private fun response81(v:String)=when(v){
+        "accepted"->"Confirmed"
+        "declined"->"Declined"
+        "tentative"->"Tentative"
+        else->"Awaiting reply"
+    }
+    private fun tint81(v:String)=when(v){
+        "accepted"->mint76
+        "tentative"->warm76
+        "declined"->0xffffaeb4.toInt()
+        else->hint76
+    }
+    private fun reply81(item:JSONObject){
+        val box=card(left)
+        label(box,"YOUR RSVP   /   THIS DATE")
+        val v=item.optString("reply")
+        line(box,response81(v),18,tint81(v),true)
+        fun option(name:String,value:String)=btn(name,value,v==value){
+            send("rsvp"){it.put("at",item.getLong("at")).put("reply",value)}
+        }
+        pair(box,option("Accept","accepted"),option("Tentative","tentative"),option("Decline","declined"))
+        line(box,"Only the host sees your reply. Decline silences this date’s reminders.",13)
+    }
+    private fun attendance81(item:JSONObject){
+        val box=card(left)
+        val answers=item.optJSONObject("answers") ?:JSONObject()
+        val names=answers.keys().asSequence().toList().sorted()
+        label(box,"ATTENDANCE   /   THIS DATE")
+        if(names.isEmpty()){line(box,"Invite a guest to track replies.");return}
+        val yes=names.count{answers.optString(it)=="accepted"}
+        val pending=names.count{answers.optString(it)=="pending"}
+        line(box,"$yes confirmed   ·   $pending outstanding",17,ice76,true)
+        val meter=a.row76()
+        for(name in names)meter.add76(View(a).apply{background=a.shape76(tint81(answers.optString(name)),0,4)},0,6,1f,2)
+        box.add76(meter,m=3)
+        for(name in names){
+            val v=answers.optString(name)
+            val row=a.row76()
+            row.add76(a.type76("@"+name,15,ice76,true),0,32,1f)
+            row.add76(a.type76(response81(v),14,tint81(v),true),-2,32)
+            box.add76(row)
+        }
+    }
+    private fun export81(item:JSONObject){
+        runCatching{a.startActivity(calendar81(item))}.onFailure{notice("No calendar editor available on this phone")}
+    }
+    private fun selectMove81(item:JSONObject,at:Long){
+        moveZone=item.getString("zone");moveAt=at
+        val local=fmt(at,moveZone,"yyyyMMddHHmm").toLong()
+        moveDate=local/10000;moveTime=local%10000
+        route("move")
+    }
+    private fun move81(){
+        val item=selected() ?:return
+        val choices=item.getJSONArray("dates")
+        val box=card(left,true)
+        label(box,"ONE OCCURRENCE")
+        line(box,item.getString("title"),20,ice76,true)
+        line(box,fmt(moveAt,moveZone,"EEE d MMM yyyy, HH:mm")+"  ·  "+moveZone,14,sky76)
+        val y=(moveDate/10000).toInt();val month=(moveDate/100%100).toInt();val d=(moveDate%100).toInt()
+        val h=(moveTime/100).toInt();val min=(moveTime%100).toInt()
+        fun date()="%04d-%02d-%02d".format(Locale.ROOT,y,month,d)
+        fun time()="%02d:%02d".format(Locale.ROOT,h,min)
+        label(box,"NEW LOCAL TIME")
+        pair(box,btn(date()){DatePickerDialog(a,{_,yr,m,day->moveDate=yr*10000L+(m+1)*100+day;render()},y,month-1,d).show()},
+            btn(time()){TimePickerDialog(a,{_,hour,minute->moveTime=hour*100L+minute;render()},h,min,true).show()})
+        line(box,"Other dates stay unchanged. Guests receive an update and can reply again.")
+        pair(box,btn("Move this date","saveMove",true){
+            val fmt=SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.ROOT).apply{timeZone=TimeZone.getTimeZone(moveZone);isLenient=false}
+            val at=runCatching{fmt.parse(date()+" "+time())?.time}.getOrNull()
+            if(at==null)notice("Invalid time in this time zone")else reschedule81(moveAt,at)
+        })
+        val dates=card(right);label(dates,"SELECT A DATE   /   "+choices.length())
+        for(i in 0 until choices.length()){
+            val at=choices.getLong(i)
+            pair(dates,btn(fmt(at,moveZone,"EEE  dd MMM yyyy   ·   HH:mm"),"date"+i,at==moveAt){selectMove81(item,at)})
+        }
+    }
+    fun reschedule81(old:Long,target:Long){send("move"){it.put("at",old).put("newAt",target)}}
+    private fun alerts81(){
+        val box=card(left,true)
+        val enabled=MeetingReminder80.enabled(a)
+        label(box,"ON THIS PHONE")
+        line(box,if(enabled)"Reminders on" else "Reminders off",21,ice76,true)
+        line(box,"The Island counts down from 15 minutes. Snooze a notification for five minutes or until the start.")
+        pair(box,btn(if(enabled)"Turn off" else "Turn on","switch"){
+            MeetingReminder80.set(a,!enabled);if(!enabled)permission();render()
+        },btn("Reset","restore"){MeetingReminder80.configure(a,listOf(10));permission();render()})
+        val panel=card(right)
+        label(panel,"MINUTES BEFORE START")
+        val choices=MeetingReminder80.offsets(a)
+        fun choice(n:Int)=btn("$n min","min$n",n in choices && enabled){
+            val next=if(n in choices && enabled)choices-n else (choices+n).distinct()
+            if(next.isEmpty())MeetingReminder80.set(a,false)else MeetingReminder80.configure(a,next)
+            render()
+        }
+        pair(panel,choice(5),choice(10),choice(15));pair(panel,choice(30),choice(60),choice(120))
+        for(extra in choices-listOf(5,10,15,30,60,120))pair(panel,choice(extra))
+        pair(panel,btn("Add a custom time"){
+            a.edit76("Minutes before start","","1 to 720",3){raw->
+                val n=raw.trim().toIntOrNull()
+                if(n==null || n !in 1..720)notice("Choose 1 to 720 minutes")
+                else{MeetingReminder80.configure(a,(choices+n).distinct());render()}
+            }
+        })
+        line(panel,"Choose several times. Android can delay alerts, especially in battery saver.")
+        if(!androidx.core.app.NotificationManagerCompat.from(a).areNotificationsEnabled())pair(panel,btn("Allow notifications"){permission()})
+    }
+    private fun reports81(){
+        val box=card(left,true)
+        val rows=Reports81.rows(a)
+        val on=Reports81.enabled(a)
+        label(box,"ON THIS PHONE   /   "+rows.size+" OF 12")
+        val head=a.row76()
+        head.add76(a.type76(if(rows.isEmpty())"No reports yet" else "Latest meeting",21,ice76,true),0,60,1f)
+        head.add76(Orbit81(a,true),82,65)
+        box.add76(head)
+        fun report(col:LinearLayout,r:JSONObject){
+            line(col,"Ended  ·  "+fmt(r.getLong("at"),TimeZone.getDefault().id,"d MMM yyyy, HH:mm"),14,sky76,true)
+            line(col,Reports81.duration(r.getLong("elapsed")),31,ice76,true)
+            for((k,v) in listOf("Interruptions" to r.getInt("interruptions").toString(),"Estimated data" to Reports81.size(r.getLong("bytes")),"Audio fallbacks" to r.getInt("pauses").toString())){
+                val row=a.row76().apply{background=a.shape76(night76,line76,12);pad76(11,3)}
+                row.add76(a.type76(k,14,hint76),0,35,1f);row.add76(a.type76(v,16,mint76,true),-2,35);col.add76(row,m=2)
+            }
+        }
+        rows.firstOrNull()?.let{report(box,it)}
+        val info=card(right)
+        label(info,"PRIVACY")
+        line(info,"Only duration, connection breaks, automatic fallbacks and estimated data sent and received are kept. No names, text, audio or video.")
+        pair(info,btn(if(on)"Saving on" else "Saving off","keep",on){Reports81.enable(a,!on);render()},btn("Clear history"){
+            AlertDialog.Builder(a).setTitle("Clear all meeting reports?").setNegativeButton("Back",null)
+                .setPositiveButton("Clear"){_,_->Reports81.clear(a);render()}.show()
+        })
+        line(info,"Counts drops after a link connects. Data estimates can differ from your carrier’s totals.",13)
+        for(r in rows.drop(1))report(card(right),r)
     }
 }

@@ -16,6 +16,16 @@ public class Groups79Test {
     void join(String user)throws Exception{act("a","invite",user);act(user,"join","");assertFalse(s.inRoom(user));act("a","admit",user);assertTrue(s.inRoom(user));}
     JSONObject state(){return last.get("a");}
     JSONObject member(int i)throws Exception{return state().getJSONArray("members").getJSONObject(i);}
+    @Test public void queueIsOrderedAndHostOnly()throws Exception{
+        start();join("b");join("c");
+        for(String user:new String[]{"b","b","c"})s.receive(user,cmd("hand").put("on",true),now);
+        assertEquals(2,state().getJSONArray("hands").length());
+        act("c","grant","c");assertEquals("",state().getString("turn"));
+        act("a","first","c");assertEquals("c",state().getJSONArray("hands").getString(0));
+        act("a","grant","c");assertEquals("c",state().getString("turn"));assertFalse(member(2).getBoolean("mic"));
+        s.offline("c",now);assertEquals("",state().getString("turn"));
+        act("b","leave","");assertEquals(0,state().getJSONArray("hands").length());
+    }
     @Test public void invitationBoundAndExpires()throws Exception{
         start();act("a","invite","b");act("c","join","");assertFalse(s.inRoom("c"));
         now+=91000;act("b","join","");assertFalse(s.inRoom("b"));join("b");act("b","leave","");

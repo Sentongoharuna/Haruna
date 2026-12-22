@@ -94,20 +94,24 @@ internal class DuRtcLeg(
     init{if(mine!=null)pc.addTrack(mine,listOf("du"))}
     private val send79=outbound79?.let{pc.addTrack(it,listOf("du"))}
     private var previous79=-1
-    fun limit79(level:Int){
+    private var enabled81=true
+    fun limit79(level:Int,enabled:Boolean=true){
         val sender=send79 ?:return
-        if(closed || level==previous79)return
+        if(closed || (level==previous79 && enabled==enabled81))return
         runCatching{
             val params=sender.parameters
             if(params.encodings.isEmpty())return
             params.encodings.forEach{
+                it.active=enabled
                 it.maxBitrateBps=intArrayOf(175000,460000,930000)[level]
                 it.maxFramerate=intArrayOf(10,16,20)[level]
                 it.scaleResolutionDownBy=if(level==0)2.0 else 1.0
             }
-            if(sender.setParameters(params))previous79=level
+            if(sender.setParameters(params)){previous79=level;enabled81=enabled}
         }
     }
+    var available81=-1.0
+        private set
     fun sample79(result:(Double,Int,Long,Double,Double)->Unit){
         if(closed || !open)return
         pc.getStats(RTCStatsCollectorCallback{report->
@@ -129,6 +133,7 @@ internal class DuRtcLeg(
             later{
                 val power=if(d>duration79 && e>=energy79)kotlin.math.sqrt((e-energy79)/(d-duration79)) else 0.0
                 duration79=d;energy79=e
+                available81=bps
                 result(maxOf(direct ?:0.0,power),rate79.sample(bps,rtt,loss),bytes,rtt,loss)
             }
         })

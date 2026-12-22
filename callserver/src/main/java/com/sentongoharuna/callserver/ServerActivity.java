@@ -18,11 +18,30 @@ public final class ServerActivity extends Activity {
     private final Handler main=new Handler(Looper.getMainLooper());
     private LinearLayout body,area;
     private TextView health,sub,stats;
+    private View network;
+    private final class Signal extends View{
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Signal(){super(ServerActivity.this);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        @Override protected void onDraw(Canvas c){
+            float d=getResources().getDisplayMetrics().density;c.scale(d,d);
+            float mid=getWidth()/d/2f;
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.4f);p.setColor(0xff32616b);
+            c.drawCircle(mid,24,20,p);c.drawCircle(mid,24,15,p);
+            for(int i=0;i<4;i++){
+                float x=mid+(i<2?-1:1)*(i%2==0?49:75), y=i%2==0?12:35;
+                p.setColor(0xff42717a);c.drawLine(mid,24,x,y,p);
+                p.setColor(CallServerService.connected>i?MINT:BLUE);c.drawCircle(x,y,4,p);
+            }
+            p.setStyle(Paint.Style.FILL);p.setColor(CallServerService.running?MINT:FAINT);
+            for(int i=-1;i<=1;i++)c.drawRoundRect(mid-9,22+i*6,mid+9,26+i*6,2,2,p);
+        }
+    }
     private int page=0;
     private boolean shownRunning;
     private final Runnable tick=new Runnable(){public void run(){
         boolean up=CallServerService.running;
         if(up!=shownRunning && page!=2){render();return;}
+        if(network!=null)network.invalidate();
         health.setText(up?"●   Host online":CallServerService.starting?"Starting encrypted host…":"Host stopped");
         health.setTextColor(up?MINT:INK);
         sub.setText(up?(CallServerService.routed?"Internet route":"Local network")+"   ·   "+CallServerService.endpoint+"   ·   8765":
@@ -98,11 +117,13 @@ public final class ServerActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();
-        TextView small=text("DEVELOP UGANDA    /    SERVER  4.1",12,MINT,true);small.setLetterSpacing(.09f);
+        TextView small=text("DEVELOP UGANDA    /    SERVER  4.2",12,MINT,true);small.setLetterSpacing(.09f);
         add(body,small,28,3);add(body,text("DU Call Server",29,INK,true),46,16);
         LinearLayout card=box(false);card.setBackground(plate(0xff102b35,0xff285453,22));
         card.setPadding(dp(17),dp(16),dp(17),dp(14));
         health=text("",20,MINT,true);sub=text("",14,INK,false);stats=text("",14,BLUE,false);
+        network=new Signal();add(card,network,48,8);
+        health.setGravity(Gravity.CENTER);sub.setGravity(Gravity.CENTER);stats.setGravity(Gravity.CENTER);
         add(card,health,-2,6);add(card,sub,-2,13);add(card,stats,-2,0);add(body,card,-2,14);
         LinearLayout tabs=box(true);
         String[] labels={"Host","Devices","Receiver"};
@@ -138,7 +159,9 @@ public final class ServerActivity extends Activity {
                 .setMessage("The server will listen on all interfaces. Only enrolled devices can sign in. Test from a different network before relying on it.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Start",(d,k)->start(e.getText().toString().trim().toLowerCase(Locale.ROOT),true))));
         }else{
-            note("Group calls connect up to four signed-in phones. Hosts manage access. A roster change stops captions and screen sharing. Media and live text travel between phones.");
+            note("Four seats per room. Hosts approve entry and choose who speaks next. A participant change stops captions and sharing.");
+            heading("Meeting management");
+            note("Camera 81  ·  Invitations, replies and date changes sync here. Meeting reports stay on each phone.");
             action("Manage devices",true,()->{page=1;render();});
             action("Stop host",false,()->secure(new AlertDialog.Builder(this).setTitle("Stop accepting calls?")
                 .setMessage("Current signalling sessions will close. Direct media may continue.")
@@ -224,7 +247,7 @@ public final class ServerActivity extends Activity {
     private void receiver(){
         heading("Calls while Camera is closed");
         TextView st=text(WakeService.state,17,MINT,true);st.setTag("receiver77");add(area,st,-2,12);
-        note("On the receiving phone, paste a notification receiver invitation for your Camera 80 account. Keep this service connected.");
+        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 81 account. Keep this service connected.");
         EditText code=field("Receiver invitation",true);
         action("Start call alerts",true,()->{
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){

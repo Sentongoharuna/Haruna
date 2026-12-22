@@ -13,7 +13,7 @@ final class Meetings79 {
     private final Predicate<String> busy;
     private final Rooms75 limits;
     private static final class Person {
-        boolean co, locked, mic, camera;
+        boolean co, locked, mic, camera, voiceOnly;
         long away;
         String session=uuid();
     }
@@ -23,6 +23,9 @@ final class Meetings79 {
         long until;
         String plan="";
         boolean locked;
+        final List<String> hands=new ArrayList<>();
+        String turn="";
+        void lower(String user){hands.remove(user);if(turn.equals(user))turn="";}
         final Map<String,Long> waiting=new LinkedHashMap<>();
         final Map<String,Person> members=new LinkedHashMap<>();
         final Map<String,Long> invited=new HashMap<>();
@@ -41,6 +44,7 @@ final class Meetings79 {
         this.limits=limits;this.online=online;this.busy=busy;this.dispatch=dispatch;
     }
     static String uuid(){return UUID.randomUUID().toString();}
+    boolean live(String key){for(Room r:rooms.values())if(r.plan.equals(key))return true;return false;}
     int size(){return rooms.size();}
     boolean inRoom(String user){return active.containsKey(user);}
     private JSONObject out(String op,String id)throws Exception{
@@ -55,11 +59,11 @@ final class Meetings79 {
             String h=entry.getKey();Person p=entry.getValue();
             list.put(new JSONObject().put("name",h).put("session",p.session).put("co",p.co)
                 .put("lock",p.locked).put("mic",p.mic && !p.locked).put("camera",p.camera)
-                .put("online",p.away==0).put("yes",r.approvals.contains(h)));
+                .put("voiceOnly",p.voiceOnly).put("online",p.away==0).put("yes",r.approvals.contains(h)));
         }
         JSONObject e=out("state",r.id).put("host",r.host).put("members",list)
             .put("share",r.speaker).put("vote",r.request).put("requester",r.requester).put("captions",r.all());
-        e.put("locked",r.locked);
+        e.put("locked",r.locked).put("hands",new JSONArray(r.hands)).put("turn",r.turn);
         for(String h:r.members.keySet())if(r.online(h)){
             if(r.host.equals(h))dispatch.deliver(h,new JSONObject(e.toString())
                 .put("waiting",new JSONArray(r.waiting.keySet())).put("invited",new JSONArray(r.invited.keySet())));
@@ -116,7 +120,7 @@ final class Meetings79 {
         for(Room r:rooms.values())if(r.waiting.remove(who)!=null)roster(r);
     }
     private void exit(Room r,String who,String reason)throws Exception{
-        r.changed();r.members.remove(who);active.remove(who);
+        r.lower(who);r.changed();r.members.remove(who);active.remove(who);
         notify(who,"closed",r.id,reason);
         if(r.members.isEmpty()){
             rooms.remove(r.id);
@@ -133,7 +137,7 @@ final class Meetings79 {
     void offline(String who,long now)throws Exception{
         withdraw(who);
         Room r=active.get(who);if(r==null)return;
-        Person p=r.members.get(who);p.away=now+35000;p.mic=false;p.camera=false;
+        r.lower(who);Person p=r.members.get(who);p.away=now+35000;p.mic=false;p.camera=false;
         r.changed();roster(r);
     }
     void revoke(String h)throws Exception{
@@ -191,6 +195,22 @@ final class Meetings79 {
             r.changed();roster(r);return;
         }
         if(me.away!=0)return;
+        if(op.equals("hand")){
+            if(m.optBoolean("on")){
+                if(!r.hands.contains(who) && !r.turn.equals(who))r.hands.add(who);
+            }else r.lower(who);
+            roster(r);return;
+        }
+        if(op.matches("grant|first|lower|done")){
+            if(!who.equals(r.host))return;
+            if(op.equals("done")){if(!r.turn.equals(to))return;r.turn="";}
+            else{
+                if(!r.online(to) || !r.hands.remove(to))return;
+                if(op.equals("grant"))r.turn=to;
+                if(op.equals("first"))r.hands.add(0,to);
+            }
+            roster(r);return;
+        }
         if(op.equals("lock") && who.equals(r.host)){
             r.locked=m.optBoolean("on");
             if(r.locked)clear(r,"Meeting locked");
@@ -232,8 +252,11 @@ final class Meetings79 {
         if(op.equals("repair")){
             if(peer==null || !peer.session.equals(m.optString("dst")) || !limits.allow("repair79/"+who,now,6))return;
             me.session=uuid();r.changed();
+        }else if(op.equals("voiceOnly")){
+            me.voiceOnly=m.optBoolean("on");
+            if(me.voiceOnly){me.camera=false;if(who.equals(r.speaker))r.speaker="";}
         }else if(op.equals("devices")){
-            me.mic=!me.locked && m.optBoolean("mic");me.camera=m.optBoolean("camera");
+            me.mic=!me.locked && m.optBoolean("mic");me.camera=!me.voiceOnly && m.optBoolean("camera");
         }else if(op.matches("co|release|mute|remove")){
             if(!r.admin(who) || peer==null || r.host.equals(to) || who.equals(to) || (peer.co && !r.host.equals(who)))return;
             if(op.equals("co")){if(!who.equals(r.host))return;peer.co=m.optBoolean("on");}
@@ -249,7 +272,7 @@ final class Meetings79 {
             else r.approvals.add(who);
         }else if(op.equals("share")){
             if(m.optBoolean("on")){
-                if(!r.speaker.isEmpty() || r.members.size()<2 || !me.session.equals(m.optString("src")) ||
+                if(me.voiceOnly || !r.speaker.isEmpty() || r.members.size()<2 || !me.session.equals(m.optString("src")) ||
                    !m.optString("roster").equals(String.join(",",r.members.keySet()))){
                     notify(who,"shareDenied",id,"The room changed or another screen is active");return;
                 }

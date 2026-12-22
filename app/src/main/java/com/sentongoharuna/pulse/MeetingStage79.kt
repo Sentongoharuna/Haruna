@@ -21,6 +21,9 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     private val tabs=a.row76()
     private val chat=button("chat","Live text")
     private val list=button("people","People")
+    private val hand=button("hand","Raise")
+    private var order81=emptyList<String>()
+    private var turn81=""
     private val cc=button("cc","Captions")
     private val timeline=a.row76(true)
     private val scroll=ScrollView(a).apply{addView(timeline);isFillViewport=false;isVerticalScrollBarEnabled=false}
@@ -71,7 +74,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         root.add76(hint,h=34)
         body.addView(grid);body.addView(side)
         root.add76(body,-1,0,1f)
-        for(v in listOf(chat,list,cc))tabs.add76(v,0,41,1f,2)
+        for(v in listOf(chat,list,hand,cc))tabs.add76(v,0,44,1f,2)
         side.add76(tabs)
         side.add76(scroll,-1,0,1f)
         compose.add76(draft,0,45,1f,2)
@@ -136,6 +139,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     private fun panel(){
         chat.text=if(unread>0)"Text · "+unread else "Live text"
         list.text=if(waiting80.isEmpty())"People · "+members.size else "Waiting · "+waiting80.size
+        if(order81.isNotEmpty() && waiting80.isEmpty())list.text="Queue "+order81.size
         style(chat,!peopleTab);style(list,peopleTab)
         compose.visibility=if(peopleTab)View.GONE else View.VISIBLE
         timeline.removeAllViews()
@@ -160,6 +164,27 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
                     setTextColor(if(locked80)warm76 else sky76)
                 },h=46,m=3)
             }else if(locked80)timeline.add76(label("Meeting locked",14,warm76,true),h=36)
+            if(turn81!="" || order81.isNotEmpty()){
+                timeline.add76(label("SPEAKING ORDER   /   "+order81.size+" WAITING",12,sky76,true).apply{pad76(6,3)},h=26)
+                if(turn81!=""){
+                    val row=a.row76().apply{background=a.shape76(0xff103334.toInt(),0xff23615a.toInt(),14);pad76(6,2)}
+                    row.add76(label("Now   ·   @"+turn81,15,mint76,true),0,44,1f,3)
+                    if(local==lead)row.add76(button("done/"+turn81,"Finish"),70,44,m=2)
+                    timeline.add76(row,m=2)
+                }
+                for((i,h) in order81.withIndex()){
+                    val row=a.row76().apply{background=a.shape76(night76,line76,15);pad76(4,3)}
+                    row.add76(label((i+1).toString(),14,warm76,true).apply{gravity=Gravity.CENTER},22,42)
+                    row.add76(label("@"+h,14,ice76,true),0,42,1f,2)
+                    if(local==lead){
+                        if(i>0)row.add76(button("first/"+h,"First"),52,44,m=2)
+                        row.add76(button("grant/"+h,"Speak").apply{setTextColor(mint76)},59,44,m=2)
+                        row.add76(button("lower/"+h,"Lower"),57,44,m=2)
+                    }
+                    timeline.add76(row,m=2)
+                }
+                timeline.add76(label("The speaker decides when to unmute.",12,hint76).apply{pad76(5,4)})
+            }
             for((h,p) in members){
                 val r=a.row76().apply{background=a.shape76(night76,line76,16);pad76(6,4);tag="du79_person_"+h}
                 r.add76(initials(h),38,38,m=3)
@@ -205,26 +230,33 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     }
     fun draw(mesh:GroupMesh79,host:String,focus:String,mode:String,locked:Boolean,
         micOn:Boolean,camOn:Boolean,ccState:String,saving:Boolean){
-        val first=members!=mesh.people || local!=mesh.me || lead!=host || connected!=mesh.online
+        val changed81=order81!=mesh.hands81 || turn81!=mesh.turn81
+        order81=mesh.hands81;turn81=mesh.turn81
+        val raised=mesh.me in order81
+        hand.text=when{turn81==mesh.me->"Done";raised->"Lower";else->"Raise"}
+        hand.contentDescription=when{turn81==mesh.me->"Finish turn";raised->"Lower hand";else->"Raise hand"}
+        style(hand,raised || turn81==mesh.me)
+        val first=changed81 || members!=mesh.people || local!=mesh.me || lead!=host || connected!=mesh.online
         local=mesh.me;members=mesh.people;lead=host;connected=mesh.online;presenter=mesh.share
         mutedHere=members.keys.filter{mesh.quiet(it)}.toSet()
         selfAdmin=lead==local || members[local]?.co==true
         if(first || peopleTab)panel()
         metrics(mesh)
-        headline.text=if(locked80)"Locked call" else "Group call"
+        headline.text=if(mesh.voice81)"Audio only" else if(locked80)"Locked call" else "Group call"
         badge.text=role(local)+"   /   "+(if(saving)"Saver" else "Auto")
         layout.text=mode
         mic.text=when{locked->"Muted";micOn->"Mic on";else->"Mic off"}
         mic.setTextColor(if(micOn)mint76 else warm76)
-        cam.text=if(camOn)"Cam on" else "Cam off"
+        cam.text=if(mesh.voice81)"Video" else if(camOn)"Cam on" else "Cam off"
         cam.setTextColor(if(camOn)mint76 else ice76)
         cc.text=ccState;cc.setTextColor(if(ccState=="Captions")mint76 else warm76)
         invite.visibility=if(selfAdmin)View.VISIBLE else View.GONE
         screen.text=when{presenter==local->"Stop";presenter.isNotEmpty()->"Sharing";else->"Share"}
         screen.setTextColor(if(presenter==local)warm76 else mint76)
-        val sig=listOf(members,lead,focus,wide,connected,presenter,mutedHere,camOn,mesh.focus).joinToString("|")
+        val sig=listOf(mesh.voice81,order81,turn81,members,lead,focus,wide,connected,presenter,mutedHere,camOn,mesh.focus).joinToString("|")
         if(last==sig)return
         last=sig;grid.removeAllViews();tiles.clear()
+        if(mesh.voice81)cache.clear()
         cache.keys.retainAll(members.keys.filter{h->if(h==local)camOn else (members[h]?.cam==true || presenter==h) && h in connected}.toSet())
         val ordered=members.keys.sortedBy{if(it==focus)0 else if(it==local)2 else 1}
         fun tile(h:String):View{
@@ -249,6 +281,11 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
             }
             val margin=a.dp76(6)
             box.addView(tag,FrameLayout.LayoutParams(-2,a.dp76(26),Gravity.BOTTOM or Gravity.START).apply{setMargins(margin,0,margin,margin)})
+            if(h==turn81 || h in order81){
+                val mark=label(if(h==turn81)"Turn" else "Hand "+(order81.indexOf(h)+1),11,night76,true).apply{
+                    background=a.shape76(if(h==turn81)mint76 else warm76,0,10);pad76(7,2)}
+                box.addView(mark,FrameLayout.LayoutParams(-2,a.dp76(23),Gravity.TOP or Gravity.END).apply{setMargins(0,margin,margin,0)})
+            }
             if(seat.co || h==host || chosen){
                 val flag=label(if(h==mesh.focus)"Speaking" else role(h),11,if(chosen)mint76 else sky76,true).apply{
                     background=a.shape76(0xdc06111c.toInt(),0,10);pad76(7,2)}

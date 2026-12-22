@@ -129,6 +129,14 @@ public final class CallServerService extends Service {
             if(vault!=null)policy.restore(vault.read("accounts"));
             planner=new Planner80(policy,groups,(h,msg)->{
                 WebSocket dst=phones.get(h);
+                if("change".equals(msg.optString("op")) && (dst==null || !dst.isOpen() || !meetingClients.contains(dst))){
+                    WebSocket wake=receivers.get(h);
+                    if(wake!=null && wake.isOpen() && meetingClients.contains(wake))try{
+                        wake.send(new JSONObject().put("type","agenda81").put("notice",msg.getString("notice"))
+                            .put("id",msg.getString("id")).toString());
+                    }catch(org.java_websocket.exceptions.WebsocketNotConnectedException ignored){}
+                    return;
+                }
                 if(dst!=null && dst.isOpen() && meetingClients.contains(dst)){
                     try{dst.send(msg.toString());}catch(org.java_websocket.exceptions.WebsocketNotConnectedException ignored){}
                 }
@@ -294,7 +302,7 @@ public final class CallServerService extends Service {
             }
             Rooms75.Member m=policy.accounts.get(role+"/"+who);
             ws.send(new JSONObject().put("type","registered").put("protocol",75).put("questions",true).put("account",who)
-                .put("generation",80).put("owner",m.owner).put("number",m.number)
+                .put("generation",81).put("owner",m.owner).put("number",m.number)
                 .put("business",m.issuer).put("turn",wake?null:Rooms75.turn(turnUrl,turnSecret,who,now)).toString());
             if(wake){
                 if(!phones.containsKey(who))groups.replay(who,now);

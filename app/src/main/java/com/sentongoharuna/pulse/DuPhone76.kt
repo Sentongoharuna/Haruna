@@ -132,11 +132,15 @@ class DuPhone76:Activity(){
         val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
         logo.add76(type76(if(active)"  DU call   " else "  DU  PHONE   ",12,ice76,true).apply{letterSpacing=.05f},-2,32)
         if(active)logo.add76(Wave76(this),46,25)
-        else logo.add76(type76("80",12,mint76,true),-2,28)
+        else logo.add76(type76("81",12,mint76,true),-2,28)
         logo.tap76{if(active)du() else open(IslandPhoneSettingsActivity::class.java)}
         val mid=row76().apply{gravity=Gravity.CENTER}
         mid.add76(logo,-2,36)
         top.add76(mid,0,48,1f)
+        if(!active && resources.configuration.screenWidthDp>=350)top.add76(Orbit81(this).apply{
+            importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_YES;contentDescription="Meetings"
+            tap76{startActivity(MeetingReminder80.open(this@DuPhone76))}
+        },48,48)
         top.add76(icon("more","More phone tools"){tools76()},44,44)
         return top
     }

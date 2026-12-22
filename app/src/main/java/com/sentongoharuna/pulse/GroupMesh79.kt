@@ -66,6 +66,8 @@ internal class GroupMesh79(
         var rtt=-1.0
         var loss=0.0
         var shown=false
+        val guard=LinkGuard81()
+        var wasOpen=false
     }
     private val edges=linkedMapOf<String,Path>()
     private val bytes80=mutableMapOf<String,Long>()
@@ -84,6 +86,21 @@ internal class GroupMesh79(
         }
         val time=if(c.rtt>=0 && label!="Checking" && c.leg.open)"  "+(c.rtt*1000).toInt()+" ms" else ""
         return label+time+"  ·  "+size
+    }
+    var interrupted81:()->Unit={}
+    var deteriorated81:()->Unit={}
+    var voice81=false
+        private set
+    var hands81:List<String> = emptyList()
+        private set
+    var turn81=""
+        private set
+    private var voicePeers81=emptySet<String>()
+    fun usage81()=if(bytes80.isEmpty())-1L else bytes80.values.sum()
+    private fun track81(edge:Path){
+        val open=edge.leg.open
+        if(edge.wasOpen && !open)interrupted81()
+        edge.wasOpen=open
     }
     private val localSilent=mutableSetOf<String>()
     var people:Map<String,Seat79> = emptyMap()
@@ -104,7 +121,7 @@ internal class GroupMesh79(
         updated()
     }
     private fun display(h:String,c:Path){
-        val allow=(people[h]?.cam==true || share==h) && visible
+        val allow=!voice81 && (people[h]?.cam==true || share==h) && visible
         if(allow!=c.shown){c.shown=allow;c.output.display(allow)}
         c.leg.audible=visible && people[h]?.mic==true && h !in localSilent
     }
@@ -112,6 +129,7 @@ internal class GroupMesh79(
         main.post{
             if(closed || edges[leg.handle]?.leg!==leg)return@post
             val edge=edges[leg.handle] ?:return@post
+            track81(edge)
             if(error)edge.unhealthy=SystemClock.elapsedRealtime()-13500L
             else if(leg.open)edge.unhealthy=0L
             updated()
@@ -120,10 +138,17 @@ internal class GroupMesh79(
     fun roster(e:JSONObject){
         if(closed || id!=e.optString("id"))return
         people=seats79(e);share=e.optString("share")
+        val arr=e.getJSONArray("members")
+        voicePeers81=(0 until arr.length()).map{arr.getJSONObject(it)}.filter{it.optBoolean("voiceOnly")}.map{it.getString("name")}.toSet()
+        voice81=me in voicePeers81
+        val hands=e.optJSONArray("hands")
+        hands81=if(hands==null)emptyList() else (0 until hands.length()).map{hands.getString(it)}
+        turn81=e.optString("turn")
         val src=people.getValue(me).session
         for((h,edge) in edges.toMap()){
             val p=people[h]
             if(p==null || !p.online || p.session!=edge.dst || src!=edge.src){
+                if(edge.wasOpen && p!=null)interrupted81()
                 edges.remove(h);edge.output.display(false);edge.leg.close()
             }
         }
@@ -144,6 +169,7 @@ internal class GroupMesh79(
                 next
             }
             display(h,edge)
+            if(edge.leg.open)edge.leg.limit79(budget79(people.size,edge.level,saver),!voice81 && h !in voicePeers81)
         }
         updated()
     }
@@ -161,6 +187,7 @@ internal class GroupMesh79(
             val now=SystemClock.elapsedRealtime()
             val levels=mutableMapOf<String,Double>()
             for((h,c) in edges){
+                track81(c)
                 if(!c.leg.open){
                     if(c.unhealthy==0L)c.unhealthy=now
                     if(now-c.unhealthy>=15000 && now-lastFix>=12000){
@@ -180,7 +207,10 @@ internal class GroupMesh79(
                     }
                     c.rtt=rtt;c.loss=loss
                     c.sampleTime=SystemClock.elapsedRealtime();c.loudness=level;c.level=budget
-                    c.leg.limit79(budget79(people.size,budget,saver))
+                    val videoAllowed=!voice81 && h !in voicePeers81
+                    c.leg.limit79(budget79(people.size,budget,saver),videoAllowed)
+                    val video=videoAllowed && (people[h]?.cam==true || people[me]?.cam==true || share==h || share==me)
+                    if(c.guard.sample(if(video)rtt else -1.0,if(video)loss else 0.0,if(video)c.leg.available81 else -1.0))deteriorated81()
                 }
             }
             val old=focus

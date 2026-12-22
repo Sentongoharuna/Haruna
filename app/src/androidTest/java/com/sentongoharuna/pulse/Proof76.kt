@@ -37,7 +37,7 @@ internal fun verify76(test:Instrumentation,app:Context){
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(bmp))
         }
-        File(app.filesDir,file+"-80.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(app.filesDir,file+"-81.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
         bmp.recycle()
     }
     val people=listOf("Amina Kato","Daniel Ouma","Grace Nakato","Irene Nanyonga","James Okello","Josephine Ali","Mark Ssenyonga","Patricia Naki","Sarah Musa","Tim Atim").mapIndexed{i,n->
@@ -191,10 +191,42 @@ internal fun verify76(test:Instrumentation,app:Context){
         ui{planner.invite("office")}
         waitFor("bound link"){planner.rows[0].getJSONObject("links").has("office") && peer.plans80.length()==1}
         snap(c,"PrivateQR")
+        val scheduled=planner.rows.first()
+        val at81=scheduled.getLong("at")
+        val next81=scheduled.getJSONArray("dates").getLong(1)
+        ui{
+            val calendar=calendar81(scheduled)
+            check(calendar.getLongExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,0L)==at81)
+            check(calendar.getStringExtra(android.provider.CalendarContract.Events.EVENT_TIMEZONE)=="Africa/Kampala")
+            check(!calendar.extras.toString().contains("du-meet://"))
+            planner.route("detail")
+        }
+        action80("move");snap(c,"Move")
+        ui{planner.reschedule81(at81,at81+60000)}
+        waitFor("one rescheduled date"){planner.rows.first().getLong("at")==at81+60000 && peer.plans80.optJSONObject(0)?.optLong("at")==at81+60000}
+        ui{
+            check(planner.rows.first().getJSONArray("dates").getLong(1)==next81)
+            check(MeetingReminder80.next(planner.rows.first(),at81+60001)==next81)
+            planner.invite("studioeast")
+        }
+        waitFor("two invitations"){planner.rows.first().getJSONObject("links").length()==2}
+        peer.plan80("rsvp")
+        waitFor("confirmed attendance"){planner.rows.first().getJSONObject("answers").optString("office")=="accepted"}
+        ui{planner.route("detail")};snap(c,"Attendance")
+        ui{planner.revoke("studioeast")}
+        waitFor("second invite removed"){planner.rows.first().getJSONObject("links").length()==1}
         ui{planner.revoke("office")}
         waitFor("revoke on both devices"){!planner.rows[0].getJSONObject("links").has("office") && peer.plans80.length()==0}
         ui{planner.route("agenda")}
         snap(c,"Meetings")
+        action80("reminders");action80("min30");action80("min5")
+        ui{
+            check(MeetingReminder80.offsets(c)==listOf(30,10,5))
+            val at=planner.rows[0].getLong("at")
+            MeetingReminder80().onReceive(c,Intent("snooze").putExtra("at",at))
+            check(c.duSharedPreferences("du.agenda80",Context.MODE_PRIVATE).getLong("pause.$at",0L)>System.currentTimeMillis())
+        }
+        snap(c,"Reminders");action80("back")
         action80("check")
         ui{planner.checks.toggleCamera();planner.checks.toggleMic()}
         waitFor("private preview and latency"){planner.checks.frames>=2 && planner.checks.latency>=0}
@@ -243,17 +275,49 @@ internal fun verify76(test:Instrumentation,app:Context){
         waitFor("moderator mute"){group.mesh?.people?.get("studioeast")?.locked==true}
         waitFor("per-peer data"){group.mesh?.quality80("office")?.contains("~")==true && group.mesh?.quality80("studioeast")?.contains("~")==true}
         snap(c,"People")
+        fun raise(p:DuPeer77){
+            p.send(org.json.JSONObject().put("type","group79").put("id",p.room!!.id).put("op","hand").put("on",true).toString())
+        }
+        ui{raise(peer)}
+        waitFor("first hand"){group.mesh?.hands81==listOf("office")}
+        ui{raise(third)}
+        waitFor("two hands"){group.mesh?.hands81==listOf("office","studioeast")}
+        action79("first/studioeast")
+        waitFor("host order"){group.mesh?.hands81==listOf("studioeast","office")}
+        snap(c,"Hands")
+        action79("grant/studioeast")
+        waitFor("host turn without unmuting"){group.mesh?.turn81=="studioeast" && group.mesh?.people?.get("studioeast")?.mic==false}
+        snap(c,"Speaker")
+        action79("done/studioeast");action79("lower/office")
+        waitFor("queue cleared"){group.mesh?.turn81=="" && group.mesh?.hands81?.isEmpty()==true}
         ui{group.command("lock","",true)}
         waitFor("meeting lock"){group.locked80}
         snap(c,"Locked")
         action79("chat")
         action79("tile_office")
         snap(c,"Focus")
+        ui{
+            val guard=LinkGuard81()
+            repeat(5){check(!guard.sample(.7,0.0,800000.0))}
+            check(!guard.sample(.1,.01,850000.0))
+            repeat(6){if(guard.sample(.1,.15,800000.0))group.mesh!!.deteriorated81()}
+        }
+        waitFor("audio fallback"){group.mesh?.voice81==true && group.mesh?.online?.size==2 && group.mesh?.people?.get("studio")?.cam==false}
+        snap(c,"Audio")
         action79("cam")
+        waitFor("manual video recovery"){group.mesh?.voice81==false && group.mesh?.people?.get("studio")?.cam==false}
+        ui{check(group.messages79.size==3)}
         ui{group.command("remove","studioeast")}
         waitFor("member removal"){group.mesh?.people?.size==2 && third.room==null}
         ui{group.leave(true)}
         waitFor("end for everyone"){!group.active && peer.room==null}
+        ui{
+            val report=Reports81.rows(c).first()
+            check(report.getLong("bytes")>0 && report.getLong("elapsed")>0 && report.getInt("pauses")>=1)
+            check(!report.toString().contains("office"))
+            planner.open()
+        }
+        action80("reports");snap(c,"Report");ui{planner.close()}
         peer.plan80("save")
         waitFor("second host schedule"){peer.plans80.length()==1}
         peer.plan80("issue")
@@ -263,6 +327,13 @@ internal fun verify76(test:Instrumentation,app:Context){
         val privateLink=peer.plans80.getJSONObject(0).getJSONObject("links").getString("studio")
         ui{planner.open(privateLink)}
         waitFor("private meeting"){pane.findViewWithTag<View>("du80_enter")==null && pane.findViewWithTag<View>("du80_check")!=null && pane.findViewWithTag<View>("du80_new")==null}
+        action80("tentative")
+        waitFor("tentative"){peer.plans80.getJSONObject(0).optJSONObject("answers")?.optString("studio")=="tentative"}
+        action80("declined")
+        waitFor("declined"){peer.plans80.getJSONObject(0).optJSONObject("answers")?.optString("studio")=="declined"}
+        action80("accepted")
+        waitFor("accepted"){peer.plans80.getJSONObject(0).optJSONObject("answers")?.optString("studio")=="accepted"}
+        snap(c,"RSVP")
         action80("check");action80("enter")
         waitFor("guest waiting"){pane.findViewWithTag<android.widget.TextView>("du80_back")?.text=="Leave"}
         ui{check(!group.active && peer.room?.people?.size==1);planner.checks.toggleCamera()}
@@ -275,5 +346,5 @@ internal fun verify76(test:Instrumentation,app:Context){
         tap("connect")
         ui{c.forgetServer()}
     }finally{ui{c.finish();peer.release();third.release()}}
-    println("DU Phone 80 · scheduled host and guest, link revocation, waiting room, participant data, meeting lock, three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
+    println("DU Phone 81 · scheduled host and guest, link revocation, waiting room, participant data, meeting lock, three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
 }
