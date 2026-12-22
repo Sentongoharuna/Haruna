@@ -19,7 +19,7 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Compile separate server APK
-        run: gradle --no-daemon :callserver:testDebugUnitTest :callserver:assembleDebug
+        run: gradle --no-daemon :callserver:testDebugUnitTest :callserver:assembleDebug :callserver:assembleDebugAndroidTest
       - name: Verify package and signature
         run: |
           set -euo pipefail
@@ -35,3 +35,23 @@ jobs:
             callserver/build/outputs/apk/debug/callserver-debug.apk
             callserver.sha256
             callserver/build/test-results/testDebugUnitTest/*.xml
+      - name: Enable Android acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test encrypted registration and restart
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
+          script: bash ci/verify-server77.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DU-Server-77-evidence
+          path: proof/

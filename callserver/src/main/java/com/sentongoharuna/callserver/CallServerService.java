@@ -115,6 +115,13 @@ public final class CallServerService extends Service {
             String ticket=policy.invite(handle,role,issuer,System.currentTimeMillis());
             return ticket.isEmpty()?"":ip+"|"+handle+"|"+role+"|"+pin+"|"+ticket;
         }
+        synchronized boolean primary77(String who){
+            Rooms75.Member m=policy.accounts.get("phone/"+who);
+            return m!=null && !m.pub.isEmpty() && who.equals(m.owner);
+        }
+        synchronized int total77(){
+            int n=0;for(Rooms75.Member m:policy.accounts.values())if(!m.pub.isEmpty())n++;return n;
+        }
         synchronized String access(String device){
             Rooms75.Member m=policy.accounts.get(device);
             if(m==null || m.pub.isEmpty())return "";
