@@ -51,7 +51,7 @@ class IslandBlocked69Activity:Activity(){
                             render()
                         }.show()}
                 });count++
-            }}}
+            }}
         }.onFailure{body.addView(tile("Call history unavailable"))}
         if(count==0)body.addView(tile("No blocked calls in Android call history"))
     }

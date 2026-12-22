@@ -128,6 +128,7 @@ class IslandInCallService:InCallService(){
         IslandPhone69.ended(this,number,label)
         if(cause.code==android.telecom.DisconnectCause.BUSY || cause.code==android.telecom.DisconnectCause.ERROR)
             IslandPhone69.failure(this,number,label)
+        else IslandPhone69.clearFailure(this)
         if(cause.code==android.telecom.DisconnectCause.MISSED && number.isNotBlank())notifyMissed(number)
     }
     private fun notifyMissed(number:String){
