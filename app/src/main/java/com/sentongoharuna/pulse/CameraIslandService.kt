@@ -280,8 +280,11 @@ class CameraIslandService:Service() {
     private fun limitX()=(w-params.width).coerceAtLeast(0)
     private fun limitY()=(h-shell.height-px15(12)).coerceAtLeast(0)
     private fun place(){
-        val snap=if(IslandInCallService.active()!=null)when(IslandPhone78.value(this,
-            if(IslandInCallService.active()?.state==android.telecom.Call.STATE_RINGING)"ringPosition" else "activePosition",
+        val appCall=IslandAppCallState.stage in listOf(IslandAppCallState.Stage.RINGING,
+            IslandAppCallState.Stage.CONNECTING,IslandAppCallState.Stage.ACTIVE)
+        val snap=if(IslandInCallService.active()!=null || appCall)when(IslandPhone78.value(this,
+            if(IslandInCallService.active()?.state==android.telecom.Call.STATE_RINGING ||
+                IslandAppCallState.stage==IslandAppCallState.Stage.RINGING)"ringPosition" else "activePosition",
             IslandPhone78.value(this,"position","CENTRE"))){
             "LEFT"->"TOP LEFT";"RIGHT"->"TOP RIGHT";else->"TOP CENTRE"
         }else prefs.getString("is15.snap","TOP CENTRE")
@@ -638,6 +641,9 @@ class CameraIslandService:Service() {
         val privateName=IslandPhone78.boolean(this,"privacy",true) && keyguard.isKeyguardLocked
         val who=if(privateName)"App caller" else IslandAppCallState.peerHandle
         host.addView(text("DU app call · $who · ${stage.name.lowercase()}",15f,look.accent))
+        IslandAppCallState.diagnostic.takeIf{it.isNotBlank()}?.let{
+            host.addView(text(it,11f,look.ink))
+        }
         val actions=row(host)
         if(stage==IslandAppCallState.Stage.RINGING){
             phoneAction(actions,"Answer","appAnswer",true){

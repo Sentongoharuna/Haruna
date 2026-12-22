@@ -97,6 +97,12 @@ class IslandAppTelecomService : Service() {
             .setContentTitle("DU app call · $peer")
             .setContentIntent(open)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(NotificationCompat.Builder(this,"du_app_call")
+                .setSmallIcon(android.R.drawable.sym_action_call)
+                .setContentTitle("DU app call")
+                .setContentText("Open to view call details")
+                .build())
             .setOngoing(true)
             .setStyle(style).build()
     }
