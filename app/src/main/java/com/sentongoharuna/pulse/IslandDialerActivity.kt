@@ -130,6 +130,7 @@ class IslandDialerActivity:Activity() {
         root.addView(speed);renderSpeed()
         val history=row(root)
         button(history,"Call history"){chooseHistory()}
+        button(history,"Blocked"){startActivity(Intent(this,IslandBlocked69Activity::class.java))}
         button(history,"Groups"){chooseGroup()}
         button(history,"Favourites"){renderFavourites()}
         button(history,"New contact"){
@@ -147,6 +148,10 @@ class IslandDialerActivity:Activity() {
         root.addView(recent)
         if(checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED)loadContacts()
         updateRole()
+        intent.getStringExtra("followupNumber")?.takeIf{it.isNotBlank()}?.let{phone->
+            root.post{number.setText(phone);setFollowup(phone)}
+        }
+        if(intent.getBooleanExtra("chooseSim",false))root.post{chooseSim()}
     }
     override fun onResume(){super.onResume();if(::roleStatus.isInitialized)updateRole()}
     override fun onPause(){super.onPause();WorkflowSetup.prefs(this).edit()
@@ -329,6 +334,7 @@ class IslandDialerActivity:Activity() {
         runCatching {(getSystemService(TELECOM_SERVICE) as TelecomManager).placeCall(uri,Bundle().apply{
             selectedSim?.let{putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE,it)}
         })}
+            .onSuccess { IslandPhone69.clearFailure(this) }
             .onFailure { number.error="Call could not be started" }
     }
     private fun chooseHistory(){
@@ -446,14 +452,19 @@ class IslandDialerActivity:Activity() {
         recent.removeAllViews()
         recent.addView(label("$historyTab calls"+(if(historyQuery.isBlank())"" else " · $historyQuery")+
             " · tap for callback · hold for options",true))
-        val columns=arrayOf(CallLog.Calls.NUMBER,CallLog.Calls.TYPE,CallLog.Calls.DATE,
+        val columns=mutableListOf(CallLog.Calls.NUMBER,CallLog.Calls.TYPE,CallLog.Calls.DATE,
             CallLog.Calls.DURATION,CallLog.Calls.PHONE_ACCOUNT_ID,CallLog.Calls.CACHED_NAME)
+        if(android.os.Build.VERSION.SDK_INT>=31){columns.add(CallLog.Calls.SUBJECT);columns.add(CallLog.Calls.PRIORITY)}
         val kinds=mapOf(CallLog.Calls.MISSED_TYPE to "Missed",CallLog.Calls.REJECTED_TYPE to "Rejected",
             CallLog.Calls.BLOCKED_TYPE to "Blocked",CallLog.Calls.VOICEMAIL_TYPE to "Voicemail",
             CallLog.Calls.INCOMING_TYPE to "Incoming",CallLog.Calls.OUTGOING_TYPE to "Outgoing")
         runCatching{
-            contentResolver.query(CallLog.Calls.CONTENT_URI,columns,null,null,CallLog.Calls.DATE+" DESC")?.use{cursor->
+            contentResolver.query(CallLog.Calls.CONTENT_URI,columns.toTypedArray(),null,null,CallLog.Calls.DATE+" DESC")?.use{cursor->
                 var count=0
+                var previousKey=""
+                var previousLabel:TextView?=null
+                var previousText=""
+                var groupCount=0
                 while(cursor.moveToNext() && count<100){
                     val phone=cursor.getString(0) ?: continue
                     val kind=kinds[cursor.getInt(1)] ?:continue
@@ -468,8 +479,19 @@ class IslandDialerActivity:Activity() {
                     val follow=IslandPhone67.get(this,"followup",phone)
                     val masked=IslandPhone78.boolean(this,"hideHistory",false)
                     val shown=if(masked)"•••• ${phone.takeLast(3)}" else phone
-                    val v=label("$kind · ${if(masked)shown else name.ifBlank{phone}} · $date · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"+
-                        (if(name.isBlank() || masked)"" else "\n$phone")+(if(follow.isBlank())"" else " · $follow"))
+                    val subject=if(android.os.Build.VERSION.SDK_INT>=31)cursor.getString(6).orEmpty() else ""
+                    val urgent=android.os.Build.VERSION.SDK_INT>=31 && cursor.getInt(7)==CallLog.Calls.PRIORITY_URGENT
+                    val line=(if(urgent)"URGENT · " else "")+
+                        "$kind · ${if(masked)shown else name.ifBlank{phone}} · $date · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"+
+                        (if(name.isBlank() || masked)"" else "\n$phone")+
+                        (if(subject.isBlank())"" else "\nSubject · $subject")+
+                        (if(follow.isBlank())"" else " · $follow")
+                    val groupKey="${IslandPhone67.number(phone)}:$kind"
+                    if(groupKey==previousKey && previousLabel!=null){
+                        groupCount++;previousLabel.text="$previousText · $groupCount calls";count++;continue
+                    }
+                    previousKey=groupKey;groupCount=1;previousText=line
+                    val v=label(line,urgent);previousLabel=v
                     v.setOnClickListener{number.setText(phone);number.setSelection(number.length())}
                     v.setOnLongClickListener{
                         val names=arrayOf("Follow-up","Call note","Block / allow","Save contact")

@@ -39,6 +39,10 @@ class IslandInCallService:InCallService(){
     private val watched=linkedMapOf<Call,Call.Callback>()
     private var muted=false
     private var currentEndpoint:CallEndpoint?=null
+    private val diagnostics=linkedMapOf<String,String>()
+    private var satelliteHandoff:PendingIntent?=null
+    fun diagnostics():List<String> = diagnostics.values.toList()
+    fun satelliteHandoff()=satelliteHandoff
     fun silenceCallRinger(){
         runCatching{(getSystemService(TELECOM_SERVICE) as android.telecom.TelecomManager).silenceRinger()}
     }
@@ -73,18 +77,70 @@ class IslandInCallService:InCallService(){
     override fun onCallAdded(call:Call){
         super.onCallAdded(call)
         val callback=object:Call.Callback(){
-            override fun onStateChanged(call:Call,state:Int){main.post{publish()}}
+            override fun onStateChanged(call:Call,state:Int){main.post{
+                if(state==Call.STATE_RINGING)IslandPhone69.ring(call)
+                if(state==Call.STATE_DISCONNECTED)recordEnded(call)
+                publish()
+            }}
+            override fun onConnectionEvent(call:Call,event:String,extras:android.os.Bundle){main.post{
+                if(Build.VERSION.SDK_INT>=31 && event==Call.EVENT_DISPLAY_DIAGNOSTIC_MESSAGE){
+                    val id=extras.getInt(Call.EXTRA_DIAGNOSTIC_MESSAGE_ID).toString()
+                    diagnostics[id]=extras.getCharSequence(Call.EXTRA_DIAGNOSTIC_MESSAGE)?.toString().orEmpty()
+                }else if(Build.VERSION.SDK_INT>=31 && event==Call.EVENT_CLEAR_DIAGNOSTIC_MESSAGE){
+                    diagnostics.remove(extras.getInt(Call.EXTRA_DIAGNOSTIC_MESSAGE_ID).toString())
+                }else if(Build.VERSION.SDK_INT>=35 &&
+                    event==android.telephony.TelephonyManager.EVENT_DISPLAY_EMERGENCY_MESSAGE){
+                    satelliteHandoff=extras.getParcelable(
+                        android.telephony.TelephonyManager.EXTRA_EMERGENCY_CALL_TO_SATELLITE_LAUNCH_INTENT,
+                        PendingIntent::class.java)
+                }
+                notifyViews()
+            }}
             override fun onDetailsChanged(call:Call,details:Call.Details){main.post{publish()}}
         }
-        watched[call]=callback;call.registerCallback(callback);publish()
+        watched[call]=callback;call.registerCallback(callback)
+        if(call.state==Call.STATE_RINGING)IslandPhone69.ring(call)
+        publish()
         if(Settings.canDrawOverlays(this) && !CameraIslandService.visible){
             val i=Intent(this,CameraIslandService::class.java).setAction("du.phone.call")
             runCatching{if(Build.VERSION.SDK_INT>=26)startForegroundService(i) else startService(i)}
         }
     }
     override fun onCallRemoved(call:Call){
+        recordEnded(call)
+        IslandPhone69.clear(call)
         watched.remove(call)?.let{call.unregisterCallback(it)}
         super.onCallRemoved(call);publish()
+    }
+    private val ended=java.util.Collections.newSetFromMap(java.util.WeakHashMap<Call,Boolean>())
+    private fun recordEnded(call:Call){
+        if(!ended.add(call))return
+        val cause=call.details.disconnectCause ?:return
+        val number=call.details.handle?.schemeSpecificPart.orEmpty()
+        val label=cause.description?.toString()?.takeIf{it.isNotBlank()}
+            ?:cause.label?.toString()?.takeIf{it.isNotBlank()} ?:when(cause.code){
+                android.telecom.DisconnectCause.BUSY->"Busy"
+                android.telecom.DisconnectCause.ERROR->"Connection error"
+                android.telecom.DisconnectCause.MISSED->"Missed call"
+                android.telecom.DisconnectCause.LOCAL->"Ended on this device"
+                else->"Call ended"
+            }
+        IslandPhone69.ended(this,number,label)
+        if(cause.code==android.telecom.DisconnectCause.BUSY || cause.code==android.telecom.DisconnectCause.ERROR)
+            IslandPhone69.failure(this,number,label)
+        if(cause.code==android.telecom.DisconnectCause.MISSED && number.isNotBlank())notifyMissed(number)
+    }
+    private fun notifyMissed(number:String){
+        val manager=getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(NotificationChannel("du_phone_missed","Missed calls",NotificationManager.IMPORTANCE_DEFAULT))
+        val intent=Intent(this,IslandDialerActivity::class.java).putExtra("followupNumber",number)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pi=PendingIntent.getActivity(this,number.hashCode(),intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        manager.notify(6900+number.hashCode().ushr(1)%10000,Notification.Builder(this,"du_phone_missed")
+            .setSmallIcon(android.R.drawable.sym_action_call).setContentTitle("Missed call")
+            .setContentText(if(IslandPhone78.boolean(this,"privacy",true))"Tap to review and call back later" else number)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pi)
+            .addAction(Notification.Action.Builder(null,"Call back later",pi).build()).build())
     }
     override fun onBringToForeground(showDialpad:Boolean){
         super.onBringToForeground(showDialpad)

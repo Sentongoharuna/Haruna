@@ -19,6 +19,13 @@ internal fun checkIslandDialler66(test:Instrumentation,app:Context){
     IslandPhone67.put(app,"note","+256700123456","Site inspection")
     check(IslandPhone67.get(app,"note","0700123456")=="Site inspection")
     IslandPhone67.put(app,"note","+256700123456","")
+    val numberForRepeat="0700999001"
+    val prefs=WorkflowSetup.prefs(app)
+    prefs.edit().remove("phone69.incoming.${IslandPhone67.number(numberForRepeat)}").commit()
+    check(!IslandPhone69.recentIncoming(app,numberForRepeat,1000000L))
+    check(IslandPhone69.recentIncoming(app,numberForRepeat,1001000L))
+    check(!IslandPhone69.recentIncoming(app,numberForRepeat,2000000L))
+    prefs.edit().remove("phone69.incoming.${IslandPhone67.number(numberForRepeat)}").commit()
     val activity=test.startActivitySync(Intent(app,IslandDialerActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandDialerActivity
     try {
@@ -41,6 +48,13 @@ internal fun checkIslandDialler66(test:Instrumentation,app:Context){
         view.findViewsWithText(found,"Preview incoming call",android.view.View.FIND_VIEWS_WITH_TEXT)
         check(found.isNotEmpty())
     }}finally{test.runOnMainSync{options.finish()}}
+    val preview=test.startActivitySync(Intent(app,IslandPhoneTest69Activity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandPhoneTest69Activity
+    try{test.runOnMainSync{
+        val views=java.util.ArrayList<android.view.View>()
+        preview.window.decorView.findViewsWithText(views,"simulated only",android.view.View.FIND_VIEWS_WITH_TEXT)
+        check(views.isNotEmpty())
+    }}finally{test.runOnMainSync{preview.finish()}}
     val call=test.startActivitySync(Intent(app,IslandInCallActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandInCallActivity
     try{test.runOnMainSync{

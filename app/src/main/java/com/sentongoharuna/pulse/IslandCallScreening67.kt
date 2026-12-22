@@ -13,6 +13,7 @@ class IslandCallScreening67:CallScreeningService(){
             respondToCall(details,CallResponse.Builder().build());return
         }
         val number=details.handle?.schemeSpecificPart.orEmpty()
+        val repeat=IslandPhone69.recentIncoming(this,number)
         val trusted=number.isNotBlank() && IslandPhone67.flag(this,"allow",number)
         val listed=!trusted && number.isNotBlank() && IslandPhone67.flag(this,"block",number)
         val failed=Build.VERSION.SDK_INT>=30 && details.callerNumberVerificationStatus==
@@ -28,7 +29,14 @@ class IslandCallScreening67:CallScreeningService(){
         val group=IslandPhone67.get(this,"group",number)
         val block=!trusted && (listed || (failed && IslandPhone67.screening(this,"blockFailed")) ||
             (group.isNotBlank() && IslandPhone67.screening(this,"block.group.$group")))
-        val silence=!trusted && !block && Build.VERSION.SDK_INT>=29 && unknown && IslandPhone67.screening(this,"silenceUnknown")
+        val quiet=System.currentTimeMillis()<IslandPhone69.quietUntil(this)
+        val silence=!trusted && !repeat && !block && Build.VERSION.SDK_INT>=29 &&
+            ((unknown && IslandPhone67.screening(this,"silenceUnknown")) || quiet)
+        val reason=when{trusted->"Trusted contact · allowed";block && listed->"Manually blocked"
+            block && failed->"Network number verification failed";block->"Blocked contact group"
+            repeat->"Repeated call · allowed to ring";quiet->"Temporary quiet period"
+            silence->"Unknown number silenced";else->"Allowed"}
+        IslandPhone69.screeningReason(this,number,reason)
         val reply=CallResponse.Builder()
         if(block)reply.setDisallowCall(true).setRejectCall(true)
         if(silence)reply.setSilenceCall(true)

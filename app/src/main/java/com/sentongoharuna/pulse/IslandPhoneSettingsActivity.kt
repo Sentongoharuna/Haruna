@@ -3,6 +3,10 @@ package com.sentongoharuna.pulse
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.Manifest
+import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -53,6 +57,9 @@ class IslandPhoneSettingsActivity:Activity(){
             AlertDialog.Builder(this).setTitle("Call Island preview")
                 .setView(frame).setPositiveButton("Done",null).show()
         }
+        add("Test ringing, waiting and active screens"){
+            startActivity(Intent(this,IslandPhoneTest69Activity::class.java))
+        }
         add("Size · ${IslandPhone78.value(this,"size","STANDARD")}"){
             choice("Call Island size",IslandPhone78.sizes,IslandPhone78.value(this,"size","STANDARD")){
                 IslandPhone78.save(this,"size",it)
@@ -61,6 +68,14 @@ class IslandPhoneSettingsActivity:Activity(){
         add("Position · ${IslandPhone78.value(this,"position","CENTRE")}"){
             choice("Call Island position",IslandPhone78.positions,IslandPhone78.value(this,"position","CENTRE")){
                 IslandPhone78.save(this,"position",it)
+            }
+        }
+        for((setting,title) in listOf("ringPosition" to "Ringing Island position",
+            "activePosition" to "Active call Island position")){
+            add("$title · ${IslandPhone78.value(this,setting,"CENTRE")}"){
+                choice(title,IslandPhone78.positions,IslandPhone78.value(this,setting,"CENTRE")){
+                    IslandPhone78.save(this,setting,it)
+                }
             }
         }
         add("Answer gesture · ${IslandPhone78.value(this,"answerGesture","TAP")}"){
@@ -102,6 +117,45 @@ class IslandPhoneSettingsActivity:Activity(){
             add("$title · ${if(on)"ON" else "OFF"}"){
                 IslandPhone67.screening(this,id,!on);render()
             }
+        }
+        val until=IslandPhone69.quietUntil(this)
+        val remaining=((until-System.currentTimeMillis())/60000).coerceAtLeast(0)
+        add("Temporary quiet · ${if(remaining>0)"${remaining}m left" else "OFF"}"){
+            choice("Silence calls temporarily; trusted and repeat callers can ring",
+                listOf("Off","1 hour","Until tomorrow morning"),"Off"){
+                val duration=when(it){"1 hour"->3600000L
+                    "Until tomorrow morning"->{val calendar=java.util.Calendar.getInstance()
+                        calendar.add(java.util.Calendar.DAY_OF_YEAR,1)
+                        calendar.set(java.util.Calendar.HOUR_OF_DAY,7)
+                        calendar.set(java.util.Calendar.MINUTE,0)
+                        calendar.set(java.util.Calendar.SECOND,0)
+                        calendar.timeInMillis-System.currentTimeMillis()}
+                    else->0L}
+                IslandPhone69.quiet(this,if(duration==0L)0L else System.currentTimeMillis()+duration)
+            }
+        }
+        add("Review blocked calls"){startActivity(Intent(this,IslandBlocked69Activity::class.java))}
+        add("Preview / export / import dialler data"){
+            startActivity(Intent(this,IslandPhoneBackup69Activity::class.java))
+        }
+        body.addView(label("PHONE DIAGNOSTICS",true))
+        val role=if(android.os.Build.VERSION.SDK_INT>=29)
+            (getSystemService(ROLE_SERVICE) as android.app.role.RoleManager)
+                .isRoleHeld(android.app.role.RoleManager.ROLE_DIALER) else true
+        val contacts=checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED
+        val log=checkSelfPermission(Manifest.permission.READ_CALL_LOG)==PackageManager.PERMISSION_GRANTED
+        val alerts=android.os.Build.VERSION.SDK_INT<33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
+        val full=android.os.Build.VERSION.SDK_INT<34 ||
+            (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).canUseFullScreenIntent()
+        val overlay=Settings.canDrawOverlays(this)
+        add("Default Phone: ${if(role)"Ready" else "Needed"} · Contacts: ${if(contacts)"Ready" else "Needed"} · History: ${if(log)"Ready" else "Needed"}"){
+            startActivity(Intent(this,IslandDialerActivity::class.java))
+        }
+        add("Call alerts: ${if(alerts)"Ready" else "Needed"} · Lock screen: ${if(full)"Ready" else "Needed"} · Island: ${if(overlay)"Ready" else "Needed"}"){
+            val settings=Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:$packageName"))
+            startActivity(settings)
         }
         body.addView(label("GROUP SCREENING · optional",true))
         for(group in IslandPhone67.groups){val on=IslandPhone67.screening(this,"block.group.$group")

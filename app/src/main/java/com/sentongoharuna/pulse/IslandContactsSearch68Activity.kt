@@ -29,6 +29,8 @@ class IslandContactsSearch68Activity:Activity(){
     private lateinit var count:TextView
     private var shown=100
     private var initial=""
+    private var ringtoneContact:Long=-1L
+    private var ringtoneNumber=""
     private fun dp(v:Int)=px15(v)
     private fun tile(s:String,active:Boolean=false)=TextView(this).apply{
         text=s;textSize=17f;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(52)
@@ -66,7 +68,8 @@ class IslandContactsSearch68Activity:Activity(){
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,grants:IntArray){
         super.onRequestPermissionsResult(code,permissions,grants)
         if(code==68 && grants.firstOrNull()==PackageManager.PERMISSION_GRANTED)load()
-        else count.text="Contacts permission needed · allow access in Android Settings"
+        else if(code==68)count.text="Contacts permission needed · allow access in Android Settings"
+        if(code==691 && grants.firstOrNull()==PackageManager.PERMISSION_GRANTED)openRingtone()
     }
     override fun onPause(){super.onPause();val q=query.text.toString().trim()
         val prefs=WorkflowSetup.prefs(this)
@@ -91,6 +94,57 @@ class IslandContactsSearch68Activity:Activity(){
             }.show()
     }
     override fun onDestroy(){worker.shutdownNow();super.onDestroy()}
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==690 && resultCode==RESULT_OK && ringtoneContact>=0){
+            val tone=data?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            val values=android.content.ContentValues().apply{
+                put(ContactsContract.Contacts.CUSTOM_RINGTONE,tone?.toString())
+            }
+            val updated=runCatching{contentResolver.update(
+                Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI,ringtoneContact.toString()),
+                values,null,null)}.getOrDefault(0)
+            android.widget.Toast.makeText(this,if(updated>0)"Contact ringtone saved" else "This contact cannot be edited",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    private fun ringtone(item:Entry){
+        ringtoneContact=item.id;ringtoneNumber=item.number
+        if(checkSelfPermission(Manifest.permission.WRITE_CONTACTS)!=PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.WRITE_CONTACTS),691)
+        else openRingtone()
+    }
+    private fun openRingtone(){
+        val existing=runCatching{contentResolver.query(
+            Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI,ringtoneContact.toString()),
+            arrayOf(ContactsContract.Contacts.CUSTOM_RINGTONE),null,null,null)?.use{
+                if(it.moveToFirst())it.getString(0)?.let(Uri::parse) else null
+            }}.getOrNull()
+        val pick=Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply{
+            putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE,android.media.RingtoneManager.TYPE_RINGTONE)
+            putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,existing)
+            putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,true)
+        }
+        runCatching{startActivityForResult(pick,690)}.onFailure{
+            android.widget.Toast.makeText(this,"Ringtone picker unavailable",android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    private fun options(item:Entry){
+        val commands=arrayOf("Pin / unpin","Contact ringtone","Preferred outgoing SIM","Edit contact")
+        android.app.AlertDialog.Builder(this).setTitle(item.name).setItems(commands){_,which->when(which){
+            0->{IslandPhone67.flag(this,"pin",item.number,!IslandPhone67.flag(this,"pin",item.number));render()}
+            1->ringtone(item)
+            2->{val telecom=getSystemService(TELECOM_SERVICE) as android.telecom.TelecomManager
+                val accounts=telecom.callCapablePhoneAccounts
+                if(accounts.isEmpty())android.widget.Toast.makeText(this,"No selectable SIM",android.widget.Toast.LENGTH_SHORT).show()
+                else android.app.AlertDialog.Builder(this).setTitle("Preferred SIM for ${item.name}")
+                    .setItems(accounts.map{telecom.getPhoneAccount(it)?.label?.toString() ?:it.id}.toTypedArray())
+                    {_,index->IslandPhone67.put(this,"sim",item.number,accounts[index].id);render()}.show()
+            }
+            3->startActivity(Intent(Intent.ACTION_EDIT,Uri.withAppendedPath(
+                ContactsContract.Contacts.CONTENT_URI,item.id.toString())))
+        }}.show()
+    }
     private fun load(){worker.execute{
         val entries=mutableListOf<Entry>()
         val names=mutableMapOf<Long,String>()
@@ -134,14 +188,28 @@ class IslandContactsSearch68Activity:Activity(){
         for(item in matches.take(shown)){
             val group=IslandPhone67.get(this,"group",item.number)
             val sim=IslandPhone67.get(this,"sim",item.number)
-            val meta=listOf(item.nickname,item.organisation,group,item.label,if(sim.isBlank())"" else "SIM $sim").filter{it.isNotBlank()}.joinToString(" · ")
+            val telecom=getSystemService(TELECOM_SERVICE) as android.telecom.TelecomManager
+            val simName=telecom.callCapablePhoneAccounts.firstOrNull{it.id==sim}?.let{
+                telecom.getPhoneAccount(it)?.label?.toString() ?:it.id} ?:sim
+            val meta=listOf(item.nickname,item.organisation,group,item.label,
+                if(simName.isBlank())"" else "Preferred SIM: $simName").filter{it.isNotBlank()}.joinToString(" · ")
             val title=(if(IslandPhone67.flag(this,"pin",item.number))"★  " else "")+item.name+
                 "\n${item.number}"+(if(meta.isBlank())"" else "\n$meta")
             val view=tile(title,item.starred)
+            if(term.isNotBlank()){
+                val marked=android.text.SpannableString(title)
+                var at=title.indexOf(term,ignoreCase=true)
+                while(at>=0){marked.setSpan(android.text.style.ForegroundColorSpan(skin.accent),at,at+term.length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    marked.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),at,at+term.length,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    at=title.indexOf(term,at+term.length,ignoreCase=true)
+                }
+                view.text=marked
+            }
             view.setOnClickListener{WorkflowSetup.prefs(this).edit().putString("phone78.draft.number",item.number).apply()
                 startActivity(Intent(this,IslandDialerActivity::class.java).putExtra("number",item.number));finish()}
-            view.setOnLongClickListener{IslandPhone67.flag(this,"pin",item.number,
-                !IslandPhone67.flag(this,"pin",item.number));render();true}
+            view.setOnLongClickListener{options(item);true}
             val contactRow=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
             if(item.photo!=null)contactRow.addView(ImageView(this).apply{
                 runCatching{setImageURI(Uri.parse(item.photo))}

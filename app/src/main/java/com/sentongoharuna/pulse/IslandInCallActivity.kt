@@ -31,7 +31,8 @@ class IslandInCallActivity:Activity(){
         if(::root.isInitialized){
             val call=IslandInCallService.active()
             root.findViewWithTag<TextView>("phone67_timer")?.text=call?.let{
-                "${IslandPhone78.state(it)} · ${IslandPhone78.duration(it)}"}
+                if(it.state==Call.STATE_RINGING)"Ringing · ${IslandPhone69.ringingSeconds(it)} s"
+                else "${IslandPhone78.state(it)} · ${IslandPhone78.duration(it)}"}
         }
         clock.postDelayed(this,1000)
     }}
@@ -68,7 +69,24 @@ class IslandInCallActivity:Activity(){
         if(!::root.isInitialized)return
         root.removeAllViews()
         val call=IslandInCallService.active()
-        if(call==null){root.addView(text("Call ended").apply{tag="is77_call_ended"});key(row(),"Back to dialler"){finish()};return}
+        if(call==null){
+            val failed=IslandPhone69.lastFailure(this)
+            root.addView(text(if(failed.first.isBlank())"Call ended" else "Call ended · ${failed.second}").apply{tag="is77_call_ended"})
+            if(failed.first.isNotBlank()){
+                key(row(),"Redial ${failed.first}"){
+                    startActivity(Intent(this,IslandDialerActivity::class.java).putExtra("number",failed.first));finish()
+                }
+                key(row(),"Try another SIM"){
+                    startActivity(Intent(this,IslandDialerActivity::class.java).putExtra("number",failed.first)
+                        .putExtra("chooseSim",true));finish()
+                }
+            }
+            val last=IslandPhone69.lastNumber(this)
+            if(last.isNotBlank())key(row(),"Call workspace"){
+                startActivity(Intent(this,IslandPhoneWorkspace69Activity::class.java).putExtra("number",last));finish()
+            }
+            key(row(),"Back to dialler"){finish()};return
+        }
         val state=call.state
         val identity=IslandPhone78.identity(this,call)
         val privateName=IslandPhone78.boolean(this,"privacy",true) &&
@@ -83,6 +101,10 @@ class IslandInCallActivity:Activity(){
         if(!privateName){
             val group=IslandPhone67.get(this,"group",identity.number)
             if(group.isNotBlank())root.addView(text("Contact group · $group"))
+            val lastOutcome=IslandPhone69.lastOutcome(this,identity.number)
+            val pending=IslandPhone67.get(this,"followup",identity.number)
+            if(lastOutcome.isNotBlank() || pending.isNotBlank())root.addView(text(
+                listOf(lastOutcome,pending).filter{it.isNotBlank()}.joinToString(" · ")))
             val note=IslandPhone67.get(this,"note",identity.number)
             if(note.isNotBlank())key(row(),"View private note"){
                 android.app.AlertDialog.Builder(this).setTitle("Private note")
@@ -95,9 +117,32 @@ class IslandInCallActivity:Activity(){
             }
         }
         if(Build.VERSION.SDK_INT>=30 && !privateName)
-            root.addView(text(IslandPhone67.verification(call.details.callerNumberVerificationStatus)))
+            root.addView(text(IslandPhone67.verification(call.details.callerNumberVerificationStatus)+
+                " · network number check, not personal identity"))
+        if(!privateName){
+            val reason=IslandPhone69.screeningReason(this,identity.number)
+            if(reason.isNotBlank())key(row(),"Call handling · $reason"){
+                android.app.AlertDialog.Builder(this).setTitle("Screening decision")
+                    .setMessage("$reason\n${identity.number}")
+                    .setNegativeButton("Keep",null)
+                    .setNeutralButton("Trust"){_,_->
+                        IslandPhone67.flag(this,"allow",identity.number,true)
+                        IslandPhone67.flag(this,"block",identity.number,false);render()
+                    }
+                    .setPositiveButton("Block later"){_,_->
+                        IslandPhone67.flag(this,"block",identity.number,true)
+                        IslandPhone67.flag(this,"allow",identity.number,false);render()
+                    }.show()
+            }
+            val subject=call.details.extras?.getString(android.telecom.TelecomManager.EXTRA_CALL_SUBJECT).orEmpty()
+            if(subject.isNotBlank())root.addView(text("Caller subject · $subject",true))
+            val priority=call.details.extras?.getInt(android.telecom.TelecomManager.EXTRA_PRIORITY,0) ?:0
+            if(priority==1)root.addView(text("Caller marked this call URGENT",true))
+            if(Build.VERSION.SDK_INT>=35 && call.details.extras?.getBoolean(Call.EXTRA_IS_BUSINESS_CALL)==true)
+                root.addView(text("Network marked business call"))
+        }
         if(state==Call.STATE_RINGING){
-            root.addView(text("Ringing · ${android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date())}"))
+            root.addView(text("Ringing · ${IslandPhone69.ringingSeconds(call)} s"))
             key(row(),"Answer",true){call.answer(0)}
             key(row(),"Decline"){call.reject(false,null)}
             key(row(),"Silence"){IslandInCallService.current?.silenceCallRinger()}
@@ -105,7 +150,16 @@ class IslandInCallActivity:Activity(){
 
             return
         }
-        root.addView(text("Network quality details unavailable from Android Telecom on this call"))
+        val diagnostics=IslandInCallService.current?.diagnostics().orEmpty()
+        root.addView(text(if(diagnostics.isEmpty())"No network diagnostic reported" else
+            "Call diagnostic · ${diagnostics.last()}",diagnostics.isNotEmpty()))
+        if(diagnostics.isNotEmpty())key(row(),"Try speaker audio"){
+            setRoute(CallAudioState.ROUTE_SPEAKER,CallEndpoint.TYPE_SPEAKER)
+        }
+        val handoff=IslandInCallService.current?.satelliteHandoff()
+        if(handoff!=null)key(row(),"Open system emergency messaging"){
+            runCatching{handoff.send()}
+        }
         val service=IslandInCallService.current
         val controls=row()
         key(controls,if(service?.isMuted()==true)"Unmute" else "Mute",service?.isMuted()==true){
@@ -123,13 +177,18 @@ class IslandInCallActivity:Activity(){
         }
         val actions=row()
         if(state==Call.STATE_ACTIVE && call.details.can(Call.Details.CAPABILITY_HOLD))key(actions,"Hold"){call.hold()}
+        else if(state==Call.STATE_ACTIVE)root.addView(text("Hold unavailable on this call or network"))
         if(state==Call.STATE_HOLDING)key(actions,"Resume"){call.unhold()}
         key(actions,"End call",true){call.disconnect()}
         renderOtherCalls(call)
         if(call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE))
             key(row(),"Merge calls"){call.mergeConference()}
+        else if(IslandInCallService.current?.calls?.size ?:0 >1)
+            root.addView(text("Merge unavailable for this call combination"))
         if(call.children.isNotEmpty()){
-            root.addView(text("Conference · ${call.children.size} participants",true))
+            key(row(),"Conference · ${call.children.size} participants",true){
+                startActivity(Intent(this,IslandConference69Activity::class.java))
+            }
             call.children.forEach{participant->
                 val who=IslandPhone78.identity(this,participant)
                 val actions=row()
@@ -201,6 +260,7 @@ class IslandInCallActivity:Activity(){
                 call.details.can(Call.Details.CAPABILITY_SUPPORTS_VT_REMOTE_BIDIRECTIONAL)
             if(possible && state==VideoProfile.STATE_AUDIO_ONLY)
                 key(row(),"Request video"){video.sendSessionModifyRequest(VideoProfile(VideoProfile.STATE_BIDIRECTIONAL))}
+            else if(state==VideoProfile.STATE_AUDIO_ONLY)root.addView(text("Video upgrade unavailable on this call"))
             if(state!=VideoProfile.STATE_AUDIO_ONLY){
                 root.addView(text("Video call active",true))
                 val remote=remoteVideo ?:SurfaceView(this).also{surface->

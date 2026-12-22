@@ -277,7 +277,9 @@ class CameraIslandService:Service() {
     private fun limitX()=(w-params.width).coerceAtLeast(0)
     private fun limitY()=(h-shell.height-px15(12)).coerceAtLeast(0)
     private fun place(){
-        val snap=if(IslandInCallService.active()!=null)when(IslandPhone78.value(this,"position","CENTRE")){
+        val snap=if(IslandInCallService.active()!=null)when(IslandPhone78.value(this,
+            if(IslandInCallService.active()?.state==android.telecom.Call.STATE_RINGING)"ringPosition" else "activePosition",
+            IslandPhone78.value(this,"position","CENTRE"))){
             "LEFT"->"TOP LEFT";"RIGHT"->"TOP RIGHT";else->"TOP CENTRE"
         }else prefs.getString("is15.snap","TOP CENTRE")
         val x=when(snap){"TOP LEFT"->px15(12);"TOP RIGHT"->limitX()-px15(12);"TOP CENTRE"->limitX()/2;else->(limitX()*fx).roundToInt()}.coerceIn(0,limitX())
@@ -531,12 +533,22 @@ class CameraIslandService:Service() {
         host.addView(text((if(privateName)"Private number" else identity.number)+"  ·  "+IslandPhone78.sim(this,call),12f,look.ink))
         if(Build.VERSION.SDK_INT>=30 && !privateName)
             host.addView(text(IslandPhone67.verification(call.details.callerNumberVerificationStatus),11f,look.ink))
+        if(!privateName){
+            val group=IslandPhone67.get(this,"group",identity.number)
+            if(group.isNotBlank())host.addView(text("Group · $group",11f,look.ink))
+            val subject=call.details.extras?.getString(android.telecom.TelecomManager.EXTRA_CALL_SUBJECT).orEmpty()
+            if(subject.isNotBlank())host.addView(text("Purpose · $subject",11f,look.accent))
+        }
+        IslandInCallService.current?.diagnostics()?.lastOrNull()?.let{
+            host.addView(text("Call diagnostic · $it",11f,look.accent))
+        }
         val configure=row(host)
         key(configure,"Call options","callOptions"){
             launch(Intent(this,IslandPhoneSettingsActivity::class.java))
         }
         val service=IslandInCallService.current
         if(call.state==android.telecom.Call.STATE_RINGING){
+            host.addView(text("Ringing · ${IslandPhone69.ringingSeconds(call)} s",12f,look.ink).apply{tag="float15_ringTimer"})
             val actions=row(host)
             phoneAction(actions,"Answer","answer",true){call.answer(0)}
             phoneAction(actions,"Decline","decline",false){call.reject(false,null)}
@@ -577,6 +589,9 @@ class CameraIslandService:Service() {
             if(call.state==android.telecom.Call.STATE_ACTIVE && call.details.can(android.telecom.Call.Details.CAPABILITY_HOLD))
                 key(other,"Hold","callHold"){call.hold()}
             if(call.state==android.telecom.Call.STATE_HOLDING)key(other,"Resume","callResume"){call.unhold()}
+            if(call.state==android.telecom.Call.STATE_ACTIVE &&
+                !call.details.can(android.telecom.Call.Details.CAPABILITY_HOLD))
+                host.addView(text("Hold unavailable on this call",11f,look.ink))
             key(other,"Full screen","callScreen"){launchCall()}
             key(other,"End","callEnd",true){call.disconnect()}
             if(callPadOpen){
@@ -591,10 +606,12 @@ class CameraIslandService:Service() {
         IslandInCallService.current?.calls?.filter{it!==call && it.state!=android.telecom.Call.STATE_DISCONNECTED}
             ?.take(2)?.forEach{other->
                 val card=row(host)
-                key(card,"${IslandPhone78.identity(this,other).name} · ${IslandPhone78.state(other)}","callSecond"){
+                val second=IslandPhone78.identity(this,other)
+                key(card,"${second.name} · ${IslandPhone78.state(other)} · ${IslandPhone78.sim(this,other)}","callSecond"){
                     launchCall()
                 }
                 if(other.state==android.telecom.Call.STATE_RINGING){
+                    host.addView(text("Waiting · ${if(privateName)"Private number" else second.number} · ${IslandPhone69.ringingSeconds(other)} s",11f,look.ink))
                     key(card,"Answer","secondAnswer"){other.answer(0)}
                     key(card,"Decline","secondDecline"){other.reject(false,null)}
                 }
@@ -691,6 +708,8 @@ class CameraIslandService:Service() {
                 else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(heading.text!=caption)heading.text=caption
             if(caller!=null)light.setTextColor(if(caller.state==android.telecom.Call.STATE_RINGING)SignalLights.GOLD else SignalLights.MINT)
+            shell.findViewWithTag<TextView>("float15_ringTimer")?.text=caller?.takeIf{
+                it.state==android.telecom.Call.STATE_RINGING}?.let{"Ringing · ${IslandPhone69.ringingSeconds(it)} s"}
             shell.findViewWithTag<TextView>("float15_callStatus")?.text=caller?.let{
                 "${IslandPhone78.duration(it)} · ${IslandInCallService.current?.endpoint() ?: "Phone"}"
             }
