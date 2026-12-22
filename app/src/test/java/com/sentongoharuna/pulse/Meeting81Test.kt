@@ -20,6 +20,13 @@ class Meeting81Test {
             assertTrue(g.sample(v.first,v.second,-1.0))
         }
     }
+    @Test fun recoveryRequiresSustainedGoodReadings(){
+        val tracker=Recovery82()
+        repeat(15){assertFalse(tracker.next(true))}
+        assertFalse(tracker.next(false))
+        repeat(15){assertFalse(tracker.next(true))}
+        assertTrue(tracker.next(true))
+    }
     @Test fun readableTotals(){
         assertEquals("01:02:03",Reports81.duration(3723000))
         assertEquals("2.50 MB",Reports81.size(2500000))

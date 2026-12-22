@@ -76,6 +76,51 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     private var drops81=0
     private var pauses81=0
     private var requested81=false
+    private var restores82=0
+    private var auto82=prefs.getBoolean("meeting82.recover",true)
+    private var draft82=""
+    private var consent82:AlertDialog?=null
+    private val room82 get()=stage.room82
+    private fun ask82(key:String){
+        val room=id
+        val hosting=key.isBlank()
+        if(!canShare() || !active || (!hosting && room82.signed()))return
+        consent82?.dismiss()
+        consent82=AlertDialog.Builder(a).setTitle(if(hosting)"Ask everyone for private minutes?" else "Allow the host to take minutes?")
+            .setMessage("The host can type and save private notes on their phone. No recording or transcript is made. Everyone must agree. Leave or withdraw before saving to cancel the draft. A saved note stays on the host’s phone.")
+            .setNegativeButton(if(hosting)"Cancel" else "Decline"){_,_->if(!hosting && room==id && key==room82.vote)stop82()}
+            .setPositiveButton(if(hosting)"Ask everyone" else "Agree"){_,_->
+                if(room==id && key==room82.vote && canShare()){
+                    if(hosting)send("minuteAsk")else send(packet("minuteAllow").put("minutes",key))
+                }
+            }.show()
+    }
+    private fun stop82(){
+        val key=room82.vote
+        draft82="";consent82?.dismiss();consent82=null
+        if(key.isNotBlank())send(packet("minuteStop").put("minutes",key))
+    }
+    internal fun submit82(text:String,key:String):Boolean{
+        if(!active || host!=me || !canShare() || key!=room82.vote || !room82.approved || text.isBlank())return false
+        draft82=text.trim().take(4000)
+        return send(packet("minuteSave").put("minutes",key))
+    }
+    private fun write82(){
+        if(!room82.approved || host!=me || !canShare())return
+        val key=room82.vote
+        val edit=android.widget.EditText(a).apply{
+            hint="Decisions, owners and next steps";minLines=4;maxLines=9;isSaveEnabled=false
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            filters=arrayOf(android.text.InputFilter.LengthFilter(4000))
+            if(android.os.Build.VERSION.SDK_INT>=26)importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        consent82?.dismiss()
+        consent82=AlertDialog.Builder(a).setTitle("Private minutes").setView(edit)
+            .setMessage("Everyone agreed. Save on this phone only.")
+            .setNegativeButton("Discard",null).setPositiveButton("Save"){_,_->
+                if(!submit82(edit.text.toString(),key))show("Check the note and consent")
+            }.create().apply{window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);show()}
+    }
     private var auto81=prefs.getBoolean("meeting81.auto",true)
     private fun drop81(){
         if(now-lastDrop81>2000L)drops81++
@@ -131,7 +176,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             .setNegativeButton("Cancel",null).show()
     }
     private fun join(room:String){
-        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 4.2 and finish any other call");return}
+        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 4.3 and finish any other call");return}
         if(!canShare()){show("Return to the unlocked phone and finish recording first");return}
         pending=room.ifEmpty{"new"}
         if(!send(packet(if(room.isEmpty())"create" else "join",room))){pending="";show("Reconnect to the server");return}
@@ -141,7 +186,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     }
     fun create()=join("")
     fun start(){
-        if(!a.canJoin79()){show("Sign in to DU Call Server 4.2 first");return}
+        if(!a.canJoin79()){show("Sign in to DU Call Server 4.3 first");return}
         val ok=a.groupMic79()
         val dialog=AlertDialog.Builder(a).setTitle("Start a group call")
             .setMessage("Invite up to three online people. Your camera and microphone start off. "+
@@ -178,7 +223,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         if(!admin){show("Ask the host for an invitation");return}
         if(current.people.size>=4){show("All four seats are in use");return}
         val options=(a.groupPeers79-current.people.keys-DuDirectory.busy).sorted()
-        if(options.isEmpty()){show("No other Camera 81 phones online");return}
+        if(options.isEmpty()){show("No other Camera 82 phones online");return}
         select("Invite to this call",options.map{"@"+it}){invite(options[it])}
     }
     fun event(e:JSONObject){
@@ -197,6 +242,10 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             }
             "error"->{failed80();if(a.planner80.visible)a.planner80.notice(e.optString("notice"))else show(e.optString("notice"))}
             "notice"->if(room==id)show(e.optString("notice"))
+            "minuteSaved"->if(active && room==id && host==me && draft82.isNotEmpty() && e.optString("minutes")==room82.vote && room82.approved){
+                val saved=runCatching{Minutes82.save(a,draft82,room82.agreed)}.isSuccess
+                draft82="";show(if(saved)"Saved in Meetings · Private minutes" else "This device could not save minutes")
+            }
             "closed"->if(room==id)finish(e.optString("notice"))
             "signal"->mesh?.signal(e)
             "shareDenied"->if(room==id){endScreen(false);show(e.optString("notice"))}
@@ -216,6 +265,8 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
                     drops81=0;pauses81=0;lastDrop81=-10000L;requested81=false
                     mesh?.interrupted81=::drop81
                     mesh?.deteriorated81=::fallBack81
+                    restores82=0
+                    mesh?.recovered82={if(auto82 && mesh?.voice81==true && canShare() && lost==0L)restore81()}
                     started=now;lost=0L;front=true;focus="";mic=false;blocked=false
                     stage.root.visibility=View.VISIBLE
                     a.groupChanged79(true)
@@ -259,7 +310,15 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         if(e.optString("share")!=me && screen!=null)endScreen(false)
         m.saver=saver
         val previous=m.turn81
+        val lastKey=room82.vote
+        val wasVoice=m.voice81
+        room82.receive(e)
+        if(lastKey!=room82.vote){
+            consent82?.dismiss();consent82=null;draft82=""
+            if(room82.vote.isNotBlank() && !room82.signed())ask82(room82.vote)
+        }
         m.roster(e)
+        if(wasVoice && !m.voice81){restores82++;show("Video restored · your camera is off")}
         if(m.voice81)requested81=false
         if(m.turn81!=previous && m.turn81.isNotEmpty())show(if(m.turn81==me)"Your turn · choose Mic to speak" else "Next speaker · @"+m.turn81)
         if(m.share==me && screen==null){
@@ -303,7 +362,11 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         val choices=linkedMapOf<String,()->Unit>()
         choices[if(focus==h)"Unpin" else "Pin video"]={button("tile/"+h)}
         choices[if(current.quiet(h))"Hear on this phone" else "Mute on this phone"]={current.silence(h)}
-        if(admin && h!=host && (!p.co || me==host)){
+        if(me==host)choices[if(room82.moderator(h))"Remove moderator" else "Appoint moderator"]={command("moderate",h,!room82.moderator(h))}
+        if(!admin && room82.moderator(me) && !room82.moderator(h) && !p.co && h!=host){
+            choices[if(p.locked)"Allow to unmute" else "Mute for everyone"]={command(if(p.locked)"release" else "mute",h)}
+        }
+        if(admin && h!=host && ((!p.co && !room82.moderator(h)) || me==host)){
             choices[if(p.locked)"Allow to unmute" else "Mute for everyone"]={command(if(p.locked)"release" else "mute",h)}
             if(me==host)choices[if(p.co)"Remove co-host role" else "Make co-host"]={command("co",h,!p.co)}
             if(current.share==h)choices["Stop screen sharing"]={command("share",h)}
@@ -484,7 +547,8 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         val names=listOf(if(speaker)"Automatic speaker · On" else "Automatic speaker · Off",
             if(saver)"Data saver · On" else "Data saver · Off","Switch front / rear camera",
             "Translation · "+speech.language.ifBlank{"Original only"},"Reset meeting preferences",
-            "Auto audio fallback · "+(if(auto81)"On" else "Off"))
+            "Auto audio fallback · "+(if(auto81)"On" else "Off"),
+            "Recover incoming video · "+(if(auto82)"On" else "Off"))
         select("Meeting settings",names){n->
             when(n){
                 0->{speaker=!speaker;focus=""}
@@ -492,15 +556,21 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
                 2->{front=!front;if(camera!=null){pauseCamera();camera()}else show(if(front)"Front camera selected" else "Rear camera selected")}
                 3->speech.languages()
                 5->{auto81=!auto81}
-                4->{auto81=true;speaker=true;saver=false;mesh?.saver=false;front=true;focus="";pauseCamera();endScreen(true);mic=false;microphone?.setEnabled(false);speech.transmit(false);sendDevices()}
+                6->{auto82=!auto82}
+                4->{auto82=true;auto81=true;speaker=true;saver=false;mesh?.saver=false;front=true;focus="";pauseCamera();endScreen(true);mic=false;microphone?.setEnabled(false);speech.transmit(false);sendDevices()}
             }
-            prefs.edit().putBoolean("meeting81.auto",auto81).putBoolean("group79.speaker",speaker).putBoolean("group79.saver",saver).apply()
+            prefs.edit().putBoolean("meeting82.recover",auto82).putBoolean("meeting81.auto",auto81).putBoolean("group79.speaker",speaker).putBoolean("group79.saver",saver).apply()
             redraw()
         }
     }
     fun button(which:String){
         if(!active)return
         when(which){
+            "room82"->stage.roomTab82()
+            "minuteAsk"->if(mesh?.people?.size==1)show("Invite someone first")else ask82("")
+            "minuteReview"->ask82(room82.vote)
+            "minuteWrite"->write82()
+            "minuteStop"->stop82()
             "hand"->mesh?.let{command("hand","",me !in it.hands81 && it.turn81!=me)}
             "mic"->toggleMic()
             "cam"->if(camera==null)camera()else pauseCamera()
@@ -524,6 +594,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
                 leave(it==1)
             }else leave(false)
             else->when{
+                which.startsWith("timer/")->send(packet("timer").put("action",which.substringAfter('/')).put("index",room82.index))
                 which.substringBefore('/') in listOf("admit","deny","retract","grant","first","lower","done")->command(which.substringBefore('/'),which.substringAfter('/'))
                 which.startsWith("person/")->manage(which.substringAfter('/'))
                 which.startsWith("tile/")->{val h=which.substringAfter('/');focus=if(h==focus)"" else h;redraw()}
@@ -576,6 +647,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     }
     fun background(){
         if(!active)return
+        if(room82.vote.isNotBlank())stop82()
         if(mic){mic=false;microphone?.setEnabled(false);sendDevices()}
         speech.transmit(false);withdraw();pauseCamera()
         mesh?.visible=screen!=null
@@ -585,6 +657,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     fun offline(canRetry:Boolean){
         deferred80=null;invite="";invitePrompt?.dismiss();invitePrompt=null;pending=""
         if(!active)return
+        draft82="";consent82?.dismiss();consent82=null
         if(lost==0L)drop81()
         if(!canRetry){finish("Disconnected from meeting");return}
         if(lost==0L)lost=now
@@ -602,7 +675,8 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     private fun finish(reason:String){
         main.removeCallbacksAndMessages(null);pending="";nonce++
         val m=mesh ?:return
-        if(started>0)runCatching{Reports81.save(a,now-started,drops81,m.usage81(),pauses81)}
+        consent82?.dismiss();consent82=null;draft82=""
+        if(started>0)runCatching{Reports81.save(a,now-started,drops81,m.usage81(),pauses81,restores82)}
         clearVote();endScreen(false);pauseCamera(false)
         mic=false;microphone?.setEnabled(false);microphone=null
         mesh=null;m.close()

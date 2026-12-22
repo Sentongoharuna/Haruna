@@ -72,10 +72,10 @@ internal object Reports81{
         val arr=JSONArray(prefs(c).getString("rows","[]") ?: "[]")
         return (0 until arr.length()).map{arr.getJSONObject(it)}
     }
-    fun save(c:Context,elapsed:Long,interruptions:Int,bytes:Long,pauses:Int){
+    fun save(c:Context,elapsed:Long,interruptions:Int,bytes:Long,pauses:Int,restores:Int=0){
         if(!enabled(c))return
         val row=JSONObject().put("at",System.currentTimeMillis()).put("elapsed",elapsed)
-            .put("interruptions",interruptions).put("bytes",bytes).put("pauses",pauses)
+            .put("interruptions",interruptions).put("bytes",bytes).put("pauses",pauses).put("restores",restores)
         val list=JSONArray().put(row)
         rows(c).take(11).forEach{list.put(it)}
         prefs(c).edit().putString("rows",list.toString()).apply()

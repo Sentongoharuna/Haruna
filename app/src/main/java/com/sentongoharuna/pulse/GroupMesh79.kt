@@ -89,6 +89,8 @@ internal class GroupMesh79(
     }
     var interrupted81:()->Unit={}
     var deteriorated81:()->Unit={}
+    var recovered82:()->Unit={}
+    private val recovery82=Recovery82()
     var voice81=false
         private set
     var hands81:List<String> = emptyList()
@@ -213,6 +215,11 @@ internal class GroupMesh79(
                     if(c.guard.sample(if(video)rtt else -1.0,if(video)loss else 0.0,if(video)c.leg.available81 else -1.0))deteriorated81()
                 }
             }
+            val stable=voice81 && visible && edges.isNotEmpty() && edges.size==people.size-1 &&
+                edges.values.all{it.leg.open && now-it.sampleTime in 0L..2200L &&
+                    it.rtt>=0.0 && it.rtt<.25 && it.loss<.04 &&
+                    (it.leg.available81<0.0 || it.leg.available81>=230000.0)}
+            if(recovery82.next(stable))recovered82()
             val old=focus
             if(floor.next(levels,now)!=old)updated()
             main.postDelayed(this,620)

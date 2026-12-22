@@ -47,6 +47,9 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     private var last=""
     private var wide=false
     private var peopleTab=false
+    private var roomTab=false
+    val room82=RoomPanel82(a,click)
+    private val roomButton=button("room82","Room").apply{contentDescription="Agenda, attendance and private minutes"}
     private var members:Map<String,Seat79> = emptyMap()
     private var connected=emptySet<String>()
     private var local=""
@@ -58,9 +61,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     private var unread=0
     init{
         val header=a.row76()
-        val mark=label("DU",14,mint76,true).apply{
-            gravity=Gravity.CENTER;background=a.shape76(0xff0e302e.toInt(),0xff23615a.toInt(),14)}
-        header.add76(mark,41,40,m=3)
+        header.add76(roomButton,59,44,m=2)
         val title=a.row76(true)
         title.add76(headline,h=26);title.add76(pulse,h=19)
         header.add76(title,0,-2,1f,5)
@@ -98,9 +99,14 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     }
     fun frame(h:String,b:Bitmap){cache[h]=b;tiles[h]?.setImageBitmap(b)}
     fun clear(){tiles.clear();cache.clear();grid.removeAllViews();timeline.removeAllViews();draft.setText("")
-        members=emptyMap();history=emptyList();peopleTab=false;unread=0;last="";root.visibility=View.GONE}
+        members=emptyMap();history=emptyList();roomTab=false;room82.clear();peopleTab=false;unread=0;last="";root.visibility=View.GONE}
+    fun roomTab82(){roomTab=!roomTab;peopleTab=false;draft.clearFocus()
+        (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .hideSoftInputFromWindow(root.windowToken,0)
+        panel();scroll.scrollTo(0,0)
+    }
     fun tab(people:Boolean){
-        peopleTab=people
+        roomTab=false;peopleTab=people
         if(!people)unread=0
         draft.clearFocus()
         if(people)(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
@@ -113,10 +119,10 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     }
     fun lines(items:List<Line79>,incoming:Boolean=false){
         history=items
-        if(peopleTab && incoming)unread++
+        if((peopleTab || roomTab) && incoming)unread++
         panel()
     }
-    private fun role(h:String)=when{h==lead->"Host";members[h]?.co==true->"Co-host";else->"Member"}
+    private fun role(h:String)=when{h==lead->"Host";room82.moderator(h)->"Moderator";members[h]?.co==true->"Co-host";else->"Member"}
     private fun initials(h:String)=label(h.take(2).uppercase(),17,sky76,true).apply{
         gravity=Gravity.CENTER;background=a.shape76(0xff173349.toInt(),0xff305674.toInt(),27)
     }
@@ -129,6 +135,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         list.text=if(queue.isEmpty())"People · "+members.size else "Waiting · "+queue.size
     }
     fun metrics(mesh:GroupMesh79){
+        room82.tick()
         for((name,v) in readings){
             val label=mesh.quality80(name)
             if(v.text!=label)v.text=label
@@ -140,12 +147,13 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         chat.text=if(unread>0)"Text · "+unread else "Live text"
         list.text=if(waiting80.isEmpty())"People · "+members.size else "Waiting · "+waiting80.size
         if(order81.isNotEmpty() && waiting80.isEmpty())list.text="Queue "+order81.size
-        style(chat,!peopleTab);style(list,peopleTab)
-        compose.visibility=if(peopleTab)View.GONE else View.VISIBLE
+        style(chat,!peopleTab && !roomTab);style(list,peopleTab);style(roomButton,roomTab)
+        compose.visibility=if(peopleTab || roomTab)View.GONE else View.VISIBLE
         timeline.removeAllViews()
-        readings.clear()
+        readings.clear();room82.resetViews()
+        if(roomTab){room82.draw(timeline);return}
         if(peopleTab){
-            if(local==lead && local.isNotBlank()){
+            if(room82.manages() && local.isNotBlank()){
                 if(waiting80.isNotEmpty())timeline.add76(label("WAITING ROOM    /    "+waiting80.size,12,warm76,true).apply{pad76(8,2)},h=26)
                 for(h in waiting80){
                     val row=a.row76().apply{background=a.shape76(night76,line76,16);pad76(5,4)}
@@ -160,7 +168,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
                     row.add76(button("retract/"+h,"Cancel invite"),112,48,m=3)
                     timeline.add76(row)
                 }
-                timeline.add76(button("lock80",if(locked80)"Locked   ·   Unlock meeting" else "Lock meeting").apply{
+                if(local==lead)timeline.add76(button("lock80",if(locked80)"Locked   ·   Unlock meeting" else "Lock meeting").apply{
                     setTextColor(if(locked80)warm76 else sky76)
                 },h=46,m=3)
             }else if(locked80)timeline.add76(label("Meeting locked",14,warm76,true),h=36)
@@ -169,14 +177,14 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
                 if(turn81!=""){
                     val row=a.row76().apply{background=a.shape76(0xff103334.toInt(),0xff23615a.toInt(),14);pad76(6,2)}
                     row.add76(label("Now   ·   @"+turn81,15,mint76,true),0,44,1f,3)
-                    if(local==lead)row.add76(button("done/"+turn81,"Finish"),70,44,m=2)
+                    if(room82.manages())row.add76(button("done/"+turn81,"Finish"),70,44,m=2)
                     timeline.add76(row,m=2)
                 }
                 for((i,h) in order81.withIndex()){
                     val row=a.row76().apply{background=a.shape76(night76,line76,15);pad76(4,3)}
                     row.add76(label((i+1).toString(),14,warm76,true).apply{gravity=Gravity.CENTER},22,42)
                     row.add76(label("@"+h,14,ice76,true),0,42,1f,2)
-                    if(local==lead){
+                    if(room82.manages()){
                         if(i>0)row.add76(button("first/"+h,"First"),52,44,m=2)
                         row.add76(button("grant/"+h,"Speak").apply{setTextColor(mint76)},59,44,m=2)
                         row.add76(button("lower/"+h,"Lower"),57,44,m=2)
@@ -189,7 +197,11 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
                 val r=a.row76().apply{background=a.shape76(night76,line76,16);pad76(6,4);tag="du79_person_"+h}
                 r.add76(initials(h),38,38,m=3)
                 val detail=a.row76(true)
-                detail.add76(label(if(h==local)"You  ·  @"+h else "@"+h,15,ice76,true),h=22)
+                val header=a.row76()
+                header.add76(label(if(h==local)"You  ·  @"+h else "@"+h,15,ice76,true),0,22,1f)
+                val duration=label("",12,mint76,true)
+                room82.bind(h,duration);header.add76(duration,-2,22)
+                detail.add76(header)
                 val state=when{!p.online->"Rejoining";p.locked->"Host muted";h in mutedHere->"Muted here";!p.mic->"Mic off";else->"Mic on"}
                 detail.add76(label(role(h)+"  ·  "+state,12,if(p.locked)warm76 else hint76),h=20)
                 val reading=label("Measuring…",12,sky76,true).apply{maxLines=2}
@@ -220,7 +232,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
                 if(item.translation.isNotBlank())bubble.add76(label(item.translation,14,sky76).apply{maxLines=120;ellipsize=null})
                 timeline.add76(bubble,m=3)
             }
-            scroll.post{if(!peopleTab)scroll.fullScroll(View.FOCUS_DOWN)}
+            scroll.post{if(!peopleTab && !roomTab)scroll.fullScroll(View.FOCUS_DOWN)}
         }
     }
     fun status(s:String){info.text=s;info.contentDescription=s}
@@ -240,8 +252,9 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         local=mesh.me;members=mesh.people;lead=host;connected=mesh.online;presenter=mesh.share
         mutedHere=members.keys.filter{mesh.quiet(it)}.toSet()
         selfAdmin=lead==local || members[local]?.co==true
-        if(first || peopleTab)panel()
+        if(first || peopleTab || roomTab)panel()
         metrics(mesh)
+        headline.textSize=if(a.resources.configuration.screenWidthDp<390)16f else 20f
         headline.text=if(mesh.voice81)"Audio only" else if(locked80)"Locked call" else "Group call"
         badge.text=role(local)+"   /   "+(if(saving)"Saver" else "Auto")
         layout.text=mode

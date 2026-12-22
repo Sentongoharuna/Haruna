@@ -8,11 +8,11 @@ adb shell wm dismiss-keyguard
 sleep 25
 adb install -g callserver/build/outputs/apk/debug/callserver-debug.apk
 adb install -g callserver/build/outputs/apk/androidTest/debug/callserver-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.callserver42)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.callserver43)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 timeout 120s adb shell am instrument -w "$runner" | tee proof/server.txt
 grep -F 'OK (DU Server 77)' proof/server.txt
 for page in Start Server Accounts Alerts Incoming GroupAlert;do
-  adb exec-out run-as com.sentongoharuna.callserver42 cat "files/$page-77.png" > "proof/$page-77.png"
+  adb exec-out run-as com.sentongoharuna.callserver43 cat "files/$page-77.png" > "proof/$page-77.png"
   test -s "proof/$page-77.png"
 done

@@ -15,6 +15,11 @@ final class Meetings79 {
     private static final class Person {
         boolean co, locked, mic, camera, voiceOnly;
         long away;
+        boolean moderator;
+        long accumulated, entered=System.nanoTime();
+        long present(){return accumulated+(entered==0?0:Math.max(0,(System.nanoTime()-entered)/1000000L));}
+        void pause(){accumulated=present();entered=0;}
+        void resume(){if(entered==0)entered=System.nanoTime();}
         String session=uuid();
     }
     private static final class Room {
@@ -23,6 +28,16 @@ final class Meetings79 {
         long until;
         String plan="";
         boolean locked;
+        JSONArray topics=new JSONArray();
+        int topic;
+        long tick,elapsed;
+        long elapsed(){return elapsed+(tick==0?0:Math.max(0,(System.nanoTime()-tick)/1000000L));}
+        String minutes="";
+        long voteDeadline;
+        final Set<String> permits=new HashSet<>();
+        boolean canNote(){return !minutes.isEmpty() && permits.containsAll(members.keySet());}
+        void resetMinutes(){minutes="";permits.clear();voteDeadline=0;}
+        boolean manage(String name){return host.equals(name) || (members.containsKey(name) && members.get(name).moderator);}
         final List<String> hands=new ArrayList<>();
         String turn="";
         void lower(String user){hands.remove(user);if(turn.equals(user))turn="";}
@@ -36,7 +51,7 @@ final class Meetings79 {
         boolean online(String h){Person p=members.get(h);return p!=null && p.away==0;}
         boolean all(){return !request.isEmpty() && approvals.containsAll(members.keySet());}
         void resetVote(){request="";requester="";approvals.clear();until=0;}
-        void changed(){resetVote();speaker="";}
+        void changed(){resetVote();resetMinutes();speaker="";}
     }
     private final Map<String,Room> rooms=new HashMap<>();
     private final Map<String,Room> active=new HashMap<>();
@@ -44,6 +59,7 @@ final class Meetings79 {
         this.limits=limits;this.online=online;this.busy=busy;this.dispatch=dispatch;
     }
     static String uuid(){return UUID.randomUUID().toString();}
+    boolean hasPlan82(String id){for(Room r:rooms.values())if(r.plan.startsWith(id+"/"))return true;return false;}
     boolean live(String key){for(Room r:rooms.values())if(r.plan.equals(key))return true;return false;}
     int size(){return rooms.size();}
     boolean inRoom(String user){return active.containsKey(user);}
@@ -59,13 +75,16 @@ final class Meetings79 {
             String h=entry.getKey();Person p=entry.getValue();
             list.put(new JSONObject().put("name",h).put("session",p.session).put("co",p.co)
                 .put("lock",p.locked).put("mic",p.mic && !p.locked).put("camera",p.camera)
+                .put("moderator",p.moderator).put("attended",p.present()).put("consent",r.permits.contains(h))
                 .put("voiceOnly",p.voiceOnly).put("online",p.away==0).put("yes",r.approvals.contains(h)));
         }
         JSONObject e=out("state",r.id).put("host",r.host).put("members",list)
             .put("share",r.speaker).put("vote",r.request).put("requester",r.requester).put("captions",r.all());
+        e.put("topics",r.topics).put("topic",r.topic).put("elapsed82",r.elapsed()).put("running82",r.tick!=0)
+            .put("minutes",r.minutes).put("approved",r.canNote()).put("permits",r.permits.size());
         e.put("locked",r.locked).put("hands",new JSONArray(r.hands)).put("turn",r.turn);
         for(String h:r.members.keySet())if(r.online(h)){
-            if(r.host.equals(h))dispatch.deliver(h,new JSONObject(e.toString())
+            if(r.manage(h))dispatch.deliver(h,new JSONObject(e.toString())
                 .put("waiting",new JSONArray(r.waiting.keySet())).put("invited",new JSONArray(r.invited.keySet())));
             else dispatch.deliver(h,e);
         }
@@ -95,7 +114,8 @@ final class Meetings79 {
         dispatch.deliver(who,out("waiting",r.id).put("host",r.host));
         roster(r);
     }
-    void planned(String who,String key,boolean owner,long now)throws Exception{
+    void planned(String who,String key,boolean owner,long now)throws Exception{planned(who,key,owner,now,null);}
+    void planned(String who,String key,boolean owner,long now,JSONArray topics)throws Exception{
         Room room=null;
         for(Room r:rooms.values())if(key.equals(r.plan))room=r;
         if(!owner){
@@ -105,7 +125,9 @@ final class Meetings79 {
         if(room!=null || active.containsKey(who) || busy.test(who) || !limits.allow("new79/"+who,now,10)){
             notify(who,"error","","Room already open or you are busy");return;
         }
-        Room r=new Room(who);r.plan=key;rooms.put(r.id,r);active.put(who,r);roster(r);
+        Room r=new Room(who);r.plan=key;
+        if(topics!=null)r.topics=new JSONArray(topics.toString());
+        rooms.put(r.id,r);active.put(who,r);roster(r);
     }
     void replay(String who,long now)throws Exception{
         for(Room r:rooms.values())if(r.invited.getOrDefault(who,0L)>now)
@@ -130,14 +152,14 @@ final class Meetings79 {
         if(who.equals(r.host)){
             r.host=r.members.keySet().stream().filter(r::online).filter(r::admin).findFirst()
                 .orElseGet(()->r.members.keySet().stream().filter(r::online).findFirst().orElse(r.members.keySet().iterator().next()));
-            r.members.get(r.host).co=false;
+            r.members.get(r.host).co=false;r.members.get(r.host).moderator=false;
         }
         roster(r);
     }
     void offline(String who,long now)throws Exception{
         withdraw(who);
         Room r=active.get(who);if(r==null)return;
-        r.lower(who);Person p=r.members.get(who);p.away=now+35000;p.mic=false;p.camera=false;
+        r.lower(who);Person p=r.members.get(who);p.pause();p.away=now+35000;p.mic=false;p.camera=false;
         r.changed();roster(r);
     }
     void revoke(String h)throws Exception{
@@ -153,6 +175,7 @@ final class Meetings79 {
             for(String h:new ArrayList<>(r.waiting.keySet()))if(r.waiting.get(h)<=now){
                 cancel(r,h,"Waiting time expired");roster(r);
             }
+            if(r.voteDeadline>0 && now>=r.voteDeadline && !r.canNote()){r.resetMinutes();roster(r);}
             if(r.until>0 && r.until<=now && !r.all()){r.resetVote();roster(r);}
             for(String h:new ArrayList<>(r.members.keySet())){
                 Person p=r.members.get(h);
@@ -191,10 +214,40 @@ final class Meetings79 {
         if(op.equals("leave")){exit(r,who,"You left the call");return;}
         if(op.equals("rejoin")){
             if(me.away>0 && me.away<=now){exit(r,who,"Rejoin window expired");return;}
-            me.away=0;me.session=uuid();me.mic=false;me.camera=false;
+            me.resume();me.away=0;me.session=uuid();me.mic=false;me.camera=false;
             r.changed();roster(r);return;
         }
         if(me.away!=0)return;
+        if(op.equals("moderate")){
+            if(!r.host.equals(who) || !r.online(to) || who.equals(to))return;
+            r.members.get(to).moderator=m.optBoolean("on");roster(r);return;
+        }
+        if(op.equals("timer")){
+            if(!r.manage(who) || r.topics.length()==0 || m.optInt("index",-1)!=r.topic)return;
+            switch(m.optString("action")){
+                case "start":if(r.tick==0)r.tick=System.nanoTime();break;
+                case "pause":r.elapsed=r.elapsed();r.tick=0;break;
+                case "next":if(r.topic+1>=r.topics.length())return;r.topic++;r.elapsed=0;if(r.tick!=0)r.tick=System.nanoTime();break;
+                case "previous":if(r.topic==0)return;r.topic--;r.elapsed=0;if(r.tick!=0)r.tick=System.nanoTime();break;
+                case "reset":r.tick=0;r.elapsed=0;break;
+                default:return;
+            }
+            roster(r);return;
+        }
+        if(op.equals("minuteAsk")){
+            if(!r.host.equals(who) || !r.minutes.isEmpty() || r.members.size()<2 || r.members.values().stream().anyMatch(p->p.away!=0))return;
+            r.minutes=uuid();r.permits.add(who);r.voteDeadline=now+60000;roster(r);return;
+        }
+        if(op.matches("minuteAllow|minuteStop|minuteSave")){
+            if(r.minutes.isEmpty() || !r.minutes.equals(m.optString("minutes")))return;
+            if(op.equals("minuteStop") || (!r.canNote() && now>=r.voteDeadline))r.resetMinutes();
+            else if(op.equals("minuteAllow"))r.permits.add(who);
+            else if(r.host.equals(who) && r.canNote()){
+                dispatch.deliver(who,out("minuteSaved",id).put("minutes",r.minutes));r.resetMinutes();
+                for(String user:r.members.keySet())notify(user,"notice",id,"Host saved private minutes");
+            }
+            roster(r);return;
+        }
         if(op.equals("hand")){
             if(m.optBoolean("on")){
                 if(!r.hands.contains(who) && !r.turn.equals(who))r.hands.add(who);
@@ -202,7 +255,7 @@ final class Meetings79 {
             roster(r);return;
         }
         if(op.matches("grant|first|lower|done")){
-            if(!who.equals(r.host))return;
+            if(!r.manage(who))return;
             if(op.equals("done")){if(!r.turn.equals(to))return;r.turn="";}
             else{
                 if(!r.online(to) || !r.hands.remove(to))return;
@@ -216,7 +269,7 @@ final class Meetings79 {
             if(r.locked)clear(r,"Meeting locked");
             roster(r);return;
         }
-        if(op.matches("admit|deny|retract") && who.equals(r.host)){
+        if(op.matches("admit|deny|retract") && r.manage(who)){
             if(!op.equals("admit")){
                 cancel(r,to,op.equals("deny")?"Entry declined":"Invitation cancelled");roster(r);return;
             }
@@ -258,7 +311,8 @@ final class Meetings79 {
         }else if(op.equals("devices")){
             me.mic=!me.locked && m.optBoolean("mic");me.camera=!me.voiceOnly && m.optBoolean("camera");
         }else if(op.matches("co|release|mute|remove")){
-            if(!r.admin(who) || peer==null || r.host.equals(to) || who.equals(to) || (peer.co && !r.host.equals(who)))return;
+            if((!r.admin(who) && !(me.moderator && op.matches("mute|release"))) || peer==null ||
+                r.host.equals(to) || who.equals(to) || ((peer.co || peer.moderator) && !r.host.equals(who)))return;
             if(op.equals("co")){if(!who.equals(r.host))return;peer.co=m.optBoolean("on");}
             if(op.equals("mute")){peer.locked=true;peer.mic=false;}
             if(op.equals("release"))peer.locked=false;

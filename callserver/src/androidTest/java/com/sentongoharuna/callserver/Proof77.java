@@ -134,7 +134,16 @@ public class Proof77 extends Instrumentation {
                 long stamp=java.time.LocalDateTime.parse(wall).atZone(java.time.ZoneId.of("Africa/Kampala")).toInstant().toEpochMilli();
                 client.send(change.put("op","move").put("at",stamp).put("newAt",stamp+1200000).toString());
                 expectUpdate("Meeting time changed");
-                client.send(change.put("op","delete").toString());expectUpdate("Meeting cancelled");
+                app.stopService(new Intent(app,WakeService.class));
+                for(int j=0;j<60 && !WakeService.state.equals("Receiver off");j++)Thread.sleep(100);
+                Thread.sleep(400);
+                client.send(change.put("op","delete").toString());
+                for(int j=0;j<60 && r.pending82()==0;j++)Thread.sleep(100);
+                if(r.pending82()==0)throw new IOException("Missing offline update");
+                app.startForegroundService(new Intent(app,WakeService.class));
+                expectUpdate("Meeting cancelled");
+                for(int j=0;j<60 && r.pending82()>0;j++)Thread.sleep(100);
+                if(r.pending82()!=0)throw new IOException("Unacknowledged update");
                 String id=java.util.UUID.randomUUID().toString();
                 client.send(new JSONObject().put("type","rtc").put("kind","offer").put("mode","call")
                     .put("id",id).put("to","studio").put("name","Do not show").toString());
@@ -168,7 +177,7 @@ public class Proof77 extends Instrumentation {
                 if(!WakeService.ringing.isEmpty())throw new IOException("Group withdrawal failed");
                 client.closeBlocking();app.stopService(new Intent(app,WakeService.class));
             }
-            result.putString("stream","\nOK (DU Server 77) · pinned sign-in, restart, retained account, notification, remote decline, schedule recovery, group alert and retraction\n");ok=true;
+            result.putString("stream","\nOK (DU Server 77) · pinned sign-in, restart, retained account, notification, remote decline, schedule recovery, offline cancellation replay, update acknowledgement, group alert and retraction\n");ok=true;
         }catch(Throwable x){result.putString("stream","\nFAIL "+android.util.Log.getStackTraceString(x)+"\n");}
         finish(ok?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
     }

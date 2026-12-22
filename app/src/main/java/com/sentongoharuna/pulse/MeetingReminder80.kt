@@ -30,10 +30,10 @@ class MeetingReminder80:BroadcastReceiver(){
             schedule(c)
         }
         fun update(c:Context,rows:List<JSONObject>){
-            // No names, titles, links or identifiers in local reminder storage.
+            // Store an opaque schedule ID and timing only, never handles, titles or tokens.
             val clean=JSONArray()
             for(item in rows)clean.put(JSONObject().apply{
-                for(key in listOf("wall","zone","at","repeat","reply","moves"))if(item.has(key))put(key,item.get(key))
+                for(key in listOf("wall","zone","at","repeat","reply","moves","id"))if(item.has(key))put(key,item.get(key))
             })
             prefs(c).edit().putString("times",clean.toString()).apply()
             schedule(c)
@@ -45,6 +45,14 @@ class MeetingReminder80:BroadcastReceiver(){
             return if(s<=0)"DU meeting now" else "Meeting  %02d:%02d".format(Locale.ROOT,s/60,s%60)
         }
         fun offsets(c:Context)=prefs(c).getString("offsets","10").orEmpty().split(",").mapNotNull{it.toIntOrNull()}.filter{it in 1..720}.distinct().sortedDescending()
+        fun custom(c:Context,id:String)=prefs(c).contains("personal.$id")
+        fun choices(c:Context,id:String)=prefs(c).getString("personal.$id",null)?.split(",")?.mapNotNull{it.toIntOrNull()}
+            ?.filter{it in 1..720}?.distinct()?.sortedDescending() ?: offsets(c)
+        fun override82(c:Context,id:String,values:List<Int>?){
+            val edit=prefs(c).edit()
+            if(values==null)edit.remove("personal.$id")else edit.putString("personal.$id",values.joinToString(","))
+            edit.apply();schedule(c)
+        }
         fun configure(c:Context,values:List<Int>){
             prefs(c).edit().putString("offsets",values.joinToString(",")).putBoolean("on",true).apply()
             schedule(c)
@@ -109,19 +117,19 @@ class MeetingReminder80:BroadcastReceiver(){
             val nm=requireNotNull(c.getSystemService(NotificationManager::class.java))
             val list=JSONArray(p.getString("times","[]") ?: "[]")
             val now=System.currentTimeMillis()
-            val active=sortedSetOf<Long>()
+            val active=sortedMapOf<Long,MutableSet<Int>>()
             if(enabled(c))for(i in 0 until list.length()){
-                val time=next(list.getJSONObject(i),now-300000L)
-                if(time>0L)active.add(time)
+                val item=list.getJSONObject(i);val time=next(item,now-300000L)
+                val times=choices(c,item.optString("id"))
+                if(time>0L && times.isNotEmpty())active.getOrPut(time){mutableSetOf()}.addAll(times)
             }
-            val choices=offsets(c)
-            val edit=p.edit().putLong("next",active.firstOrNull() ?:0L)
+            val edit=p.edit().putLong("next",active.keys.firstOrNull() ?:0L)
             for(key in p.all.keys.filter{it.startsWith("sent.") || it.startsWith("pause.")}){
                 val at=key.substringAfter(".").toLongOrNull() ?:continue
                 if(at !in active){nm.cancel(at.toString(),8080);edit.remove(key)}
             }
             var target=Long.MAX_VALUE
-            for(at in active){
+            for((at,choices) in active){
                 val key="sent.$at";val pause="pause.$at"
                 var until=p.getLong(pause,0L)
                 if(at==snoozed){

@@ -102,6 +102,7 @@ class IslandLanCallActivity : Activity() {
     override fun onStart(){
         super.onStart();visible78=true
         if(::meeting79.isInitialized)meeting79.resume80()
+        if(::planner80.isInitialized)planner80.calendar82.sync()
         if(registered)groupRelay79(JSONObject().put("type","visible80").put("on",true))
         if(inGroup79())meeting79.foreground()
         if(::video78.isInitialized)video78.foreground()
@@ -162,7 +163,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun request(withCamera:Boolean){
             if(!idle || !ready()){show("Return to your connected call to request video");return}
-            if(remote() !in videoPeers78){show("Video needs Camera 81 online on both phones");return}
+            if(remote() !in videoPeers78){show("Video needs Camera 82 online on both phones");return}
             val id=newDuId()
             if(!gate.request(id,true,SystemClock.elapsedRealtime()))return
             share=withCamera
@@ -642,7 +643,7 @@ class IslandLanCallActivity : Activity() {
                     second.add76(deviceAction)
                     second.add76(cards)
                     second.add76(buttons(btn76("Refresh"){
-                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 4.2")
+                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 4.3")
                     },btn76("Pair for handoff"){if(registered)pairDevice() else show("Sign in first")}))
                     second.add76(btn76("Forget this sign-in"){
                         AlertDialog.Builder(ctx).setTitle("Clear this sign-in?")
@@ -671,7 +672,7 @@ class IslandLanCallActivity : Activity() {
             sub.text=when{
                 registered->"@"+mine+"   ·   "+host.text+"   ·   Encrypted"
                 profile.contains("profile")->"Saved device   ·   "+host.text
-                else->"Use a one-time invitation from DU Call Server 4.2."
+                else->"Use a one-time invitation from DU Call Server 4.3."
             }
             fields.visibility=if(registered)View.GONE else View.VISIBLE
             scan.visibility=fields.visibility
@@ -702,7 +703,7 @@ class IslandLanCallActivity : Activity() {
             if(tab!=1)return
             cards.removeAllViews();deviceAction.removeAllViews()
             if(!registered || !modern77){
-                cards.add76(note("Connect to DU Call Server 4.2 to check devices and manage access."));return
+                cards.add76(note("Connect to DU Call Server 4.3 to check devices and manage access."));return
             }
             if(owner77==mine)deviceAction.add76(btn76("＋   Link another phone or tablet"){
                 edit76("Link a device","","Device name",28){label->
@@ -847,7 +848,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun button(title:String,fn:()->Unit)=action(title,fn).also{body.addView(it,LinearLayout.LayoutParams(-1,-2))}
         body.addView(TextView(this).apply{
-            text="More call options   ·   DU 81"
+            text="More call options   ·   DU 82"
             setTextColor(skin.ink);textSize=15f
         })
         wifiOnly=profile.getBoolean("wifi77",true)
@@ -1012,6 +1013,7 @@ class IslandLanCallActivity : Activity() {
     override fun onBackPressed(){if(planning80())planner80.back() else if(video78.accepted && pipAvailable78())floating78() else if(registered || link!=null)moveTaskToBack(true) else super.onBackPressed()}
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
         super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==823){planner80.export82.result(if(resultCode==RESULT_OK)data?.data else null);return}
         if(requestCode==792){meeting79.result(resultCode,data);return}
         if(requestCode==712)live.result(if(resultCode==RESULT_OK)data?.data else null)
         if(requestCode==711 && resultCode==RESULT_OK && data?.data!=null) runCatching {
@@ -1107,7 +1109,7 @@ class IslandLanCallActivity : Activity() {
         if(link!=null || move.busy || inGroup79()){show("Finish this call or move first");return}
         disconnect()
         MeetingReminder80.update(this,emptyList())
-        Reports81.clear(this)
+        Reports81.clear(this);Minutes82.clear(this);planner80.calendar82.forget()
         profile.edit().remove("profile").apply()
         prefs.edit().remove("phone.appCall.handle").remove("phone.appCall.target")
             .remove("phone68.search").remove("phone68.recent").apply()
@@ -1118,7 +1120,7 @@ class IslandLanCallActivity : Activity() {
         if(((link!=null || inGroup79()) && !retry77) || move.busy || (savedOnly && (registered || socket!=null)))return
         val ticket=if(savedOnly)"" else key.text.toString().trim()
         val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
-        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 4.2");return}
+        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 4.3");return}
         if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
         if(!retry77)disconnect()
         wanted77=ticket.isEmpty() && profile.contains("profile")
@@ -1273,6 +1275,7 @@ class IslandLanCallActivity : Activity() {
     }
     override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,grants:IntArray){
         super.onRequestPermissionsResult(code,permissions,grants)
+        if(code==822){planner80.calendar82.permission();return}
         if(code==805 && planning80()){planner80.render();return}
         if(code==791){meeting79.permission(grants.firstOrNull()==PackageManager.PERMISSION_GRANTED);return}
         if(code==780 && ::video78.isInitialized)video78.permissionResult(grants.firstOrNull()==PackageManager.PERMISSION_GRANTED)
@@ -1325,12 +1328,12 @@ class IslandLanCallActivity : Activity() {
                 generation79=e.optInt("generation")>=79
                 modern77=e.optInt("generation")>=77
                 owner77=e.optString("owner",mine);number77=e.optString("number")
-                if(profile.getString("profile","")!=invited)Reports81.clear(this)
+                if(profile.getString("profile","")!=invited){Reports81.clear(this);Minutes82.clear(this);planner80.calendar82.forget()}
                 profile.edit().putString("profile",invited).putBoolean("auto77",true).apply()
                 prefs.edit().putString("phone.appCall.handle",mine).apply()
                 key.text.clear();issuer=e.optBoolean("business");refreshTurn(e)
                 registered=true;DuDirectory.online=true
-                planner80.registered(e.optInt("generation")>=81)
+                planner80.registered(e.optInt("generation")>=82)
                 groupRelay79(JSONObject().put("type","visible80").put("on",visible78))
                 if(inGroup79())meeting79.rejoin()
                 else if(link==null)IslandAppCallState.update(IslandAppCallState.Stage.SERVER_PAIRED)
@@ -1458,7 +1461,7 @@ class IslandLanCallActivity : Activity() {
         if(!registered || who !in DuDirectory.available || move.busy || link!=null){
             show("Choose an available DU number or @handle");return
         }
-        if(video!=null && who !in videoPeers78){show("Video needs Camera 81 open on both phones and Server 4.2");return}
+        if(video!=null && who !in videoPeers78){show("Video needs Camera 82 open on both phones and Server 4.3");return}
         if(!textOnly && !requireMic())return
         initial78=video
         prefs.edit().putString("phone.appCall.target",who)
@@ -1712,6 +1715,7 @@ class IslandLanCallActivity : Activity() {
         stopped77=true;wanted77=false
         if(planning80())planner80.close()
         if(::meeting79.isInitialized)meeting79.destroy()
+        if(::planner80.isInitialized)planner80.calendar82.destroy()
         runCatching{manager77.unregisterNetworkCallback(monitor77)}
         IslandInCallService.listeners.remove(phoneListener)
         IslandAppCallState.detach(this)

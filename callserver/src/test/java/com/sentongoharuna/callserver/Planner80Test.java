@@ -31,6 +31,44 @@ public class Planner80Test {
         create();plan("lily","enter");room=last.get("lily").getString("id");plan("sam","enter");
         assertEquals("waiting",last.get("sam").getString("op"));assertFalse(groups.inRoom("sam"));
     }
+    @Test public void durableReconnectionAndStaleAck()throws Exception{
+        create();assertEquals(1,engine.queued82());engine.replay82("sam",now);
+        String stamp=last.get("sam").getString("stamp");
+        engine.receive("lily",command("move").put("newAt",now+60000),now);
+        engine.acknowledge82("sam",id,stamp);assertEquals(1,engine.queued82());
+        engine=new Planner80(accounts,groups,last::put,s->saved=s);engine.restore(saved);
+        plan("lily","delete");engine.restore(saved);
+        last.clear();engine.replay82("tom",now);assertTrue(last.isEmpty());
+        engine.replay82("sam",now);JSONObject event=last.get("sam");
+        assertEquals("Meeting cancelled",event.getString("notice"));assertFalse(event.has("title"));
+        engine.acknowledge82("tom",id,event.getString("stamp"));assertEquals(1,engine.queued82());
+        engine.acknowledge82("sam",id,event.getString("stamp"));assertEquals(0,engine.queued82());
+    }
+    @Test public void receiptRequiresThisInvitation()throws Exception{
+        create();JSONObject ack=command("receipt").put("invitation",first("sam").getString("invitation"));
+        engine.receive("sam",ack,now);
+        JSONObject rec=first("lily").getJSONObject("receipts").getJSONObject("sam");
+        assertEquals(now,rec.getLong("delivered"));assertEquals(0,rec.getLong("read"));
+        engine.receive("sam",ack.put("read",true),now+1000);
+        assertEquals(now+1000,first("lily").getJSONObject("receipts").getJSONObject("sam").getLong("read"));
+        plan("lily","issue");engine.receive("sam",ack,now+4000);
+        assertEquals(0,first("lily").getJSONObject("receipts").getJSONObject("sam").getLong("read"));
+        assertFalse(first("sam").has("receipts"));
+    }
+    @Test public void syncRejectsGuestAndConflict()throws Exception{
+        create();JSONObject msg=command("calendar").put("revision",0).put("title","New title").put("newAt",now+120000);
+        engine.receive("sam",msg,now);assertEquals("error",last.get("sam").getString("op"));
+        engine.receive("lily",msg,now);assertEquals("New title",first("sam").getString("title"));
+        engine.receive("lily",msg.put("title","Lost change"),now);assertEquals("error",last.get("lily").getString("op"));
+        assertEquals(now+120000,first("sam").getLong("at"));
+    }
+    @Test public void agendaIsHostOwnedAndSurvivesRestart()throws Exception{
+        create();JSONObject msg=command("topics").put("topics",new JSONArray().put(new JSONObject().put("label","Review").put("minutes",12)));
+        engine.receive("sam",msg,now);assertEquals("error",last.get("sam").getString("op"));
+        engine.receive("lily",msg,now);engine.restore(saved);plan("sam","list");
+        assertEquals(12,first("sam").getJSONArray("topics").getJSONObject(0).getInt("minutes"));
+        plan("lily","enter");assertEquals("Review",last.get("lily").getJSONArray("topics").getJSONObject(0).getString("label"));
+    }
     @Test public void repliesArePrivateAndScoped()throws Exception{
         create();engine.receive("lily",command("issue").put("to","tom"),now);
         for(String value:new String[]{"accepted","declined","tentative"}){

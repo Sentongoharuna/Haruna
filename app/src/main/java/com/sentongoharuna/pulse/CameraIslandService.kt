@@ -330,6 +330,7 @@ class CameraIslandService:Service() {
                 else if(IslandAlerts.on(this@CameraIslandService,"touch") && IslandOptions(prefs,page).on("haptic"))performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 fn()}
         }
+        if(id=="meet80" || id=="dial76")item.mark82(id,look.accent,17)
         host.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(px15(3),px15(3),px15(3),px15(3))})
     }
     private var lastTap76=0L
@@ -539,7 +540,7 @@ class CameraIslandService:Service() {
                     launch(Intent(this,DuPhone76::class.java).putExtra("number",dialNumber))
                 }
                 key(people,"DU call","dialApp"){launch(Intent(this,IslandLanCallActivity::class.java))}
-                key(row(content),"Meetings   ·   Agenda & RSVP","meet80"){launch(MeetingReminder80.open(this))}
+                key(row(content),"Meetings   ·   Agenda","meet80"){launch(MeetingReminder80.open(this))}
                 key(dialActions,"Call","dialCall"){
                     val value=dialNumber.trim()
                     if(value.isNotEmpty() && value.matches(Regex("[+0-9*#() .-]{1,32}")))

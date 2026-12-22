@@ -126,12 +126,16 @@ public final class WakeService extends Service {
         if("agenda81".equals(type)){
             nm.createNotificationChannel(new NotificationChannel("du_changes81","Meeting changes",NotificationManager.IMPORTANCE_DEFAULT));
             Intent intent=new Intent("com.sentongoharuna.AGENDA81").setClassName(
-                "com.sentongoharuna.pulse.camera81","com.sentongoharuna.pulse.MeetingLink80");
+                "com.sentongoharuna.pulse.camera82","com.sentongoharuna.pulse.MeetingLink80");
             Notification note=new Notification.Builder(this,"du_changes81").setSmallIcon(android.R.drawable.ic_menu_today)
-                .setContentTitle(e.optString("notice","DU agenda updated")).setContentText("Open DU Camera to refresh your agenda and reminders")
+                .setContentTitle(e.optString("notice","DU agenda updated")).setContentText(e.optBoolean("recovered")?"Recovered while reconnecting · open your agenda":"Open DU Camera to refresh your agenda and reminders")
                 .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(PendingIntent.getActivity(this,83,intent,PendingIntent.FLAG_IMMUTABLE)).build();
-            try{nm.notify(id,83,note);}catch(SecurityException denied){state="Allow meeting notifications";foreground();}
+            try{
+                if(!nm.areNotificationsEnabled()){state="Allow meeting notifications";foreground();return;}
+                nm.notify(id,83,note);
+                if(socket!=null)socket.send(new JSONObject().put("type","ack82").put("id",id).put("stamp",e.optString("stamp")).toString());
+            }catch(Exception denied){state="Check meeting notifications";foreground();}
             return;
         }
         boolean group="groupWake80".equals(type);

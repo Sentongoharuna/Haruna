@@ -117,6 +117,7 @@ public final class CallServerService extends Service {
                 try{dst.send(msg.toString());}catch(org.java_websocket.exceptions.WebsocketNotConnectedException ignored){}
             }
         });
+        synchronized int pending82(){return planner.queued82();}
         synchronized int planCount(){return planner.size();}
         synchronized int groupCount(){return groups.size();}
         Relay(String ip,int port)throws Exception{
@@ -133,7 +134,7 @@ public final class CallServerService extends Service {
                     WebSocket wake=receivers.get(h);
                     if(wake!=null && wake.isOpen() && meetingClients.contains(wake))try{
                         wake.send(new JSONObject().put("type","agenda81").put("notice",msg.getString("notice"))
-                            .put("id",msg.getString("id")).toString());
+                            .put("id",msg.getString("id")).put("stamp",msg.optString("stamp")).put("recovered",msg.optBoolean("recovered")).toString());
                     }catch(org.java_websocket.exceptions.WebsocketNotConnectedException ignored){}
                     return;
                 }
@@ -302,8 +303,9 @@ public final class CallServerService extends Service {
             }
             Rooms75.Member m=policy.accounts.get(role+"/"+who);
             ws.send(new JSONObject().put("type","registered").put("protocol",75).put("questions",true).put("account",who)
-                .put("generation",81).put("owner",m.owner).put("number",m.number)
+                .put("generation",82).put("owner",m.owner).put("number",m.number)
                 .put("business",m.issuer).put("turn",wake?null:Rooms75.turn(turnUrl,turnSecret,who,now)).toString());
+            if(meetingClients.contains(ws))planner.replay82(who,now);
             if(wake){
                 if(!phones.containsKey(who))groups.replay(who,now);
                 presence();
@@ -341,6 +343,7 @@ public final class CallServerService extends Service {
                 }
                 if(receivers.get(from)==ws){
                     String rid=e.optString("id");Rooms75.Room r=policy.rooms.get(rid);
+                    if(type.equals("ack82")){planner.acknowledge82(from,rid,e.optString("stamp"));return;}
                     if(type.equals("decline80")){groups.decline(from,rid);return;}
                     if(type.equals("decline77") && r!=null && r.b.equals(from) && !r.answered && r.deadline>now){
                         policy.rooms.remove(rid);

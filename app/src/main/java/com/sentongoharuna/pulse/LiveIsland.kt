@@ -259,6 +259,11 @@ internal class LiveIsland private constructor(
             isSoundEffectsEnabled=false
             setOnClickListener{lastUse=SystemClock.elapsedRealtime();if(!modes57.isRolling && !id.endsWith("57"))IslandAlerts.haptic(it);action();refresh()}
         }
+        if(id in listOf("inspect62","options63","dial76","meet80")){
+            item.setPadding(dp(9),dp(4),dp(5),dp(4))
+            item.mark82(id,if(id=="meet80")mint76 else sky76,16)
+            item.textSize=12.5f
+        }
         buttons[id]=item
         r.addView(item,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(2),dp(2),dp(2),dp(2))})
     }
@@ -302,11 +307,11 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
-        key(row(),"dial76","Dialler   ·   DU 81"){
+        key(row(),"dial76","Dialler   ·   DU 82"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
             else message("Finish the take before opening the dialler")
         }
-        key(row(),"meet80","Meetings   ·   Agenda & RSVP"){
+        key(row(),"meet80","Meetings   ·   Agenda"){
             if(canLeave()){fold(false);a.startActivity(MeetingReminder80.open(a))}
             else message("Finish recording before opening meetings")
         }
@@ -1064,7 +1069,7 @@ internal class LiveIsland private constructor(
         }else null
         val statusLimit=if(page==Cam19.STATUS && rolling)DevelopUgandaStatusPolicy.segmentDurationMs(a)?.takeIf{it>=1000L} else null
         val meeting80=MeetingReminder80.countdown(a)
-        buttons["meet80"]?.let{val value=meeting80 ?: "Meetings   ·   Agenda & RSVP";if(it.text!=value)it.text=value}
+        buttons["meet80"]?.let{val value=meeting80 ?: "Meetings   ·   Agenda";if(it.text!=value)it.text=value}
         val displayed=when{
             modes57.alert!=null->modes57.alert.orEmpty()
             statusLimit!=null && channel=="status" && !hot && !low && warning==null -> "Part "+(time/(statusLimit/1000)+1)+"   ·   "+(statusLimit/1000-time%(statusLimit/1000))+"s left"

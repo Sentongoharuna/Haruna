@@ -16,6 +16,39 @@ public class Groups79Test {
     void join(String user)throws Exception{act("a","invite",user);act(user,"join","");assertFalse(s.inRoom(user));act("a","admit",user);assertTrue(s.inRoom(user));}
     JSONObject state(){return last.get("a");}
     JSONObject member(int i)throws Exception{return state().getJSONArray("members").getJSONObject(i);}
+    @Test public void moderatorCanManageButCannotTakeOwnership()throws Exception{
+        start();join("b");act("a","invite","c");act("c","join","");act("b","admit","c");assertFalse(s.inRoom("c"));
+        s.receive("a",cmd("moderate").put("on",true).put("to","b"),now);
+        act("b","admit","c");assertTrue(s.inRoom("c"));assertTrue(member(1).getBoolean("moderator"));
+        act("b","mute","c");assertTrue(member(2).getBoolean("lock"));act("b","remove","c");assertTrue(s.inRoom("c"));
+        act("b","end","");assertEquals(1,s.size());
+        act("a","moderate","b");assertFalse(member(1).getBoolean("moderator"));
+    }
+    @Test public void notesNeedFreshUnanimity()throws Exception{
+        start();join("b");act("a","minuteAsk","");String key=state().getString("minutes");
+        s.receive("a",cmd("minuteSave").put("minutes",key),now);assertFalse(state().getBoolean("approved"));
+        s.receive("b",cmd("minuteAllow").put("minutes",key),now);assertTrue(state().getBoolean("approved"));
+        join("c");assertFalse(state().getBoolean("approved"));assertEquals("",state().getString("minutes"));
+        act("a","minuteAsk","");String fresh=state().getString("minutes");
+        s.receive("b",cmd("minuteAllow").put("minutes",key),now);assertEquals(1,state().getInt("permits"));
+        s.receive("c",cmd("minuteStop").put("minutes",fresh),now);assertEquals("",state().getString("minutes"));
+        act("a","minuteAsk","");s.sweep(now+61000);assertEquals("",state().getString("minutes"));
+    }
+    @Test public void timerOrderAndModeration()throws Exception{
+        JSONArray topics=new JSONArray().put(new JSONObject().put("label","One")).put(new JSONObject().put("label","Two"));
+        s.planned("a","plan/1",true,now,topics);id=state().getString("id");join("b");
+        JSONObject step=cmd("timer").put("index",0).put("action","next");
+        s.receive("b",step,now);assertEquals(0,state().getInt("topic"));
+        s.receive("a",cmd("moderate").put("to","b").put("on",true),now);
+        s.receive("b",step,now);assertEquals(1,state().getInt("topic"));
+        s.receive("b",step.put("index",1).put("action","start"),now);assertTrue(state().getBoolean("running82"));
+        s.receive("b",step.put("action","pause"),now);assertFalse(state().getBoolean("running82"));
+    }
+    @Test public void attendancePausesAcrossNetworkLoss()throws Exception{
+        start();join("b");Thread.sleep(25);s.offline("b",now);long t=member(1).getLong("attended");
+        assertTrue(t>0);Thread.sleep(25);act("a","devices","");assertEquals(t,member(1).getLong("attended"));
+        act("b","rejoin","");Thread.sleep(20);act("a","devices","");assertTrue(member(1).getLong("attended")>t);
+    }
     @Test public void queueIsOrderedAndHostOnly()throws Exception{
         start();join("b");join("c");
         for(String user:new String[]{"b","b","c"})s.receive(user,cmd("hand").put("on",true),now);
