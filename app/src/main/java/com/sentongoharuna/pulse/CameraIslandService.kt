@@ -46,6 +46,9 @@ class CameraIslandService:Service() {
     private var callStartedIsland=false
     private var lastCallState=""
     private var callPadOpen=false
+    private var appBefore=false
+    private var appWasExpanded=false
+    private var lastAppStage=IslandAppCallState.Stage.IDLE
     private val alertsChanged:()->Unit={
         if(visible && !stopped){
             renderAlerts()
@@ -373,7 +376,9 @@ class CameraIslandService:Service() {
         music.sync();look=IslandMusic21.skin(this)
         playerTitle=null;progress=null;positionLabel=null;moving=false
         val call=IslandInCallService.active()
-        val callSize=if(call!=null)IslandPhone78.value(this,"size","STANDARD") else prefs.getString("is15.size","STANDARD")
+        val callSize=if(call!=null || IslandAppCallState.stage in listOf(IslandAppCallState.Stage.RINGING,
+                IslandAppCallState.Stage.CONNECTING,IslandAppCallState.Stage.ACTIVE))
+            IslandPhone78.value(this,"size","STANDARD") else prefs.getString("is15.size","STANDARD")
         val configured=when(callSize){
             "COMPACT"->if(open)280 else 180
             "EXPANDED"->if(open)420 else 300
@@ -427,6 +432,8 @@ class CameraIslandService:Service() {
             scroll25=scroll
             content.addView(text("Floating Island  ·  Running",13f,SignalLights.MINT))
             if(call!=null)phonePanel(content,call)
+            else if(IslandAppCallState.stage in listOf(IslandAppCallState.Stage.RINGING,
+                    IslandAppCallState.Stage.CONNECTING,IslandAppCallState.Stage.ACTIVE))appCallPanel(content)
             val stopNow=row(content)
             key(stopNow,"Stop floating Island","persistentStop"){close()}
             if(IslandAlerts.on(this,"signals")){
@@ -626,13 +633,32 @@ class CameraIslandService:Service() {
                 }
             }
     }
+    private fun appCallPanel(host:LinearLayout){
+        val stage=IslandAppCallState.stage
+        val privateName=IslandPhone78.boolean(this,"privacy",true) && keyguard.isKeyguardLocked
+        val who=if(privateName)"App caller" else IslandAppCallState.peerHandle
+        host.addView(text("DU app call · $who · ${stage.name.lowercase()}",15f,look.accent))
+        val actions=row(host)
+        if(stage==IslandAppCallState.Stage.RINGING){
+            phoneAction(actions,"Answer","appAnswer",true){
+                if(!IslandAppCallState.answer())launch(Intent(this,IslandLanCallActivity::class.java))
+            }
+            phoneAction(actions,"Decline","appDecline",false){IslandAppCallState.decline()}
+        }else{
+            val elapsed=IslandAppCallState.startedAt.takeIf{it>0L}?.let{
+                ((System.currentTimeMillis()-it)/1000).coerceAtLeast(0L)}
+            host.addView(text(if(elapsed!=null)"Voice connected · ${elapsed}s" else "Connecting media…",12f,look.ink))
+            phoneAction(actions,"Open call","appOpen",false){launch(Intent(this,IslandLanCallActivity::class.java))}
+            phoneAction(actions,"End","appEnd",true){IslandAppCallState.end()}
+        }
+    }
     private fun phoneAction(parent:LinearLayout,label:String,id:String,primary:Boolean,action:()->Unit){
         val button=text(label,15f,if(primary)look.accent else look.ink).apply{
             tag="float15_call_$id";isFocusable=true;isClickable=true;minimumHeight=px15(58)
             background=CameraLayout21.face(this@CameraIslandService,primary,12,look)
         }
         val gesture=IslandPhone78.value(this,"answerGesture","TAP")
-        if(id!="answer" || gesture=="TAP")button.setOnClickListener{IslandPhone78.feedback(button);action()}
+        if(id!="answer" && id!="appAnswer" || gesture=="TAP")button.setOnClickListener{IslandPhone78.feedback(button);action()}
         else if(gesture=="HOLD"){
             button.setOnClickListener{Toast.makeText(this,"Hold to answer",Toast.LENGTH_SHORT).show()}
             button.setOnLongClickListener{button.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);action();true}
@@ -654,6 +680,17 @@ class CameraIslandService:Service() {
             if(!visible || stopped)return
             if(!Settings.canDrawOverlays(this@CameraIslandService)){close();return}
             val currentCall=IslandInCallService.active()
+            val appStage=IslandAppCallState.stage
+            if(appStage!=lastAppStage && currentCall==null){
+                lastAppStage=appStage
+                if(appStage==IslandAppCallState.Stage.RINGING){
+                    if(!appBefore){appBefore=true;appWasExpanded=open}
+                    open=true;drawBar();return
+                }
+                if(appStage==IslandAppCallState.Stage.IDLE || appStage==IslandAppCallState.Stage.SERVER_PAIRED){
+                    if(appBefore){appBefore=false;open=appWasExpanded;drawBar();return}
+                }else if(appBefore){drawBar();return}
+            }
             val callKey=currentCall?.let{System.identityHashCode(it).toString()+":"+it.state}.orEmpty()
             if(callKey!=lastCallState){
                 lastCallState=callKey
@@ -712,11 +749,18 @@ class CameraIslandService:Service() {
             val caption=if(caller!=null){
                 val identity=IslandPhone78.identity(this@CameraIslandService,caller)
                 "☎  ${identity.name} · ${IslandPhone78.duration(caller)}"
+            }else if(appStage in listOf(IslandAppCallState.Stage.RINGING,
+                    IslandAppCallState.Stage.CONNECTING,IslandAppCallState.Stage.ACTIVE)){
+                val who=if(keyguard.isKeyguardLocked && IslandPhone78.boolean(this@CameraIslandService,"privacy",true))
+                    "App caller" else IslandAppCallState.peerHandle
+                "☎  $who · ${appStage.name.lowercase()}"
             }else alert ?: if(live==null && music.playing && option("name21"))
                 "♫   "+if(prefs.getBoolean("is15.privacy",true))"Music playing" else music.heading
                 else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(heading.text!=caption)heading.text=caption
             if(caller!=null)light.setTextColor(if(caller.state==android.telecom.Call.STATE_RINGING)SignalLights.GOLD else SignalLights.MINT)
+            else if(appStage==IslandAppCallState.Stage.RINGING)light.setTextColor(SignalLights.GOLD)
+            else if(appStage==IslandAppCallState.Stage.ACTIVE)light.setTextColor(SignalLights.MINT)
             shell.findViewWithTag<TextView>("float15_ringTimer")?.text=caller?.takeIf{
                 it.state==android.telecom.Call.STATE_RINGING}?.let{"Ringing · ${IslandPhone69.ringingSeconds(it)} s"}
             shell.findViewWithTag<TextView>("float15_callStatus")?.text=caller?.let{

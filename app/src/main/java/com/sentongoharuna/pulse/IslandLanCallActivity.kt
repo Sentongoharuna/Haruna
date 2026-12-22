@@ -129,6 +129,7 @@ class IslandLanCallActivity : Activity() {
         messages = TextView(this).apply { setTextColor(skin.ink); textSize = 16f }
         body.addView(messages)
         show("Disconnected · open this page on two phones")
+        IslandAppCallState.attach(this)
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 710)
     }
@@ -153,6 +154,7 @@ class IslandLanCallActivity : Activity() {
                 mapOf("Authorization" to "Bearer $secret")) {
                 override fun onOpen(handshake: ServerHandshake?) {
                     connected = true
+                    IslandAppCallState.update(IslandAppCallState.Stage.SERVER_PAIRED)
                     send(JSONObject().put("type", "hello").put("account", own).put("device", deviceId))
                     show("Server paired · registering handle…")
                 }
@@ -161,6 +163,7 @@ class IslandLanCallActivity : Activity() {
                 }
                 override fun onClose(code: Int, reason: String?, remote: Boolean) {
                     connected = false; registered = false; endCall()
+                    IslandAppCallState.update(IslandAppCallState.Stage.IDLE)
                     show("Server disconnected · ${if (code == 1008) "pairing rejected" else "network or server stopped"}. Tap Connect to retry")
                 }
                 override fun onError(ex: Exception?) { show("Server connection failed") }
@@ -224,8 +227,10 @@ class IslandLanCallActivity : Activity() {
         val observer = object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
-                if (state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED)
+                if (state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED) {
+                    IslandAppCallState.update(IslandAppCallState.Stage.ACTIVE, remoteAccount)
                     show("VOICE CONNECTED · private LAN")
+                }
                 if (state == PeerConnection.IceConnectionState.FAILED) show("Media connection failed · check Wi-Fi")
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
@@ -252,6 +257,7 @@ class IslandLanCallActivity : Activity() {
             show("Enter the other person's app-call handle"); return
         }
         remoteAccount = desired
+        IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING, desired)
         if (!preparePeer()) return
         peer?.createOffer(sdp("offer") { description ->
             peer?.setLocalDescription(sdp("local offer") {
@@ -284,12 +290,16 @@ class IslandLanCallActivity : Activity() {
     private fun handle(event: JSONObject) {
         when (event.optString("type")) {
             "registered" -> { registered = true; show("Server paired · handle registered · ${event.optString("account")}") }
-            "peer_found" -> show("Peer found · ${event.optString("account")}")
+            "peer_found" -> {
+                IslandAppCallState.update(IslandAppCallState.Stage.PEER_FOUND, event.optString("account"))
+                show("Peer found · ${event.optString("account")}")
+            }
             "unavailable" -> show("Peer unavailable · ${event.optString("to")}")
             "offer" -> {
                 remoteAccount = event.optString("from")
                 if (!Regex("[a-zA-Z0-9_.-]{3,48}").matches(remoteAccount)) return
                 pendingOffer = SessionDescription(SessionDescription.Type.OFFER, event.getString("sdp"))
+                IslandAppCallState.update(IslandAppCallState.Stage.RINGING, remoteAccount)
                 runOnUiThread { answer.isEnabled = true }
                 show("Incoming app voice call from $remoteAccount · tap Answer")
             }
@@ -315,8 +325,17 @@ class IslandLanCallActivity : Activity() {
         pendingOffer = null
         synchronized(pendingIce) { pendingIce.clear() }
         runOnUiThread { if (::answer.isInitialized) answer.isEnabled = false }
+        IslandAppCallState.update(if (connected) IslandAppCallState.Stage.SERVER_PAIRED else IslandAppCallState.Stage.IDLE)
+    }
+    internal fun islandAnswer() = runOnUiThread { answerCall() }
+    internal fun islandDecline() = runOnUiThread {
+        send(JSONObject().put("type", "hangup")); endCall(); show("App call declined")
+    }
+    internal fun islandEnd() = runOnUiThread {
+        send(JSONObject().put("type", "hangup")); endCall(); show("App call ended")
     }
     override fun onDestroy() {
+        IslandAppCallState.detach(this)
         send(JSONObject().put("type", "hangup")); socket?.close(); endCall()
         super.onDestroy()
     }
