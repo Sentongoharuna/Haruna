@@ -40,9 +40,9 @@ internal fun Context.portrait76(p:Person76,side:Int,photo:Uri?=null):View{
 internal fun Context.pages76(action:(Int)->Unit):View{
     val items=row76()
     listOf("Controls","Live text","Notes","People").forEachIndexed{i,title->
-        items.add76(btn76(title){action(i)},101,46,0f,3)
+        items.add76(btn76(title){action(i)}.apply{pad76(1,2);textSize=13f},0,49,1f,2)
     }
-    return HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;addView(items)}
+    return items
 }
 class DuRing76:Activity(){
     private val live by lazy{intent.getBooleanExtra("live",false)}
@@ -73,7 +73,7 @@ class DuRing76:Activity(){
         val active=if(live)if(du)IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE else c?.state==Call.STATE_ACTIVE else connected
         val root=row76(true)
         root.background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(25,47,66),night76,Color.rgb(13,30,43)))
-        root.pad76(18,37)
+        root.pad76(16,18)
         val scroll=ScrollView(this).apply{isFillViewport=true;addView(root)}
         setContentView(scroll)
         fun line(t:String,s:Int,colour:Int,strong:Boolean=false)=type76(t,s,colour,strong).apply{gravity=Gravity.CENTER}
@@ -107,7 +107,9 @@ class DuRing76:Activity(){
         val actions=row76()
         fun control(t:String,icon:String,colour:Int,key:String,fn:()->Unit){
             val box=row76(true).apply{tag=key;tap76(fn)}
-            box.add76(Icon76(this,icon,night76).apply{background=shape76(colour,0,40);pad76(12)},68,68)
+            val orb=row76().apply{gravity=Gravity.CENTER;background=shape76(colour,0,40)}
+            orb.add76(Icon76(this,icon,night76),40,40)
+            box.add76(orb,68,68)
             box.add76(line(t,15,ice76,true),-1,42)
             actions.add76(box,0,116,1f,5)
         }

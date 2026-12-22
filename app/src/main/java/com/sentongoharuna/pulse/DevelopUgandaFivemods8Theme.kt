@@ -187,6 +187,9 @@ class DevelopUgandaFivemods8Application : Application() {
             override fun onActivityResumed(activity: Activity) {
                 // The notification reader owns its skin. Never collect its labels into Coach or live digits.
                 // The monitor uses its own responsive controls and an exact preview of the launcher.
+                // Private phone screens own their type, colour, controls and text.
+                // Never collect contact details or live text into the camera coach.
+                if(activity is DuPhone76 || activity is DuRing76 || activity is IslandLanCallActivity)return
                 if(activity is IslandInboxActivity || activity is IslandCentreActivity || activity is FieldMonitor58Activity)return
                 val content = activity.findViewById<View>(android.R.id.content) ?: return
                 runOptionalStartupStep("PAGE CHROME") {
@@ -232,6 +235,8 @@ object DevelopUgandaFivemods12StatusInsets {
     private val originalPadding = WeakHashMap<View, IntArray>()
 
     fun apply(activity: Activity) {
+        // The call desk and live text panel handle system and keyboard insets on their own content roots.
+        if(activity is DuPhone76 || activity is IslandLanCallActivity)return
         // Editor already owns a system-bar inset listener on its content root.
         if (isImmersiveCamera(activity) || activity is DevelopUgandaEditorActivity || activity is FieldMonitor58Activity) return
         val content = activity.findViewById<View>(android.R.id.content) ?: return

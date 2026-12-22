@@ -174,7 +174,7 @@ internal fun DuPhone76.options76():View{
     val level=IslandPhone78.value(this,"level76","Middle")
     col.add76(section("Island   /   "+IslandPhone78.shape(this)))
     choose("level76","Control level",listOf("Beginner","Middle","Pro"),"Middle")
-    choose("side76","Keypad position",listOf("Left","Right","Full"),"Right")
+    choose("side76","Keypad position",listOf("Left","Right","Full"),"Full")
     choose("double76","Double tap the Island",listOf("Dialler","Contacts","Recent","DU call","Off"),"Off")
     choose("motion76","Call animation",listOf("Wave","Pulse","Breathe","Slide","Still"),"Wave")
     toggle("discreet","Discreet call timer",false)

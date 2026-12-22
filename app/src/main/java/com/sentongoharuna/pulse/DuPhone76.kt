@@ -223,7 +223,7 @@ class DuPhone76:Activity(){
         matchBox=row76()
         body.add76(matchBox,-1,if(tight)58 else 72)
         val grid=row76(true)
-        val keyH=if(tight)54 else ((resources.configuration.screenHeightDp-493)/4).coerceIn(55,84)
+        val keyH=if(tight)54 else ((resources.configuration.screenHeightDp-504)/4).coerceIn(54,84)
         for(keys in listOf("123","456","789","*0#")){
             val line=row76()
             for(digit in keys){
@@ -232,7 +232,7 @@ class DuPhone76:Activity(){
                     contentDescription=digit.toString()
                 }
                 val letters=if(digit.isDigit())Rules76.keypad[digit-'0'] else ""
-                k.add76(type76(digit.toString(),if(tight)24 else 28,ice76).apply{gravity=Gravity.CENTER},-1,if(tight)27 else 34)
+                k.add76(type76(digit.toString(),if(keyH<60)23 else 27,ice76).apply{gravity=Gravity.CENTER},-1,if(keyH<60)27 else 33)
                 if(letters.isNotEmpty())k.add76(type76(letters,10,hint76,true).apply{gravity=Gravity.CENTER;letterSpacing=.18f},-1,15)
                 k.tap76{editDigit(digit.toString())}
                 if(digit=='0')k.setOnLongClickListener{editDigit("+");true}
@@ -248,12 +248,12 @@ class DuPhone76:Activity(){
         simCall.add76(Icon76(this,"call",night76),24,24)
         simCall.add76(type76("  Call",17,night76,true),-2,39)
         callRow.add76(simCall,0,55,1.25f,3)
-        val appCall=row76().apply{gravity=Gravity.CENTER;background=shape76(0xff102e36.toInt(),0xff21564e.toInt(),24);tap76{du(raw)}}
+        val appCall=row76().apply{tag="du76_app";gravity=Gravity.CENTER;background=shape76(0xff102e36.toInt(),0xff21564e.toInt(),24);tap76{du(raw)}}
         appCall.add76(Icon76(this,"signal",mint76),22,22)
         appCall.add76(type76("  DU call",16,mint76,true),-2,39)
         callRow.add76(appCall,0,55,1f,3)
         body.add76(callRow)
-        val side=IslandPhone78.value(this,"side76","Right")
+        val side=IslandPhone78.value(this,"side76","Full")
         val frame=FrameLayout(this)
         frame.addView(pageScroll(body),FrameLayout.LayoutParams(if(!wide && side!="Full" && resources.configuration.screenWidthDp>400)dp(372) else -1,-2,
             (if(side=="Left")Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL))
@@ -341,7 +341,15 @@ class DuPhone76:Activity(){
         }
         label.add76(type76(p.name,16,if(active)mint76 else ice76,true).apply{highlight76(p.name,p.name.indices.filter{p.name[it].isLetter()})},-1,23)
         val sub=caption.ifEmpty{listOf(if(p.work)"Work" else p.org,p.phone).filter{it.isNotBlank()}.joinToString("  ·  ")}
-        label.add76(type76(sub,13,hint76).apply{highlight76(sub)},-1,20)
+        label.add76(type76(sub,13,hint76).apply{
+            val q=term.filter(Char::isDigit)
+            val indices=sub.indices.filter{sub[it].isDigit()}
+            val at=if(q.isEmpty() || term.any{it.isLetter()})-1 else sub.filter(Char::isDigit).indexOf(q)
+            if(at>=0 && at+q.length<=indices.size)text=SpannableString(sub).apply{
+                val a=indices[at];val b=indices[at+q.length-1]+1
+                setSpan(android.text.style.ForegroundColorSpan(mint76),a,b,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }else highlight76(sub)
+        },-1,20)
         box.add76(label,0,-2,1f);box.add76(Icon76(this,if(active)"arrow" else "next",if(active)mint76 else hint76),22,22)
         box.tap76(act);return box
     }

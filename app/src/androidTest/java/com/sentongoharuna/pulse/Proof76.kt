@@ -25,6 +25,15 @@ internal fun verify76(test:Instrumentation,app:Context){
         ui{
             val v=a.findViewById<View>(android.R.id.content)
             check(v.isShown && v.width>0 && v.height>0){"No rendered content in "+a.localClassName}
+            if(file=="Dialler"){
+                for(key in listOf("du76_call","du76_app")){
+                    val b=v.findViewWithTag<View>(key)
+                    val area=android.graphics.Rect()
+                    check(b.getGlobalVisibleRect(area) && area.height()>=b.height-1 && area.width()>=b.width-1){
+                        "Clipped call action "+key+" "+area+" / "+b.width+" by "+b.height
+                    }
+                }
+            }
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(bmp))
         }
