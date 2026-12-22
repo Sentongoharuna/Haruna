@@ -22,6 +22,7 @@ public class Proof77 extends Instrumentation {
     private String number;
     private volatile String ended="";
     private WebSocketClient client;
+    private volatile String group="";
     @Override public void onCreate(Bundle b){
         super.onCreate(b);seed="true".equals(b.getString("seed77"));start();
     }
@@ -41,6 +42,7 @@ public class Proof77 extends Instrumentation {
                 try{
                     JSONObject e=new JSONObject(data);
                     if(e.getString("type").equals("challenge"))send(Device75.hello(cfg,e.getString("nonce"),false).toString());
+                    else if(e.optString("type").equals("group79") && e.optString("op").equals("state"))group=e.getString("id");
                     else if(e.optString("kind").equals("bye"))ended=e.getString("id");
                     else if(e.getString("type").equals("registered")){number=e.getString("number");connected.countDown();}
                 }catch(Exception x){android.util.Log.e("DU77","Proof",x);}
@@ -83,11 +85,18 @@ public class Proof77 extends Instrumentation {
                 String[] cfg=Device75.parse(r.invite("studio","phone",false),"phone");
                 signIn(cfg);
                 String first=number;
+                String wall=java.time.LocalDateTime.now(java.time.ZoneId.of("Africa/Kampala")).plusMinutes(10)
+                    .format(java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm",java.util.Locale.ROOT));
+                client.send(new JSONObject().put("type","plan80").put("op","save").put("wall",wall)
+                    .put("zone","Africa/Kampala").put("repeat","weekly").put("title","Studio planning").toString());
+                for(int j=0;j<60 && r.planCount()!=1;j++)Thread.sleep(100);
+                if(r.planCount()!=1)throw new IOException("Schedule failed");
                 if(!first.matches("DU-[0-9]{9}"))throw new IOException("No DU number");
                 client.closeBlocking();app.stopService(new Intent(app,CallServerService.class));
                 Thread.sleep(2100);r=host();
                 signIn(Arrays.copyOf(cfg,4));
                 if(!first.equals(number) || !r.primary77("studio"))throw new IOException("Account recovery failed");
+                if(r.planCount()!=1)throw new IOException("Schedule recovery failed");
                 capture("Server-77");
                 runOnMainSync(()->page.getWindow().getDecorView().findViewWithTag("server77_1").performClick());
                 capture("Accounts-77");
@@ -119,9 +128,21 @@ public class Proof77 extends Instrumentation {
                 runOnMainSync(()->page.getWindow().getDecorView().findViewWithTag("decline77").performClick());
                 for(int step=0;step<70 && !id.equals(ended);step++)Thread.sleep(100);
                 if(!id.equals(ended)|| !WakeService.ringing.isEmpty())throw new IOException("Decline did not reach caller");
+                client.send(new JSONObject().put("type","group79").put("op","create").toString());
+                for(int j=0;j<60 && group.isEmpty();j++)Thread.sleep(100);
+                if(group.isEmpty())throw new IOException("No host room");
+                JSONObject target=new JSONObject().put("type","group79").put("op","invite").put("id",group).put("to","studio");
+                client.send(target.toString());
+                for(int j=0;j<60 && !group.equals(WakeService.ringing);j++)Thread.sleep(100);
+                if(!group.equals(WakeService.ringing))throw new IOException("Group receiver alert missed");
+                page=startActivitySync(new Intent(app,Incoming77.class).putExtra("room",group).putExtra("meeting",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                capture("GroupAlert-77");
+                client.send(target.put("op","retract").toString());
+                for(int j=0;j<60 && !WakeService.ringing.isEmpty();j++)Thread.sleep(100);
+                if(!WakeService.ringing.isEmpty())throw new IOException("Group withdrawal failed");
                 client.closeBlocking();app.stopService(new Intent(app,WakeService.class));
             }
-            result.putString("stream","\nOK (DU Server 77) · pinned sign-in, restart, retained account, notification and remote decline\n");ok=true;
+            result.putString("stream","\nOK (DU Server 77) · pinned sign-in, restart, retained account, notification, remote decline, schedule recovery, group alert and retraction\n");ok=true;
         }catch(Throwable x){result.putString("stream","\nFAIL "+android.util.Log.getStackTraceString(x)+"\n");}
         finish(ok?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
     }

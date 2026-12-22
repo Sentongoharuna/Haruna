@@ -13,12 +13,12 @@ public class Groups79Test {
     JSONObject cmd(String op)throws Exception{return new JSONObject().put("op",op).put("id",id);}
     void act(String user,String op,String to)throws Exception{s.receive(user,cmd(op).put("to",to),now);}
     void start()throws Exception{act("a","create","");id=last.get("a").getString("id");}
-    void join(String user)throws Exception{act("a","invite",user);act(user,"join","");assertTrue(s.inRoom(user));}
+    void join(String user)throws Exception{act("a","invite",user);act(user,"join","");assertFalse(s.inRoom(user));act("a","admit",user);assertTrue(s.inRoom(user));}
     JSONObject state(){return last.get("a");}
     JSONObject member(int i)throws Exception{return state().getJSONArray("members").getJSONObject(i);}
     @Test public void invitationBoundAndExpires()throws Exception{
         start();act("a","invite","b");act("c","join","");assertFalse(s.inRoom("c"));
-        now+=31000;act("b","join","");assertFalse(s.inRoom("b"));join("b");act("b","leave","");
+        now+=91000;act("b","join","");assertFalse(s.inRoom("b"));join("b");act("b","leave","");
         act("b","join","");assertFalse(s.inRoom("b"));
     }
     @Test public void fourSeatsAndOfflineOnlyByInvitation()throws Exception{

@@ -117,13 +117,49 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     private fun initials(h:String)=label(h.take(2).uppercase(),17,sky76,true).apply{
         gravity=Gravity.CENTER;background=a.shape76(0xff173349.toInt(),0xff305674.toInt(),27)
     }
+    private val readings=mutableMapOf<String,TextView>()
+    private var waiting80=emptyList<String>()
+    private var invitations80=emptyList<String>()
+    private var locked80=false
+    fun access(queue:List<String>,pending:List<String>,locked:Boolean){
+        waiting80=queue;invitations80=pending;locked80=locked
+        list.text=if(queue.isEmpty())"People · "+members.size else "Waiting · "+queue.size
+    }
+    fun metrics(mesh:GroupMesh79){
+        for((name,v) in readings){
+            val label=mesh.quality80(name)
+            if(v.text!=label)v.text=label
+            v.setTextColor(when{label.startsWith("Poor") || label.startsWith("Fair")->warm76
+                label.startsWith("Good")->mint76;else->sky76})
+        }
+    }
     private fun panel(){
         chat.text=if(unread>0)"Text · "+unread else "Live text"
-        list.text="People · "+members.size
+        list.text=if(waiting80.isEmpty())"People · "+members.size else "Waiting · "+waiting80.size
         style(chat,!peopleTab);style(list,peopleTab)
         compose.visibility=if(peopleTab)View.GONE else View.VISIBLE
         timeline.removeAllViews()
+        readings.clear()
         if(peopleTab){
+            if(local==lead && local.isNotBlank()){
+                if(waiting80.isNotEmpty())timeline.add76(label("WAITING ROOM    /    "+waiting80.size,12,warm76,true).apply{pad76(8,2)},h=26)
+                for(h in waiting80){
+                    val row=a.row76().apply{background=a.shape76(night76,line76,16);pad76(5,4)}
+                    row.add76(label("@"+h,14,ice76,true),0,48,1f,4)
+                    row.add76(button("admit/"+h,"Admit"),69,48,m=2)
+                    row.add76(button("deny/"+h,"Decline").apply{setTextColor(warm76)},69,48,m=2)
+                    timeline.add76(row,m=3)
+                }
+                for(h in invitations80){
+                    val row=a.row76()
+                    row.add76(label("Invited @"+h,14,sky76,true),0,48,1f,3)
+                    row.add76(button("retract/"+h,"Cancel invite"),112,48,m=3)
+                    timeline.add76(row)
+                }
+                timeline.add76(button("lock80",if(locked80)"Locked   ·   Unlock meeting" else "Lock meeting").apply{
+                    setTextColor(if(locked80)warm76 else sky76)
+                },h=46,m=3)
+            }else if(locked80)timeline.add76(label("Meeting locked",14,warm76,true),h=36)
             for((h,p) in members){
                 val r=a.row76().apply{background=a.shape76(night76,line76,16);pad76(6,4);tag="du79_person_"+h}
                 r.add76(initials(h),38,38,m=3)
@@ -131,6 +167,8 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
                 detail.add76(label(if(h==local)"You  ·  @"+h else "@"+h,15,ice76,true),h=22)
                 val state=when{!p.online->"Rejoining";p.locked->"Host muted";h in mutedHere->"Muted here";!p.mic->"Mic off";else->"Mic on"}
                 detail.add76(label(role(h)+"  ·  "+state,12,if(p.locked)warm76 else hint76),h=20)
+                val reading=label("Measuring…",12,sky76,true).apply{maxLines=2}
+                readings[h]=reading;detail.add76(reading,h=21)
                 r.add76(detail,0,-2,1f,4)
                 if(h!=local){
                     r.add76(label("•••",16,mint76,true),35,40)
@@ -138,7 +176,8 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
                 }
                 timeline.add76(r,m=3)
             }
-            if(selfAdmin)timeline.add76(button("invite","Invite another person").apply{tag="du79_invite_more"},h=46,m=3)
+            timeline.add76(label("Estimated data sent + received on this phone. Carrier totals may differ.",12,hint76).apply{maxLines=3;pad76(6,4)})
+            if(selfAdmin && !locked80)timeline.add76(button("invite","Invite another person").apply{tag="du79_invite_more"},h=46,m=3)
         }else{
             if(history.isEmpty()){
                 timeline.add76(label("Everyone in this call",15,ice76,true).apply{pad76(9,4)},h=32)
@@ -171,7 +210,8 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         mutedHere=members.keys.filter{mesh.quiet(it)}.toSet()
         selfAdmin=lead==local || members[local]?.co==true
         if(first || peopleTab)panel()
-        headline.text="Group call"
+        metrics(mesh)
+        headline.text=if(locked80)"Locked call" else "Group call"
         badge.text=role(local)+"   /   "+(if(saving)"Saver" else "Auto")
         layout.text=mode
         mic.text=when{locked->"Muted";micOn->"Mic on";else->"Mic off"}

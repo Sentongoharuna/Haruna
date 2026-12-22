@@ -89,6 +89,17 @@
         <activity android:name=".IslandPhoneSettingsActivity" android:exported="false"/>
         <activity android:name=".IslandAppCallsActivity" android:exported="false"/>
         <service android:name=".Projection79" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+        <receiver android:name=".MeetingReminder80" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+        </receiver>
+        <activity android:name=".MeetingLink80" android:exported="true" android:noHistory="true" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="du-meet" android:host="private" android:pathPrefix="/"/>
+            </intent-filter>
+        </activity>
         <activity android:name=".IslandLanCallActivity" android:exported="false" android:supportsPictureInPicture="true" android:resizeableActivity="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden"/>
         <service android:name=".IslandAppTelecomService" android:exported="false"

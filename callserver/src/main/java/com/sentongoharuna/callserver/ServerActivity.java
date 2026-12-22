@@ -29,7 +29,7 @@ public final class ServerActivity extends Activity {
             CallServerService.error.isEmpty()?"Saved accounts remain on this device":CallServerService.error);
         CallServerService.Relay relay=CallServerService.relay;
         stats.setText((up && relay!=null?relay.total77():0)+" enrolled     •     "+CallServerService.connected+
-            " active     •     "+(up && relay!=null?relay.videoCount():0)+" video clients\n"+(up && relay!=null?relay.groupCount():0)+" group rooms    •    "+(CallServerService.turnUrl.isEmpty()?"Relay off":"Relay configured"));
+            " active     •     "+(up && relay!=null?relay.videoCount():0)+" video clients\n"+(up && relay!=null?relay.groupCount():0)+" rooms  ·  "+(up && relay!=null?relay.planCount():0)+" scheduled  ·  "+(CallServerService.turnUrl.isEmpty()?"Relay off":"Relay configured"));
         if(area!=null && page==2){
             TextView s=area.findViewWithTag("receiver77");if(s!=null)s.setText(WakeService.state);
         }
@@ -98,7 +98,7 @@ public final class ServerActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();
-        TextView small=text("DEVELOP UGANDA    /    SERVER  4.0",12,MINT,true);small.setLetterSpacing(.09f);
+        TextView small=text("DEVELOP UGANDA    /    SERVER  4.1",12,MINT,true);small.setLetterSpacing(.09f);
         add(body,small,28,3);add(body,text("DU Call Server",29,INK,true),46,16);
         LinearLayout card=box(false);card.setBackground(plate(0xff102b35,0xff285453,22));
         card.setPadding(dp(17),dp(16),dp(17),dp(14));
@@ -224,7 +224,7 @@ public final class ServerActivity extends Activity {
     private void receiver(){
         heading("Calls while Camera is closed");
         TextView st=text(WakeService.state,17,MINT,true);st.setTag("receiver77");add(area,st,-2,12);
-        note("On the receiving phone, paste a notification receiver invitation for your Camera 79 account. Keep this service connected.");
+        note("On the receiving phone, paste a notification receiver invitation for your Camera 80 account. Keep this service connected.");
         EditText code=field("Receiver invitation",true);
         action("Start call alerts",true,()->{
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){

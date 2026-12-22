@@ -20,10 +20,10 @@ public final class Incoming77 extends Activity{
     private void open(){
         if(!valid()){finish();return;}
         try{
-            startActivity(new Intent().setClassName("com.sentongoharuna.pulse.camera79","com.sentongoharuna.pulse.IslandDialerActivity")
+            startActivity(new Intent().setClassName("com.sentongoharuna.pulse.camera80","com.sentongoharuna.pulse.IslandDialerActivity")
                 .putExtra("checkSecureInvites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             action(WakeService.CLEAR);
-        }catch(Exception missing){Toast.makeText(this,"Install DU Camera 79 to answer",Toast.LENGTH_LONG).show();}
+        }catch(Exception missing){Toast.makeText(this,"Install DU Camera 80 to answer",Toast.LENGTH_LONG).show();}
     }
     private int dp(int v){return (int)(getResources().getDisplayMetrics().density*v+.5f);}
     private TextView text(String value,int size,int colour){
@@ -36,21 +36,22 @@ public final class Incoming77 extends Activity{
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);
         box.setPadding(dp(24),dp(34),dp(24),dp(38));box.setBackgroundColor(0xff08131f);
-        TextView banner=text("DU CALLS     /     79",13,0xff68e3c6);
+        TextView banner=text("DU CALLS     /     80",13,0xff68e3c6);
         banner.setLetterSpacing(.13f);
         box.addView(banner,new LinearLayout.LayoutParams(-1,0,1f));
         android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();
         g.setShape(android.graphics.drawable.GradientDrawable.OVAL);g.setColor(0xff123834);g.setStroke(dp(2),0xff34796b);
         TextView mark=text("DU",34,0xff68e3c6);mark.setBackground(g);
         box.addView(mark,new LinearLayout.LayoutParams(dp(112),dp(112)));
-        box.addView(text("Incoming DU call",28,0xffeef6ff),new LinearLayout.LayoutParams(-1,dp(78)));
-        TextView privacy=text("Open Camera to review the caller before answering.",16,0xffa7bed2);
+        boolean group=getIntent().getBooleanExtra("meeting",false);
+        box.addView(text(group?"Group invitation":"Incoming DU call",28,0xffeef6ff),new LinearLayout.LayoutParams(-1,dp(78)));
+        TextView privacy=text(group?"Check the meeting before requesting entry. Your camera and microphone start off.":"Open Camera to review the caller before answering.",16,0xffa7bed2);
         privacy.setPadding(dp(14),0,dp(14),0);
         box.addView(privacy,new LinearLayout.LayoutParams(-1,-2));
         box.addView(new View(this),new LinearLayout.LayoutParams(-1,0,1.5f));
         for(int i=0;i<2;i++){
             boolean open=i==0;
-            TextView btn=text(open?"Open Camera to answer":"Decline",17,open?0xff08131f:0xffffa4a4);
+            TextView btn=text(open?(group?"Review meeting":"Open Camera to answer"):"Decline",17,open?0xff08131f:0xffffa4a4);
             btn.setTag(open?"open77":"decline77");btn.setFocusable(true);
             android.graphics.drawable.GradientDrawable plate=new android.graphics.drawable.GradientDrawable();
             plate.setColor(open?0xff68e3c6:0xff261c27);plate.setCornerRadius(dp(18));

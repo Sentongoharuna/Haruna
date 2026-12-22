@@ -62,9 +62,29 @@ internal class GroupMesh79(
         var level=1
         var loudness=0.0
         var sampleTime=0L
+        var lastBytes=0L
+        var rtt=-1.0
+        var loss=0.0
         var shown=false
     }
     private val edges=linkedMapOf<String,Path>()
+    private val bytes80=mutableMapOf<String,Long>()
+    fun quality80(h:String):String{
+        val value=if(h==me)bytes80.values.sum() else bytes80[h] ?:0L
+        val size=if(value==0L)"Measuring…" else if(value<1000000L)"~"+(value/1000L)+" kB"
+            else "~%.2f MB".format(java.util.Locale.ROOT,value/1000000.0)
+        if(h==me)return "All links  ·  "+size
+        val c=edges[h] ?:return "Offline  ·  "+size
+        val label=when{
+            !c.leg.open->"Connecting"
+            c.rtt<0 || SystemClock.elapsedRealtime()-c.sampleTime>4500L->"Checking"
+            c.rtt>.4 || c.loss>.08->"Poor"
+            c.rtt>.18 || c.loss>.025->"Fair"
+            else->"Good"
+        }
+        val time=if(c.rtt>=0 && label!="Checking" && c.leg.open)"  "+(c.rtt*1000).toInt()+" ms" else ""
+        return label+time+"  ·  "+size
+    }
     private val localSilent=mutableSetOf<String>()
     var people:Map<String,Seat79> = emptyMap()
         private set
@@ -152,7 +172,13 @@ internal class GroupMesh79(
                 }
                 c.unhealthy=0L
                 if(people[h]?.mic==true && h !in localSilent && now-c.sampleTime<1500)levels[h]=c.loudness
-                c.leg.sample79{level,budget->
+                c.leg.sample79{level,budget,bytes,rtt,loss->
+                    if(closed || edges[h]!==c)return@sample79
+                    if(bytes>=0){
+                        bytes80[h]=(bytes80[h] ?:0L)+if(bytes<c.lastBytes)bytes else bytes-c.lastBytes
+                        c.lastBytes=bytes
+                    }
+                    c.rtt=rtt;c.loss=loss
                     c.sampleTime=SystemClock.elapsedRealtime();c.loudness=level;c.level=budget
                     c.leg.limit79(budget79(people.size,budget,saver))
                 }

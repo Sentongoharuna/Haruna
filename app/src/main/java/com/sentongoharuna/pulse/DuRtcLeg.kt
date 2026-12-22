@@ -108,7 +108,7 @@ internal class DuRtcLeg(
             if(sender.setParameters(params))previous79=level
         }
     }
-    fun sample79(result:(Double,Int)->Unit){
+    fun sample79(result:(Double,Int,Long,Double,Double)->Unit){
         if(closed || !open)return
         pc.getStats(RTCStatsCollectorCallback{report->
             val stats=report.statsMap.values
@@ -116,14 +116,20 @@ internal class DuRtcLeg(
             val direct=(audio?.get("audioLevel") as? Number)?.toDouble()
             val d=(audio?.get("totalSamplesDuration") as? Number)?.toDouble() ?:0.0
             val e=(audio?.get("totalAudioEnergy") as? Number)?.toDouble() ?:0.0
-            val pair=stats.firstOrNull{it.type=="candidate-pair" && it.members["nominated"]==true && it.members["state"]=="succeeded"}
+            val transport=stats.firstOrNull{it.type=="transport" && it.members["selectedCandidatePairId"]!=null}
+            val pair=report.statsMap[transport?.members?.get("selectedCandidatePairId") as? String ?: ""]
+                ?:stats.firstOrNull{it.type=="candidate-pair" && it.members["nominated"]==true && it.members["state"]=="succeeded"}
+            val usage=if(transport?.members?.get("bytesSent")!=null)transport else pair
+            val tx=(usage?.members?.get("bytesSent") as? Number)?.toLong()
+            val rx=(usage?.members?.get("bytesReceived") as? Number)?.toLong()
+            val bytes=if(tx==null || rx==null)-1L else tx+rx
             val bps=(pair?.members?.get("availableOutgoingBitrate") as? Number)?.toDouble() ?:-1.0
             val rtt=(pair?.members?.get("currentRoundTripTime") as? Number)?.toDouble() ?:-1.0
             val loss=stats.filter{it.type=="remote-inbound-rtp"}.mapNotNull{(it.members["fractionLost"] as? Number)?.toDouble()}.maxOrNull() ?:0.0
             later{
                 val power=if(d>duration79 && e>=energy79)kotlin.math.sqrt((e-energy79)/(d-duration79)) else 0.0
                 duration79=d;energy79=e
-                result(maxOf(direct ?:0.0,power),rate79.sample(bps,rtt,loss))
+                result(maxOf(direct ?:0.0,power),rate79.sample(bps,rtt,loss),bytes,rtt,loss)
             }
         })
     }

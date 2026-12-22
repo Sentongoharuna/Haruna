@@ -37,7 +37,7 @@ internal fun verify76(test:Instrumentation,app:Context){
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(bmp))
         }
-        File(app.filesDir,file+"-79.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(app.filesDir,file+"-80.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
         bmp.recycle()
     }
     val people=listOf("Amina Kato","Daniel Ouma","Grace Nakato","Irene Nanyonga","James Okello","Josephine Ali","Mark Ssenyonga","Patricia Naki","Sarah Musa","Tim Atim").mapIndexed{i,n->
@@ -181,11 +181,36 @@ internal fun verify76(test:Instrumentation,app:Context){
         Thread.sleep(500)
         val group=c.meeting79
         fun action79(name:String){ui{check(pane.findViewWithTag<View>("du79_"+name).performClick())}}
-        ui{group.create()}
+        val planner=c.planner80
+        fun action80(name:String){ui{check(pane.findViewWithTag<View>("du80_"+name).performClick())}}
+        action80("open")
+        action80("new");action80("freq_weekly")
+        snap(c,"Schedule")
+        ui{planner.save("Production review",peer.wall80(),"Africa/Kampala","weekly")}
+        waitFor("server agenda"){planner.rows.size==1 && MeetingReminder80.countdown(c)!=null}
+        ui{planner.invite("office")}
+        waitFor("bound link"){planner.rows[0].getJSONObject("links").has("office") && peer.plans80.length()==1}
+        snap(c,"PrivateQR")
+        ui{planner.revoke("office")}
+        waitFor("revoke on both devices"){!planner.rows[0].getJSONObject("links").has("office") && peer.plans80.length()==0}
+        ui{planner.route("agenda")}
+        snap(c,"Meetings")
+        action80("check")
+        ui{planner.checks.toggleCamera();planner.checks.toggleMic()}
+        waitFor("private preview and latency"){planner.checks.frames>=2 && planner.checks.latency>=0}
+        ui{check(!group.active && peer.room==null)}
+        snap(c,"Preflight")
+        action80("enter")
         waitFor("group host"){group.mesh?.people?.size==1}
         ui{group.invite("office")}
+        waitFor("host approval"){group.waiting.contains("office")}
+        ui{check(group.mesh?.people?.size==1 && peer.room==null)}
+        action79("people");snap(c,"Queue")
+        action79("admit/office");action79("chat")
         waitFor("first seat"){group.mesh?.online?.contains("office")==true}
         ui{group.invite("studioeast")}
+        waitFor("second approval"){group.waiting.contains("studioeast")}
+        ui{group.command("admit","studioeast")}
         waitFor("three member mesh"){
             group.mesh?.online?.size==2 && peer.room?.online?.size==2 && third.room?.online?.size==2
         }
@@ -216,7 +241,11 @@ internal fun verify76(test:Instrumentation,app:Context){
         action79("people")
         ui{group.command("mute","studioeast")}
         waitFor("moderator mute"){group.mesh?.people?.get("studioeast")?.locked==true}
+        waitFor("per-peer data"){group.mesh?.quality80("office")?.contains("~")==true && group.mesh?.quality80("studioeast")?.contains("~")==true}
         snap(c,"People")
+        ui{group.command("lock","",true)}
+        waitFor("meeting lock"){group.locked80}
+        snap(c,"Locked")
         action79("chat")
         action79("tile_office")
         snap(c,"Focus")
@@ -225,9 +254,26 @@ internal fun verify76(test:Instrumentation,app:Context){
         waitFor("member removal"){group.mesh?.people?.size==2 && third.room==null}
         ui{group.leave(true)}
         waitFor("end for everyone"){!group.active && peer.room==null}
+        peer.plan80("save")
+        waitFor("second host schedule"){peer.plans80.length()==1}
+        peer.plan80("issue")
+        waitFor("second host invitation"){planner.rows.size==2 && peer.plans80.getJSONObject(0).getJSONObject("links").has("studio")}
+        peer.plan80("enter")
+        waitFor("guest host active"){peer.room!=null}
+        val privateLink=peer.plans80.getJSONObject(0).getJSONObject("links").getString("studio")
+        ui{planner.open(privateLink)}
+        waitFor("private meeting"){pane.findViewWithTag<View>("du80_enter")==null && pane.findViewWithTag<View>("du80_check")!=null && pane.findViewWithTag<View>("du80_new")==null}
+        action80("check");action80("enter")
+        waitFor("guest waiting"){pane.findViewWithTag<android.widget.TextView>("du80_back")?.text=="Leave"}
+        ui{check(!group.active && peer.room?.people?.size==1);planner.checks.toggleCamera()}
+        waitFor("guest private preview"){planner.checks.video.drawable!=null}
+        snap(c,"Waiting")
+        peer.plan80("revoke")
+        waitFor("entry withdrawn"){planner.rows.size==1 && !group.requesting80()}
+        ui{planner.close()}
         tap("checks");snap(c,"Checks")
         tap("connect")
         ui{c.forgetServer()}
     }finally{ui{c.finish();peer.release();third.release()}}
-    println("DU Phone 79 · three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
+    println("DU Phone 80 · scheduled host and guest, link revocation, waiting room, participant data, meeting lock, three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
 }

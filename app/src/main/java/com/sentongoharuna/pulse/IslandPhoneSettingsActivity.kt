@@ -145,7 +145,7 @@ class IslandPhoneSettingsActivity:Activity(){
                 IslandPhone69.quiet(this,if(duration==0L)0L else System.currentTimeMillis()+duration)
             }
         }
-        add("DU Phone 79 · Island and dialler"){startActivity(Intent(this,DuPhone76::class.java).putExtra("tab",3))}
+        add("DU Phone 80 · Island and dialler"){startActivity(Intent(this,DuPhone76::class.java).putExtra("tab",3))}
         add("Review blocked calls"){startActivity(Intent(this,IslandBlocked69Activity::class.java))}
         add("Preview / export / import dialler data"){
             startActivity(Intent(this,IslandPhoneBackup69Activity::class.java))

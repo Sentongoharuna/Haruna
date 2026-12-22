@@ -21,6 +21,9 @@ final class Meetings79 {
         final String id=uuid();
         String host, speaker="", request="", requester="";
         long until;
+        String plan="";
+        boolean locked;
+        final Map<String,Long> waiting=new LinkedHashMap<>();
         final Map<String,Person> members=new LinkedHashMap<>();
         final Map<String,Long> invited=new HashMap<>();
         final Set<String> approvals=new HashSet<>();
@@ -56,14 +59,68 @@ final class Meetings79 {
         }
         JSONObject e=out("state",r.id).put("host",r.host).put("members",list)
             .put("share",r.speaker).put("vote",r.request).put("requester",r.requester).put("captions",r.all());
-        for(String h:r.members.keySet())if(r.online(h))dispatch.deliver(h,e);
+        e.put("locked",r.locked);
+        for(String h:r.members.keySet())if(r.online(h)){
+            if(r.host.equals(h))dispatch.deliver(h,new JSONObject(e.toString())
+                .put("waiting",new JSONArray(r.waiting.keySet())).put("invited",new JSONArray(r.invited.keySet())));
+            else dispatch.deliver(h,e);
+        }
+    }
+    private void cancel(Room r,String who,String why)throws Exception{
+        boolean pending=r.waiting.remove(who)!=null;
+        if(r.invited.remove(who)!=null || pending)notify(who,"cancel",r.id,why);
+    }
+    private void clear(Room r,String why)throws Exception{
+        for(String h:new ArrayList<>(r.invited.keySet()))cancel(r,h,why);
+        for(String h:new ArrayList<>(r.waiting.keySet()))cancel(r,h,why);
+    }
+    void cancelPlan(String id,String name)throws Exception{
+        for(Room r:rooms.values())if(r.plan.startsWith(id+"/")){
+            if(name.isEmpty())clear(r,"Meeting cancelled");
+            else cancel(r,name,"Invitation cancelled");
+            roster(r);
+        }
+    }
+    private void request(Room r,String who,long now)throws Exception{
+        if(r.locked || r.members.size()+r.waiting.size()>=4 || active.containsKey(who) ||
+           r.removed.contains(who) || busy.test(who) || r.waiting.containsKey(who)){
+            notify(who,"error",r.id,"Meeting locked, full or unavailable");return;
+        }
+        r.invited.remove(who);
+        r.waiting.put(who,now+300000);
+        dispatch.deliver(who,out("waiting",r.id).put("host",r.host));
+        roster(r);
+    }
+    void planned(String who,String key,boolean owner,long now)throws Exception{
+        Room room=null;
+        for(Room r:rooms.values())if(key.equals(r.plan))room=r;
+        if(!owner){
+            if(room==null){notify(who,"error","","The host has not started this meeting yet");return;}
+            request(room,who,now);return;
+        }
+        if(room!=null || active.containsKey(who) || busy.test(who) || !limits.allow("new79/"+who,now,10)){
+            notify(who,"error","","Room already open or you are busy");return;
+        }
+        Room r=new Room(who);r.plan=key;rooms.put(r.id,r);active.put(who,r);roster(r);
+    }
+    void replay(String who,long now)throws Exception{
+        for(Room r:rooms.values())if(r.invited.getOrDefault(who,0L)>now)
+            dispatch.deliver(who,out("invite",r.id).put("from",r.host).put("host",r.host)
+                .put("count",r.members.size()).put("until",r.invited.get(who)));
+    }
+    void decline(String who,String id)throws Exception{
+        Room r=rooms.get(id);
+        if(r!=null && r.invited.containsKey(who)){cancel(r,who,"Declined");roster(r);}
+    }
+    private void withdraw(String who)throws Exception{
+        for(Room r:rooms.values())if(r.waiting.remove(who)!=null)roster(r);
     }
     private void exit(Room r,String who,String reason)throws Exception{
         r.changed();r.members.remove(who);active.remove(who);
         notify(who,"closed",r.id,reason);
         if(r.members.isEmpty()){
             rooms.remove(r.id);
-            for(String h:r.invited.keySet())notify(h,"cancel",r.id,"Meeting ended");
+            clear(r,"Meeting ended");
             return;
         }
         if(who.equals(r.host)){
@@ -74,19 +131,23 @@ final class Meetings79 {
         roster(r);
     }
     void offline(String who,long now)throws Exception{
+        withdraw(who);
         Room r=active.get(who);if(r==null)return;
         Person p=r.members.get(who);p.away=now+35000;p.mic=false;p.camera=false;
         r.changed();roster(r);
     }
     void revoke(String h)throws Exception{
         Room r=active.get(h);if(r!=null)exit(r,h,"Access revoked");
-        for(Room other:rooms.values())other.invited.remove(h);
+        for(Room other:rooms.values()){cancel(other,h,"Access revoked");roster(other);}
     }
     void sweep(long now)throws Exception{
         for(Room r:new ArrayList<>(rooms.values())){
             for(String h:new ArrayList<>(r.invited.keySet()))if(r.invited.get(h)<=now){
                 r.invited.remove(h);notify(h,"cancel",r.id,"Invitation expired");
-                notify(r.host,"notice",r.id,"@"+h+" did not join");
+                notify(r.host,"notice",r.id,"@"+h+" did not join");roster(r);
+            }
+            for(String h:new ArrayList<>(r.waiting.keySet()))if(r.waiting.get(h)<=now){
+                cancel(r,h,"Waiting time expired");roster(r);
             }
             if(r.until>0 && r.until<=now && !r.all()){r.resetVote();roster(r);}
             for(String h:new ArrayList<>(r.members.keySet())){
@@ -104,15 +165,19 @@ final class Meetings79 {
             }
             r=new Room(who);rooms.put(r.id,r);active.put(who,r);roster(r);return;
         }
+        if(op.equals("withdraw")){
+            Room wait=rooms.get(id);
+            if(wait!=null && wait.waiting.remove(who)!=null)roster(wait);
+            return;
+        }
         if(op.equals("join") || op.equals("decline")){
             Room target=rooms.get(id);
             Long expires=target==null?null:target.invited.remove(who);
             if(expires==null || expires<=now || r!=null || busy.test(who) || target.members.size()>=4 || target.removed.contains(who)){
                 notify(who,"error",id,"Invitation expired or room full");return;
             }
-            if(op.equals("decline")){notify(target.host,"notice",id,"@"+who+" declined");return;}
-            target.members.put(who,new Person());active.put(who,target);
-            target.changed();roster(target);return;
+            if(op.equals("decline")){notify(target.host,"notice",id,"@"+who+" declined");roster(target);return;}
+            request(target,who,now);return;
         }
         if(r==null || !r.id.equals(id)){
             if(op.equals("rejoin"))notify(who,"closed",id,"Meeting no longer available");
@@ -126,15 +191,32 @@ final class Meetings79 {
             r.changed();roster(r);return;
         }
         if(me.away!=0)return;
+        if(op.equals("lock") && who.equals(r.host)){
+            r.locked=m.optBoolean("on");
+            if(r.locked)clear(r,"Meeting locked");
+            roster(r);return;
+        }
+        if(op.matches("admit|deny|retract") && who.equals(r.host)){
+            if(!op.equals("admit")){
+                cancel(r,to,op.equals("deny")?"Entry declined":"Invitation cancelled");roster(r);return;
+            }
+            Long deadline=r.waiting.remove(to);
+            if(deadline==null)return;
+            if(r.locked || deadline<=now || !online.test(to) || r.removed.contains(to) ||
+                r.members.size()>=4 || active.containsKey(to) || busy.test(to)){
+                notify(to,"cancel",r.id,"Cannot enter now");roster(r);return;
+            }
+            r.members.put(to,new Person());active.put(to,r);r.changed();roster(r);return;
+        }
         if(op.equals("invite")){
-            if(!r.admin(who) || r.members.size()+r.invited.size()>=4 || active.containsKey(to) ||
+            if(r.locked || !r.admin(who) || r.waiting.containsKey(to) || r.members.size()+r.invited.size()+r.waiting.size()>=4 || active.containsKey(to) ||
                 r.invited.containsKey(to) || r.removed.contains(to) || !online.test(to) || busy.test(to) ||
                 !limits.allow("ask79/"+who,now,10) || !limits.allow("target79/"+to,now,8)){
                 notify(who,"notice",id,"Cannot invite this person now · check capacity and availability");return;
             }
-            r.invited.put(to,now+30000);
-            dispatch.deliver(to,out("invite",id).put("from",who).put("host",r.host).put("count",r.members.size()));
-            notify(who,"notice",id,"Invited @"+to+" · 30 seconds");return;
+            r.invited.put(to,now+90000);
+            dispatch.deliver(to,out("invite",id).put("until",now+90000).put("from",who).put("host",r.host).put("count",r.members.size()));
+            notify(who,"notice",id,"Invited @"+to+" · 90 seconds");roster(r);return;
         }
         Person peer=r.members.get(to);
         if(op.equals("signal")){

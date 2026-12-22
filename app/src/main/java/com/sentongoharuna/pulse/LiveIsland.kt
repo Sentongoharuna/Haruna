@@ -302,9 +302,13 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
-        key(row(),"dial76","Dialler   ·   DU 79"){
+        key(row(),"dial76","Dialler   ·   DU 80"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
             else message("Finish the take before opening the dialler")
+        }
+        key(row(),"meet80","Meetings   ·   Schedule & join"){
+            if(canLeave()){fold(false);a.startActivity(MeetingReminder80.open(a))}
+            else message("Finish recording before opening meetings")
         }
         key(categories63,"camera63","Camera controls   ▾"){reveal63(camera63)}
         key(categories63,"layout63","Appearance and fold layout   ▾"){reveal63(layout63)}
@@ -1059,6 +1063,8 @@ internal class LiveIsland private constructor(
             }
         }else null
         val statusLimit=if(page==Cam19.STATUS && rolling)DevelopUgandaStatusPolicy.segmentDurationMs(a)?.takeIf{it>=1000L} else null
+        val meeting80=MeetingReminder80.countdown(a)
+        buttons["meet80"]?.let{val value=meeting80 ?: "Meetings   ·   Schedule & join";if(it.text!=value)it.text=value}
         val displayed=when{
             modes57.alert!=null->modes57.alert.orEmpty()
             statusLimit!=null && channel=="status" && !hot && !low && warning==null -> "Part "+(time/(statusLimit/1000)+1)+"   ·   "+(statusLimit/1000-time%(statusLimit/1000))+"s left"
@@ -1072,6 +1078,7 @@ internal class LiveIsland private constructor(
             engineReading!=null && this@LiveIsland.engine.on(68)->engineReading
             rolling && EngineTrace.relieve(a)->"Gaps • lighter scopes"
             (hot || low) && !rolling && channel=="status"->if(hot)"Heat  ·  "+sample?.thermal else "Low storage"
+            meeting80!=null && !rolling && channel=="status" && !expanded->meeting80
             ticker!=null->ticker
             notice!=null->notice
             channel=="status" && item!=null && !rolling->item

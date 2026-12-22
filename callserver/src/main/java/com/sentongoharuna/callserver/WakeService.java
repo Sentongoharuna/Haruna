@@ -43,6 +43,7 @@ public final class WakeService extends Service {
             new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
         channel.enableVibration(true);nm.createNotificationChannel(channel);
     }
+    private boolean meeting;
     private void foreground(){
         Notification n=new Notification.Builder(this,"du_wait").setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle("DU · call alerts").setContentText(state).setOnlyAlertOnce(true)
@@ -56,7 +57,7 @@ public final class WakeService extends Service {
             String room=i.getStringExtra("room");
             if(room!=null && !room.isEmpty() && ringing.equals(room)){
                 if(DECLINE.equals(i.getAction()) && online && socket!=null)try{
-                    socket.send(new JSONObject().put("type","decline77").put("id",room).toString());
+                    socket.send(new JSONObject().put("type",meeting?"decline80":"decline77").put("id",room).toString());
                 }catch(Exception ignored){}
                 clear();
             }
@@ -77,7 +78,7 @@ public final class WakeService extends Service {
     private void drop(){WebSocketClient old=socket;socket=null;online=false;if(old!=null)old.close();}
     private void retry(){
         if(stopped || config==null)return;
-        long delay=Math.min(45000,1000L<<Math.min(6,tries++));
+        long delay=Math.min(group?90000:45000,1000L<<Math.min(6,tries++));
         state="Reconnecting in "+delay/1000+" s";foreground();
         main.removeCallbacks(attempt);main.postDelayed(attempt,delay);
     }
@@ -122,18 +123,19 @@ public final class WakeService extends Service {
         if(!online)return;
         String id=e.optString("id");
         if("cancel".equals(type) && (ringing.equals(id)||id.isEmpty())){clear();return;}
-        if(!"wake".equals(type) || id.equals(ringing) || !id.matches("[a-f0-9-]{36}"))return;
-        long left=Math.min(45000,e.optLong("until")-System.currentTimeMillis());
+        boolean group="groupWake80".equals(type);
+        if((!group && !"wake".equals(type)) || id.equals(ringing) || !id.matches("[a-f0-9-]{36}"))return;
+        long left=Math.min(group?90000:45000,e.optLong("until")-System.currentTimeMillis());
         if(left<1000)return;
-        ringing=id;
+        meeting=group;ringing=id;
         int immutable=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
         Uri data=Uri.parse("du77://ring/"+id);
         PendingIntent open=PendingIntent.getActivity(this,75,new Intent(this,Incoming77.class)
-            .setData(data).putExtra("room",id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),immutable);
+            .setData(data).putExtra("room",id).putExtra("meeting",group).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),immutable);
         PendingIntent decline=PendingIntent.getService(this,76,new Intent(this,WakeService.class)
             .setAction(DECLINE).setData(data).putExtra("room",id),immutable);
         Notification.Builder b=new Notification.Builder(this,"du_invite77").setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle("Incoming DU call").setContentText("Open to review and answer")
+            .setContentTitle(group?"DU group invitation":"Incoming DU call").setContentText(group?"Review before requesting entry":"Open to review and answer")
             .setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_CALL)
             .setOngoing(true).setContentIntent(open).setTimeoutAfter(left);
         b.addAction(android.R.drawable.ic_menu_close_clear_cancel,"Decline",decline)

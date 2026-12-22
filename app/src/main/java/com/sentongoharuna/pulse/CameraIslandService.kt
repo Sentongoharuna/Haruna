@@ -539,6 +539,7 @@ class CameraIslandService:Service() {
                     launch(Intent(this,DuPhone76::class.java).putExtra("number",dialNumber))
                 }
                 key(people,"DU call","dialApp"){launch(Intent(this,IslandLanCallActivity::class.java))}
+                key(row(content),"Meetings   ·   Schedule & join","meet80"){launch(MeetingReminder80.open(this))}
                 key(dialActions,"Call","dialCall"){
                     val value=dialNumber.trim()
                     if(value.isNotEmpty() && value.matches(Regex("[+0-9*#() .-]{1,32}")))
@@ -847,6 +848,7 @@ class CameraIslandService:Service() {
             val alert=if(live==null && flag.second!=SignalLights.RED) IslandAlerts.ticker(this@CameraIslandService,time) else null
             val caller=IslandInCallService.active()
             val compact76=Data76.settings(this@CameraIslandService,"discreet",false) && !open
+            val meeting80=if(live==null)MeetingReminder80.countdown(this@CameraIslandService) else null
             val caption=if(caller!=null){
                 val name=if(compact76 || keyguard.isKeyguardLocked)"" else IslandPhone78.identity(this@CameraIslandService,caller).name+" · "
                 val mic=if(IslandInCallService.current?.isMuted()==true)"Muted" else if(caller.state==android.telecom.Call.STATE_ACTIVE)"Mic" else "Call"
@@ -856,7 +858,7 @@ class CameraIslandService:Service() {
                 if(appStage==IslandAppCallState.Stage.ACTIVE){
                     who+Rules76.clock(System.currentTimeMillis()-IslandAppCallState.startedAt)+if(IslandAppCallState.muted)" · Muted" else " · Mic"
                 }else who+appStage.name.lowercase()
-            }else alert ?: if(live==null && music.playing && option("name21"))
+            }else meeting80 ?: alert ?: if(live==null && music.playing && option("name21"))
                 "♫   "+if(prefs.getBoolean("is15.privacy",true))"Music playing" else music.heading
                 else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line
             if(heading.text!=caption)heading.text=caption

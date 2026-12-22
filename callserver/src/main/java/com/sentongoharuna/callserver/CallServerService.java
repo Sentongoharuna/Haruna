@@ -101,12 +101,23 @@ public final class CallServerService extends Service {
         final Set<String> busy=new HashSet<>(),move=new HashSet<>();
         final Set<String> flags=new HashSet<>();
         final Set<WebSocket> groupClients=new HashSet<>();
-        final Meetings79 groups=new Meetings79(policy,h->groupClients.contains(phones.get(h)),busy::contains,(h,msg)->{
+        final Set<WebSocket> meetingClients=new HashSet<>();
+        final Set<WebSocket> background80=new HashSet<>();
+        final Planner80 planner;
+        boolean groupOnline(String h){return groupClients.contains(phones.get(h)) || meetingClients.contains(receivers.get(h));}
+        final Meetings79 groups=new Meetings79(policy,this::groupOnline,busy::contains,(h,msg)->{
+            String op=msg.optString("op");
+            boolean foreground=groupClients.contains(phones.get(h)) && !background80.contains(phones.get(h));
+            if(meetingClients.contains(receivers.get(h))){
+                if(op.equals("invite") && !foreground)alert(h,"groupWake80",msg.optString("id"),msg.optLong("until"));
+                if(op.matches("cancel|waiting|invite") && (!op.equals("invite") || foreground))alert(h,"cancel",msg.optString("id"),0);
+            }
             WebSocket dst=phones.get(h);
             if(dst!=null && dst.isOpen() && groupClients.contains(dst)){
                 try{dst.send(msg.toString());}catch(org.java_websocket.exceptions.WebsocketNotConnectedException ignored){}
             }
         });
+        synchronized int planCount(){return planner.size();}
         synchronized int groupCount(){return groups.size();}
         Relay(String ip,int port)throws Exception{
             this(ip,port,false,null);
@@ -116,6 +127,13 @@ public final class CallServerService extends Service {
             this.vault=vault;
             this.ip=ip;
             if(vault!=null)policy.restore(vault.read("accounts"));
+            planner=new Planner80(policy,groups,(h,msg)->{
+                WebSocket dst=phones.get(h);
+                if(dst!=null && dst.isOpen() && meetingClients.contains(dst)){
+                    try{dst.send(msg.toString());}catch(org.java_websocket.exceptions.WebsocketNotConnectedException ignored){}
+                }
+            },json->{if(vault!=null)vault.save("meetings80",json);});
+            if(vault!=null)planner.restore(vault.read("meetings80"));
             HeldCertificate leaf=vault==null?Vault77.create(ip):vault.certificate(ip);
             pin=Device75.digest(leaf.certificate().getEncoded());
             HandshakeCertificates tls=new HandshakeCertificates.Builder().heldCertificate(leaf).build();
@@ -164,7 +182,7 @@ public final class CallServerService extends Service {
         private void drop(String key){
             String who=key.substring(key.indexOf('/')+1);
             if(key.startsWith("phone/")){
-                try{groups.revoke(who);}catch(Exception ignored){}
+                try{groups.revoke(who);planner.revoke(who);}catch(Exception ignored){}
                 for(Map.Entry<String,Rooms75.Room> entry:policy.rooms.entrySet()){
                     Rooms75.Room room=entry.getValue();
                     if(!room.a.equals(who) && !room.b.equals(who))continue;
@@ -235,7 +253,7 @@ public final class CallServerService extends Service {
                         Rooms75.Member a=policy.accounts.get("phone/"+other);
                         return a!=null && a.owner.equals(m.owner);
                     }).min(String::compareTo).orElse(h).equals(h);
-                    list.put(new JSONObject().put("handle",h).put("number",selected?m.number:"").put("busy",busy.contains(h) || groups.inRoom(h)).put("group79",groupClients.contains(phones.get(h)))
+                    list.put(new JSONObject().put("handle",h).put("number",selected?m.number:"").put("busy",busy.contains(h) || groups.inRoom(h)).put("group79",groupOnline(h))
                         .put("video78",videoClients.contains(phones.get(h))).put("push",!phones.containsKey(h)).put("move",move.contains(h)));
                 }
                 if(entry.getValue().isOpen())entry.getValue().send(new JSONObject().put("type","presence")
@@ -262,6 +280,7 @@ public final class CallServerService extends Service {
                 !policy.authenticate(pin,nonce,who,role,e.optString("ticket"),e.optString("pub"),e.optString("signature"),now)){
                 ws.close(1008,"Device invitation rejected");return;
             }
+            if(e.optInt("v")>=80)meetingClients.add(ws);
             if(e.optInt("v")>=79 && role.equals("phone"))groupClients.add(ws);
             if(e.optInt("v")>=77)modern.add(ws);
             if(e.optInt("v")>=78 && role.equals("phone") && e.optBoolean("video78"))videoClients.add(ws);
@@ -275,9 +294,10 @@ public final class CallServerService extends Service {
             }
             Rooms75.Member m=policy.accounts.get(role+"/"+who);
             ws.send(new JSONObject().put("type","registered").put("protocol",75).put("questions",true).put("account",who)
-                .put("generation",79).put("owner",m.owner).put("number",m.number)
+                .put("generation",80).put("owner",m.owner).put("number",m.number)
                 .put("business",m.issuer).put("turn",wake?null:Rooms75.turn(turnUrl,turnSecret,who,now)).toString());
             if(wake){
+                if(!phones.containsKey(who))groups.replay(who,now);
                 presence();
                 if(modern.contains(ws) && !phones.containsKey(who))
                     for(Map.Entry<String,Rooms75.Room> en:policy.rooms.entrySet()){
@@ -293,6 +313,7 @@ public final class CallServerService extends Service {
                 }
             }
             settings(ws,who,e);
+            if(groupClients.contains(ws))groups.replay(who,now);
             if(modern.contains(ws))listDevices(ws,who);
             policy.expire(now);
             for(Rooms75.Room r:policy.rooms.values())if(r.b.equals(who)){
@@ -312,6 +333,7 @@ public final class CallServerService extends Service {
                 }
                 if(receivers.get(from)==ws){
                     String rid=e.optString("id");Rooms75.Room r=policy.rooms.get(rid);
+                    if(type.equals("decline80")){groups.decline(from,rid);return;}
                     if(type.equals("decline77") && r!=null && r.b.equals(from) && !r.answered && r.deadline>now){
                         policy.rooms.remove(rid);
                         WebSocket caller=phones.get(r.a);
@@ -325,12 +347,22 @@ public final class CallServerService extends Service {
                     return;
                 }
                 if(phones.get(from)!=ws)return;
+                if(type.equals("visible80") && meetingClients.contains(ws)){
+                    if(e.optBoolean("on"))background80.remove(ws);else background80.add(ws);
+                    if(policy.allow("surface/"+from,now,30))groups.replay(from,now);
+                    return;
+                }
+                if(type.equals("plan80") && meetingClients.contains(ws)){
+                    planner.receive(from,e,now);
+                    if("enter".equals(e.optString("op")))presence();
+                    return;
+                }
                 if(type.equals("group79") && groupClients.contains(ws)){
                     boolean signal="signal".equals(e.optString("op"));
                     boolean before=groups.inRoom(from);
                     int total=groups.size();
                     if(signal || policy.allow("group79/"+from,now,180))groups.receive(from,e,now);
-                    if(!signal && (before!=groups.inRoom(from) || total!=groups.size() || "remove".equals(e.optString("op"))))presence();
+                    if(!signal && (before!=groups.inRoom(from) || total!=groups.size() || "admit".equals(e.optString("op")) || "remove".equals(e.optString("op"))))presence();
                     return;
                 }
                 if(type.equals("devices77") || type.equals("link77") || type.equals("remove77")){
@@ -401,11 +433,11 @@ public final class CallServerService extends Service {
         }
         volatile String lastFlag="";
         @Override public synchronized void onClose(WebSocket ws,int code,String reason,boolean remote){
-            pending.remove(ws);open.remove(ws);modern.remove(ws);groupClients.remove(ws);videoClients.remove(ws);
+            pending.remove(ws);open.remove(ws);modern.remove(ws);groupClients.remove(ws);meetingClients.remove(ws);background80.remove(ws);videoClients.remove(ws);
             String name=accounts.remove(ws);
             if(name!=null){
                 if(phones.remove(name,ws)){
-                    try{groups.offline(name,System.currentTimeMillis());}catch(Exception ignored){}
+                    try{groups.offline(name,System.currentTimeMillis());groups.replay(name,System.currentTimeMillis());}catch(Exception ignored){}
                     busy.remove(name);move.remove(name);
                     for(Map.Entry<String,Rooms75.Room> en:policy.rooms.entrySet()){
                         Rooms75.Room r=en.getValue();
