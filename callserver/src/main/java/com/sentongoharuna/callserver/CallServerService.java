@@ -268,6 +268,12 @@ public final class CallServerService extends Service {
                     }
                 return;
             }
+            if(modern.contains(receivers.get(who))){
+                for(Map.Entry<String,Rooms75.Room> en:policy.rooms.entrySet()){
+                    Rooms75.Room r=en.getValue();
+                    if(!r.answered && r.b.equals(who) && !r.pending.isEmpty())alert(who,"cancel",en.getKey(),0);
+                }
+            }
             settings(ws,who,e);
             if(modern.contains(ws))listDevices(ws,who);
             policy.expire(now);
@@ -293,6 +299,9 @@ public final class CallServerService extends Service {
                         WebSocket caller=phones.get(r.a);
                         if(caller!=null && caller.isOpen())caller.send(new JSONObject().put("type","rtc")
                             .put("kind","bye").put("from",from).put("id",rid).toString());
+                        WebSocket recipient=phones.get(from);
+                        if(recipient!=null && recipient.isOpen())recipient.send(new JSONObject().put("type","rtc")
+                            .put("kind","bye").put("from",r.a).put("id",rid).toString());
                         alert(from,"cancel",rid,0);
                     }
                     return;

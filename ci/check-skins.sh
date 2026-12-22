@@ -63,10 +63,11 @@ if [[ "$suite" == tool06 || "$suite" == gridfold ]]; then
   done
   adb shell 'run-as com.sentongoharuna.pulse.camera77 mkdir -p files'
   adb exec-out run-as com.sentongoharuna.callserver31 cat files/session.tmp | adb shell -T 'run-as com.sentongoharuna.pulse.camera77 sh -c "cat > files/seed77"'
+  adb exec-out run-as com.sentongoharuna.callserver31 cat files/peer.tmp | adb shell -T 'run-as com.sentongoharuna.pulse.camera77 sh -c "cat > files/peer77"'
   timeout 150s adb shell am instrument -w -e duCheck phone76 "$runner" | tee skin-evidence/phone76.txt
   adb shell am force-stop com.sentongoharuna.callserver31
   wait "$hostpid" || true
-  for page76 in Dialler Profile Settings Ringing Voice Setup Network Devices Checks; do
+  for page76 in Dialler Profile Settings Ringing Voice Setup Network Devices Checks TextCall; do
     adb exec-out run-as com.sentongoharuna.pulse.camera77 cat "files/$page76-77.png" > "skin-evidence/$page76-77.png"
   done
   grep -F "OK (1 device tests)" skin-evidence/phone76.txt

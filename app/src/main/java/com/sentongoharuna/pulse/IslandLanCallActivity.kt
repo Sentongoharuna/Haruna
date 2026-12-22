@@ -91,42 +91,54 @@ class IslandLanCallActivity : Activity() {
         }
     }
     private fun later77(soon:Boolean=false){
-        main.removeCallbacks(reconnect77)
         if(stopped77 || !wanted77 || !profile.getBoolean("retry77",true) || !profile.contains("profile"))return
+        main.removeCallbacks(reconnect77)
         val ms=if(soon)650L else (2000L shl (retries77++).coerceAtMost(4)).coerceAtMost(30000L)
         main.postDelayed(reconnect77,ms)
     }
     private var current77:android.net.Network?=null
+    private var changedNetwork77=false
+    private fun route77(n:android.net.Network,allowed:Boolean){
+        if(stopped77 || n!=current77)return
+        if(changedNetwork77 && registered && wanted77)change77(allowed)
+        changedNetwork77=false
+        if(socket==null && allowed)later77(true)
+        desk77?.update()
+    }
     private val monitor77=object:ConnectivityManager.NetworkCallback(){
         override fun onAvailable(n:android.net.Network){main.post{
             if(!stopped77){
                 val previous=current77
                 current77=n
-                if(previous!=null && previous!=n && registered && wanted77)change77()
-                if(socket==null)later77(true)
-                desk77?.update()
+                changedNetwork77=previous!=null && previous!=n
+                if(Build.VERSION.SDK_INT<26)main.postDelayed({route77(n,!wifiOnly || isWifi())},500)
             }
         }}
+        override fun onCapabilitiesChanged(n:android.net.Network,capabilities:NetworkCapabilities){
+            if(Build.VERSION.SDK_INT>=26)main.post{
+                route77(n,!wifiOnly || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))
+            }
+        }
         override fun onLost(n:android.net.Network){main.post{
             if(!stopped77 && n==current77){
                 current77=null
-                if(registered && wanted77)change77()
+                if(registered && wanted77)change77(!wifiOnly)
                 desk77?.update()
             }
         }}
     }
-    private fun change77(){
-        if(wifiOnly && !isWifi() && link!=null){
+    private fun change77(allowed:Boolean=false){
+        if(!allowed && link!=null){
             endCall(true);show("Wi-Fi only · Wi-Fi connection lost")
         }
-        if(wifiOnly && !isWifi() || profile.getBoolean("retry77",true)){
+        if(!allowed || profile.getBoolean("retry77",true)){
             val old=socket;socket=null;old?.close()
             registered=false;connected=false;wake=false;turn=null;count=0;DuDirectory.clear()
             if(move.busy)move.cancel()
             session75.pause()
             if(link!=null && !active())endCall(false)
             if(link==null)IslandAppCallState.update(IslandAppCallState.Stage.IDLE)
-            show(if(wifiOnly && !isWifi())"Waiting for Wi-Fi" else "Network changed · reconnecting")
+            show(if(!allowed)"Waiting for Wi-Fi" else "Network changed · reconnecting")
             later77(true);refresh()
         }
     }
@@ -237,7 +249,7 @@ class IslandLanCallActivity : Activity() {
                     "@"+h+"   ·   "+DuDirectory.label(h)
                 }){index->if(index==0)startActivity(Intent(ctx,IslandContactsSearch68Activity::class.java))
                   else target.setText("@"+handles[index-1])}
-            },bright(btn76("Start call"){startCall()})))
+            },bright(btn76("Start call"){startCall()}.apply{tag="du77_call"})))
             dial.add76(online.apply{maxLines=3;pad76(4,5)})
             dial.add76(btn76("Voice, text & privacy"){
                 pick76("Call preferences",listOf(if(textOnly)"Start with voice" else "Start muted with text",
@@ -498,7 +510,7 @@ class IslandLanCallActivity : Activity() {
             pick76("Recipient controls urgent alerts",choices){priority76=choices[it];importance.text="Priority · "+priority76}
         }
         body.removeView(key);body.removeView(target)
-        textMode=button("Start with voice muted · Off"){textOnly=!textOnly;refresh()}
+        textMode=button("Start with voice muted · Off"){textOnly=!textOnly;refresh()}.apply{tag="du77_muted"}
         pairButton=button("Pair my second device"){pairDevice()}
         button("Diagnostics"){diagnostics()}
         button("Privacy and deletion"){session75.privacy()}

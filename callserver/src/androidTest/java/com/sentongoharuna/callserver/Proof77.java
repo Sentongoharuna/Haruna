@@ -20,6 +20,7 @@ public class Proof77 extends Instrumentation {
     private Context app;
     private Activity page;
     private String number;
+    private volatile String ended="";
     private WebSocketClient client;
     @Override public void onCreate(Bundle b){
         super.onCreate(b);seed="true".equals(b.getString("seed77"));start();
@@ -40,6 +41,7 @@ public class Proof77 extends Instrumentation {
                 try{
                     JSONObject e=new JSONObject(data);
                     if(e.getString("type").equals("challenge"))send(Device75.hello(cfg,e.getString("nonce"),false).toString());
+                    else if(e.optString("kind").equals("bye"))ended=e.getString("id");
                     else if(e.getString("type").equals("registered")){number=e.getString("number");connected.countDown();}
                 }catch(Exception x){android.util.Log.e("DU77","Proof",x);}
             }
@@ -64,8 +66,12 @@ public class Proof77 extends Instrumentation {
             app=getTargetContext();
             page=startActivitySync(new Intent(app,ServerActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             waitForIdleSync();Thread.sleep(700);
+            if(!seed)capture("Start-77");
             CallServerService.Relay r=host();
             if(seed){
+                try(FileOutputStream stream=app.openFileOutput("peer.tmp",0)){
+                    stream.write(r.invite("office","phone",false).getBytes("UTF-8"));
+                }
                 String code=r.invite("studio","phone",false);
                 if(code.isEmpty())throw new IOException("No test invitation");
                 try(FileOutputStream stream=app.openFileOutput("session.tmp",0)){stream.write(code.getBytes("UTF-8"));}
@@ -83,10 +89,36 @@ public class Proof77 extends Instrumentation {
                 runOnMainSync(()->page.getWindow().getDecorView().findViewWithTag("server77_1").performClick());
                 capture("Accounts-77");
                 runOnMainSync(()->page.getWindow().getDecorView().findViewWithTag("server77_2").performClick());
-                capture("Alerts-77");
                 client.closeBlocking();
+                Thread.sleep(800);
+                app.startForegroundService(new Intent(app,WakeService.class)
+                    .putExtra("code",r.invite("studio","wake",false)));
+                for(int step=0;step<80 && !WakeService.state.startsWith("Listening");step++)Thread.sleep(150);
+                if(!WakeService.state.startsWith("Listening"))throw new IOException("Receiver did not start");
+                signIn(Device75.parse(r.invite("office","phone",false),"phone"));
+                capture("Alerts-77");
+                String id=java.util.UUID.randomUUID().toString();
+                client.send(new JSONObject().put("type","rtc").put("kind","offer").put("mode","call")
+                    .put("id",id).put("to","studio").put("name","Do not show").toString());
+                for(int step=0;step<60 && !id.equals(WakeService.ringing);step++)Thread.sleep(100);
+                if(!id.equals(WakeService.ringing))throw new IOException("Invitation not received");
+                Thread.sleep(800);
+                boolean notification=false;
+                for(android.service.notification.StatusBarNotification n:app.getSystemService(NotificationManager.class).getActiveNotifications()){
+                    if(n.getId()!=81)continue;
+                    Notification a=n.getNotification();
+                    if(a.actions==null || a.actions.length!=2 || a.extras.toString().contains("Do not show"))throw new IOException("Private notification failed");
+                    notification=true;
+                }
+                if(!notification)throw new IOException("No active notification");
+                page=startActivitySync(new Intent(app,Incoming77.class).putExtra("room",id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                capture("Incoming-77");
+                runOnMainSync(()->page.getWindow().getDecorView().findViewWithTag("decline77").performClick());
+                for(int step=0;step<70 && !id.equals(ended);step++)Thread.sleep(100);
+                if(!id.equals(ended)|| !WakeService.ringing.isEmpty())throw new IOException("Decline did not reach caller");
+                client.closeBlocking();app.stopService(new Intent(app,WakeService.class));
             }
-            result.putString("stream","\nOK (DU Server 77) · pinned sign-in, restart and retained account\n");ok=true;
+            result.putString("stream","\nOK (DU Server 77) · pinned sign-in, restart, retained account, notification and remote decline\n");ok=true;
         }catch(Throwable x){result.putString("stream","\nFAIL "+android.util.Log.getStackTraceString(x)+"\n");}
         finish(ok?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
     }

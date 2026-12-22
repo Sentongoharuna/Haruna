@@ -36,12 +36,12 @@ internal class DuLiveText(private val a:IslandLanCallActivity) {
         accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     private val scroll=ScrollView(a)
-    private val messages=TextView(a).apply{setPadding(dp(5),dp(5),dp(5),dp(5))}
+    private val messages=TextView(a).apply{tag="du77_messages";setPadding(dp(5),dp(5),dp(5),dp(5))}
     private val input=EditText(a).apply{
         hint="Live text";tag="du74_composer";minHeight=dp(52);maxLines=3
         filters=arrayOf(android.text.InputFilter.LengthFilter(1000))
     }
-    private val send=action("Send"){write(input.text.toString(),true)}
+    private val send=action("Send"){write(input.text.toString(),true)}.apply{tag="du77_send"}
     private val preset=action("Quick text"){quick()}
     private val options=action("Text options"){options()}
     private fun action(title:String,fn:()->Unit)=TextView(a).apply{

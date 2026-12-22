@@ -25,19 +25,37 @@ public final class Incoming77 extends Activity{
             action(WakeService.CLEAR);
         }catch(Exception missing){Toast.makeText(this,"Install DU Camera 77 to answer",Toast.LENGTH_LONG).show();}
     }
+    private int dp(int v){return (int)(getResources().getDisplayMetrics().density*v+.5f);}
+    private TextView text(String value,int size,int colour){
+        TextView v=new TextView(this);v.setTextColor(colour);v.setText(value);v.setTextSize(size);
+        v.setGravity(Gravity.CENTER);v.setIncludeFontPadding(false);return v;
+    }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);id=getIntent().getStringExtra("room");
         if(!valid()){finish();return;}
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);
-        box.setPadding(72,72,72,72);box.setBackgroundColor(0xff091724);
-        TextView label=new TextView(this);label.setText("DU  /  PRIVATE CALL\n\nIncoming voice call");label.setGravity(Gravity.CENTER);
-        label.setTextSize(25);label.setTextColor(Color.WHITE);label.setPadding(0,0,0,84);box.addView(label);
+        box.setPadding(dp(24),dp(34),dp(24),dp(38));box.setBackgroundColor(0xff08131f);
+        TextView banner=text("DU CALLS     /     77",13,0xff68e3c6);
+        banner.setLetterSpacing(.13f);
+        box.addView(banner,new LinearLayout.LayoutParams(-1,0,1f));
+        android.graphics.drawable.GradientDrawable g=new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);g.setColor(0xff123834);g.setStroke(dp(2),0xff34796b);
+        TextView mark=text("DU",34,0xff68e3c6);mark.setBackground(g);
+        box.addView(mark,new LinearLayout.LayoutParams(dp(112),dp(112)));
+        box.addView(text("Incoming DU call",28,0xffeef6ff),new LinearLayout.LayoutParams(-1,dp(78)));
+        TextView privacy=text("Open Camera to review the caller before answering.",16,0xffa7bed2);
+        privacy.setPadding(dp(14),0,dp(14),0);
+        box.addView(privacy,new LinearLayout.LayoutParams(-1,-2));
+        box.addView(new View(this),new LinearLayout.LayoutParams(-1,0,1.5f));
         for(int i=0;i<2;i++){
-            boolean open=i==0;Button btn=new Button(this);
-            btn.setText(open?"Open Camera to answer":"Decline");btn.setAllCaps(false);
-            btn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(open?0xff65e4c8:0xffff9e9e));
-            btn.setTextColor(0xff091724);btn.setTextSize(17);
+            boolean open=i==0;
+            TextView btn=text(open?"Open Camera to answer":"Decline",17,open?0xff08131f:0xffffa4a4);
+            btn.setTag(open?"open77":"decline77");btn.setFocusable(true);
+            android.graphics.drawable.GradientDrawable plate=new android.graphics.drawable.GradientDrawable();
+            plate.setColor(open?0xff68e3c6:0xff261c27);plate.setCornerRadius(dp(18));
+            if(!open)plate.setStroke(dp(1),0xff553140);
+            btn.setBackground(plate);
             btn.setOnClickListener(v->{
                 if(!open){action(WakeService.DECLINE);return;}
                 KeyguardManager k=getSystemService(KeyguardManager.class);
@@ -45,7 +63,8 @@ public final class Incoming77 extends Activity{
                     public void onDismissSucceeded(){open();}
                 });else open();
             });
-            box.addView(btn,new LinearLayout.LayoutParams(-1,(int)(76*getResources().getDisplayMetrics().density)));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(58));
+            lp.bottomMargin=dp(10);box.addView(btn,lp);
         }
         setContentView(box);handler.post(check);
     }

@@ -19,8 +19,10 @@ public final class ServerActivity extends Activity {
     private LinearLayout body,area;
     private TextView health,sub,stats;
     private int page=0;
+    private boolean shownRunning;
     private final Runnable tick=new Runnable(){public void run(){
         boolean up=CallServerService.running;
+        if(up!=shownRunning && page!=2){render();return;}
         health.setText(up?"●   Host online":CallServerService.starting?"Starting encrypted host…":"Host stopped");
         health.setTextColor(up?MINT:INK);
         sub.setText(up?(CallServerService.routed?"Internet route":"Local network")+"   ·   "+CallServerService.endpoint+"   ·   8765":
@@ -109,8 +111,9 @@ public final class ServerActivity extends Activity {
             k.setTag("server77_"+i);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1f);
             if(i<2)p.rightMargin=dp(7);tabs.addView(k,p);
         }
-        add(body,tabs,-2,23);
+        add(body,tabs,-2,16);
         area=box(false);add(body,area,-2,2);
+        shownRunning=CallServerService.running;
         if(page==0)host();else if(page==1)devices();else receiver();
         main.removeCallbacks(tick);main.post(tick);
     }

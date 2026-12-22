@@ -12,7 +12,7 @@ runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=co
 test -n "$runner"
 timeout 120s adb shell am instrument -w "$runner" | tee proof/server.txt
 grep -F 'OK (DU Server 77)' proof/server.txt
-for page in Server Accounts Alerts;do
+for page in Start Server Accounts Alerts Incoming;do
   adb exec-out run-as com.sentongoharuna.callserver31 cat "files/$page-77.png" > "proof/$page-77.png"
   test -s "proof/$page-77.png"
 done

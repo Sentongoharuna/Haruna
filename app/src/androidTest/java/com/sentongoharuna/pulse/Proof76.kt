@@ -86,6 +86,10 @@ internal fun verify76(test:Instrumentation,app:Context){
     check(code.startsWith("127.0.0.1|studio|phone|")){"Missing local test server"}
     val c=test.startActivitySync(Intent(app,IslandLanCallActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandLanCallActivity
+    val peerFile=File(app.filesDir,"peer77")
+    val peer=DuPeer77(peerFile.readText().trim())
+    peerFile.delete()
+    peer.enrol()
     val pane=c.window.decorView
     fun tap(tag:String){ui{check(pane.findViewWithTag<View>("du77_"+tag).performClick())}}
     try{
@@ -108,9 +112,34 @@ internal fun verify76(test:Instrumentation,app:Context){
         tap("connect")
         ui{check(!DuDirectory.online)}
         tap("connect");signedIn()
+        tap("calls")
+        ui{
+            check("office" in DuDirectory.available)
+            pane.findViewWithTag<EditText>("du77_target").setText(peer.duId)
+        }
+        tap("muted");tap("call")
+        for(step in 1..140){
+            var ready=false;Thread.sleep(200)
+            ui{ready=c.active() && c.liveChannel() && c.remote()=="office"}
+            if(ready)break
+        }
+        ui{
+            check(c.liveChannel() && c.remote()=="office"){"No WebRTC link for the dialled DU number"}
+            pane.findViewWithTag<EditText>("du74_composer").setText("Can you read this?")
+        }
+        tap("send")
+        check(peer.received.await(8,java.util.concurrent.TimeUnit.SECONDS))
+        check(peer.ack.await(8,java.util.concurrent.TimeUnit.SECONDS))
+        snap(c,"TextCall")
+        ui{
+            val transcript=pane.findViewWithTag<android.widget.TextView>("du77_messages").text.toString()
+            check(transcript.contains("Delivered") && transcript.split("Yes, loud and clear.").size==2){"Delivery receipt or deduplication failed"}
+            c.islandEnd()
+        }
+        Thread.sleep(500)
         tap("checks");snap(c,"Checks")
         tap("connect")
         ui{c.forgetServer()}
-    }finally{ui{c.finish()}}
-    println("DU Phone 77 · companion enrolment and saved key accepted · wide="+wide)
+    }finally{ui{c.finish();peer.release()}}
+    println("DU Phone 77 · two accounts, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
 }
