@@ -88,7 +88,7 @@ jobs:
       - name: Upload compiled APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-69-APK-${{ github.run_number }}
+          name: DU-Camera-70-APK-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           compression-level: 6
           if-no-files-found: error
@@ -97,7 +97,7 @@ jobs:
       - name: Publish build details
         uses: actions/upload-artifact@v4
         with:
-          name: DU69-build-${{ github.run_number }}
+          name: DU70-build-${{ github.run_number }}
           path: |
             island-apk.sha256
             island-source.txt
@@ -138,7 +138,7 @@ jobs:
       - name: Stage Android test runner
         uses: actions/upload-artifact@v4
         with:
-          name: DU69-test-runner-${{ github.run_id }}
+          name: DU70-test-runner-${{ github.run_id }}
           path: runner/
           retention-days: 1
           if-no-files-found: error
@@ -159,7 +159,7 @@ jobs:
           java-version: "17"
       - uses: actions/download-artifact@v4
         with:
-          name: DU69-test-runner-${{ github.run_id }}
+          name: DU70-test-runner-${{ github.run_id }}
           path: runner
       - name: Loop the interview through the emulator camera for the transport test
         if: contains(fromJSON('["stop","landscape","front","gaps","resume","noface"]'), matrix.check)
@@ -210,7 +210,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DU-Camera-69-${{ matrix.check }}-${{ github.run_number }}
+          name: DU-Camera-70-${{ matrix.check }}-${{ github.run_number }}
           path: |
             detail-evidence/
             interview-evidence/
