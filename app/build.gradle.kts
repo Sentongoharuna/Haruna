@@ -37,8 +37,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29882
-        versionName = "298.82-studio"
+        versionCode = 29883
+        versionName = "298.83-lan"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -46,8 +46,8 @@ android {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
-                applicationIdSuffix = ".camera69"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 69"
+                applicationIdSuffix = ".camera70"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 70"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -131,6 +131,8 @@ dependencies {
     implementation(files("libs/rootencoder-rtmp-2.8.1.aar"))
     implementation(files("libs/rootencoder-common-2.8.1.aar"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.java-websocket:Java-WebSocket:1.6.0")
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
     // Stable Jetpack WindowManager: real fold/hinge/posture information and
     // current app-window metrics. This is presentation-only; capture remains
     // owned by the existing CameraX and RootEncoder paths.

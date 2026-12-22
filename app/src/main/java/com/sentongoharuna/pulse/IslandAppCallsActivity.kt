@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.content.Intent
 
 /** Controls for future app-owned calls. SIM audio and call state are never exposed here. */
 class IslandAppCallsActivity : Activity() {
@@ -56,6 +57,9 @@ class IslandAppCallsActivity : Activity() {
     private fun render() {
         content.removeAllViews()
         row("APP CALLS · ADVANCED", true)
+        row("Open LAN app call · paired server") {
+            startActivity(Intent(this, IslandLanCallActivity::class.java))
+        }
         row("Service status · Not connected. App-to-app calls require a configured calling service. These choices do not affect SIM calls.")
         row("Watch and car controls · Awaiting an app call. Android Telecom can relay supported call actions once a real VoIP call is registered.")
         row("Device handoff · Unavailable until a second device and a calling service have paired the same call.")
