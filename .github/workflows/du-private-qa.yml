@@ -34,6 +34,15 @@ jobs:
              unzip -q /tmp/model.zip -d /tmp
              mv /tmp/vosk-model-small-en-us-0.15 /tmp/du-speech-en15
           fi
+      - name: Generate a synthetic English speech sample
+        run: |
+          set -euo pipefail
+          if ! command -v espeak-ng || ! command -v sox; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends espeak-ng sox
+          fi
+          espeak-ng -v en-us -s 135 -w /tmp/du.wav "One two three four five. Please call me tomorrow morning."
+          sox /tmp/du.wav -r 48000 -c 1 -L -b 16 -e signed-integer -t raw /tmp/du.pcm pad 0.4 2.3
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -99,7 +99,7 @@ internal fun checkPrivate75(test:Instrumentation,app:Context){
             other.listenOnly()
         }
         shell("input keyevent KEYCODE_SLEEP")
-        Thread.sleep(1300)
+        Thread.sleep(6000)
         val locked=(app.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
         mark("Keyguard before invitation · "+locked)
         main{other.offer()}
@@ -109,7 +109,14 @@ internal fun checkPrivate75(test:Instrumentation,app:Context){
         await("Incoming notification or registration result"){
             nm.activeNotifications.any{it.id==308} || IslandAppCallState.diagnostic.isNotEmpty()
         }
-        mark("Call notification posted · "+nm.activeNotifications.any{it.id==308})
+        val notification=nm.activeNotifications.firstOrNull{it.id==308}?.notification
+        mark("Call notification posted · "+(notification!=null))
+        if(locked && notification!=null){
+            check(notification.visibility==Notification.VISIBILITY_PRIVATE)
+            check(notification.publicVersion!=null)
+            check(!notification.publicVersion.extras.toString().contains("Visit"))
+            mark("Private call notification has a redacted public version")
+        }
         shell("input keyevent KEYCODE_WAKEUP");shell("wm dismiss-keyguard")
         await("Telecom registration completed"){
             IslandAppTelecomService.current?.registered75()==true || IslandAppCallState.diagnostic.isNotEmpty()
@@ -157,6 +164,27 @@ internal fun checkPrivate75(test:Instrumentation,app:Context){
         main{tap("End")}
         await("Local call cleared"){!application.active() && application.remote().isEmpty()}
         mark("PASS · call lifecycle complete")
+        // Non-human generated speech only, decoded offline through the app's sample callback.
+        // No call track or microphone is opened for this test.
+        if(models.isDirectory){
+            val lines=LinkedBlockingQueue<String>()
+            val speech=DuSpeech75(application,{_,line->lines.offer(line)},{lines.offer("ERROR")})
+            try{
+                main{speech.restore()}
+                await("Offline decoder prepared",450){speech.ready}
+                main{speech.start(newDuId());speech.transmit(true)}
+                val pcm=File(app.noBackupFilesDir,"du.pcm").readBytes()
+                check(pcm.size>96000)
+                for(i in 0..pcm.size-960 step 960){
+                    speech.samples(org.webrtc.audio.JavaAudioDeviceModule.AudioSamples(
+                        android.media.AudioFormat.ENCODING_PCM_16BIT,1,48000,pcm.copyOfRange(i,i+960)))
+                    Thread.sleep(13)
+                }
+                val result=lines.poll(5,TimeUnit.SECONDS)
+                check(!result.isNullOrBlank() && result!="ERROR"){"Speech sample produced no recognisable words"}
+                mark("Synthetic 48 kHz utterance decoded · "+result+" "+lines.joinToString(" "))
+            }finally{main{speech.close()}}
+        }
     }finally{
         mark("Final activity state · "+status.text)
         shell("input keyevent KEYCODE_WAKEUP");shell("wm dismiss-keyguard")
