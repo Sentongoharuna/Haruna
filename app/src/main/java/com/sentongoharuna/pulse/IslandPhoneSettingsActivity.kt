@@ -72,7 +72,8 @@ class IslandPhoneSettingsActivity:Activity(){
             choice("Return to previous Island",IslandPhone78.delays.map(Int::toString),
                 IslandPhone78.value(this,"collapseDelay","3")){IslandPhone78.save(this,"collapseDelay",it)}
         }
-        for((id,title,default) in listOf(Triple("photo","Caller photo",true),Triple("privacy","Hide caller on lock screen",true))){
+        for((id,title,default) in listOf(Triple("photo","Caller photo",true),Triple("privacy","Hide caller on lock screen",true),
+            Triple("hideHistory","Hide numbers in call history",false),Triple("largeControls","Large in-call controls",false))){
             val on=IslandPhone78.boolean(this,id,default)
             add("$title · ${if(on)"ON" else "OFF"}"){
                 IslandPhone78.set(this,id,!on);render()

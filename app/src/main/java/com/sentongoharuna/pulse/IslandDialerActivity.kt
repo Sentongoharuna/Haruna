@@ -34,6 +34,7 @@ class IslandDialerActivity:Activity() {
     private val contacts=mutableListOf<Contact>()
     private lateinit var speed:LinearLayout
     private var selectedSim:android.telecom.PhoneAccountHandle?=null
+    private var confirmedNumber=""
     private var historyTab="All"
     private var historyQuery=""
     private var historyDays=0
@@ -85,7 +86,7 @@ class IslandDialerActivity:Activity() {
             setSingleLine(true);textSize=24f;setTextColor(skin.ink);setHintTextColor(skin.accent)
             addTextChangedListener(object:TextWatcher{
                 override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
-                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){selectedSim=null}
+                override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){selectedSim=null;confirmedNumber=""}
                 override fun afterTextChanged(s:Editable?){}
             })
             background=CameraLayout21.face(this@IslandDialerActivity,false,skin.corners,skin)
@@ -301,6 +302,15 @@ class IslandDialerActivity:Activity() {
         if(value.isEmpty() || !value.matches(Regex("[+0-9*#() .-]{1,32}"))){
             number.error="Enter a valid phone number";return
         }
+        if(confirmedNumber!=value){
+            val telecom=getSystemService(TELECOM_SERVICE) as TelecomManager
+            val account=selectedSim?.let{telecom.getPhoneAccount(it)?.label?.toString()} ?:"Android default SIM"
+            android.app.AlertDialog.Builder(this)
+                .setTitle(if(value.startsWith("+") && !value.startsWith("+256"))"Confirm international call" else "Confirm call")
+                .setMessage("Call $value via $account?")
+                .setNegativeButton("Cancel",null).setPositiveButton("Call"){_,_->confirmedNumber=value;dial()}.show()
+            return
+        }
         val uri=Uri.fromParts("tel",value,null)
         if(selectedSim==null){
             val preferred=IslandPhone67.get(this,"sim",value)
@@ -456,8 +466,10 @@ class IslandDialerActivity:Activity() {
                     if(seconds<historyMinSeconds || (historySim.isNotEmpty() && cursor.getString(4)!=historySim))continue
                     val date=android.text.format.DateFormat.getDateFormat(this).format(java.util.Date(cursor.getLong(2)))
                     val follow=IslandPhone67.get(this,"followup",phone)
-                    val v=label("$kind · ${name.ifBlank{phone}} · $date · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"+
-                        (if(name.isBlank())"" else "\n$phone")+(if(follow.isBlank())"" else " · $follow"))
+                    val masked=IslandPhone78.boolean(this,"hideHistory",false)
+                    val shown=if(masked)"•••• ${phone.takeLast(3)}" else phone
+                    val v=label("$kind · ${if(masked)shown else name.ifBlank{phone}} · $date · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"+
+                        (if(name.isBlank() || masked)"" else "\n$phone")+(if(follow.isBlank())"" else " · $follow"))
                     v.setOnClickListener{number.setText(phone);number.setSelection(number.length())}
                     v.setOnLongClickListener{
                         val names=arrayOf("Follow-up","Call note","Block / allow","Save contact")

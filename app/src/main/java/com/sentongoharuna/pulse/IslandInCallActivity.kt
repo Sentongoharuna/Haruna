@@ -38,7 +38,9 @@ class IslandInCallActivity:Activity(){
     private val refresh:()->Unit={runOnUiThread{render()}}
     private fun dp(v:Int)=px15(v)
     private fun text(s:String,on:Boolean=false)=TextView(this).apply{
-        text=s;textSize=if(on)21f else 17f;gravity=Gravity.CENTER;minHeight=dp(56)
+        text=s;textSize=(if(IslandPhone78.boolean(this@IslandInCallActivity,"largeControls",false))
+            if(on)25f else 21f else if(on)21f else 17f);gravity=Gravity.CENTER
+        minHeight=dp(if(IslandPhone78.boolean(this@IslandInCallActivity,"largeControls",false))68 else 56)
         setTextColor(if(on)skin.accent else skin.ink)
         background=CameraLayout21.face(this@IslandInCallActivity,on,skin.corners,skin)
     }
@@ -78,9 +80,24 @@ class IslandInCallActivity:Activity(){
             Call.STATE_HOLDING->"On hold";else->"Phone call"},true).apply{tag="phone67_timer"})
         root.addView(text(if(privateName)"Private caller" else identity.name))
         root.addView(text((if(privateName)"Private number" else identity.number)+" · "+IslandPhone78.sim(this,call)))
+        if(!privateName){
+            val group=IslandPhone67.get(this,"group",identity.number)
+            if(group.isNotBlank())root.addView(text("Contact group · $group"))
+            val note=IslandPhone67.get(this,"note",identity.number)
+            if(note.isNotBlank())key(row(),"View private note"){
+                android.app.AlertDialog.Builder(this).setTitle("Private note")
+                    .setMessage(note).setPositiveButton("Close",null).show()
+            }
+            if(identity.saved)key(row(),"Open contact"){
+                val uri=android.net.Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                    android.net.Uri.encode(identity.number))
+                runCatching{startActivity(Intent(Intent.ACTION_VIEW,uri))}
+            }
+        }
         if(Build.VERSION.SDK_INT>=30 && !privateName)
             root.addView(text(IslandPhone67.verification(call.details.callerNumberVerificationStatus)))
         if(state==Call.STATE_RINGING){
+            root.addView(text("Ringing · ${android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date())}"))
             key(row(),"Answer",true){call.answer(0)}
             key(row(),"Decline"){call.reject(false,null)}
             key(row(),"Silence"){IslandInCallService.current?.silenceCallRinger()}
@@ -88,6 +105,7 @@ class IslandInCallActivity:Activity(){
 
             return
         }
+        root.addView(text("Network quality details unavailable from Android Telecom on this call"))
         val service=IslandInCallService.current
         val controls=row()
         key(controls,if(service?.isMuted()==true)"Unmute" else "Mute",service?.isMuted()==true){
