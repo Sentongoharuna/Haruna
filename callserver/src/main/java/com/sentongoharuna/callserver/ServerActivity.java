@@ -88,7 +88,7 @@ public final class ServerActivity extends Activity {
             button("Stop server", false);
         } else button("Start private-network server", true);
         if (!CallServerService.error.isEmpty()) card(CallServerService.error, false);
-        card("Signalling only. This APK does not carry audio, connect the camera dialler, provide TURN, or make internet-wide calls. Both devices need their own call client and a reachable private network.", false);
+        card("Targeted signalling only. Camera 71 can pair and send LAN voice and text to a handle. This server does not carry audio, provide TURN, or make internet-wide calls.", false);
         card("This preview uses ws:// without transport encryption. Use only on a trusted private hotspot for development. Stop it after testing. Do not expose port 8765 to the internet.", false);
     }
     private void testRelay() {
@@ -99,11 +99,13 @@ public final class ServerActivity extends Activity {
                 String key = CallServerService.pairingKey;
                 URI uri = new URI("ws://127.0.0.1:8765/v1/call");
                 CountDownLatch arrived = new CountDownLatch(1);
-                receiver = client(uri, key, arrived);
-                sender = client(uri, key, null);
+                CountDownLatch registered = new CountDownLatch(2);
+                receiver = client(uri, key, "test_receiver", arrived, registered);
+                sender = client(uri, key, "test_sender", null, registered);
                 if (!receiver.connectBlocking(4, TimeUnit.SECONDS) ||
                     !sender.connectBlocking(4, TimeUnit.SECONDS)) throw new IllegalStateException("Pairing failed");
-                sender.send("{\"type\":\"text\",\"body\":\"relay-test\"}");
+                if (!registered.await(4, TimeUnit.SECONDS)) throw new IllegalStateException("Registration failed");
+                sender.send("{\"type\":\"text\",\"to\":\"test_receiver\",\"body\":\"relay-test\"}");
                 testResult = arrived.await(4, TimeUnit.SECONDS) ? "PASS · two paired clients exchanged an event" : "FAIL · event not delivered";
             } catch (Exception e) { testResult = "FAIL · check server and local network"; }
             finally {
@@ -113,10 +115,15 @@ public final class ServerActivity extends Activity {
             }
         }, "du-relay-test").start();
     }
-    private WebSocketClient client(URI uri, String key, CountDownLatch arrived) {
+    private WebSocketClient client(URI uri, String key, String account,
+                                   CountDownLatch arrived, CountDownLatch registered) {
         return new WebSocketClient(uri, Collections.singletonMap("Authorization", "Bearer " + key)) {
-            @Override public void onOpen(ServerHandshake handshake) { }
+            @Override public void onOpen(ServerHandshake handshake) {
+                send("{\"type\":\"hello\",\"account\":\"" + account +
+                    "\",\"device\":\"test-device-12345\"}");
+            }
             @Override public void onMessage(String message) {
+                if (message.contains("\"type\":\"registered\"")) registered.countDown();
                 if (arrived != null && message.contains("relay-test")) arrived.countDown();
             }
             @Override public void onClose(int code, String reason, boolean remote) { }

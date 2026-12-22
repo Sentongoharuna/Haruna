@@ -3,6 +3,14 @@ package com.sentongoharuna.pulse
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.media.AudioManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.media.ToneGenerator
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -30,6 +38,8 @@ import java.net.URI
 class IslandLanCallActivity : Activity() {
     private lateinit var host: EditText
     private lateinit var key: EditText
+    private lateinit var account: EditText
+    private lateinit var target: EditText
     private lateinit var textInput: EditText
     private lateinit var status: TextView
     private lateinit var messages: TextView
@@ -43,6 +53,15 @@ class IslandLanCallActivity : Activity() {
     private val pendingIce = mutableListOf<IceCandidate>()
     private var muted = false
     private var connected = false
+    private var registered = false
+    private var remoteAccount = ""
+    private var wifiOnly = true
+    private val prefs by lazy { WorkflowSetup.prefs(this) }
+    private val deviceId by lazy {
+        prefs.getString("phone.appCall.deviceId", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("phone.appCall.deviceId", it).apply()
+        }
+    }
     private fun dp(v: Int) = px15(v)
 
     override fun onCreate(state: Bundle?) {
@@ -79,7 +98,15 @@ class IslandLanCallActivity : Activity() {
         host = field("Server address, e.g. 192.168.1.2")
         key = field("Temporary pairing key from server")
         key.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        account = field("My app-call handle (3–48 letters/numbers)")
+        account.setText(prefs.getString("phone.appCall.handle", ""))
+        target = field("Person to call · their app-call handle")
+        button("Network · Wi-Fi only (tap to allow mobile data)") {
+            wifiOnly = !wifiOnly
+            show(if (wifiOnly) "Wi-Fi only selected" else "Wi-Fi or mobile data selected")
+        }
         button("Connect to server") { connect() }
+        button("One-tap readiness test") { readiness() }
         button("Start voice call") { startCall() }
         answer = Button(this).apply {
             text = "Answer voice call"; isAllCaps = false; isEnabled = false
@@ -111,19 +138,30 @@ class IslandLanCallActivity : Activity() {
     private fun connect() {
         val address = host.text.toString().trim()
         val secret = key.text.toString().trim()
+        val own = account.text.toString().trim()
+        if (!Regex("[a-zA-Z0-9_.-]{3,48}").matches(own)) {
+            show("Choose a handle of 3–48 letters or numbers"); return
+        }
         if (!Regex("[a-zA-Z0-9.:-]{3,100}").matches(address) || secret.length < 20) {
             show("Enter the server IP and its temporary pairing key"); return
         }
+        if (wifiOnly && !isWifi()) { show("Connect to Wi-Fi or allow mobile data"); return }
+        prefs.edit().putString("phone.appCall.handle", own).apply()
         socket?.close()
         try {
             socket = object : WebSocketClient(URI("ws://$address:8765/v1/call"),
                 mapOf("Authorization" to "Bearer $secret")) {
-                override fun onOpen(handshake: ServerHandshake?) { connected = true; show("Paired · ready for LAN voice") }
+                override fun onOpen(handshake: ServerHandshake?) {
+                    connected = true
+                    send(JSONObject().put("type", "hello").put("account", own).put("device", deviceId))
+                    show("Server paired · registering handle…")
+                }
                 override fun onMessage(message: String?) {
-                    if (message != null) handle(JSONObject(message))
+                    if (message != null) runCatching { handle(JSONObject(message)) }
                 }
                 override fun onClose(code: Int, reason: String?, remote: Boolean) {
-                    connected = false; endCall(); show("Disconnected from server")
+                    connected = false; registered = false; endCall()
+                    show("Server disconnected · ${if (code == 1008) "pairing rejected" else "network or server stopped"}. Tap Connect to retry")
                 }
                 override fun onError(ex: Exception?) { show("Server connection failed") }
             }.also { it.connect() }
@@ -131,7 +169,47 @@ class IslandLanCallActivity : Activity() {
         } catch (ex: Exception) { show("Invalid server address") }
     }
     private fun send(message: JSONObject) {
+        if (message.optString("type") !in listOf("hello", "probe") && !message.has("to") && remoteAccount.isNotBlank())
+            message.put("to", remoteAccount)
         if (socket?.isOpen == true) socket?.send(message.toString())
+    }
+    private fun isWifi(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val cap = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+    private fun readiness() {
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val speaker = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL) > 0
+        val network = if (wifiOnly) isWifi() else
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).activeNetwork != null
+        val server = connected && registered
+        show("Server ${if(server) "ready" else "not paired"} · microphone ${if(mic) "checking" else "permission needed"} · speaker ${if(speaker) "tone playing" else "unavailable"} · network ${if(network) "ready" else "unavailable"}")
+        if (speaker) runCatching {
+            val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70)
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
+            android.os.Handler(mainLooper).postDelayed({ tone.release() }, 250)
+        }
+        if (mic) Thread {
+            var recorder: AudioRecord? = null
+            try {
+                val sampleRate = 16000
+                val size = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(2048)
+                recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size)
+                if (recorder.state != AudioRecord.STATE_INITIALIZED) error("Microphone unavailable")
+                recorder.startRecording()
+                val buffer = ShortArray(size / 2)
+                val read = recorder.read(buffer, 0, buffer.size)
+                show("Server ${if(server) "ready" else "not paired"} · microphone ${if(read > 0) "capturing" else "blocked"} · speaker tone sent · network ${if(network) "ready" else "unavailable"}")
+            } catch (e: Exception) { show("Microphone capture blocked · check permission and other calls") }
+            finally { runCatching { recorder?.stop() }; recorder?.release() }
+        }.start()
+        val desired = target.text.toString().trim()
+        if (server && Regex("[a-zA-Z0-9_.-]{3,48}").matches(desired))
+            send(JSONObject().put("type", "probe").put("to", desired))
     }
     private fun preparePeer(): Boolean {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -168,7 +246,12 @@ class IslandLanCallActivity : Activity() {
         return peer != null
     }
     private fun startCall() {
-        if (!connected) { show("Pair with server first"); return }
+        if (!registered) { show("Pair and register with server first"); return }
+        val desired = target.text.toString().trim()
+        if (!Regex("[a-zA-Z0-9_.-]{3,48}").matches(desired) || desired == account.text.toString().trim()) {
+            show("Enter the other person's app-call handle"); return
+        }
+        remoteAccount = desired
         if (!preparePeer()) return
         peer?.createOffer(sdp("offer") { description ->
             peer?.setLocalDescription(sdp("local offer") {
@@ -200,10 +283,15 @@ class IslandLanCallActivity : Activity() {
     }
     private fun handle(event: JSONObject) {
         when (event.optString("type")) {
+            "registered" -> { registered = true; show("Server paired · handle registered · ${event.optString("account")}") }
+            "peer_found" -> show("Peer found · ${event.optString("account")}")
+            "unavailable" -> show("Peer unavailable · ${event.optString("to")}")
             "offer" -> {
+                remoteAccount = event.optString("from")
+                if (!Regex("[a-zA-Z0-9_.-]{3,48}").matches(remoteAccount)) return
                 pendingOffer = SessionDescription(SessionDescription.Type.OFFER, event.getString("sdp"))
                 runOnUiThread { answer.isEnabled = true }
-                show("Incoming app voice call · tap Answer")
+                show("Incoming app voice call from $remoteAccount · tap Answer")
             }
             "answer" -> peer?.setRemoteDescription(sdp("remote answer") { flushIce() },
                 SessionDescription(SessionDescription.Type.ANSWER, event.getString("sdp")))

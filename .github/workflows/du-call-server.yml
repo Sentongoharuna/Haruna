@@ -1,7 +1,7 @@
-name: DU Call Server LAN APK
+name: DU Call Server targeted LAN APK
 on:
   push:
-    branches: ['codex/du-call-server-apk']
+    branches: ['codex/du29884-camera71-targeted']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
           sha256sum "$apk" > callserver.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: DU-Call-Server-LAN-APK
+          name: DU-Call-Server-Targeted-LAN-APK
           path: |
             callserver/build/outputs/apk/debug/callserver-debug.apk
             callserver.sha256

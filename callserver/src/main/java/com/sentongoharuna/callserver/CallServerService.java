@@ -67,6 +67,7 @@ public final class CallServerService extends Service {
 
     private static final class Relay extends WebSocketServer {
         private final Map<WebSocket, String> peers = new ConcurrentHashMap<>();
+        private final Map<WebSocket, String> accounts = new ConcurrentHashMap<>();
         Relay() { super(new InetSocketAddress("0.0.0.0", 8765)); setConnectionLostTimeout(30); }
         @Override public void onOpen(WebSocket socket, ClientHandshake handshake) {
             if (!handshake.getResourceDescriptor().equals("/v1/call") ||
@@ -84,18 +85,46 @@ public final class CallServerService extends Service {
             try {
                 JSONObject event = new JSONObject(text);
                 String type = event.optString("type");
-                if (!(type.equals("offer") || type.equals("answer") || type.equals("ice") ||
-                    type.equals("hangup") || type.equals("text") || type.equals("consent") ||
-                    type.equals("handoff_request") || type.equals("handoff_ready"))) return;
-                event.put("from", sender);
+                if (type.equals("hello")) {
+                    String account = event.optString("account").trim();
+                    String device = event.optString("device").trim();
+                    if (!account.matches("[a-zA-Z0-9_.-]{3,48}") ||
+                        !device.matches("[a-zA-Z0-9-]{8,64}")) { socket.close(1008); return; }
+                    accounts.put(socket, account);
+                    socket.send(new JSONObject().put("type", "registered")
+                        .put("account", account).put("device", device).toString());
+                    return;
+                }
+                if (type.equals("probe")) {
+                    String target = event.optString("to").trim();
+                    if (accounts.containsKey(socket) && target.matches("[a-zA-Z0-9_.-]{3,48}")) {
+                        boolean found = accounts.containsValue(target);
+                        socket.send(new JSONObject().put("type", found ? "peer_found" : "unavailable")
+                            .put(found ? "account" : "to", target).toString());
+                    }
+                    return;
+                }
+                if (!(type.equals("invite") || type.equals("offer") || type.equals("answer") ||
+                    type.equals("ice") || type.equals("hangup") || type.equals("text") ||
+                    type.equals("consent") || type.equals("handoff_request") ||
+                    type.equals("handoff_ready"))) return;
+                String account = accounts.get(socket);
+                String target = event.optString("to").trim();
+                if (account == null || !target.matches("[a-zA-Z0-9_.-]{3,48}") || target.equals(account)) return;
+                event.put("from", account);
                 event.put("time", System.currentTimeMillis());
                 String message = event.toString();
-                for (WebSocket peer : peers.keySet())
-                    if (peer != socket && peer.isOpen()) peer.send(message);
+                boolean delivered = false;
+                for (Map.Entry<WebSocket, String> item : accounts.entrySet())
+                    if (target.equals(item.getValue()) && item.getKey().isOpen()) {
+                        item.getKey().send(message); delivered = true;
+                    }
+                if (type.equals("invite") && !delivered)
+                    socket.send(new JSONObject().put("type", "unavailable").put("to", target).toString());
             } catch (Exception ignored) { /* Reject malformed messages without echoing them. */ }
         }
         @Override public void onClose(WebSocket socket, int code, String reason, boolean remote) {
-            peers.remove(socket); connected = peers.size();
+            peers.remove(socket); accounts.remove(socket); connected = peers.size();
         }
         @Override public void onError(WebSocket socket, Exception ex) { error = "Network error; check the server state"; }
         @Override public void onStart() { running = true; }
