@@ -28,7 +28,10 @@ class IslandInCallService:InCallService(){
             ?:current?.calls?.firstOrNull{it.state!=Call.STATE_DISCONNECTED}
         fun notifyViews(){listeners.toList().forEach{runCatching{it()}}}
         fun handle(action:String){val call=active() ?:return
-            when(action){"ANSWER"->if(call.state==Call.STATE_RINGING)call.answer(0)
+            when(action){"ANSWER"->if(call.state==Call.STATE_RINGING){
+                    val service=current ?:return
+                    if(Call76.warn(service))service.onBringToForeground(false) else call.answer(0)
+                }
                 "DECLINE"->if(call.state==Call.STATE_RINGING)call.reject(false,null)
                 "END"->call.disconnect()
                 "SILENCE"->current?.silenceCallRinger()
@@ -75,10 +78,15 @@ class IslandInCallService:InCallService(){
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
             NotificationChannel(CHANNEL,"Phone calls",NotificationManager.IMPORTANCE_HIGH))
     }
+    internal val waits76=mutableSetOf<Call>()
     override fun onCallAdded(call:Call){
         super.onCallAdded(call)
         val callback=object:Call.Callback(){
+            override fun onPostDialWait(call:Call,remainingPostDialSequence:String){main.post{
+                if(watched.containsKey(call)){waits76.add(call);notifyViews()}
+            }}
             override fun onStateChanged(call:Call,state:Int){main.post{
+                if(callStates[call]!=state)Call76.state(this@IslandInCallService,call,state)
                 if(state==Call.STATE_RINGING)IslandPhone69.ring(call)
                 if(callStates.put(call,state)!=state)IslandPhone78.stateHaptic(this@IslandInCallService,state)
                 if(state==Call.STATE_DISCONNECTED)recordEnded(call)
@@ -101,7 +109,7 @@ class IslandInCallService:InCallService(){
             override fun onDetailsChanged(call:Call,details:Call.Details){main.post{publish()}}
         }
         watched[call]=callback;call.registerCallback(callback)
-        callStates[call]=call.state
+        callStates[call]=call.state;Call76.state(this,call,call.state)
         if(call.state==Call.STATE_RINGING){IslandPhone69.ring(call);IslandPhone78.stateHaptic(this,Call.STATE_RINGING)}
         publish()
         if(Settings.canDrawOverlays(this) && !CameraIslandService.visible){
@@ -112,7 +120,7 @@ class IslandInCallService:InCallService(){
     override fun onCallRemoved(call:Call){
         recordEnded(call)
         IslandPhone69.clear(call)
-        callStates.remove(call)
+        callStates.remove(call);waits76.remove(call)
         watched.remove(call)?.let{call.unregisterCallback(it)}
         super.onCallRemoved(call);publish()
     }
@@ -121,14 +129,11 @@ class IslandInCallService:InCallService(){
         if(!ended.add(call))return
         val cause=call.details.disconnectCause ?:return
         val number=call.details.handle?.schemeSpecificPart.orEmpty()
-        val label=cause.description?.toString()?.takeIf{it.isNotBlank()}
-            ?:cause.label?.toString()?.takeIf{it.isNotBlank()} ?:when(cause.code){
-                android.telecom.DisconnectCause.BUSY->"Busy"
-                android.telecom.DisconnectCause.ERROR->"Connection error"
-                android.telecom.DisconnectCause.MISSED->"Missed call"
-                android.telecom.DisconnectCause.LOCAL->"Ended on this device"
-                else->"Call ended"
-            }
+        val label=when(cause.code){
+            android.telecom.DisconnectCause.MISSED->"Missed call"
+            android.telecom.DisconnectCause.LOCAL->"Ended on this device"
+            else->Call76.fail(cause)
+        }
         val candidate=number.takeIf{it.count(Char::isDigit)>=7 && call.details.handle?.scheme=="tel" &&
             call.details.handlePresentation==android.telecom.TelecomManager.PRESENTATION_ALLOWED &&
             checkSelfPermission(android.Manifest.permission.READ_CONTACTS)==android.content.pm.PackageManager.PERMISSION_GRANTED &&
@@ -185,6 +190,7 @@ class IslandInCallService:InCallService(){
                 .build())
             .setOngoing(true)
             .setContentIntent(pi)
+        if(Build.VERSION.SDK_INT>=36 && !ringing && Data76.settings(this,"live"))builder.setRequestPromotedOngoing(true)
         if(ringing)builder.setFullScreenIntent(pi,true)
         if(Build.VERSION.SDK_INT>=31){
             val person=Person.Builder().setName(display.ifBlank{"Unknown caller"}).build()

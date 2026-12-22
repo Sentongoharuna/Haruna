@@ -95,6 +95,38 @@ class IslandLanCallActivity : Activity() {
     private var checkedThere=false
     private var codeShown=false
     private val move by lazy{DuMove()}
+    private var screening76=false
+    private var priority76="Normal"
+    private var urgent76=false
+    private var round76=0
+    private var reply76=false
+    private var ready76=false
+    private val dialog76=mutableListOf<String>()
+    private lateinit var prompt76:TextView
+    private lateinit var tabs76:View
+    private fun clear76(){
+        dialog76.clear();round76=0;reply76=false;ready76=false;urgent76=false
+    }
+    private fun screen76(){
+        val leg=link ?:return
+        if(!ready76 || !screening76 || active() || Call76.locked(this))return
+        val incoming=pending!=null
+        val number=DuDirectory.number(this,leg.handle).orEmpty()
+        val group=if(number.isBlank())"Unknown" else IslandPhone67.get(this,"group",number).ifBlank{"Unknown"}
+        val template=if(incoming)prefs.getString("d76.ask.$group","Why are you calling?").orEmpty() else ""
+        val history=dialog76.joinToString("
+")
+        if(incoming==reply76 || round76>=8){info76("Before answering",history.ifBlank{"Waiting for the other person"});return}
+        val last=dialog76.lastOrNull().orEmpty()
+        val round=round76
+        edit76(if(incoming)"Ask before answering" else last,template,"Short message",180){body->
+            if(leg!==link || !ready76 || active() || round!=round76 || body.isBlank() || (pending!=null)!=incoming)return@edit76
+            if(relay(JSONObject().put("type","rtc").put("kind",if(incoming)"question" else "reply")
+                .put("id",leg.id).put("to",leg.handle).put("body",body.trim()))){
+                dialog76.add("You · "+body.trim());reply76=incoming;round76++;refresh()
+            }else show("Question channel unavailable")
+        }
+    }
     private fun dp(n:Int)=px15(n)
     internal fun show(value:String)=runOnUiThread{status.text=value}
     internal fun active()=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE && link!=null
@@ -135,7 +167,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun button(title:String,fn:()->Unit)=action(title,fn).also{body.addView(it,LinearLayout.LayoutParams(-1,-2))}
         body.addView(TextView(this).apply{
-            text="DU  /  PRIVATE CALLS     75\nUse a separate Phone invitation for each device. Only enrol with a trusted operator on DU Call Server 2."
+            text="DU  /  PRIVATE CALLS     76\nUse a separate Phone invitation for each device. Only enrol with a trusted operator on DU Call Server 3 Preview."
             setTextColor(skin.ink);textSize=15f
         })
         button("Guided setup"){guide()}.tag="du75_setup"
@@ -145,10 +177,20 @@ class IslandLanCallActivity : Activity() {
         val saved=runCatching{Device75.parse(profile.getString("profile",""),"phone")}.getOrNull()
         host=field("Server · set by invitation").apply{isFocusable=false;setText(saved?.get(0).orEmpty())}
         account=field("My handle · set by invitation").apply{isFocusable=false;setText(saved?.get(1).orEmpty())}
+        button("Scan phone invitation"){scan76(false){code->
+            val value=code.rawValue.orEmpty()
+            if(runCatching{Device75.parse(value,"phone")}.getOrNull()!=null)key.setText(value)
+            else show("This is not a Phone invitation")
+        }}
         button("Connect to server"){connect()}
         button("Disconnect"){disconnect()}
         target=field("Person to call · DU handle").apply{setText(intent.getStringExtra("target") ?: prefs.getString("phone.appCall.target",""))}
         button("Choose a contact"){startActivity(Intent(this,IslandContactsSearch68Activity::class.java))}
+        val importance=button("Priority · Normal"){}
+        importance.setOnClickListener{
+            val choices=listOf("Normal","Important","Urgent")
+            pick76("Recipient controls urgent alerts",choices){priority76=choices[it];importance.text="Priority · "+priority76}
+        }
         button("Start voice call"){startCall()}
         textMode=button("Start with voice muted · Off"){textOnly=!textOnly;refresh()}
         pairButton=button("Pair my second device"){pairDevice()}
@@ -173,6 +215,15 @@ class IslandLanCallActivity : Activity() {
         voice=TextView(this).apply{setTextColor(skin.ink);textSize=15f;gravity=Gravity.CENTER;maxLines=3}
         voice.setOnClickListener{diagnostics()}
         controls.addView(voice)
+        tabs76=pages76{i->when(i){
+            0->{currentFocus?.clearFocus();voice.requestFocus();diagnostics()}
+            1->live.focus76()
+            2->if(active() && !moving() && liveChannel() && IslandInCallService.active()==null)session75.notes()
+            3->info76("Participants","You · @"+mine+"\nCaller · @"+remote())
+        }}
+        controls.addView(tabs76)
+        prompt76=action(""){screen76()}.apply{maxLines=3;textSize=14f}
+        controls.addView(prompt76)
         business=action(""){businessInfo()}.apply{maxLines=3;textSize=14f}
         controls.addView(business)
         fun row(vararg items:TextView){
@@ -322,7 +373,7 @@ class IslandLanCallActivity : Activity() {
         if(link!=null || move.busy || (savedOnly && (registered || socket!=null)))return
         val ticket=if(savedOnly)"" else key.text.toString().trim()
         val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
-        if(cfg==null){show("Paste a Phone invitation from DU Call Server 2");return}
+        if(cfg==null){show("Paste a Phone invitation from DU Call Server 3 Preview");return}
         if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
         disconnect()
         mine=cfg[1];invited=cfg.take(4).joinToString("|")
@@ -488,6 +539,7 @@ class IslandLanCallActivity : Activity() {
                         out.put("expires",expiry).put("signature",it)
                     }.onFailure{show("Signing unavailable · purpose unverified")}
                 }
+                out.put("priority",priority76).put("questions",screening76)
                 out.put("name",displayName.text.toString().take(80)).put("purpose",purpose)
                     .put("photo",selectedPhoto)
             }
@@ -497,7 +549,8 @@ class IslandLanCallActivity : Activity() {
     private fun handle(e:JSONObject){
         when(e.optString("type")){
             "registered"->{
-                if(e.optInt("protocol")!=75 || e.optString("account")!=mine){disconnect();show("Install DU Call Server 2");return}
+                if(e.optInt("protocol")!=75 || e.optString("account")!=mine){disconnect();show("Install DU Call Server 3 Preview");return}
+                screening76=e.optBoolean("questions")
                 profile.edit().putString("profile",invited).apply()
                 prefs.edit().putString("phone.appCall.handle",mine).apply()
                 key.text.clear();issuer=e.optBoolean("business");refreshTurn(e)
@@ -530,6 +583,16 @@ class IslandLanCallActivity : Activity() {
                 if(!registered || id.length!=36 || who==mine)return
                 val leg=listOfNotNull(link,pair,move.spare).firstOrNull{it.id==id && it.handle==who}
                 val kind=e.optString("kind")
+                if(kind=="question" || kind=="reply"){
+                    if(leg==null || leg!==link || active() || !ready76 || !screening76 || round76>=8)return
+                    val incoming=pending!=null
+                    if((kind=="question")==incoming || incoming!=reply76)return
+                    val value=e.optString("body").trim()
+                    if(value.isBlank() || value.length>180)return
+                    dialog76.add("@$who · $value");round76++;reply76=!incoming;refresh()
+                    return
+                }
+                if(kind=="answer" && leg!=null && leg===link){clear76();refresh()}
                 if(kind=="bye"){
                     if(leg!=null)failed(leg)
                     return
@@ -548,6 +611,19 @@ class IslandLanCallActivity : Activity() {
                     }
                     "call"->if(link==null && !move.busy){
                         book=DuJournal(id);live.bind(book);session75.bind(book)
+                        clear76();ready76=screening76 && e.optBoolean("questions")
+                        val linked=DuDirectory.number(this,who).orEmpty()
+                        if(linked.isNotBlank()){
+                            val until=Data76.get(this,linked,"blockUntil").toLongOrNull() ?:0
+                            if(until>System.currentTimeMillis() && !IslandPhone67.flag(this,"allow",linked)){
+                                Data76.event(this,linked,"Screen · DU temporary block");bye(id,who);clear76();return
+                            }
+                            val last=Data76.get(this,linked,"lastUrgent").toLongOrNull() ?:0
+                            urgent76=e.optString("priority")=="Urgent" && Data76.get(this,linked,"urgent")=="on" && System.currentTimeMillis()-last>=600000
+                            if(urgent76)Data76.put(this,linked,"lastUrgent",System.currentTimeMillis().toString())
+                            Data76.event(this,linked,"Screen · DU "+if(urgent76)"urgent" else "incoming")
+                        }
+                        Call76.mark(this,"DU ringing")
                         pending=e
                         link=make(id,who,"call",false)
                         val image=runCatching{
@@ -560,12 +636,12 @@ class IslandLanCallActivity : Activity() {
                         verifyPurpose(e,who,id,image)
                         IslandAppCallState.update(IslandAppCallState.Stage.RINGING,who)
                         val tone=DuDirectory.number(this,who)?.let{IslandPhone67.get(this,"tone",it)}.orEmpty()
-                        if(tone!="silent")runCatching{
+                        if(tone!="silent" && (!Data76.quiet(this) || urgent76 || (linked.isNotBlank() && Data76.get(this,linked,"office")=="on")))runCatching{
                             val uri=if(tone.isBlank())RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) else android.net.Uri.parse(tone)
                             ringtone=RingtoneManager.getRingtone(this,uri);ringtone?.play()
                         }
                         telecom(IslandAppTelecomService.START_INCOMING)
-                        show("Incoming DU call · @$who");startTimeout(id);sendStatus();refresh()
+                        show((if(urgent76)"URGENT · " else if(e.optString("priority")=="Important")"Important · " else "")+"Incoming DU call · @$who");startTimeout(id);sendStatus();refresh()
                     }else bye(id,who)
                 }
             }
@@ -586,6 +662,7 @@ class IslandLanCallActivity : Activity() {
         book=DuJournal(newDuId());live.bind(book);session75.bind(book)
         runCatching{
             val outgoing=make(book.call,who,"call",!textOnly)
+            clear76();ready76=screening76
             link=outgoing
             if(textOnly)outgoing.listenOnly()
             IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING,who)
@@ -605,7 +682,7 @@ class IslandLanCallActivity : Activity() {
         if(!textOnly && !requireMic())return false
         return runCatching{
             if(!textOnly){prepare(true);current.addVoice(requireNotNull(mic))}
-            pending=null;silenceRingtone()
+            clear76();pending=null;silenceRingtone();refresh()
             IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING,current.handle)
             applyMute()
             current.accept(offer);heldIce.forEach(current::accept);heldIce.clear()
@@ -654,6 +731,7 @@ class IslandLanCallActivity : Activity() {
         if(leg.open && !wasOpen){
             wasOpen=true
             val fresh=!active()
+            Call76.mark(this,"Connected")
             IslandAppCallState.update(IslandAppCallState.Stage.ACTIVE,leg.handle)
             leg.audible=!held
             if(fresh)IslandAppTelecomService.current?.mediaConnected()
@@ -710,6 +788,14 @@ class IslandLanCallActivity : Activity() {
         textMode.text="Start with voice muted · "+if(textOnly)"On" else "Off"
         pairButton.text=if(paired())"Paired · @"+pair?.handle+" · Unpair" else if(pair!=null)"Cancel pairing" else "Pair my second device"
         pairButton.isEnabled=registered && !move.busy
+        tabs76.visibility=if(eligible)View.VISIBLE else View.GONE
+        prompt76.visibility=if(ready76 && screening76 && (pending!=null || round76>0))View.VISIBLE else View.GONE
+        prompt76.text=listOfNotNull(dialog76.lastOrNull(),when{
+            round76>=8->"Review exchange"
+            pending!=null && !reply76->"Ask why before answering"
+            pending==null && reply76->"Reply before connecting"
+            else->"Waiting · review messages"
+        }).joinToString("\n")
         accept.visibility=if(pending!=null)View.VISIBLE else View.GONE
         mute.visibility=if(pending==null)View.VISIBLE else View.GONE
         mute.text=if(muted)"Unmute" else "Mute"
@@ -719,6 +805,8 @@ class IslandLanCallActivity : Activity() {
             isEnabled=!move.busy && (pending!=null || mic!=null)
         }
         voice.text="Control · "+IslandAppCallState.controlDevice+"   /   Audio · "+IslandAppCallState.audioRoute
+        if(Call76.warn(this) && pending!=null)voice.text="Recording · Answering may interrupt video"
+        if(urgent76)voice.text="Urgent from trusted contact · "+voice.text
         transfer.visibility=if(move.busy || canMove())View.VISIBLE else View.GONE
         transfer.text=if(move.busy)"Cancel move · original call stays active" else "Move to @"+pair?.handle
         live.controls(when{
@@ -757,7 +845,12 @@ class IslandLanCallActivity : Activity() {
     internal fun islandAnswer(){
         if(!canAnswer()){if(pending!=null)requireMic();return}
         val service=IslandAppTelecomService.current
-        if(service!=null)service.answerFromPhone() else answerNow()
+        val id=link?.id
+        if(Call76.warn(this) && !hasWindowFocus()){
+            runCatching{startActivity(Intent(this,IslandLanCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))}
+            return
+        }
+        Call76.answer(this){if(pending!=null && link?.id==id){if(service!=null)service.answerFromPhone() else answerNow()}}
     }
     private fun telecom(action:String){
         if(Build.VERSION.SDK_INT>=26)runCatching{
@@ -769,6 +862,8 @@ class IslandLanCallActivity : Activity() {
         mic?.dispose();mic=null;source?.dispose();source=null
     }
     private fun endCall(notify:Boolean){
+        if(link!=null)Call76.mark(this,"DU call ended")
+        clear76();Call76.level=0f
         session75.pause();clearIdentity()
         move.cancel()
         val old=link

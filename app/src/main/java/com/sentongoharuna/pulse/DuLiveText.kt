@@ -84,6 +84,13 @@ internal class DuLiveText(private val a:IslandLanCallActivity) {
     fun revoke(){
         grant=null;consent?.dismiss();consent=null
     }
+    fun focus76(){
+        if(input.isEnabled){
+            input.requestFocus()
+            (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
     fun controls(line:String,enabled:Boolean){
         summary.text=line
         input.isEnabled=enabled;send.isEnabled=enabled;preset.isEnabled=enabled

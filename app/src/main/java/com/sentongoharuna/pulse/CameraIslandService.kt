@@ -332,6 +332,18 @@ class CameraIslandService:Service() {
         }
         host.addView(item,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(px15(3),px15(3),px15(3),px15(3))})
     }
+    private var lastTap76=0L
+    private fun shortcut76():Boolean{
+        val now=android.os.SystemClock.elapsedRealtime()
+        val second=now-lastTap76 in 1L..350L
+        lastTap76=if(second)0 else now
+        if(!second || keyguard.isKeyguardLocked || ModeFaces.session()!=null)return false
+        val route=IslandPhone78.value(this,"double76","Dialler")
+        if(route=="Off")return false
+        if(route=="DU call")launch(Intent(this,IslandLanCallActivity::class.java))
+        else launch(Intent(this,DuPhone76::class.java).putExtra("tab",when(route){"Contacts"->1;"Recent"->2;else->0}))
+        return true
+    }
     private fun drag(bar:View){
         var x=0f;var y=0f;var left=0;var top=0;var moved=false
         val threshold=ViewConfiguration.get(this).scaledTouchSlop
@@ -354,7 +366,7 @@ class CameraIslandService:Service() {
                 }
                 MotionEvent.ACTION_UP->{
                     bar.removeCallbacks(hold)
-                    if(!held && !moved)v.performClick() else if(moved && option("drag")){
+                    if(!held && !moved){if(!shortcut76())v.performClick()} else if(moved && option("drag")){
                         val suffix=if(resources.configuration.screenWidthDp>=600)"unfolded" else "folded"
                         prefs.edit().putFloat("is15.$suffix.x",fx).putFloat("is15.$suffix.y",fy).apply()
                     }
@@ -391,7 +403,19 @@ class CameraIslandService:Service() {
         }
         val span=if(prefs.contains("is15.size"))configured else if(open)IslandMusic21.dim(this,"open21",IslandMusic21.expanded) else IslandMusic21.dim(this,"width21",IslandMusic21.widths)
         val thickness=IslandMusic21.dim(this,"height21",IslandMusic21.heights)
-        params.width=minOf(px15(span),w-px15(12)).coerceAtLeast(1)
+        val appVoice=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
+        val onCall=appVoice || call!=null
+        val discreet=onCall && Data76.settings(this,"discreet",false) && !open
+        val motion=if(onCall)IslandPhone78.value(this,"motion76","Wave") else "Pulse"
+        val width76=when{
+            discreet->174
+            onCall && !open && Data76.settings(this,"resize") && !keyguard.isKeyguardLocked->{
+                val name=if(call!=null)IslandPhone78.identity(this,call).name else IslandAppCallState.peerHandle
+                (name.length*8+if(appVoice)201 else 164).coerceIn(214,386)
+            }
+            else->span
+        }
+        params.width=minOf(px15(width76),w-px15(12)).coerceAtLeast(1)
         shell.background=plate15(look.page,look.border,IslandMusic21.dim(this,"radius21",IslandMusic21.corners))
         val pad=px15(if(open)10 else 4)
         shell.setPadding(pad,0,pad,if(open)pad else 0)
@@ -417,12 +441,17 @@ class CameraIslandService:Service() {
             ellipsize=android.text.TextUtils.TruncateAt.END
         }
         IslandAlerts.moving(heading,move)
+        if(appVoice && call==null && !discreet && motion=="Wave" && move)bar.addView(Wave76(this),LinearLayout.LayoutParams(px15(56),px15(28)))
         bar.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
         bar.addView(text(if(open)"⌃" else "⌄",18f,look.accent),LinearLayout.LayoutParams(px15(31),px15(thickness)))
-        if(option("animate") && move && Field58.on(this,page,"beacon61")){
+        if(motion!="Still" && option("animate") && move && Field58.on(this,page,"beacon61")){
             pulses=ValueAnimator.ofFloat(.55f,1f).apply{
-                duration=950;repeatMode=ValueAnimator.REVERSE;repeatCount=ValueAnimator.INFINITE
-                addUpdateListener{light.alpha=it.animatedValue as Float};start()
+                duration=if(motion=="Breathe")1700L else if(motion=="Pulse")650L else 950L;repeatMode=ValueAnimator.REVERSE;repeatCount=ValueAnimator.INFINITE
+                addUpdateListener{
+                    val v=it.animatedValue as Float;light.alpha=v
+                    if(motion=="Slide")light.translationX=(v-.76f)*px15(26)
+                    if(motion=="Breathe"){light.scaleX=v+.22f;light.scaleY=v+.22f}
+                };start()
             }
         }
         if(open){
@@ -436,6 +465,13 @@ class CameraIslandService:Service() {
             shell.addView(scroll,LinearLayout.LayoutParams(-1,-2))
             scroll25=scroll
             content.addView(text("Floating Island  ·  Running",13f,SignalLights.MINT))
+            if(Call76.rolling()){
+                content.addView(text("Recording   ·   Mic   "+Call76.ownerLabel(),13f,warm76))
+                if(Call76.canMute())key(row(content),"Mute video track","muteTake76"){
+                    if(!Call76.muteTake(this))Toast.makeText(this,"Track unavailable",Toast.LENGTH_SHORT).show()
+                    drawBar()
+                }
+            }
             if(call!=null)phonePanel(content,call)
             else if(IslandAppCallState.stage in listOf(IslandAppCallState.Stage.RINGING,
                     IslandAppCallState.Stage.CONNECTING,IslandAppCallState.Stage.ACTIVE))appCallPanel(content)
@@ -500,13 +536,13 @@ class CameraIslandService:Service() {
                     launch(Intent(this,IslandContactsSearch68Activity::class.java).putExtra("favourites",true).putExtra("query",""))
                 }
                 key(people,"Full dialler","dialFull"){
-                    launch(Intent(this,IslandDialerActivity::class.java).putExtra("number",dialNumber))
+                    launch(Intent(this,DuPhone76::class.java).putExtra("number",dialNumber))
                 }
                 key(people,"DU call","dialApp"){launch(Intent(this,IslandLanCallActivity::class.java))}
                 key(dialActions,"Call","dialCall"){
                     val value=dialNumber.trim()
                     if(value.isNotEmpty() && value.matches(Regex("[+0-9*#() .-]{1,32}")))
-                        launch(Intent(Intent.ACTION_DIAL,android.net.Uri.fromParts("tel",value,null)))
+                        launch(Intent(this,DuPhone76::class.java).putExtra("number",value))
                     else input.error="Enter a valid number"
                 }
             }
@@ -556,6 +592,8 @@ class CameraIslandService:Service() {
         val privateName=IslandPhone78.boolean(this,"privacy",true) && keyguard.isKeyguardLocked
         val name=if(privateName)"Incoming call" else identity.name
         val head=row(host)
+        head.setOnClickListener{startActivity(Intent(this,DuRing76::class.java).putExtra("live",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+        if(Call76.warn(this))host.addView(text("Answering may interrupt your video",13f,warm76))
         if(IslandPhone78.boolean(this,"photo",true) && !privateName && identity.photo!=null){
             val photo=ImageView(this).apply{setImageURI(identity.photo);scaleType=ImageView.ScaleType.CENTER_CROP}
             head.addView(photo,LinearLayout.LayoutParams(px15(42),px15(42)))
@@ -592,7 +630,7 @@ class CameraIslandService:Service() {
         if(call.state==android.telecom.Call.STATE_RINGING){
             host.addView(text("Ringing · ${IslandPhone69.ringingSeconds(call)} s",12f,look.ink).apply{tag="float15_ringTimer"})
             val actions=row(host)
-            phoneAction(actions,"Answer","answer",true){call.answer(0)}
+            phoneAction(actions,"Answer","answer",true){if(Call76.warn(this))launchCall() else call.answer(0)}
             phoneAction(actions,"Decline","decline",false){call.reject(false,null)}
             val other=row(host)
             key(other,"Silence","silence"){service?.silenceCallRinger()}
@@ -654,7 +692,7 @@ class CameraIslandService:Service() {
                 }
                 if(other.state==android.telecom.Call.STATE_RINGING){
                     host.addView(text("Waiting · ${if(privateName)"Private number" else second.number} · ${IslandPhone69.ringingSeconds(other)} s",11f,look.ink))
-                    key(card,"Answer","secondAnswer"){other.answer(0)}
+                    key(card,"Answer","secondAnswer"){if(Call76.warn(this))launchCall() else other.answer(0)}
                     key(card,"Decline","secondDecline"){other.reject(false,null)}
                 }
             }
@@ -663,7 +701,9 @@ class CameraIslandService:Service() {
         val stage=IslandAppCallState.stage
         val privateName=IslandPhone78.boolean(this,"privacy",true) && keyguard.isKeyguardLocked
         val who=if(privateName)"Private caller" else IslandAppCallState.displayName.ifBlank { IslandAppCallState.peerHandle }
-        host.addView(text("DU app call · ${stage.name.lowercase()}",15f,look.accent))
+        host.addView(text("DU app call · "+stage.name.lowercase()+"   ›",15f,look.accent).apply{
+            setOnClickListener{startActivity(Intent(this@CameraIslandService,DuRing76::class.java).putExtra("live",true).putExtra("app",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+        })
         if(!privateName && IslandPhone78.boolean(this,"photo",true)) IslandAppCallState.photo?.let { bitmap ->
             host.addView(ImageView(this).apply { setImageBitmap(bitmap); scaleType=ImageView.ScaleType.CENTER_CROP },
                 LinearLayout.LayoutParams(px15(52),px15(52)))
@@ -683,7 +723,8 @@ class CameraIslandService:Service() {
             val seconds=((System.currentTimeMillis()-IslandAppCallState.ringingAt)/1000).coerceAtLeast(0)
             host.addView(text("Ringing · ${seconds}s",14f,look.ink))
             phoneAction(actions,"Answer","appAnswer",true){
-                if(!IslandAppCallState.answer())launch(Intent(this,IslandLanCallActivity::class.java))
+                if(Call76.warn(this) || !IslandAppCallState.answer())
+                    startActivity(Intent(this,IslandLanCallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             }
             phoneAction(actions,"Decline","appDecline",false){IslandAppCallState.decline()}
             phoneAction(row(host),"Silence ringtone","appSilence",false){IslandAppCallState.silence()}
@@ -802,14 +843,16 @@ class CameraIslandService:Service() {
             updatePlayer()
             val alert=if(live==null && flag.second!=SignalLights.RED) IslandAlerts.ticker(this@CameraIslandService,time) else null
             val caller=IslandInCallService.active()
+            val compact76=Data76.settings(this@CameraIslandService,"discreet",false) && !open
             val caption=if(caller!=null){
-                val identity=IslandPhone78.identity(this@CameraIslandService,caller)
-                "☎  ${identity.name} · ${IslandPhone78.duration(caller)}"
-            }else if(appStage in listOf(IslandAppCallState.Stage.RINGING,
-                    IslandAppCallState.Stage.CONNECTING,IslandAppCallState.Stage.ACTIVE)){
-                val who=if(keyguard.isKeyguardLocked && IslandPhone78.boolean(this@CameraIslandService,"privacy",true))
-                    "App caller" else IslandAppCallState.peerHandle
-                "☎  $who · ${appStage.name.lowercase()}"
+                val name=if(compact76 || keyguard.isKeyguardLocked)"" else IslandPhone78.identity(this@CameraIslandService,caller).name+" · "
+                val mic=if(IslandInCallService.current?.isMuted()==true)"Muted" else if(caller.state==android.telecom.Call.STATE_ACTIVE)"Mic" else "Call"
+                name+IslandPhone78.duration(caller)+" · "+mic
+            }else if(appStage in listOf(IslandAppCallState.Stage.RINGING,IslandAppCallState.Stage.CONNECTING,IslandAppCallState.Stage.ACTIVE)){
+                val who=if(compact76 || keyguard.isKeyguardLocked)"" else IslandAppCallState.peerHandle+" · "
+                if(appStage==IslandAppCallState.Stage.ACTIVE){
+                    who+Rules76.clock(System.currentTimeMillis()-IslandAppCallState.startedAt)+if(IslandAppCallState.muted)" · Muted" else " · Mic"
+                }else who+appStage.name.lowercase()
             }else alert ?: if(live==null && music.playing && option("name21"))
                 "♫   "+if(prefs.getBoolean("is15.privacy",true))"Music playing" else music.heading
                 else if(live==null && tasks.isNotEmpty())tasks[((time/4500)%tasks.size).toInt()] else line

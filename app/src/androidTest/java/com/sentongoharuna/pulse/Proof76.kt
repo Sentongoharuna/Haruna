@@ -1,0 +1,74 @@
+package com.sentongoharuna.pulse
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.widget.EditText
+import java.io.File
+
+/** Capture app views from the emulator with instrumented, fictional contacts only. */
+internal fun verify76(test:Instrumentation,app:Context){
+    fun ui(f:()->Unit){
+        var failure:Throwable?=null
+        test.runOnMainSync{try{f()}catch(t:Throwable){failure=t}}
+        failure?.let{throw it}
+    }
+    fun snap(a:Activity,file:String){
+        test.waitForIdleSync()
+        Thread.sleep(600)
+        test.waitForIdleSync()
+        lateinit var bmp:Bitmap
+        ui{
+            val v=a.findViewById<View>(android.R.id.content)
+            check(v.isShown && v.width>0 && v.height>0){"No rendered content in "+a.localClassName}
+            bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(bmp))
+        }
+        File(app.filesDir,file+"-76.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        bmp.recycle()
+    }
+    val people=listOf("Amina Kato","Daniel Ouma","Grace Nakato","Irene Nanyonga","James Okello","Josephine Ali","Mark Ssenyonga","Patricia Naki","Sarah Musa","Tim Atim").mapIndexed{i,n->
+        Person76(201L+i,n,"+256 700 000 00"+i,listOf("Kivu Estates","Lake Studio","Hill Dental","Park Foods","Green Hardware")[i%5])
+    }
+    val p=people.first()
+    val a=test.startActivitySync(Intent(app,DuPhone76::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("number","")) as DuPhone76
+    test.waitForIdleSync()
+    val wide=a.resources.configuration.screenWidthDp>=630
+    val root=a.window.decorView
+    try{
+        ui{
+            DuPhone76::class.java.getDeclaredField("fixture").apply{isAccessible=true}.setBoolean(a,true)
+            a.people=people;a.events=emptyList();a.go(0)
+            for(d in "26462")check(root.findViewWithTag<View>("du76_"+d).performClick())
+            check(a.raw=="26462"){"T9 input "+a.raw}
+            val edit=root.findViewWithTag<EditText>("du76_number")
+            edit.setSelection(1);root.findViewWithTag<View>("du76_3").performClick()
+            check(a.raw=="236462"){"Insert at selection "+a.raw}
+            a.use(p)
+        }
+        snap(a,"Dialler")
+        ui{
+            Data76.put(a,p.phone,"site","Ntinda Plaza")
+            Data76.put(a,p.phone,"unit","2B · Second floor")
+            Data76.put(a,p.phone,"tags","Retail, follow-up")
+            Data76.put(a,p.phone,"role","Manager")
+            a.profile(p)
+        }
+        snap(a,"Profile")
+        ui{a.go(3)}
+        snap(a,"Settings")
+        ui{a.go(0);check(a.raw=="+256700000000")}
+    }finally{ui{a.finish()}}
+    test.waitForIdleSync()
+    val b=test.startActivitySync(Intent(app,DuRing76::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("name",p.name).putExtra("number",p.phone)) as DuRing76
+    try{
+        snap(b,"Ringing")
+        ui{check(b.window.decorView.findViewWithTag<View>("du76_preview_answer").performClick())}
+        snap(b,"Voice")
+    }finally{ui{b.finish()}}
+    println("DU Phone 76 · rendered · wide="+wide)
+}

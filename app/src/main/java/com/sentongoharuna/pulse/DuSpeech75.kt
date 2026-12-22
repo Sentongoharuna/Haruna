@@ -100,6 +100,13 @@ internal class DuSpeech75(private val a:IslandLanCallActivity,private val line:(
         if(!destroyed)work.execute{decoder?.close();decoder=null}
     }
     fun samples(sample:JavaAudioDeviceModule.AudioSamples){
+        if(!destroyed && IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE && !IslandAppCallState.muted &&
+            sample.audioFormat==AudioFormat.ENCODING_PCM_16BIT){
+            val b=sample.data
+            var high=0
+            for(i in 1 until b.size step 8)high=maxOf(high,kotlin.math.abs(b[i].toInt()))
+            Call76.level=(Call76.level*.68f+high.coerceAtMost(36)/36f*.32f)
+        }
         val token=current;val gen=generation
         if(token.isEmpty() || !sending || !ready || destroyed || backlog.get()>50)return
         if(sample.audioFormat!=AudioFormat.ENCODING_PCM_16BIT || sample.channelCount!=1){

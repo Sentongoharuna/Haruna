@@ -1,0 +1,382 @@
+package com.sentongoharuna.pulse
+
+import android.Manifest
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.os.*
+import android.provider.*
+import android.net.Uri
+import android.telecom.*
+import android.telephony.TelephonyManager
+import android.text.*
+import android.view.*
+import android.widget.*
+import androidx.window.layout.*
+import com.google.i18n.phonenumbers.PhoneNumberUtil
+import java.util.Locale
+import java.util.concurrent.Executors
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collect
+
+/** The new call desk keeps a single draft across screen and posture changes. */
+class DuPhone76:Activity(){
+    internal var people=emptyList<Person76>()
+    internal var events=emptyList<Event76>()
+    internal val pref by lazy{Data76.p(this)}
+    internal var tab=0
+    internal var raw=""
+    internal var ext=""
+    internal var waitKey=true
+    internal var chosen:String?=null
+    internal var selected:Person76?=null
+    private var region="UG"
+    private var query=""
+    private var onlyStars=false
+    private var hinge:FoldingFeature?=null
+    private val tasks=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val worker=Executors.newSingleThreadExecutor()
+    private var seq=0
+    private var fixture=false
+    private var pos=0
+    private val root by lazy{row76(true)}
+    private lateinit var number:EditText
+    private lateinit var hits:LinearLayout
+    private lateinit var sims:TextView
+    private lateinit var matchBox:LinearLayout
+    private var limit=60
+    private var wide=false
+    private var tight=false
+    private var formatting=false
+    private fun dp(n:Int)=dp76(n)
+    internal fun tell(s:String)=Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
+    internal fun open(cls:Class<*>,extras:Intent.()->Unit={})=startActivity(Intent(this,cls).apply(extras))
+    internal fun classic(n:String=raw)=open(IslandDialerActivity::class.java){putExtra("number",n)}
+    internal fun du(n:String="")=open(IslandLanCallActivity::class.java){
+        val h=IslandPhone67.get(this@DuPhone76,"appHandle",n)
+        if(h.isNotBlank())putExtra("target",h)
+    }
+    override fun onCreate(savedInstanceState:Bundle?){
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.statusBarColor=night76;window.navigationBarColor=night76
+        root.setBackgroundColor(night76)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root){v,insets->
+            val edge=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.ime() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(edge.left+dp(14),edge.top+dp(5),edge.right+dp(14),edge.bottom+dp(4));insets
+        }
+        setContentView(root)
+        raw=(savedInstanceState?.getString("raw") ?:intent.getStringExtra("number") ?:pref.getString("phone78.draft.number","")).orEmpty().take(32).filter{it in "0123456789+#*"}
+        query=savedInstanceState?.getString("query") ?:pref.getString("phone68.search","").orEmpty()
+        tab=(savedInstanceState?.getInt("tab") ?:intent.getIntExtra("tab",0)).coerceIn(0,3)
+        ext=savedInstanceState?.getString("ext").orEmpty()
+        chosen=savedInstanceState?.getString("sim");waitKey=savedInstanceState?.getBoolean("wait",true) ?:true
+        pos=raw.length
+        region=pref.getString("d76.region","UG") ?:"UG"
+        render()
+        tasks.launch{WindowInfoTracker.getOrCreate(this@DuPhone76).windowLayoutInfo(this@DuPhone76).collect{state->
+            val fold=state.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull{it.isSeparating || it.state==FoldingFeature.State.HALF_OPENED}
+            if(hinge!=fold){hinge=fold;render()}
+        }}
+    }
+    override fun onConfigurationChanged(newConfig:android.content.res.Configuration){super.onConfigurationChanged(newConfig);root.post{render()}}
+    override fun onSaveInstanceState(out:Bundle){
+        out.putString("raw",raw);out.putString("query",query);out.putInt("tab",tab)
+        out.putString("ext",ext);out.putString("sim",chosen);out.putBoolean("wait",waitKey)
+        super.onSaveInstanceState(out)
+    }
+    override fun onResume(){super.onResume();if(!fixture)reload()}
+    override fun onPause(){super.onPause();pref.edit().putString("phone78.draft.number",raw).putString("phone68.search",query).apply()}
+    override fun onDestroy(){tasks.cancel();worker.shutdownNow();super.onDestroy()}
+    override fun onBackPressed(){when{selected!=null->{selected=null;render()};tab!=0->go(0);else->super.onBackPressed()}}
+    internal fun reload(){
+        if(fixture)return
+        val ticket=++seq
+        val search=if(tab==1)query else ""
+        worker.execute{
+            val book=runCatching{Data76.contacts(this,search)}.getOrDefault(emptyList())
+            val log=runCatching{Data76.log(this)}.getOrDefault(emptyList())
+            runOnUiThread{
+                if(!isDestroyed && !isFinishing && ticket==seq && !fixture){
+                    people=book;events=log
+                    if(tab==2)render() else refreshMatches()
+                }
+            }
+        }
+    }
+    internal fun go(page:Int){selected=null;tab=page;limit=60;render();if(page<=2)reload()}
+    internal fun use(person:Person76){
+        selected=null;raw=person.phone.filter{it in "0123456789+*#"};pos=raw.length;chosen=null
+        ext=Data76.get(this,raw,"ext");waitKey=Data76.get(this,raw,"wait")!="pause";go(0)
+    }
+    internal fun profile(person:Person76){selected=person;tab=1;render()}
+    internal fun icon(id:String,name:String,fn:()->Unit)=Icon76(this,id,ice76).apply{contentDescription=name;tap76(fn)}
+    internal fun section(name:String)=type76(name.uppercase(Locale.ROOT),11,hint76,true).apply{
+        letterSpacing=.12f;pad76(6,10);minHeight=dp(38)
+    }
+    internal fun title(s:String)=type76(s,28,ice76,true).apply{letterSpacing=-.028f;pad76(4,6)}
+    internal fun pageScroll(view:View)=ScrollView(this).apply{isVerticalScrollBarEnabled=false;addView(view,ScrollView.LayoutParams(-1,-2))}
+    private fun header():View{
+        val top=row76()
+        top.add76(icon("back","Back to camera"){onBackPressed()},44,44)
+        val logo=row76().apply{gravity=Gravity.CENTER;pad76(13,0);background=shape76(0xff02070c.toInt(),line76,26)}
+        logo.add76(Icon76(this,"call",mint76),19,22)
+        val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
+        logo.add76(type76(if(active)"  DU call   " else "  DU  PHONE   ",12,ice76,true).apply{letterSpacing=.05f},-2,32)
+        if(active)logo.add76(Wave76(this),46,25)
+        else logo.add76(type76("76",12,mint76,true),-2,28)
+        logo.tap76{if(active)du() else open(IslandPhoneSettingsActivity::class.java)}
+        val mid=row76().apply{gravity=Gravity.CENTER}
+        mid.add76(logo,-2,36)
+        top.add76(mid,0,48,1f)
+        top.add76(icon("more","More phone tools"){tools76()},44,44)
+        return top
+    }
+    private fun navigation():View{
+        val nav=row76().apply{pad76(0,3)}
+        listOf("Keypad","Contacts","Recent","Settings").forEachIndexed{i,label->
+            val box=row76(true).apply{gravity=Gravity.CENTER;tag="du76_tab"+i}
+            val tint=if(tab==i)mint76 else hint76
+            box.add76(Icon76(this,listOf("dial","people","recent","choice")[i],tint),28,28)
+            box.add76(type76(label,12,tint,tab==i).apply{gravity=Gravity.CENTER},-1,22)
+            box.tap76{go(i)}
+            nav.add76(box,0,57,1f)
+        };return nav
+    }
+    internal fun render(){
+        if(isDestroyed)return
+        root.removeAllViews()
+        val cfg=resources.configuration
+        val horizontal=hinge?.orientation==FoldingFeature.Orientation.HORIZONTAL
+        wide=!horizontal && (cfg.screenWidthDp>=630 || hinge!=null)
+        tight=cfg.screenHeightDp<695 || horizontal
+        root.add76(header(),-1,49)
+        val stage=row76(horizontal)
+        root.add76(stage,-1,0,1f)
+        val person=selected
+        val first=when(tab){0->dialPage();1->contactsPage();2->recent76();else->options76()}
+        val detail=when{
+            person!=null->profile76(person)
+            tab==0 && (wide||horizontal)->directory()
+            tab==1 && (wide||horizontal)->dialPage()
+            else->null
+        }
+        if(detail==null || (!wide && !horizontal)){
+            stage.add76(if(person==null)first else requireNotNull(detail),-1,-1)
+        }else{
+            val leftPad=IslandPhone78.value(this,"side76","Right")=="Left"
+            val swap=if(horizontal)tab==0 else if(tab==0)!leftPad else false
+            val before=if(swap)detail else first;val after=if(swap)first else detail
+            val bounds=hinge?.bounds
+            if(horizontal){
+                val h=(bounds!!.top-root.paddingTop-dp(49)).coerceAtLeast(dp(110))
+                stage.add76(before,-1,-2);before.layoutParams.height=h-dp(6)
+                stage.add76(View(this),-1,1);stage.getChildAt(1).layoutParams.height=bounds.height()+dp(12)
+                stage.add76(after,-1,0,1f)
+            }else{
+                stage.add76(before,0,-1,if(bounds==null)1f else 0f)
+                if(bounds!=null)before.layoutParams.width=(bounds.left-root.paddingLeft-dp(10)).coerceAtLeast(dp(150))
+                stage.add76(View(this).apply{setBackgroundColor(line76)},1,-1,0f,9)
+                stage.getChildAt(1).layoutParams.width=max(dp(1),bounds?.width() ?:0)
+                stage.add76(after,0,-1,1f)
+            }
+        }
+        root.add76(View(this).apply{setBackgroundColor(line76)},-1,1)
+        root.add76(navigation(),-1,63)
+        refreshMatches()
+    }
+    private fun dialPage():View{
+        val body=row76(true)
+        val heading=row76()
+        heading.add76(title("Dialler"),0,53,1f)
+        val cc=PhoneNumberUtil.getInstance().getCountryCodeForRegion(region)
+        heading.add76(type76("$region   +$cc  ▾",14,sky76,true).apply{
+            gravity=Gravity.CENTER;pad76(14,0);background=shape76(slate76,line76);tap76{country76()}
+        },-2,39)
+        body.add76(heading)
+        number=EditText(this).apply{
+            tag="du76_number";hint="Enter number";textSize=if(tight)28f else 32f;setTextColor(ice76);setHintTextColor(hint76)
+            gravity=Gravity.CENTER;inputType=InputType.TYPE_CLASS_PHONE;showSoftInputOnFocus=false
+            background=null;setSingleLine();includeFontPadding=false;isSaveEnabled=false
+            addTextChangedListener(object:TextWatcher{
+                override fun beforeTextChanged(t:CharSequence?,s:Int,c:Int,a:Int){}
+                override fun onTextChanged(t:CharSequence?,s:Int,b:Int,c:Int){}
+                override fun afterTextChanged(t:Editable?){
+                    if(formatting)return
+                    val v=t.toString();change(v.filter{it in "0123456789*#+"}.take(32),v.take(selectionStart.coerceAtLeast(0)).count{it in "0123456789*#+"})
+                }
+            })
+        }
+        val numberLine=row76()
+        numberLine.add76(icon("plus","Paste or add extension"){dialTools76()},40,48)
+        numberLine.add76(number,0,60,1f)
+        numberLine.add76(icon("del","Delete digit"){editDigit("")}.apply{setOnLongClickListener{change("",0);true}},42,48)
+        body.add76(numberLine)
+        matchBox=row76()
+        body.add76(matchBox,-1,if(tight)58 else 72)
+        val grid=row76(true)
+        val keyH=if(tight)54 else ((resources.configuration.screenHeightDp-390)/4).coerceIn(62,84)
+        for(keys in listOf("123","456","789","*0#")){
+            val line=row76()
+            for(digit in keys){
+                val k=row76(true).apply{
+                    tag="du76_"+digit;gravity=Gravity.CENTER;background=shape76(slate76,line76,19)
+                    contentDescription=digit.toString()
+                }
+                val letters=if(digit.isDigit())Rules76.keypad[digit-'0'] else ""
+                k.add76(type76(digit.toString(),if(tight)24 else 28,ice76).apply{gravity=Gravity.CENTER},-1,if(tight)27 else 34)
+                if(letters.isNotEmpty())k.add76(type76(letters,10,hint76,true).apply{gravity=Gravity.CENTER;letterSpacing=.18f},-1,15)
+                k.tap76{editDigit(digit.toString())}
+                if(digit=='0')k.setOnLongClickListener{editDigit("+");true}
+                line.add76(k,0,keyH-6,1f,3)
+            }
+            grid.add76(line)
+        }
+        body.add76(grid)
+        sims=type76("",14,sky76,true).apply{gravity=Gravity.CENTER;tap76{choose76()}}
+        body.add76(sims,-1,45)
+        val callRow=row76()
+        val simCall=row76().apply{gravity=Gravity.CENTER;background=shape76(mint76,0,24);tag="du76_call";tap76{dial76()}}
+        simCall.add76(Icon76(this,"call",night76),24,24)
+        simCall.add76(type76("  Call",17,night76,true),-2,39)
+        callRow.add76(simCall,0,55,1.25f,3)
+        val appCall=row76().apply{gravity=Gravity.CENTER;background=shape76(0xff102e36.toInt(),0xff21564e.toInt(),24);tap76{du(raw)}}
+        appCall.add76(Icon76(this,"signal",mint76),22,22)
+        appCall.add76(type76("  DU call",16,mint76,true),-2,39)
+        callRow.add76(appCall,0,55,1f,3)
+        body.add76(callRow)
+        val side=IslandPhone78.value(this,"side76","Right")
+        val frame=FrameLayout(this)
+        frame.addView(pageScroll(body),FrameLayout.LayoutParams(if(!wide && side!="Full" && resources.configuration.screenWidthDp>400)dp(372) else -1,-2,
+            (if(side=="Left")Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL))
+        showDigits()
+        return frame
+    }
+    private fun showDigits(){
+        if(!::number.isInitialized)return
+        formatting=true
+        val shown=if(Data76.settings(this,"format"))Rules76.format(raw,region) else raw
+        number.setText(shown)
+        val cursor=if(pos==0)0 else shown.indices.filter{shown[it] in "0123456789*#+"}.getOrNull(pos-1)?.plus(1) ?:shown.length
+        number.setSelection(cursor);formatting=false
+    }
+    private fun change(n:String,index:Int){
+        if(n.length>32)return
+        raw=n;pos=index.coerceIn(0,n.length);chosen=null;ext=Data76.get(this,n,"ext");waitKey=Data76.get(this,n,"wait")!="pause"
+        showDigits();refreshMatches()
+    }
+    private fun editDigit(key:String){
+        fun idx(i:Int)=number.text.toString().take(i.coerceAtLeast(0)).count{it in "0123456789*#+"}.coerceAtMost(raw.length)
+        val a=idx(number.selectionStart);val b=idx(number.selectionEnd)
+        val start=if(key.isBlank() && a==b)(a-1).coerceAtLeast(0) else minOf(a,b)
+        change(raw.replaceRange(start,maxOf(a,b),key),start+key.length)
+    }
+    private fun country76(){
+        val lib=PhoneNumberUtil.getInstance()
+        val countries=lib.supportedRegions.sortedBy{Locale("",it).displayCountry}
+        val items=countries.map{r->r.map{String(Character.toChars(127397+it.code))}.joinToString("")+"   "+Locale("",r).displayCountry+"  +"+lib.getCountryCodeForRegion(r)}
+        val col=row76(true);val search=EditText(this).apply{hint="Country or code"};col.add76(search)
+        val list=ListView(this);col.add76(list,-1,360)
+        val dialog=AlertDialog.Builder(this).setView(col).setNegativeButton("Cancel",null).show()
+        val adapter=ArrayAdapter(this,android.R.layout.simple_list_item_1,items)
+        list.adapter=adapter
+        search.onInput76{adapter.filter.filter(it)}
+        list.setOnItemClickListener{_,_,i,_->
+            region=countries[items.indexOf(adapter.getItem(i))]
+            pref.edit().putString("d76.region",region).apply()
+            if(raw.isEmpty()){raw="+"+lib.getCountryCodeForRegion(region);pos=raw.length}
+            dialog.dismiss();render()
+        }
+    }
+    private fun contactsPage():View{
+        val col=row76(true)
+        val head=row76();head.add76(title("Contacts"),0,52,1f)
+        head.add76(icon("plus","Add or scan a contact"){contactTools76()},46,46);col.add76(head)
+        val field=EditText(this).apply{
+            hint="Name, digits or property";setText(query);setSingleLine();textSize=16f;setHintTextColor(hint76);setTextColor(ice76)
+            pad76(15,6);background=shape76(slate76,line76);isSaveEnabled=false
+            onInput76{query=it;limit=60;refreshMatches();if(Data76.settings(this@DuPhone76,"work",false))reload()}
+        }
+        col.add76(field,-1,51)
+        val tools=row76()
+        tools.add76(btn76(if(onlyStars)"★ Pinned" else "All people"){onlyStars=!onlyStars;render()},0,46,1f,3)
+        tools.add76(btn76("Directory"){open(IslandContactsSearch68Activity::class.java){putExtra("query",query)}},0,46,1f,3)
+        col.add76(tools)
+        hits=row76(true);col.add76(pageScroll(hits),-1,0,1f)
+        return col
+    }
+    private fun directory():View{
+        val col=row76(true)
+        col.add76(title("People"))
+        col.add76(section("Matching contacts"))
+        hits=row76(true);col.add76(pageScroll(hits),-1,0,1f)
+        col.add76(btn76("Browse contacts"){go(1)},-1,48,0f,3)
+        return col
+    }
+    internal fun personRow(p:Person76,caption:String="",active:Boolean=false,act:()->Unit):View{
+        val box=row76().apply{pad76(10,6);background=shape76(if(active)0xff102f35.toInt() else slate76,if(active)0xff275a57.toInt() else 0,16)}
+        box.add76(badge76(p),40,40)
+        val label=row76(true).apply{pad76(11,0)}
+        label.add76(type76(p.name,16,if(active)mint76 else ice76,true),-1,23)
+        val sub=caption.ifEmpty{listOf(if(p.work)"Work" else p.org,p.phone).filter{it.isNotBlank()}.joinToString("  ·  ")}
+        label.add76(type76(sub,13,hint76),-1,20)
+        box.add76(label,0,-2,1f);box.add76(Icon76(this,if(active)"arrow" else "next",if(active)mint76 else hint76),22,22)
+        box.tap76(act);return box
+    }
+    internal fun refreshMatches(){
+        val matches=if(tab==0 || ::matchBox.isInitialized)people.filter{Rules76.match(it,raw)} else emptyList()
+        if(::matchBox.isInitialized){
+            matchBox.removeAllViews()
+            val best=matches.firstOrNull()
+            if(best!=null && raw.isNotEmpty()){
+                matchBox.add76(personRow(best,active=true){if(best.key!=IslandPhone67.number(raw))use(best) else profile(best)},0,-2,1f,2)
+            }else{
+                val label=if(raw.isEmpty())"Search contacts with the keypad" else "Add to contacts"
+                matchBox.add76(type76(label,14,if(raw.isEmpty())hint76 else mint76).apply{gravity=Gravity.CENTER;tap76{
+                    if(raw.isEmpty())go(1) else newContact76(raw)
+                }},-1,50)
+            }
+            val route=chosen ?:Data76.route(this,raw)
+            val account=Data76.sims(this).find{it.accountHandle.id==route}
+            sims.text=(account?.label?.toString() ?:if(route.isBlank())"Default SIM" else "Choose another SIM")+"  ▾"+if(ext.isNotBlank())"   ·   Ext $ext" else ""
+        }
+        if(::hits.isInitialized){
+            hits.removeAllViews()
+            val found=if(tab==0)matches else people.filter{p->
+                (!onlyStars || IslandPhone67.flag(this,"pin",p.phone)) &&
+                (Rules76.match(p,query) || listOf("site","unit","tags","company","role").any{Data76.get(this,p.phone,it).contains(query,true)})
+            }
+            if(!fixture && !Data76.allow(this,Manifest.permission.READ_CONTACTS))hits.add76(btn76("Allow contact search"){requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS),760)})
+            else if(found.isEmpty())hits.add76(type76("No matches",15,hint76).apply{gravity=Gravity.CENTER},-1,62)
+            for(p in found.take(limit))hits.add76(personRow(p,active=p.key==IslandPhone67.number(raw)){
+                if(tab==0)use(p) else profile(p)
+            },-1,64,0f,3)
+            if(found.size>limit)hits.add76(btn76("Show more"){limit+=60;refreshMatches()})
+            if(tab==0 && matches.size<4){
+                val other=people.filter{it !in matches}.take(6)
+                if(other.isNotEmpty())hits.add76(section("Directory"))
+                for(p in other)hits.add76(personRow(p){use(p)},-1,64,0f,3)
+            }
+        }
+    }
+    internal var photoNumber=""
+    override fun onActivityResult(code:Int,result:Int,data:Intent?){
+        super.onActivityResult(code,result,data)
+        if(code!=769 || result!=RESULT_OK || photoNumber.isEmpty())return
+        val uri=data?.data ?:return
+        runCatching{contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);Data76.put(this,photoNumber,"portrait",uri.toString());tell("Calling card saved")}.onFailure{tell("Choose a photo available on this phone")}
+    }
+    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grants:IntArray){
+        super.onRequestPermissionsResult(requestCode,permissions,grants)
+        if(grants.all{it==PackageManager.PERMISSION_GRANTED}){reload();if(requestCode==761)choose76()}
+        else tell("Permission unavailable · open Android app settings to change it")
+    }
+}
+internal fun EditText.onInput76(fn:(String)->Unit){
+    addTextChangedListener(object:TextWatcher{
+        override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){}
+        override fun onTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){fn(s.toString())}
+        override fun afterTextChanged(s:Editable?){}
+    })
+}

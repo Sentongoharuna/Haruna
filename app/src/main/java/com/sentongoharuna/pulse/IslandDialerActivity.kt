@@ -77,6 +77,9 @@ class IslandDialerActivity:Activity() {
         roleStatus.tag="is77_role"
         roleStatus.setOnClickListener{requestPhoneRole()}
         root.addView(roleStatus)
+        button(row(root),"Open DU Phone 76",true){
+            startActivity(Intent(this,DuPhone76::class.java).putExtra("number",number.text.toString()))
+        }
         val accessRow=row(root)
         button(accessRow,"Call alerts"){requestCallAlerts()}
         button(accessRow,"Incoming screen"){openFullScreenAccess()}

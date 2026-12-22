@@ -16996,6 +16996,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
                     when (event) {
                         is VideoRecordEvent.Start -> {
                             masterVideo.begin(root)
+                            Call76.capture(this,recording,currentCameraPage(),!(mainControlsEnabled() && !proMic) && !(viewfinderControlsEnabled() && studioMuted))
                             exposureControl.begin(diagnosticName,protectedTake.takeId)
                             f12ProtectionStopRequested = false
                             crashSafeSegmentStopRequested = false
@@ -17176,6 +17177,7 @@ open class DevelopUgandaCameraActivity : AppCompatActivity(), SensorEventListene
 
                         is VideoRecordEvent.Finalize -> {
                             masterVideo.finish(event)
+                            Call76.finalise(this)
                             exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError(),
                                 crashSafeRestartPending && cameraActivityResumed && !releaseAfterRecordingFinalizes)
                             if (isStatusCamera()) {

@@ -17,7 +17,7 @@ save30(){
   fi
   if [[ -n "${observer:-}" ]]; then kill "$observer" 2>/dev/null || true; fi
   timeout 25s adb pull /sdcard/Pictures/develop.uganda/. skin-evidence/ || true
-  adb exec-out run-as com.sentongoharuna.pulse.camera75 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
+  adb exec-out run-as com.sentongoharuna.pulse.camera76 tar cf - -C files census53 | tar xf - -C skin-evidence/ || true
   adb logcat -d -s DU28 DU_DESIGN AndroidRuntime MediaCodecVideoRenderer TransformerInternal > skin-evidence/log.txt || true
 }
 trap save30 EXIT
@@ -25,7 +25,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera75)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera76)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 # Only handle an ANR belonging to the emulator launcher. Leave any app
 # failure in place so the screen capture and exit status still report it.
@@ -44,6 +44,22 @@ test -n "$runner"
 ) &
 observer=$!
 suite="${DU_LAYOUT_TEST:-skins30}"
+if [[ "$suite" == tool06 || "$suite" == gridfold ]]; then
+  if [[ "$suite" == gridfold ]]; then
+    adb shell wm size 1768x2208
+    adb shell wm density 380
+    sleep 5
+  fi
+  timeout 150s adb shell am instrument -w -e duCheck phone76 "$runner" | tee skin-evidence/phone76.txt
+  for page76 in Dialler Profile Settings Ringing Voice; do
+    adb exec-out run-as com.sentongoharuna.pulse.camera76 cat "files/$page76-76.png" > "skin-evidence/$page76-76.png"
+  done
+  grep -F "OK (1 device tests)" skin-evidence/phone76.txt
+  adb shell am force-stop com.sentongoharuna.pulse.camera76
+  adb shell wm size 1080x1920
+  adb shell wm density 400
+  sleep 5
+fi
 if [[ "$suite" == tool06 ]]; then
   timeout 120s adb shell am instrument -w -e duCheck calls74 "$runner" | tee skin-evidence/calls74.txt
   grep -F "OK (1 device tests)" skin-evidence/calls74.txt

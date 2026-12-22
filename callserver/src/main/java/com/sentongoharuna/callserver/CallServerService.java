@@ -160,7 +160,7 @@ public final class CallServerService extends Service {
             WebSocket prev=(wake?receivers:phones).put(who,ws);
             if(prev!=null && prev!=ws)prev.close(1008);
             Rooms75.Member m=policy.accounts.get(role+"/"+who);
-            ws.send(new JSONObject().put("type","registered").put("protocol",75).put("account",who)
+            ws.send(new JSONObject().put("type","registered").put("protocol",75).put("questions",true).put("account",who)
                 .put("business",m.issuer).put("turn",wake?null:Rooms75.turn(turnUrl,turnSecret,who,now)).toString());
             if(wake){presence();return;}
             settings(ws,who,e);

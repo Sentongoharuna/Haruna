@@ -32,6 +32,7 @@ class IslandInCallActivity:Activity(){
             val call=IslandInCallService.active()
             root.findViewWithTag<TextView>("phone67_timer")?.text=call?.let{
                 if(it.state==Call.STATE_RINGING)"Ringing · ${IslandPhone69.ringingSeconds(it)} s"
+                else if(it.state==Call.STATE_HOLDING)"On hold · "+Rules76.clock(Call76.held(it))
                 else "${IslandPhone78.state(it)} · ${IslandPhone78.duration(it)}"}
         }
         clock.postDelayed(this,1000)
@@ -99,14 +100,21 @@ class IslandInCallActivity:Activity(){
             if(last.isNotBlank())key(row(),"Call workspace"){
                 startActivity(Intent(this,IslandPhoneWorkspace69Activity::class.java).putExtra("number",last));finish()
             }
+            if(last.isNotBlank())key(row(),"Schedule a callback"){remind76(last)}
+            if(Call76.hasCamera())key(row(),"Return to camera",true){Call76.returnToCamera(this)}
             key(row(),"Back to dialler"){finish()};return
         }
         val state=call.state
         val identity=IslandPhone78.identity(this,call)
         val privateName=IslandPhone78.boolean(this,"privacy",true) &&
             (getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
-        if(identity.photo!=null && IslandPhone78.boolean(this,"photo",true) && !privateName)
-            root.addView(ImageView(this).apply{setImageURI(identity.photo);minimumHeight=dp(88)})
+        if(IslandPhone78.boolean(this,"photo",true) && !privateName){
+            val portrait=portrait76(Person76(0,identity.name,identity.number),86,identity.photo)
+            portrait.tap76{startActivity(Intent(this,DuRing76::class.java).putExtra("live",true))}
+            root.addView(portrait,LinearLayout.LayoutParams(dp(86),dp(86)).apply{gravity=Gravity.CENTER_HORIZONTAL})
+            if(Data76.repeated(this,identity.number))root.addView(text("Repeated caller · 3 or more recent attempts",true))
+        }
+        if(Call76.warn(this))root.addView(text("Recording · Answer may interrupt camera audio",true))
         if(Build.VERSION.SDK_INT>=31 && !privateName){
             val composer=call.details.extras?.getParcelable<android.net.Uri>(
                 android.telecom.TelecomManager.EXTRA_PICTURE_URI)
@@ -118,7 +126,7 @@ class IslandInCallActivity:Activity(){
         }
         root.addView(text(when(state){Call.STATE_RINGING->"Incoming call";Call.STATE_DIALING->"Dialling";
             Call.STATE_CONNECTING->"Connecting";Call.STATE_ACTIVE->"Call active · ${IslandPhone78.duration(call)}";
-            Call.STATE_HOLDING->"On hold";else->"Phone call"},true).apply{tag="phone67_timer"})
+            Call.STATE_HOLDING->"On hold";else->"Phone call"},true).apply{tag="phone67_timer";tap76{info76("Call time",Call76.timing(call))}})
         root.addView(text(if(privateName)"Private caller" else identity.name))
         root.addView(text((if(privateName)"Private number" else identity.number)+" · "+IslandPhone78.sim(this,call)))
         if(!privateName){
@@ -166,12 +174,26 @@ class IslandInCallActivity:Activity(){
         }
         if(state==Call.STATE_RINGING){
             root.addView(text("Ringing · ${IslandPhone69.ringingSeconds(call)} s"))
-            key(row(),"Answer",true){call.answer(0)}
+            key(row(),"Answer",true){Call76.answer(this){if(call.state==Call.STATE_RINGING)call.answer(0)}}
+            if(Build.VERSION.SDK_INT>=28 && !privateName && call.details.can(Call.Details.CAPABILITY_DEFLECT))
+                key(row(),"Redirect"){route76(call,true)}
             key(row(),"Decline"){call.reject(false,null)}
             key(row(),"Silence"){IslandInCallService.current?.silenceCallRinger()}
             renderOtherCalls(call)
 
             return
+        }
+        if(IslandInCallService.current?.waits76?.contains(call)==true){
+            val options=row()
+            fun decide(go:Boolean){IslandInCallService.current?.waits76?.remove(call);call.postDialContinue(go);render()}
+            key(options,"Send extension",true){decide(true)}
+            key(options,"Skip"){decide(false)}
+        }
+        if(!privateName && state==Call.STATE_ACTIVE){
+            val options=row()
+            key(options,"Telephone menus"){if(!Call76.locked(this))menu76(call)}
+            if(Build.VERSION.SDK_INT>=31 && (call.details.can(Call.Details.CAPABILITY_TRANSFER) ||
+                call.details.can(Call.Details.CAPABILITY_TRANSFER_CONSULTATIVE)))key(options,"Transfer"){route76(call,false)}
         }
         val diagnostics=IslandInCallService.current?.diagnostics().orEmpty()
         root.addView(text(if(diagnostics.isEmpty())"No network diagnostic reported" else
@@ -307,7 +329,7 @@ class IslandInCallActivity:Activity(){
                 root.addView(text("${person.name} · ${IslandPhone78.state(other)}"))
                 if(other.state==Call.STATE_RINGING){
                     val actions=row()
-                    key(actions,"Answer waiting",true){other.answer(0)}
+                    key(actions,"Answer waiting",true){Call76.answer(this){if(other.state==Call.STATE_RINGING)other.answer(0)}}
                     key(actions,"Decline waiting"){other.reject(false,null)}
                 }else if(other.state==Call.STATE_HOLDING){
                     key(row(),"Switch call"){other.unhold()}

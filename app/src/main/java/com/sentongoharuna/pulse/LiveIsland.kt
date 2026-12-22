@@ -301,6 +301,10 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
+        key(row(),"dial76","Dialler   ·   DU calls"){
+            if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
+            else message("Finish the take before opening the dialler")
+        }
         key(categories63,"camera63","Camera controls   ▾"){reveal63(camera63)}
         key(categories63,"layout63","Appearance and fold layout   ▾"){reveal63(layout63)}
         key(categories63,"widgets63","Widgets and signals   ▾"){reveal63(widgets63)}
@@ -867,6 +871,7 @@ internal class LiveIsland private constructor(
             visibleOwners.remove(this);return
         }
         if(!hasWindowFocus() || windowVisibility!=VISIBLE)return
+        runCatching{Call76.frame(a,camera())}
         if(width<=0 || height<=0){postDelayed(this,120);return}
         // Respect Clean and the existing camera's lock, including a GONE set by broadcast chrome.
         if(visibility==GONE || (a as? DevelopUgandaCameraActivity)?.islandSuppressed()==true ||
@@ -1293,6 +1298,7 @@ internal class LiveIsland private constructor(
             button("review",!rolling && enabled("review"),can)
             button("report",!rolling && enabled("report"),can)
             button("queue",!rolling && enabled("queue"),can)
+            button("dial76",!rolling,can)
             button("settings",!rolling,can)
         }
         if(now>=placeAt){updateBounds();placeAt=now+1150L}

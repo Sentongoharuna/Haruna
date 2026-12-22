@@ -26,9 +26,16 @@ class IslandConference69Activity:Activity(){
     private fun render(){root.removeAllViews()
         root.addView(tile("‹  Conference participants",true).apply{setOnClickListener{finish()}})
         val call=IslandInCallService.active()
+        if(Call76.locked(this)){root.addView(tile("Unlock to see participants"));return}
+        call?.conferenceableCalls?.forEach{other->
+            root.addView(tile("Rejoin "+IslandPhone78.identity(this,other).name,true).apply{
+                setOnClickListener{if(other in call.conferenceableCalls)call.conference(other)}
+            })
+        }
         if(call==null || call.children.isEmpty()){root.addView(tile("No active conference"));return}
         for(child in call.children){
             val who=IslandPhone78.identity(this,child)
+            root.addView(portrait76(Person76(0,who.name,who.number),56,who.photo),LinearLayout.LayoutParams(dp(56),dp(56)))
             root.addView(tile("${who.name} · ${IslandPhone78.state(child)} · ${IslandPhone78.sim(this,child)}"))
             if(child.details.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE))
                 root.addView(tile("Separate ${who.name}").apply{setOnClickListener{child.splitFromConference()}})

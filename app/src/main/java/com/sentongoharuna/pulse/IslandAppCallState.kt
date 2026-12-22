@@ -55,7 +55,7 @@ object IslandAppCallState {
     fun remoteAnswerLocal()=screen.get()?.answerNow()==true
     fun remoteAnswer():Boolean{
         val a=screen.get() ?:return false
-        if(stage!=Stage.RINGING || !a.canAnswer())return false
+        if(stage!=Stage.RINGING || !a.canAnswer() || Call76.warn(a))return false
         controlDevice="Remote · Android Telecom"
         return a.answerNow()
     }

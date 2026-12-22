@@ -157,7 +157,7 @@ class IslandAppTelecomService : Service() {
                 .setContentTitle("DU app call")
                 .setContentText("Open to view call details")
                 .build())
-            .setOngoing(true)
+            .setOngoing(true).setRequestPromotedOngoing(!incoming && Data76.settings(this,"live"))
             .setStyle(style).build()
     }
     fun mediaConnected() {

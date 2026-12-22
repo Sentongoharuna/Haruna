@@ -5072,6 +5072,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
                 ) {
                     is VideoRecordEvent.Start -> {
                         masterVideo.begin(root)
+                        Call76.capture(this,recording,DevelopUgandaCameraPage.LIVE,audioEnabled)
                         exposureControl.begin(liveRecordingName)
                         f12ProtectionStopRequested = false
                         recordStartMs =
@@ -5186,6 +5187,7 @@ class DevelopUgandaLiveActivity : AppCompatActivity() {
 
                     is VideoRecordEvent.Finalize -> {
                         masterVideo.finish(event)
+                            Call76.finalise(this)
                         exposureControl.end(event.recordingStats.recordedDurationNanos,event.hasError())
                         recording =
                             null

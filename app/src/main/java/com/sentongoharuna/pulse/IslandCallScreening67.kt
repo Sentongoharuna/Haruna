@@ -27,16 +27,21 @@ class IslandCallScreening67:CallScreeningService(){
             }
         }.getOrDefault(false)
         val group=IslandPhone67.get(this,"group",number)
-        val block=!trusted && (listed || (failed && IslandPhone67.screening(this,"blockFailed")) ||
-            (group.isNotBlank() && IslandPhone67.screening(this,"block.group.$group")))
+        fun bypass(k:String)=number.isNotBlank() && Data76.get(this,number,k)=="on"
+        val temporary=(Data76.get(this,number,"blockUntil").toLongOrNull() ?:0)>System.currentTimeMillis()
+        val bad=failed && !bypass("failed") && IslandPhone67.screening(this,"blockFailed")
+        val denied=group.isNotBlank() && !bypass("group") && IslandPhone67.screening(this,"block.group.$group")
+        val block=!trusted && (listed || temporary || bad || denied)
         val quiet=System.currentTimeMillis()<IslandPhone69.quietUntil(this)
+        val office=Data76.quiet(this) && !bypass("office")
         val silence=!trusted && !repeat && !block && Build.VERSION.SDK_INT>=29 &&
-            ((unknown && IslandPhone67.screening(this,"silenceUnknown")) || quiet)
-        val reason=when{trusted->"Trusted contact · allowed";block && listed->"Manually blocked"
-            block && failed->"Network number verification failed";block->"Blocked contact group"
-            repeat->"Repeated call · allowed to ring";quiet->"Temporary quiet period"
-            silence->"Unknown number silenced";else->"Allowed"}
+            ((unknown && !bypass("unknown") && IslandPhone67.screening(this,"silenceUnknown")) || quiet || office)
+        val reason=when{trusted->"Trusted contact · allowed";listed->"Manually blocked";temporary->"Temporary block"
+            bad->"Network number verification failed";denied->"Blocked contact group"
+            repeat->"Repeated call · allowed to ring";silence && quiet->"Temporary quiet period"
+            silence && office->"Outside office hours";silence->"Unknown number silenced";else->"Allowed"}
         IslandPhone69.screeningReason(this,number,reason)
+        Data76.event(this,number,"Screen · $reason")
         val reply=CallResponse.Builder()
         if(Build.VERSION.SDK_INT>=31 && !block)reply.setCallComposerAttachmentsToShow(
             CallResponse.CALL_COMPOSER_ATTACHMENT_PICTURE or
