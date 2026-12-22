@@ -63,6 +63,12 @@ internal class DuLiveText(private val a:IslandLanCallActivity) {
         panel.addView(composer)
         style()
     }
+    private var duringVideo=false
+    fun video78(on:Boolean,typing:Boolean){
+        (preset.parent as View).visibility=if(on && typing)View.GONE else View.VISIBLE
+        summary.visibility=if(on && typing)View.GONE else View.VISIBLE
+        if(on!=duringVideo){duringVideo=on;style()}
+    }
     private fun style(){
         val fg=if(contrast)Color.WHITE else skin.ink
         val accent=if(contrast)Color.YELLOW else skin.accent
@@ -74,6 +80,15 @@ internal class DuLiveText(private val a:IslandLanCallActivity) {
         }
         listOf(input,messages).forEach{it.setTextColor(fg);it.textSize=size.toFloat()}
         input.setHintTextColor(accent)
+        if(duringVideo && !contrast){
+            panel.background=a.shape76(slate76,line76,18)
+            summary.setTextColor(mint76);summary.textSize=14f;summary.setPadding(dp(6),0,dp(6),0)
+            messages.setTextColor(ice76);input.setTextColor(ice76);input.setHintTextColor(hint76)
+            input.background=a.shape76(night76,line76,14);input.pad76(9,3)
+            for(v in listOf(preset,options,send)){
+                v.background=a.shape76(night76,line76,14);v.setTextColor(mint76);v.minHeight=dp(44)
+            }
+        }
         prefs.edit().putInt("du74.size",size).putBoolean("du74.contrast",contrast)
             .putBoolean("du74.vibrate",vibrate).apply()
     }

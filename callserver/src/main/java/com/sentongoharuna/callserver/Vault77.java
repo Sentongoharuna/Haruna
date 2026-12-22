@@ -48,7 +48,7 @@ final class Vault77 {
     }
     static HeldCertificate create(String ip){
         String name=ip.startsWith("[")?ip.substring(1,ip.length()-1):ip;
-        return new HeldCertificate.Builder().commonName("DU Call Server 3.1")
+        return new HeldCertificate.Builder().commonName("DU Call Server 3.2")
             .addSubjectAlternativeName(name).duration(825,TimeUnit.DAYS).build();
     }
     HeldCertificate certificate(String ip)throws Exception{

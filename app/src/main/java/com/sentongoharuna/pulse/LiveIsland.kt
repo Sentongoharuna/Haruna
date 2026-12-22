@@ -273,6 +273,7 @@ internal class LiveIsland private constructor(
             textSize=12f;gravity=Gravity.CENTER;setTextColor(0xffb7cde3.toInt())
             setPadding(dp(3),dp(5),dp(3),dp(7))
         }
+        column.addView(VideoTile78(a),LinearLayout.LayoutParams(-1,dp(122)))
         column.addView(readout)
         column.addView(strip61,LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,dp(2),0,dp(4))})
         column.addView(report)
@@ -301,7 +302,7 @@ internal class LiveIsland private constructor(
             categories63.visibility=if(opening)VISIBLE else GONE
             if(!opening)for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
         }
-        key(row(),"dial76","Dialler   ·   DU 77"){
+        key(row(),"dial76","Dialler   ·   DU 78"){
             if(canLeave()){fold(false);a.startActivity(Intent(a,DuPhone76::class.java))}
             else message("Finish the take before opening the dialler")
         }

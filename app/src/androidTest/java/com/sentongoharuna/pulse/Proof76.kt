@@ -37,7 +37,7 @@ internal fun verify76(test:Instrumentation,app:Context){
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(bmp))
         }
-        File(app.filesDir,file+"-77.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(app.filesDir,file+"-78.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
         bmp.recycle()
     }
     val people=listOf("Amina Kato","Daniel Ouma","Grace Nakato","Irene Nanyonga","James Okello","Josephine Ali","Mark Ssenyonga","Patricia Naki","Sarah Musa","Tim Atim").mapIndexed{i,n->
@@ -134,6 +134,45 @@ internal fun verify76(test:Instrumentation,app:Context){
         ui{
             val transcript=pane.findViewWithTag<android.widget.TextView>("du77_messages").text.toString()
             check(transcript.contains("Delivered") && transcript.split("Yes, loud and clear.").size==2){"Delivery receipt or deduplication failed"}
+        }
+        fun waitFor(why:String,condition:()->Boolean){
+            for(i in 1..140){
+                var ready=false
+                ui{ready=condition()}
+                if(ready)return
+                check(!peer.failed){"Video peer failed while waiting for "+why}
+                Thread.sleep(150)
+            }
+            error("Timed out waiting for "+why)
+        }
+        fun button78(id:String){ui{check(pane.findViewWithTag<View>("du78_"+id).performClick())}}
+        ui{c.request78(false)}
+        waitFor("consent request"){peer.invitation}
+        ui{
+            check(!c.videoActive78() && c.cameraCount78()==0 && c.videoCount78()==0)
+            peer.acceptVideo()
+        }
+        waitFor("decoded moving video"){c.videoActive78() && c.videoCount78()>=3}
+        ui{
+            check(c.cameraCount78()==0)
+            val rect=android.graphics.Rect()
+            val stage=pane.findViewWithTag<View>("du78_stage")
+            val text=pane.findViewWithTag<View>("du74_composer")
+            check(stage.getGlobalVisibleRect(rect) && rect.height()>0)
+            check(text.getGlobalVisibleRect(rect) && rect.height()>=text.height-1)
+        }
+        snap(c,"Video")
+        button78("island")
+        button78("cam")
+        waitFor("emulator camera and return video"){c.cameraCount78()>2 && peer.receivedCamera>=2}
+        snap(c,"Both")
+        button78("cam")
+        waitFor("camera pause"){peer.off}
+        ui{check(c.active() && c.liveChannel() && c.videoActive78())}
+        button78("voice")
+        ui{
+            check(!c.videoActive78() && c.active() && c.liveChannel())
+            check(pane.findViewWithTag<android.widget.TextView>("du77_messages").text.contains("Delivered"))
             c.islandEnd()
         }
         Thread.sleep(500)
@@ -141,5 +180,5 @@ internal fun verify76(test:Instrumentation,app:Context){
         tap("connect")
         ui{c.forgetServer()}
     }finally{ui{c.finish();peer.release()}}
-    println("DU Phone 77 · two accounts, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
+    println("DU Phone 78 · two accounts, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
 }

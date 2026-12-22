@@ -708,6 +708,9 @@ class CameraIslandService:Service() {
             host.addView(ImageView(this).apply { setImageBitmap(bitmap); scaleType=ImageView.ScaleType.CENTER_CROP },
                 LinearLayout.LayoutParams(px15(52),px15(52)))
         }
+        if(!privateName && stage==IslandAppCallState.Stage.ACTIVE){
+            host.addView(VideoTile78(this),LinearLayout.LayoutParams(-1,px15(144)))
+        }
         val contact=if(privateName)null else DuDirectory.number(this,IslandAppCallState.peerHandle)
         host.addView(text("Caller · $who",14f,contact?.let{DuDirectory.colour(IslandPhone67.get(this,"colour",it),look.ink)} ?: look.ink))
         if(!privateName) {

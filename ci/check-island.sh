@@ -13,7 +13,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell setprop debug.hwui.renderer skiagl
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera77)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera78)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
 test -n "$runner"
 timeout 35m adb shell am instrument -w -e duCheck island15 "$runner" | tee island-checks/checks.txt
 grep -F 'OK (8 device tests)' island-checks/checks.txt

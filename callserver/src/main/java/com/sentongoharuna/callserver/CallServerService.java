@@ -86,7 +86,10 @@ public final class CallServerService extends Service {
 
     static final class Relay extends WebSocketServer {
         final Vault77 vault;
-        final Set<WebSocket> modern=new HashSet<>();
+        final Set<WebSocket> modern=new HashSet<>(),videoClients=new HashSet<>();
+        synchronized int videoCount(){
+            int count=0;for(WebSocket ws:phones.values())if(videoClients.contains(ws))count++;return count;
+        }
         public synchronized void persist()throws Exception{
             if(vault!=null)vault.save("accounts",policy.snapshot());
         }
@@ -223,7 +226,7 @@ public final class CallServerService extends Service {
                         return a!=null && a.owner.equals(m.owner);
                     }).min(String::compareTo).orElse(h).equals(h);
                     list.put(new JSONObject().put("handle",h).put("number",selected?m.number:"").put("busy",busy.contains(h))
-                        .put("push",!phones.containsKey(h)).put("move",move.contains(h)));
+                        .put("video78",videoClients.contains(phones.get(h))).put("push",!phones.containsKey(h)).put("move",move.contains(h)));
                 }
                 if(entry.getValue().isOpen())entry.getValue().send(new JSONObject().put("type","presence")
                     .put("devices",connected).put("wake",receivers.containsKey(entry.getKey())).put("list",list).toString());
@@ -249,7 +252,8 @@ public final class CallServerService extends Service {
                 !policy.authenticate(pin,nonce,who,role,e.optString("ticket"),e.optString("pub"),e.optString("signature"),now)){
                 ws.close(1008,"Device invitation rejected");return;
             }
-            if(e.optInt("v")==77)modern.add(ws);
+            if(e.optInt("v")>=77)modern.add(ws);
+            if(e.optInt("v")==78 && role.equals("phone") && e.optBoolean("video78"))videoClients.add(ws);
             persist();
             pending.remove(ws);accounts.put(ws,who);
             boolean wake=role.equals("wake");
@@ -257,7 +261,7 @@ public final class CallServerService extends Service {
             if(prev!=null && prev!=ws)prev.close(1008);
             Rooms75.Member m=policy.accounts.get(role+"/"+who);
             ws.send(new JSONObject().put("type","registered").put("protocol",75).put("questions",true).put("account",who)
-                .put("generation",77).put("owner",m.owner).put("number",m.number)
+                .put("generation",78).put("owner",m.owner).put("number",m.number)
                 .put("business",m.issuer).put("turn",wake?null:Rooms75.turn(turnUrl,turnSecret,who,now)).toString());
             if(wake){
                 presence();
@@ -353,6 +357,8 @@ public final class CallServerService extends Service {
                 }
                 e.put("from",from);e.remove("issuerKey");e.remove("issuer");
                 if(kind.equals("offer") && room.mode.equals("call")){
+                    // An invitation describes intent only. Consent and video travel over the call.
+                    if(!videoClients.contains(ws) || !videoClients.contains(target))e.remove("video78");
                     Rooms75.Member account=policy.accounts.get("phone/"+from);
                     if(account.issuer)e.put("issuerKey",account.pub).put("issuer",from);
                 }
@@ -373,7 +379,7 @@ public final class CallServerService extends Service {
         }
         volatile String lastFlag="";
         @Override public synchronized void onClose(WebSocket ws,int code,String reason,boolean remote){
-            pending.remove(ws);open.remove(ws);modern.remove(ws);
+            pending.remove(ws);open.remove(ws);modern.remove(ws);videoClients.remove(ws);
             String name=accounts.remove(ws);
             if(name!=null){
                 if(phones.remove(name,ws)){
