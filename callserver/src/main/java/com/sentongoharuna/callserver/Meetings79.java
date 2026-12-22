@@ -80,6 +80,7 @@ final class Meetings79 {
         }
         JSONObject e=out("state",r.id).put("host",r.host).put("members",list)
             .put("share",r.speaker).put("vote",r.request).put("requester",r.requester).put("captions",r.all());
+        e.put("plan83",r.plan.split("/",2)[0]);
         e.put("topics",r.topics).put("topic",r.topic).put("elapsed82",r.elapsed()).put("running82",r.tick!=0)
             .put("minutes",r.minutes).put("approved",r.canNote()).put("permits",r.permits.size());
         e.put("locked",r.locked).put("hands",new JSONArray(r.hands)).put("turn",r.turn);
@@ -159,7 +160,7 @@ final class Meetings79 {
     void offline(String who,long now)throws Exception{
         withdraw(who);
         Room r=active.get(who);if(r==null)return;
-        r.lower(who);Person p=r.members.get(who);p.pause();p.away=now+35000;p.mic=false;p.camera=false;
+        r.lower(who);Person p=r.members.get(who);p.pause();p.away=now+(r.plan.isEmpty()?35000:60000);p.mic=false;p.camera=false;
         r.changed();roster(r);
     }
     void revoke(String h)throws Exception{

@@ -43,7 +43,7 @@ internal fun verify76(test:Instrumentation,app:Context){
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(bmp))
         }
-        File(app.filesDir,file+"-82.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(app.filesDir,file+"-83.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
         bmp.recycle()
     }
     val people=listOf("Amina Kato","Daniel Ouma","Grace Nakato","Irene Nanyonga","James Okello","Josephine Ali","Mark Ssenyonga","Patricia Naki","Sarah Musa","Tim Atim").mapIndexed{i,n->
@@ -232,6 +232,15 @@ internal fun verify76(test:Instrumentation,app:Context){
         waitFor("calendar label refreshed"){pane.findViewWithTag<android.widget.TextView>("du82_calendar_title")?.text=="Site planning review"}
         snap(c,"Calendar");action80("back")
         action80("move");snap(c,"Move")
+        val conflict83=ContentUris.withAppendedId(Events.CONTENT_URI,ContentUris.parseId(requireNotNull(provider.insert(Events.CONTENT_URI,ContentValues().apply{
+            put(Events.CALENDAR_ID,ContentUris.parseId(cal82));put(Events.TITLE,"Private fixture")
+            put(Events.DTSTART,at81);put(Events.DTEND,at81+3600000);put(Events.EVENT_TIMEZONE,"Africa/Kampala")
+        }))))
+        check(Slots83.clashes(at81,Slots83.read(c,at81,ContentUris.parseId(event82))))
+        action80("availability")
+        waitFor("calendar alternatives"){planner.choices83.isNotEmpty() && planner.choices83.first()>=at81+3600000}
+        snap(c,"Alternatives");action80("slot0")
+        provider.delete(conflict83,null,null)
         ui{planner.reschedule81(at81,at81+60000)}
         waitFor("one rescheduled date"){planner.rows.first().getLong("at")==at81+60000 && peer.plans80.optJSONObject(0)?.optLong("at")==at81+60000}
         fun calendarTime82()=provider.query(event82,arrayOf(Events.DTSTART),null,null,null)?.use{if(it.moveToFirst())it.getLong(0) else 0L}
@@ -270,11 +279,56 @@ internal fun verify76(test:Instrumentation,app:Context){
         check(MeetingReminder80.choices(c,planId)==listOf(60,15,10))
         check(MeetingReminder80.offsets(c)==listOf(10))
         snap(c,"Personal");action80("default82");action80("back")
+        val desk=planner.desk83
+        fun click83(name:String){ui{check(requireNotNull(pane.findViewWithTag<View>("du83_"+name)){name}.performClick())}}
+        fun cmd83(op:String,change:(JSONObject)->Unit={}){ui{desk.post(scheduled,op,change)}}
+        fun reply83(remote:DuPeer77,op:String,key:String,value:Boolean){
+            remote.send(JSONObject().put("type","plan80").put("op",op).put("id",planId).put("item",key).put("on",value).toString())
+        }
+        val due83=(System.currentTimeMillis()+86400000)/60000*60000
+        action80("work")
+        cmd83("task83"){it.put("text","Check the handover drawings").put("to","office").put("due",due83)}
+        waitFor("delegated action"){items83(planner.rows.first(),"tasks83").size==1 && items83(peer.plans80.getJSONObject(0),"tasks83").size==1}
+        val firstTask=items83(planner.rows.first(),"tasks83").first().getString("key")
+        reply83(peer,"done83",firstTask,true)
+        waitFor("participant completes task"){items83(planner.rows.first(),"tasks83").first().optBoolean("done")}
+        cmd83("task83"){it.put("text","Confirm the next site visit").put("to","studio").put("due",due83+7200000)}
+        waitFor("assigned reminder"){Follow83.next(c)==due83+3600000}
+        val secondTask=items83(planner.rows.first(),"tasks83")[1].getString("key")
+        click83("done_"+secondTask)
+        waitFor("completion cancels reminder"){Follow83.next(c)==0L}
+        click83("done_"+secondTask)
+        waitFor("reopen restores reminder"){Follow83.next(c)==due83+3600000}
+        snap(c,"Tasks")
+        click83("tabRecap")
+        cmd83("summary83"){it.put("text","The team approved the drawings. The organiser will confirm the next site visit.")}
+        waitFor("recap shared"){planner.rows.first().has("summary83") && peer.plans80.getJSONObject(0).has("summary83")}
+        val summaryKey=planner.rows.first().getJSONObject("summary83").getString("key")
+        reply83(peer,"review83",summaryKey,false)
+        waitFor("revision requested"){planner.rows.first().getJSONObject("summary83").optBoolean("revise")}
+        reply83(peer,"review83",summaryKey,true)
+        reply83(third,"review83",summaryKey,true)
+        waitFor("approved by all three"){planner.rows.first().getJSONObject("summary83").optBoolean("approved")}
+        snap(c,"Summary")
+        click83("tabFiles")
+        val file83="SITE HANDOVER   /   04\n\n1   Inspect the west entrance.\n\n2   Review the drawing set with the contractor.\n\n3   Agree a date for the next inspection."
+        ui{desk.documents.share(planId,"Site notes.txt","text/plain",file83.toByteArray())}
+        waitFor("shared file index"){items83(planner.rows.first(),"files83").size==1 && items83(peer.plans80.getJSONObject(0),"files83").size==1}
+        val fileKey=items83(planner.rows.first(),"files83").first().getString("key")
+        peer.send(JSONObject().put("type","plan80").put("op","read83").put("id",planId).put("item",fileKey).toString())
+        waitFor("other device downloads same bytes"){peer.file83==file83}
+        snap(c,"Files")
+        action80("back")
         ui{planner.revoke("studioeast")}
         waitFor("second invite removed"){planner.rows.first().getJSONObject("links").length()==1}
         ui{planner.revoke("office")}
         waitFor("revoke on both devices"){!planner.rows[0].getJSONObject("links").has("office") && peer.plans80.length()==0}
+        ui{planner.invite("office")}
+        waitFor("named poll guest"){peer.plans80.length()==1 && planner.rows.first().getJSONObject("links").length()==1}
+        ui{planner.invite("studioeast")}
+        waitFor("two named guests"){third.plans80.length()==1 && planner.rows.first().getJSONObject("links").length()==2}
         ui{planner.route("agenda")}
+        snap(c,"Dashboard");click83("my");snap(c,"Follow");action80("back")
         snap(c,"Meetings")
         action80("reminders");action80("min30");action80("min5")
         ui{
@@ -327,6 +381,27 @@ internal fun verify76(test:Instrumentation,app:Context){
         }
         Thread.sleep(1400)
         snap(c,"Group")
+        action79("workspace")
+        click83("open_"+fileKey)
+        waitFor("document on live video"){desk.documents.text==file83}
+        if(wide)click83("widen")
+        snap(c,"Multitask")
+        click83("dismiss");click83("tabPoll")
+        cmd83("ask83"){it.put("text","Which day works for the next inspection?").put("options",org.json.JSONArray(listOf("Monday","Wednesday","Friday")))}
+        waitFor("live poll ready"){planner.rows.first().has("poll83") && peer.plans80.getJSONObject(0).has("poll83")}
+        val ballot=planner.rows.first().getJSONObject("poll83").getString("key")
+        fun vote83(remote:DuPeer77,n:Int){
+            remote.send(JSONObject().put("type","plan80").put("op","vote83").put("id",planId).put("item",ballot).put("choice",n).toString())
+        }
+        click83("vote1");vote83(peer,0);vote83(third,1)
+        waitFor("poll results"){
+            val counts=planner.rows.first().getJSONObject("poll83").getJSONArray("counts")
+            counts.getInt(0)==1 && counts.getInt(1)==2 && peer.plans80.getJSONObject(0).getJSONObject("poll83").getJSONArray("counts").getInt(1)==2
+        }
+        snap(c,"Poll")
+        cmd83("close83"){it.put("item",ballot)}
+        waitFor("closed poll"){planner.rows.first().getJSONObject("poll83").optBoolean("closed")}
+        action79("chat")
         ui{group.command("moderate","office",true)}
         val roomPanel=group.stage.room82
         waitFor("moderator"){roomPanel.moderator("office") && roomPanel.duration("office")>0}
@@ -396,6 +471,13 @@ internal fun verify76(test:Instrumentation,app:Context){
         }
         waitFor("automatic recovery without camera restart"){group.mesh?.voice81==false && group.mesh?.people?.get("studio")?.cam==false}
         snap(c,"Restored")
+        val priorSession=group.mesh!!.id
+        ui{c.change77(true);check(group.reconnecting83)}
+        waitFor("network transition rejoins same room"){
+            group.active && !group.reconnecting83 && group.mesh?.id==priorSession && group.mesh?.online?.size==2 &&
+                group.mesh?.people?.get("studio")?.cam==false && group.mesh?.people?.get("studio")?.mic==false
+        }
+        snap(c,"Rejoined")
         ui{group.command("remove","studioeast")}
         waitFor("member removal"){group.mesh?.people?.size==2 && third.room==null}
         ui{group.leave(true)}
@@ -409,11 +491,13 @@ internal fun verify76(test:Instrumentation,app:Context){
         action80("reports");snap(c,"Report")
         val reports=Reports81.rows(c)
         check(reports.first().optInt("restores")>=2)
-        File(c.filesDir,"Meeting82.pdf").outputStream().use{MeetingExport82.pdf(reports,it)}
-        File(c.filesDir,"Meeting82.xlsx").outputStream().use{MeetingExport82.workbook(reports,it)}
-        check(File(c.filesDir,"Meeting82.pdf").length()>500)
-        java.util.zip.ZipFile(File(c.filesDir,"Meeting82.xlsx")).use{check(it.getEntry("xl/worksheets/sheet1.xml")!=null)}
+        File(c.filesDir,"Meeting83.pdf").outputStream().use{MeetingExport82.pdf(reports,it)}
+        File(c.filesDir,"Meeting83.xlsx").outputStream().use{MeetingExport82.workbook(reports,it)}
+        check(File(c.filesDir,"Meeting83.pdf").length()>500)
+        java.util.zip.ZipFile(File(c.filesDir,"Meeting83.xlsx")).use{check(it.getEntry("xl/worksheets/sheet1.xml")!=null)}
         action80("back");action80("minutes");snap(c,"Minutes");ui{planner.close()}
+        cmd83("revoke"){it.put("to","office")}
+        waitFor("remove reissued access"){peer.plans80.length()==0}
         peer.plan80("save")
         waitFor("second host schedule"){peer.plans80.length()==1}
         peer.plan80("issue")
@@ -443,5 +527,5 @@ internal fun verify76(test:Instrumentation,app:Context){
         tap("connect")
         ui{c.forgetServer()}
     }finally{ui{c.finish();peer.release();third.release()}}
-    println("DU Phone 82 · scheduled host and guest, link revocation, waiting room, participant data, meeting lock, three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
+    println("DU Phone 83 · scheduled host and guest, link revocation, waiting room, participant data, meeting lock, three accounts and video mesh, pinned TLS, saved key, DU ID, WebRTC text delivery and duplicate suppression · wide="+wide)
 }

@@ -176,7 +176,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             .setNegativeButton("Cancel",null).show()
     }
     private fun join(room:String){
-        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 4.3 and finish any other call");return}
+        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 4.4 and finish any other call");return}
         if(!canShare()){show("Return to the unlocked phone and finish recording first");return}
         pending=room.ifEmpty{"new"}
         if(!send(packet(if(room.isEmpty())"create" else "join",room))){pending="";show("Reconnect to the server");return}
@@ -186,7 +186,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     }
     fun create()=join("")
     fun start(){
-        if(!a.canJoin79()){show("Sign in to DU Call Server 4.3 first");return}
+        if(!a.canJoin79()){show("Sign in to DU Call Server 4.4 first");return}
         val ok=a.groupMic79()
         val dialog=AlertDialog.Builder(a).setTitle("Start a group call")
             .setMessage("Invite up to three online people. Your camera and microphone start off. "+
@@ -223,7 +223,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         if(!admin){show("Ask the host for an invitation");return}
         if(current.people.size>=4){show("All four seats are in use");return}
         val options=(a.groupPeers79-current.people.keys-DuDirectory.busy).sorted()
-        if(options.isEmpty()){show("No other Camera 82 phones online");return}
+        if(options.isEmpty()){show("No other Camera 83 phones online");return}
         select("Invite to this call",options.map{"@"+it}){invite(options[it])}
     }
     fun event(e:JSONObject){
@@ -312,6 +312,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         val previous=m.turn81
         val lastKey=room82.vote
         val wasVoice=m.voice81
+        stage.plan83=e.optString("plan83")
         room82.receive(e)
         if(lastKey!=room82.vote){
             consent82?.dismiss();consent82=null;draft82=""
@@ -566,6 +567,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     fun button(which:String){
         if(!active)return
         when(which){
+            "workspace"->stage.open83()
             "room82"->stage.roomTab82()
             "minuteAsk"->if(mesh?.people?.size==1)show("Invite someone first")else ask82("")
             "minuteReview"->ask82(room82.vote)
@@ -605,7 +607,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         override fun run(){
             val m=mesh ?:return
             val elapsed=(now-started)/1000
-            if(lost!=0L && now-lost>35000L){leave(false);a.show("Meeting connection expired");return}
+            if(lost!=0L && now-lost>(if(stage.plan83.isEmpty())35000L else 60000L)){leave(false);a.show("Meeting connection expired");return}
             if(Call76.locked(a) || IslandInCallService.active()!=null){
                 interrupt()
             }
@@ -664,8 +666,9 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         interrupt();mesh?.visible=false
         val m=mesh ?:return
         m.suspend79()
-        show("Reconnecting · up to 35 seconds")
+        show(if(stage.plan83.isEmpty())"Reconnecting · up to 35 seconds" else "Reconnecting · holding your seat for 60 seconds")
     }
+    val reconnecting83 get()=lost!=0L
     fun rejoin(){
         if(active && lost!=0L){mesh?.visible=a.visible79();send("rejoin")}
     }
@@ -680,6 +683,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         clearVote();endScreen(false);pauseCamera(false)
         mic=false;microphone?.setEnabled(false);microphone=null
         mesh=null;m.close()
+        a.planner80.desk83.documents.clear()
         waiting=emptyList();locked80=false;seen.clear();history.clear();stage.clear()
         blocked=false;focus="";host="";lost=0;started=0;lastBanner=0;rejected=""
         a.closeMedia79();a.groupChanged79(false);a.show(reason)

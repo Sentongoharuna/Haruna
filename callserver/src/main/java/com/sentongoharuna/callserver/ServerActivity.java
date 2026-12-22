@@ -53,7 +53,7 @@ public final class ServerActivity extends Activity {
             TextView info=area.findViewWithTag("delivery82");
             if(info!=null && relay!=null){
                 int n=relay.pending82();
-                info.setText(n==0?"✓   Meeting updates delivered":"↻   "+n+" updates awaiting delivery");
+                info.setText((n==0?"✓   Meeting updates delivered":"↻   "+n+" updates awaiting delivery")+"\n"+relay.activity83());
             }
         }
         if(area!=null && page==2){
@@ -124,7 +124,7 @@ public final class ServerActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();
-        TextView small=text("DEVELOP UGANDA    /    SERVER  4.3",12,MINT,true);small.setLetterSpacing(.09f);
+        TextView small=text("DEVELOP UGANDA    /    SERVER  4.4",12,MINT,true);small.setLetterSpacing(.09f);
         add(body,small,28,3);add(body,text("DU Call Server",29,INK,true),46,16);
         LinearLayout card=box(false);card.setBackground(plate(0xff102b35,0xff285453,22));
         card.setPadding(dp(17),dp(16),dp(17),dp(14));
@@ -168,7 +168,7 @@ public final class ServerActivity extends Activity {
         }else{
             note("Four seats per room. Hosts approve entry and choose who speaks next. A participant change stops captions and sharing.");
             heading("Meeting activity");
-            note("Moderators can manage entry and speaking turns. Private minutes and reports stay on the phone.");
+            note("Shared files are encrypted on this host. Private minutes and reports remain on each phone.");
             TextView recovery=text("",15,MINT,true);recovery.setTag("delivery82");
             recovery.setBackground(plate(0xff102b35,0xff285453,14));recovery.setPadding(dp(14),dp(12),dp(14),dp(12));
             add(area,recovery,-2,14);
@@ -257,7 +257,7 @@ public final class ServerActivity extends Activity {
     private void receiver(){
         heading("Calls while Camera is closed");
         TextView st=text(WakeService.state,17,MINT,true);st.setTag("receiver77");add(area,st,-2,12);
-        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 82 account. Keep this service connected.");
+        note("For calls and schedule changes, paste a notification receiver invitation for your Camera 83 account. Keep this service connected.");
         EditText code=field("Receiver invitation",true);
         action("Start call alerts",true,()->{
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){

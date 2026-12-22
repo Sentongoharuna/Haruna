@@ -45,16 +45,18 @@ internal class DuPeer77(code:String):WebSocketClient(URI("wss://127.0.0.1:8765/v
                 val signer=Signature.getInstance("SHA256withECDSA")
                 signer.initSign(key.private)
                 signer.update(Device75.proof(cfg[3],e.getString("nonce"),cfg[1],cfg[2]).toByteArray())
-                send(JSONObject().put("type","hello").put("v",82).put("video78",true).put("account",cfg[1]).put("role",cfg[2])
+                send(JSONObject().put("type","hello").put("v",83).put("video78",true).put("account",cfg[1]).put("role",cfg[2])
                     .put("ticket",cfg[4]).put("pub",Device75.hex(key.public.encoded))
                     .put("signature",Device75.hex(signer.sign())).toString())
             }
             "registered"->{duId=e.getString("number");login.countDown()}
             "plan80"->if(e.optString("op")=="list")plans80=e.getJSONArray("rows")
+                else if(e.optString("op")=="part83" && e.has("bytes"))file83=String(android.util.Base64.decode(e.getString("bytes"),android.util.Base64.NO_WRAP),Charsets.UTF_8)
             "group79"->main.post{if(!done)groupEvent(e)}
             "rtc"->if(e.optString("from")=="studio")main.post{if(!done)accept(e)}
         }
     }
+    @Volatile var file83=""
     @Volatile var plans80=org.json.JSONArray()
     fun plan80(op:String){
         val e=JSONObject().put("type","plan80").put("op",op).put("to","studio")

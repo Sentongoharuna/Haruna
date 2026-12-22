@@ -41,6 +41,51 @@ internal class StageTab59(c:Context):Button(c){
 internal class Workflow59(private val a:Activity):LinearLayout(a){
     private val d=resources.displayMetrics.density
     private fun px(n:Int)=(d*n+.5f).toInt()
+    private val faces83=java.util.IdentityHashMap<TextView,android.graphics.drawable.Drawable>()
+    private var step83="home"
+    private val prefs83=a.duSharedPreferences("du.workflow83",Context.MODE_PRIVATE)
+    private fun style83(){
+        val keys=listOf("icons","labels","contrast","feedback")
+        val names=arrayOf("Illustrated controls","Larger labels","High contrast outlines","Touch feedback")
+        val defaults=listOf(true,false,false,true)
+        val values=BooleanArray(4){prefs83.getBoolean(step83+keys[it],defaults[it])}
+        fun save(reset:Boolean){
+            val edit=prefs83.edit()
+            keys.forEachIndexed{i,k->if(reset)edit.remove(step83+k)else edit.putBoolean(step83+k,values[i])}
+            edit.apply()
+            for(i in 0 until childCount){
+                val r=getChildAt(i) as? LinearLayout ?:continue
+                for(j in 0 until r.childCount){
+                    val t=r.getChildAt(j) as? TextView ?:continue
+                    val key=t.tag as? String ?:continue
+                    if(key.startsWith("wf59_"))decorate83(t,key.removePrefix("wf59_"))
+                }
+            }
+        }
+        android.app.AlertDialog.Builder(a).setTitle((if(step83=="home")"Home" else Field58.steps[step83.toInt()])+" appearance")
+            .setMultiChoiceItems(names,values){_,i,on->values[i]=on}
+            .setPositiveButton("Apply"){_,_->save(false)}.setNeutralButton("Reset"){_,_->save(true)}.setNegativeButton("Back",null).show()
+    }
+    private fun decorate83(t:TextView,id:String){
+        val icon=when{
+            id.startsWith("list") || id=="check"->"tasks"
+            id.startsWith("monitor")->"monitor"
+            id=="controls" || id.startsWith("more") || id=="style"->"options63"
+            id=="open" || id=="studio"->"open"
+            id=="widget"->"reports"
+            else->""
+        }
+        val graphics=prefs83.getBoolean(step83+"icons",true)
+        if(icon.isNotBlank() && graphics && resources.configuration.screenWidthDp>=360){
+            t.setPadding(px(5),0,px(4),0);t.mark82(icon,accent,if(resources.configuration.screenWidthDp>=600)18 else 14)
+        }else t.setCompoundDrawablesRelative(null,null,null,null)
+        val bigger=prefs83.getBoolean(step83+"labels",false)
+        if(android.os.Build.VERSION.SDK_INT>=26)t.setAutoSizeTextTypeUniformWithConfiguration(10,if(bigger)18 else 14,1,TypedValue.COMPLEX_UNIT_SP)
+        else t.textSize=if(bigger)15f else 12f
+        if(!faces83.containsKey(t))faces83[t]=t.background
+        t.background=if(prefs83.getBoolean(step83+"contrast",false))shape(0xff08131d.toInt(),accent)
+            else faces83[t]
+    }
     private val fg=0xffeef3f8.toInt()
     private val pale=0xffb2c5d5.toInt()
     private val accent=0xff9adbf7.toInt()
@@ -80,7 +125,8 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
                 else->shape(0xff111e2a.toInt(),0xff415567.toInt())
             })
         }
-        t.setOnClickListener{WorkflowTouch.action(it);action()}
+        decorate83(t,id)
+        t.setOnClickListener{if(prefs83.getBoolean(step83+"feedback",true))WorkflowTouch.action(it);action()}
         row.addView(t,LayoutParams(0,px(48),weight).apply{if(row.childCount>0)marginStart=px(if(mode==2)2 else 6)})
         return t
     }
@@ -121,9 +167,11 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             button.contentDescription=if(expanded)"Collapse camera tools" else "Expand camera tools"
         }
         key(more,"more","All tools",2){expanded=!expanded;update()}
+        key(more,"view83","Style",2,false,.65f){style83()}
         update()
     }
     fun stage(index:Int,controls:View,check:()->Unit){
+        step83=index.toString()
         val p=DevelopUgandaModeProfiles.selected(a).page
         val r=row(0)
         controls.visibility=View.GONE
@@ -135,6 +183,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             controls.visibility=if(show)View.VISIBLE else View.GONE
             findViewWithTag<TextView>("wf59_more"+index).text=if(show)"Options  −" else "Options  +"
         }
+        key(r,"view83_"+index,"Style",2,false,.68f){style83()}
         setPadding(0,px(2),0,px(8))
     }
 }

@@ -47,6 +47,14 @@ internal class ToolFace60(private val host:View):Drawable(){
             pen.strokeWidth=d*(if(active)1.18f else .64f)
             pen.color=if(active)Color.WHITE else if(host.isEnabled)0xd9ffffff.toInt() else 0x90ffffff.toInt()
             c.drawRoundRect(box,rad,rad,pen)
+            if(host.isEnabled && box.width()>36*d && h>19*d){
+                pen.strokeWidth=.87f*d
+                val span=minOf(4*d,box.width()*.09f)
+                val cy=box.centerY()
+                pen.color=if(active)Color.WHITE else 0xacffffff.toInt()
+                c.drawLine(box.left,cy-span,box.left,cy+span,pen)
+                c.drawLine(box.right,cy-span,box.right,cy+span,pen)
+            }
             if(active){
                 val x=box.centerX()
                 pen.strokeCap=Paint.Cap.ROUND

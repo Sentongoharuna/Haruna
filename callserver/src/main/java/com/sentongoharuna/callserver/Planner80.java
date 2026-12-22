@@ -13,6 +13,16 @@ final class Planner80 {
     private final Meetings79 groups;
     private final Meetings79.Dispatch send;
     private final Store store;
+    final Files83 files=new Files83();
+    String activity83(){
+        int actions=0,docs=0;
+        for(Iterator<String> it=plans.keys();it.hasNext();){
+            JSONObject p=plans.optJSONObject(it.next());JSONArray t=p.optJSONArray("tasks83"),f=p.optJSONArray("files83");
+            if(t!=null)for(int i=0;i<t.length();i++)if(!t.optJSONObject(i).optBoolean("done"))actions++;
+            if(f!=null)docs+=f.length();
+        }
+        return actions+" open tasks    ·    "+docs+" files";
+    }
     private JSONObject plans=new JSONObject();
     private JSONObject pending=new JSONObject();
     Planner80(Rooms75 a,Meetings79 g,Meetings79.Dispatch d,Store s){
@@ -77,7 +87,8 @@ final class Planner80 {
     private JSONObject view(JSONObject p,String who,long at)throws Exception{
         JSONObject x=new JSONObject();
         for(String k:new String[]{"id","owner","title","wall","zone","repeat"})x.put(k,p.getString(k));
-        x.put("at",at).put("dates",dates(p,at+7200000));
+        x.put("at",at).put("dates",at==0?new JSONArray():dates(p,at+7200000));
+        Work83.view(p,x,who);
         if(p.has("moves"))x.put("moves",p.getJSONObject("moves"));
         x.put("topics",p.has("topics")?p.getJSONArray("topics"):new JSONArray());
         x.put("revision",p.optInt("revision"));
@@ -102,14 +113,15 @@ final class Planner80 {
         return x;
     }
     private void list(String who,long now,String focus,String message)throws Exception{
-        JSONArray rows=new JSONArray();
+        JSONArray rows=new JSONArray(),past=new JSONArray();
         for(Iterator<String> it=plans.keys();it.hasNext();){
             JSONObject p=plans.getJSONObject(it.next());
             if(!eligible(p,who))continue;
             long at=occurrence(p,now);
             if(at>0)rows.put(view(p,who,at));
+            else if(Work83.retained(p,now))past.put(view(p,who,0));
         }
-        send.deliver(who,out("list").put("rows",rows).put("focus",focus).put("notice",message));
+        send.deliver(who,out("list").put("rows",rows).put("past83",past).put("focus",focus).put("notice",message));
     }
     private Set<String> affected(JSONObject p)throws Exception{
         Set<String> result=new HashSet<>();
@@ -120,7 +132,13 @@ final class Planner80 {
     private void commit(JSONObject next)throws Exception{commit(next,pending);}
     private void commit(JSONObject next,JSONObject notifications)throws Exception{
         store.write(new JSONObject().put("schedules82",next).put("updates82",notifications).toString());
+        JSONObject prev=plans;
         plans=next;pending=notifications;
+        for(Iterator<String> it=prev.keys();it.hasNext();){
+            String k=it.next();if(next.has(k))continue;
+            JSONArray docs=prev.optJSONObject(k).optJSONArray("files83");
+            if(docs!=null)for(int i=0;i<docs.length();i++)files.discard(docs.getJSONObject(i).getString("key"));
+        }
     }
     int queued82(){return pending.length();}
     private JSONObject delivery(JSONObject event)throws Exception{
@@ -153,6 +171,10 @@ final class Planner80 {
                 op.equals("topics")?"Meeting agenda changed":op.equals("delete")?"Meeting cancelled":
                 op.equals("revoke") && h.equals(guest)?"Invitation cancelled":
                 op.equals("issue") && h.equals(guest)?"New meeting invitation":"";
+            if(op.equals("task83") || op.equals("edit83"))notice="Meeting tasks updated";
+            if(op.equals("summary83"))notice="Meeting summary ready for review";
+            if(op.equals("part83"))notice="Meeting file added";
+            if(op.equals("ask83"))notice="New meeting poll";
             if(op.equals("move"))notice="Meeting time changed";
             if(!notice.isEmpty())q.put(h+"/"+id,new JSONObject().put("id",id).put("to",h)
                 .put("key",key(h)).put("stamp",Meetings79.uuid()).put("notice",notice).put("until",now+30L*86400000));
@@ -166,16 +188,18 @@ final class Planner80 {
             String id=it.next();JSONObject p=next.getJSONObject(id);
             if(!affected(p).contains(who))continue;
             changed.addAll(affected(p));
-            if(who.equals(p.getString("owner")))next.remove(id);else p.getJSONObject("guests").remove(who);
+            if(who.equals(p.getString("owner")))next.remove(id);else {p.getJSONObject("guests").remove(who);Work83.removed(p,who);}
             groups.cancelPlan(id,next.has(id)?who:"");
         }
+        files.clear(who);
         if(changed.isEmpty())return;
         commit(next);changed.remove(who);
         for(String user:changed)list(user,System.currentTimeMillis(),"","");
     }
     void receive(String who,JSONObject m,long now)throws Exception{
-        if(!accounts.allow("plan80/"+who,now,90)){error(who,"Please wait a minute");return;}
         String op=m.optString("op"),id=m.optString("id"),guest=m.optString("to");
+        boolean chunk=op.equals("part83");
+        if(!accounts.allow((chunk?"upload83/":"plan80/")+who,now,chunk?1200:140)){error(who,"Please wait a minute");return;}
         if(op.equals("ack82")){acknowledge82(who,id,m.optString("stamp"));return;}
         if(op.equals("probe")){send.deliver(who,out("probe").put("nonce",m.optLong("nonce")));return;}
         if(op.equals("list")){list(who,now,"","");return;}
@@ -192,7 +216,8 @@ final class Planner80 {
         JSONObject next=new JSONObject(plans.toString());
         JSONObject p=next.optJSONObject(id);
         Set<String> changed=new HashSet<>();
-        String message="Meeting scheduled";
+        String message="Meeting scheduled",removed="",uploaded="";
+        boolean work=op.endsWith("83");
         if(op.equals("save")){
             String title=m.optString("title").trim(),zone=m.optString("zone"),wall=m.optString("wall"),repeat=m.optString("repeat");
             if(title.isEmpty() || title.length()>60 || title.matches("(?s).*\\p{Cntrl}.*") ||
@@ -209,7 +234,7 @@ final class Planner80 {
             int own=0;
             for(Iterator<String> it=plans.keys();it.hasNext();){
                 String k=it.next();JSONObject old=plans.getJSONObject(k);
-                if(occurrence(old,now)==0)next.remove(k);
+                if(occurrence(old,now)==0 && !Work83.retained(old,now))next.remove(k);
                 else if(who.equals(old.getString("owner")))own++;
             }
             if(own>=48 || next.length()>=500 || !accounts.allow("schedule/"+who,now,12)){error(who,"Schedule full or saving too quickly");return;}
@@ -220,6 +245,24 @@ final class Planner80 {
         }else{
             if(p==null || !eligible(p,who)){error(who,"Meeting unavailable");return;}
             boolean owner=who.equals(p.getString("owner"));
+            if(work){
+                if(occurrence(p,now)==0 && !Work83.retained(p,now)){error(who,"This meeting has expired");return;}
+                try{
+                    if(op.equals("begin83") || chunk || op.equals("read83")){
+                        JSONObject response=files.transfer(p,m,who,now);
+                        if(response!=null){send.deliver(who,response);return;}
+                        uploaded=m.getString("item");message="File shared";
+                    }else if(op.equals("removeFile83")){
+                        removed=files.remove(p,m.optString("item"),who);message="File removed";
+                    }else{
+                        if((op.equals("task83") || op.equals("edit83")) && !eligible(p,guest))
+                            throw new IllegalArgumentException("Choose a current participant");
+                        message=Work83.change(p,m,who,now);
+                    }
+                    Work83.retain(p,now);
+                }catch(IllegalArgumentException failure){error(who,"Check the item, role and meeting participants");return;}
+                catch(Exception failure){error(who,"Unable to process this meeting item");return;}
+            }else{
             if(op.equals("enter")){
                 long at=occurrence(p,now);
                 if(at==0 || at!=m.optLong("at") || at-now>900000){error(who,"Entry opens 15 minutes before this occurrence · refresh the agenda");return;}
@@ -299,20 +342,23 @@ final class Planner80 {
                     !accounts.allow("private/"+who,now,18) || !accounts.allow("guest/"+guest,now,12)){
                     error(who,"Choose an enrolled DU account · up to three guests");return;
                 }
+                p.remove("summary83");
                 guests.put(guest,new JSONObject().put("key",key(guest)).put("token",Device75.random()).put("invitation",Meetings79.uuid()));
                 message="Private link ready";
             }else if(op.equals("revoke") && guests.has(guest)){
-                changed.add(guest);guests.remove(guest);message="Invitation cancelled";
+                changed.add(guest);guests.remove(guest);Work83.removed(p,guest);message="Invitation cancelled";
             }else if(op.equals("delete")){
                 next.remove(id);message="Schedule cancelled";
             }else{error(who,"Invalid request");return;}
         }
+        }
         if(!op.equals("rsvp"))changed.addAll(affected(p));
         JSONObject before=pending;
-        try{commit(next,updates82(changed,op,id,guest,who,now));}catch(Exception storage){error(who,"Could not save · check server storage");return;}
+        try{commit(next,updates82(changed,op,id,guest,who,now));}catch(Exception storage){if(!uploaded.isEmpty())files.discard(uploaded);error(who,"Could not save · check server storage");return;}
+        if(!removed.isEmpty())files.discard(removed);
         if(op.equals("delete") || op.equals("revoke"))groups.cancelPlan(id,op.equals("delete")?"":guest);
         changed.remove(who);
-        list(who,now,next.has(id) && !op.equals("calendar")?id:"",message);
+        list(who,now,next.has(id) && !work && !op.equals("calendar")?id:"",message);
         for(String h:changed){
             JSONObject notice=pending.optJSONObject(h+"/"+id),old=before.optJSONObject(h+"/"+id);
             if(notice!=null && (old==null || !notice.optString("stamp").equals(old.optString("stamp"))))send.deliver(h,delivery(notice));

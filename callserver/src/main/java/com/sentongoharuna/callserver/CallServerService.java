@@ -118,6 +118,7 @@ public final class CallServerService extends Service {
             }
         });
         synchronized int pending82(){return planner.queued82();}
+        synchronized String activity83(){return planner.activity83();}
         synchronized int planCount(){return planner.size();}
         synchronized int groupCount(){return groups.size();}
         Relay(String ip,int port)throws Exception{
@@ -142,6 +143,7 @@ public final class CallServerService extends Service {
                     try{dst.send(msg.toString());}catch(org.java_websocket.exceptions.WebsocketNotConnectedException ignored){}
                 }
             },json->{if(vault!=null)vault.save("meetings80",json);});
+            planner.files.disk=vault;
             if(vault!=null)planner.restore(vault.read("meetings80"));
             HeldCertificate leaf=vault==null?Vault77.create(ip):vault.certificate(ip);
             pin=Device75.digest(leaf.certificate().getEncoded());
@@ -303,7 +305,7 @@ public final class CallServerService extends Service {
             }
             Rooms75.Member m=policy.accounts.get(role+"/"+who);
             ws.send(new JSONObject().put("type","registered").put("protocol",75).put("questions",true).put("account",who)
-                .put("generation",82).put("owner",m.owner).put("number",m.number)
+                .put("generation",83).put("owner",m.owner).put("number",m.number)
                 .put("business",m.issuer).put("turn",wake?null:Rooms75.turn(turnUrl,turnSecret,who,now)).toString());
             if(meetingClients.contains(ws))planner.replay82(who,now);
             if(wake){
@@ -448,6 +450,7 @@ public final class CallServerService extends Service {
             String name=accounts.remove(ws);
             if(name!=null){
                 if(phones.remove(name,ws)){
+                    planner.files.clear(name);
                     try{groups.offline(name,System.currentTimeMillis());groups.replay(name,System.currentTimeMillis());}catch(Exception ignored){}
                     busy.remove(name);move.remove(name);
                     for(Map.Entry<String,Rooms75.Room> en:policy.rooms.entrySet()){

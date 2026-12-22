@@ -48,6 +48,20 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     private var wide=false
     private var peopleTab=false
     private var roomTab=false
+    var plan83=""
+    private var workspace=false
+    private val work=button("workspace","Work").apply{
+        contentDescription="Meeting tasks, shared files, poll and recap";visibility=View.GONE
+    }
+    fun refresh83(){if(workspace)panel()}
+    private var preferDocs=false
+    private var keyboard83=false
+    fun open83(){
+        workspace=!workspace;peopleTab=false;roomTab=false;draft.clearFocus()
+        if(workspace){a.planner80.desk83.section="Files";preferDocs=a.duSharedPreferences("du.desk83",0).getBoolean("focusWide",false)}
+        else preferDocs=false
+        resize(wide,keyboard83);panel();scroll.scrollTo(0,0)
+    }
     val room82=RoomPanel82(a,click)
     private val roomButton=button("room82","Room").apply{contentDescription="Agenda, attendance and private minutes"}
     private var members:Map<String,Seat79> = emptyMap()
@@ -75,7 +89,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         root.add76(hint,h=34)
         body.addView(grid);body.addView(side)
         root.add76(body,-1,0,1f)
-        for(v in listOf(chat,list,hand,cc))tabs.add76(v,0,44,1f,2)
+        for(v in listOf(chat,list,hand,cc,work))tabs.add76(v,0,44,1f,2)
         side.add76(tabs)
         side.add76(scroll,-1,0,1f)
         compose.add76(draft,0,45,1f,2)
@@ -88,24 +102,27 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         resize(false,false)
     }
     fun resize(split:Boolean,keyboard:Boolean){
-        wide=split;last=""
+        wide=split;last="";keyboard83=keyboard
+        val big=workspace && preferDocs
         body.orientation=if(split)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         grid.visibility=if(keyboard && !split)View.GONE else View.VISIBLE
-        grid.layoutParams=if(split)LinearLayout.LayoutParams(0,-1,.575f)else LinearLayout.LayoutParams(-1,0,.54f)
-        side.layoutParams=(if(split)LinearLayout.LayoutParams(0,-1,.425f)else LinearLayout.LayoutParams(-1,0,.46f)).apply{
+        grid.layoutParams=if(split)LinearLayout.LayoutParams(0,-1,if(big).40f else .575f)else LinearLayout.LayoutParams(-1,0,.54f)
+        side.layoutParams=(if(split)LinearLayout.LayoutParams(0,-1,if(big).60f else .425f)else LinearLayout.LayoutParams(-1,0,.46f)).apply{
             if(split)leftMargin=a.dp76(6)else topMargin=a.dp76(5)
         }
         if(root.isShown)click("redraw")
     }
     fun frame(h:String,b:Bitmap){cache[h]=b;tiles[h]?.setImageBitmap(b)}
     fun clear(){tiles.clear();cache.clear();grid.removeAllViews();timeline.removeAllViews();draft.setText("")
+        workspace=false;plan83="";preferDocs=false;work.visibility=View.GONE
         members=emptyMap();history=emptyList();roomTab=false;room82.clear();peopleTab=false;unread=0;last="";root.visibility=View.GONE}
-    fun roomTab82(){roomTab=!roomTab;peopleTab=false;draft.clearFocus()
+    fun roomTab82(){if(workspace){workspace=false;resize(wide,keyboard83)};roomTab=!roomTab;peopleTab=false;draft.clearFocus()
         (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
             .hideSoftInputFromWindow(root.windowToken,0)
         panel();scroll.scrollTo(0,0)
     }
     fun tab(people:Boolean){
+        if(workspace){workspace=false;resize(wide,keyboard83)}
         roomTab=false;peopleTab=people
         if(!people)unread=0
         draft.clearFocus()
@@ -119,7 +136,7 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
     }
     fun lines(items:List<Line79>,incoming:Boolean=false){
         history=items
-        if((peopleTab || roomTab) && incoming)unread++
+        if((peopleTab || roomTab || workspace) && incoming)unread++
         panel()
     }
     private fun role(h:String)=when{h==lead->"Host";room82.moderator(h)->"Moderator";members[h]?.co==true->"Co-host";else->"Member"}
@@ -147,10 +164,28 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         chat.text=if(unread>0)"Text · "+unread else "Live text"
         list.text=if(waiting80.isEmpty())"People · "+members.size else "Waiting · "+waiting80.size
         if(order81.isNotEmpty() && waiting80.isEmpty())list.text="Queue "+order81.size
-        style(chat,!peopleTab && !roomTab);style(list,peopleTab);style(roomButton,roomTab)
-        compose.visibility=if(peopleTab || roomTab)View.GONE else View.VISIBLE
+        style(work,workspace);style(chat,!peopleTab && !roomTab && !workspace);style(list,peopleTab);style(roomButton,roomTab)
+        compose.visibility=if(peopleTab || roomTab || workspace)View.GONE else View.VISIBLE
         timeline.removeAllViews()
         readings.clear();room82.resetViews()
+        if(workspace){
+            val p=a.planner80.all83.firstOrNull{it.optString("id")==plan83}
+            if(p==null)timeline.add76(label("A named invitation is required for shared work.",14).apply{maxLines=3})
+            else{
+                if(wide){
+                    val r=a.row76()
+                    r.add76(label("WORKSPACE",12,sky76,true),0,44,1f,2)
+                    r.add76(a.btn76(if(preferDocs)"Widen video" else "Widen files"){
+                        preferDocs=!preferDocs
+                        a.duSharedPreferences("du.desk83",0).edit().putBoolean("focusWide",preferDocs).apply()
+                        resize(true,keyboard83)
+                    }.apply{tag="du83_widen";textSize=13f},120,44,m=2)
+                    timeline.add76(r)
+                }
+                a.planner80.desk83.show(p,timeline,timeline,true)
+            }
+            return
+        }
         if(roomTab){room82.draw(timeline);return}
         if(peopleTab){
             if(room82.manages() && local.isNotBlank()){
@@ -252,7 +287,12 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         local=mesh.me;members=mesh.people;lead=host;connected=mesh.online;presenter=mesh.share
         mutedHere=members.keys.filter{mesh.quiet(it)}.toSet()
         selfAdmin=lead==local || members[local]?.co==true
-        if(first || peopleTab || roomTab)panel()
+        work.visibility=if(plan83.isNotEmpty())View.VISIBLE else View.GONE
+        for(v in listOf(chat,list,hand,cc,work)){
+            v.textSize=if(plan83.isNotEmpty())12f else 13f
+            v.pad76(2,1)
+        }
+        if(first || peopleTab || roomTab || workspace)panel()
         metrics(mesh)
         headline.textSize=if(a.resources.configuration.screenWidthDp<390)16f else 20f
         headline.text=if(mesh.voice81)"Audio only" else if(locked80)"Locked call" else "Group call"

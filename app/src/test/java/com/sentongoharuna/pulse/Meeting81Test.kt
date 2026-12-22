@@ -32,4 +32,19 @@ class Meeting81Test {
         assertEquals("2.50 MB",Reports81.size(2500000))
         assertEquals("Unavailable",Reports81.size(-1))
     }
+    @Test fun adjacentMeetingsAreAllowed(){
+        val busy=listOf(10L*Slots83.hour to 11L*Slots83.hour)
+        assertFalse(Slots83.clashes(9L*Slots83.hour,busy))
+        assertTrue(Slots83.clashes(10L*Slots83.hour,busy))
+        val options=Slots83.alternatives(10L*Slots83.hour,java.util.TimeZone.getTimeZone("UTC"),busy)
+        assertEquals(11L*Slots83.hour,options.first())
+        assertEquals(4,options.size)
+    }
+    @Test fun followUpsStopAfterTheSeventhDay(){
+        val due=100L*Slots83.hour
+        assertEquals(due-Slots83.hour,Follow83.nextTime(due,0))
+        assertEquals(due,Follow83.nextTime(due,due-Slots83.hour))
+        assertEquals(due+24L*Slots83.hour,Follow83.nextTime(due,due))
+        assertEquals(Long.MAX_VALUE,Follow83.nextTime(due,due+7*24L*Slots83.hour))
+    }
 }

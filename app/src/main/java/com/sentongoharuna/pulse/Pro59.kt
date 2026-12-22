@@ -125,7 +125,9 @@ internal class KeyFace59 {
         val mode=tag.startsWith("m4_") || tag.startsWith("layout21_")
         val pad=if(mode)3*d else if(q.size==1)5*d else 8*d
         val max=(v.width-2*pad-2*d).coerceAtLeast(1f)
-        val sp=when(q.size){1->11.5f;2->14f;else->12.5f}
+        val sp=when(q.size){1->11.5f;2->14.5f;else->13f}
+        paint.isSubpixelText=true
+        paint.typeface=if(v.isPressed || v.isSelected)Typeface.create("sans-serif-medium",Typeface.NORMAL) else Typeface.DEFAULT
         paint.textSize=minOf(d*sp*font,h/(if(lines.size>1)2.55f else 1.5f))
         var w=0f
         for(t in lines)w=maxOf(w,paint.measureText(t))
@@ -154,7 +156,7 @@ internal class KeyFace59 {
             val line=if(paint.measureText(t)>limit)TextUtils.ellipsize(t,paint,limit,TextUtils.TruncateAt.END).toString() else t
             if(q.surface==1 || q.surface==0){
                 paint.color=0xf0121720.toInt();paint.style=Paint.Style.STROKE
-                paint.strokeWidth=1.5f*d;paint.strokeJoin=Paint.Join.ROUND
+                paint.strokeWidth=(if(q.contrast)1.55f else 1.1f)*d;paint.strokeJoin=Paint.Join.ROUND
                 c.drawText(line,x,yy,paint)
             }
             paint.style=Paint.Style.FILL
