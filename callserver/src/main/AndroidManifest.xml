@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <application android:label="DU Call Server" android:theme="@android:style/Theme.Material.NoActionBar"
-        android:allowBackup="false" android:usesCleartextTraffic="false">
+        android:allowBackup="false" android:usesCleartextTraffic="true">
         <activity android:name=".ServerActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

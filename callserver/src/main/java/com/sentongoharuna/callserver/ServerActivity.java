@@ -15,11 +15,17 @@ import android.widget.TextView;
 import java.net.Inet4Address;
 import java.net.NetworkInterface;
 import java.util.Collections;
+import java.net.URI;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.java_websocket.client.WebSocketClient;
+import org.java_websocket.handshake.ServerHandshake;
 
 /** Operator controls for a temporary private-network signalling host. */
 public final class ServerActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout body;
+    private volatile String testResult = "Not tested";
     private final Runnable update = new Runnable() {
         @Override public void run() { render(); handler.postDelayed(this, 1500); }
     };
@@ -52,6 +58,7 @@ public final class ServerActivity extends Activity {
         b.setTextColor(Color.WHITE); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
             start ? Color.rgb(14, 116, 116) : Color.rgb(126, 52, 58)));
         b.setMinHeight(dp(58)); b.setOnClickListener(v -> {
+            if (title.startsWith("Test ")) { testRelay(); return; }
             Intent intent = new Intent(this, CallServerService.class).setAction(start ? CallServerService.START : CallServerService.STOP);
             if (start) startForegroundService(intent); else startService(intent);
             handler.postDelayed(this::render, 300);
@@ -76,10 +83,44 @@ public final class ServerActivity extends Activity {
         if (CallServerService.running) {
             card("Host: ws://" + address() + ":8765/v1/call", false);
             card("Temporary pairing key (share only with your devices):\n" + CallServerService.pairingKey, true);
+            button("Test two local clients", true);
+            card("Relay test · " + testResult, false);
             button("Stop server", false);
         } else button("Start private-network server", true);
         if (!CallServerService.error.isEmpty()) card(CallServerService.error, false);
         card("Signalling only. This APK does not carry audio, connect the camera dialler, provide TURN, or make internet-wide calls. Both devices need their own call client and a reachable private network.", false);
         card("This preview uses ws:// without transport encryption. Use only on a trusted private hotspot for development. Stop it after testing. Do not expose port 8765 to the internet.", false);
+    }
+    private void testRelay() {
+        testResult = "Testing…"; render();
+        new Thread(() -> {
+            WebSocketClient sender = null, receiver = null;
+            try {
+                String key = CallServerService.pairingKey;
+                URI uri = new URI("ws://127.0.0.1:8765/v1/call");
+                CountDownLatch arrived = new CountDownLatch(1);
+                receiver = client(uri, key, arrived);
+                sender = client(uri, key, null);
+                if (!receiver.connectBlocking(4, TimeUnit.SECONDS) ||
+                    !sender.connectBlocking(4, TimeUnit.SECONDS)) throw new IllegalStateException("Pairing failed");
+                sender.send("{\"type\":\"text\",\"body\":\"relay-test\"}");
+                testResult = arrived.await(4, TimeUnit.SECONDS) ? "PASS · two paired clients exchanged an event" : "FAIL · event not delivered";
+            } catch (Exception e) { testResult = "FAIL · check server and local network"; }
+            finally {
+                if (sender != null) sender.close();
+                if (receiver != null) receiver.close();
+                runOnUiThread(this::render);
+            }
+        }, "du-relay-test").start();
+    }
+    private WebSocketClient client(URI uri, String key, CountDownLatch arrived) {
+        return new WebSocketClient(uri, Collections.singletonMap("Authorization", "Bearer " + key)) {
+            @Override public void onOpen(ServerHandshake handshake) { }
+            @Override public void onMessage(String message) {
+                if (arrived != null && message.contains("relay-test")) arrived.countDown();
+            }
+            @Override public void onClose(int code, String reason, boolean remote) { }
+            @Override public void onError(Exception error) { }
+        };
     }
 }
