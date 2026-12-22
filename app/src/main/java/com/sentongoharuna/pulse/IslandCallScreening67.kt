@@ -13,7 +13,8 @@ class IslandCallScreening67:CallScreeningService(){
             respondToCall(details,CallResponse.Builder().build());return
         }
         val number=details.handle?.schemeSpecificPart.orEmpty()
-        val listed=number.isNotBlank() && IslandPhone67.flag(this,"block",number)
+        val trusted=number.isNotBlank() && IslandPhone67.flag(this,"allow",number)
+        val listed=!trusted && number.isNotBlank() && IslandPhone67.flag(this,"block",number)
         val failed=Build.VERSION.SDK_INT>=30 && details.callerNumberVerificationStatus==
             Connection.VERIFICATION_STATUS_FAILED
         val unknown=runCatching{
@@ -24,8 +25,10 @@ class IslandCallScreening67:CallScreeningService(){
                     ?.use{!it.moveToFirst()} ?:true
             }
         }.getOrDefault(false)
-        val block=listed || (failed && IslandPhone67.screening(this,"blockFailed"))
-        val silence=!block && Build.VERSION.SDK_INT>=29 && unknown && IslandPhone67.screening(this,"silenceUnknown")
+        val group=IslandPhone67.get(this,"group",number)
+        val block=!trusted && (listed || (failed && IslandPhone67.screening(this,"blockFailed")) ||
+            (group.isNotBlank() && IslandPhone67.screening(this,"block.group.$group")))
+        val silence=!trusted && !block && Build.VERSION.SDK_INT>=29 && unknown && IslandPhone67.screening(this,"silenceUnknown")
         val reply=CallResponse.Builder()
         if(block)reply.setDisallowCall(true).setRejectCall(true)
         if(silence)reply.setSilenceCall(true)

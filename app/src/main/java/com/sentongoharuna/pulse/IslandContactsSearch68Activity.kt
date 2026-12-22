@@ -10,6 +10,8 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.widget.EditText
+import android.widget.ImageView
+import android.net.Uri
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -21,7 +23,7 @@ class IslandContactsSearch68Activity:Activity(){
     private val worker=Executors.newSingleThreadExecutor()
     private val all=mutableListOf<Entry>()
     private data class Entry(val id:Long,val name:String,val number:String,val label:String,
-        val organisation:String,val starred:Boolean,val photo:String?)
+        val organisation:String,val nickname:String,val starred:Boolean,val photo:String?)
     private lateinit var query:EditText
     private lateinit var results:LinearLayout
     private lateinit var count:TextView
@@ -66,12 +68,18 @@ class IslandContactsSearch68Activity:Activity(){
     private fun load(){worker.execute{
         val entries=mutableListOf<Entry>()
         val names=mutableMapOf<Long,String>()
+        val nicknames=mutableMapOf<Long,String>()
         val error=runCatching{
             contentResolver.query(ContactsContract.Data.CONTENT_URI,
                 arrayOf(ContactsContract.Data.CONTACT_ID,ContactsContract.CommonDataKinds.Organization.COMPANY),
                 ContactsContract.Data.MIMETYPE+"=?",
                 arrayOf(ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE),null)?.use{c->
                 while(c.moveToNext())names[c.getLong(0)]=c.getString(1).orEmpty()}
+            contentResolver.query(ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data.CONTACT_ID,ContactsContract.CommonDataKinds.Nickname.NAME),
+                ContactsContract.Data.MIMETYPE+"=?",
+                arrayOf(ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE),null)?.use{c->
+                while(c.moveToNext())nicknames[c.getLong(0)]=c.getString(1).orEmpty()}
             contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                     ContactsContract.CommonDataKinds.Phone.NUMBER,ContactsContract.CommonDataKinds.Phone.TYPE,
@@ -81,7 +89,8 @@ class IslandContactsSearch68Activity:Activity(){
                 while(c.moveToNext()){
                     val id=c.getLong(0);val phone=c.getString(2).orEmpty();if(phone.isBlank())continue
                     val label=ContactsContract.CommonDataKinds.Phone.getTypeLabel(resources,c.getInt(3),c.getString(4)).toString()
-                    entries.add(Entry(id,c.getString(1).orEmpty(),phone,label,names[id].orEmpty(),c.getInt(5)==1,c.getString(6)))
+                    entries.add(Entry(id,c.getString(1).orEmpty(),phone,label,names[id].orEmpty(),
+                        nicknames[id].orEmpty(),c.getInt(5)==1,c.getString(6)))
                 }}
         }.exceptionOrNull()
         runOnUiThread{if(isFinishing)return@runOnUiThread
@@ -90,13 +99,13 @@ class IslandContactsSearch68Activity:Activity(){
     private fun render(){if(!::results.isInitialized)return
         results.removeAllViews();val term=query.text.toString().trim()
         val matches=all.filter{term.isEmpty() || it.name.contains(term,true) || it.number.contains(term,true) ||
-            it.organisation.contains(term,true) || it.label.contains(term,true)}
+            it.organisation.contains(term,true) || it.nickname.contains(term,true) || it.label.contains(term,true)}
             .sortedWith(compareByDescending<Entry>{IslandPhone67.flag(this,"pin",it.number)}
                 .thenByDescending{it.starred}.thenBy{it.name.lowercase()})
         count.text="${matches.size} numbers · ${matches.map{it.id}.distinct().size} contacts"
         for(item in matches.take(shown)){
             val group=IslandPhone67.get(this,"group",item.number)
-            val meta=listOf(item.organisation,group,item.label).filter{it.isNotBlank()}.joinToString(" · ")
+            val meta=listOf(item.nickname,item.organisation,group,item.label).filter{it.isNotBlank()}.joinToString(" · ")
             val title=(if(IslandPhone67.flag(this,"pin",item.number))"★  " else "")+item.name+
                 "\n${item.number}"+(if(meta.isBlank())"" else "\n$meta")
             val view=tile(title,item.starred)
@@ -104,7 +113,13 @@ class IslandContactsSearch68Activity:Activity(){
                 startActivity(Intent(this,IslandDialerActivity::class.java).putExtra("number",item.number));finish()}
             view.setOnLongClickListener{IslandPhone67.flag(this,"pin",item.number,
                 !IslandPhone67.flag(this,"pin",item.number));render();true}
-            results.addView(view,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
+            val contactRow=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+            if(item.photo!=null)contactRow.addView(ImageView(this).apply{
+                runCatching{setImageURI(Uri.parse(item.photo))}
+                contentDescription="Photo of ${item.name}"
+            },LinearLayout.LayoutParams(dp(48),dp(48)))
+            contactRow.addView(view,LinearLayout.LayoutParams(0,-2,1f))
+            results.addView(contactRow,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
         }
         if(matches.size>shown)results.addView(tile("Show more · ${matches.size-shown} remaining",true).apply{
             setOnClickListener{shown+=100;render()}

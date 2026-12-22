@@ -58,6 +58,7 @@
         <activity android:name=".IslandCentreActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:exported="false" android:excludeFromRecents="true"/>
         <activity android:name=".IslandInboxActivity" android:exported="false"/>
         <service android:name=".IslandVoiceNote68" android:exported="false" android:foregroundServiceType="microphone"/>
+        <activity android:name=".IslandVoiceNotes68Activity" android:exported="false"/>
         <activity android:name=".IslandContactsSearch68Activity" android:exported="false"/>
         <activity android:name=".IslandDialerActivity" android:exported="true">
             <intent-filter>

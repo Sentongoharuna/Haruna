@@ -36,6 +36,9 @@ class IslandDialerActivity:Activity() {
     private var selectedSim:android.telecom.PhoneAccountHandle?=null
     private var historyTab="All"
     private var historyQuery=""
+    private var historyDays=0
+    private var historyMinSeconds=0
+    private var historySim=""
     private var contactGroup="All"
     private val contactWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private fun dp(n:Int)=px15(n)
@@ -131,6 +134,8 @@ class IslandDialerActivity:Activity() {
         button(history,"New contact"){
             startActivity(Intent(Intent.ACTION_INSERT,ContactsContract.Contacts.CONTENT_URI))
         }
+        val recordings=row(root)
+        button(recordings,"Microphone notes"){startActivity(Intent(this,IslandVoiceNotes68Activity::class.java))}
         val sync=row(root)
         button(sync,"Duplicate review"){reviewDuplicates()}
         button(sync,"Google contacts sync"){
@@ -317,16 +322,29 @@ class IslandDialerActivity:Activity() {
             .onFailure { number.error="Call could not be started" }
     }
     private fun chooseHistory(){
-        val choices=IslandPhone67.history+"Search calls"
+        val choices=IslandPhone67.history+listOf("Search calls","Date range","Minimum duration","Filter SIM","Clear filters")
         android.app.AlertDialog.Builder(this).setTitle("Call history")
             .setItems(choices.toTypedArray()){_,index->
                 if(index==IslandPhone67.history.size){
-                    val input=EditText(this).apply{hint="Number or category";setText(historyQuery)}
+                    val input=EditText(this).apply{hint="Name, number or category";setText(historyQuery)}
                     android.app.AlertDialog.Builder(this).setTitle("Search call history")
                         .setView(input).setPositiveButton("Search"){_,_->
                             historyQuery=input.text.toString().trim();loadRecent()
                         }.setNegativeButton("Cancel",null).show()
-                }else{historyTab=IslandPhone67.history[index];loadRecent()}
+                }else when(index-IslandPhone67.history.size){
+                    1->android.app.AlertDialog.Builder(this).setTitle("Call dates")
+                        .setItems(arrayOf("All dates","Last 7 days","Last 30 days")){_,which->
+                            historyDays=listOf(0,7,30)[which];loadRecent()}.show()
+                    2->android.app.AlertDialog.Builder(this).setTitle("Minimum call duration")
+                        .setItems(arrayOf("Any duration","1 minute","5 minutes")){_,which->
+                            historyMinSeconds=listOf(0,60,300)[which];loadRecent()}.show()
+                    3->{val accounts=(getSystemService(TELECOM_SERVICE) as TelecomManager).callCapablePhoneAccounts
+                        val names=listOf("All SIMs")+accounts.map{it.id}
+                        android.app.AlertDialog.Builder(this).setTitle("Call SIM")
+                            .setItems(names.toTypedArray()){_,which->historySim=if(which==0)"" else accounts[which-1].id;loadRecent()}.show()}
+                    4->{historyDays=0;historyMinSeconds=0;historySim="";historyQuery="";historyTab="All";loadRecent()}
+                    else->{historyTab=IslandPhone67.history[index];loadRecent()}
+                }
             }.show()
     }
     private fun chooseGroup(){
@@ -335,7 +353,7 @@ class IslandDialerActivity:Activity() {
             .setItems(names.toTypedArray()){_,index->contactGroup=names[index];renderContacts()}.show()
     }
     private fun contactOptions(contact:Contact){
-        val options=arrayOf("Call note","Group","Follow-up","Block / allow","Preferred SIM","Speed dial","Edit contact")
+        val options=arrayOf("Call note","Group","Follow-up","Block / allow","Trust / allowlist","Preferred SIM","Speed dial","Edit contact")
         android.app.AlertDialog.Builder(this).setTitle(contact.name).setItems(options){_,choice->when(choice){
             0->editNote(contact.phone)
             1->android.app.AlertDialog.Builder(this).setTitle("Group for ${contact.name}")
@@ -344,9 +362,12 @@ class IslandDialerActivity:Activity() {
                 }.show()
             2->setFollowup(contact.phone)
             3->toggleBlock(contact.phone)
-            4->chooseSimFor(contact.phone)
-            5->assignSpeed(contact.phone)
-            6->startActivity(Intent(Intent.ACTION_EDIT,
+            4->{val next=!IslandPhone67.flag(this,"allow",contact.phone)
+                IslandPhone67.flag(this,"allow",contact.phone,next)
+                android.widget.Toast.makeText(this,if(next)"Trusted caller" else "Trust removed",android.widget.Toast.LENGTH_SHORT).show()}
+            5->chooseSimFor(contact.phone)
+            6->assignSpeed(contact.phone)
+            7->startActivity(Intent(Intent.ACTION_EDIT,
                 Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI,contact.id.toString())))
         }}.show()
     }
@@ -415,7 +436,8 @@ class IslandDialerActivity:Activity() {
         recent.removeAllViews()
         recent.addView(label("$historyTab calls"+(if(historyQuery.isBlank())"" else " · $historyQuery")+
             " · tap for callback · hold for options",true))
-        val columns=arrayOf(CallLog.Calls.NUMBER,CallLog.Calls.TYPE,CallLog.Calls.DATE)
+        val columns=arrayOf(CallLog.Calls.NUMBER,CallLog.Calls.TYPE,CallLog.Calls.DATE,
+            CallLog.Calls.DURATION,CallLog.Calls.PHONE_ACCOUNT_ID,CallLog.Calls.CACHED_NAME)
         val kinds=mapOf(CallLog.Calls.MISSED_TYPE to "Missed",CallLog.Calls.REJECTED_TYPE to "Rejected",
             CallLog.Calls.BLOCKED_TYPE to "Blocked",CallLog.Calls.VOICEMAIL_TYPE to "Voicemail",
             CallLog.Calls.INCOMING_TYPE to "Incoming",CallLog.Calls.OUTGOING_TYPE to "Outgoing")
@@ -426,11 +448,16 @@ class IslandDialerActivity:Activity() {
                     val phone=cursor.getString(0) ?: continue
                     val kind=kinds[cursor.getInt(1)] ?:continue
                     if(historyTab!="All" && historyTab!=kind)continue
+                    val name=cursor.getString(5).orEmpty()
+                    val seconds=cursor.getLong(3)
                     if(historyQuery.isNotBlank() && !phone.contains(historyQuery,true) &&
-                        !kind.contains(historyQuery,true))continue
+                        !name.contains(historyQuery,true) && !kind.contains(historyQuery,true))continue
+                    if(historyDays>0 && cursor.getLong(2)<System.currentTimeMillis()-historyDays*86400000L)continue
+                    if(seconds<historyMinSeconds || (historySim.isNotEmpty() && cursor.getString(4)!=historySim))continue
                     val date=android.text.format.DateFormat.getDateFormat(this).format(java.util.Date(cursor.getLong(2)))
                     val follow=IslandPhone67.get(this,"followup",phone)
-                    val v=label("$kind · $phone · $date"+(if(follow.isBlank())"" else " · $follow"))
+                    val v=label("$kind · ${name.ifBlank{phone}} · $date · ${seconds/60}:${(seconds%60).toString().padStart(2,'0')}"+
+                        (if(name.isBlank())"" else "\n$phone")+(if(follow.isBlank())"" else " · $follow"))
                     v.setOnClickListener{number.setText(phone);number.setSelection(number.length())}
                     v.setOnLongClickListener{
                         val names=arrayOf("Follow-up","Call note","Block / allow","Save contact")

@@ -102,6 +102,12 @@ class IslandPhoneSettingsActivity:Activity(){
                 IslandPhone67.screening(this,id,!on);render()
             }
         }
+        body.addView(label("GROUP SCREENING · optional",true))
+        for(group in IslandPhone67.groups){val on=IslandPhone67.screening(this,"block.group.$group")
+            add("Block $group group · ${if(on)"ON" else "OFF"}"){
+                IslandPhone67.screening(this,"block.group.$group",!on);render()
+            }
+        }
         add("Reset call controls"){
             AlertDialog.Builder(this).setTitle("Reset phone choices?")
                 .setMessage("Phone Island settings will return to their defaults. Camera settings stay as they are.")
