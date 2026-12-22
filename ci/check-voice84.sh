@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p voice-evidence
+app=com.sentongoharuna.pulse.camera84
+adb shell wm size 1080x1920
+adb shell wm density 400
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+sleep 22
+adb install -g runner/device.apk
+adb install -g runner/test.apk
+test -z "$(adb shell pm list packages com.sentongoharuna.callserver)"
+runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=com.sentongoharuna.pulse.camera84)" {sub(/^instrumentation:/,"",$1);print $1;exit}')
+test -n "$runner"
+timeout 235s python3 -u ci/peer84.py >voice-evidence/peer.txt 2>&1 &
+pid=$!
+trap 'cat voice-evidence/peer.txt; kill "$pid" 2>/dev/null || true; adb logcat -d -s AndroidRuntime |tail -45' EXIT
+for i in $(seq 1 50);do test ! -s /tmp/du84.peer || break;sleep 1;done
+test -s /tmp/du84.peer
+adb shell "run-as $app mkdir -p files"
+adb shell -T "run-as $app sh -c 'cat > files/test-peer84'" </tmp/du84.peer
+timeout 160s adb shell am instrument -w -e duCheck net84 "$runner" | tee voice-evidence/camera.txt
+grep -F 'OK (1 device tests)' voice-evidence/camera.txt
+adb exec-out run-as "$app" cat files/LiveCall-84.png >voice-evidence/LiveCall-84.png
+wait "$pid"
+grep 'PASS' voice-evidence/peer.txt

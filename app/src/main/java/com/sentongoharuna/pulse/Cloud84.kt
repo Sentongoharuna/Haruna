@@ -50,7 +50,8 @@ internal object Cloud84 {
     fun launch(a:Activity){
         init(a)
         if(privateHost(a))return
-        ensure({if(alerts(a)&&!a.isFinishing)listen(true)},{})
+        if(alerts(a)&&me.isNotBlank())listen(true)
+        ensure({},{})
         if(alerts(a))listen(true)
     }
     fun listen(on:Boolean){

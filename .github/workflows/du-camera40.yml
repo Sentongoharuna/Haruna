@@ -222,3 +222,45 @@ jobs:
             entry-checks/
           if-no-files-found: error
           retention-days: 14
+
+  voice84:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: DU84-test-runner-${{ github.run_id }}
+          path: runner
+      - name: Enable KVM for the bounded device gate
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Prepare a separate WebRTC test endpoint
+        run: python3 -m pip install --quiet 'aiortc==1.14.0'
+      - name: Check a call through DU Cloud with only Camera installed
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim -camera-front emulated
+          emulator-boot-timeout: 600
+          disable-animations: true
+          script: bash ci/check-voice84.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DU-Camera-84-voice84-${{ github.run_number }}
+          path: voice-evidence/
+          retention-days: 14

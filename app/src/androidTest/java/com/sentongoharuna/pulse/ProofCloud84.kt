@@ -1,0 +1,61 @@
+package com.sentongoharuna.pulse
+
+import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.widget.EditText
+import java.io.File
+
+/** A second, isolated test account answers with real ICE, DTLS and RTP. No host APK. */
+internal fun verifyCloud84(test:Instrumentation,app:Context){
+    fun ui(f:()->Unit){
+        var failure:Throwable?=null
+        test.runOnMainSync{try{f()}catch(t:Throwable){failure=t}}
+        failure?.let{throw it}
+    }
+    fun until(what:String,steps:Int=150,condition:()->Boolean){
+        repeat(steps){
+            var ok=false
+            Thread.sleep(200)
+            ui{ok=condition()}
+            if(ok)return
+        }
+        error("Timed out waiting for "+what+" at "+IslandAppCallState.stage)
+    }
+    fun start()=test.startActivitySync(Intent(app,IslandLanCallActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandLanCallActivity
+    val peer=File(app.filesDir,"test-peer84").readText().trim()
+    check(peer.matches(Regex("DU-[1-9][0-9]{8}")))
+    val a=start()
+    until("first sign in"){a.internet84 && DuDirectory.online && a.ownHandle()==Cloud84.me && Cloud84.number!=peer}
+    val mine=Cloud84.number
+    ui{a.finish()}
+    test.waitForIdleSync()
+    val c=start()
+    try{
+        until("same identity after reopen"){DuDirectory.online && Cloud84.number==mine && c.ownHandle()==Cloud84.handle(mine)}
+        val root=c.window.decorView
+        ui{
+            root.findViewWithTag<EditText>("du77_target").setText(peer.takeLast(9))
+            check(root.findViewWithTag<View>("du77_call").performClick())
+        }
+        until("WebRTC media and the data channel",210){c.active()}
+        val packets=IslandLanCallActivity::class.java.getDeclaredField("audioReady").apply{isAccessible=true}
+        until("audio received",75){c.active()&&packets.getBoolean(c)}
+        Thread.sleep(2200)
+        lateinit var bmp:Bitmap
+        ui{
+            val v=c.findViewById<View>(android.R.id.content)
+            check(c.active() && v.isShown)
+            bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888);v.draw(Canvas(bmp))
+        }
+        File(app.filesDir,"LiveCall-84.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        bmp.recycle()
+        ui{check(IslandAppCallState.end())}
+        until("hang up",45){!c.active()}
+        Thread.sleep(3000)
+    }finally{ui{c.finish()}}
+}
