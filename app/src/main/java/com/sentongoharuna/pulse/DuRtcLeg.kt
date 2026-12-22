@@ -127,7 +127,7 @@ internal class DuRtcLeg(
         }.sorted()
         if(fingerprints.any{it.isBlank()})return ""
         return java.security.MessageDigest.getInstance("SHA-256").digest(fingerprints.joinToString("|").toByteArray())
-            .take(4).joinToString(""){"%02X".format(it.toInt() and 255)}
+            .take(4).joinToString(""){Integer.toHexString(it.toInt() and 255).padStart(2,'0').uppercase(java.util.Locale.ROOT)}
     }
     fun close(){
         if(closed)return

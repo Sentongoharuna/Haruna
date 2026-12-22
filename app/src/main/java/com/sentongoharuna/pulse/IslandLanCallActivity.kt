@@ -261,16 +261,16 @@ class IslandLanCallActivity : Activity() {
         runCatching{
             val ws=object:WebSocketClient(URI("ws://$address:8765/v1/call"), mapOf("Authorization" to "Bearer $secret")){
                 override fun onOpen(handshake:ServerHandshake?)=runOnUiThread{
-                    if(socket===this){
+                    if(this@IslandLanCallActivity.socket===this){
                         connected=true
                         sendStatus("hello")
                     }
                 }
                 override fun onMessage(message:String?)=runOnUiThread{
-                    if(socket===this && message!=null)runCatching{handle(JSONObject(message))}.onFailure{show("Could not read call event")}
+                    if(this@IslandLanCallActivity.socket===this && message!=null)runCatching{handle(JSONObject(message))}.onFailure{show("Could not read call event")}
                 }
                 override fun onClose(code:Int,reason:String?,remote:Boolean)=runOnUiThread{
-                    if(socket===this){
+                    if(this@IslandLanCallActivity.socket===this){
                         registered=false;connected=false;DuDirectory.clear()
                         if(move.busy)move.cancel()
                         if(link!=null && !active())endCall(false)
@@ -279,7 +279,7 @@ class IslandLanCallActivity : Activity() {
                         refresh()
                     }
                 }
-                override fun onError(ex:Exception?){if(socket===this)show("Connection failed")}
+                override fun onError(ex:Exception?){if(this@IslandLanCallActivity.socket===this)show("Connection failed")}
             }
             socket=ws;ws.connect();show("Connecting…")
         }.onFailure{show("Invalid server address")}
@@ -511,7 +511,7 @@ class IslandLanCallActivity : Activity() {
         else if(active())live.event(e)
     }
     private fun canMove()=active() && !held && paired() && registered && audioReady && permission() &&
-        pair?.handle in DuDirectory.available && pair?.handle in DuDirectory.devices &&
+        pair?.handle.orEmpty() in DuDirectory.available && pair?.handle.orEmpty() in DuDirectory.devices &&
         remote() in DuDirectory.devices && book.unsent().isEmpty() && link?.open==true
     private fun refresh(){
         if(!::live.isInitialized)return
