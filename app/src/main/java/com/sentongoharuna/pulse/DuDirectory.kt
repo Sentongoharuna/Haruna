@@ -6,16 +6,18 @@ import android.content.Context
 internal object DuDirectory {
     var online=false
     val available=mutableSetOf<String>()
+    val push=mutableSetOf<String>()
     val busy=mutableSetOf<String>()
     val devices=mutableSetOf<String>()
     val observers=mutableSetOf<()->Unit>()
     fun clear(){
-        online=false;available.clear();busy.clear();devices.clear();notifyChanges()
+        online=false;push.clear();available.clear();busy.clear();devices.clear();notifyChanges()
     }
     fun notifyChanges()=observers.toList().forEach{it()}
     fun label(handle:String)=when {
         !online -> "Connect to check"
         handle in busy -> "Busy"
+        handle in push -> "Invite via receiver"
         handle in available -> "Available"
         else -> "Offline"
     }

@@ -45,6 +45,7 @@ class IslandAppTelecomService : Service() {
     private var answered=false
     private var starting = false
     private var finishing = false
+    internal fun registered75()=scope!=null && !finishing
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

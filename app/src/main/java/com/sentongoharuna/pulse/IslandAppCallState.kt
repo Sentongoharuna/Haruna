@@ -12,6 +12,7 @@ object IslandAppCallState {
         private set
     @Volatile var displayName = ""
         private set
+    @Volatile var purposeStatus = ""
     @Volatile var callPurpose = ""
         private set
     @Volatile var photo: Bitmap? = null
@@ -39,7 +40,7 @@ object IslandAppCallState {
         if (next == Stage.IDLE || next == Stage.ENDED || next == Stage.SERVER_PAIRED) {
             startedAt = 0L
             if(next == Stage.IDLE || next == Stage.SERVER_PAIRED){
-                displayName="";callPurpose="";photo=null;muted=false;controlDevice="Phone";audioRoute="Device";diagnostic=""
+                displayName="";callPurpose="";purposeStatus="";photo=null;muted=false;controlDevice="Phone";audioRoute="Device";diagnostic=""
             }
         }
     }

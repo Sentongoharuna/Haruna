@@ -44,6 +44,7 @@ internal class DuJournal(val call:String) {
         val row=rows[id] ?: return
         if(row.state!=DuDelivery.Received)row.state=DuDelivery.Delivered
     }
+    fun eraseText(){rows.clear();draft=""}
     fun unsent()=lines.filter{it.state!=DuDelivery.Delivered && it.state!=DuDelivery.Received}
     fun snapshot()=lines.filter{it.state==DuDelivery.Delivered || it.state==DuDelivery.Received}
         .joinToString("\n"){(if(it.state==DuDelivery.Received)"Peer" else "Me")+": "+it.body}

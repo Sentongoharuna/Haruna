@@ -672,7 +672,8 @@ class CameraIslandService:Service() {
         host.addView(text("Caller · $who",14f,contact?.let{DuDirectory.colour(IslandPhone67.get(this,"colour",it),look.ink)} ?: look.ink))
         if(!privateName) {
             host.addView(text("Account · ${IslandAppCallState.peerHandle}",12f,look.ink))
-            host.addView(text("Purpose · ${IslandAppCallState.callPurpose.ifBlank { "Not supplied" }} (caller supplied)",12f,look.ink))
+            host.addView(text("Purpose · ${IslandAppCallState.callPurpose.ifBlank { "Not supplied" }}",12f,look.ink))
+            if(IslandAppCallState.purposeStatus.isNotBlank())host.addView(text(IslandAppCallState.purposeStatus,12f,look.accent))
         }
         IslandAppCallState.diagnostic.takeIf{it.isNotBlank()}?.let{
             host.addView(text(it,11f,look.ink))

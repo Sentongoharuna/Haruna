@@ -15,6 +15,7 @@ val control13Build = providers.gradleProperty("duControl13").orNull == "true"
 val console12Build = providers.gradleProperty("duConsole12").orNull == "true"
 
 android {
+    sourceSets.getByName("main").java.srcDir("../callcommon")
     namespace = "com.sentongoharuna.pulse"
     compileSdk = 36
     buildFeatures { buildConfig = true }
@@ -37,8 +38,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29887
-        versionName = "298.87-call-continuity"
+        versionCode = 29888
+        versionName = "298.88-private-calls"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -46,8 +47,8 @@ android {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
-                applicationIdSuffix = ".camera74"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 74"
+                applicationIdSuffix = ".camera75"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 75"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -84,6 +85,8 @@ android {
 }
 
 dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.work:work-runtime:2.10.1")
     constraints {

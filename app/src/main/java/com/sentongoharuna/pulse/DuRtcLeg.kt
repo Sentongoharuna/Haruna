@@ -12,7 +12,8 @@ internal class DuRtcLeg(
     private val signal:(JSONObject)->Unit,
     private val data:(DuRtcLeg,JSONObject)->Unit,
     private val changed:(DuRtcLeg)->Unit,
-    private val failed:(DuRtcLeg)->Unit
+    private val failed:(DuRtcLeg)->Unit,
+    iceServers:List<PeerConnection.IceServer> = emptyList()
 ) {
     private val main=Handler(Looper.getMainLooper())
     private var closed=false
@@ -70,7 +71,7 @@ internal class DuRtcLeg(
             changed(this@DuRtcLeg)
         }
     }
-    private val pc=requireNotNull(factory.createPeerConnection(PeerConnection.RTCConfiguration(emptyList()).apply{
+    private val pc=requireNotNull(factory.createPeerConnection(PeerConnection.RTCConfiguration(iceServers).apply{
         sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
     },observer))
     init{if(mine!=null)pc.addTrack(mine,listOf("du"))}

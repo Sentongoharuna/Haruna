@@ -100,18 +100,29 @@ internal class DuLiveText(private val a:IslandLanCallActivity) {
                 1->{contrast=!contrast;style()}
                 2->{vibrate=!vibrate;style()}
                 3->retry()
-                4->{
-                    val book=journal
-                    val edit=EditText(a).apply{hint="Only on your paired devices";setText(book.note)
-                        filters=arrayOf(android.text.InputFilter.LengthFilter(2000))}
-                    AlertDialog.Builder(a).setTitle("Private note for this call").setView(edit)
-                        .setPositiveButton("Save"){_,_->if(book===journal && a.active() && !a.moving())book.note=edit.text.toString()}
-                        .setNegativeButton("Cancel",null).show()
-                }
+                4->editNote()
                 5->request()
                 6->{size=19;contrast=false;vibrate=false;style()}
             }
         }.show()
+    }
+    fun editNote(){
+                    val book=journal
+                    val edit=EditText(a).apply{hint="Only on your paired devices";setText(book.note)
+                        filters=arrayOf(android.text.InputFilter.LengthFilter(2000))}
+                    AlertDialog.Builder(a).setTitle("Private note for this call").setView(edit)
+                        .setPositiveButton("Save"){_,_->if(book===journal && a.active() && !a.moving()){a.noteChanged();book.note=edit.text.toString()}}
+                        .setNegativeButton("Cancel",null).show()
+                }
+    fun resetStyle(){size=19;contrast=false;vibrate=false;style()}
+    private val captions=linkedMapOf<String,String>()
+    fun clearCaptions(){captions.clear();render()}
+    fun caption(key:String,value:String){
+        if(captions.size>=8)captions.remove(captions.keys.first())
+        captions[key]=value;render()
+    }
+    fun translated(key:String,value:String){
+        captions[key]?.let{captions[key]=it+"\nTranslation · "+value;render()}
     }
     private fun quick(){
         val phrases=arrayOf("I can hear you. I will reply by text.","Please give me a moment.",
@@ -134,16 +145,17 @@ internal class DuLiveText(private val a:IslandLanCallActivity) {
         row.state=if(ok)DuDelivery.Sent else DuDelivery.Queued
         render()
         main.postDelayed({
-            if(journal===book && row.tries==attempt && row.state!=DuDelivery.Delivered){
+            if(journal===book && book.lines.any{it===row} && row.tries==attempt && row.state!=DuDelivery.Delivered){
                 if(attempt<3 && a.active() && !a.moving())transmit(row)
                 else {row.state=DuDelivery.Failed;render()}
             }
         },4000)
     }
     private fun render(){
-        messages.text=journal.lines.joinToString("\n\n"){
-            (if(it.state==DuDelivery.Received)"Peer" else "Me · "+it.state.name)+"\n"+it.body
+        val typed=journal.lines.joinToString("\n\n"){
+            (if(it.state==DuDelivery.Received)"Typed · Peer" else "Typed · Me · "+it.state.name)+"\n"+it.body
         }.ifBlank{"Type a message or choose Quick text."}
+        messages.text=(listOf(typed)+captions.values).joinToString("\n\n")
         scroll.post{scroll.fullScroll(View.FOCUS_DOWN)}
     }
     fun event(e:JSONObject){

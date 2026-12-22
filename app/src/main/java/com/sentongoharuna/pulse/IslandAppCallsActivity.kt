@@ -9,7 +9,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.content.Intent
 
-/** Controls for future app-owned calls. SIM audio and call state are never exposed here. */
+/** Controls for app-owned calls. SIM audio and call state are never exposed here. */
 class IslandAppCallsActivity : Activity() {
     private val skin by lazy { IslandMusic21.skin(this) }
     private val prefs by lazy { WorkflowSetup.prefs(this) }
@@ -42,31 +42,26 @@ class IslandAppCallsActivity : Activity() {
         render()
     }
 
-    private fun option(key: String, title: String, explanation: String) {
-        val on = prefs.getBoolean("phone.appCall.$key", false)
-        row("$title · ${if (on) "ON" else "OFF"}") {
-            AlertDialog.Builder(this).setTitle(title).setMessage(explanation)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(if (on) "Turn off" else "Turn on") { _, _ ->
-                    prefs.edit().putBoolean("phone.appCall.$key", !on).apply()
-                    render()
-                }.show()
-        }
-    }
-
     private fun render() {
         content.removeAllViews()
         row("APP CALLS · ADVANCED", true)
         row("Open LAN app call · paired server") {
             startActivity(Intent(this, IslandLanCallActivity::class.java))
         }
-        row(if(DuDirectory.online)"Server connected · "+DuDirectory.available.size+" available" else "Connect with DU Call Server 1.3 on a private hotspot")
+        row(if(DuDirectory.online)"Server connected · "+DuDirectory.available.size+" available" else "Connect with DU Call Server 2.0 on a private hotspot")
         row("Android Telecom · "+IslandAppCallState.controlDevice+" · "+IslandAppCallState.audioRoute)
         row("Live text · Type during a DU call, choose Text only, or open Text options for accessibility and transcript consent.")
-        option("businessContext", "Verified business context", "Display a signed purpose and identity record only after its signature and registered business key have been verified. Never treat it as network caller verification.")
-        option("captions", "Consent-based live captions", "Allow captions only for a future app-owned media stream and only after each participant consents. This does not grant access to SIM call audio.")
-        option("translation", "Translate consented captions", "Translate captions from an app-owned call when a language model is available. Speech and translation may contain errors.")
-        option("sharedNotes", "Shared call notes", "Offer a summary or action list only after each participant explicitly approves sharing. Local phone notes are never shared automatically.")
-        row("Privacy · Call notes stay with this call. Moving a call to your paired device includes the note and messages.")
+        row("Guided setup · speech model and translation") {
+            startActivity(Intent(this,IslandLanCallActivity::class.java).putExtra("page","setup"))
+        }
+        row("Permissions, connection, audio and Telecom diagnostics") {
+            startActivity(Intent(this,IslandLanCallActivity::class.java).putExtra("page","diagnostics"))
+        }
+        row("Privacy · retention and deletion"){
+            startActivity(Intent(this,IslandLanCallActivity::class.java).putExtra("page","privacy"))
+        }
+        row("Spoken captions require everyone’s approval. Translation and speech recognition may make mistakes.")
+        row("Business context verifies the server-approved issuer for one call. Open the purpose to report it.")
+        row("Notes stay private. Preview the summary, then ask the recipient for permission.")
     }
 }

@@ -152,6 +152,10 @@ class IslandDialerActivity:Activity() {
             root.post{number.setText(phone);setFollowup(phone)}
         }
         if(intent.getBooleanExtra("chooseSim",false))root.post{chooseSim()}
+        if(intent.getBooleanExtra("checkSecureInvites",false) && state==null){
+            startActivity(Intent(this,IslandLanCallActivity::class.java).putExtra("checkSecureInvites",true))
+            finish();return
+        }
         if(intent.getBooleanExtra("confirmSim",false) && state==null)root.post{dial()}
     }
     override fun onResume(){super.onResume();if(::roleStatus.isInitialized){

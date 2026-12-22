@@ -1,6 +1,8 @@
 package com.sentongoharuna.pulse
 
 import android.Manifest
+import com.sentongoharuna.du.Device75
+import org.webrtc.PeerConnection
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.content.Context
@@ -51,9 +53,14 @@ class IslandLanCallActivity : Activity() {
     private val prefs by lazy{WorkflowSetup.prefs(this)}
     private val skin by lazy{IslandMusic21.skin(this)}
     private val main=Handler(android.os.Looper.getMainLooper())
-    private val deviceId by lazy {prefs.getString("phone.appCall.deviceId",null) ?: newDuId().also{
-        prefs.edit().putString("phone.appCall.deviceId",it).apply()
-    }}
+    private lateinit var session75:DuSession75
+    private lateinit var caption:TextView
+    private lateinit var business:TextView
+    private lateinit var notes:TextView
+    private val phoneListener:()->Unit={
+        if(IslandInCallService.active()!=null && session75.requested)session75.stop()
+        refresh()
+    }
     private lateinit var status:TextView
     private lateinit var setup:ScrollView
     private lateinit var call:LinearLayout
@@ -128,27 +135,29 @@ class IslandLanCallActivity : Activity() {
         }
         fun button(title:String,fn:()->Unit)=action(title,fn).also{body.addView(it,LinearLayout.LayoutParams(-1,-2))}
         body.addView(TextView(this).apply{
-            text="DU  /  LAN CALLS     74\nUse a trusted private hotspot and DU Call Server 1.3. Signalling and handles use unencrypted Wi-Fi. Voice and messages travel over WebRTC."
+            text="DU  /  PRIVATE CALLS     75\nUse a separate Phone invitation for each device. Only enrol with a trusted operator on DU Call Server 2."
             setTextColor(skin.ink);textSize=15f
         })
-        host=field("Server address · e.g. 192.168.1.2")
-        key=field("Temporary pairing key").apply{inputType=android.text.InputType.TYPE_CLASS_TEXT or
-            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;isSaveEnabled=false}
-        account=field("My handle").apply{setText(prefs.getString("phone.appCall.handle",""))}
+        button("Guided setup"){guide()}.tag="du75_setup"
+        key=field("Paste a private Phone invitation").apply{inputType=android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;isSaveEnabled=false
+            if(Build.VERSION.SDK_INT>=26)importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO}
+        val saved=runCatching{Device75.parse(profile.getString("profile",""),"phone")}.getOrNull()
+        host=field("Server · set by invitation").apply{isFocusable=false;setText(saved?.get(0).orEmpty())}
+        account=field("My handle · set by invitation").apply{isFocusable=false;setText(saved?.get(1).orEmpty())}
         button("Connect to server"){connect()}
-        button("Disconnect and clear key"){
-            if(!move.busy && link==null){
-                dropPair();socket?.close();key.text.clear()
-                registered=false;connected=false;DuDirectory.clear()
-                IslandAppCallState.update(IslandAppCallState.Stage.IDLE)
-                show("Disconnected");refresh()
-            }
-        }
+        button("Disconnect"){disconnect()}
         target=field("Person to call · DU handle").apply{setText(intent.getStringExtra("target") ?: prefs.getString("phone.appCall.target",""))}
         button("Choose a contact"){startActivity(Intent(this,IslandContactsSearch68Activity::class.java))}
         button("Start voice call"){startCall()}
         textMode=button("Start with voice muted · Off"){textOnly=!textOnly;refresh()}
         pairButton=button("Pair my second device"){pairDevice()}
+        button("Diagnostics"){diagnostics()}
+        button("Privacy and deletion"){session75.privacy()}
+        button("Prepare English captions · 41 MB"){
+            if(isWifi())session75.speech.prepare(true) else show("Connect to Wi-Fi to download the model")
+        }
+        button("Translation · choose language"){session75.speech.languages()}
         button("Test microphone, speaker and network"){readiness()}
         displayName=field("Display name").apply{setText(prefs.getString("phone.appCall.displayName",""))}
         callPurpose=field("Call purpose · optional")
@@ -162,7 +171,10 @@ class IslandLanCallActivity : Activity() {
         controls=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         call.addView(controls)
         voice=TextView(this).apply{setTextColor(skin.ink);textSize=15f;gravity=Gravity.CENTER;maxLines=3}
+        voice.setOnClickListener{diagnostics()}
         controls.addView(voice)
+        business=action(""){businessInfo()}.apply{maxLines=3;textSize=14f}
+        controls.addView(business)
         fun row(vararg items:TextView){
             val r=LinearLayout(this)
             items.forEach{r.addView(it,LinearLayout.LayoutParams(0,-2,1f))}
@@ -178,12 +190,27 @@ class IslandLanCallActivity : Activity() {
         row(accept,mute,mode,action("End"){islandEnd()})
         transfer=action("Move call"){if(move.busy)move.cancel() else move.request()}
         controls.addView(transfer)
+        caption=action("Captions"){session75.captionButton()}.apply{tag="du75_captions"}
+        notes=action("Notes"){session75.notes()}
+        row(caption,notes,action("Privacy"){session75.privacy()})
         live=DuLiveText(this)
+        session75=DuSession75(this,live)
+        IslandInCallService.listeners.add(phoneListener)
+        session75.speech.restore()
         call.addView(live.panel)
         arrange()
         IslandAppCallState.attach(this)
-        show("Connect both devices to the same server")
+        show(if(saved==null)"Start with Guided setup" else "Connect with your saved device account")
         refresh()
+        openPage(intent)
+    }
+    private fun openPage(i:Intent){
+        if(i.getBooleanExtra("checkSecureInvites",false))connect(true)
+        when(i.getStringExtra("page")){
+            "setup"->if(link==null)guide() else diagnostics()
+            "diagnostics"->diagnostics()
+            "privacy"->session75.privacy()
+        }
     }
     private fun arrange(current:android.content.res.Configuration=resources.configuration){
         val wide=current.screenWidthDp>=620 && current.screenHeightDp>=330
@@ -192,7 +219,7 @@ class IslandLanCallActivity : Activity() {
         live.panel.layoutParams=if(wide)LinearLayout.LayoutParams(0,-1,0.57f) else LinearLayout.LayoutParams(-1,0,1f)
     }
     override fun onConfigurationChanged(config:android.content.res.Configuration){super.onConfigurationChanged(config);arrange(config)}
-    override fun onNewIntent(i:Intent){super.onNewIntent(i);if(link==null)i.getStringExtra("target")?.let{target.setText(it)}}
+    override fun onNewIntent(i:Intent){super.onNewIntent(i);openPage(i);if(link==null)i.getStringExtra("target")?.let{target.setText(it)}}
     override fun onBackPressed(){if(registered || link!=null)moveTaskToBack(true) else super.onBackPressed()}
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
         super.onActivityResult(requestCode,resultCode,data)
@@ -214,7 +241,9 @@ class IslandLanCallActivity : Activity() {
         return cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
     }
     private fun readiness() {
+        if(link!=null || IslandInCallService.active()!=null){show("Run the audio test outside a call");return}
         if(!permission()){requireMic();return}
+        micTest=false;speakerTest=false
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val speaker = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL) > 0
@@ -224,7 +253,10 @@ class IslandLanCallActivity : Activity() {
         show("Server ${if(server) "ready" else "not paired"} · microphone ${if(mic) "checking" else "permission needed"} · speaker ${if(speaker) "tone playing" else "unavailable"} · network ${if(network) "ready" else "unavailable"}")
         if (speaker) runCatching {
             val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70)
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
+            if(tone.startTone(ToneGenerator.TONE_PROP_BEEP, 180)){
+                AlertDialog.Builder(this).setTitle("Did you hear the test tone?").setNegativeButton("No",null)
+                    .setPositiveButton("Yes"){_,_->speakerTest=true}.show()
+            }
             android.os.Handler(mainLooper).postDelayed({ tone.release() }, 250)
         }
         if (mic) Thread {
@@ -238,54 +270,185 @@ class IslandLanCallActivity : Activity() {
                 if (recorder.state != AudioRecord.STATE_INITIALIZED) error("Microphone unavailable")
                 recorder.startRecording()
                 val buffer = ShortArray(size / 2)
-                val read = recorder.read(buffer, 0, buffer.size)
-                show("Server ${if(server) "ready" else "not paired"} · microphone ${if(read > 0) "capturing" else "blocked"} · speaker tone sent · network ${if(network) "ready" else "unavailable"}")
+                val read = recorder.read(buffer, 0, buffer.size,AudioRecord.READ_BLOCKING)
+                val detected=read>0 && buffer.any{it.toInt()!=0}
+                buffer.fill(0)
+                runOnUiThread{micTest=detected}
+                show("Server ${if(server) "ready" else "not paired"} · microphone ${if(detected) "capturing" else "blocked or silent"} · speaker tone sent · network ${if(network) "ready" else "unavailable"}")
             } catch (e: Exception) { show("Microphone capture blocked · check permission and other calls") }
             finally { runCatching { recorder?.stop() }; recorder?.release() }
         }.start()
     }
-    private fun connect(){
-        val address=host.text.toString().trim()
-        val secret=key.text.toString().trim()
-        val own=account.text.toString().trim()
-        if(!Regex("[a-zA-Z0-9_.-]{3,48}").matches(own)){show("Choose a unique handle · 3–48 characters");return}
-        if(!Regex("[a-zA-Z0-9.:-]{3,100}").matches(address) || secret.length<20){show("Enter the server address and key");return}
-        if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
+    private val profile by lazy{getSharedPreferences("du.private75",MODE_PRIVATE)}
+    private var invited=""
+    private var issuer=false
+    private var wake=false
+    private var count=0
+    private var turn:JSONObject?=null
+    private var micTest=false
+    private var speakerTest=false
+    private fun turnServers():List<PeerConnection.IceServer>{
+        val t=turn ?:return emptyList()
+        if(t.optLong("expires")<=System.currentTimeMillis()/1000 || !t.optString("url").startsWith("turns:"))return emptyList()
+        return listOf(PeerConnection.IceServer.builder(t.getString("url")).setUsername(t.getString("name"))
+            .setPassword(t.getString("password")).createIceServer())
+    }
+    private fun refreshTurn(e:JSONObject){
+        turn=e.optJSONObject("turn")
+        val current=socket
+        if(turn!=null)main.postDelayed({if(registered && socket===current)relay(JSONObject().put("type","renew"))},480000)
+    }
+    internal fun liveChannel()=registered && link?.open==true && !held
+    internal fun ownHandle()=mine
+    internal fun noteChanged()=session75.noteChanged()
+    private fun disconnect(){
         if(link!=null || move.busy)return
-        dropPair()
-        mine=own
-        prefs.edit().putString("phone.appCall.handle",own).apply()
-        socket?.close();registered=false;connected=false;DuDirectory.clear()
+        val ws=socket;socket=null;ws?.close()
+        registered=false;connected=false;turn=null;wake=false;count=0;issuer=false
+        dropPair();DuDirectory.clear()
+        key.text.clear();IslandAppCallState.update(IslandAppCallState.Stage.IDLE)
+        show("Disconnected");refresh()
+    }
+    internal fun forgetServer(){
+        if(link!=null || move.busy){show("Finish this call or move first");return}
+        disconnect()
+        profile.edit().remove("profile").apply()
+        prefs.edit().remove("phone.appCall.handle").remove("phone.appCall.target")
+            .remove("phone68.search").remove("phone68.recent").apply()
+        target.text.clear();account.text.clear();host.text.clear();invited="";mine=""
+        show("Connection details and local contact searches cleared")
+    }
+    private fun connect(savedOnly:Boolean=false){
+        if(link!=null || move.busy || (savedOnly && (registered || socket!=null)))return
+        val ticket=if(savedOnly)"" else key.text.toString().trim()
+        val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
+        if(cfg==null){show("Paste a Phone invitation from DU Call Server 2");return}
+        if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
+        disconnect()
+        mine=cfg[1];invited=cfg.take(4).joinToString("|")
+        host.setText(cfg[0]);account.setText(mine)
         runCatching{
-            val ws=object:WebSocketClient(URI("ws://$address:8765/v1/call"), mapOf("Authorization" to "Bearer $secret")){
+            val ws=object:WebSocketClient(URI("wss://"+cfg[0]+":8765/v2/call")){
                 override fun onOpen(handshake:ServerHandshake?)=runOnUiThread{
-                    if(this@IslandLanCallActivity.socket===this){
-                        connected=true
-                        sendStatus("hello")
-                    }
+                    if(this@IslandLanCallActivity.socket===this)connected=true
                 }
-                override fun onMessage(message:String?)=runOnUiThread{
-                    if(this@IslandLanCallActivity.socket===this && message!=null)runCatching{handle(JSONObject(message))}.onFailure{show("Could not read call event")}
+                override fun onMessage(message:String?){
+                    try{
+                        val e=JSONObject(message ?:return)
+                        if(e.optString("type")=="challenge"){
+                            send(Device75.hello(cfg,e.getString("nonce"),Build.VERSION.SDK_INT>=26 && permission()).toString())
+                            if(cfg.size==5)cfg[4]=""
+                        }else runOnUiThread{
+                            if(this@IslandLanCallActivity.socket===this)runCatching{handle(e)}.onFailure{show("Invalid call event")}
+                        }
+                    }catch(ex:Exception){close()}
                 }
                 override fun onClose(code:Int,reason:String?,remote:Boolean)=runOnUiThread{
                     if(this@IslandLanCallActivity.socket===this){
-                        registered=false;connected=false;DuDirectory.clear()
+                        this@IslandLanCallActivity.socket=null
+                        registered=false;connected=false;turn=null;wake=false;count=0;DuDirectory.clear()
+                        session75.pause()
                         if(move.busy)move.cancel()
                         if(link!=null && !active())endCall(false)
                         if(link==null)IslandAppCallState.update(IslandAppCallState.Stage.IDLE)
-                        show(if(active())"Signalling offline · direct call continues" else if(code==1008)"Check the key or choose a different handle" else "Disconnected · tap Connect to retry")
+                        show(if(active())"Server offline · direct call continues" else if(code==1008)"Check invitation or wait a minute" else "Offline · check server and invitation")
                         refresh()
                     }
                 }
-                override fun onError(ex:Exception?){if(this@IslandLanCallActivity.socket===this)show("Connection failed")}
+                override fun onError(ex:Exception?){if(this@IslandLanCallActivity.socket===this)show("Could not verify server or network")}
             }
-            socket=ws;ws.connect();show("Connecting…")
-        }.onFailure{show("Invalid server address")}
+            ws.setSocketFactory(Device75.pinned(cfg[3]))
+            socket=ws;ws.connect();show("Verifying encrypted server…")
+        }.onFailure{socket=null;show("Could not connect to the server")}
     }
-    private fun sendStatus(type:String="status"){
-        if(connected)relay(JSONObject().put("type",type).put("account",mine).put("protocol",74)
-            .put("device",deviceId).put("busy",link!=null || move.busy)
+    private fun sendStatus(){
+        if(registered)relay(JSONObject().put("type","status").put("busy",link!=null || move.busy)
             .put("move",Build.VERSION.SDK_INT>=26 && permission()))
+    }
+    private var businessDetail=""
+    private var purposeExpiry=0L
+    private fun clearIdentity(){
+        businessDetail="";purposeExpiry=0L;IslandAppCallState.identity("","",null)
+        IslandAppCallState.purposeStatus=""
+    }
+    private fun verifyPurpose(e:JSONObject,who:String,id:String,image:Bitmap?){
+        clearIdentity()
+        val purpose=e.optString("purpose").take(160)
+        IslandAppCallState.identity(e.optString("name"),purpose,image)
+        if(purpose.isBlank())return
+        val now=System.currentTimeMillis()
+        val expires=e.optLong("expires")
+        val signer=e.optString("issuer")
+        val cache=getSharedPreferences("du75.replay",MODE_PRIVATE)
+        val reason=DuBusiness75.reason(e.optString("issuerKey"),signer,e.optString("signature"),id,who,mine,
+            expires,purpose,now,cache.contains(id))
+        val editor=cache.edit()
+        for((ref,time) in cache.all)if(time !is Long || time<=now)editor.remove(ref)
+        if(reason.isEmpty()){
+            editor.putLong(id,expires)
+            purposeExpiry=expires
+            main.postDelayed({if(book.call==id && purposeExpiry==expires){
+                IslandAppCallState.purposeStatus="Unverified · expired";refresh()
+            }},expires-now)
+        }
+        editor.apply()
+        IslandAppCallState.purposeStatus=if(reason.isEmpty())"Verified context · @$signer" else "Unverified · $reason"
+        val date=if(expires>0)java.text.DateFormat.getDateTimeInstance().format(java.util.Date(expires)) else "Missing"
+        businessDetail="Purpose\n$purpose\n\nIssuer · "+signer.ifBlank{"No authorised issuer · @$who"}+"\nExpiry · $date"
+    }
+    private fun businessInfo(){
+        val current=book
+        AlertDialog.Builder(this).setTitle("Business purpose").setMessage(businessDetail+"\n"+IslandAppCallState.purposeStatus+
+            "\n\nVerification covers the purpose signed by this server’s approved account. The name and photo are caller supplied. Reporting flags the caller to the server operator.")
+            .setNegativeButton("Close",null).setPositiveButton("Report misleading"){_,_->
+                if(current!==book || !registered || !relay(JSONObject().put("type","report").put("id",current.call)))show("Report unavailable")
+            }.show()
+    }
+    private fun diagnostics(){
+        val nm=requireNotNull(getSystemService(android.app.NotificationManager::class.java))
+        val net=requireNotNull(getSystemService(ConnectivityManager::class.java))
+        val audio=requireNotNull(getSystemService(AudioManager::class.java))
+        val speech=session75.speech
+        val report=listOf(
+            "Microphone permission · "+if(permission())"granted" else "needed for voice",
+            "Microphone samples · "+if(micTest)"detected" else "untested or silent",
+            "Speaker tone · "+if(speakerTest)"heard" else "unconfirmed",
+            "Audio outputs · "+audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).size,
+            "Call notifications · "+if(nm.areNotificationsEnabled())"enabled" else "blocked",
+            "Full-screen access · "+if(Build.VERSION.SDK_INT>=34 && !nm.canUseFullScreenIntent())"blocked" else "test on locked phone",
+            "Network · "+when{isWifi()->"Wi-Fi";net.activeNetwork!=null->"other network";else->"offline"},
+            "Pinned server · "+if(registered)"authenticated · $count connections" else "disconnected",
+            "Invitation receiver · "+if(wake)"connected · test alert" else "offline",
+            "TURN · "+if(turnServers().isEmpty())"no valid credential" else "credential valid · relay untested",
+            "Telecom · "+if(IslandAppTelecomService.current?.registered75()==true)"registered for this call" else "no registered call",
+            "Media packets · "+if(audioReady)"confirmed" else "unconfirmed",
+            "Handoff · "+if(canMove())"ready" else "requires verified pair and active media",
+            "English model · "+if(speech.ready)"loaded" else "unavailable",
+            "Translation · "+when{speech.language.isBlank()->"off";speech.translating->speech.language+" tested";else->"unavailable offline"},
+            "Purpose signing · "+if(registered && issuer)"enabled by operator" else "unavailable"
+        ).joinToString("\n")
+        AlertDialog.Builder(this).setTitle("Device diagnostics").setMessage(report).setPositiveButton("Close",null)
+            .setNeutralButton("Refresh"){_,_->diagnostics()}.show()
+    }
+    private fun guide(){
+        val steps=arrayOf("1   Allow notifications","2   Test microphone and speaker","3   Connect with phone invitation",
+            "4   Download English captions · 41 MB","5   Select translation language","6   Pair another device","7   Check diagnostics",
+            "8   Review privacy and retention")
+        AlertDialog.Builder(this).setTitle("Set up private calls").setItems(steps){_,i->
+            if(link!=null || move.busy)return@setItems
+            when(i){
+                0->if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),751) else
+                    startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,packageName))
+                1->readiness()
+                2->if(registered)diagnostics() else connect()
+                3->if(isWifi())session75.speech.prepare(true) else show("Connect to Wi-Fi to download the English model")
+                4->session75.speech.languages()
+                5->if(registered && pair==null)pairDevice() else diagnostics()
+                6->diagnostics()
+                7->session75.privacy()
+            }
+        }.show()
     }
     private fun relay(e:JSONObject)=runCatching{val ws=socket ?: return@runCatching false
         if(!ws.isOpen)false else {ws.send(e.toString());true}}.getOrDefault(false)
@@ -302,7 +465,10 @@ class IslandLanCallActivity : Activity() {
     private fun prepare(audio:Boolean):PeerConnectionFactory{
         val f=factory ?: run{
             PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(applicationContext).createInitializationOptions())
-            PeerConnectionFactory.builder().createPeerConnectionFactory().also{factory=it}
+            val module=org.webrtc.audio.JavaAudioDeviceModule.builder(applicationContext)
+                .setSamplesReadyCallback{sample->session75.speech.samples(sample)}.createAudioDeviceModule()
+            try{PeerConnectionFactory.builder().setAudioDeviceModule(module).createPeerConnectionFactory().also{factory=it}}
+            finally{module.release()}
         }
         if(audio && mic==null){
             source=f.createAudioSource(MediaConstraints())
@@ -315,32 +481,50 @@ class IslandLanCallActivity : Activity() {
         return DuRtcLeg(id,who,f,if(withAudio)mic else null,{event->
             val out=event.put("type","rtc").put("to",who).put("id",id).put("mode",mode)
             if(mode=="call" && event.optString("kind")=="offer"){
-                out.put("name",displayName.text.toString().take(80)).put("purpose",callPurpose.text.toString().take(160))
+                val purpose=callPurpose.text.toString().take(160)
+                if(issuer && purpose.isNotBlank()){
+                    val expiry=System.currentTimeMillis()+90000
+                    runCatching{Device75.sign(Device75.purpose(id,mine,who,expiry,purpose))}.onSuccess{
+                        out.put("expires",expiry).put("signature",it)
+                    }.onFailure{show("Signing unavailable · purpose unverified")}
+                }
+                out.put("name",displayName.text.toString().take(80)).put("purpose",purpose)
                     .put("photo",selectedPhoto)
             }
             relay(out)
-        },::data,::changed,::failed)
+        },::data,::changed,::failed,turnServers())
     }
     private fun handle(e:JSONObject){
         when(e.optString("type")){
             "registered"->{
-                if(e.optInt("protocol")!=74){show("Install DU Call Server 1.3");return}
+                if(e.optInt("protocol")!=75 || e.optString("account")!=mine){disconnect();show("Install DU Call Server 2");return}
+                profile.edit().putString("profile",invited).apply()
+                prefs.edit().putString("phone.appCall.handle",mine).apply()
+                key.text.clear();issuer=e.optBoolean("business");refreshTurn(e)
                 registered=true;DuDirectory.online=true
                 if(link==null)IslandAppCallState.update(IslandAppCallState.Stage.SERVER_PAIRED)
                 show("Connected · @$mine");refresh()
             }
+            "renew"->refreshTurn(e)
+            "reported"->show("Purpose reported to server operator")
             "presence"->{
+                count=e.optInt("devices");wake=e.optBoolean("wake");DuDirectory.push.clear()
                 DuDirectory.available.clear();DuDirectory.busy.clear();DuDirectory.devices.clear()
                 val list=e.getJSONArray("list")
                 for(i in 0 until list.length()){
                     val item=list.getJSONObject(i)
                     val h=item.getString("handle")
                     if(item.optBoolean("busy"))DuDirectory.busy.add(h) else DuDirectory.available.add(h)
+                    if(item.optBoolean("push"))DuDirectory.push.add(h)
                     if(item.optBoolean("move"))DuDirectory.devices.add(h)
                 }
                 DuDirectory.notifyChanges();refresh()
             }
-            "unavailable"->show("Peer unavailable")
+            "unavailable"->{
+                if(link!=null && !active() && pending==null)endCall(false)
+                if(pair!=null && !paired())dropPair()
+                show("Peer unavailable or invitation limit reached")
+            }
             "rtc"->{
                 val who=e.getString("from");val id=e.getString("id")
                 if(!registered || id.length!=36 || who==mine)return
@@ -363,7 +547,7 @@ class IslandLanCallActivity : Activity() {
                         pairingTimeout(id)
                     }
                     "call"->if(link==null && !move.busy){
-                        book=DuJournal(id);live.bind(book)
+                        book=DuJournal(id);live.bind(book);session75.bind(book)
                         pending=e
                         link=make(id,who,"call",false)
                         val image=runCatching{
@@ -373,7 +557,7 @@ class IslandLanCallActivity : Activity() {
                             if(options.outWidth in 1..128 && options.outHeight in 1..128)
                                 BitmapFactory.decodeByteArray(b,0,b.size) else null
                         }.getOrNull()
-                        IslandAppCallState.identity(e.optString("name"),e.optString("purpose"),image)
+                        verifyPurpose(e,who,id,image)
                         IslandAppCallState.update(IslandAppCallState.Stage.RINGING,who)
                         val tone=DuDirectory.number(this,who)?.let{IslandPhone67.get(this,"tone",it)}.orEmpty()
                         if(tone!="silent")runCatching{
@@ -399,7 +583,7 @@ class IslandLanCallActivity : Activity() {
         if(!textOnly && !requireMic())return
         prefs.edit().putString("phone.appCall.target",who)
             .putString("phone.appCall.displayName",displayName.text.toString().take(80)).apply()
-        book=DuJournal(newDuId());live.bind(book)
+        book=DuJournal(newDuId());live.bind(book);session75.bind(book)
         runCatching{
             val outgoing=make(book.call,who,"call",!textOnly)
             link=outgoing
@@ -474,9 +658,9 @@ class IslandLanCallActivity : Activity() {
             leg.audible=!held
             if(fresh)IslandAppTelecomService.current?.mediaConnected()
             show("Connected · @"+leg.handle)
-            live.retry();checkMedia(leg)
+            session75.mute(IslandAppCallState.muted);live.retry();checkMedia(leg)
         }else if(!leg.open && wasOpen){
-            wasOpen=false;audioReady=false;move.cancel()
+            wasOpen=false;audioReady=false;session75.pause();move.cancel()
             show("Reconnecting · undelivered messages kept")
             main.postDelayed({if(link===leg && !leg.open)failed(leg)},30000)
         }
@@ -507,13 +691,20 @@ class IslandLanCallActivity : Activity() {
         }
         if(leg!==link || e.optString("call")!=book.call)return
         if(type=="end"){endCall(false);show("Peer ended the call")}
+        else if(active() && type.startsWith("du75_"))session75.event(e)
         else if(active())live.event(e)
     }
     private fun canMove()=active() && pair?.handle!=remote() && !held && paired() && registered && audioReady && permission() &&
         pair?.handle.orEmpty() in DuDirectory.available && pair?.handle.orEmpty() in DuDirectory.devices &&
         remote() in DuDirectory.devices && book.unsent().isEmpty() && link?.open==true
     private fun refresh(){
-        if(!::live.isInitialized)return
+        if(!::live.isInitialized || !::session75.isInitialized)return
+        val eligible=active() && !moving() && liveChannel() && IslandInCallService.active()==null
+        caption.visibility=if(eligible && session75.speech.ready)View.VISIBLE else View.GONE
+        caption.text=if(session75.requested)"Stop captions" else "Captions"
+        notes.visibility=if(eligible)View.VISIBLE else View.GONE
+        business.visibility=if(businessDetail.isNotBlank())View.VISIBLE else View.GONE
+        business.text=IslandAppCallState.purposeStatus+" · Details\n"+IslandAppCallState.callPurpose
         setup.visibility=if(link==null)View.VISIBLE else View.GONE
         call.visibility=if(link==null)View.GONE else View.VISIBLE
         textMode.text="Start with voice muted · "+if(textOnly)"On" else "Off"
@@ -544,7 +735,7 @@ class IslandLanCallActivity : Activity() {
         val quiet=muted || systemMuted || textOnly || held
         mic?.setEnabled(!quiet && link!=null)
         link?.audible=!held
-        IslandAppCallState.muted=quiet;refresh()
+        IslandAppCallState.muted=quiet;session75.mute(quiet);refresh()
     }
     internal fun islandSystemMute(value:Boolean){
         if(value!=systemMuted)IslandAppCallState.controlDevice="Android Telecom"
@@ -556,6 +747,7 @@ class IslandLanCallActivity : Activity() {
     }
     internal fun hold(value:Boolean):Boolean{
         if(!active())return false
+        if(value)session75.pause()
         held=value;IslandAppCallState.controlDevice="Android Telecom";applyMute();return true
     }
     private fun silenceRingtone(){runCatching{ringtone?.stop()};ringtone=null}
@@ -577,6 +769,7 @@ class IslandLanCallActivity : Activity() {
         mic?.dispose();mic=null;source?.dispose();source=null
     }
     private fun endCall(notify:Boolean){
+        session75.pause();clearIdentity()
         move.cancel()
         val old=link
         if(notify && old!=null){
@@ -584,17 +777,18 @@ class IslandLanCallActivity : Activity() {
         }
         link=null;old?.close();releaseVoice();heldIce.clear();pending=null;silenceRingtone()
         muted=false;systemMuted=false;held=false;audioReady=false;wasOpen=false
-        book=DuJournal("");live.bind(book)
+        book=DuJournal("");live.bind(book);session75.bind(book)
         IslandAppCallState.update(if(registered)IslandAppCallState.Stage.SERVER_PAIRED else IslandAppCallState.Stage.IDLE)
         IslandAppTelecomService.current?.finish(false)
         sendStatus();refresh()
     }
     override fun onDestroy(){
+        IslandInCallService.listeners.remove(phoneListener)
         IslandAppCallState.detach(this)
         endCall(true);dropPair()
         val ws=socket;socket=null;ws?.close()
         registered=false;connected=false;DuDirectory.clear()
-        factory?.dispose();factory=null
+        factory?.dispose();factory=null;session75.speech.close()
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -623,7 +817,7 @@ class IslandLanCallActivity : Activity() {
         private fun start(kind:String,id:String,call:String,handle:String){
             role=kind;callId=call;other=handle
             gate=DuMoveGate(id,now()+45000)
-            live.capture();sendStatus();refresh()
+            session75.pause();live.capture();sendStatus();refresh()
             main.postDelayed({if(gate?.id==id)cancel()},45000)
         }
         fun request(){
@@ -661,7 +855,7 @@ class IslandLanCallActivity : Activity() {
                         if(targetDevice)mic?.setEnabled(false)
                         val lane=DuRtcLeg(id,destination,factory,mic,{signal->
                             coordinator()?.post(packet("signal").put("rtc",signal))
-                        },::data,::changed,::failed)
+                        },::data,::changed,::failed,turnServers())
                         spare=lane
                         if(!from.post(packet("accept")))cancel() else show("Checking audio · original call continues")
                     }.onFailure{cancel()}
@@ -778,8 +972,9 @@ class IslandLanCallActivity : Activity() {
             if(targetDevice){
                 book=copied ?:return
                 textOnly=savedText;muted=savedMute && !textOnly
-                live.bind(book)
+                live.bind(book);session75.bind(book)
             }
+            clearIdentity();session75.bind(book)
             previous?.audible=false
             link=next;spare=null;wasOpen=true;audioReady=true
             next.audible=true

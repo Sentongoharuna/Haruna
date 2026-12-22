@@ -33,6 +33,9 @@ internal fun verifyDuCalls74(test:Instrumentation,app:Context){
     }
     try{
         onMain{
+            check(activity.window.decorView.findViewWithTag<View>("du75_setup").isShown)
+            check(activity.window.decorView.findViewWithTag<View>("du75_captions").visibility==View.GONE)
+            check(!activity.liveChannel())
             val composer=activity.window.decorView.findViewWithTag<EditText>("du74_composer")
             check(composer!=null)
             val panel=composer.parent.parent as LinearLayout
