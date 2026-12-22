@@ -78,7 +78,7 @@ public final class WakeService extends Service {
     private void drop(){WebSocketClient old=socket;socket=null;online=false;if(old!=null)old.close();}
     private void retry(){
         if(stopped || config==null)return;
-        long delay=Math.min(group?90000:45000,1000L<<Math.min(6,tries++));
+        long delay=Math.min(45000,1000L<<Math.min(6,tries++));
         state="Reconnecting in "+delay/1000+" s";foreground();
         main.removeCallbacks(attempt);main.postDelayed(attempt,delay);
     }

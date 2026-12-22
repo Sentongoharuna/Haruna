@@ -66,7 +66,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         ready=on
         if(ready){
             send("list")
-            if(requested)open()
+            if(requested)open(token)
         }else if(requested) a.show("Meetings require DU Call Server 4.1")
     }
     fun offline(){
@@ -138,7 +138,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
     fun route(where:String){
         if(where!="check")checks.stop()
         page=where
-        if(page=="agenda"){current="";instant="";waiting=false}
+        if(page=="agenda"){current="";instant="";host="";waiting=false}
         root.visibility=View.VISIBLE
         a.layout80();render()
     }
@@ -294,7 +294,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         })
     }
     fun invite(name:String){
-        guest=name.trim().removePrefix("@").lowercase(Locale.ROOT)
+        guest=name.trim().removePrefix("@")
         send("issue"){it.put("to",guest)}
     }
     fun revoke(name:String){send("revoke"){it.put("to",name)}}
@@ -312,7 +312,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
             label(box,"PRIVATE GUESTS    /    "+links().length()+" OF 3")
             line(box,"Each link works only for its named DU account. You approve entry in People.")
             if(links().length()<3)pair(box,btn("Invite by DU handle","invite"){
-                a.edit76("Enrolled DU account","","@handle",40,::invite)
+                a.edit76("Enrolled DU account","","@handle",49,::invite)
             })
             for(name in links().keys().asSequence().toList().sorted()){
                 line(box,"@"+name,17,ice76,true)
