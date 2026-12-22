@@ -20,36 +20,47 @@ internal fun verifyDuCalls74(test:Instrumentation,app:Context){
         PeerConnectionFactory.builder().createPeerConnectionFactory()
     }
     val arrived=CountDownLatch(1)
+    val ready=CountDownLatch(1)
     lateinit var first:DuRtcLeg
     lateinit var second:DuRtcLeg
+    fun onMain(fn:()->Unit){
+        var error:Throwable?=null
+        test.runOnMainSync{try{fn()}catch(t:Throwable){error=t}}
+        error?.let{throw it}
+    }
+    fun stateChange(leg:DuRtcLeg){
+        if(leg.open && first.open && second.open)ready.countDown()
+    }
     try{
-        test.runOnMainSync{
+        onMain{
             val composer=activity.window.decorView.findViewWithTag<EditText>("du74_composer")
             check(composer!=null)
             val panel=composer.parent.parent as LinearLayout
             val host=panel.parent as LinearLayout
-            for(wide in listOf(false,true)){
+            host.visibility=View.VISIBLE
+            for(wide in listOf(false,true,false)){
                 val c=android.content.res.Configuration(activity.resources.configuration)
                 c.screenWidthDp=if(wide)760 else 360;c.screenHeightDp=720
                 activity.onConfigurationChanged(c)
-                check(host.orientation==if(wide)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL)
+                check(host.orientation==(if(wide)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL)){"Unexpected call layout for "+c.screenWidthDp}
                 val w=if(wide)1800 else 840
                 host.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(1400,View.MeasureSpec.EXACTLY))
                 host.layout(0,0,w,1400)
-                check(composer.width>0 && composer.height>0)
-                check(panel.height>composer.height)
+                check(composer.width>0 && composer.height>0){"Composer not measured"}
+                check(panel.height>composer.height){"No room for live text"}
+                check((composer.parent as View).bottom<=panel.height){"Composer overflows the panel"}
             }
-            first=DuRtcLeg("test","two",factory,null,{second.accept(it)},{_,_->},{leg->
-                if(leg.open)leg.post(JSONObject().put("check","delivery"))
-            },{})
+            first=DuRtcLeg("test","two",factory,null,{second.accept(it)},{_,_->},::stateChange,{})
             second=DuRtcLeg("test","one",factory,null,{first.accept(it)},{_,message->
                 if(message.optString("check")=="delivery")arrived.countDown()
-            },{},{})
+            },::stateChange,{})
             first.offer()
         }
-        check(arrived.await(25,TimeUnit.SECONDS)){"No loopback WebRTC message"}
-        test.runOnMainSync{
+        check(ready.await(30,TimeUnit.SECONDS)){"Data channels did not open"}
+        onMain{check(first.post(JSONObject().put("check","delivery")))}
+        check(arrived.await(10,TimeUnit.SECONDS)){"No loopback WebRTC message"}
+        onMain{
             check(first.pairingCode().isNotBlank() && first.pairingCode()==second.pairingCode())
             first.close();second.close()
         }

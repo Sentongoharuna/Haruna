@@ -185,13 +185,13 @@ class IslandLanCallActivity : Activity() {
         show("Connect both devices to the same server")
         refresh()
     }
-    private fun arrange(){
-        val wide=resources.configuration.screenWidthDp>=620 && resources.configuration.screenHeightDp>=330
+    private fun arrange(current:android.content.res.Configuration=resources.configuration){
+        val wide=current.screenWidthDp>=620 && current.screenHeightDp>=330
         call.orientation=if(wide)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         controls.layoutParams=if(wide)LinearLayout.LayoutParams(0,-1,0.43f) else LinearLayout.LayoutParams(-1,-2)
         live.panel.layoutParams=if(wide)LinearLayout.LayoutParams(0,-1,0.57f) else LinearLayout.LayoutParams(-1,0,1f)
     }
-    override fun onConfigurationChanged(config:android.content.res.Configuration){super.onConfigurationChanged(config);arrange()}
+    override fun onConfigurationChanged(config:android.content.res.Configuration){super.onConfigurationChanged(config);arrange(config)}
     override fun onNewIntent(i:Intent){super.onNewIntent(i);if(link==null)i.getStringExtra("target")?.let{target.setText(it)}}
     override fun onBackPressed(){if(registered || link!=null)moveTaskToBack(true) else super.onBackPressed()}
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
