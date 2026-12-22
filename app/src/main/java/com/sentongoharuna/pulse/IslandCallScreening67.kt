@@ -9,6 +9,9 @@ import android.telecom.Connection
 /** Opt-in screening; every decision is returned promptly to Telecom. */
 class IslandCallScreening67:CallScreeningService(){
     override fun onScreenCall(details:Call.Details){
+        if(Build.VERSION.SDK_INT>=29 && details.callDirection!=Call.Details.DIRECTION_INCOMING){
+            respondToCall(details,CallResponse.Builder().build());return
+        }
         val number=details.handle?.schemeSpecificPart.orEmpty()
         val listed=number.isNotBlank() && IslandPhone67.flag(this,"block",number)
         val failed=Build.VERSION.SDK_INT>=30 && details.callerNumberVerificationStatus==
