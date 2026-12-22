@@ -1,6 +1,7 @@
 package com.sentongoharuna.pulse
 
 import java.lang.ref.WeakReference
+import android.graphics.Bitmap
 
 /** App-owned calls are separate from Android SIM InCallService state. */
 object IslandAppCallState {
@@ -9,6 +10,16 @@ object IslandAppCallState {
         private set
     @Volatile var peerHandle = ""
         private set
+    @Volatile var displayName = ""
+        private set
+    @Volatile var callPurpose = ""
+        private set
+    @Volatile var photo: Bitmap? = null
+        private set
+    @Volatile var ringingAt = 0L
+        private set
+    @Volatile var muted = false
+    @Volatile var audioRoute = "Device"
     @Volatile var startedAt = 0L
         private set
     @Volatile var diagnostic = ""
@@ -19,11 +30,23 @@ object IslandAppCallState {
         if (screen.get() === activity) screen.clear()
     }
     fun update(next: Stage, peer: String = peerHandle) {
+        if(next == Stage.RINGING && stage != Stage.RINGING) ringingAt=System.currentTimeMillis()
+        if(next != Stage.RINGING) ringingAt=0L
         stage = next
         peerHandle = peer
         if (next == Stage.ACTIVE && startedAt == 0L) startedAt = System.currentTimeMillis()
-        if (next == Stage.IDLE || next == Stage.ENDED) startedAt = 0L
+        if (next == Stage.IDLE || next == Stage.ENDED || next == Stage.SERVER_PAIRED) {
+            startedAt = 0L
+            if(next == Stage.IDLE || next == Stage.SERVER_PAIRED){
+                displayName="";callPurpose="";photo=null;muted=false
+            }
+        }
     }
+    fun identity(name: String, purpose: String, image: Bitmap?) {
+        displayName=name.take(80);callPurpose=purpose.take(160);photo=image
+    }
+    fun silence(): Boolean = screen.get()?.let { it.islandSilence(); true } ?: false
+    fun toggleMute(): Boolean = screen.get()?.let { it.islandToggleMute(); true } ?: false
     fun answer(): Boolean = screen.get()?.isFinishing?.takeIf { !it }?.let {
         screen.get()?.islandAnswer(); true
     } ?: false

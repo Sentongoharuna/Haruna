@@ -11,6 +11,12 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.ToneGenerator
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.os.Bundle
 import android.os.Build
 import android.content.Intent
@@ -42,6 +48,10 @@ class IslandLanCallActivity : Activity() {
     private lateinit var key: EditText
     private lateinit var account: EditText
     private lateinit var target: EditText
+    private lateinit var displayName: EditText
+    private lateinit var callPurpose: EditText
+    private var selectedPhoto = ""
+    private var ringtone: Ringtone? = null
     private lateinit var textInput: EditText
     private lateinit var status: TextView
     private lateinit var messages: TextView
@@ -103,6 +113,13 @@ class IslandLanCallActivity : Activity() {
         account = field("My app-call handle (3–48 letters/numbers)")
         account.setText(prefs.getString("phone.appCall.handle", ""))
         target = field("Person to call · their app-call handle")
+        displayName = field("My display name for this app call")
+        displayName.setText(prefs.getString("phone.appCall.displayName", ""))
+        callPurpose = field("Call purpose (optional · shown as caller-supplied)")
+        button("Choose app-call photo") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 711)
+        }
         button("Network · Wi-Fi only (tap to allow mobile data)") {
             wifiOnly = !wifiOnly
             show(if (wifiOnly) "Wi-Fi only selected" else "Wi-Fi or mobile data selected")
@@ -116,8 +133,7 @@ class IslandLanCallActivity : Activity() {
         }
         body.addView(answer, LinearLayout.LayoutParams(-1, dp(55)))
         button("Mute / unmute") {
-            muted = !muted; audio?.setEnabled(!muted)
-            show(if (muted) "Microphone muted" else "Microphone active")
+            islandToggleMute()
         }
         button("End voice call") { send(JSONObject().put("type", "hangup")); endCall() }
         textInput = field("Live text during the app call")
@@ -137,6 +153,19 @@ class IslandLanCallActivity : Activity() {
     }
 
     private fun show(value: String) = runOnUiThread { status.text = value }
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==711 && resultCode==RESULT_OK && data?.data!=null) runCatching {
+            val raw=contentResolver.openInputStream(data.data!!).use{BitmapFactory.decodeStream(it)}
+                ?: error("Photo unreadable")
+            val thumb=Bitmap.createScaledBitmap(raw,64,64,true)
+            val output=ByteArrayOutputStream()
+            thumb.compress(Bitmap.CompressFormat.JPEG,52,output)
+            selectedPhoto=Base64.encodeToString(output.toByteArray(),Base64.NO_WRAP)
+                .takeIf{it.length<8000} ?: ""
+            show(if(selectedPhoto.isNotEmpty())"App-call photo ready" else "Choose a smaller photo")
+        }.onFailure{show("Could not read that image")}
+    }
     private fun append(value: String) = runOnUiThread { messages.append("$value\n") }
     private fun connect() {
         val address = host.text.toString().trim()
@@ -260,11 +289,19 @@ class IslandLanCallActivity : Activity() {
             show("Enter the other person's app-call handle"); return
         }
         remoteAccount = desired
+        val outgoingName=displayName.text.toString().take(80)
+        val outgoingPurpose=callPurpose.text.toString().take(160)
+        val outgoingPhoto=selectedPhoto
+        prefs.edit().putString("phone.appCall.displayName",outgoingName).apply()
         IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING, desired)
         if (!preparePeer()) return
         telecom(IslandAppTelecomService.START_OUTGOING)
         peer?.createOffer(sdp("offer") { description ->
             peer?.setLocalDescription(sdp("local offer") {
+                send(JSONObject().put("type","identity")
+                    .put("name",outgoingName)
+                    .put("purpose",outgoingPurpose)
+                    .put("photo",outgoingPhoto))
                 send(JSONObject().put("type", "offer").put("sdp", description.description))
                 show("Calling paired device…")
             }, description)
@@ -272,6 +309,7 @@ class IslandLanCallActivity : Activity() {
     }
     private fun answerCall() {
         val offer = pendingOffer ?: return
+        silenceRingtone()
         if (!preparePeer()) return
         peer?.setRemoteDescription(sdp("remote offer") {
             flushIce()
@@ -293,6 +331,18 @@ class IslandLanCallActivity : Activity() {
     }
     private fun handle(event: JSONObject) {
         when (event.optString("type")) {
+            "identity" -> {
+                val from=event.optString("from")
+                if(!Regex("[a-zA-Z0-9_.-]{3,48}").matches(from))return
+                val encoded=event.optString("photo").take(8000)
+                val image=runCatching {
+                    if(encoded.isEmpty()) null else {
+                        val bytes=Base64.decode(encoded,Base64.DEFAULT)
+                        if(bytes.size<=6000) BitmapFactory.decodeByteArray(bytes,0,bytes.size) else null
+                    }
+                }.getOrNull()
+                IslandAppCallState.identity(event.optString("name"),event.optString("purpose"),image)
+            }
             "registered" -> { registered = true; show("Server paired · handle registered · ${event.optString("account")}") }
             "peer_found" -> {
                 IslandAppCallState.update(IslandAppCallState.Stage.PEER_FOUND, event.optString("account"))
@@ -304,6 +354,10 @@ class IslandLanCallActivity : Activity() {
                 if (!Regex("[a-zA-Z0-9_.-]{3,48}").matches(remoteAccount)) return
                 pendingOffer = SessionDescription(SessionDescription.Type.OFFER, event.getString("sdp"))
                 IslandAppCallState.update(IslandAppCallState.Stage.RINGING, remoteAccount)
+                runCatching {
+                    ringtone=RingtoneManager.getRingtone(this,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+                    ringtone?.play()
+                }
                 telecom(IslandAppTelecomService.START_INCOMING)
                 runOnUiThread { answer.isEnabled = true }
                 show("Incoming app voice call from $remoteAccount · tap Answer")
@@ -323,6 +377,7 @@ class IslandLanCallActivity : Activity() {
         pendingIce.forEach { peer?.addIceCandidate(it) }; pendingIce.clear()
     }
     private fun endCall() {
+        silenceRingtone()
         peer?.close(); peer?.dispose(); peer = null
         audio?.dispose(); audio = null
         source?.dispose(); source = null
@@ -340,6 +395,12 @@ class IslandLanCallActivity : Activity() {
         }
     }
     internal fun islandAnswer() = runOnUiThread { answerCall() }
+    internal fun islandSilence() = runOnUiThread { silenceRingtone(); show("Ringtone silenced · call still ringing") }
+    internal fun islandToggleMute() = runOnUiThread {
+        muted=!muted;audio?.setEnabled(!muted);IslandAppCallState.muted=muted
+        show(if(muted)"Microphone muted" else "Microphone active")
+    }
+    private fun silenceRingtone(){runCatching{ringtone?.stop()};ringtone=null}
     internal fun islandDecline() = runOnUiThread {
         send(JSONObject().put("type", "hangup")); endCall(); show("App call declined")
     }

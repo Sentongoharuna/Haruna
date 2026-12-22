@@ -20,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import androidx.core.telecom.CallEndpointCompat
 
 /** Registers only DU-owned media calls; Android SIM calls stay with InCallService. */
 class IslandAppTelecomService : Service() {
@@ -33,6 +35,7 @@ class IslandAppTelecomService : Service() {
     }
     private val tasks = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var scope: CallControlScope? = null
+    private var endpoints: List<CallEndpointCompat> = emptyList()
     private var peer = ""
     private var incoming = false
     private var starting = false
@@ -70,7 +73,13 @@ class IslandAppTelecomService : Service() {
                         { if(!finishing) IslandAppCallState.end() },
                         { /* Media is controlled by its connected WebRTC peer. */ },
                         { /* No hold capability advertised for this LAN call. */ }
-                    ) { scope = this }
+                    ) {
+                        scope = this
+                        val callScope=this
+                        tasks.launch { callScope.availableEndpoints.collect { endpoints = it } }
+                        tasks.launch { callScope.currentCallEndpoint.collect { IslandAppCallState.audioRoute = it.name.toString() } }
+                        tasks.launch { callScope.isMuted.collect { IslandAppCallState.muted = it } }
+                    }
                 } catch (error: Exception) {
                     IslandAppCallState.diagnostic = "Telecom registration failed: ${error.javaClass.simpleName}"
                 } finally { stopSelf() }
@@ -96,6 +105,8 @@ class IslandAppTelecomService : Service() {
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle("DU app call · $peer")
             .setContentIntent(open)
+            .setFullScreenIntent(open, incoming && (Build.VERSION.SDK_INT < 34 ||
+                getSystemService(NotificationManager::class.java).canUseFullScreenIntent()))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(this,"du_app_call")
@@ -110,6 +121,12 @@ class IslandAppTelecomService : Service() {
         if (!incoming) tasks.launch { runCatching { scope?.setActive() } }
         incoming = false
         getSystemService(NotificationManager::class.java).notify(308, notification())
+    }
+    fun requestRoute(name: String) {
+        val endpoint=endpoints.firstOrNull { it.name.toString().contains(name,true) }
+        if(endpoint==null) { IslandAppCallState.diagnostic="$name route unavailable";return }
+        tasks.launch { runCatching { scope?.requestEndpointChange(endpoint) }
+            .onFailure { IslandAppCallState.diagnostic="Audio route failed: ${it.javaClass.simpleName}" } }
     }
     fun finish(local: Boolean) {
         if(finishing) return

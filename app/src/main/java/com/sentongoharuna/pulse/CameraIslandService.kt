@@ -381,7 +381,8 @@ class CameraIslandService:Service() {
         val call=IslandInCallService.active()
         val callSize=if(call!=null || IslandAppCallState.stage in listOf(IslandAppCallState.Stage.RINGING,
                 IslandAppCallState.Stage.CONNECTING,IslandAppCallState.Stage.ACTIVE))
-            IslandPhone78.value(this,"size","STANDARD") else prefs.getString("is15.size","STANDARD")
+            IslandPhone78.value(this,"size.${IslandPhone78.shape(this)}",
+                IslandPhone78.value(this,"size","STANDARD")) else prefs.getString("is15.size","STANDARD")
         val configured=when(callSize){
             "COMPACT"->if(open)280 else 180
             "EXPANDED"->if(open)420 else 300
@@ -639,23 +640,41 @@ class CameraIslandService:Service() {
     private fun appCallPanel(host:LinearLayout){
         val stage=IslandAppCallState.stage
         val privateName=IslandPhone78.boolean(this,"privacy",true) && keyguard.isKeyguardLocked
-        val who=if(privateName)"App caller" else IslandAppCallState.peerHandle
-        host.addView(text("DU app call · $who · ${stage.name.lowercase()}",15f,look.accent))
+        val who=if(privateName)"Private caller" else IslandAppCallState.displayName.ifBlank { IslandAppCallState.peerHandle }
+        host.addView(text("DU app call · ${stage.name.lowercase()}",15f,look.accent))
+        if(!privateName && IslandPhone78.boolean(this,"photo",true)) IslandAppCallState.photo?.let { bitmap ->
+            host.addView(ImageView(this).apply { setImageBitmap(bitmap); scaleType=ImageView.ScaleType.CENTER_CROP },
+                LinearLayout.LayoutParams(px15(52),px15(52)))
+        }
+        host.addView(text("Caller · $who",14f,look.ink))
+        if(!privateName) {
+            host.addView(text("Account · ${IslandAppCallState.peerHandle}",12f,look.ink))
+            host.addView(text("Purpose · ${IslandAppCallState.callPurpose.ifBlank { "Not supplied" }} (caller supplied)",12f,look.ink))
+        }
         IslandAppCallState.diagnostic.takeIf{it.isNotBlank()}?.let{
             host.addView(text(it,11f,look.ink))
         }
         val actions=row(host)
         if(stage==IslandAppCallState.Stage.RINGING){
+            val seconds=((System.currentTimeMillis()-IslandAppCallState.ringingAt)/1000).coerceAtLeast(0)
+            host.addView(text("Ringing · ${seconds}s",14f,look.ink))
             phoneAction(actions,"Answer","appAnswer",true){
                 if(!IslandAppCallState.answer())launch(Intent(this,IslandLanCallActivity::class.java))
             }
             phoneAction(actions,"Decline","appDecline",false){IslandAppCallState.decline()}
+            phoneAction(row(host),"Silence ringtone","appSilence",false){IslandAppCallState.silence()}
         }else{
             val elapsed=IslandAppCallState.startedAt.takeIf{it>0L}?.let{
                 ((System.currentTimeMillis()-it)/1000).coerceAtLeast(0L)}
-            host.addView(text(if(elapsed!=null)"Voice connected · ${elapsed}s" else "Connecting media…",12f,look.ink))
+            host.addView(text(if(elapsed!=null)"Voice connected · ${elapsed/60}:${(elapsed%60).toString().padStart(2,'0')}" else "Connecting media…",17f,look.ink))
+            host.addView(text("Audio · ${IslandAppCallState.audioRoute} · Microphone ${if(IslandAppCallState.muted)"muted" else "on"}",12f,look.ink))
             phoneAction(actions,"Open call","appOpen",false){launch(Intent(this,IslandLanCallActivity::class.java))}
-            phoneAction(actions,"End","appEnd",true){IslandAppCallState.end()}
+            phoneAction(row(host),if(IslandAppCallState.muted)"Unmute" else "Mute","appMute",false){IslandAppCallState.toggleMute()}
+            phoneAction(row(host),"Speaker","appSpeaker",false){IslandAppTelecomService.current?.requestRoute("speaker")}
+            phoneAction(row(host),"Bluetooth","appBluetooth",false){IslandAppTelecomService.current?.requestRoute("bluetooth")}
+            phoneAction(row(host),"Keypad","appKeypad",false){launch(Intent(this,IslandLanCallActivity::class.java))}
+            host.addView(text("App-call keypad tones, Hold, Swap and Merge require a compatible call path.",11f,look.ink))
+            phoneAction(row(host),"End call","appEnd",true){IslandAppCallState.end()}
         }
     }
     private fun phoneAction(parent:LinearLayout,label:String,id:String,primary:Boolean,action:()->Unit){

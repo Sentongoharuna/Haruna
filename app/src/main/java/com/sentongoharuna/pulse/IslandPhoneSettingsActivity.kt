@@ -65,6 +65,15 @@ class IslandPhoneSettingsActivity:Activity(){
                 IslandPhone78.save(this,"size",it)
             }
         }
+        for(posture in listOf("folded","unfolded")) {
+            val key="size.$posture"
+            add("${posture.replaceFirstChar { it.uppercase() }} call size · ${IslandPhone78.value(this,key,IslandPhone78.value(this,"size","STANDARD"))}") {
+                choice("$posture call Island size",IslandPhone78.sizes,
+                    IslandPhone78.value(this,key,IslandPhone78.value(this,"size","STANDARD"))) {
+                    IslandPhone78.save(this,key,it)
+                }
+            }
+        }
         add("Position · ${IslandPhone78.value(this,"position","CENTRE")}"){
             choice("Call Island position",IslandPhone78.positions,IslandPhone78.value(this,"position","CENTRE")){
                 IslandPhone78.save(this,"position",it)
