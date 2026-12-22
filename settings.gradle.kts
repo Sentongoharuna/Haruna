@@ -26,3 +26,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "PULSE-V172"
 include(":app")
+include(":callserver")
