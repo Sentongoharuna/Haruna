@@ -42,8 +42,12 @@ class IslandInCallActivity:Activity(){
         text=s;textSize=(if(IslandPhone78.boolean(this@IslandInCallActivity,"largeControls",false))
             if(on)25f else 21f else if(on)21f else 17f);gravity=Gravity.CENTER
         minHeight=dp(if(IslandPhone78.boolean(this@IslandInCallActivity,"largeControls",false))68 else 56)
-        setTextColor(if(on)skin.accent else skin.ink)
-        background=CameraLayout21.face(this@IslandInCallActivity,on,skin.corners,skin)
+        val contrast=IslandPhone78.boolean(this@IslandInCallActivity,"highContrast",false)
+        setTextColor(if(contrast)android.graphics.Color.WHITE else if(on)skin.accent else skin.ink)
+        background=if(contrast)android.graphics.drawable.GradientDrawable().apply{
+            setColor(android.graphics.Color.BLACK);cornerRadius=dp(12).toFloat()
+            setStroke(dp(if(on)3 else 2),if(on)skin.accent else android.graphics.Color.WHITE)
+        }else CameraLayout21.face(this@IslandInCallActivity,on,skin.corners,skin)
     }
     private fun row()=LinearLayout(this).also{root.addView(it,LinearLayout.LayoutParams(-1,-2))}
     private fun key(parent:LinearLayout,label:String,on:Boolean=false,act:()->Unit){
@@ -93,6 +97,15 @@ class IslandInCallActivity:Activity(){
             (getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
         if(identity.photo!=null && IslandPhone78.boolean(this,"photo",true) && !privateName)
             root.addView(ImageView(this).apply{setImageURI(identity.photo);minimumHeight=dp(88)})
+        if(Build.VERSION.SDK_INT>=31 && !privateName){
+            val composer=call.details.extras?.getParcelable<android.net.Uri>(
+                android.telecom.TelecomManager.EXTRA_PICTURE_URI)
+            if(composer!=null)root.addView(ImageView(this).apply{
+                runCatching{setImageURI(composer)}
+                contentDescription="Picture supplied with this call"
+                scaleType=ImageView.ScaleType.CENTER_INSIDE
+            },LinearLayout.LayoutParams(-1,dp(180)))
+        }
         root.addView(text(when(state){Call.STATE_RINGING->"Incoming call";Call.STATE_DIALING->"Dialling";
             Call.STATE_CONNECTING->"Connecting";Call.STATE_ACTIVE->"Call active · ${IslandPhone78.duration(call)}";
             Call.STATE_HOLDING->"On hold";else->"Phone call"},true).apply{tag="phone67_timer"})

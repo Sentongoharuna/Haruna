@@ -38,6 +38,10 @@ class IslandCallScreening67:CallScreeningService(){
             silence->"Unknown number silenced";else->"Allowed"}
         IslandPhone69.screeningReason(this,number,reason)
         val reply=CallResponse.Builder()
+        if(Build.VERSION.SDK_INT>=31 && !block)reply.setCallComposerAttachmentsToShow(
+            CallResponse.CALL_COMPOSER_ATTACHMENT_PICTURE or
+            CallResponse.CALL_COMPOSER_ATTACHMENT_SUBJECT or
+            CallResponse.CALL_COMPOSER_ATTACHMENT_PRIORITY)
         if(block)reply.setDisallowCall(true).setRejectCall(true)
         if(silence)reply.setSilenceCall(true)
         respondToCall(details,reply.build())

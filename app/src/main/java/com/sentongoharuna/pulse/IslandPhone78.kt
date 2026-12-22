@@ -26,6 +26,16 @@ internal object IslandPhone78 {
     fun resetPhone(c:Context){prefs(c).edit().apply{
         prefs(c).all.keys.filter{it.startsWith("phone78.")}.forEach{remove(it)}
     }.apply()}
+    fun stateHaptic(c:Context,state:Int){
+        if(!boolean(c,"stateHaptics",false) ||
+            prefs(c).getString("phone78.haptic","Light")=="Off")return
+        val effect=when(state){
+            Call.STATE_RINGING->android.os.VibrationEffect.createWaveform(longArrayOf(0,50,90,50),-1)
+            Call.STATE_ACTIVE->android.os.VibrationEffect.createOneShot(110,android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+            else->return
+        }
+        runCatching{(c.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator).vibrate(effect)}
+    }
     fun feedback(view:android.view.View){when(prefs(view.context).getString("phone78.haptic","Light")){
         "Off"->Unit
         "Strong"->view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)

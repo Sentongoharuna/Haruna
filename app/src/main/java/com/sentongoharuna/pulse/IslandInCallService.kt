@@ -37,6 +37,7 @@ class IslandInCallService:InCallService(){
     }
     private val main=Handler(Looper.getMainLooper())
     private val watched=linkedMapOf<Call,Call.Callback>()
+    private val callStates=java.util.WeakHashMap<Call,Int>()
     private var muted=false
     private var currentEndpoint:CallEndpoint?=null
     private val diagnostics=linkedMapOf<String,String>()
@@ -79,6 +80,7 @@ class IslandInCallService:InCallService(){
         val callback=object:Call.Callback(){
             override fun onStateChanged(call:Call,state:Int){main.post{
                 if(state==Call.STATE_RINGING)IslandPhone69.ring(call)
+                if(callStates.put(call,state)!=state)IslandPhone78.stateHaptic(this@IslandInCallService,state)
                 if(state==Call.STATE_DISCONNECTED)recordEnded(call)
                 publish()
             }}
@@ -99,7 +101,8 @@ class IslandInCallService:InCallService(){
             override fun onDetailsChanged(call:Call,details:Call.Details){main.post{publish()}}
         }
         watched[call]=callback;call.registerCallback(callback)
-        if(call.state==Call.STATE_RINGING)IslandPhone69.ring(call)
+        callStates[call]=call.state
+        if(call.state==Call.STATE_RINGING){IslandPhone69.ring(call);IslandPhone78.stateHaptic(this,Call.STATE_RINGING)}
         publish()
         if(Settings.canDrawOverlays(this) && !CameraIslandService.visible){
             val i=Intent(this,CameraIslandService::class.java).setAction("du.phone.call")
@@ -109,6 +112,7 @@ class IslandInCallService:InCallService(){
     override fun onCallRemoved(call:Call){
         recordEnded(call)
         IslandPhone69.clear(call)
+        callStates.remove(call)
         watched.remove(call)?.let{call.unregisterCallback(it)}
         super.onCallRemoved(call);publish()
     }

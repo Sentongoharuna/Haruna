@@ -533,6 +533,15 @@ class CameraIslandService:Service() {
         host.addView(text((if(privateName)"Private number" else identity.number)+"  ·  "+IslandPhone78.sim(this,call),12f,look.ink))
         if(Build.VERSION.SDK_INT>=30 && !privateName)
             host.addView(text(IslandPhone67.verification(call.details.callerNumberVerificationStatus),11f,look.ink))
+        if(Build.VERSION.SDK_INT>=31 && !privateName){
+            val supplied=call.details.extras?.getParcelable<android.net.Uri>(
+                android.telecom.TelecomManager.EXTRA_PICTURE_URI)
+            if(supplied!=null)host.addView(ImageView(this).apply{
+                runCatching{setImageURI(supplied)}
+                contentDescription="Picture supplied with this call"
+                scaleType=ImageView.ScaleType.CENTER_INSIDE
+            },LinearLayout.LayoutParams(-1,px15(110)))
+        }
         if(!privateName){
             val group=IslandPhone67.get(this,"group",identity.number)
             if(group.isNotBlank())host.addView(text("Group · $group",11f,look.ink))

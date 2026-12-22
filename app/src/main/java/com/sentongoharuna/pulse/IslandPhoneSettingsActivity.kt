@@ -88,7 +88,9 @@ class IslandPhoneSettingsActivity:Activity(){
                 IslandPhone78.value(this,"collapseDelay","3")){IslandPhone78.save(this,"collapseDelay",it)}
         }
         for((id,title,default) in listOf(Triple("photo","Caller photo",true),Triple("privacy","Hide caller on lock screen",true),
-            Triple("hideHistory","Hide numbers in call history",false),Triple("largeControls","Large in-call controls",false))){
+            Triple("hideHistory","Hide numbers in call history",false),Triple("largeControls","Large in-call controls",false),
+            Triple("highContrast","High contrast call controls",false),
+            Triple("stateHaptics","Distinct ringing and connected haptics",false))){
             val on=IslandPhone78.boolean(this,id,default)
             add("$title · ${if(on)"ON" else "OFF"}"){
                 IslandPhone78.set(this,id,!on);render()
