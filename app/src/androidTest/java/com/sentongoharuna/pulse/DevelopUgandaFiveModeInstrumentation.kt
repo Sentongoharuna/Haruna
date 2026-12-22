@@ -270,7 +270,8 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             // inherits a pending process or resource reconfiguration.
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
-            if(grid55=="tool06")listOf<Pair<String,()->Unit>>(
+            if(grid55=="calls74")listOf<Pair<String,()->Unit>>(Pair("du74Calls",{verifyDuCalls74(this,app)}))
+            else if(grid55=="tool06")listOf<Pair<String,()->Unit>>(
                 Pair("movingRecognitionAndThreeSavedCopies",{checkMovingRecognition(this,app)}))
             else if(grid55=="monitorphone" || grid55=="monitorfold")listOf<Pair<String,()->Unit>>(
                 Pair("island17Monitor58",{monitor58(this,app,grid55=="monitorfold")}))

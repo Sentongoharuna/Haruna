@@ -1,7 +1,7 @@
-name: DU Call Server text acknowledgements LAN APK
+name: DU Call Server 1.3 paired devices LAN APK
 on:
   push:
-    branches: ['codex/du29886-camera73-contacts-text']
+    branches: ['codex/du29887-camera74-call-continuity']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
           sha256sum "$apk" > callserver.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: DU-Call-Server-Targeted-LAN-APK
+          name: DU-Call-Server-1.3-LAN-APK
           path: |
             callserver/build/outputs/apk/debug/callserver-debug.apk
             callserver.sha256

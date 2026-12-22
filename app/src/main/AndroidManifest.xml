@@ -84,7 +84,7 @@
         <activity android:name=".IslandPhoneSettingsActivity" android:exported="false"/>
         <activity android:name=".IslandAppCallsActivity" android:exported="false"/>
         <activity android:name=".IslandLanCallActivity" android:exported="false"
-            android:showWhenLocked="true" android:turnScreenOn="true"/>
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden"/>
         <service android:name=".IslandAppTelecomService" android:exported="false"
             android:foregroundServiceType="phoneCall"/>
         <receiver android:name=".IslandCallActionReceiver" android:exported="false"/>

@@ -48,6 +48,7 @@ class CameraIslandService:Service() {
     private var callPadOpen=false
     private var appBefore=false
     private var appWasExpanded=false
+    private var lastAudio=""
     private var lastAppStage=IslandAppCallState.Stage.IDLE
     private val alertsChanged:()->Unit={
         if(visible && !stopped){
@@ -480,8 +481,16 @@ class CameraIslandService:Service() {
                     val e=input.text;if(e.isNotEmpty())e.delete(e.length-1,e.length)
                 }
                 key(dialActions,"Contacts","dialContacts"){
+                    launch(Intent(this,IslandContactsSearch68Activity::class.java))
+                }
+                val people=row(content)
+                key(people,"★ Favourites","dialStars"){
+                    launch(Intent(this,IslandContactsSearch68Activity::class.java).putExtra("favourites",true).putExtra("query",""))
+                }
+                key(people,"Full dialler","dialFull"){
                     launch(Intent(this,IslandDialerActivity::class.java).putExtra("number",dialNumber))
                 }
+                key(people,"DU call","dialApp"){launch(Intent(this,IslandLanCallActivity::class.java))}
                 key(dialActions,"Call","dialCall"){
                     val value=dialNumber.trim()
                     if(value.isNotEmpty() && value.matches(Regex("[+0-9*#() .-]{1,32}")))
@@ -539,7 +548,8 @@ class CameraIslandService:Service() {
             val photo=ImageView(this).apply{setImageURI(identity.photo);scaleType=ImageView.ScaleType.CENTER_CROP}
             head.addView(photo,LinearLayout.LayoutParams(px15(42),px15(42)))
         }
-        head.addView(text("$name · ${IslandPhone78.state(call)}",15f,look.accent),
+        val tint=if(privateName)look.accent else DuDirectory.colour(IslandPhone67.get(this,"colour",identity.number),look.accent)
+        head.addView(text("$name · ${IslandPhone78.state(call)}",15f,tint),
             LinearLayout.LayoutParams(0,px15(48),1f))
         host.addView(text((if(privateName)"Private number" else identity.number)+"  ·  "+IslandPhone78.sim(this,call),12f,look.ink))
         if(Build.VERSION.SDK_INT>=30 && !privateName)
@@ -646,7 +656,8 @@ class CameraIslandService:Service() {
             host.addView(ImageView(this).apply { setImageBitmap(bitmap); scaleType=ImageView.ScaleType.CENTER_CROP },
                 LinearLayout.LayoutParams(px15(52),px15(52)))
         }
-        host.addView(text("Caller · $who",14f,look.ink))
+        val contact=if(privateName)null else DuDirectory.number(this,IslandAppCallState.peerHandle)
+        host.addView(text("Caller · $who",14f,contact?.let{DuDirectory.colour(IslandPhone67.get(this,"colour",it),look.ink)} ?: look.ink))
         if(!privateName) {
             host.addView(text("Account · ${IslandAppCallState.peerHandle}",12f,look.ink))
             host.addView(text("Purpose · ${IslandAppCallState.callPurpose.ifBlank { "Not supplied" }} (caller supplied)",12f,look.ink))
@@ -716,6 +727,12 @@ class CameraIslandService:Service() {
                 if(appStage==IslandAppCallState.Stage.IDLE || appStage==IslandAppCallState.Stage.SERVER_PAIRED){
                     if(appBefore){appBefore=false;open=appWasExpanded;drawBar();return}
                 }else if(appBefore){drawBar();return}
+            }
+            val audioKey=listOf(IslandAppCallState.audioRoute,IslandAppCallState.controlDevice,
+                IslandAppCallState.muted,IslandAppCallState.diagnostic).joinToString()
+            if(audioKey!=lastAudio){
+                lastAudio=audioKey
+                if(open && appStage==IslandAppCallState.Stage.ACTIVE && currentCall==null){drawBar();return}
             }
             val callKey=currentCall?.let{System.identityHashCode(it).toString()+":"+it.state}.orEmpty()
             if(callKey!=lastCallState){

@@ -118,7 +118,7 @@ class IslandDialerActivity:Activity() {
         }
         root.addView(search,LinearLayout.LayoutParams(-1,dp(52)))
         search.setOnFocusChangeListener { _, focused -> if(focused)openFullSearch() }
-        search.setText(WorkflowSetup.prefs(this).getString("phone78.draft.search",""))
+        search.setText(WorkflowSetup.prefs(this).getString("phone68.search",""))
         access=label("Allow contacts to search saved names").also { root.addView(it) }
         access.tag="is66_contacts_access"
         access.setOnClickListener { requestContacts() }
@@ -152,11 +152,16 @@ class IslandDialerActivity:Activity() {
             root.post{number.setText(phone);setFollowup(phone)}
         }
         if(intent.getBooleanExtra("chooseSim",false))root.post{chooseSim()}
+        if(intent.getBooleanExtra("confirmSim",false) && state==null)root.post{dial()}
     }
-    override fun onResume(){super.onResume();if(::roleStatus.isInitialized)updateRole()}
+    override fun onResume(){super.onResume();if(::roleStatus.isInitialized){
+            updateRole()
+            val saved=WorkflowSetup.prefs(this).getString("phone68.search","").orEmpty()
+            if(search.text.toString()!=saved)search.setText(saved)
+        }}
     override fun onPause(){super.onPause();WorkflowSetup.prefs(this).edit()
         .putString("phone78.draft.number",number.text.toString())
-        .putString("phone78.draft.search",search.text.toString()).apply()}
+        .putString("phone68.search",search.text.toString()).apply()}
     override fun onDestroy(){contactWorker.shutdownNow();super.onDestroy()}
     private fun isPhoneRole():Boolean = if(android.os.Build.VERSION.SDK_INT>=29){
         (getSystemService(ROLE_SERVICE) as RoleManager).isRoleHeld(RoleManager.ROLE_DIALER)
@@ -259,7 +264,7 @@ class IslandDialerActivity:Activity() {
     }
     private fun renderFavourites(){
         results.removeAllViews()
-        contacts.filter{it.starred}.forEach{contact->
+        contacts.filter{it.starred || IslandPhone67.flag(this,"pin",it.phone)}.forEach{contact->
             val v=label("★ ${contact.name} · ${contact.phone}")
             v.setOnClickListener{number.setText(contact.phone)}
             v.setOnLongClickListener{
@@ -294,7 +299,7 @@ class IslandDialerActivity:Activity() {
     }
     private fun chooseSim(){
         val telecom=getSystemService(TELECOM_SERVICE) as TelecomManager
-        val accounts=telecom.callCapablePhoneAccounts
+        val accounts=runCatching{telecom.callCapablePhoneAccounts.toList()}.getOrDefault(emptyList())
         if(accounts.isEmpty()){
             android.widget.Toast.makeText(this,"Android will choose the available SIM",android.widget.Toast.LENGTH_SHORT).show();return
         }
@@ -307,6 +312,11 @@ class IslandDialerActivity:Activity() {
         if(value.isEmpty() || !value.matches(Regex("[+0-9*#() .-]{1,32}"))){
             number.error="Enter a valid phone number";return
         }
+        if(selectedSim==null){
+            val preferred=IslandPhone67.get(this,"sim",value)
+            selectedSim=runCatching{(getSystemService(TELECOM_SERVICE) as TelecomManager)
+                .callCapablePhoneAccounts.firstOrNull{it.id==preferred}}.getOrNull()
+        }
         if(confirmedNumber!=value){
             val telecom=getSystemService(TELECOM_SERVICE) as TelecomManager
             val account=selectedSim?.let{telecom.getPhoneAccount(it)?.label?.toString()} ?:"Android default SIM"
@@ -317,11 +327,6 @@ class IslandDialerActivity:Activity() {
             return
         }
         val uri=Uri.fromParts("tel",value,null)
-        if(selectedSim==null){
-            val preferred=IslandPhone67.get(this,"sim",value)
-            selectedSim=(getSystemService(TELECOM_SERVICE) as TelecomManager)
-                .callCapablePhoneAccounts.firstOrNull{it.id==preferred}
-        }
         if(!isPhoneRole()){
             runCatching { startActivity(Intent(Intent.ACTION_DIAL,uri).setPackage(
                 (getSystemService(TELECOM_SERVICE) as TelecomManager).defaultDialerPackage)) }
@@ -419,7 +424,7 @@ class IslandDialerActivity:Activity() {
     }
     private fun chooseSimFor(phone:String){
         val telecom=getSystemService(TELECOM_SERVICE) as TelecomManager
-        val accounts=telecom.callCapablePhoneAccounts
+        val accounts=runCatching{telecom.callCapablePhoneAccounts.toList()}.getOrDefault(emptyList())
         if(accounts.isEmpty())return
         val names=accounts.map{telecom.getPhoneAccount(it)?.label?.toString() ?:it.id}
         android.app.AlertDialog.Builder(this).setTitle("Preferred SIM for $phone")

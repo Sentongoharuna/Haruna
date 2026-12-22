@@ -23,11 +23,12 @@ class IslandContactsSearch68Activity:Activity(){
     private val worker=Executors.newSingleThreadExecutor()
     private val all=mutableListOf<Entry>()
     private data class Entry(val id:Long,val name:String,val number:String,val label:String,
-        val organisation:String,val nickname:String,val starred:Boolean,val photo:String?)
+        val organisation:String,val nickname:String,val starred:Boolean,val photo:String?,val primary:Boolean)
     private lateinit var query:EditText
     private lateinit var results:LinearLayout
     private lateinit var count:TextView
-    private var shown=100
+    private var favourites=false
+    private var shown=30
     private var initial=""
     private var ringtoneContact:Long=-1L
     private var ringtoneNumber=""
@@ -39,6 +40,9 @@ class IslandContactsSearch68Activity:Activity(){
         setPadding(dp(12),dp(8),dp(12),dp(8))
     }
     override fun onCreate(state:Bundle?){super.onCreate(state)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        favourites=intent.getBooleanExtra("favourites",false)
+        DuDirectory.observers.add(refresh)
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL
             background=plate15(skin.page,skin.border,skin.corners);setPadding(dp(12),dp(12),dp(12),dp(12))}
         setContentView(root)
@@ -51,6 +55,9 @@ class IslandContactsSearch68Activity:Activity(){
         val tools=LinearLayout(this)
         tools.addView(tile("Recent searches").apply{setOnClickListener{showRecent()}},LinearLayout.LayoutParams(0,dp(50),1f))
         tools.addView(tile("A–Z index").apply{setOnClickListener{showIndex()}},LinearLayout.LayoutParams(0,dp(50),1f))
+        tools.addView(tile(if(favourites)"★ Only" else "☆ All").apply{
+            setOnClickListener{favourites=!favourites;text=if(favourites)"★ Only" else "☆ All";shown=30;render()}
+        },LinearLayout.LayoutParams(0,dp(50),1f))
         root.addView(tools)
         count=tile("Loading contacts…");root.addView(count)
         val scroll=ScrollView(this).apply{isFillViewport=true}
@@ -58,7 +65,10 @@ class IslandContactsSearch68Activity:Activity(){
         scroll.addView(results);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         query.addTextChangedListener(object:TextWatcher{
             override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
-            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){shown=100;initial="";render()}
+            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){shown=30;initial=""
+                WorkflowSetup.prefs(this@IslandContactsSearch68Activity).edit()
+                    .putString("phone68.search",s.toString()).apply()
+                render()}
             override fun afterTextChanged(s:Editable?){}
         })
         query.setText(intent.getStringExtra("query") ?: WorkflowSetup.prefs(this).getString("phone68.search",""))
@@ -90,10 +100,11 @@ class IslandContactsSearch68Activity:Activity(){
     private fun showIndex(){val letters=('A'..'Z').map(Char::toString)
         android.app.AlertDialog.Builder(this).setTitle("Contact index")
             .setItems((listOf("All names")+letters).toTypedArray()){_,which->
-                initial=if(which==0)"" else letters[which-1];shown=100;render()
+                initial=if(which==0)"" else letters[which-1];shown=30;render()
             }.show()
     }
-    override fun onDestroy(){worker.shutdownNow();super.onDestroy()}
+    private val refresh:()->Unit={render()}
+    override fun onDestroy(){DuDirectory.observers.remove(refresh);worker.shutdownNow();super.onDestroy()}
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){
         super.onActivityResult(requestCode,resultCode,data)
         if(requestCode==690 && resultCode==RESULT_OK && ringtoneContact>=0){
@@ -104,6 +115,9 @@ class IslandContactsSearch68Activity:Activity(){
             val updated=runCatching{contentResolver.update(
                 Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI,ringtoneContact.toString()),
                 values,null,null)}.getOrDefault(0)
+            if(updated>0)all.filter{it.id==ringtoneContact}.forEach{
+                IslandPhone67.put(this,"tone",it.number,tone?.toString() ?: "silent")
+            }
             android.widget.Toast.makeText(this,if(updated>0)"Contact ringtone saved" else "This contact cannot be edited",
                 android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -130,17 +144,17 @@ class IslandContactsSearch68Activity:Activity(){
         }
     }
     private fun options(item:Entry){
-        val commands=arrayOf("Pin / unpin","Contact ringtone","Preferred outgoing SIM","DU app-call handle",
+        val commands=arrayOf("Toggle DU favourite","Contact ringtone","Preferred outgoing SIM","DU app-call handle",
             "Make preferred number","Island contact colour","Edit contact")
         android.app.AlertDialog.Builder(this).setTitle(item.name).setItems(commands){_,which->when(which){
             0->{IslandPhone67.flag(this,"pin",item.number,!IslandPhone67.flag(this,"pin",item.number));render()}
             1->ringtone(item)
             2->{val telecom=getSystemService(TELECOM_SERVICE) as android.telecom.TelecomManager
-                val accounts=telecom.callCapablePhoneAccounts
+                val accounts=runCatching{telecom.callCapablePhoneAccounts.toList()}.getOrDefault(emptyList())
                 if(accounts.isEmpty())android.widget.Toast.makeText(this,"No selectable SIM",android.widget.Toast.LENGTH_SHORT).show()
                 else android.app.AlertDialog.Builder(this).setTitle("Preferred SIM for ${item.name}")
-                    .setItems(accounts.map{telecom.getPhoneAccount(it)?.label?.toString() ?:it.id}.toTypedArray())
-                    {_,index->IslandPhone67.put(this,"sim",item.number,accounts[index].id);render()}.show()
+                    .setItems((listOf("Android default")+accounts.map{telecom.getPhoneAccount(it)?.label?.toString() ?:it.id}).toTypedArray())
+                    {_,index->IslandPhone67.put(this,"sim",item.number,if(index==0)"" else accounts[index-1].id);render()}.show()
             }
             3->{val input=EditText(this).apply{setText(IslandPhone67.get(this@IslandContactsSearch68Activity,"appHandle",item.number));hint="DU handle"}
                 android.app.AlertDialog.Builder(this).setTitle("DU handle for ${item.name}").setView(input)
@@ -153,7 +167,7 @@ class IslandContactsSearch68Activity:Activity(){
             4->{IslandPhone67.put(this,"preferred",item.id.toString(),item.number);render()}
             5->{val colours=arrayOf("Default","Cyan","Amber","Green","Violet")
                 android.app.AlertDialog.Builder(this).setTitle("Island colour for ${item.name}")
-                    .setItems(colours){_,index->IslandPhone67.put(this,"colour",item.number,colours[index]);render()}.show()}
+                    .setItems(colours){_,index->all.filter{it.id==item.id}.forEach{IslandPhone67.put(this,"colour",it.number,colours[index])};render()}.show()}
             6->startActivity(Intent(Intent.ACTION_EDIT,Uri.withAppendedPath(
                 ContactsContract.Contacts.CONTENT_URI,item.id.toString())))
         }}.show()
@@ -177,74 +191,104 @@ class IslandContactsSearch68Activity:Activity(){
                 arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID,ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                     ContactsContract.CommonDataKinds.Phone.NUMBER,ContactsContract.CommonDataKinds.Phone.TYPE,
                     ContactsContract.CommonDataKinds.Phone.LABEL,ContactsContract.CommonDataKinds.Phone.STARRED,
-                    ContactsContract.CommonDataKinds.Phone.PHOTO_URI),null,null,
+                    ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI, ContactsContract.Data.IS_SUPER_PRIMARY),null,null,
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME+" COLLATE LOCALIZED ASC")?.use{c->
                 while(c.moveToNext()){
                     val id=c.getLong(0);val phone=c.getString(2).orEmpty();if(phone.isBlank())continue
                     val label=ContactsContract.CommonDataKinds.Phone.getTypeLabel(resources,c.getInt(3),c.getString(4)).toString()
                     entries.add(Entry(id,c.getString(1).orEmpty(),phone,label,names[id].orEmpty(),
-                        nicknames[id].orEmpty(),c.getInt(5)==1,c.getString(6)))
+                        nicknames[id].orEmpty(),c.getInt(5)==1,c.getString(6),c.getInt(7)==1))
                 }}
         }.exceptionOrNull()
         runOnUiThread{if(isFinishing)return@runOnUiThread
             if(error!=null)count.text="Unable to read contacts" else{all.clear();all.addAll(entries);render()}}
     }}
-    private fun render(){if(!::results.isInitialized)return
-        results.removeAllViews();val term=query.text.toString().trim()
-        val matches=all.filter{(initial.isBlank() || it.name.startsWith(initial,true)) &&
-            (term.isEmpty() || it.name.contains(term,true) || it.number.contains(term,true) ||
-            it.organisation.contains(term,true) || it.nickname.contains(term,true) || it.label.contains(term,true) ||
-            IslandPhone67.get(this,"group",it.number).contains(term,true))}
-            .sortedWith(compareByDescending<Entry>{IslandPhone67.flag(this,"pin",it.number)}
-                .thenByDescending{it.starred}.thenBy{it.name.lowercase()}
-                .thenByDescending{IslandPhone67.get(this,"preferred",it.id.toString())==it.number})
-        count.text="${matches.size} numbers · ${matches.map{it.id}.distinct().size} contacts"
-        for(item in matches.take(shown)){
-            val group=IslandPhone67.get(this,"group",item.number)
-            val sim=IslandPhone67.get(this,"sim",item.number)
-            val telecom=getSystemService(TELECOM_SERVICE) as android.telecom.TelecomManager
-            val simName=telecom.callCapablePhoneAccounts.firstOrNull{it.id==sim}?.let{
-                telecom.getPhoneAccount(it)?.label?.toString() ?:it.id} ?:sim
-            val meta=listOf(item.nickname,item.organisation,group,item.label,
-                if(simName.isBlank())"" else "Preferred SIM: $simName").filter{it.isNotBlank()}.joinToString(" · ")
-            val handle=IslandPhone67.get(this,"appHandle",item.number)
-            val title=(if(IslandPhone67.flag(this,"pin",item.number))"★  " else "")+item.name+
-                "\n${item.number}"+(if(meta.isBlank())"" else "\n$meta")+
-                (if(IslandPhone67.get(this,"preferred",item.id.toString())==item.number)" · Preferred" else "")+
-                (if(handle.isBlank())"" else "\nDU @$handle · availability not checked")
-            val view=tile(title,item.starred)
-            val colour=IslandPhone67.get(this,"colour",item.number)
-            if(colour.isNotBlank() && colour!="Default")view.setTextColor(when(colour){
-                "Amber"->0xffffbb55.toInt();"Green"->0xff66d6a5.toInt();"Violet"->0xffb69cff.toInt()
-                else->0xff67d9e8.toInt()})
-            if(term.isNotBlank()){
-                val marked=android.text.SpannableString(title)
-                var at=title.indexOf(term,ignoreCase=true)
-                while(at>=0){marked.setSpan(android.text.style.ForegroundColorSpan(skin.accent),at,at+term.length,
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    marked.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),at,at+term.length,
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    at=title.indexOf(term,at+term.length,ignoreCase=true)
-                }
-                view.text=marked
+    private fun favourite(item:Entry)=IslandPhone67.flag(this,"pin",item.number) || item.starred
+    private fun marked(fields:List<Pair<String,Boolean>>,term:String):CharSequence{
+        val s=android.text.SpannableStringBuilder()
+        for((value,phone) in fields){
+            if(value.isBlank())continue
+            if(s.isNotEmpty())s.append(" · ")
+            val base=s.length
+            s.append(value)
+            duHits(value,term,phone).forEach{r->
+                val first=base+r.first;val end=base+r.last+1
+                s.setSpan(android.text.style.BackgroundColorSpan(skin.accent),first,end,33)
+                s.setSpan(android.text.style.ForegroundColorSpan(skin.page),first,end,33)
+                s.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD),first,end,33)
             }
-            view.setOnClickListener{WorkflowSetup.prefs(this).edit().putString("phone78.draft.number",item.number).apply()
-                startActivity(Intent(this,IslandDialerActivity::class.java).putExtra("number",item.number));finish()}
-            view.setOnLongClickListener{options(item);true}
-            val contactRow=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
-            if(item.photo!=null)contactRow.addView(ImageView(this).apply{
-                runCatching{setImageURI(Uri.parse(item.photo))}
-                contentDescription="Photo of ${item.name}"
-            },LinearLayout.LayoutParams(dp(48),dp(48)))
-            contactRow.addView(view,LinearLayout.LayoutParams(0,-2,1f))
-            results.addView(contactRow,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(4)})
-            if(handle.isNotBlank())results.addView(tile("DU app call · @$handle").apply{
-                setOnClickListener{startActivity(Intent(this@IslandContactsSearch68Activity,IslandLanCallActivity::class.java)
-                    .putExtra("target",handle).putExtra("contact",item.name))}
-            })
         }
-        if(matches.size>shown)results.addView(tile("Show more · ${matches.size-shown} remaining",true).apply{
-            setOnClickListener{shown+=100;render()}
+        return s
+    }
+    private fun render(){
+        if(!::results.isInitialized)return
+        results.removeAllViews()
+        val q=query.text.toString().trim()
+        val groups=all.groupBy{it.id}.values.filter{items->
+            (!favourites || items.any(::favourite)) && (initial.isEmpty() || items.first().name.startsWith(initial,true)) &&
+                (q.isBlank() || items.any{it.name.contains(q,true) || it.organisation.contains(q,true) ||
+                    it.nickname.contains(q,true) || it.label.contains(q,true) ||
+                    duHits(it.number,q,true).isNotEmpty() || IslandPhone67.get(this,"group",it.number).contains(q,true)})
+        }.sortedByDescending{it.any(::favourite)}
+        count.text="${groups.size} contacts · ${groups.sumOf{it.size}} numbers · hold a number for options"
+        val telecom=getSystemService(TELECOM_SERVICE) as android.telecom.TelecomManager
+        val sims=runCatching{telecom.callCapablePhoneAccounts.associate{it.id to
+            (telecom.getPhoneAccount(it)?.label?.toString() ?: "SIM")}}.getOrDefault(emptyMap())
+        for(items in groups.take(shown)){
+            val first=items.first()
+            val pref=IslandPhone67.get(this,"preferred",first.id.toString())
+            val preferred=items.firstOrNull{it.number==pref} ?: items.firstOrNull{it.primary} ?: first
+            val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+            first.photo?.let{uri->head.addView(ImageView(this).apply{
+                runCatching{setImageURI(Uri.parse(uri))};contentDescription=first.name
+            },LinearLayout.LayoutParams(dp(44),dp(44)))}
+            head.addView(tile("",true).apply{
+                text=marked(listOf(first.name to false,first.organisation to false,first.nickname to false),q)
+                setTextColor(DuDirectory.colour(IslandPhone67.get(context,"colour",first.number),skin.accent))
+                setOnClickListener{options(preferred)}
+            },LinearLayout.LayoutParams(0,-2,1f))
+            head.addView(tile(if(items.any(::favourite))"★" else "☆").apply{
+                contentDescription="Toggle DU favourite for "+first.name
+                setOnClickListener{
+                    val pinned=items.any{IslandPhone67.flag(context,"pin",it.number)}
+                    items.forEach{IslandPhone67.flag(context,"pin",it.number,!pinned)}
+                    if(pinned && first.starred)android.widget.Toast.makeText(context,
+                        "Unpinned in DU · still starred in Android",android.widget.Toast.LENGTH_SHORT).show()
+                    render()
+                }
+            })
+            results.addView(head)
+            for(item in items.distinctBy{it.number}.sortedByDescending{it==preferred}){
+                val sim=IslandPhone67.get(this,"sim",item.number)
+                val handle=IslandPhone67.get(this,"appHandle",item.number)
+                val simName=if(sim.isBlank())"Android default" else sims[sim] ?: "Unavailable"
+                val line=tile("").apply{
+                    text=android.text.SpannableStringBuilder().apply{
+                        if(item==preferred)append("Preferred  ·  ")
+                        append(marked(listOf(item.number to true,item.label to false,
+                            IslandPhone67.get(this@IslandContactsSearch68Activity,"group",item.number) to false),q))
+                        append("\nSIM · ").append(simName)
+                    }
+                    setOnClickListener{options(item)}
+                    setOnLongClickListener{options(item);true}
+                }
+                results.addView(line)
+                val actions=LinearLayout(this)
+                actions.addView(tile("SIM call",true).apply{
+                    setOnClickListener{
+                        startActivity(Intent(context,IslandDialerActivity::class.java)
+                            .putExtra("number",item.number).putExtra("confirmSim",true));finish()
+                    }
+                },LinearLayout.LayoutParams(0,-2,1f))
+                actions.addView(tile(if(handle.isBlank())"Link DU handle" else "DU @$handle · "+DuDirectory.label(handle)).apply{
+                    setOnClickListener{if(handle.isBlank())options(item) else
+                        startActivity(Intent(context,IslandLanCallActivity::class.java).putExtra("target",handle))}
+                },LinearLayout.LayoutParams(0,-2,1.7f))
+                results.addView(actions,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(9)})
+            }
+        }
+        if(groups.size>shown)results.addView(tile("Show more · "+(groups.size-shown)+" remaining",true).apply{
+            setOnClickListener{shown+=30;render()}
         })
     }
 }

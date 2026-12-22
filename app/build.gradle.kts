@@ -37,8 +37,8 @@ android {
         }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
         targetSdk = 36
-        versionCode = 29886
-        versionName = "298.86-contacts-text"
+        versionCode = 29887
+        versionName = "298.87-call-continuity"
         testInstrumentationRunner = "com.sentongoharuna.pulse.DevelopUgandaFiveModeInstrumentation"
     }
 
@@ -46,8 +46,8 @@ android {
         debug {
             // Keep the test APK, its private files and its FileProvider separate from the user's camera.
             if (fieldStudio19Build) {
-                applicationIdSuffix = ".camera73"
-                manifestPlaceholders["duLauncherName"] = "DU Camera 73"
+                applicationIdSuffix = ".camera74"
+                manifestPlaceholders["duLauncherName"] = "DU Camera 74"
             } else if (focus16Build) {
                 applicationIdSuffix = ".focus16"
                 manifestPlaceholders["duLauncherName"] = "DU Focus 16"
@@ -84,6 +84,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("androidx.work:work-runtime:2.10.1")
     constraints {
         implementation("com.google.flogger:flogger:0.8")

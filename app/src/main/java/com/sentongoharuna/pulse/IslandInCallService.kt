@@ -129,6 +129,11 @@ class IslandInCallService:InCallService(){
                 android.telecom.DisconnectCause.LOCAL->"Ended on this device"
                 else->"Call ended"
             }
+        val candidate=number.takeIf{it.count(Char::isDigit)>=7 && call.details.handle?.scheme=="tel" &&
+            call.details.handlePresentation==android.telecom.TelecomManager.PRESENTATION_ALLOWED &&
+            checkSelfPermission(android.Manifest.permission.READ_CONTACTS)==android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            !IslandPhone78.identity(this,call).saved}
+        WorkflowSetup.prefs(this).edit().putString("phone74.unsaved",candidate.orEmpty()).apply()
         IslandPhone69.ended(this,number,label)
         if(cause.code==android.telecom.DisconnectCause.BUSY || cause.code==android.telecom.DisconnectCause.ERROR)
             IslandPhone69.failure(this,number,label)

@@ -39,7 +39,7 @@ object IslandAppCallState {
         if (next == Stage.IDLE || next == Stage.ENDED || next == Stage.SERVER_PAIRED) {
             startedAt = 0L
             if(next == Stage.IDLE || next == Stage.SERVER_PAIRED){
-                displayName="";callPurpose="";photo=null;muted=false;controlDevice="Phone"
+                displayName="";callPurpose="";photo=null;muted=false;controlDevice="Phone";audioRoute="Device";diagnostic=""
             }
         }
     }
@@ -48,7 +48,16 @@ object IslandAppCallState {
     }
     fun silence(): Boolean = screen.get()?.let { it.islandSilence(); true } ?: false
     fun toggleMute(): Boolean = screen.get()?.let { it.islandToggleMute(); true } ?: false
-    fun systemMute(value:Boolean){muted=value;screen.get()?.islandSystemMute(value)}
+    fun systemMute(value:Boolean){screen.get()?.islandSystemMute(value)}
+    fun route(name:String){audioRoute=name;screen.get()?.routeChanged()}
+    fun hold(value:Boolean)=screen.get()?.hold(value)==true
+    fun remoteAnswerLocal()=screen.get()?.answerNow()==true
+    fun remoteAnswer():Boolean{
+        val a=screen.get() ?:return false
+        if(stage!=Stage.RINGING || !a.canAnswer())return false
+        controlDevice="Remote · Android Telecom"
+        return a.answerNow()
+    }
     fun answer(): Boolean = screen.get()?.isFinishing?.takeIf { !it }?.let {
         screen.get()?.islandAnswer(); true
     } ?: false

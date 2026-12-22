@@ -88,7 +88,7 @@ public final class ServerActivity extends Activity {
             button("Stop server", false);
         } else button("Start private-network server", true);
         if (!CallServerService.error.isEmpty()) card(CallServerService.error, false);
-        card("Targeted signalling only. Camera 71 can pair and send LAN voice and text to a handle. This server does not carry audio, provide TURN, or make internet-wide calls.", false);
+        card("Targeted signalling only. Camera 74 uses unique handles on up to four clients. Voice, live text and handoff notes travel between devices over WebRTC. All paired Camera 74 clients can see connected handles and busy status. This server does not carry audio, provide TURN, or make internet-wide calls.", false);
         card("This preview uses ws:// without transport encryption. Use only on a trusted private hotspot for development. Stop it after testing. Do not expose port 8765 to the internet.", false);
     }
     private void testRelay() {

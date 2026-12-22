@@ -74,6 +74,9 @@ class IslandInCallActivity:Activity(){
         root.removeAllViews()
         val call=IslandInCallService.active()
         if(call==null){
+            if((getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked){
+                key(row(),"Call ended · unlock to review"){finish()};return
+            }
             val failed=IslandPhone69.lastFailure(this)
             root.addView(text(if(failed.first.isBlank())"Call ended" else "Call ended · ${failed.second}").apply{tag="is77_call_ended"})
             if(failed.first.isNotBlank()){
@@ -86,6 +89,13 @@ class IslandInCallActivity:Activity(){
                 }
             }
             val last=IslandPhone69.lastNumber(this)
+            if(last.isNotBlank() && last==WorkflowSetup.prefs(this).getString("phone74.unsaved","")){
+                key(row(),"Save $last to contacts",true){
+                    val add=Intent(Intent.ACTION_INSERT_OR_EDIT).setType(android.provider.ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                        .putExtra(android.provider.ContactsContract.Intents.Insert.PHONE,last)
+                    runCatching{startActivity(add)}.onSuccess{WorkflowSetup.prefs(this).edit().remove("phone74.unsaved").apply()}
+                }
+            }
             if(last.isNotBlank())key(row(),"Call workspace"){
                 startActivity(Intent(this,IslandPhoneWorkspace69Activity::class.java).putExtra("number",last));finish()
             }

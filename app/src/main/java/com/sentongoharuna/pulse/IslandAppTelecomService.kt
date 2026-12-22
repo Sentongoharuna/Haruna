@@ -22,6 +22,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import androidx.core.telecom.CallEndpointCompat
+import androidx.core.telecom.CallControlResult
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 /** Registers only DU-owned media calls; Android SIM calls stay with InCallService. */
 class IslandAppTelecomService : Service() {
@@ -38,11 +41,19 @@ class IslandAppTelecomService : Service() {
     private var endpoints: List<CallEndpointCompat> = emptyList()
     private var peer = ""
     private var incoming = false
+    private var session=""
+    private var answered=false
     private var starting = false
     private var finishing = false
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if(intent?.action==ANSWER || intent?.action==END){
+            if(!starting || intent.getStringExtra("session")!=session){
+                if(!starting)stopSelf()
+                return START_NOT_STICKY
+            }
+        }
         when(intent?.action) {
             ANSWER -> { IslandAppCallState.answer(); return START_NOT_STICKY }
             END -> { finish(true); return START_NOT_STICKY }
@@ -51,12 +62,14 @@ class IslandAppTelecomService : Service() {
         peer = intent?.getStringExtra("peer").orEmpty().take(48)
         if (peer.isEmpty()) { stopSelf(); return START_NOT_STICKY }
         incoming = intent?.action == START_INCOMING
+        session=intent?.getStringExtra("session").orEmpty()
         starting = true
         current = this
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel("du_app_call", "DU app calls", NotificationManager.IMPORTANCE_HIGH))
         try {
-            startForeground(308, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+            if(Build.VERSION.SDK_INT>=29)startForeground(308, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+            else startForeground(308,notification())
             tasks.launch {
                 try {
                     val manager = CallsManager(this@IslandAppTelecomService)
@@ -69,16 +82,24 @@ class IslandAppTelecomService : Service() {
                         callCapabilities = 0
                     )
                     manager.addCall(attributes,
-                        { IslandAppCallState.controlDevice="Telecom remote control"
-                            if(!IslandAppCallState.answer()) throw IllegalStateException("App call no longer ringing") },
-                        { if(!finishing) IslandAppCallState.end() },
-                        { /* Media is controlled by its connected WebRTC peer. */ },
-                        { /* No hold capability advertised for this LAN call. */ }
+                        { remoteAction {
+                            check(!finishing && IslandAppCallState.remoteAnswer())
+                            answered=true
+                        } },
+                        { remoteAction {
+                            if(!finishing){
+                                finishing=true
+                                check(IslandAppCallState.end())
+                            }
+                        } },
+                        { remoteAction { check(IslandAppCallState.hold(false)) } },
+                        { remoteAction { check(IslandAppCallState.hold(true)) } }
                     ) {
                         scope = this
                         val callScope=this
+                        if(IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE)mediaConnected()
                         tasks.launch { callScope.availableEndpoints.collect { endpoints = it } }
-                        tasks.launch { callScope.currentCallEndpoint.collect { IslandAppCallState.audioRoute = it.name.toString() } }
+                        tasks.launch { callScope.currentCallEndpoint.collect { IslandAppCallState.route(it.name.toString()) } }
                         tasks.launch { callScope.isMuted.collect { IslandAppCallState.systemMute(it) } }
                     }
                 } catch (error: Exception) {
@@ -91,8 +112,28 @@ class IslandAppTelecomService : Service() {
         }
         return START_NOT_STICKY
     }
+    private suspend fun remoteAction(block:()->Unit){
+        withTimeout(4000L){withContext(Dispatchers.Main.immediate){block()}}
+    }
+    fun answerFromPhone(){
+        val s=scope
+        if(s==null){IslandAppCallState.diagnostic="Registering call · tap Answer again";return}
+        if(answered || finishing)return
+        tasks.launch{
+            val ok=runCatching{s.answer(CallAttributesCompat.CALL_TYPE_AUDIO_CALL) is CallControlResult.Success}.getOrDefault(false)
+            if(ok && !finishing){
+                answered=true
+                IslandAppCallState.controlDevice="Phone"
+                if(!IslandAppCallState.remoteAnswerLocal())finish(true)
+            }else IslandAppCallState.diagnostic="Android could not answer this call"
+        }
+    }
+    fun updatePeer(name:String){
+        peer=name
+        runCatching{getSystemService(NotificationManager::class.java).notify(308,notification())}
+    }
     private fun pending(action:String, id:Int) = PendingIntent.getService(this,id,
-        Intent(this,IslandAppTelecomService::class.java).setAction(action),
+        Intent(this,IslandAppTelecomService::class.java).setAction(action).putExtra("session",session),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun notification(): android.app.Notification {
         val person = Person.Builder().setName(peer).build()
@@ -119,9 +160,9 @@ class IslandAppTelecomService : Service() {
             .setStyle(style).build()
     }
     fun mediaConnected() {
-        if (!incoming) tasks.launch { runCatching { scope?.setActive() } }
+        if (!incoming && !answered) tasks.launch { runCatching { scope?.setActive() } }
         incoming = false
-        getSystemService(NotificationManager::class.java).notify(308, notification())
+        updatePeer(peer)
     }
     fun requestRoute(name: String) {
         val endpoint=endpoints.firstOrNull { it.name.toString().contains(name,true) }

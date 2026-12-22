@@ -60,14 +60,13 @@ class IslandAppCallsActivity : Activity() {
         row("Open LAN app call · paired server") {
             startActivity(Intent(this, IslandLanCallActivity::class.java))
         }
-        row("Service status · Not connected. App-to-app calls require a configured calling service. These choices do not affect SIM calls.")
-        row("Watch and car controls · Awaiting an app call. Android Telecom can relay supported call actions once a real VoIP call is registered.")
-        row("Device handoff · Unavailable until a second device and a calling service have paired the same call.")
-        option("liveText", "Live text alongside voice", "Enable text during a future app-owned call. A remote participant and a secure message channel are required. This is separate from SIM call RTT.")
+        row(if(DuDirectory.online)"Server connected · "+DuDirectory.available.size+" available" else "Connect with DU Call Server 1.3 on a private hotspot")
+        row("Android Telecom · "+IslandAppCallState.controlDevice+" · "+IslandAppCallState.audioRoute)
+        row("Live text · Type during a DU call, choose Text only, or open Text options for accessibility and transcript consent.")
         option("businessContext", "Verified business context", "Display a signed purpose and identity record only after its signature and registered business key have been verified. Never treat it as network caller verification.")
         option("captions", "Consent-based live captions", "Allow captions only for a future app-owned media stream and only after each participant consents. This does not grant access to SIM call audio.")
         option("translation", "Translate consented captions", "Translate captions from an app-owned call when a language model is available. Speech and translation may contain errors.")
         option("sharedNotes", "Shared call notes", "Offer a summary or action list only after each participant explicitly approves sharing. Local phone notes are never shared automatically.")
-        row("Privacy · No call audio, text, identity record or notes are captured by this page. The service is not connected.")
+        row("Privacy · Call notes stay with this call. Moving a call to your paired device includes the note and messages.")
     }
 }
