@@ -80,6 +80,7 @@
         <activity android:name=".IslandInCallActivity" android:exported="false"
             android:showWhenLocked="true" android:turnScreenOn="true"/>
         <activity android:name=".IslandPhoneSettingsActivity" android:exported="false"/>
+        <activity android:name=".IslandAppCallsActivity" android:exported="false"/>
         <receiver android:name=".IslandCallActionReceiver" android:exported="false"/>
         <service android:name=".IslandCallScreening67" android:exported="true"
             android:permission="android.permission.BIND_SCREENING_SERVICE">

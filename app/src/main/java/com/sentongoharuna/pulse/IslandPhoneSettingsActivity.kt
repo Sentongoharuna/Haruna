@@ -140,6 +140,9 @@ class IslandPhoneSettingsActivity:Activity(){
         add("Preview / export / import dialler data"){
             startActivity(Intent(this,IslandPhoneBackup69Activity::class.java))
         }
+        add("App calls · device continuity, live text and shared notes"){
+            startActivity(Intent(this,IslandAppCallsActivity::class.java))
+        }
         body.addView(label("PHONE DIAGNOSTICS",true))
         val role=if(android.os.Build.VERSION.SDK_INT>=29)
             (getSystemService(ROLE_SERVICE) as android.app.role.RoleManager)
