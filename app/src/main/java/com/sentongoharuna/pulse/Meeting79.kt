@@ -11,15 +11,13 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
-import android.widget.Toast
 import org.json.JSONObject
 import org.webrtc.*
 
 internal class Line79(val from:String,val body:String,val spoken:Boolean=false,val id:String=newDuId(),
-    recipients:Set<String> = emptySet()){
+    recipients:Set<String> = emptySet(),val at:Long=0L){
     val pending=recipients.toMutableSet()
     private val size=pending.size
-    val at=SystemClock.elapsedRealtime()
     var translation=""
     var failed=false
     fun status()=when{
@@ -385,7 +383,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         if(body.isBlank())return
         val recipients=m.people.keys-me
         if(recipients.isEmpty()){show("Invite someone first");return}
-        val item=Line79(me,body,false,recipients=recipients)
+        val item=Line79(me,body,false,recipients=recipients,at=now)
         stage.draft.setText("");add(item);deliver(item)
     }
     private fun receive(h:String,msg:JSONObject){

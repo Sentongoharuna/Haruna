@@ -28,7 +28,8 @@ class Group79Test{
         assertEquals(0,budget79(2,0,false))
     }
     @Test fun distinctReceipts(){
-        val line=Line79("home","Checking",false,recipients=setOf("a","b"))
+        val line=Line79("home","Checking",false,recipients=setOf("a","b"),at=300L)
+        assertTrue(line.at==300L)
         line.pending.remove("a");line.pending.remove("a")
         assertTrue(line.status().contains("1/2"))
         line.pending.remove("b")
