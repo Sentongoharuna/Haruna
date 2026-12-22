@@ -55,7 +55,7 @@ class DuPhone76:Activity(){
     internal fun classic(n:String=raw)=open(IslandDialerActivity::class.java){putExtra("number",n)}
     internal fun du(n:String="")=open(IslandLanCallActivity::class.java){
         val h=IslandPhone67.get(this@DuPhone76,"appHandle",n)
-        if(h.isNotBlank())putExtra("target",h)
+        if(h.isNotBlank())putExtra("target",h) else putExtra("target",n.filter{it.isDigit()}.takeIf{it.length==9}.orEmpty())
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
@@ -132,7 +132,7 @@ class DuPhone76:Activity(){
         val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
         logo.add76(type76(if(active)"  DU call   " else "  DU  PHONE   ",12,ice76,true).apply{letterSpacing=.05f},-2,32)
         if(active)logo.add76(Wave76(this),46,25)
-        else logo.add76(type76("76",12,mint76,true),-2,28)
+        else logo.add76(type76("77",12,mint76,true),-2,28)
         logo.tap76{if(active)du() else open(IslandPhoneSettingsActivity::class.java)}
         val mid=row76().apply{gravity=Gravity.CENTER}
         mid.add76(logo,-2,36)

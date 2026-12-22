@@ -148,8 +148,8 @@ class IslandAppTelecomService : Service() {
             .setSmallIcon(android.R.drawable.sym_action_call)
             .setContentTitle("DU app call · $peer")
             .setContentIntent(open)
-            .setFullScreenIntent(open, incoming && (Build.VERSION.SDK_INT < 34 ||
-                getSystemService(NotificationManager::class.java).canUseFullScreenIntent()))
+            .apply{if(incoming && (Build.VERSION.SDK_INT < 34 ||
+                getSystemService(NotificationManager::class.java).canUseFullScreenIntent()))setFullScreenIntent(open,true)}
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(this,"du_app_call")

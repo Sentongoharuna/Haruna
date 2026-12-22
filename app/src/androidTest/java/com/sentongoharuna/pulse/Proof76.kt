@@ -37,7 +37,7 @@ internal fun verify76(test:Instrumentation,app:Context){
             bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888)
             v.draw(Canvas(bmp))
         }
-        File(app.filesDir,file+"-76.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        File(app.filesDir,file+"-77.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
         bmp.recycle()
     }
     val people=listOf("Amina Kato","Daniel Ouma","Grace Nakato","Irene Nanyonga","James Okello","Josephine Ali","Mark Ssenyonga","Patricia Naki","Sarah Musa","Tim Atim").mapIndexed{i,n->
@@ -79,5 +79,38 @@ internal fun verify76(test:Instrumentation,app:Context){
         ui{check(b.window.decorView.findViewWithTag<View>("du76_preview_answer").performClick())}
         snap(b,"Voice")
     }finally{ui{b.finish()}}
-    println("DU Phone 76 · rendered · wide="+wide)
+    test.waitForIdleSync()
+    val invite=File(app.filesDir,"seed77")
+    val code=invite.readText().trim()
+    invite.delete()
+    check(code.startsWith("127.0.0.1|studio|phone|")){"Missing local test server"}
+    val c=test.startActivitySync(Intent(app,IslandLanCallActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as IslandLanCallActivity
+    val pane=c.window.decorView
+    fun tap(tag:String){ui{check(pane.findViewWithTag<View>("du77_"+tag).performClick())}}
+    try{
+        snap(c,"Setup")
+        tap("wifi")
+        ui{pane.findViewWithTag<EditText>("du77_invite").setText(code)}
+        tap("connect")
+        fun signedIn(){
+            var online=false
+            for(step in 1..75){
+                Thread.sleep(200);ui{online=DuDirectory.online && c.ownHandle()=="studio"}
+                if(online)break
+            }
+            check(online){"Could not enrol with companion over pinned TLS"}
+            ui{check(pane.findViewWithTag<EditText>("du77_invite").text.isEmpty())}
+        }
+        signedIn()
+        snap(c,"Network")
+        tap("devices");snap(c,"Devices")
+        tap("connect")
+        ui{check(!DuDirectory.online)}
+        tap("connect");signedIn()
+        tap("checks");snap(c,"Checks")
+        tap("connect")
+        ui{c.forgetServer()}
+    }finally{ui{c.finish()}}
+    println("DU Phone 77 · companion enrolment and saved key accepted · wide="+wide)
 }

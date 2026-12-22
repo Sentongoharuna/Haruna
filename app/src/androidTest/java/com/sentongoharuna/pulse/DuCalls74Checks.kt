@@ -21,6 +21,8 @@ internal fun verifyDuCalls74(test:Instrumentation,app:Context){
     }
     val arrived=CountDownLatch(1)
     val ready=CountDownLatch(1)
+    val restartSdp=CountDownLatch(1)
+    val again=CountDownLatch(1)
     lateinit var first:DuRtcLeg
     lateinit var second:DuRtcLeg
     fun onMain(fn:()->Unit){
@@ -55,7 +57,11 @@ internal fun verifyDuCalls74(test:Instrumentation,app:Context){
                 check((composer.parent as View).bottom<=panel.height){"Composer overflows the panel"}
             }
             first=DuRtcLeg("test","two",factory,null,{second.accept(it)},{_,_->},::stateChange,{})
-            second=DuRtcLeg("test","one",factory,null,{first.accept(it)},{_,message->
+            second=DuRtcLeg("test","one",factory,null,{
+                first.accept(it)
+                if(it.optString("kind")=="restart_answer")restartSdp.countDown()
+            },{_,message->
+                if(message.optString("check")=="after_ice")again.countDown()
                 if(message.optString("check")=="delivery")arrived.countDown()
             },::stateChange,{})
             first.offer()
@@ -63,6 +69,15 @@ internal fun verifyDuCalls74(test:Instrumentation,app:Context){
         check(ready.await(30,TimeUnit.SECONDS)){"Data channels did not open"}
         onMain{check(first.post(JSONObject().put("check","delivery")))}
         check(arrived.await(10,TimeUnit.SECONDS)){"No loopback WebRTC message"}
+        onMain{check(first.restart77(emptyList()))}
+        check(restartSdp.await(15,TimeUnit.SECONDS)){"No ICE restart answer"}
+        var sent=false
+        for(n in 0..60){
+            Thread.sleep(200)
+            onMain{sent=first.open && second.open && first.post(JSONObject().put("check","after_ice"))}
+            if(sent)break
+        }
+        check(again.await(10,TimeUnit.SECONDS)){"No message after ICE restart"}
         onMain{
             check(first.pairingCode().isNotBlank() && first.pairingCode()==second.pairingCode())
             first.close();second.close()

@@ -22,6 +22,13 @@ internal class DuRtcLeg(
     private val ice=mutableListOf<IceCandidate>()
     private var remoteSet=false
     private var announced=false
+    private var everConnected=false
+    var origin77=false
+        private set
+    var path77=""
+        private set
+    private var negotiating=false
+    private var lastRestart=0L
     private val localIce=mutableListOf<JSONObject>()
     var audible=false
         set(value){field=value;incoming?.setEnabled(value)}
@@ -49,7 +56,8 @@ internal class DuRtcLeg(
         override fun onSignalingChange(state:PeerConnection.SignalingState?){}
         override fun onIceConnectionChange(state:PeerConnection.IceConnectionState?)=later{
             connected=state==PeerConnection.IceConnectionState.CONNECTED || state==PeerConnection.IceConnectionState.COMPLETED
-            if(state==PeerConnection.IceConnectionState.FAILED)failed(this@DuRtcLeg) else changed(this@DuRtcLeg)
+            if(connected)everConnected=true
+            if(!everConnected && state==PeerConnection.IceConnectionState.FAILED)failed(this@DuRtcLeg) else changed(this@DuRtcLeg)
         }
         override fun onIceConnectionReceivingChange(receiving:Boolean){}
         override fun onIceGatheringChange(state:PeerConnection.IceGatheringState?){}
@@ -82,16 +90,42 @@ internal class DuRtcLeg(
     fun addVoice(track:AudioTrack){pc.addTrack(track,listOf("du"))}
     fun listenOnly(){pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))}
     fun offer(){
+        origin77=true
         listen(requireNotNull(pc.createDataChannel("du74",DataChannel.Init())))
         pc.createOffer(callback{local(it)},MediaConstraints())
     }
+    // Preserve the peer, DTLS identity, journal and data channel. Only the original caller offers.
+    fun restart77(servers:List<PeerConnection.IceServer>):Boolean{
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(!origin77 || closed || !everConnected || negotiating || (lastRestart>0 && now-lastRestart<4000))return false
+        if(pc.signalingState()!=PeerConnection.SignalingState.STABLE)return false
+        refresh77(servers)
+        negotiating=true;lastRestart=now;remoteSet=false;announced=false
+        pc.createOffer(callback{local(it,"restart_offer")},MediaConstraints().apply{
+            mandatory.add(MediaConstraints.KeyValuePair("IceRestart","true"))
+        })
+        return true
+    }
+    fun refresh77(servers:List<PeerConnection.IceServer>){
+        if(!closed)runCatching{pc.setConfiguration(PeerConnection.RTCConfiguration(servers).apply{
+            sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
+        })}
+    }
     fun accept(event:JSONObject){
         when(val kind=event.optString("kind")){
-            "offer","answer"->{
-                val sdp=SessionDescription(if(kind=="offer")SessionDescription.Type.OFFER else SessionDescription.Type.ANSWER,event.getString("sdp"))
+            "offer","answer","restart_offer","restart_answer"->{
+                val restart=kind.startsWith("restart_")
+                val offer=kind.endsWith("offer")
+                if(restart){
+                    if(!everConnected || offer==origin77 || (offer && negotiating) || (!offer && !negotiating))return
+                    if(offer){announced=false;negotiating=true}
+                    remoteSet=false
+                }
+                val sdp=SessionDescription(if(offer)SessionDescription.Type.OFFER else SessionDescription.Type.ANSWER,event.getString("sdp"))
                 pc.setRemoteDescription(callback{
                     remoteSet=true;ice.forEach{pc.addIceCandidate(it)};ice.clear()
-                    if(kind=="offer")pc.createAnswer(callback{local(it)},MediaConstraints())
+                    if(offer)pc.createAnswer(callback{local(it,if(restart)"restart_answer" else "answer")},MediaConstraints())
+                    else negotiating=false
                 },sdp)
             }
             "ice"->{
@@ -100,9 +134,10 @@ internal class DuRtcLeg(
             }
         }
     }
-    private fun local(sdp:SessionDescription){
+    private fun local(sdp:SessionDescription,kind:String=sdp.type.canonicalForm()){
         pc.setLocalDescription(callback{
-            signal(JSONObject().put("kind",sdp.type.canonicalForm()).put("sdp",sdp.description))
+            if(kind=="restart_answer")negotiating=false
+            signal(JSONObject().put("kind",kind).put("sdp",sdp.description))
             announced=true;localIce.forEach(signal);localIce.clear()
         },sdp)
     }
@@ -119,7 +154,18 @@ internal class DuRtcLeg(
                 stat.type=="inbound-rtp" && (stat.members["kind"]=="audio" || stat.members["mediaType"]=="audio") &&
                     (stat.members["packetsReceived"] as? Number)?.toLong()?.let{it>0}==true
             }
-            later{result(incomingAudio && open)}
+            val stats=report.statsMap
+            val pairId=stats.values.firstOrNull{it.type=="transport"}?.members?.get("selectedCandidatePairId") as? String
+            val pair=pairId?.let{stats[it]} ?: stats.values.firstOrNull{it.type=="candidate-pair" &&
+                it.members["nominated"]==true && it.members["state"]=="succeeded"}
+            val types=listOf("localCandidateId","remoteCandidateId").mapNotNull{k->
+                val key=pair?.members?.get(k) as? String
+                key?.let{stats[it]?.members?.get("candidateType") as? String}
+            }
+            later{
+                path77=when{"relay" in types->"TURN relay";types.size==2->"Direct media";else->""}
+                result(incomingAudio && open)
+            }
         })
     }
     fun pairingCode():String{
