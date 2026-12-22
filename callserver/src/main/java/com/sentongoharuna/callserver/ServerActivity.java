@@ -81,7 +81,7 @@ public final class ServerActivity extends Activity {
         if(secret)e.setInputType(129);body.addView(e);return e;
     }
     private void render(){
-        card("DU CALL SERVER   /   2.0",true);health=new TextView(this);
+        card("DU CALL SERVER   /   3.0 PREVIEW",true);health=new TextView(this);
         health.setTextColor(Color.WHITE);health.setTextSize(17);health.setPadding(8,16,8,16);body.addView(health);
         card("Host · start once per network. Stopping clears accounts, invitations and rooms. Create a separate invitation for each phone and receiver.",false);
         button("Start encrypted server",()->{
@@ -101,7 +101,19 @@ public final class ServerActivity extends Activity {
                     TextView value=new TextView(this);value.setTextIsSelectable(true);value.setPadding(30,26,30,26);
                     value.setText("Private · one use · expires in 5 minutes\n\n"+code);
                     new AlertDialog.Builder(this).setTitle("Share only with this device").setView(value)
-                        .setNegativeButton("Close",null).setPositiveButton("Copy invitation",(d,w)->{
+                        .setNeutralButton("Show QR",(q,b)->{
+                            try{
+                                int size=640;
+                                com.google.zxing.common.BitMatrix bits=new com.google.zxing.qrcode.QRCodeWriter().encode(code,com.google.zxing.BarcodeFormat.QR_CODE,size,size);
+                                android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(size,size,android.graphics.Bitmap.Config.ARGB_8888);
+                                int[] pixels=new int[size*size];
+                                for(int y=0;y<size;y++)for(int x=0;x<size;x++)pixels[y*size+x]=bits.get(x,y)?Color.BLACK:Color.WHITE;
+                                bmp.setPixels(pixels,0,size,0,0,size,size);
+                                android.widget.ImageView image=new android.widget.ImageView(this);image.setImageBitmap(bmp);image.setAdjustViewBounds(true);
+                                AlertDialog qr=new AlertDialog.Builder(this).setTitle("Private invitation · 5 minutes").setView(image).setPositiveButton("Done",null).create();
+                                qr.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);qr.show();
+                            }catch(Exception bad){say("Use Copy invitation");}
+                        }).setNegativeButton("Close",null).setPositiveButton("Copy invitation",(d,w)->{
                             android.content.ClipData clip=android.content.ClipData.newPlainText("DU invitation",code);
                             if(android.os.Build.VERSION.SDK_INT>=33){
                                 android.os.PersistableBundle data=new android.os.PersistableBundle();
@@ -111,8 +123,20 @@ public final class ServerActivity extends Activity {
                         }).show();
                 }).show();
         });
+        button("Manage enrolled devices",()->{
+            CallServerService.Relay host=CallServerService.relay;
+            if(host==null){say("Start the local server first");return;}
+            java.util.Map<String,String> rows=host.enrolments();
+            if(rows.isEmpty()){say("No invitations issued yet");return;}
+            String[] keys=rows.keySet().toArray(new String[0]);
+            new AlertDialog.Builder(this).setTitle("Devices · this session").setItems(rows.values().toArray(new String[0]),(d,i)->{
+                new AlertDialog.Builder(this).setTitle("Revoke "+keys[i]+"?")
+                .setMessage("Disconnect this account and invalidate its invitation. Already established direct media may continue. Remove the receiver separately.")
+                .setNegativeButton("Keep",null).setPositiveButton("Revoke",(dlg,which)->host.revoke(keys[i])).show();
+            }).show();
+        });
         button("Stop and clear server",()->stopService(new Intent(this,CallServerService.class)));
-        card("Receive invitations while Camera 75 is closed. On this phone, paste a receiver-only invitation for the same handle. Keep this receiver running and connected.",false);
+        card("Receive invitations while Camera 76 is closed. On this phone, paste a receiver-only invitation for the same handle. Keep this receiver running and connected.",false);
         EditText invite=field("Receiver invitation · blank to reconnect",true);
         button("Connect receiver",()->{
             if(android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){

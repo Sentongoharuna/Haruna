@@ -89,7 +89,7 @@ public final class CallServerService extends Service {
         Relay(String ip,int port)throws Exception{
             super(new InetSocketAddress(ip,port),2);
             this.ip=ip;
-            HeldCertificate leaf=new HeldCertificate.Builder().commonName("DU Call Server 2")
+            HeldCertificate leaf=new HeldCertificate.Builder().commonName("DU Call Server 3")
                 .addSubjectAlternativeName(ip).duration(30,java.util.concurrent.TimeUnit.DAYS).build();
             pin=Device75.digest(leaf.certificate().getEncoded());
             HandshakeCertificates tls=new HandshakeCertificates.Builder().heldCertificate(leaf).build();
@@ -99,6 +99,23 @@ public final class CallServerService extends Service {
         synchronized String invite(String handle,String role,boolean issuer){
             String ticket=policy.invite(handle,role,issuer,System.currentTimeMillis());
             return ticket.isEmpty()?"":ip+"|"+handle+"|"+role+"|"+pin+"|"+ticket;
+        }
+        synchronized Map<String,String> enrolments(){
+            Map<String,String> rows=new TreeMap<>();
+            for(Map.Entry<String,Rooms75.Member> it:policy.accounts.entrySet()){
+                String key=it.getKey(), name=key.substring(key.indexOf('/')+1);
+                Rooms75.Member m=it.getValue();
+                boolean live=(key.startsWith("phone/")?phones:receivers).containsKey(name);
+                String status=live?"connected":m.pub.isEmpty()?(m.expires>System.currentTimeMillis()?"pending":"expired"):"offline";
+                rows.put(key,key+" · "+status+(m.issuer?" · issuer":"")+(m.lastSeen>0?"\nLast login · "+java.text.DateFormat.getDateTimeInstance().format(new Date(m.lastSeen)):""));
+            }
+            return rows;
+        }
+        synchronized void revoke(String account){
+            if(!policy.revoke(account))return;
+            String who=account.substring(account.indexOf('/')+1);
+            WebSocket ws=(account.startsWith("phone/")?phones:receivers).get(who);
+            if(ws!=null){open.remove(ws);ws.close(1008,"Enrolment revoked");}
         }
         synchronized void sweep(){
             long now=System.currentTimeMillis();
@@ -195,6 +212,12 @@ public final class CallServerService extends Service {
                 if(kind.equals("offer") && room.mode.equals("call")){
                     Rooms75.Member account=policy.accounts.get("phone/"+from);
                     if(account.issuer)e.put("issuerKey",account.pub).put("issuer",from);
+                }
+                if(kind.equals("question")||kind.equals("reply")){
+                    String body=e.optString("body").trim();
+                    if(target!=null && target.isOpen() && !body.isEmpty() && body.length()<=180)
+                        target.send(new JSONObject().put("type","rtc").put("id",id).put("kind",kind).put("body",body).put("from",from).toString());
+                    return;
                 }
                 if(target!=null && target.isOpen())target.send(e.toString());
                 else if(receiver!=null && room.mode.equals("call") && room.b.equals(to) && !room.answered){

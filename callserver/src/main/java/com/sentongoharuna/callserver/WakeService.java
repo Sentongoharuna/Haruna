@@ -20,7 +20,7 @@ public final class WakeService extends Service {
         nm.createNotificationChannel(new NotificationChannel("du_wait","Invitation receiver",NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel("du_invite","Incoming DU invitations",NotificationManager.IMPORTANCE_HIGH));
         Notification n=new Notification.Builder(this,"du_wait").setSmallIcon(android.R.drawable.sym_action_call)
-            .setContentTitle("DU · invitation receiver").setContentText("Open Server 2 to disconnect").setOngoing(true).build();
+            .setContentTitle("DU · invitation receiver").setContentText("Open Server 3 to disconnect").setOngoing(true).build();
         if(Build.VERSION.SDK_INT>=29)startForeground(80,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         else startForeground(80,n);
         if(socket!=null)return START_NOT_STICKY;
@@ -41,12 +41,12 @@ public final class WakeService extends Service {
                                 state="Listening for @"+config[1];break;
                             case "cancel":nm.cancel(81);break;
                             case "wake":
-                                Intent open=new Intent().setClassName("com.sentongoharuna.pulse.camera75","com.sentongoharuna.pulse.IslandDialerActivity")
+                                Intent open=new Intent().setClassName("com.sentongoharuna.pulse.camera76","com.sentongoharuna.pulse.IslandDialerActivity")
                                     .putExtra("checkSecureInvites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                 PendingIntent tap=PendingIntent.getActivity(WakeService.this,75,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
                                 nm.notify(81,new Notification.Builder(WakeService.this,"du_invite")
                                     .setSmallIcon(android.R.drawable.sym_action_call).setContentTitle("Incoming DU invitation")
-                                    .setContentText("Tap to check and answer in Camera 75").setVisibility(Notification.VISIBILITY_PRIVATE)
+                                    .setContentText("Tap to check and answer in Camera 76").setVisibility(Notification.VISIBILITY_PRIVATE)
                                     .setContentIntent(tap).setTimeoutAfter(45000).setAutoCancel(true).build());break;
                         }
                     }catch(Exception error){close();}

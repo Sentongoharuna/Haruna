@@ -11,6 +11,7 @@ final class Rooms75 {
     static final class Member {
         String pub="",ticket=Device75.random();
         final long expires;
+        long lastSeen;
         final boolean issuer;
         Member(long now,boolean issuer){expires=now+300000L;this.issuer=issuer;}
     }
@@ -18,6 +19,7 @@ final class Rooms75 {
         final String a,b,mode;
         long deadline;
         boolean answered=false;
+        int questions=0,replies=0;
         final List<String> pending=new ArrayList<>();
         Room(String a,String b,String mode,long now){this.a=a;this.b=b;this.mode=mode;deadline=now+45000;}
         boolean owns(String x,String y){return (a.equals(x)&&b.equals(y))||(a.equals(y)&&b.equals(x));}
@@ -40,9 +42,9 @@ final class Rooms75 {
         Member m=accounts.get(role+"/"+handle);
         if(m==null || !handle.matches("[a-zA-Z0-9_.-]{3,48}") ||
             !Device75.verify(pub,Device75.proof(pin,challenge,handle,role),signature))return false;
-        if(!m.pub.isEmpty())return m.pub.equals(pub);
+        if(!m.pub.isEmpty()){if(!m.pub.equals(pub))return false;m.lastSeen=now;return true;}
         if(now>=m.expires || token.isEmpty() || !m.ticket.equals(token))return false;
-        m.pub=pub;m.ticket="";return true;
+        m.pub=pub;m.lastSeen=now;m.ticket="";return true;
     }
     synchronized boolean allow(String id,long now,int count){
         if(limits.size()>2048 && !limits.containsKey(id))return false;
@@ -66,12 +68,22 @@ final class Rooms75 {
             r=new Room(from,to,mode,now);rooms.put(id,r);spent.add(id);return r;
         }
         if(r==null || !r.owns(from,to))return null;
+        if(!r.answered && r.mode.equals("call")){
+            if(kind.equals("question") && from.equals(r.b) && r.questions==r.replies && r.questions<4){r.questions++;return r;}
+            if(kind.equals("reply") && from.equals(r.a) && r.replies<r.questions){r.replies++;return r;}
+        }
         if(kind.equals("answer") && r.b.equals(from) && !r.answered){
             r.answered=true;r.deadline=now+3600000L;return r;
         }
         if(kind.equals("bye")){rooms.remove(id);return r;}
         if(kind.equals("ice") && allow("ice/"+from+"/"+id,now,128))return r;
         return null;
+    }
+    synchronized boolean revoke(String key){
+        if(accounts.remove(key)==null)return false;
+        String user=key.substring(key.indexOf('/')+1);
+        if(key.startsWith("phone/"))rooms.values().removeIf(r->r.a.equals(user)||r.b.equals(user));
+        return true;
     }
     static JSONObject turn(String uri,String secret,String who,long now)throws Exception{
         if(!uri.matches("turns:[A-Za-z0-9.-]+:[0-9]{2,5}([?]transport=tcp)?") || secret.length()<20)return null;

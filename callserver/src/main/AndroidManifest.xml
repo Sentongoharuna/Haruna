@@ -5,8 +5,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <queries><package android:name="com.sentongoharuna.pulse.camera75"/></queries>
-    <application android:label="DU Call Server 2" android:theme="@android:style/Theme.Material.NoActionBar"
+    <queries><package android:name="com.sentongoharuna.pulse.camera76"/></queries>
+    <application android:label="DU Call Server 3 Preview" android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".ServerActivity" android:exported="true">
             <intent-filter>

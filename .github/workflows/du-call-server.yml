@@ -1,7 +1,7 @@
-name: DU Call Server 2.0 authenticated rooms APK
+name: DU Call Server 3.0 preview APK
 on:
   push:
-    branches: ['codex/du29888-camera75-private-calls']
+    branches: ['codex/du29889-camera76-island-phone']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,12 +25,12 @@ jobs:
           set -euo pipefail
           apk=callserver/build/outputs/apk/debug/callserver-debug.apk
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
-          "$aapt" dump badging "$apk" | grep -F "package: name='com.sentongoharuna.callserver2'"
+          "$aapt" dump badging "$apk" | grep -F "package: name='com.sentongoharuna.callserver3'"
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           sha256sum "$apk" > callserver.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: DU-Call-Server-2.0-APK
+          name: DU-Call-Server-3.0-preview-APK
           path: |
             callserver/build/outputs/apk/debug/callserver-debug.apk
             callserver.sha256
