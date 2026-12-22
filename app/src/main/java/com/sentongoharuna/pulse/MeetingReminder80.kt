@@ -19,7 +19,7 @@ class MeetingLink80:Activity(){
 class MeetingReminder80:BroadcastReceiver(){
     companion object {
         private const val channel="du_meetings80"
-        private fun prefs(c:Context)=c.getSharedPreferences("du.agenda80",Context.MODE_PRIVATE)
+        private fun prefs(c:Context)=c.duSharedPreferences("du.agenda80",Context.MODE_PRIVATE)
         fun token(value:String)=Regex("du-meet://private/([a-f0-9]{48})").matchEntire(value.trim())?.groupValues?.get(1)
         fun open(c:Context)=Intent(c,IslandLanCallActivity::class.java).putExtra("page","meetings")
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
