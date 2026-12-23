@@ -271,6 +271,7 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
             "cameraStatusHasOneOwnerAtLargestFontScale" to ::cameraStatusHasOneOwnerAtLargestFontScale,
         ).let { roster ->
             if(grid55=="lock91")listOf<Pair<String,()->Unit>>(Pair("lock91",{proofLocked91(this,app)}))
+            else if(grid55=="maintenance09")listOf<Pair<String,()->Unit>>(Pair("maintenance09",{proveMaintenance09(this,app)}))
             else if(grid55=="chat86")listOf<Pair<String,()->Unit>>(Pair("chat86",{proof86(this,app)}))
             else if(grid55=="net84")listOf<Pair<String,()->Unit>>(Pair("duInternet84",{verifyCloud84(this,app)}))
             else if(grid55=="phone76")listOf<Pair<String,()->Unit>>(Pair("duPhone76",{verify76(this,app)}))
