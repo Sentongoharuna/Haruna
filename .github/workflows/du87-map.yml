@@ -1,0 +1,16 @@
+name: Camera 87 integration map
+on:
+  push:
+    branches: ['codex/du29900-inventory']
+permissions:
+  contents: read
+jobs:
+  entry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Find inherited coach views and release identifiers
+        run: |
+          git grep -nE 'camera86|callserver52|DU Camera 86|Server 5\.2|298\.99|object LiveCoach|fun checkWorkflowCoach|class .*Coach|data class Coach|fun .*duSharedPreferences' -- app/src callcommon callserver/src ci | cut -c1-194 | head -127
+          git ls-files 'app/src/main/java/*.kt' | grep -Ei 'coach|workflow|help|guide|preferences|duapp|build86|handoff' 
+          python3 ci/verify_source_contracts.py
