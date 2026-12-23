@@ -173,7 +173,68 @@ async function cleanDB(d){
    await d.run("DELETE FROM "+t+" WHERE rowid IN (SELECT rowid FROM "+t+" WHERE "+time+"<? LIMIT 100)",now())
 }
 function status(){
- return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.4</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.4</h1><b>DU Camera 88 &nbsp; / &nbsp; Calls and messages</b><p>Install Camera 87 on each Android phone. If you have Camera 86, save the number and private recovery key first. Keep your key separate. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private. Optional usernames and business details are public to callers who look you up. Voice messages are stored for seven days and can be deleted by the recipient. Linked devices can access your calls and messages. DU messages and files are encrypted on participating Camera 87 devices. The service keeps encrypted content for up to 30 days along with delivery metadata and public device keys. Meeting files and earlier voice messages use separate storage. Open Chats to compare device keys before sharing sensitive material.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
+ return new Response(`<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DU Call Server 5.4</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08131f;color:#eef6ff;font:16px/1.57 system-ui,sans-serif}
+main{max-width:780px;margin:auto;padding:32px 22px 70px}header{display:flex;gap:16px;align-items:center;letter-spacing:.1em;text-transform:uppercase;font-size:13px;font-weight:650;color:#78e6cf}
+b{color:#7ce7ce}h1{font-size:clamp(35px,6vw,56px);letter-spacing:-.04em;line-height:1.12;margin:36px 0 15px}h2{letter-spacing:-.025em;font-size:24px;margin:32px 0 5px}
+p,li{color:#c1d3e4;margin:8px 0 16px}h3{font-size:18px;margin:5px 0}
+section{border:1px solid #345167;background:#0c1f2e;border-radius:19px;padding:20px;margin-top:22px}
+dl{margin:0}dl div{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #294356;padding:12px 0}
+dd{text-align:right;color:#90c7ff;font-weight:640;margin:0}#health{color:#99ebde;font-size:14px}
+button{font:inherit;font-weight:650;cursor:pointer;color:#041728;background:#77e7cd;border:0;border-radius:12px;padding:12px 22px}
+button:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:4px}
+summary{font-weight:650;cursor:pointer;padding:14px 0}details{border-bottom:1px solid #284354}small{color:#a7c1d4}svg{flex:none}
+</style><main>
+<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 88 &nbsp; / &nbsp; Internet calls</header>
+<h1>DU Call Server 5.4</h1>
+<p>Check the service, then place a test call from the Dynamic Island. Both phones need a DU number and an internet connection.</p>
+<section aria-label="Network checks"><h3>Current service status</h3>
+<dl><div><dt>Signalling</dt><dd id="signal">Checking</dd></div>
+<div><dt>Dedicated relays</dt><dd id="relays">Checking</dd></div>
+<div><dt>Android push</dt><dd id="wake">Checking</dd></div>
+<div><dt>File limit</dt><dd id="limit">Checking</dd></div></dl>
+<p role="status" id="health">Waiting for a response…</p>
+<button type="button" id="refresh">Check again</button>
+<p><small>Configuration alone cannot confirm a working media route, an audible ring or a successful call.</small></p></section>
+<h2>Set up both phones</h2>
+<details open><summary>1 &nbsp; Keep your records</summary><p>Keep Camera 87 installed. In Phone tools, choose Move account and save your encrypted archive. Store the archive key and DU recovery key separately. Save media files too. Camera 86 can transfer its number only.</p><p>Install Camera 88 and test with its new number first. Restoring the old number signs the original installation out. After recovery, merge the archive and compare the totals.</p></details>
+<details><summary>2 &nbsp; Make a call</summary><p>Open Main Cam, tap the Dynamic Island and choose DU calls. Enter the other DU number. Choose DU Voice or DU Video. Allow incoming alerts on the receiving phone. If push is unavailable, keep the listener active.</p><p>Lock the second phone, make a call and check for sound in both directions. Use the question mark and select Call check for microphone and notification help.</p></details>
+<details><summary>3 &nbsp; Run a meeting</summary><p>From the Island choose Meetings. Set your time zone, add an agenda and invite people privately. Use People for attendance and moderators, Room for shared timing and consent, and Reports for PDF or Excel.</p></details>
+<details><summary>4 &nbsp; Check a contact in person</summary><p>Open your direct chat on both phones and tap Compare keys. Scan the other screen and review every device before approving it. If the list changes, verify again.</p></details>
+<h2>Using the network</h2>
+<p>Numbers work between DU accounts. Mobile data charges may apply. DU cannot call emergency numbers. Availability depends on your connection.</p>
+<details><summary>Privacy and retention</summary><p>The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number can look up your profile. Linked devices can access calls and messages.</p>
+<p>DU chat messages and files are encrypted on the participating devices. The service keeps encrypted content for up to 30 days with delivery metadata and public device keys. Meeting files and voice messages use separate storage. Voice messages are kept for seven days unless the recipient deletes them first.</p>
+<p>Call setup exchanges addressing information. Signalling uses HTTPS and voice and video use WebRTC. The service does not record calls. Use DU calls to block unwanted callers or pause incoming alerts.</p></details>
+<p><small>Develop Uganda &nbsp; / &nbsp; Android test service</small></p></main>
+<script>
+const label=(id,text)=>document.getElementById(id).textContent=text
+async function check(){
+ const button=document.getElementById('refresh')
+ if(button.disabled)return
+ button.disabled=true
+ const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),9000)
+ const start=performance.now()
+ try{
+  const r=await fetch('/health',{cache:'no-store',signal:ac.signal})
+  const v=await r.json()
+  if(!r.ok||!v.ready||v.service!=='DU')throw Error('unavailable')
+  label('signal','Online')
+  label('relays',v.relays87+' configured')
+  label('wake',v.wake?'Configured':'Unavailable')
+  label('limit',v.maxMiB+' MiB')
+  label('health','Checked at '+new Date().toLocaleTimeString()+' · '+Math.round(performance.now()-start)+' ms response')
+ }catch{
+  for(const id of ['signal','relays','wake','limit'])label(id,'Unconfirmed')
+  label('health','Unable to reach the service. Check your connection and try again.')
+ }finally{clearTimeout(timer);button.disabled=false}
+}
+document.getElementById('refresh').onclick=check
+check()
+</script></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'}})
 }
 export default {async fetch(request,env,ctx){
  try{

@@ -1,0 +1,56 @@
+name: DU 5.4 live route monitor integration
+on:
+  push:
+    branches: ['codex/du29901-operations54']
+permissions:
+  contents: read
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Prepare a temporary private relay
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends coturn
+          sudo systemctl stop coturn || true
+          python3 -m pip install --quiet 'aioice==0.10.1'
+      - name: Verify server credentials and relayed data over UDP, TCP and TLS
+        working-directory: cloud84
+        run: |
+          set -euo pipefail
+          umask 077
+          export DU_RELAY_SECRET="$(openssl rand -hex 32)"
+          export DU_THIRD_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$DU_THIRD_SECRET"
+          export DU_ALT_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$DU_ALT_SECRET"
+          export DU_CERT="$RUNNER_TEMP/proof.crt"
+          echo "::add-mask::$DU_RELAY_SECRET"
+          openssl req -x509 -newkey rsa:2048 -keyout "$RUNNER_TEMP/proof.key" -out "$DU_CERT" -days 1 -nodes -subj /CN=127.0.0.1 -addext 'subjectAltName=IP:127.0.0.1' 2>/dev/null
+          ip=$(ip -4 route get 1.1.1.1 | awk '{for (i=1;i<=NF;i++) if ($i=="src") print $(i+1)}' | head -1)
+          test -n "$ip"
+          turnserver -n --no-cli --log-file=stdout --userdb="$RUNNER_TEMP/turn.db" --use-auth-secret --static-auth-secret="$DU_RELAY_SECRET" -r du86 --cert="$DU_CERT" --pkey="$RUNNER_TEMP/proof.key" --listening-ip=127.0.0.1 --relay-ip="$ip" --min-port=50010 --max-port=50050 --pidfile="$RUNNER_TEMP/turn.pid" >"$RUNNER_TEMP/turn.log" 2>&1 &
+          pid=$!
+          turnserver -n --no-cli --log-file=stdout --userdb="$RUNNER_TEMP/alt.db" --use-auth-secret --static-auth-secret="$DU_ALT_SECRET" -r du87 --cert="$DU_CERT" --pkey="$RUNNER_TEMP/proof.key" --listening-ip=127.0.0.1 --listening-port=3479 --tls-listening-port=5350 --relay-ip="$ip" --min-port=50100 --max-port=50150 --pidfile="$RUNNER_TEMP/alt.pid" >"$RUNNER_TEMP/alt.log" 2>&1 &
+          alt=$!
+          turnserver -n --no-cli --log-file=stdout --userdb="$RUNNER_TEMP/third.db" --use-auth-secret --static-auth-secret="$DU_THIRD_SECRET" -r du88 --cert="$DU_CERT" --pkey="$RUNNER_TEMP/proof.key" --listening-ip=127.0.0.1 --listening-port=3480 --tls-listening-port=5351 --relay-ip="$ip" --min-port=50200 --max-port=50250 --pidfile="$RUNNER_TEMP/third.pid" >"$RUNNER_TEMP/third.log" 2>&1 &
+          third=$!
+          export SECOND_PID=$alt
+          trap 'kill "$pid" "$alt" "$third" 2>/dev/null || true' EXIT
+          sleep 2
+          kill -0 "$pid" "$alt" "$third"
+          export PRIMARY_PID=$pid
+          node relay/credentials.mjs | python3 relay/watch88.py --local-ci
+          python3 relay/verify.py
+          if node relay/credentials.mjs | python3 relay/watch88.py --local-ci; then
+            echo "Outage alarm was not raised"
+            exit 1
+          else
+            test "$?" = 2
+            echo "PASS outage alarm"
+          fi
