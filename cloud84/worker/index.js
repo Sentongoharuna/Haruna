@@ -44,6 +44,7 @@ async function signed(d,r){
   }
  }
  if(b.action==="recover"){
+  need(!await d.first("SELECT 1 FROM links85 WHERE pub=?",a.pub),"Detach linked device first",403)
   await limit(d,"restore/"+addr,12,3600000)
   need(/^[a-f0-9]{48}$/.test(b.code)&&/^[a-f0-9]{64}$/.test(b.recovery)&&valid(b.target))
   const old=await digest("DU84:"+b.code)
@@ -56,10 +57,15 @@ async function signed(d,r){
    d.q("UPDATE accounts SET pub=? WHERE pub=? AND EXISTS(SELECT 1 FROM accounts WHERE h=? AND recovery=?)","retired:"+tag,a.pub,b.target,old),
    d.q("UPDATE accounts SET pub=?,recovery=?,touch=? WHERE h=? AND recovery=?",a.pub,b.recovery,now(),b.target,old)])
   need(a2.meta.changes===1,"Recovery was already used",409)
+  await d.batch([d.q("DELETE FROM links85 WHERE owner=? OR parent=?",b.target,a.pub),d.q("DELETE FROM approvals85 WHERE pub=?",a.pub)])
   owner=claimed
  }
  need(owner,"Sign in or recover your DU number",403)
+ const linked=await d.first("SELECT a.h,a.touch FROM links85 l JOIN accounts a ON l.owner=a.h AND l.parent=a.pub WHERE l.pub=?",a.pub)
+ if(linked)owner=linked
  const h=owner.h
+ b.pub85=a.pub;b.linked85=!!linked
+ if(linked)need(!['recover','profile'].includes(b.action),"Use the main device",403)
  if(b.action!=="poll"){
   const nonce=await d.run("INSERT OR IGNORE INTO guards(k,n,expiry) VALUES(?,1,?)",h+"/"+b.nonce,now()+510000)
   need(nonce.meta.changes===1,"Already received",409)
@@ -83,9 +89,10 @@ async function rtc(d,h,m){
   need(m.mode==="call")
   await limit(d,"dial/"+h,12);await limit(d,"ring/"+h+to,4)
   const a=await reach(d,h,to)
+  const wait=(await profile85(d,to)).waiting===1
   const profile=await d.first("SELECT name,photo FROM accounts WHERE h=?",h)
   Object.assign(e,{video78:!!m.video78,questions:true,name:profile.name||du(h),photo:profile.photo,purpose:String(m.purpose||'').slice(0,140)})
-  const made=await d.run("INSERT OR IGNORE INTO calls(id,a,b,expiry) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM calls WHERE (a IN (?,?) OR b IN (?,?)) AND expiry>?)",key,h,to,now()+45000,h,to,h,to,now())
+  const made=await d.run("INSERT OR IGNORE INTO calls(id,a,b,expiry) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM calls WHERE (a=? OR b=?) AND expiry>?) AND (SELECT COALESCE(SUM(CASE WHEN accepted=1 THEN 1 ELSE 2 END),0) FROM calls WHERE (a=? OR b=?) AND expiry>?)<?",key,h,to,now()+45000,h,h,now(),to,to,now(),wait?2:1)
   need(made.meta.changes,"Busy or already ringing",409)
   e.until=now()+44000
   await d.batch([queue(d,to,e,44000),queue(d,to,{type:'history84',from:h,id:key,at:now(),video:!!m.video78},7*day)])
@@ -96,7 +103,9 @@ async function rtc(d,h,m){
  need(c.a===h&&c.b===to||c.b===h&&c.a===to,"No call",403)
  if(k==='answer'){
   need(h===c.b&&!c.accepted)
-  await d.run("UPDATE calls SET accepted=1,expiry=? WHERE id=?",now()+180000,key)
+  const changed=await d.run("UPDATE calls SET accepted=1,expiry=? WHERE id=? AND accepted=0",now()+180000,key)
+  need(changed.meta.changes,"Already answered",409)
+  await d.run("DELETE FROM inbox WHERE recipient=? AND json_extract(body,'$.id')=? AND json_extract(body,'$.kind')='offer'",h,key)
  }else if(k==='bye'){
   await d.batch([d.q("DELETE FROM calls WHERE id=?",key),d.q("DELETE FROM inbox WHERE recipient IN (?,?) AND json_extract(body,'$.id')=? AND json_extract(body,'$.type')='rtc'",h,to,key)])
  }else if(k!=="ice"&&k!=="question"&&k!=="reply")need(c.accepted)
@@ -104,14 +113,20 @@ async function rtc(d,h,m){
  await queue(d,to,e,50000).run()
  return []
 }
-async function cloud(d,h,b,env){
+async function cloud(d,h,b,env,ctx){
+ if(b.action==='plus85')return extras85(d,h,b,env)
  const action=b.action
  if(action==='poll'){
   const ack=Number.isSafeInteger(b.ack)?Math.max(0,b.ack):0
-  if(ack>0&&b.clear===true)await d.run("DELETE FROM inbox WHERE recipient=? AND seq<=?",h,ack)
+  if(ack>0&&b.clear===true&&!b.linked85&&!await d.first("SELECT 1 FROM links85 WHERE owner=?",h))await d.run("DELETE FROM inbox WHERE recipient=? AND seq<=?",h,ack)
   if(b.live===true)await d.run("UPDATE calls SET expiry=? WHERE (a=? OR b=?) AND accepted=1 AND expiry>?",now()+180000,h,h,now())
-  const rows=await d.rows("SELECT seq,body FROM inbox WHERE recipient=? AND seq>? AND expiry>? ORDER BY seq LIMIT 32",h,ack,now())
-  return {events:rows.map(x=>JSON.parse(x.body)),ack:rows.at(-1)?.seq||ack}
+  const read=()=>d.rows("SELECT seq,body FROM inbox WHERE recipient=? AND seq>? AND expiry>? ORDER BY seq LIMIT 32",h,ack,now())
+  let rows=await read()
+  // A signed background-only wait reduces wake latency and tolerates suspended clients.
+  if(b.wait85===true)for(let i=0;i<4&&!rows.length;i++){
+   await new Promise(done=>setTimeout(done,1300));rows=await read()
+  }
+  return {account85:h,events:rows.map(x=>JSON.parse(x.body)),ack:rows.at(-1)?.seq||ack}
  }
  if(action==='profile'){
   const name=clean(b.name,52,true),photo=b.photo||""
@@ -120,7 +135,7 @@ async function cloud(d,h,b,env){
  }else if(action==='find'){
   await limit(d,"lookup/"+h,100)
   const a=await reach(d,h,b.target)
-  return {h:a.h,name:a.name,photo:a.photo,online:a.touch>now()-65000}
+  return {h:a.h,name:a.name,photo:a.photo,...await profile85(d,a.h),online:a.touch>now()-65000}
  }else if(action==='block'||action==='report'){
   need(valid(b.target)&&b.target!==h)
   if(action==='report')await d.run("INSERT OR REPLACE INTO reports(reporter,subject,at84) VALUES(?,?,?)",h,b.target,now())
@@ -130,31 +145,35 @@ async function cloud(d,h,b,env){
   }else await d.run("DELETE FROM blocks WHERE owner=? AND peer=?",h,b.target)
  }else if(action==='send'){
   const m=b.event; need(m&&typeof m==='object')
-  if (m.type==='rtc')return {events:await rtc(d,h,m)}
+  if (m.type==='rtc'){
+   const events=await rtc(d,h,m)
+   if(m.kind==='offer'&&fb85(env))ctx.waitUntil(push85(d,env,m.to).catch(()=>{}))
+   return {events}
+  }
   if (m.type==='plan80')return {events:await planner(d,h,m)}
   if (m.type==='group79')return {events:await group(d,h,m)}
   throw new Refused("Unsupported operation")
  }else need(["enrol","recover","me"].includes(action))
  const me=await d.first('SELECT h,name,photo,private FROM accounts WHERE h=?',h)
- return {...me,number:du(h),blocked:(await d.rows("SELECT peer FROM blocks WHERE owner=?",h)).map(x=>x.peer)}
+ return {...me,number:du(h),...await profile85(d,h),linked85:b.linked85,devices85:b.linked85?[]:await devices85(d,h,b.pub85),blocked:(await d.rows("SELECT peer FROM blocks WHERE owner=?",h)).map(x=>x.peer)}
 }
 async function cleanDB(d){
- for(const [t,time] of [["guards","expiry"],["calls","expiry"],["inbox","expiry"],["chunks","expiry"],["docs","expiry"]])
+ for(const [t,time] of [["approvals85","expiry"],["memo85","expiry"],["token85","expiry"],["guards","expiry"],["calls","expiry"],["inbox","expiry"],["chunks","expiry"],["docs","expiry"]])
    await d.run("DELETE FROM "+t+" WHERE rowid IN (SELECT rowid FROM "+t+" WHERE "+time+"<? LIMIT 100)",now())
 }
 function status(){
- return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.0</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.0</h1><b>DU Camera 84 &nbsp; / &nbsp; Internet calling</b><p>Use the Camera app on your Android phone. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
+ return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.1</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.1</h1><b>DU Camera 85 &nbsp; / &nbsp; Global calling</b><p>Install Camera 85 on each Android phone. If you have Camera 84, save the number and private recovery key first. Keep your key separate. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private. Optional usernames and business details are public to callers who look you up. Voice messages are stored for seven days and can be deleted by the recipient. Linked devices can access your calls and messages. Mobile contact matching requires opt-in and uses digests of international numbers.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
 }
 export default {async fetch(request,env,ctx){
  try{
   const path=new URL(request.url).pathname
   if(path==='/')return status()
   const d=store(env.DB)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5,ready:true,time:now()})}
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.1,ready:true,maxRoom:8,turn:!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
   if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 84"},404)
   const [h,b]=await signed(d,request)
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
-  return json(await cloud(d,h,b,env))
+  return json(await cloud(d,h,b,env,ctx))
  }catch(e){return json({error:e instanceof Refused?e.message:"Network busy. Try again."},e.code&&e instanceof Refused?e.code:503)}
 }}
 const get=async(d,key)=>{const row=await d.first("SELECT version,value FROM docs WHERE id=? AND expiry>?",key,now());if(!row)return null;const val=JSON.parse(row.value);val._rev=row.version;return val}
@@ -313,7 +332,7 @@ async function planner(d,h,m){
    if(!o.endsWith('83'))focus=p.id
    if(o==='issue'){
     await limit(d,'guests/'+h,18);await reach(d,h,to)
-    need(p.guests[to]||people(p).length<4,'Three guests maximum')
+    need(p.guests[to]||people(p).length<8,'Seven guests maximum')
     delete p.summary83;p.guests[to]={token:hex(crypto.getRandomValues(new Uint8Array(24))),invitation:id()};notice='Participant added'
    }else if(o==='revoke'){
     need(valid(to)&&p.guests[to]);removed=[to];delete p.guests[to];delete p.summary83
@@ -388,7 +407,7 @@ async function group(d,h,m,plan=null){
   if(r.minutes&&r.deadline<now()&&!all('consent')){r.minutes='';for(const p of Object.values(r.seats))p.consent=false}
   if(r.vote&&r.until<now()&&!all('yes')){r.vote='';for(const p of Object.values(r.seats))p.yes=false}
   if(o==='join'||o==='request'){
-   need(!me&&!r.locked&&!r.ban.includes(h)&&(plan||r.guests[h]>now())&&Object.keys(r.seats).length<4,'Room unavailable')
+   need(!me&&!r.locked&&!r.ban.includes(h)&&(plan||r.guests[h]>now())&&Object.keys(r.seats).length<8,'Room unavailable')
    delete r.guests[h];r.waiting[h]=now()+300000;events.push(ev("waiting",{host:r.owner}))
   }else if(o==='decline'||o==='withdraw'){delete r.guests[h];delete r.waiting[h]}
   else{
@@ -400,12 +419,12 @@ async function group(d,h,m,plan=null){
     return []
    }
    if(o==='invite'){
-    need(admin&&!r.locked&&!r.ban.includes(t)&&!peer&&Object.keys(r.guests).length<3);await reach(d,h,t);await limit(d,'invite/'+h,20)
+    need(admin&&!r.locked&&!r.ban.includes(t)&&!peer&&Object.keys(r.guests).length<7);await reach(d,h,t);await limit(d,'invite/'+h,20)
     r.guests[t]=now()+90000;out.push(queue(d,t,ev("invite",{until:r.guests[t],from:h,host:r.owner,count:Object.keys(r.seats).length})))
    }else if(['admit','deny','retract'].includes(o)){
     need(manage&&valid(t)&&(r.waiting[t]||r.guests[t]))
     if(o==='admit'){
-     need(!r.locked&&r.waiting[t]&&Object.keys(r.seats).length<4&&!r.ban.includes(t))
+     need(!r.locked&&r.waiting[t]&&Object.keys(r.seats).length<8&&!r.ban.includes(t))
      r.seats[t]=seat(t);voteClear(r)
     }else out.push(queue(d,t,ev('cancel',{notice:'Entry cancelled'})))
     delete r.guests[t];delete r.waiting[t]
@@ -473,4 +492,142 @@ async function group(d,h,m,plan=null){
  }
  if(out.length)await d.batch(out)
  return events
+}
+
+const profile85=async(d,h)=>await d.first("SELECT nick,company,bio,state,discover,waiting,mobile IS NOT NULL AS verified85 FROM people85 WHERE h=?",h)||{}
+const devices85=(d,h,pub)=>d.rows("SELECT label,born,ref FROM links85 WHERE owner=? AND parent=? ORDER BY born DESC",h,pub)
+const sanitise85=x=>String(x||'').trim().replace(/^@/,'').toLowerCase()
+async function ice85(env){
+ if(!env.TURN_KEY_ID||!env.TURN_KEY_API_TOKEN)return []
+ const r=await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/"+encodeURIComponent(env.TURN_KEY_ID)+"/credentials/generate-ice-servers",{method:"POST",headers:{Authorization:"Bearer "+env.TURN_KEY_API_TOKEN,"Content-Type":"application/json"},body:JSON.stringify({ttl:3600})})
+ need(r.ok,"Relay unavailable",503)
+ const data=await r.json()
+ return [data.iceServers].flat().filter(s=>s?.username&&s?.credential).map(s=>({username:s.username,credential:s.credential,urls:[s.urls].flat().filter(u=>/^turns?:/.test(u)&&!u.includes(':53?'))}))
+}
+const fb85=env=>!!(env.FB_PROJECT&&env.FB_PRIVATE_KEY&&env.FB_EMAIL&&env.FB_ANDROID_KEY&&env.FB_APP_ID&&env.FB_SENDER)
+const sms85=env=>!!(env.VERIFY_SERVICE&&env.VERIFY_SID&&env.VERIFY_SECRET)
+const b64url85=x=>btoa(String.fromCharCode(...new Uint8Array(x))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+let bearer85
+async function access85(env){
+ if(bearer85?.until>now())return bearer85.token
+ const time=Math.floor(now()/1000),uri="https://oauth2.googleapis.com/token"
+ const body=[{alg:"RS256",typ:"JWT"},{iss:env.FB_EMAIL,scope:"https://www.googleapis.com/auth/firebase.messaging",aud:uri,iat:time,exp:time+3600}].map(x=>b64url85(enc.encode(JSON.stringify(x)))).join('.')
+ const key=await crypto.subtle.importKey("pkcs8",Uint8Array.from(atob(env.FB_PRIVATE_KEY.replace(/-----[^-]+-----|\s/g,'')),c=>c.charCodeAt(0)),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"])
+ const sig=b64url85(await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,enc.encode(body)))
+ const response=await fetch(uri,{method:"POST",body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:body+'.'+sig})})
+ need(response.ok)
+ const data=await response.json()
+ bearer85={until:now()+3300000,token:data.access_token}
+ return data.access_token
+}
+async function push85(d,env,h){
+ if(!fb85(env))return
+ const endpoints=await d.rows("SELECT token FROM token85 WHERE expiry>? AND pub IN (SELECT pub FROM accounts WHERE h=? AND pub NOT IN(SELECT pub FROM links85) UNION SELECT l.pub FROM links85 l JOIN accounts a ON l.owner=a.h AND l.parent=a.pub WHERE l.owner=?)",now(),h,h)
+ if(!endpoints.length)return
+ const token=await access85(env)
+ for(const target of endpoints)await fetch("https://fcm.googleapis.com/v1/projects/"+env.FB_PROJECT+"/messages:send",{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:target.token,data:{op:"checkDU85"},android:{priority:"high",ttl:"30s"}}})})
+}
+async function extras85(d,h,b,env){
+ const {op,pub85:pub,linked85:link}=b
+ const primary=()=>need(!link,"Use the main device",403)
+ if(op==='services'){
+  const turn=await ice85(env).catch(()=>[])
+  return {turn,sms:sms85(env),push:fb85(env)?{key:env.FB_ANDROID_KEY,project:env.FB_PROJECT,sender:env.FB_SENDER,app:env.FB_APP_ID}:null}
+ }
+ if(op==='push'){
+  if(!b.token)await d.run("DELETE FROM token85 WHERE pub=?",pub)
+  else{need(fb85(env));await d.run("INSERT OR REPLACE INTO token85 VALUES(?,?,?)",pub,clean(b.token,4096),now()+28*day)}
+  return {}
+ }
+ if(op==='directory'){
+  const nick=sanitise85(b.nick);need(/^[a-z][a-z0-9_]{2,23}$/.test(nick),'Use 3 to 24 letters, digits or underscores')
+  const v=await d.first("SELECT h FROM people85 WHERE nick=?",nick)
+  need(v,'Name unavailable',404)
+  const a=await reach(d,h,v.h)
+  return {h:v.h,name:a.name,number:du(v.h),...await profile85(d,v.h)}
+ }
+ if(op==='edit'){
+  primary()
+  const nick=sanitise85(b.nick)
+  need(!nick||/^[a-z][a-z0-9_]{2,23}$/.test(nick),'Start with a letter. Use 3 to 24 letters, digits or underscores.')
+  need(['Available','In a meeting','Away','Busy'].includes(b.state))
+  const current=await profile85(d,h)
+  need(!b.discover||current.verified85,"Verify the mobile number first")
+  const sql="INSERT INTO people85(h,nick,company,bio,state,discover,waiting) VALUES(?,?,?,?,?,?,?) ON CONFLICT(h) DO UPDATE SET nick=excluded.nick,company=excluded.company,bio=excluded.bio,state=excluded.state,discover=excluded.discover,waiting=excluded.waiting"
+  const args=[h,nick||null,clean(b.company,64,true),clean(b.bio,120,true),b.state,b.discover?1:0,b.waiting?1:0]
+  try{await d.run(sql,...args)}catch{throw new Refused("Choose another username",409)}
+  return profile85(d,h)
+ }
+ if(op==='prepare'){
+  primary()
+  await limit(d,'pair/'+h,6)
+  const ticket=hex(crypto.getRandomValues(new Uint8Array(8)))
+  await d.run('INSERT OR REPLACE INTO approvals85 VALUES(?,?,?,?)',await digest(ticket),pub,clean(b.label,40),now()+180000)
+  return {ticket}
+ }
+ if(op==='approve'){
+  primary()
+  await limit(d,'grant/'+h,6)
+  const ticket=await digest(clean(b.ticket,16))
+  const row=await d.first("SELECT * FROM approvals85 WHERE ticket=? AND expiry>?",ticket,now())
+  need(row&&row.pub!==pub,'Code unavailable or expired',404)
+  if(!b.confirm)return {label:row.label}
+  need(!(await d.first('SELECT 1 FROM links85 WHERE parent=?',row.pub)),"Detach other devices from the new device first")
+  const [ans]=await d.batch([d.q("INSERT OR IGNORE INTO links85 SELECT pub,?,?,?,label,? FROM approvals85 WHERE ticket=? AND expiry>? AND (SELECT COUNT(*) FROM links85 WHERE owner=? AND parent=?)<2",h,pub,now(),id(),ticket,now(),h,pub),d.q('DELETE FROM approvals85 WHERE ticket=?',ticket)])
+  need(ans.meta.changes===1,'Two devices already linked or code unavailable',409)
+  return {devices:await devices85(d,h,pub)}
+ }
+ if(op==='detach'){
+  if(link)await d.run("DELETE FROM links85 WHERE pub=?",pub)
+  else await d.run("DELETE FROM links85 WHERE owner=? AND parent=? AND ref=?",h,pub,clean(b.ref,36))
+  return {}
+ }
+ if(op==='sms'||op==='verify'){
+  primary()
+  need(sms85(env),"SMS verification is not connected",503)
+  const mobile=String(b.mobile)
+  need(/^\+[1-9]\d{7,14}$/.test(mobile),"Enter a full international mobile number")
+  const tag=await digest("DU-phone/"+mobile)
+  const check=op==='verify',key='verify85/'+h
+  await limit(d,"otp/"+op+h,check?6:2,600000)
+  await limit(d,"dst/"+op+tag,check?8:3,600000)
+  const prev=await get(d,key),form=new URLSearchParams({To:mobile})
+  if(check){need(prev?.tag===tag&&/^\d{4,10}$/.test(b.code),"Check number and code");form.set("Code",b.code)}
+  else form.set("Channel","sms")
+  const res=await fetch("https://verify.twilio.com/v2/Services/"+env.VERIFY_SERVICE+"/"+(check?"VerificationCheck":"Verifications"),{method:"POST",headers:{Authorization:"Basic "+btoa(env.VERIFY_SID+":"+env.VERIFY_SECRET)},body:form})
+  need(res.ok,'Verification unavailable')
+  const data=await res.json()
+  if(!check){
+   need(data.status==='pending')
+   await d.run("INSERT OR REPLACE INTO docs VALUES(?,?,1,?,?)",key,h,JSON.stringify({owner:h,tag,sid:data.sid}),now()+300000)
+   return {sent:true}
+  }
+  need(data.status==="approved"&&data.sid===prev.sid&&data.to===mobile,'Check the verification code')
+  await d.batch([d.q("INSERT INTO people85(h,mobile) VALUES(?,?) ON CONFLICT(h) DO UPDATE SET mobile=excluded.mobile,discover=0",h,tag),d.q("DELETE FROM docs WHERE id=?",key)])
+  return {verified85:true}
+ }
+ if(op==='unlink'){primary();await d.run("UPDATE people85 SET mobile=NULL,discover=0 WHERE h=?",h);return {}}
+ if(op==='match'){
+  await limit(d,'match/'+h,5,3600000)
+  need((await profile85(d,h)).verified85&&Array.isArray(b.tags)&&b.tags.length<=50&&b.tags.every(v=>/^[0-9a-f]{64}$/.test(v)),'Verify your own mobile number before matching')
+  const hits=await d.rows("SELECT h,mobile FROM people85 WHERE discover=1 AND h<>? AND mobile IN (SELECT value FROM json_each(?))",h,JSON.stringify(b.tags))
+  const matches=[]
+  for(const v of hits){try{await reach(d,h,v.h);matches.push(v)}catch{}}
+  return {matches}
+ }
+ if(op==='memo'){
+  const t=b.to;await reach(d,h,t);await limit(d,'memo/'+h,5,600000)
+  need(typeof b.data==='string'&&b.data.length<=69000&&/^[0-9a-zA-Z+/]+=*$/.test(b.data)&&b.data.length>40)
+  const k=id()
+  await d.batch([d.q("INSERT INTO memo85 VALUES(?,?,?,?,?,?)",k,t,h,now(),b.data,now()+7*day),queue(d,t,{type:"memo85",id:k,from:h,at:now()},7*day)])
+  return {sent:true}
+ }
+ if(op==='mail')return {items:await d.rows("SELECT k,caller,made FROM memo85 WHERE h=? AND expiry>? AND caller NOT IN(SELECT peer FROM blocks WHERE owner=?) ORDER BY made DESC LIMIT 30",h,now(),h)}
+ if(op==='play'){
+  const memo=await d.first("SELECT data,caller FROM memo85 WHERE h=? AND k=? AND expiry>?",h,b.k,now())
+  need(memo&&!(await blocked(d,h,memo.caller)),'Message unavailable',404)
+  return {data:memo.data}
+ }
+ if(op==='remove'){await d.run("DELETE FROM memo85 WHERE h=? AND k=?",h,b.k);return {}}
+ throw new Refused("Unknown operation")
 }

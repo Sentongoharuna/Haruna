@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_du.sql','utf8'))
+db.exec(readFileSync('drizzle/0001_enable85.sql','utf8'))
 const DB={prepare:s=>({bind:(...p)=>{
  const st=db.prepare(s)
  return {first:()=>st.get(...p),all:()=>({results:st.all(...p)}),run:()=>({meta:st.run(...p)})}
@@ -74,3 +75,48 @@ await r.go('recover',{target:y.h,recovery:r.recovery,code:c.code},403)
 assert.equal((await r.go('recover',{target:y.h,recovery:r.recovery,code:b.code})).h,y.h)
 await b.go('me',{},403)
 console.log('Recovery, rejecting wrong key and revoking old access OK')
+const extra=(agent,op,data={},status)=>agent.go('plus85',{op,...data},status)
+const nick='qa_'+crypto.randomUUID().replaceAll('-','').slice(0,14)
+const meta={nick,company:'Test',bio:'Camera 85',state:'Available',waiting:true}
+await extra(a,'edit',meta)
+assert.equal((await extra(c,'directory',{nick})).h,x.h)
+await extra(c,'edit',meta,409)
+const k=await extra(c,'prepare',{label:'Test tablet'})
+assert.equal((await extra(a,'approve',{ticket:k.ticket})).label,'Test tablet')
+const devs=(await extra(a,'approve',{ticket:k.ticket,confirm:true})).devices
+assert.equal((await c.go('me')).h,x.h)
+await extra(c,'edit',meta,403)
+await extra(a,'detach',{ref:devs[0].ref})
+assert.equal((await c.go('me')).h,z.h)
+console.log('Unique names, approved phone, linked restrictions and removal OK')
+const dial=async (agent,target,cid)=>agent.send({type:'rtc',mode:'call',kind:'offer',to:target,id:cid,sdp:'test'})
+const cid=id85(),wid=id85()
+function id85(){return crypto.randomUUID()}
+await dial(c,x.h,cid)
+await a.send({type:'rtc',kind:'answer',id:cid,to:z.h,sdp:'test'})
+await dial(r,x.h,wid)
+assert((await a.poll()).some(v=>v.id===wid))
+for(const [key,dst] of [[cid,z.h],[wid,y.h]])await a.send({type:'rtc',kind:'bye',id:key,to:dst})
+await extra(c,'memo',{to:x.h,data:'ZGF0YQ=='.slice(0,4).repeat(40)})
+const note=(await extra(a,'mail')).items[0].k
+assert((await extra(a,'play',{k:note})).data)
+await extra(c,'play',{k:note},404)
+await extra(a,'remove',{k:note})
+await extra(a,'play',{k:note},404)
+console.log('Second incoming call and recipient-only voice mailbox OK')
+if(!process.env.DU_SERVER){
+ const peers=[]
+ for(let j=0;j<8;j++){const dev=await client();peers.push([dev,(await dev.enrol()).h])}
+ const room=(await a.group('create',''))[0].id
+ for(const [dev,handle] of peers.slice(0,7)){
+  await a.group('invite',room,{to:handle})
+  await dev.group('request',room)
+  await a.group('admit',room,{to:handle})
+ }
+ assert.equal((await a.group('lock',room,{on:false}))[0].members.length,8)
+ await a.group('invite',room,{to:peers[7][1]})
+ await peers[7][0].group('request',room,{},400)
+ await a.group('end',room)
+ await extra(a,'sms',{mobile:'+256700000000'},503)
+ console.log('Eight seats admitted, ninth rejected, unavailable SMS disabled OK')
+}

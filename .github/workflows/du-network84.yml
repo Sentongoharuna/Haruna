@@ -1,8 +1,8 @@
-name: Internet calling checks 84
+name: Internet calling checks 85
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29897-camera84-internet']
+    branches: ['codex/du29898-camera85-global']
 permissions:
   contents: read
 jobs:
