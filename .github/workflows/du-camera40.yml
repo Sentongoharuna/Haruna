@@ -1,10 +1,10 @@
-name: DU Camera 85 - Internet calling
+name: DU Camera 85 R2 - Internet calling
 # Builds V298.98 from the committed Android project.
 
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29898-camera85-global']
+    branches: ['codex/du29898-camera85-final']
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
           test -f app/build.gradle.kts
           test -f ci/verify_source_contracts.py
           grep -F 'versionCode = 29898' app/build.gradle.kts
-          grep -F 'versionName = "298.98-global"' app/build.gradle.kts
+          grep -F 'versionName = "298.98-global-r2"' app/build.gradle.kts
 
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -73,10 +73,10 @@ jobs:
           set -euo pipefail
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > stage0-package.txt
-          grep -F "package: name='com.sentongoharuna.pulse.camera85'" stage0-package.txt
+          grep -F "package: name='com.sentongoharuna.pulse.camera85r2'" stage0-package.txt
           grep -F "DU Camera 85" stage0-package.txt
           grep -F "versionCode='29898'" stage0-package.txt
-          grep -F "versionName='298.98-global'" stage0-package.txt
+          grep -F "versionName='298.98-global-r2'" stage0-package.txt
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$(dirname "$aapt")/apksigner" verify --verbose "$apk"
           unzip -Z1 "$apk" | awk -F/ '/^lib\// {print $2}' | sort -u > /tmp/abi

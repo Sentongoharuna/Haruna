@@ -450,7 +450,8 @@ class IslandLanCallActivity : Activity() {
         line(if(e.optBoolean("video78"))"INCOMING    /    DU VIDEO" else "INCOMING    /    DU VOICE",13,mint76,48)
         val image=IslandAppCallState.photo
         if(image==null)box.add76(Orbit85(this),110,110) else box.add76(android.widget.ImageView(this).apply{setImageBitmap(image)},108,108)
-        line(e.optString("name").ifBlank{"DU caller"},26,ice76,56)
+        val callerName=e.optString("name")
+        line(if(callerName.isBlank()||callerName==person84(e.optString("from")))"DU caller" else callerName,26,ice76,56)
         line(person84(e.optString("from")),18,sky76,32)
         line(if(e.optBoolean("video78"))"Your camera starts off" else "Internet call",14,hint76,42)
         val actions=row76()
@@ -1222,7 +1223,13 @@ class IslandLanCallActivity : Activity() {
     private fun action(title:String,fn:()->Unit)=TextView(this).apply{
         text=title;textSize=16f;gravity=Gravity.CENTER;minimumHeight=dp(48)
         setPadding(dp(6),dp(6),dp(6),dp(6))
-        setTextColor(skin.accent);background=CameraLayout21.face(this@IslandLanCallActivity,false,skin.corners,skin)
+        if(internet84){
+            val danger=title=="End"
+            textSize=14f;setTextColor(if(danger)0xffffa69c.toInt() else mint76)
+            background=shape76(if(danger)0xff39232e.toInt() else slate76,if(danger)0xff744055.toInt() else line76,14)
+        }else{
+            setTextColor(skin.accent);background=CameraLayout21.face(this@IslandLanCallActivity,false,skin.corners,skin)
+        }
         setOnClickListener{IslandPhone78.feedback(this);fn()}
     }
     override fun onCreate(state:Bundle?){
@@ -1298,7 +1305,7 @@ class IslandLanCallActivity : Activity() {
         root.addView(call,LinearLayout.LayoutParams(-1,0,1f))
         controls=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
         call.addView(controls)
-        voice=TextView(this).apply{setTextColor(skin.ink);textSize=15f;gravity=Gravity.CENTER;maxLines=3}
+        voice=TextView(this).apply{setTextColor(if(internet84)hint76 else skin.ink);textSize=14f;gravity=Gravity.CENTER;maxLines=3;if(internet84)pad76(4,5)}
         voice.setOnClickListener{diagnostics()}
         controls.addView(voice)
         var page76=0
@@ -1342,7 +1349,7 @@ class IslandLanCallActivity : Activity() {
         controls.addView(business)
         fun row(vararg items:TextView){
             val r=LinearLayout(this)
-            items.forEach{r.addView(it,LinearLayout.LayoutParams(0,-2,1f))}
+            items.forEach{r.addView(it,LinearLayout.LayoutParams(0,-2,1f).apply{if(internet84)setMargins(dp(2),dp(2),dp(2),dp(2))})}
             controls.addView(r)
         }
         accept=action("Answer"){IslandAppCallState.answer()}

@@ -2,7 +2,7 @@ name: Internet calling checks 85
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29898-camera85-global']
+    branches: ['codex/du29898-camera85-global','codex/du29898-camera85-final']
 permissions:
   contents: read
 jobs:
