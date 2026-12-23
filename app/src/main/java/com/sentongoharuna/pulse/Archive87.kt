@@ -26,6 +26,7 @@ internal object Vault87{
     }
     fun export(c:Context,key:SecretKey):ByteArray{
         val user=Cloud84.me
+        require(user.isNotBlank())
         val settings=JSONObject()
         for(g in groups){
             val rows=JSONArray()
@@ -73,10 +74,12 @@ internal object Vault87{
                 }
             };e
         }
+        val favourites=o.getJSONArray("favourites").items86().filter{it.isNotBlank()&&it==Cloud84.handle(it)&&it!=user}
         val count=Mail86.merge87(user,o.getJSONArray("chats"))
+        check(user==Cloud84.me)
         writes.forEach{check(it.commit())}
         check(c.duSharedPreferences("network84",0).edit().putString("saved",current.toString()).putString("recent",JSONArray(rows).toString()).commit())
-        Pulse87.saveFav(c,Pulse87.fav(c)+o.getJSONArray("favourites").items86())
+        Pulse87.saveFav(c,Pulse87.fav(c)+favourites)
         return count
     }
     fun csv(rows:List<JSONObject>):String=buildString{

@@ -28,6 +28,23 @@ internal class GuideArt87(c:Context,private val kind:String="coach"):View(c){
         g.drawCircle(50f,46f,39f,pen(0xff214257.toInt()))
         g.drawCircle(50f,46f,30f,pen(0xff214257.toInt()))
         when(kind){
+            "lens"->{
+                box(9,23,93,75,12,sky76)
+                box(20,15,38,23,3,mint76)
+                for((r,c) in listOf(22f to ice76,16f to sky76,9f to mint76))
+                    g.drawCircle(51f,49f,r,pen(c))
+                dot(46,44,3,ice76);dot(82,34,3,mint76)
+            }
+            "lock"->{
+                g.drawArc(RectF(31f,10f,71f,59f),180f,180f,false,pen(sky76))
+                box(20,34,82,78,10,mint76)
+                dot(51,51,6,ice76);line(51,51,51,64,ice76)
+            }
+            "fold"->{
+                box(10,13,47,78,7,sky76);box(52,13,89,78,7,mint76)
+                for(x in listOf(16,58)){line(x,28,x+19,28,ice76);line(x,36,x+12,36,sky76)}
+                line(25,56,74,56);line(66,48,74,56);line(66,64,74,56)
+            }
             "log","calls"->{
                 box(14,13,64,80,9,sky76)
                 for(y in listOf(28,44,60)){dot(25,y,3,mint76);line(34,y,53,y,ice76)}
@@ -69,23 +86,74 @@ internal object Coach87{
     private class Topic(val name:String,val match:String,val steps:List<String>)
     private fun topic(name:String,match:String,vararg steps:String)=Topic(name,match,steps.toList())
     private val topics=listOf(
-        topic("Steady the camera","camera main shoot focus blur exposure brightness record mode sharp","Use AF on your subject. Check the focus indicator before starting a take.","Set exposure in the manual controls if the brightness keeps changing. Check bright areas in Monitor.","Record a short sample. In Review, enlarge the eyes or lettering and listen to the sound."),
+        topic("Steady the camera","camera main shoot focus blur blurry exposure brightness record mode sharp autofocus","Use AF on your subject. Check the focus indicator before starting a take.","Set exposure in the manual controls if the brightness keeps changing. Check bright areas in Monitor.","Record a short sample. In Review, enlarge the eyes or lettering and listen to the sound."),
         topic("Set up the viewfinder","home style layout controls buttons left right","Open Workflow and choose Home. Select Main, Live, TikTok, Status or Interview.","Open Style. Set your preferred hand and control size. Use Reset to undo local changes.","Open the Fold and repeat for its wider layout."),
         topic("Prepare a shot","prepare lighting portraits plans dark settings","Choose Prepare and open the checklist. Check the lens and available storage.","Open Clarity recipes. Try Paper & plans for documents or Low light portraits for faces.","Enable the suggested corrections in Shoot. Compare with a short natural take."),
         topic("Direct the crew","direct broadcast live audio volume mic","Open Direct and check Monitor. Confirm the microphone and the camera in use.","Check levels with a short spoken phrase. Reduce input if it clips.","Use Messages to coordinate between takes without competing for the camera."),
         topic("Check a take","review gallery compare playback","Open Review and select your last take.","Check edges and facial detail at full size. Listen for missing audio.","Keep the clean original until you have checked your export."),
         topic("Send an original","deliver original share pdf document","Finish the take and open Gallery. Choose the original or a reviewed export.","Choose Share, then DU Messages. Check the recipient and any location information.","Confirm Send original. Check the Transfer centre for progress."),
         topic("Make an internet call","calls du phone voice dial number video","Open DU calls on each phone. Confirm both have different DU numbers.","Enter the other number and choose DU Voice or DU Video. No invitation is needed.","If audio stops, check Mute and the output route. Tap the call status to inspect the route."),
-        topic("Fix a quiet phone","ring incoming locked network alerts missing offline doze","On the receiving phone open DU calls and select Enable alerts. Allow notifications.","Check the incoming calls channel and look for the ongoing listener notification.","Lock the phone and call from a second number. Check Connection lab for delivery times."),
-        topic("Move between networks","wifi data internet switch disconnect route relay","Allow mobile data. In DU calls open Checks and leave Wi-Fi only off. Enable automatic retry.","Call a second phone. Change one connection and watch the reconnect timer.","Check speech both ways and send a line of live text. Review the final call route in DU log."),
-        topic("Pin your favourites","tools widget shortcuts favourites home screen","Save a DU contact. Open Phone tools and select Widget favourites.","Choose contacts you want to reach quickly. The widget can hide their names.","Add DU Phone to Home. Long press and resize for a compact row or the full keypad and favourites."),
+        topic("Fix a quiet phone","ring ringing incoming locked lockscreen alerts notifications missing offline doze quiet silent background hear suspended sleeping","On the receiving phone open DU calls and select Enable alerts. Allow notifications.","Open Notifications and check the sound for Incoming DU calls. Confirm the listener is running.","Lock the phone and call from a second number. Record whether you heard it in Connection lab."),
+        topic("Move between networks","wifi data internet switch switching disconnect disconnected reconnect route relay network networks mobile cellular drops dropped handover","Allow mobile data. In DU calls open Checks and select Mobile data and enable Auto retry.","Call a second phone. Change one connection and watch the reconnect timer.","Check speech both ways and send a line of live text. Review the final call route in DU log."),
+        topic("Pin your favourites","tools widget widgets shortcuts favourites favorites favourite resize","Save a DU contact. Open Phone tools and select Widget favourites.","Choose contacts you want to reach quickly. The widget can hide their names.","Add DU Phone to Home. Long press and resize for a compact row or the full keypad and favourites."),
         topic("Check missed calls","log missed duration export history csv","Open DU log. Search by DU number or name and choose Missed.","Tap a group to see each time, duration and available usage. Mark reviewed calls as seen.","Choose Export and a private folder. Your file contains the filtered entries and DU numbers."),
-        topic("Verify a chat","thread chat connect keys devices private messages","Open the conversation and tap Compare keys. Check each device with the person separately.","Approve only recognised fingerprints. A changed identity needs another check.","Long press a message and select Delivery to see who has opened the conversation."),
-        topic("Manage a transfer","media files transfers upload download video large slow","In a conversation press + and choose an original file up to 128 MiB.","Open Transfer centre. Pause a transfer at the next part or resume from the last confirmed part.","Check the recipient has the file before removing local copies. Cloud content expires after 30 days."),
+        topic("Verify a chat","thread chat connect keys devices private messages verify compare verified fingerprint fingerprints security encryption","Open the conversation and tap Compare keys. Check each device with the person separately.","Approve only recognised fingerprints. A changed identity needs another check.","Long press a message and select Delivery to see who has opened the conversation."),
+        topic("Manage a transfer","media file files transfer transfers upload download large slow pause paused cancel resume progress send attachment attachments","In a conversation press + and choose an original file up to 128 MiB.","Open Transfer centre. Pause a transfer at the next part or resume from the last confirmed part.","Check the recipient has the file before removing local copies. Cloud content expires after 30 days."),
         topic("Keep a Fold session","fold unfold panels documents keyboard","In an active DU call choose Files. Unfold to see the wider panel.","Close the keyboard to give the video space. Fold to return to the compact call.","Reopen to return to the same panel. In saved chat the draft and cursor stay in place."),
-        topic("Move your account","migration backup restore recovery settings","Save your DU number and recovery key privately. On Camera 87 export a protected archive before moving.","Keep the archive key separate. On the new device restore your DU number first. This revokes the old sign-in.","Import the archive and check your chats, contacts and log. Camera 87 has no archive exporter."),
+        topic("Move your account","move migration migrate backup archive restore recovery import","Save your DU number and recovery key privately. If you have Camera 86, only the number can move. Keep 86 installed for its saved records.","On Camera 87, open Phone tools and select Move account. Save an encrypted archive and store its key separately. Save original files too.","Restore your DU number first. This signs out the old installation. Open the archive, check the totals and choose Merge. Compare device keys again."),
         topic("Plan a meeting","meetings schedule agenda invite","Open Meetings, choose Schedule and set the time zone and duration.","Add DU participants and check availability. Confirm the agenda and reminders.","Open the meeting at the appointed time and use Check & join.")
     )
+    private fun Topic.art()=when(name){
+        "Move your account","Verify a chat"->"lock"
+        "Manage a transfer","Send an original"->"files"
+        "Move between networks","Fix a quiet phone"->"network"
+        "Make an internet call","Check missed calls","Plan a meeting"->"log"
+        "Set up the viewfinder","Keep a Fold session","Pin your favourites"->"fold"
+        else->"lens"
+    }
+    private fun Topic.destination():Pair<String,String>?=when(name){
+        "Move your account"->"Move account" to "move"
+        "Check missed calls"->"DU log" to "log"
+        "Move between networks","Fix a quiet phone"->"Connection lab" to "network"
+        "Manage a transfer","Send an original"->"Transfer centre" to "files"
+        "Make an internet call"->"DU calls" to "calls"
+        "Pin your favourites","Verify a chat"->"Phone tools" to "tools"
+        "Plan a meeting"->"Meetings" to "meetings"
+        else->null
+    }
+    private fun words(s:String)=s.lowercase().replace("wi-fi","wifi").replace("wi fi","wifi")
+        .replace("back up","backup").replace("won’t","").replace("can't","")
+        .split(Regex("[^a-z0-9]+")).filter{it.length>=3&&it !in setOf("how","can","the","use","from","with","have","does","and","why","when","for","are","not","what","this","help","you","that","get","will","want","please","make","into","keep","show","your","about","phone","more","need","open")}.distinct()
+    private fun rank(query:String,screen:String):List<Topic>{
+        val input=if(query.isBlank())when(screen.lowercase()){
+            "network"->"network wifi"
+            "move"->"archive"
+            "home"->"layout"
+            "calls"->"voice dial"
+            "incoming alerts"->"ringing"
+            "tools"->"widget"
+            "log"->"missed"
+            "chat","thread","connect"->"chat keys"
+            "files"->"transfer"
+            "shoot"->"focus"
+            "deliver"->"deliver original"
+            else->if(screen.startsWith("Camera"))"focus" else screen
+        }else query
+        val keys=words(input)
+        return topics.map{t->
+            val terms=words(t.name+" "+t.match)
+            val score=keys.map{key->
+                val weight=if(key in setOf("call","calls","video","camera","screen","send","check"))1 else 5
+                when{
+                    key in terms->weight*3
+                    key.length>=4&&terms.any{it.startsWith(key)||key.startsWith(it)&&it.length>=4}->weight
+                    else->0
+                }
+            }.sum()
+            t to score
+        }.sortedByDescending{it.second}.filter{it.second>0}.map{it.first}
+    }
+    internal fun suggestion(query:String,screen:String="Camera")=rank(query,screen).firstOrNull()?.name
     fun open(a:Activity,screen:String){
         if(a.isFinishing||a.isDestroyed)return
         Cloud84.init(a)
@@ -96,7 +164,7 @@ internal object Coach87{
         head.add76(GuideArt87(a),71,72)
         val title=a.row76(true)
         title.add76(a.type76("LIVE COACH    /    "+screen.uppercase(),11,mint76,true),h=23)
-        title.add76(a.type76("How can I help?",20,ice76,true),h=32)
+        title.add76(a.type76("How can I help?",20,ice76,true).apply{maxLines=2},h=-2)
         head.add76(title,0,-2,1f,6)
         head.add76(a.btn76("×"){dialog.dismiss()}.apply{contentDescription="Close Live Coach";textSize=22f},40,42)
         content.add76(head)
@@ -105,8 +173,27 @@ internal object Coach87{
         val search=EditText(a).apply{tag="ask87";hint="Ask about focus, ringing, files…";setTextColor(ice76);setHintTextColor(hint76);textSize=15f;isSingleLine=true;pad76(12,9);background=a.shape76(slate76,line76,14)}
         content.add76(search,h=49,m=2)
         val panel=a.row76(true)
+        val scroll=ScrollView(a).apply{addView(content);isVerticalScrollBarEnabled=false}
+        val hint=a.type76("",13,warm76).apply{maxLines=4;pad76(4,6)}
+        var lesson=""
+        fun diagnose(){
+            val ready=Pulse87.readiness(a)
+            val route=Pulse87.route(a)
+            val message=when{
+                lesson !in listOf("Fix a quiet phone","Move between networks","Make an internet call")->""
+                route=="Offline"->"You’re offline. Connect to Wi-Fi or mobile data before trying a call."
+                ready=="Private host"->"Private host is selected. Open DU calls to return to DU Cloud."
+                ready=="Alerts off"->"Incoming alerts are off. Tap Enable alerts in DU calls."
+                ready=="Notifications blocked"->"Android is blocking notifications. Open Connection lab and choose Notifications."
+                ready=="Ring channel muted"||ready=="Check ring sound"->"Check the sound and importance of Incoming DU calls in Android settings."
+                ready=="Check listener"->"No active listener or registered push signal. Recheck incoming alerts in DU calls."
+                else->""
+            }
+            hint.visibility=if(message.isEmpty())View.GONE else View.VISIBLE
+            if(hint.text.toString()!=message)hint.text=message
+        }
         val rails=a.row76(true)
-        content.add76(panel,m=2)
+        content.add76(hint);content.add76(panel,m=2)
         val guide=a.btn76("Show controls on this screen"){dialog.dismiss();LiveCoach.open(a,a.window.decorView as ViewGroup)}
         guide.tag="tour87"
         content.add76(guide,h=46,m=2)
@@ -126,33 +213,50 @@ internal object Coach87{
             }}
         }
         fun show(t:Topic,n:Int){
-            speaker?.stop()
+            speaker?.stop();lesson=t.name;diagnose()
             val i=n.coerceIn(t.steps.indices)
             prefs.edit().putInt(t.name,i).apply()
             speech=t.name+". "+t.steps[i]
             panel.removeAllViews()
             val card=a.row76(true).apply{background=a.shape76(0xff0e2635.toInt(),0xff265162.toInt(),18);pad76(13,10)}
-            card.add76(a.type76("STEP  "+(i+1)+"  /  "+t.steps.size,11,mint76,true),h=22)
-            card.add76(a.type76(t.name,19,ice76,true).apply{maxLines=2},h=-2)
+            val section=a.row76()
+            section.add76(GuideArt87(a,t.art()),52,54)
+            val label=a.row76(true)
+            label.add76(a.type76("STEP  "+(i+1)+"  /  "+t.steps.size,11,mint76,true),h=21)
+            label.add76(a.type76(t.name,18,ice76,true).apply{tag="topic87";maxLines=3},h=-2)
+            section.add76(label,0,-2,1f,5)
+            card.add76(section)
+            val progress=a.row76()
+            for(j in t.steps.indices)progress.add76(View(a).apply{background=a.shape76(if(j<=i)mint76 else line76,0,3)},0,3,1f,2)
+            card.add76(progress)
             card.add76(a.type76(t.steps[i],15,ice76).apply{maxLines=10;pad76(0,9);setLineSpacing(0f,1.13f)})
             val r=a.row76()
             r.add76(a.btn76("Back"){show(t,i-1)}.apply{isEnabled=i>0;alpha=if(i>0)1f else .45f},0,44,1f,2)
             r.add76(a.btn76("Listen"){say()},0,44,1f,2)
             r.add76(a.btn76(if(i==t.steps.lastIndex)"Restart" else "Next"){show(t,(i+1)%t.steps.size)}.apply{tag="next87";background=a.shape76(mint76,0,14);setTextColor(night76)},0,44,1f,2)
-            card.add76(r);panel.add76(card,m=2)
+            card.add76(r)
+            val dest=t.destination()
+            if(dest!=null&&!(a is IslandLanCallActivity&&dest.second in setOf("calls","meetings"))){
+                card.add76(a.btn76("Open "+dest.first+"   ›"){
+                    val target=if(dest.second in setOf("calls","meetings"))DeskWidget86.launch(a,dest.second)else Chat86Activity.open(a,dest.second)
+                    dialog.dismiss()
+                    a.startActivity(target)
+                }.apply{tag="go87";setTextColor(sky76);background=a.shape76(0,line76,14)},h=48,m=2)
+            }
+            panel.add76(card,m=2)
         }
         fun filter(s:String){
-            val keys=(s.ifBlank{screen}).lowercase().split(Regex("[^a-z0-9]+")).filter{it.length>=3&&it !in listOf("how","can","the","use","from","with","have","does","and","why","when","for","are","not","what","this","help","you","that","get")}
-            val results=topics.sortedByDescending{t->keys.count{it in t.match||it in t.name.lowercase()}}
+            val matches=rank(s,screen)
+            val results=matches+(topics-matches.toSet())
             val best=results.first()
-            val found=s.isBlank()||keys.any{it in best.match||it in best.name.lowercase()}
             rails.removeAllViews()
-            if(found)show(best,prefs.getInt(best.name,0))else{
-                panel.removeAllViews();panel.add76(a.type76("Try a shorter word or choose a lesson below.",14,warm76).apply{maxLines=3;pad76(4,8)})
+            if(s.isBlank()||matches.isNotEmpty())show(best,prefs.getInt(best.name,0))else{
+                speaker?.stop();lesson="";diagnose()
+                panel.removeAllViews();panel.add76(a.type76("Choose a lesson below, or try “ringing”, “move account” or “focus”.",14,warm76).apply{maxLines=4;pad76(4,8)})
             }
             rails.add76(a.type76("OFFLINE LESSONS    /    "+topics.size,11,sky76,true),h=34)
             results.forEach{t->
-                rails.add76(a.btn76(t.name+"    ›"){show(t,0);(content.parent as? ScrollView)?.smoothScrollTo(0,0)}.apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;pad76(14,4)},h=47,m=2)
+                rails.add76(a.btn76(t.name+"    ›"){search.clearFocus();show(t,prefs.getInt(t.name,0));scroll.smoothScrollTo(0,0)}.apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;pad76(14,4)},h=47,m=2)
             }
         }
         filter("")
@@ -165,14 +269,22 @@ internal object Coach87{
             override fun run(){
                 if(!dialog.isShowing)return
                 status.text=Pulse87.route(a)+"   •   "+Pulse87.readiness(a)+"   •   "+(if(a.resources.configuration.screenWidthDp>=600)"Wide" else "Compact")
-                status.postDelayed(this,2000)
+                diagnose();status.postDelayed(this,2000)
             }
         }
-        dialog.setContentView(ScrollView(a).apply{addView(content)})
+        dialog.setContentView(scroll)
         dialog.window?.apply{setBackgroundDrawableResource(android.R.color.transparent);addFlags(WindowManager.LayoutParams.FLAG_SECURE);setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)}
-        dialog.setOnDismissListener{status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
         dialog.show();current=java.lang.ref.WeakReference(dialog)
-        dialog.window?.setLayout(minOf(a.dp76(520),(a.resources.displayMetrics.widthPixels*.94).toInt()),(a.resources.displayMetrics.heightPixels*.82).toInt())
+        fun fit(){
+            val base=a.window.decorView
+            val w=base.width.takeIf{it>0}?:a.resources.displayMetrics.widthPixels
+            val h=base.height.takeIf{it>0}?:a.resources.displayMetrics.heightPixels
+            dialog.window?.setLayout(minOf(a.dp76(540),(w*.95).toInt()),(h*.88).toInt())
+        }
+        val resize=View.OnLayoutChangeListener{_,l,t,r,b,ol,ot,oright,ob->if(r-l!=oright-ol||b-t!=ob-ot)fit()}
+        a.window.decorView.addOnLayoutChangeListener(resize)
+        dialog.setOnDismissListener{a.window.decorView.removeOnLayoutChangeListener(resize);status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
+        fit()
         refresh.run()
     }
 }

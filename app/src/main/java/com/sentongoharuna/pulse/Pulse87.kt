@@ -47,10 +47,13 @@ internal object Pulse87{
     }.getOrDefault("Check data")
     fun readiness(c:Context):String{
         val nm=c.getSystemService(NotificationManager::class.java)
+        val channel=if(Build.VERSION.SDK_INT>=26)nm?.getNotificationChannel("du84.calls")else null
         return when{
+            Cloud84.privateHost(c)->"Private host"
             !Cloud84.alerts(c)->"Alerts off"
             nm?.areNotificationsEnabled()!=true->"Notifications blocked"
-            Build.VERSION.SDK_INT>=26&&nm?.getNotificationChannel("du84.calls")?.importance==0->"Ring channel muted"
+            channel?.importance==0->"Ring channel muted"
+            channel!=null&&(channel.importance<NotificationManager.IMPORTANCE_DEFAULT||channel.sound==null)->"Check ring sound"
             Cloud84.listener->"Listener active"
             Relay85.push->"Push registered"
             else->"Check listener"

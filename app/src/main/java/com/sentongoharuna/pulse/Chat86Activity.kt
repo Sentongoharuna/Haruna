@@ -94,7 +94,7 @@ class Chat86Activity:Activity(){
         }
     }
     private fun updateSignal(){
-        signal?.text=if(Cloud84.listener)"Alerts on   •   DU Cloud" else "Alerts off   •   Tap to set up"
+        signal?.text=Pulse87.readiness(this)+"   •   "+Pulse87.route(this)
     }
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
@@ -178,7 +178,7 @@ class Chat86Activity:Activity(){
             if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(14,25,1,2)
             else textSize=if(label.length>11)18f else 22f
         },0,52,1f)
-        b.add76(help87(page),42,42,0f,3)
+        b.add76(help87(if(page=="home")"Connect" else page),48,48,0f,2)
         if(page=="home"||page=="log")b.add76(icon("find","Find DU number or username"){address()},39,42)
         b.add76(icon("choice","Phone tools"){page="tools";draw()},40,42)
         root.add76(b)
@@ -300,7 +300,7 @@ class Chat86Activity:Activity(){
             if(contacts.size==1)startActivity(address86(this,contacts[0],video))
             else pick76("Call a participant",contacts.map{it.duName86()}){startActivity(address86(this,contacts[it],video))}
         }
-        top.add76(help87("Chat"),37,39)
+        top.add76(help87("Chat"),43,44)
         top.add76(icon("call","Voice call"){call(false)},37,44)
         top.add76(btn76("Video"){call(true)}.apply{textSize=12f},62,41,0f,2)
         top.add76(icon("more","Conversation options"){options()},36,44)
@@ -594,9 +594,9 @@ class Chat86Activity:Activity(){
         banner87(b,"files","ENCRYPTED ARCHIVE",Cloud84.number,"Save your number and recovery key separately.")
         b.add76(caption("1    /    BEFORE YOU MOVE"))
         b.add76(line("Keep the old installation. In DU calls open Account and save your private recovery key. Finish sending any queued messages."))
-        b.add76(line("Camera 86 can transfer the number only. The archive below requires Camera 87 on the original phone.",14,warm76))
+        b.add76(line("Coming from Camera 86? Save your recovery key there and keep the app installed. Your number can move. Old local chats and settings stay in 86.",14,warm76))
         b.add76(caption("2    /    EXPORT ON YOUR FIRST PHONE"))
-        b.add76(line("Include saved chat entries, DU contacts, favourites, call history and selected workflow and camera settings. Save original media separately. The file excludes sign-in keys, device approvals and pending items.",14,hint76))
+        b.add76(line("Save up to 10,000 messages, DU contacts, favourites, the latest 500 calls and selected settings. Save original media separately. Pending items, device approvals and sign-in keys stay on this phone.",14,hint76))
         b.add76(primary("Save encrypted archive"){archive87.export()},m=3)
         b.add76(caption("3    /    RESTORE ON THE NEW PHONE"))
         b.add76(line("Select Restore my DU number in Account. This revokes the old sign-in. Then unlock the archive with the separate archive key. Review the totals before merging.",14,hint76))

@@ -21,6 +21,13 @@ internal fun proofShot86(test:Instrumentation, app:Context, a:Chat86Activity, na
     bmp.recycle()
 }
 internal fun proof86(test:Instrumentation,app:Context){
+    check(Coach87.suggestion("How can I get incoming calls?")=="Fix a quiet phone")
+    check(Coach87.suggestion("Why do calls drop on Wi-Fi?")=="Move between networks")
+    check(Coach87.suggestion("Pause a video upload")=="Manage a transfer")
+    check(Coach87.suggestion("Move my number and restore backup")=="Move your account")
+    check(Coach87.suggestion("","Camera · Main")=="Steady the camera")
+    check(Coach87.suggestion("","Chat")=="Verify a chat")
+    check(Coach87.suggestion("zzzzzzz")==null)
     val peer=File(app.filesDir,"test-peer86").readText().trim()
     fun ui(f:()->Unit){
         var failure:Throwable?=null
@@ -94,6 +101,8 @@ internal fun proof86(test:Instrumentation,app:Context){
                 val dialog=requireNotNull(Coach87.current.get())
                 val v=requireNotNull(dialog.window).decorView
                 v.findViewWithTag<EditText>("ask87").setText("How can I get incoming calls?")
+                check(v.findViewWithTag<android.widget.TextView>("topic87").text.toString()=="Fix a quiet phone")
+                check(v.findViewWithTag<android.widget.TextView>("go87").text.toString().contains("Connection lab"))
                 check(v.findViewWithTag<View>("next87").performClick())
             }
             Thread.sleep(700)
@@ -118,6 +127,11 @@ internal fun proof86(test:Instrumentation,app:Context){
     check(backup.getJSONObject("saved").getString(peer)=="Site office")
     check(runCatching{Vault87.open(bytes.inputStream(),Box86.key())}.isFailure)
     check(Vault87.merge(app,backup)==0)
+    val originalOwner=backup.getString("owner")
+    backup.put("owner","wrong-owner")
+    check(runCatching{Vault87.merge(app,backup)}.isFailure)
+    backup.put("owner",originalOwner)
+    check(Mail86.list(room).size>=3)
     val id=java.util.UUID.randomUUID().toString()
     Cloud84.record(peer,id,"Missed")
     check(Pulse87.unseen(app)==1)

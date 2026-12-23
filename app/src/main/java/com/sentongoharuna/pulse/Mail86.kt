@@ -218,7 +218,7 @@ internal object Mail86 {
     private data class Sample87(val start:Long,val base:Long,val now:Long,val bytes:Long)
     private val samples87=ConcurrentHashMap<String,Sample87>()
     private fun progress87(id:String,bytes:Long){
-        val now=SystemClock.elapsedRealtime()
+        val now=android.os.SystemClock.elapsedRealtime()
         val old=samples87[id]
         samples87[id]=if(old==null||old.bytes>bytes||now-old.now>25000)Sample87(now,bytes,now,bytes)else old.copy(now=now,bytes=bytes)
     }
@@ -227,13 +227,13 @@ internal object Mail86 {
         if(!j.optBoolean("queued")&&f.exists())return 100 to "Saved"
         val old=samples87[j.str("file")]
         val n=old?.bytes?:if(!j.optBoolean("queued"))File(f.path+".part").length()else 0L
-        val seconds=if(old!=null&&n>old.base&&(SystemClock.elapsedRealtime()-old.now)<25000)
-            ((len-n)*(old.now-old.start)/(n-old.base)/1000).coerceAtLeast(1)else 0
+        val seconds=if(old!=null&&n>old.base&&(android.os.SystemClock.elapsedRealtime()-old.now)<25000)
+            ((len-n)*((old.now-old.start).coerceAtLeast(1L))/(n-old.base)/1000).coerceAtLeast(1)else 0
         val pc=(100*n/len).toInt().coerceIn(0,99)
         return pc to when{
             paused87(j)->"Paused"
             n==len->"Confirming"
-            seconds>0->if(seconds>=60)"About "+(seconds/60+1)+" min left" else "About "+seconds+" s left"
+            seconds>0->if(seconds>=60)"About "+((seconds+59)/60)+" min left" else "About "+seconds+" s left"
             j.optBoolean("queued")->"Queued"
             else->"Ready to download"
         }
@@ -314,11 +314,12 @@ internal object Mail86 {
         val key=Box86.aes(j.str("secret"))
         RandomAccessFile(file,"r").use{source->
             for(i in res.getInt("cursor") until count){
-                allow87(j);progress87(id,i.toLong()*PART)
+                allow87(j);if(i==res.getInt("cursor"))progress87(id,i.toLong()*PART)
                 val offset=i.toLong()*PART;source.seek(offset)
                 val data=ByteArray(minOf(PART.toLong(),size-offset).toInt());source.readFully(data)
                 state="Sending file   "+(100*i/count)+"%"
                 api(user,"part",JSONObject().put("id",id).put("part",i).put("data",Box86.seal(key,"file86/"+id+"/"+i,data)))
+                progress87(id,offset+data.size)
             }
         }
     }
@@ -346,7 +347,7 @@ internal object Mail86 {
             check(prefs.getString("approved."+user+"."+h,set)==set){"Device changed. Compare keys in chat."}
             prefs.edit().putString("approved."+user+"."+h,set).apply()
         }
-        if(j.str("kind")=="file")upload(user,j)
+        if(j.str("kind")=="file"){upload(user,j);allow87(j)}
         val id=j.str("id")
         val data=JSONObject()
         for(k in listOf("room","title","kind","text","file","secret","size","mime","reply","target","forward"))if(j.has(k))data.put(k,j.get(k))
