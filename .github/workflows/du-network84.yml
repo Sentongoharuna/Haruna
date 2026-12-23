@@ -1,8 +1,8 @@
-name: Internet calling checks 85
+name: DU Cloud 5.2 · calls, encrypted mail and transfers
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29898-camera85-global','codex/du29898-camera85-final']
+    branches: ['codex/du29899-network52']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
         working-directory: cloud84
         run: node check.mjs
       - name: Verify public health from an external network
-        run: curl --retry 2 --connect-timeout 10 --max-time 30 -fsS https://du-call-network.haruna52.chatgpt.site/health | grep '"ready":true'
+        run: curl --retry 2 --connect-timeout 10 --max-time 30 -fsS https://du-call-network.haruna52.chatgpt.site/health | tee check-health.log | grep '"chat86":true'
       - name: Exercise the live service with fresh temporary identities
         env:
           DU_SERVER: https://du-call-network.haruna52.chatgpt.site

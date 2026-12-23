@@ -5,6 +5,7 @@ import {strict as assert} from 'node:assert'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_du.sql','utf8'))
 db.exec(readFileSync('drizzle/0001_enable85.sql','utf8'))
+db.exec(readFileSync('drizzle/0002_chat86.sql','utf8'))
 const DB={prepare:s=>({bind:(...p)=>{
  const st=db.prepare(s)
  return {first:()=>st.get(...p),all:()=>({results:st.all(...p)}),run:()=>({meta:st.run(...p)})}
@@ -32,7 +33,7 @@ async function client(){
  const poll=async()=>{const r=await go("poll",{ack,clear:true});ack=r.ack;return r.events}
  const plan=(op,p={},s)=>send({type:'plan80',op,...p},s)
  const group=(op,id,p={},s)=>send({type:'group79',op,id,...p},s)
- return {code,recovery,go,enrol,send,poll,plan,group}
+ return {pub,code,recovery,go,enrol,send,poll,plan,group}
 }
 const a=await client(),b=await client(),c=await client(),x=await a.enrol(),y=await b.enrol(),z=await c.enrol()
 assert(x.number.match(/^DU-\d{9}$/));assert.equal(x.h,(await a.enrol()).h);assert.notEqual(x.number,y.number)
@@ -120,3 +121,40 @@ if(!process.env.DU_SERVER){
  await extra(a,'sms',{mobile:'+256700000000'},503)
  console.log('Eight seats admitted, ninth rejected, unavailable SMS disabled OK')
 }
+const run86=async()=>{
+ const [l,m,n]=await Promise.all([client(),client(),client()])
+ const [u,v,w]=await Promise.all([l.enrol(),m.enrol(),n.enrol()])
+ const go=(who,op,args={},status)=>who.go('chat86',{op,...args},status)
+ const members=[u.h,v.h].sort(), b64=len=>Buffer.from(crypto.getRandomValues(new Uint8Array(len))).toString("base64")
+ for(const who of [l,m,n])await go(who,'register',{box:b64(294)})
+ const targets=(await go(l,'keys',{members})).keys
+ assert.equal(targets[v.h][0].device,m.pub)
+ await go(l,'register',{box:b64(294)},409)
+ const fid=crypto.randomUUID(),piece=b64(4100)
+ const start=()=>go(l,'begin',{id:fid,parts:2,members})
+ assert.equal((await start()).cursor,0)
+ await go(l,'part',{id:fid,part:0,data:piece})
+ assert.equal((await start()).cursor,1)
+ await go(m,'read',{id:fid,part:0},403)
+ await go(n,'part',{id:fid,part:1,data:piece},409)
+ await go(l,'part',{id:fid,part:1,data:b64(54)})
+ assert.equal((await go(m,'read',{id:fid,part:0})).data,piece)
+ await go(n,'read',{id:fid,part:0},403)
+ const msg=ids=>({members:ids,packet:JSON.stringify({members:ids,author:u.h,id:crypto.randomUUID(),v:1,keys:{[l.pub]:b64(256),[m.pub]:b64(256),[n.pub]:b64(256)},body:b64(100)}),proof:'ab'.repeat(70)})
+ const p=msg(members)
+ await go(l,'post',p);await go(l,'post',p)
+ const page=await go(m,'mail')
+ assert.equal(page.rows.length,1);assert.equal(page.rows[0].packet,p.packet)
+ assert.equal((await go(n,'mail')).rows.length,0)
+ assert.equal((await go(m,'mail',{since:page.rows[0].seq})).rows.length,0)
+ await go(n,'post',p,400)
+ await go(l,'typing',{members,room:'direct'})
+ assert((await go(m,'mail')).typing.some(r=>r.author===u.h))
+ await go(l,'post',msg([...members,w.h].sort()))
+ assert.equal((await go(n,'mail')).rows.length,1)
+ await m.go('block',{target:u.h,on:true})
+ await go(l,'post',msg(members),404)
+ await go(m,'read',{id:fid,part:0},403)
+ console.log("Chat 86 OK · device binding, mail cursors, duplicate retry, group, typing, blocking, file resume and access")
+}
+await run86()

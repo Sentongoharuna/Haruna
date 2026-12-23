@@ -20,8 +20,8 @@ async function limit(d,key,max,ms=60000){
 }
 const queue=(d,h,event,ms=90000)=>d.q("INSERT INTO inbox(recipient,body,expiry) VALUES(?,?,?)",h,JSON.stringify(event),now()+ms)
 async function signed(d,r){
- need(+(r.headers.get('content-length')||0)<95000,"Request too large",413)
- const raw=await r.text();need(raw.length<95000)
+ need(+(r.headers.get('content-length')||0)<390000,"Request too large",413)
+ const raw=await r.text();need(raw.length<390000)
  let a,b;try{a=JSON.parse(raw);b=JSON.parse(a.body)}catch{throw new Refused("Check request")}
  need(typeof a.pub==="string"&&/^[a-f0-9]{182}$/.test(a.pub)&&/^[a-f0-9]{128}$/.test(a.sig)&&b&&typeof b==="object")
  need(Number.isSafeInteger(b.time)&&Math.abs(b.time-now())<240000,"Check phone date and time",401)
@@ -114,6 +114,7 @@ async function rtc(d,h,m){
  return []
 }
 async function cloud(d,h,b,env,ctx){
+ if(b.action==='chat86')return service86(d,h,b,env,ctx)
  if(b.action==='plus85')return extras85(d,h,b,env)
  const action=b.action
  if(action==='poll'){
@@ -158,19 +159,19 @@ async function cloud(d,h,b,env,ctx){
  return {...me,number:du(h),...await profile85(d,h),linked85:b.linked85,devices85:b.linked85?[]:await devices85(d,h,b.pub85),blocked:(await d.rows("SELECT peer FROM blocks WHERE owner=?",h)).map(x=>x.peer)}
 }
 async function cleanDB(d){
- for(const [t,time] of [["approvals85","expiry"],["memo85","expiry"],["token85","expiry"],["guards","expiry"],["calls","expiry"],["inbox","expiry"],["chunks","expiry"],["docs","expiry"]])
+ for(const [t,time] of [["mail86","expiry"],["blocks86","expiry"],["media86","expiry"],["typing86","expiry"],["approvals85","expiry"],["memo85","expiry"],["token85","expiry"],["guards","expiry"],["calls","expiry"],["inbox","expiry"],["chunks","expiry"],["docs","expiry"]])
    await d.run("DELETE FROM "+t+" WHERE rowid IN (SELECT rowid FROM "+t+" WHERE "+time+"<? LIMIT 100)",now())
 }
 function status(){
- return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.1</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.1</h1><b>DU Camera 85 &nbsp; / &nbsp; Global calling</b><p>Install Camera 85 on each Android phone. If you have Camera 84, save the number and private recovery key first. Keep your key separate. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private. Optional usernames and business details are public to callers who look you up. Voice messages are stored for seven days and can be deleted by the recipient. Linked devices can access your calls and messages. Mobile contact matching requires opt-in and uses digests of international numbers.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
+ return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.2</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.2</h1><b>DU Camera 86 &nbsp; / &nbsp; Calls and messages</b><p>Install Camera 86 on each Android phone. If you have Camera 85 R2, save the number and private recovery key first. Keep your key separate. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private. Optional usernames and business details are public to callers who look you up. Voice messages are stored for seven days and can be deleted by the recipient. Linked devices can access your calls and messages. DU messages and files are encrypted on participating Camera 86 devices. The service keeps encrypted content for up to 30 days along with delivery metadata and public device keys. Meeting files and earlier voice messages use separate storage. Open Chats to compare device keys before sharing sensitive material.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
 }
 export default {async fetch(request,env,ctx){
  try{
   const path=new URL(request.url).pathname
   if(path==='/')return status()
   const d=store(env.DB)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.1,ready:true,maxRoom:8,turn:!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
-  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 84"},404)
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.2,chat86:true,ready:true,maxRoom:8,turn:!!(env.DU_RELAY_SECRET&&relayHosts86(env).length)||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
+  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 85 R2"},404)
   const [h,b]=await signed(d,request)
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
   return json(await cloud(d,h,b,env,ctx))
@@ -531,7 +532,7 @@ async function extras85(d,h,b,env){
  const {op,pub85:pub,linked85:link}=b
  const primary=()=>need(!link,"Use the main device",403)
  if(op==='services'){
-  const turn=await ice85(env).catch(()=>[])
+  const turn=[...await coturn86(env),...await ice85(env).catch(()=>[])]
   return {turn,sms:sms85(env),push:fb85(env)?{key:env.FB_ANDROID_KEY,project:env.FB_PROJECT,sender:env.FB_SENDER,app:env.FB_APP_ID}:null}
  }
  if(op==='push'){
@@ -630,4 +631,105 @@ async function extras85(d,h,b,env){
  }
  if(op==='remove'){await d.run("DELETE FROM memo85 WHERE h=? AND k=?",h,b.k);return {}}
  throw new Refused("Unknown operation")
+}
+
+// Camera 86. Participants receive opaque envelopes. A cursor belongs to one
+// local installation. Reading on one phone does not consume another's mail.
+const ttl86=30*day
+async function devices86(d,h) {
+ return d.rows("SELECT k.device,k.box FROM keys86 k JOIN accounts a ON a.h=k.account WHERE k.account=? AND ((k.device=a.pub AND NOT EXISTS(SELECT 1 FROM links85 WHERE pub=k.device)) OR EXISTS(SELECT 1 FROM links85 WHERE owner=a.h AND parent=a.pub AND pub=k.device)) ORDER BY k.device LIMIT 3",h)
+}
+async function service86(d,h,b,env,ctx){
+ const {op,pub85:device}=b, t=now()
+ if(op==='register'){
+  need(typeof b.box==='string'&&/^[A-Za-z0-9+/]{360,760}={0,2}$/.test(b.box))
+  const existing=await d.first('SELECT box,account FROM keys86 WHERE device=?',device)
+  if(existing?.account===h)need(existing.box===b.box,"This device key changed. Link or recover this installation.",409)
+  if(!existing||existing.account!==h)
+   await d.run("INSERT INTO keys86 VALUES(?,?,?) ON CONFLICT(device) DO UPDATE SET account=excluded.account,box=excluded.box WHERE account<>excluded.account",h,device,b.box)
+  return {account:h}
+ }
+ if(op==='mail'){
+  const since=Number.isSafeInteger(b.since)?Math.max(0,b.since):0
+  const rows=await d.rows("SELECT seq,author,device,packet,proof,created FROM mail86 m WHERE receiver=? AND seq>? AND expiry>? AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner=m.receiver AND peer=m.author) OR (owner=m.author AND peer=m.receiver)) ORDER BY seq LIMIT 24",h,since,t)
+  const typing=await d.rows("SELECT author,room FROM typing86 m WHERE receiver=? AND expiry>? AND NOT EXISTS (SELECT 1 FROM blocks WHERE (owner=m.receiver AND peer=m.author) OR (owner=m.author AND peer=m.receiver)) LIMIT 20",h,t)
+  return {rows,typing,account:h}
+ }
+ if(op==='read'){
+  need(uuid(b.id)&&Number.isSafeInteger(b.part))
+  const f=await d.first('SELECT * FROM media86 WHERE id=? AND expiry>?',b.id,t)
+  need(f&&JSON.parse(f.members).includes(h)&&f.cursor===f.parts&&!(await blocked(d,h,f.owner)),'File unavailable',403)
+  const piece=await d.first('SELECT data FROM blocks86 WHERE file=? AND part=?',b.id,b.part)
+  need(piece,'File expired',404)
+  return piece
+ }
+ if(op==='part'){
+  need(uuid(b.id)&&Number.isSafeInteger(b.part)&&b.part>=0)
+  const f=await d.first("SELECT * FROM media86 WHERE id=? AND owner=? AND expiry>?",b.id,h,t)
+  need(f&&b.part<f.parts&&b.part<=f.cursor,"Resume from the last confirmed part",409)
+  if(f.cursor>b.part)return {cursor:f.cursor}
+  need(typeof b.data==='string'&&b.data.length>=40&&b.data.length<=349600&&/^[A-Za-z0-9+/=]+$/.test(b.data))
+  await d.batch([d.q("INSERT OR IGNORE INTO blocks86 VALUES(?,?,?,?)",b.id,b.part,b.data,f.expiry),
+    d.q("UPDATE media86 SET cursor=cursor+1 WHERE id=? AND cursor=?",b.id,b.part)])
+  return {cursor:b.part+1}
+ }
+ need(Array.isArray(b.members)&&b.members.length>=2&&b.members.length<=8)
+ const ids=[...new Set(b.members)].sort()
+ need(ids.length===b.members.length&&ids.every(valid)&&ids.includes(h))
+ const others=ids.filter(x=>x!==h)
+ await limit(d,"chat86/"+h,210)
+ for(const who of others)await reach(d,h,who)
+ if(op==='keys'){
+  const keys={}
+  for(const who of ids)keys[who]=await devices86(d,who)
+  return {keys}
+ }
+ if(op==='typing'){
+  need(typeof b.room==='string'&&/^[a-z0-9_.-]{1,66}$/.test(b.room))
+  await d.batch(others.map(who=>d.q('INSERT OR REPLACE INTO typing86 VALUES(?,?,?,?)',who,h,b.room,t+5500)))
+  return {}
+ }
+ if(op==='begin'){
+  need(uuid(b.id)&&Number.isInteger(b.parts)&&b.parts>=1&&b.parts<=256,'Maximum file size is 64 MiB')
+  const existing=await d.first('SELECT * FROM media86 WHERE id=?',b.id)
+  if(existing){
+   need(existing.owner===h&&existing.members===JSON.stringify(ids)&&existing.parts===b.parts&&existing.expiry>t,'Upload expired or changed',409)
+   return {cursor:existing.cursor}
+  }
+  const q=await d.first('SELECT COALESCE(SUM(parts),0) AS n FROM media86 WHERE owner=? AND expiry>?',h,t)
+  need(q.n+b.parts<=1024,'This test account has reached its 30-day transfer allowance',429)
+  await d.run('INSERT INTO media86(id,owner,members,parts,expiry) VALUES(?,?,?,?,?)',b.id,h,JSON.stringify(ids),b.parts,t+ttl86)
+  return {cursor:0}
+ }
+ if(op==='post'){
+  const {packet,proof}=b
+  need(typeof packet==='string'&&packet.length<=37000&&typeof proof==='string'&&/^[a-f0-9]{132,148}$/.test(proof))
+  let p
+  try{p=JSON.parse(packet)}catch{}
+  need(p&&p.author===h&&uuid(p.id)&&JSON.stringify(ids)===JSON.stringify(p.members)&&p.v===1)
+  need(typeof p.body==='string'&&p.body.length>=40&&/^[A-Za-z0-9+/=]+$/.test(p.body))
+  const prior=await d.first('SELECT seq FROM mail86 WHERE author=? AND receiver=? AND token=?',h,h,p.id)
+  if(prior)return {stored:true}
+  for(const who of ids){
+   const targets=await devices86(d,who)
+   need(targets.length&&targets.every(k=>typeof p.keys?.[k.device]==='string'&&/^[A-Za-z0-9+/=]{340,700}$/.test(p.keys[k.device])),'Device list changed. Refresh the conversation.',409)
+  }
+  const work=ids.map(who=>d.q('INSERT OR IGNORE INTO mail86(token,receiver,author,device,packet,proof,created,expiry) VALUES(?,?,?,?,?,?,?,?)',p.id,who,h,device,packet,proof,t,t+ttl86))
+  for(const who of others)work.push(queue(d,who,{type:'sync86',from:h,id:p.id},day))
+  await d.batch(work)
+  if(fb85(env))for(const who of others)ctx.waitUntil(push85(d,env,who).catch(()=>{}))
+  return {stored:true}
+ }
+ throw new Refused("Update DU Camera")
+}
+function relayHosts86(env){
+ return String(env.DU_RELAY_HOSTS||'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>/^[a-z0-9.-]{3,170}$/.test(s)).slice(0,3)
+}
+async function coturn86(env){
+ const hosts=relayHosts86(env)
+ if(!hosts.length||!env.DU_RELAY_SECRET)return []
+ const username=Math.floor(now()/1000+3600)+':'+id()
+ const key=await crypto.subtle.importKey('raw',enc.encode(env.DU_RELAY_SECRET),{name:'HMAC',hash:'SHA-1'},false,['sign'])
+ const credential=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(username)))))
+ return hosts.map(host=>({username,credential,urls:['turn:'+host+':3478?transport=udp','turn:'+host+':3478?transport=tcp','turns:'+host+':5349?transport=tcp']}))
 }
