@@ -135,7 +135,7 @@ internal object Mail86 {
             check(user.isNotEmpty()&&user==owner&&j.members86().contains(user))
             j.put("id",UUID.randomUUID().toString()).put("from",user).put("time",System.currentTimeMillis()).put("queued",true)
             if(file!=null){
-                require(file.length() in 1L..67108864L){"Select a file up to 64 MiB"}
+                require(file.length() in 1L..134217728L){"Select a file up to 128 MiB"}
                 j.put("file",UUID.randomUUID().toString()).put("size",file.length()).put("secret",Box86.b64(Box86.key().encoded))
                 file.copyTo(local(j,user))
                 if(file.parentFile==app.cacheDir&&file.name.startsWith("send86-"))file.delete()
@@ -204,7 +204,7 @@ internal object Mail86 {
             require(first==null||first.members86()==people)
         }
         if(j.str("kind")=="file"){
-            require(uuid.matches(j.str("file"))&&j.getLong("size") in 1L..67108864L&&Box86.raw(j.str("secret")).size==32)
+            require(uuid.matches(j.str("file"))&&j.getLong("size") in 1L..134217728L&&Box86.raw(j.str("secret")).size==32)
         }
         val v=compose86(people,j.str("title"),j.str("room"),j.str("kind"))
         for(k in listOf("text","file","secret","size","mime","reply","target","forward"))if(j.has(k))v.put(k,j.get(k))
@@ -235,7 +235,7 @@ internal object Mail86 {
         val key=Box86.key();val wrapped=JSONObject()
         for(h in people){
             val keys=reply.getJSONArray(h)
-            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 86"}
+            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 87"}
             for(k in 0 until keys.length()){
                 val info=keys.getJSONObject(k)
                 val device=info.str("device");val box=info.str("box")

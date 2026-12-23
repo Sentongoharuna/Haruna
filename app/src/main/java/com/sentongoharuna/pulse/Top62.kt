@@ -11,9 +11,9 @@ import kotlin.math.*
 internal class Top62(private val a:Activity,private val cam:Cam19,private val action:(String)->Unit,private val tick63:()->Unit):FrameLayout(a){
     private val prefs=WorkflowSetup.prefs(a)
     private val prefix="edge62.$cam."
-    private val ids=listOf("AF","LUT","Mode","Monitor","Q")
-    private val titles=listOf("Focus","LUT","Shooting mode","Monitor","QMAIN")
-    private val widths=listOf(61,62,80,76,68)
+    private val ids=listOf("AF","LUT","Mode","Monitor","Q","Coach")
+    private val titles=listOf("Focus","LUT","Shooting mode","Monitor","QMAIN","Live Coach")
+    private val widths=listOf(61,62,80,76,68,48)
     private val timeout=listOf(5,1,3,10,15,30,0)
     private val opacity=listOf(0,10,20,35,50,75,100)
     val lens=Lens63(a,cam,action,tick63).also{addView(it,LayoutParams(-2,-2,Gravity.TOP or Gravity.LEFT))}
@@ -122,7 +122,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
         for((id,v)in buttons){
             val seconds=timeout[value("$id.time",timeout.size)]
             val r=slots[id]
-            val visible=r!=null && Camera65Layout.top(a,id) && (!open || r.right<=centre.left || r.left>=centre.right) &&
+            val visible=r!=null && (id=="Coach"||Camera65Layout.top(a,id)) && (!open || r.right<=centre.left || r.left>=centre.right) &&
                 (firstFrame || access.isTouchExplorationEnabled || seconds==0 || elapsed<seconds*1000L || v.isPressed || v.isFocused)
             v.visibility=if(visible)VISIBLE else INVISIBLE
         }
@@ -142,7 +142,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
         val level85=studio.getInt(profile85+"level",1)
         val n=space/px(48)
         val plus=if(n>=3)listOf("AF","LUT","Mode") else if(n==2)listOf("AF","Mode") else listOf("AF")
-        val minus=if(n>=2)listOf("Q","Monitor") else listOf("Q")
+        val minus=if(n>=3)listOf("Q","Monitor","Coach") else if(n>=2)listOf("Q","Coach") else listOf("Q")
         for(group in listOf(plus,minus)){
             var used=0
             for((i,id)in group.withIndex()){
@@ -151,6 +151,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                     "AF"->when(focus){"AF focused"->"AF ✓";"AF locked"->"LOCK";"AF missed"->"AF !";"AF seeking"->"AF …";"AF off"->"MF";else->"AF"}
                     "Mode"->mode
                     "Q"->"QMAIN"
+                    "Coach"->"?"
                     "LUT"->(old[legacy[2]] as? TextView)?.text?.toString()?.let{Regex("[0-9]{1,3}%").find(it)?.value}?.let{"LUT $it"}?:"LUT"
                     else->id
                 }
@@ -169,13 +170,18 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 v.label=shown
                 if(android.os.Build.VERSION.SDK_INT>=26)v.tooltipText=if(level85==0)titles[ids.indexOf(id)] else null
                 val size=min(font.toFloat(),(w/resources.displayMetrics.density-7f)/(shown.length.coerceAtLeast(1)*.59f)).coerceAtLeast(10f)
-                v.ink.textSize=size*resources.displayMetrics.scaledDensity
+                v.ink.textSize=(if(id=="Coach")20f else size)*resources.displayMetrics.scaledDensity
                 v.isEnabled= !rolling || id!="Mode"
                 v.contentDescription=titles[ids.indexOf(id)]+"  "+label
             }
         }
+        if("Coach" !in slots && !expanded && !rolling){
+            val x=if(hand85==2)left else right-px(48)
+            slots["Coach"]=Rect(x,y+px(50),x+px(48),y+px(98))
+            buttons.getValue("Coach").apply{label="?";ink.textSize=20f*resources.displayMetrics.scaledDensity}
+        }
         for((id,k)in slots)buttons.getValue(id).place(k)
-        val box=Rect(left,y+px(55),right,bottom-px(8))
+        val box=Rect(left,y+px(if(n<2)101 else 55),right,bottom-px(8))
         lens.arrange(box,shape(),expanded || suppressed63 || rolling)
         display()
     }

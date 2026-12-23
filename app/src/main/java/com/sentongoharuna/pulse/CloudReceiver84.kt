@@ -52,7 +52,9 @@ class CloudReceiver84:Service(){
                     .setContentIntent(open(c,"ring84",h,key)).setFullScreenIntent(open(c,"ring84",h,key),true)
                     .setOnlyAlertOnce(true).setTimeoutAfter(left).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
-                runCatching{m.notify(8481,b.build())};return
+                if(Pulse87.fresh(c,key)){
+                    runCatching{m.notify(8481,b.build())}.onSuccess{Pulse87.posted(c,key)}
+                };return
             }
             val missed=type=="history84"
             if(!missed&&type!="memo85"&&type!="sync84"&&e.optString("op")!="invite")return
@@ -87,7 +89,10 @@ class CloudReceiver84:Service(){
         Mail86.ready(this)
         if(Cloud84.me.isBlank())Cloud84.ensure({Cloud84.speed()},{}) else Cloud84.speed()
     }
-    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int)=START_STICKY
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
+        if(!Cloud84.alerts(this)||Cloud84.privateHost(this)){stopSelf();return START_NOT_STICKY}
+        Cloud84.speed();return START_STICKY
+    }
     override fun onDestroy(){Cloud84.listener=false;runCatching{getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(callback86)};super.onDestroy()}
 }
 class CloudAction84:BroadcastReceiver(){

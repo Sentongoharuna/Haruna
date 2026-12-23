@@ -11,6 +11,8 @@ internal object Relay85 {
     var turns=listOf<PeerConnection.IceServer>()
     var sms=false
     var push=false
+    var relayCount=0
+    var wakeReady=false
     private var expires=0L
     private var busy=false
     private var proof:PeerConnection.IceServer?=null
@@ -40,6 +42,9 @@ internal object Relay85 {
             expires=System.currentTimeMillis()+240000
             sms=v.optBoolean("sms")
             val config=v.optJSONObject("push")
+            relayCount=v.optInt("relays87")
+            wakeReady=config!=null
+            if(!wakeReady)push=false
             if(Cloud84.alerts(app)&&config!=null)runCatching{
                 if(FirebaseApp.getApps(app).isEmpty())FirebaseApp.initializeApp(app,FirebaseOptions.Builder()
                     .setApplicationId(config.getString("app")).setApiKey(config.getString("key"))
@@ -61,7 +66,10 @@ class Push85:FirebaseMessagingService(){
     override fun onMessageReceived(message:RemoteMessage){
         if(!Cloud84.alerts(this)||Cloud84.privateHost(this))return
         Cloud84.init(this)
-        android.os.Handler(mainLooper).post{Cloud84.listen(true);Cloud84.speed()}
+        if(message.data["op"] !in setOf("ring87","checkDU85"))return
+        Pulse87.event(this,"Wake signal")
+        Pulse87.wake(applicationContext)
+        android.os.Handler(mainLooper).post{if(Cloud84.alerts(this)&&!Cloud84.privateHost(this)){Cloud84.listen(true);Cloud84.speed()}}
     }
 }
 

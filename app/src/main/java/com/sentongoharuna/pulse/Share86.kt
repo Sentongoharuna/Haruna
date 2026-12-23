@@ -54,7 +54,7 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
         val name=runCatching{a.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->
             if(c.moveToFirst())c.getString(0)else null}}.getOrNull()?.substringAfterLast('/')?.take(140)?:"Shared file"
         val mime=runCatching{a.contentResolver.getType(uri)}.getOrNull()?:"application/octet-stream"
-        AlertDialog.Builder(a).setTitle("Send original?").setMessage(name+"\n\nThe original includes its metadata. Up to 64 MiB per file. Cloud downloads expire after 30 days.")
+        AlertDialog.Builder(a).setTitle("Send original?").setMessage(name+"\n\nThe original includes its metadata. Up to 128 MiB per file. Cloud downloads expire after 30 days.")
             .setNegativeButton("Cancel",null).setPositiveButton("Send"){_,_->
                 val owner=Cloud84.me
                 Mail86.async{
@@ -63,7 +63,7 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
                         a.contentResolver.openInputStream(uri)!!.use{input->tmp.outputStream().use{out->
                             val buf=ByteArray(65536);var size=0L
                             while(true){val got=input.read(buf);if(got<0)break;size+=got
-                                require(size<=67108864L);out.write(buf,0,got)}
+                                require(size<=134217728L);out.write(buf,0,got)}
                             require(size>0)
                         }}
                     }

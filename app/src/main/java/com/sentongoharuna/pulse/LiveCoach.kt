@@ -345,6 +345,7 @@ internal object LiveCoach {
             }
             moreOptions.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = theme.spacingUnitPx / 2 })
         }
+        extraAction("Ask Live Coach"){dialog.dismiss();Coach87.open(a,"Camera")}
         extraAction("Previous step", ::previous)
         extraAction("Tools on this screen", ::tools)
         card.addView(moreOptions)

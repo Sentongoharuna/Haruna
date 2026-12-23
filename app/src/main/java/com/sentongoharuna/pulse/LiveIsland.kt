@@ -709,7 +709,7 @@ internal class LiveIsland private constructor(
             "Monitor"->Field58.show(a,page)
             "LUT"->original("develop_uganda_v235_live_grade_panel")
             "Settings"->original("camera_mode_settings")
-            "Coach"->LiveCoach.open(a,a.window.decorView as ViewGroup)
+            "Coach"->Coach87.open(a,"Camera · "+mode())
             "Profile"->RecordingResolution.owner23(a)?.profiles62(mode()) ?: message("Select a video mode first")
             "Format"->RecordingResolution.owner23(a)?.show() ?: message("No active recorder")
             "Level"->CameraLayout21.dialog(a){reveal62()}

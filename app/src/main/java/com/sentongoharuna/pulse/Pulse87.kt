@@ -1,0 +1,101 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.content.*
+import android.net.*
+import android.os.*
+import androidx.work.*
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Date
+
+/** A wake message conveys no caller data. Re-read the signed mailbox without acknowledging it. */
+internal class RingWork87(c:Context,p:WorkerParameters):Worker(c,p){
+    override fun doWork():Result{
+        val c=applicationContext
+        Cloud84.init(c)
+        if(!Cloud84.alerts(c)||Cloud84.privateHost(c)||Cloud84.me.isBlank())return Result.success()
+        return runCatching{
+            val user=Cloud84.me
+            val cursor=c.duSharedPreferences("network84",0).getLong("ack",0L)
+            val stream=Cloud84.chat86(JSONObject().put("action","poll").put("clear",false).put("ack",cursor)).getJSONArray("events")
+            if(!Cloud84.alerts(c)||user!=Cloud84.me||Cloud84.privateHost(c))return Result.success()
+            for(i in 0 until stream.length()){
+                val e=stream.getJSONObject(i)
+                if(e.str("kind")=="offer"&&e.optLong("until")>System.currentTimeMillis()&&IslandAppCallState.stage !in listOf(IslandAppCallState.Stage.RINGING,IslandAppCallState.Stage.ACTIVE))CloudReceiver84.incoming(c,e)
+                if(e.str("type")=="sync86")Mail86.ready(c)
+            }
+            Pulse87.beat(c)
+            Result.success()
+        }.getOrElse{if(runAttemptCount<1)Result.retry()else Result.failure()}
+    }
+}
+internal object Pulse87{
+    fun prefs(c:Context)=c.duSharedPreferences("continuity87",0)
+    private fun key()=Cloud84.me+"."
+    fun route(c:Context):String=runCatching{
+        val m=c.getSystemService(ConnectivityManager::class.java)
+        val cap=m?.getNetworkCapabilities(m.activeNetwork)
+        when{
+            cap==null->"Offline"
+            !cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)->"Checking internet"
+            cap.hasTransport(NetworkCapabilities.TRANSPORT_VPN)->"VPN"
+            cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)->"Wi-Fi"
+            cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)->"Mobile data"
+            else->"Connected"
+        }
+    }.getOrDefault("Check data")
+    fun readiness(c:Context):String{
+        val nm=c.getSystemService(NotificationManager::class.java)
+        return when{
+            !Cloud84.alerts(c)->"Alerts off"
+            nm?.areNotificationsEnabled()!=true->"Notifications blocked"
+            Build.VERSION.SDK_INT>=26&&nm.getNotificationChannel("du84.calls")?.importance==0->"Ring channel muted"
+            Cloud84.listener->"Listener active"
+            Relay85.push->"Push registered"
+            else->"Check listener"
+        }
+    }
+    fun wake(c:Context){
+        val req=OneTimeWorkRequestBuilder<RingWork87>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build()
+        WorkManager.getInstance(c).enqueueUniqueWork("du87.ring",ExistingWorkPolicy.KEEP,req)
+    }
+    @Synchronized fun event(c:Context,s:String){
+        val p=prefs(c);val k=key()+"events"
+        val line=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.MEDIUM).format(Date())+"    "+s
+        p.edit().putString(k,(listOf(line)+p.getString(k,"").orEmpty().lines()).take(24).joinToString("\n")).apply()
+    }
+    fun records(c:Context)=prefs(c).getString(key()+"events","").orEmpty()
+    fun clear(c:Context)=prefs(c).edit().remove(key()+"events").apply()
+    fun beat(c:Context){
+        val now=System.currentTimeMillis()
+        if(now-prefs(c).getLong(key()+"last",0L)>15000)prefs(c).edit().putLong(key()+"last",now).apply()
+    }
+    fun last(c:Context):String{
+        val t=prefs(c).getLong(key()+"last",0L)
+        return if(t==0L)"Waiting for first check" else longTime86(t)
+    }
+    @Synchronized fun fresh(c:Context,id:String):Boolean{
+        if(id.isBlank()||!Cloud84.alerts(c))return false
+        val p=prefs(c)
+        if(p.getString("ring","")==id&&System.currentTimeMillis()-p.getLong("stamp",0L) in 0..58000L)return false
+        p.edit().putString("ring",id).putLong("stamp",System.currentTimeMillis()).apply()
+        return true
+    }
+    fun posted(c:Context,id:String){
+        if(id.isEmpty())return
+        val locked=c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
+        event(c,if(locked)"Alert posted · locked" else "Alert posted · unlocked")
+    }
+    fun fav(c:Context)=prefs(c).getString(key()+"fav","").orEmpty().split(",").filter{Cloud84.handle(it).isNotEmpty()&&it!=Cloud84.me}.distinct().take(3)
+    fun saveFav(c:Context,list:List<String>){
+        prefs(c).edit().putString(key()+"fav",list.distinct().take(3).joinToString(",")).apply()
+        DeskWidget86.refresh(c,true)
+    }
+    fun unseen(c:Context):Int{
+        val t=prefs(c).getLong(key()+"read",0L);val h=Cloud84.history()
+        return (0 until h.length()).count{h.getJSONObject(it).let{j->j.str("what")=="Missed"&&j.optLong("when")>t}}
+    }
+    fun mark(c:Context){prefs(c).edit().putLong(key()+"read",System.currentTimeMillis()).apply();DeskWidget86.refresh(c,true)}
+}

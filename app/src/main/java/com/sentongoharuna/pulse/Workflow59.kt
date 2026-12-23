@@ -103,6 +103,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             if(dest=="original")a.startActivity(android.content.Intent(a,GalleryActivity::class.java))
             else a.startActivity(DeskWidget86.launch(a,dest))
         }
+        line.addView(a.help87(stage),LinearLayout.LayoutParams(px(44),px(44)))
         line.visibility=if(prefs83.getBoolean(step83+"connect86",true))View.VISIBLE else View.GONE
     }
     private fun decorate83(t:TextView,id:String){

@@ -1,7 +1,7 @@
-name: DU 86 Kotlin integration checks
+name: DU 87 Kotlin integration checks
 on:
   push:
-    branches: ['codex/du29899-check']
+    branches: ['codex/du29900-stage']
 permissions:
   contents: read
 jobs:
@@ -20,4 +20,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 ci/studio-sdk.py
-      - run: gradle --no-daemon -PduFieldStudio19=true -PduAbi40=arm64-v8a :app:compileDebugKotlin
+      - run: gradle --no-daemon -PduFieldStudio19=true -PduAbi40=arm64-v8a :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin

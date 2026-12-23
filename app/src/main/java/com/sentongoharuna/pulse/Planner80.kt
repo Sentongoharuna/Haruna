@@ -88,7 +88,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(ready){
             send("list")
             if(requested)open(token)
-        }else if(requested) a.show("Meetings require DU Call Server 5.2")
+        }else if(requested) a.show("Meetings require DU Call Server 5.3")
     }
     fun connectionLost83(){
         ready=false;calendar82.offline();received.clear();opened.clear()
@@ -123,7 +123,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(a.meeting79.active || a.active() || a.moving()){a.show("Finish the call first");return}
         if(waiting)return
         requested=true;token=input
-        if(!ready){a.show("Connect to DU Call Server 5.2 to open meetings");return}
+        if(!ready){a.show("Connect to DU Call Server 5.3 to open meetings");return}
         requested=false;route("agenda")
         if(token.isNotEmpty())lookup("du-meet://private/"+token)else send("list")
         token=""
@@ -218,7 +218,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         }
         title.text=when(page){"work83"->"Workspace";"tasks83"->"My tasks";"polls83"->"Polls";"files83"->"Documents";"sync"->"Calendar";"topics"->"Agenda";"personal"->"Meeting alerts";"minutes"->"Private minutes";"reports"->"Private reports";"move"->"Move a date";"alerts"->"Reminders";"new"->"Schedule";"detail"->"Meeting";"qr"->"Private invitation";"check"->if(waiting)"Waiting room" else "Before you join";else->"Meetings"}
         back.text=if(waiting)"Leave" else "Back"
-        notice("DU    /    @"+a.ownHandle()+"    ·    Server 5.2")
+        notice("DU    /    @"+a.ownHandle()+"    ·    Server 5.3")
         when(page){
             "work83"->selected()?.let{desk83.show(it,left,right,false)}
             "tasks83","files83","polls83"->desk83.directory(page,left,right,all83){id,section->

@@ -58,12 +58,12 @@ internal object Cloud84 {
         prefs.edit().putBoolean("listen",on).apply()
         val i=Intent(app,CloudReceiver84::class.java)
         if(!on){
-            if(Relay85.push)api("push",JSONObject(),{Relay85.push=false},{})
+            if(me.isNotBlank()&&!privateHost(app))api("push",JSONObject(),{Relay85.push=false},{})
             app.stopService(i);return
         }
         if(me.isNotBlank())Relay85.refresh(app,true)
         runCatching{if(Build.VERSION.SDK_INT>=26)app.startForegroundService(i) else app.startService(i)}
-            .onFailure{prefs.edit().putBoolean("listen",false).apply()}
+            .onFailure{Pulse87.event(app,"Listener start blocked") }
     }
     private fun secret(key:String,new:String?=null):String{
         val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
@@ -172,7 +172,7 @@ internal object Cloud84 {
         if(handle(h).isBlank())return
         val old=history();val list=JSONArray()
         list.put(JSONObject().put("h",h).put("id",key).put("when",at).put("what",what).put("video86",video||what=="Video"))
-        for(i in 0 until minOf(old.length(),59)){
+        for(i in 0 until minOf(old.length(),499)){
             val v=old.getJSONObject(i)
             if(v.optString("id")==key&&v.optBoolean("video86"))list.getJSONObject(0).put("video86",true)
             if(v.optString("id")!=key)list.put(v)
@@ -185,6 +185,7 @@ internal object Cloud84 {
         for(i in 0 until list.length()){
             val row=list.getJSONObject(i)
             if(row.optString("id")==id){
+                row.put("seconds87",seconds).put("bytes87",bytes).put("route87",path)
                 row.put("details","   ·   "+seconds+" s   ·   "+(bytes/1024)+" KiB media   ·   "+path)
                 prefs.edit().putString("recent",list.toString()).apply();DeskWidget86.refresh(app,true)
                 break
@@ -263,6 +264,7 @@ internal object Cloud84 {
                     return@post
                 }
                 failures=0
+                Pulse87.beat(app)
                 if(beat)heartbeat=SystemClock.elapsedRealtime()
                 val callback=event
                 val next=r.optLong("ack",seq)
