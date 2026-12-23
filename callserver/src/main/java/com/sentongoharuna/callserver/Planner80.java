@@ -340,7 +340,7 @@ final class Planner80 {
             }else if(op.equals("issue")){
                 if(guest.equals(who) || key(guest).isEmpty() || (!guests.has(guest) && guests.length()>=7) ||
                     !accounts.allow("private/"+who,now,18) || !accounts.allow("guest/"+guest,now,12)){
-                    error(who,"Choose an enrolled DU account · up to three guests");return;
+                    error(who,"Choose an enrolled DU account · up to seven guests");return;
                 }
                 p.remove("summary83");
                 guests.put(guest,new JSONObject().put("key",key(guest)).put("token",Device75.random()).put("invitation",Meetings79.uuid()));

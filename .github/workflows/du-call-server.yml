@@ -1,7 +1,7 @@
 name: DU Call Server 5.1 companion
 on:
   push:
-    branches: ['codex/du29898-camera85-global']
+    branches: ['codex/du29898-camera85-global','codex/du29898-server51-labels']
   workflow_dispatch:
 permissions:
   contents: read

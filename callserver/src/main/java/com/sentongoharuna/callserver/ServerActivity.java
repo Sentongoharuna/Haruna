@@ -167,7 +167,7 @@ public final class ServerActivity extends Activity {
                 .setMessage("The server will listen on all interfaces. Only enrolled devices can sign in. Test from a different network before relying on it.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Start",(d,k)->start(e.getText().toString().trim().toLowerCase(Locale.ROOT),true))));
         }else{
-            note("Four seats per room. Hosts approve entry and choose who speaks next. A participant change stops captions and sharing.");
+            note("Up to eight seats. Hosts manage entry and speaking order. Membership changes stop captions and sharing.");
             heading("Meeting activity");
             note("Shared files are encrypted on this host. Private minutes and reports remain on each phone.");
             TextView recovery=text("",15,MINT,true);recovery.setTag("delivery82");
