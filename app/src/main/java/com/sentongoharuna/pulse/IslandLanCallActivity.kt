@@ -787,10 +787,10 @@ class IslandLanCallActivity : Activity() {
         if(type=="progress90"){
             val current=link ?:return
             if(current.id!=id||current.handle!=e.optString("from")||current.connected||pending!=null)return
-            val step=listOf("received","alert","ringing","answering").indexOf(e.optString("step"))+1
+            val step=listOf("received","alert","ringing","screen","lockedScreen","answering").indexOf(e.optString("step"))+1
             if(step>progress90){
                 progress90=step
-                show(listOf("","Invitation received","Incoming alert posted","Ringing","Answering…")[step])
+                show(listOf("","Invitation received","Incoming alert posted","Ringing","Call screen opened","Call screen opened · locked","Answering…")[step])
             }
             return
         }
@@ -1118,6 +1118,15 @@ class IslandLanCallActivity : Activity() {
             accountCard.add76(fields)
             if(internet84)accountCard.add76(buttons(join,alerts84))else accountCard.add76(buttons(scan,join))
             first.add76(accountCard,m=4)
+            if(internet84){
+                first.add76(buttons(btn76("Messages"){startActivity(Chat86Activity.open(ctx))},btn76("Call check"){Check88.open(this@IslandLanCallActivity)}))
+                first.add76(buttons(btn76("Service status"){hub85.services()},btn76("Connection lab"){startActivity(Chat86Activity.open(ctx,"network"))}))
+                if(Build.VERSION.SDK_INT>=34 && !requireNotNull(ctx.getSystemService(android.app.NotificationManager::class.java)).canUseFullScreenIntent()){
+                    first.add76(btn76("Enable full-screen calls"){
+                        Check88.open(this@IslandLanCallActivity)
+                    })
+                }
+            }
             if(!internet84)first.add76(btn76("Return to DU Cloud"){switch84()})
             if(internet84)first.add76(buttons(btn76("DU people"){people84.open()}.apply{tag="du84_contacts"},btn76("Recent calls"){startActivity(Chat86Activity.open(this@IslandLanCallActivity,"log"))}.apply{tag="du84_recent"}))
             networkOptions.add76(head("CONNECTION"),m=2)

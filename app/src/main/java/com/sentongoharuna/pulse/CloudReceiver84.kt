@@ -32,7 +32,7 @@ class CloudReceiver84:Service(){
         private fun open(c:Context,op:String,h:String="",key:String="")=PendingIntent.getActivity(c,(op+key).hashCode(),
             Intent(c,IslandLanCallActivity::class.java).putExtra("ring84",key).putExtra("page",op)
                 .putExtra("target",Cloud84.label(h)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),flag)
-        fun dismiss(c:Context){requireNotNull(c.getSystemService(NotificationManager::class.java)).cancel(8481)}
+        fun dismiss(c:Context){Pulse87.prefs(c).edit().remove("ring").apply();requireNotNull(c.getSystemService(NotificationManager::class.java)).cancel(8481)}
         fun progress90(id:String,step:String){
             val event=JSONObject().put("type","progress90").put("id",id).put("step",step)
             Cloud84.send(event,{},{})
@@ -62,15 +62,24 @@ class CloudReceiver84:Service(){
                     else null
                 }.getOrNull()
                 val person=Person.Builder().setName(if(alias.isBlank())name else "$alias  ·  $name").setImportant(true).apply{if(icon!=null)setIcon(icon)}.build()
+                val ringScreen=Incoming91.screen(c,e)
+                val full=Build.VERSION.SDK_INT<34 || m.canUseFullScreenIntent()
+                val publicCard=NotificationCompat.Builder(c,calls).setSmallIcon(android.R.drawable.sym_call_incoming)
+                    .setCategory(NotificationCompat.CATEGORY_CALL).setContentTitle("Incoming DU call")
+                    .setContentText("Tap for call controls").setContentIntent(ringScreen)
+                    .addAction(android.R.drawable.sym_call_incoming,"Answer",open(c,"answer84",h,key))
+                    .addAction(android.R.drawable.ic_delete,"Decline",action(c,"decline",h,key)).build()
                 val b=NotificationCompat.Builder(c,calls).setSmallIcon(android.R.drawable.sym_call_incoming)
                     .setContentTitle(name).setCategory(NotificationCompat.CATEGORY_CALL).setOngoing(true)
                     .setContentText(if(e.optBoolean("video78"))"DU video call" else "DU voice call")
                     .setStyle(NotificationCompat.CallStyle.forIncomingCall(person,action(c,"decline",h,key),open(c,"answer84",h,key)).setIsVideo(e.optBoolean("video78")))
-                    .setContentIntent(open(c,"ring84",h,key)).setFullScreenIntent(open(c,"ring84",h,key),true)
+                    .setContentIntent(ringScreen).setPublicVersion(publicCard)
+                    .apply{if(full)setFullScreenIntent(ringScreen,true)}
                     .addAction(android.R.drawable.ic_lock_silent_mode,"Silence",action(c,"quiet89",h,key))
                     .setOnlyAlertOnce(true).setTimeoutAfter(left).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                 if(Pulse87.fresh(c,key)){
+                    if(!full)Pulse87.event(c,"Full-screen permission off · using notification")
                     runCatching{m.notify(8481,b.build())}.onSuccess{Pulse87.posted(c,key);progress90(key,"alert")}
                         .onFailure{Pulse87.failed90(c,key)}
                 };return
@@ -126,7 +135,7 @@ class CloudAction84:BroadcastReceiver(){
                 IslandAppCallState.silence()
                 val manager=c.getSystemService(NotificationManager::class.java)
                 val alert=manager?.activeNotifications?.find{it.id==8481}?.notification
-                CloudReceiver84.dismiss(c)
+                manager?.cancel(8481)
                 if(alert!=null)runCatching{
                     val silent=Notification.Builder.recoverBuilder(c,alert).setOnlyAlertOnce(true).setFullScreenIntent(null,false)
                     if(Build.VERSION.SDK_INT>=26){
@@ -138,7 +147,7 @@ class CloudAction84:BroadcastReceiver(){
             }
             return
         }
-        if(i.action!="decline")return
+        if(i.action!="decline" || Pulse87.prefs(c).getString("ring","")!=i.getStringExtra("key"))return
         val h=i.getStringExtra("peer")?:return
         val key=i.getStringExtra("key")?:return
         CloudReceiver84.dismiss(c)

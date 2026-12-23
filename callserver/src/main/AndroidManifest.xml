@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <queries><package android:name="com.sentongoharuna.pulse.camera90"/></queries>
-    <application android:label="DU Call Server 5.6" android:theme="@android:style/Theme.Material.NoActionBar"
+    <application android:label="DU Call Server 6.0" android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="false" android:usesCleartextTraffic="false">
         <activity android:name=".ServerActivity" android:exported="true">
             <intent-filter>

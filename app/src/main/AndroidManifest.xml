@@ -131,6 +131,10 @@
         <service android:name=".CloudReceiver84" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled incoming DU internet call listener with persistent pause control"/>
         </service>
+        <activity android:name=".Incoming91" android:exported="false"
+            android:showWhenLocked="true" android:turnScreenOn="true"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:launchMode="singleTask" android:theme="@android:style/Theme.Material.NoActionBar"/>
         <receiver android:name=".CloudAction84" android:exported="false"/>
         <activity android:name=".IslandLanCallActivity" android:exported="false" android:supportsPictureInPicture="true" android:resizeableActivity="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden|density"/>

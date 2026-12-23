@@ -1,0 +1,109 @@
+package com.sentongoharuna.pulse
+
+import android.app.*
+import android.content.*
+import android.graphics.*
+import android.os.*
+import android.view.*
+import android.widget.*
+import org.json.JSONObject
+
+/** No access to chats, contacts or account controls on the keyguard. */
+class Incoming91 : Activity() {
+    companion object {
+        fun screen(c:Context, e:JSONObject):PendingIntent {
+            val key=e.getString("id")
+            val i=Intent(c,Incoming91::class.java).putExtra("key",key)
+                .putExtra("peer",e.optString("from")).putExtra("until",e.optLong("until"))
+                .putExtra("video",e.optBoolean("video78")).putExtra("picture",e.optString("photo").take(8000))
+            return PendingIntent.getActivity(c,key.hashCode(),i,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
+    }
+    private val handler=Handler(Looper.getMainLooper())
+    private var key=""
+    private var peer=""
+    private var closing=false
+    private var visibleReported=false
+    private var redacted=false
+    private fun locked()=getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true
+    private fun current():Boolean = !closing && key.isNotBlank() && peer.isNotBlank() &&
+        Pulse87.prefs(this).getString("ring","")==key &&
+        intent.getLongExtra("until",0)>System.currentTimeMillis() && Cloud84.alerts(this)
+    private val monitor=object:Runnable {
+        override fun run(){
+            if(!current()){finish();return}
+            if(redacted!=locked())render()
+            handler.postDelayed(this,350)
+        }
+    }
+    override fun onCreate(b:Bundle?){
+        super.onCreate(b)
+        Cloud84.init(this)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(true);setTurnScreenOn(true)}
+        else window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        bind91()
+    }
+    override fun onNewIntent(i:Intent){super.onNewIntent(i);setIntent(i);bind91()}
+    private fun bind91(){
+        key=intent.getStringExtra("key").orEmpty()
+        peer=intent.getStringExtra("peer").orEmpty()
+        visibleReported=false
+        if(current())render() else finish()
+    }
+    override fun onStart(){super.onStart();handler.post(monitor)}
+    override fun onStop(){handler.removeCallbacks(monitor);super.onStop()}
+    override fun onWindowFocusChanged(focus:Boolean){
+        super.onWindowFocusChanged(focus)
+        if(focus && current() && !visibleReported){
+            visibleReported=true
+            val state=if(locked())"locked" else "unlocked"
+            Pulse87.timeline89(this,key,"Call screen focused · "+state)
+            CloudReceiver84.progress90(key,if(locked())"lockedScreen" else "screen")
+        }
+    }
+    private fun action(op:String){
+        if(!current()){finish();return}
+        sendBroadcast(Intent(this,CloudAction84::class.java).setAction(op).putExtra("key",key).putExtra("peer",peer))
+        if(op=="decline"){closing=true;finish()}
+    }
+    private fun render(){
+        redacted=locked()
+        val video=intent.getBooleanExtra("video",false)
+        val content=row76(true).apply{gravity=Gravity.CENTER;pad76(24,32)}
+        fun label(text:String,size:Int,color:Int=ice76){
+            content.add76(type76(text,size,color,true).apply{gravity=Gravity.CENTER},m=8)
+        }
+        label("DU   /   INCOMING "+if(video)"VIDEO" else "VOICE",15,mint76)
+        if(!redacted){
+            runCatching {
+                val bytes=android.util.Base64.decode(intent.getStringExtra("picture").orEmpty(),0)
+                val o=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                BitmapFactory.decodeByteArray(bytes,0,bytes.size,o)
+                if(o.outWidth in 1..1024 && o.outHeight in 1..1024){
+                    val photo=BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+                    content.add76(ImageView(this).apply{setImageBitmap(photo)},144,144,m=10)
+                }
+            }
+        }
+        val alias=Cloud84.saved().optString(peer)
+        label(if(redacted)"Incoming DU call" else alias.ifBlank{Cloud84.label(peer)},30)
+        if(!redacted && alias.isNotBlank())label(Cloud84.label(peer),17)
+        if(redacted)label("Unlock to see caller details",15,hint76)
+        if(video)label("Your camera stays off until you enable it",15,hint76)
+        fun choice(title:String,color:Int,go:()->Unit){
+            content.add76(btn76(title,go).apply{setTextColor(color);background=shape76(0xff122535.toInt(),color,24)},h=62,m=8)
+        }
+        choice(if(video)"Answer with voice" else "Answer",mint76){
+            if(current()){
+                startActivity(Intent(this,IslandLanCallActivity::class.java)
+                    .putExtra("ring84",key).putExtra("page","answer84")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                closing=true;finish()
+            }
+        }
+        choice("Silence",ice76){action("quiet89")}
+        choice("Decline",0xffff9999.toInt()){action("decline")}
+        setContentView(ScrollView(this).apply{isFillViewport=true;setBackgroundColor(0xff061522.toInt());addView(content)})
+    }
+}
