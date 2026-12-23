@@ -1234,7 +1234,7 @@ class IslandLanCallActivity : Activity() {
                     second.add76(deviceAction)
                     second.add76(cards)
                     second.add76(buttons(btn76("Refresh"){
-                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 6.3")
+                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 6.3.1")
                     },btn76("Pair for handoff"){if(registered)pairDevice() else show("Sign in first")}))
                     second.add76(btn76("Forget this sign-in"){
                         AlertDialog.Builder(ctx).setTitle("Clear this sign-in?")
@@ -1264,7 +1264,7 @@ class IslandLanCallActivity : Activity() {
             sub.text=when{
                 registered->"@"+mine+"   ·   "+host.text+"   ·   Encrypted"
                 profile.contains("profile")->"Saved device   ·   "+host.text
-                else->"Use a one-time invitation from DU Call Server 6.3."
+                else->"Use a one-time invitation from DU Call Server 6.3.1."
             }
             fields.visibility=if(registered)View.GONE else View.VISIBLE
             scan.visibility=fields.visibility
@@ -1304,7 +1304,7 @@ class IslandLanCallActivity : Activity() {
             if(tab!=1)return
             cards.removeAllViews();deviceAction.removeAllViews()
             if(!registered || !modern77){
-                cards.add76(note("Connect to DU Call Server 6.3 to check devices and manage access."));return
+                cards.add76(note("Connect to DU Call Server 6.3.1 to check devices and manage access."));return
             }
             if(owner77==mine)deviceAction.add76(btn76("＋   Link another phone or tablet"){
                 edit76("Link a device","","Device name",28){label->
@@ -1867,7 +1867,7 @@ class IslandLanCallActivity : Activity() {
         if(internet84){account84();return}
         val ticket=if(savedOnly)"" else key.text.toString().trim()
         val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
-        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 6.3");return}
+        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 6.3.1");return}
         if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
         if(!retry77)disconnect()
         wanted77=ticket.isEmpty() && profile.contains("profile")
@@ -2243,7 +2243,7 @@ class IslandLanCallActivity : Activity() {
         if(!registered || who !in DuDirectory.available || move.busy || link!=null){
             show("Choose an available DU number or @handle");return
         }
-        if(video!=null && who !in videoPeers78){show("Video needs Camera 92 or later open on both phones and Server 6.3");return}
+        if(video!=null && who !in videoPeers78){show("Video needs Camera 92 or later open on both phones and Server 6.3.1");return}
         if(!textOnly && !requireMic())return
         initial78=video
         prefs.edit().putString("phone.appCall.target",who)

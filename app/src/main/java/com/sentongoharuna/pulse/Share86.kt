@@ -104,6 +104,8 @@ internal class Share86(private val a:Activity,private val target:()->String={"ca
             m.setAudioSource(MediaRecorder.AudioSource.MIC);m.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             m.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);m.setAudioSamplingRate(24000);m.setAudioEncodingBitRate(48000)
             m.setOutputFile(tmp.path);m.prepare();m.start()
+            val samples=mutableListOf<Int>()
+            val expected=target()
             val start=SystemClock.elapsedRealtime()
             var pausedAt=0L
             var rested=0L
@@ -125,6 +127,17 @@ internal class Share86(private val a:Activity,private val target:()->String={"ca
                 val ok=runCatching{m.stop()}.isSuccess
                 m.release();recorder=null;main.removeCallbacksAndMessages(null);recording=null;dialog.dismiss()
                 if(!ok){stop();tell("Record for a little longer");return}
+                if(Glass93.on(a)){
+                    recording=runCatching{VoiceCut09.editor(a,tmp,samples,::stop){out->
+                        if(expected!=target() || note!=tmp){out.delete();stop();tell("Conversation changed. Nothing sent.")}
+                        else{
+                            if(out==tmp)note=null
+                            stop()
+                            send(JSONObject().put("mime","audio/mp4").put("text","Voice note.m4a"),out)
+                        }
+                    }}.getOrNull()
+                    if(recording!=null)return
+                }
                 recording=AlertDialog.Builder(a).setTitle("Send this voice note?").setMessage(format(tmp.length()))
                     .setNeutralButton("Play",null).setNegativeButton("Discard"){_,_->stop()}.setOnCancelListener{stop()}
                     .setPositiveButton("Send"){_,_->note=null;stop();send(JSONObject().put("mime","audio/mp4").put("text","Voice note.m4a"),tmp)}.show()
@@ -135,7 +148,8 @@ internal class Share86(private val a:Activity,private val target:()->String={"ca
                 if(recorder!==m)return
                 val sec=((if(pausedAt==0L)SystemClock.elapsedRealtime() else pausedAt)-start-rested)/1000
                 dialog.setMessage((if(pausedAt==0L)"Recording" else "Paused")+"   •   "+sec+" / 120 seconds")
-                if(sec>=120)finish()else main.postDelayed(this,400)
+                if(pausedAt==0L && Glass93.on(a))samples+=runCatching{m.maxAmplitude}.getOrDefault(0)
+                if(sec>=120)finish()else main.postDelayed(this,if(Glass93.on(a))100 else 400)
             }})
         }.onFailure{stop();tell("Microphone unavailable")}
     }
@@ -247,6 +261,28 @@ internal class Share86(private val a:Activity,private val target:()->String={"ca
                         }.onFailure{tell("Could not resume playback")}
                     })
                     add76(speed)
+                    if(Glass93.on(a)){
+                        val position=a.type76("Press Play to seek",14)
+                        val slider=SeekBar(a).apply{contentDescription="Playback position";isEnabled=false}
+                        slider.setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+                            override fun onProgressChanged(v:SeekBar,n:Int,user:Boolean){if(user)player?.seekTo(n)}
+                            override fun onStartTrackingTouch(v:SeekBar){}
+                            override fun onStopTrackingTouch(v:SeekBar){}
+                        })
+                        add76(position);add76(slider,h=48)
+                        slider.post(object:Runnable{
+                            override fun run(){
+                                if(!slider.isAttachedToWindow)return
+                                val p=player
+                                slider.isEnabled=p!=null
+                                if(p!=null&&!slider.isPressed)runCatching{
+                                    slider.max=p.duration;slider.progress=p.currentPosition
+                                    position.text="%.1f / %.1f seconds".format(Locale.US,slider.progress/1000.0,slider.max/1000.0)
+                                }
+                                slider.postDelayed(this,180)
+                            }
+                        })
+                    }
                 }
                 else->{
                     val text=when{

@@ -43,6 +43,7 @@ class IslandAppTelecomService : Service() {
     private var incoming = false
     private var session=""
     private var answered=false
+    private var connectedAt09=0L
     private var starting = false
     private var finishing = false
     internal fun registered75()=scope!=null && !finishing
@@ -157,10 +158,19 @@ class IslandAppTelecomService : Service() {
                 .setContentTitle("DU app call")
                 .setContentText("Open to view call details")
                 .build())
-            .setOngoing(true).setRequestPromotedOngoing(!incoming && Data76.settings(this,"live"))
+            .setOngoing(true)
+            .apply{
+                if(!incoming && connectedAt09>0){
+                    setWhen(connectedAt09);setUsesChronometer(true);setShowWhen(true)
+                    setOnlyAlertOnce(true)
+                    setShortCriticalText("DU")
+                }
+            }
+            .setRequestPromotedOngoing(!incoming && Data76.settings(this,"live"))
             .setStyle(style).build()
     }
     fun mediaConnected() {
+        if(connectedAt09==0L)connectedAt09=System.currentTimeMillis()
         if (!incoming && !answered) tasks.launch { runCatching { scope?.setActive() } }
         incoming = false
         updatePeer(peer)

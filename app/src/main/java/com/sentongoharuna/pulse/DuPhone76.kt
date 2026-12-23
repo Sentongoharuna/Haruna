@@ -201,6 +201,7 @@ class DuPhone76:Activity(){
         root.add76(View(this).apply{setBackgroundColor(line76)},-1,1)
         root.add76(navigation(),-1,63)
         refreshMatches()
+        Finish09.finish(root)
     }
     private fun dialPage():View{
         val body=row76(true)

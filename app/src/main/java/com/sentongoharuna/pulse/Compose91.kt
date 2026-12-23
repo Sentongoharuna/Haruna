@@ -66,6 +66,7 @@ internal class Scan91(private val a:Activity, private val destination:()->String
         val actions=mutableListOf("Take page photo","Choose page image")
         if(pages.size==8)actions.clear()
         if(pages.isNotEmpty())actions.addAll(listOf("Review last page","Remove last page","Create PDF"))
+        if(pages.isNotEmpty()&&Glass93.on(a))actions.add(0,"Edit and arrange pages")
         AlertDialog.Builder(a).setTitle("Scan to PDF · "+pages.size+" / 8 pages")
             .setItems(actions.toTypedArray()){_,n->
                 when(actions[n]){
@@ -73,6 +74,7 @@ internal class Scan91(private val a:Activity, private val destination:()->String
                     "Choose page image"->pick()
                     "Review last page"->review()
                     "Remove last page"->{pages.removeAt(pages.lastIndex).delete();source()}
+                    "Edit and arrange pages"->arrange()
                     "Create PDF"->pdf()
                 }
             }.setNegativeButton("Discard"){_,_->clear()}.setOnCancelListener{clear()}.show()
@@ -164,6 +166,51 @@ internal class Scan91(private val a:Activity, private val destination:()->String
         if(document)d.setPositiveButton("Keep page"){_,_->source()}.setNegativeButton("Remove"){_,_->pages.removeAt(pages.lastIndex).delete();source()}
         else d.setPositiveButton("Send copy"){_,_->deliver(f,"Photo.jpg","image/jpeg")}.setNegativeButton("Cancel"){_,_->clear()}
         d.show()
+    }
+    private fun arrange(){
+        if(!valid()){clear();return}
+        AlertDialog.Builder(a).setTitle("Choose a page").setNegativeButton("Back"){_,_->source()}
+            .setOnCancelListener{source()}.setItems(pages.indices.map{"Page ${it+1}"}.toTypedArray()){_,i->
+            if(!valid()||i !in pages.indices)return@setItems
+            val original=pages[i]
+            val actions=mutableListOf("Rotate right","Rotate left","Trim margins 5%","Black and white")
+            if(i>0)actions.add("Move earlier")
+            if(i<pages.lastIndex)actions.add("Move later")
+            actions.add("Remove page")
+            val preview=ImageView(a).apply{
+                setImageBitmap(BitmapFactory.decodeFile(original.path,BitmapFactory.Options().apply{inSampleSize=3}))
+                adjustViewBounds=true;maxHeight=a.resources.displayMetrics.heightPixels/3
+            }
+            val box=a.row76(true).apply{background=Glass93.panel(a);pad76(8);add76(preview)}
+            val dialog=AlertDialog.Builder(a).setTitle("Page ${i+1} of ${pages.size}")
+                .setView(ScrollView(a).apply{addView(box)})
+                .setNegativeButton("Back"){_,_->source()}.setOnCancelListener{source()}.create()
+            for(action in actions)box.add76(a.btn76(action){
+                dialog.dismiss()
+                if(valid()&&pages.getOrNull(i)==original)when(action){
+                    "Remove page"->{pages.removeAt(i).delete();source()}
+                    "Move earlier","Move later"->{java.util.Collections.swap(pages,i,i+if(action=="Move earlier")-1 else 1);arrange()}
+                    else->produce(".jpg",{out->
+                        val b=requireNotNull(BitmapFactory.decodeFile(original.path))
+                        val result=when(action){
+                            "Trim margins 5%"->Bitmap.createBitmap(b,b.width/20,b.height/20,b.width-2*(b.width/20),b.height-2*(b.height/20))
+                            "Black and white"->Bitmap.createBitmap(b.width,b.height,Bitmap.Config.ARGB_8888).also{
+                                val paint=Paint().apply{colorFilter=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(0f)})}
+                                Canvas(it).drawBitmap(b,0f,0f,paint)
+                            }
+                            else->Bitmap.createBitmap(b,0,0,b.width,b.height,Matrix().apply{
+                                postRotate(if(action=="Rotate right")90f else -90f)
+                            },true)
+                        }
+                        try{out.outputStream().use{check(result.compress(Bitmap.CompressFormat.JPEG,94,it))}}
+                        finally{result.recycle();if(result!==b)b.recycle()}
+                    }){out->
+                        if(pages.getOrNull(i)==original){pages[i]=out;original.delete();arrange()}else out.delete()
+                    }
+                }else clear()
+            },m=2)
+            dialog.show()
+        }.show()
     }
     private fun pdf(){
         val files=pages.toList()

@@ -60,6 +60,14 @@ internal fun View.tap76(fn:()->Unit){
     }
 }
 internal fun Context.btn76(title:String,fn:()->Unit)=type76(title,14,mint76,true).apply{
+    if(Glass93.on(context)){
+        accessibilityDelegate=object:View.AccessibilityDelegate(){
+            override fun onInitializeAccessibilityNodeInfo(host:View,info:android.view.accessibility.AccessibilityNodeInfo){
+                super.onInitializeAccessibilityNodeInfo(host,info);info.className=Button::class.java.name
+            }
+        }
+        if(Glass93.get(context,"type")>0)textSize=if(Glass93.get(context,"type")==1)16f else 18f
+    }
     minHeight=dp76(48);pad76(7,4);gravity=Gravity.CENTER;maxLines=2;background=if(Island89.on(context))Island89.skin(context)else shape76(slate76,line76,15);tap76(fn)
 }
 internal fun Context.badge76(who:Person76,big:Boolean=false,side:Int=44):TextView{

@@ -178,7 +178,7 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
         val islandTitle=label("Live Cut Director", 22f, white, true)
         if(Glass93.on(this)){
             root.background=Glass93.canvas(this)
-            GlassIsland93.attach(islandTitle,this,"Live Cut Director")
+            Finish09.header(islandTitle,this,"Live Cut Director")
         }
         root.addView(islandTitle)
         val tabs = LinearLayout(this)
@@ -1050,6 +1050,7 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
     private fun label(value: String, size: Float, color: Int, bold: Boolean): TextView = TextView(this).apply {
         text = value
         textSize = size
+        Finish09.type(this)
         setTextColor(color)
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
@@ -1072,9 +1073,14 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
         typeface = Typeface.DEFAULT
         isAllCaps = false
         background = rounded(DevelopUgandaFivemods8Theme.surface, accent, 12, 1)
+        if(Glass93.on(context)){
+            backgroundTintList=null
+            background=Glass93.action(context,accent=accent)
+            textSize=11f;Finish09.type(this)
+        }
         WorkflowTouch.bind(this, WorkflowTouch.Group.ACTIONS)
         setOnClickListener {
-            if (gridMotionEnabled && directorMotionEnabled) {
+            if (gridMotionEnabled && directorMotionEnabled && !Glass93.reduced(context)) {
                 animate().scaleX(0.96f).scaleY(0.96f).setDuration(70L).withEndAction {
                     animate().scaleX(1f).scaleY(1f).setDuration(110L).start()
                 }.start()
@@ -1088,6 +1094,8 @@ class DevelopUgandaV264LiveCutDirectorActivity : AppCompatActivity() {
         setColor(fill)
         cornerRadius = dp(radius).toFloat()
         setStroke(dp(strokeWidth), stroke)
+        if(Glass93.on(this@DevelopUgandaV264LiveCutDirectorActivity) && radius>=10 && strokeWidth>0)
+            Glass93.tint(this@DevelopUgandaV264LiveCutDirectorActivity,this,radius,stroke)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt().coerceAtLeast(1)

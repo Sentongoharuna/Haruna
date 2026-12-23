@@ -617,7 +617,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         if(Glass93.on(this)){
             stripScroll.background=Glass93.panel(this,18)
             assemblyView.fontFeatureSettings="tnum"
-            GlassIsland93.attach(assemblyView,this,"Timeline")
+            Finish09.header(assemblyView,this,"Timeline")
         }
         clipStrip = LinearLayout(this)
         musicLane = action("Music", DevelopUgandaFivemods8Theme.accent) {
@@ -1056,6 +1056,18 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         contextTools = LinearLayout(this).apply { tag = "editor_context_tools" }
         frameControls = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         frameReadout = label("", 12f, DevelopUgandaFivemods8Theme.content, true).apply { gravity = Gravity.CENTER; tag = "editor_frame" }
+        if(Glass93.on(this)){
+            frameReadout.background=Glass93.panel(this)
+            frameReadout.contentDescription="Frame navigation. Tap for precise movement"
+            frameReadout.tap76{
+                if(assemblyClips.getOrNull(assemblySelectedIndex)?.let{indexes.get(it.uri)}==null){
+                    info76("Frame navigation","Select an indexed video clip first.")
+                }else{
+                    val steps=listOf(-30,-10,-1,1,10,30)
+                    pick76("Move by frames",steps.map{if(it>0)"+$it" else it.toString()}){stepFrame(steps[it])}
+                }
+            }
+        }
         fun frameButton(delta: Int) = action(if (delta < 0) "‹" else "›", DevelopUgandaFivemods8Theme.content) {
             stepFrame(delta)
         }.apply { contentDescription = if (delta < 0) "Previous frame" else "Next frame"; textSize = 20f }
@@ -4240,7 +4252,9 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
                     )
                 }
 
+            Finish09.action(this)
             setOnClickListener { view ->
+                if(Glass93.on(context))Glass93.feedback(view)
                 DevelopUgandaV28012SafeActions.run(view.context, "EDITOR BUTTON") { click.invoke() }
             }
         }
@@ -4254,6 +4268,7 @@ class DevelopUgandaEditorActivity : AppCompatActivity() {
         TextView(this).apply {
             text = value
             textSize = sp
+            Finish09.type(this)
             setTextColor(color)
 
             typeface =

@@ -16,7 +16,14 @@ class DeskWidget86:AppWidgetProvider(){
             val h=o.getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,195)
             val w=o.getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,276)
             val compact=if(w<100)1 else if(h<98)2 else if(w<210)4 else 0
-            m.updateAppWidget(id,render(c,if(h<153)0 else if(h<236)1 else 2,compact))
+            if(Build.VERSION.SDK_INT>=31 && Glass93.on(c)){
+                val variants=linkedMapOf<android.util.SizeF,RemoteViews>()
+                for((width,height) in listOf(44 to 44,100 to 44,100 to 98,210 to 98,210 to 153,210 to 236)){
+                    val (size,style)=Order09.widget(width,height)
+                    variants[android.util.SizeF(width.toFloat(),height.toFloat())]=render(c,size,style)
+                }
+                m.updateAppWidget(id,RemoteViews(variants))
+            }else m.updateAppWidget(id,render(c,if(h<153)0 else if(h<236)1 else 2,compact))
         }
     }
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,o:Bundle){onUpdate(c,m,intArrayOf(id))}

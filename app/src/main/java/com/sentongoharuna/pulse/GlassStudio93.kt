@@ -22,7 +22,7 @@ class GlassStudio93:Activity(){
     private val tabs=listOf("Style","Island","Access","Backup")
     private val groups=listOf(
         listOf("palette","opacity","light","edge","round","blur"),
-        listOf("level","size","anchor","reach","double","icons","spacing"),
+        listOf("level","rank","size","anchor","reach","double","icons","spacing"),
         listOf("power","pace","type","contrast","touch","caption","captionBack"),emptyList())
     private val notes=mapOf(
         "opacity" to "Choose Opaque for visibility outdoors. Clear reveals more of the image behind open controls.",
@@ -40,9 +40,10 @@ class GlassStudio93:Activity(){
         "captionBack" to "Try Black for bright scenes or busy backgrounds.",
         "blur" to "Android 12+ on supported displays. Saving power, active recording or high heat disables backdrop blur.",
         "power" to "Efficiency uses solid panels and reduces motion. Ultra allows a stronger blur on supported hardware.",
-        "contrast" to "Use solid surfaces and pronounced edges. Camera monitoring and phone controls retain dark backplates.",
+        "contrast" to "Use solid surfaces and pronounced edges. Camera monitoring retains a dark backplate.",
         "reach" to "Places the expanded Island within thumb reach. Width is limited by available screen space.",
         "palette" to "Preview the finish above. Camera preview colours and exported footage stay unchanged.",
+        "rank" to "Choose an order for the four categories. Incoming calls always take precedence.",
         "level" to "Choose the first view shown when opening the DU Island.",
         "double" to "Available on the Island status strip. All shortcuts also have visible buttons."
     )
@@ -79,6 +80,13 @@ class GlassStudio93:Activity(){
         }
         fun action(t:String,hot:Boolean=false,fn:()->Unit)=word(t,14,if(hot)sw.accent else sw.text).apply{
             minHeight=dp76(48);gravity=Gravity.CENTER;isSelected=hot;background=face(hot)
+            isFocusable=true
+            accessibilityDelegate=object:View.AccessibilityDelegate(){
+                override fun onInitializeAccessibilityNodeInfo(host:View,info:android.view.accessibility.AccessibilityNodeInfo){
+                    super.onInitializeAccessibilityNodeInfo(host,info)
+                    info.className=Button::class.java.name
+                }
+            }
             setOnClickListener{scroll=scroller.scrollY;Glass93.feedback(this);fn()}
         }
         val root=row76(true).apply{setBackgroundColor(sw.page);pad76(10,6)}

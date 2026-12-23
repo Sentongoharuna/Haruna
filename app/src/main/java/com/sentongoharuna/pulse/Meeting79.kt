@@ -180,7 +180,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             .setNegativeButton("Cancel",null).show()
     }
     private fun join(room:String,voiceKey:String="",large:Boolean=false){
-        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 6.3 and finish any other call");return}
+        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 6.3.1 and finish any other call");return}
         if(!canShare()){show("Return to the unlocked phone and finish recording first");return}
         pending=if(voiceKey.isNotEmpty())"voice."+voiceKey else room.ifEmpty{"new"}
         val request=packet(if(voiceKey.isNotBlank())"voice93" else if(room.isEmpty())"create" else "join",room)
@@ -192,7 +192,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     }
     fun create()=join("")
     fun start(){
-        if(!a.canJoin79()){show("Sign in to DU Call Server 6.3 first");return}
+        if(!a.canJoin79()){show("Sign in to DU Call Server 6.3.1 first");return}
         val ok=a.groupMic79()
         val dialog=AlertDialog.Builder(a).setTitle("Start a group call")
             .setMessage("Invite up to seven online people. Your camera and microphone start off. "+

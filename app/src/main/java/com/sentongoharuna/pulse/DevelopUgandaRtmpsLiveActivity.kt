@@ -248,7 +248,7 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         detailView = label("DESTINATION • NOT SET", 11f, DevelopUgandaFivemods8Theme.contentDim)
         if(Glass93.on(this)){
             console.background=Glass93.panel(this,20)
-            GlassIsland93.attach(stateView,this,"Live broadcast")
+            Finish09.header(stateView,this,"Live broadcast")
         }
         console.addView(stateView)
         tierIndex=Field58.index(this,Cam19.LIVE,"tier62",tiers.size)
@@ -338,6 +338,9 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
         gravity = Gravity.CENTER
         contentDescription = value.replace('\n', ' ')
         DevelopUgandaFivemods8Theme.applyTypeScale(this, 16f)
+        if(Glass93.on(context)){
+            background=Glass93.panel(context,16);Finish09.type(this)
+        }
     }
 
     private fun action(value: String, weight: DevelopUgandaButtonWeight, action: () -> Unit) =
@@ -353,7 +356,8 @@ class DevelopUgandaRtmpsLiveActivity : AppCompatActivity(), ConnectChecker, Surf
                 weight,
                 DevelopUgandaModeProfiles.forPage(DevelopUgandaCameraPage.LIVE).chromeAccentColor,
             )
-            setOnClickListener { action() }
+            Finish09.action(this)
+            setOnClickListener { if(Glass93.on(context))Glass93.feedback(it);action() }
         }
 
     private fun updateUplinkMeterVisibility() {

@@ -189,6 +189,30 @@ internal class LightScopeDeck(
     private val tracksTab = button("Tracks", "tool03_field_tracks") { selectFieldMode(FieldMode.TRACKS) }
     private val reliefTab = button("Relief", "tool03_field_relief") { selectFieldMode(FieldMode.RELIEF) }
     private var scopeMode = ScopeMode.SURFACE
+    private val sizes09 by lazy{camera.duSharedPreferences("scope.heights09",0)}
+    private val scale09 by lazy{android.widget.SeekBar(camera).apply{
+        max=24
+        tag="scope09_height"
+        setOnSeekBarChangeListener(object:android.widget.SeekBar.OnSeekBarChangeListener{
+            override fun onProgressChanged(v:android.widget.SeekBar,n:Int,user:Boolean){
+                if(user){
+                    sizes09.edit().putInt(key09(),n).apply()
+                    resize09()
+                }
+            }
+            override fun onStartTrackingTouch(v:android.widget.SeekBar){}
+            override fun onStopTrackingTouch(v:android.widget.SeekBar){}
+        })
+    }}
+    private fun key09()=scopeMode.name+if(scopeMode==ScopeMode.FIELD)fieldMode.name else ""
+    private fun resize09(){
+        val step=sizes09.getInt(key09(),10).coerceIn(0,24)
+        val height=218+12*step
+        scale09.progress=step
+        scale09.contentDescription="Scope height $height dp"
+        val visible=listOf(graph,fieldView,relief).firstOrNull{it.visibility==VISIBLE}?:return
+        visible.layoutParams=visible.layoutParams.apply{this.height=dp(height)}
+    }
     private val graph = LightScopeChart(context, cyan, amber).apply { tag = "tool03_scope_histogram" }
     private var reference: LightScopeState? = null
     private var sweep: LightScopeSweep? = null
@@ -266,6 +290,14 @@ internal class LightScopeDeck(
         graphColumn.addView(graph, LayoutParams(-1, dp(338)))
         graphColumn.addView(fieldView, LayoutParams(-1, dp(338)))
         graphColumn.addView(relief, LayoutParams(-1, dp(338)))
+        if(Glass93.on(context)){
+            val sizing=LinearLayout(context)
+            sizing.addView(scale09,LayoutParams(0,dp(48),1f))
+            sizing.addView(button("Reset height","scope09_reset"){
+                sizes09.edit().remove(key09()).apply();resize09()
+            })
+            addRow(graphColumn,sizing)
+        }
         addRow(graphColumn, chartCaption)
         addRow(readings, live)
         addRow(readings, delta)
@@ -303,6 +335,7 @@ internal class LightScopeDeck(
         fieldView.visibility = if (mode == ScopeMode.FIELD && fieldMode != FieldMode.RELIEF) VISIBLE else GONE
         relief.visibility = if (mode == ScopeMode.FIELD && fieldMode == FieldMode.RELIEF) VISIBLE else GONE
         graph.visibility = if (mode == ScopeMode.FIELD) GONE else VISIBLE
+        if(Glass93.on(context))resize09()
         for ((tab, choice) in listOf(historyTab to ScopeMode.SURFACE, trailsTab to ScopeMode.TRAILS,
                 fieldTab to ScopeMode.FIELD, histogramTab to ScopeMode.COMPARE)) {
             markSelected(tab, choice == mode)

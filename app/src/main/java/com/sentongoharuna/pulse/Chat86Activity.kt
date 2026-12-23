@@ -426,6 +426,7 @@ class Chat86Activity:Activity(){
             else->home()
         }
         snapshot=-1;refresh()
+        Finish09.finish(root)
         if(active){main.removeCallbacks(pulse);main.post(pulse)}
     }
     private fun home(){
@@ -570,11 +571,20 @@ class Chat86Activity:Activity(){
         timeline=row76(true);scroll!!.addView(timeline);dialog.add76(scroll!!,-1,0,1f)
         if(reply.isNotBlank())dialog.add76(btn76("Reply   /   "+reply.take(38)+"   ×"){reply="";source91="";draw()},h=43)
         val row=row76()
-        row.add76(icon("plus","Attach or record"){attach()},40,50)
+        val glassComposer=Glass93.on(this)
+        if(glassComposer){row.background=Glass93.panel(this,26);row.pad76(3,4);row.gravity=Gravity.CENTER_VERTICAL}
+        row.add76(icon("plus","Attach or record"){attach()},if(glassComposer)48 else 40,50)
         val input=EditText(this).apply{
             tag="draft86";hint="Message";setTextColor(ice76);setHintTextColor(hint76);setText(draft);textSize=16f
             setSelection(text.length);maxLines=4;minHeight=dp76(47)
             background=shape76(slate76,line76,19);pad76(13,9)
+            if(glassComposer){
+                background=Glass93.panel(context,18)
+                setTextColor(Glass93.ink(context).text)
+                setHintTextColor(Glass93.ink(context).accent)
+                contentDescription="Message, up to 3500 characters"
+                minHeight=dp76(48)
+            }
             filters=arrayOf(InputFilter.LengthFilter(3500))
             addTextChangedListener(object:TextWatcher{
                 override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
@@ -590,7 +600,9 @@ class Chat86Activity:Activity(){
                 Mail86.send(compose86(peers,title86,room).put("text",s).put("reply",reply).put("replyId",source91).put("rich92",true))
                 input.setText("");if(reply.isNotBlank()){reply="";source91="";draw()}
             }
-        }.apply{tag="send86"},65,47,0f,3)
+        }.apply{tag="send86"
+            if(glassComposer){background=Glass93.action(context,primary=true);contentDescription="Send message"}
+        },if(glassComposer)76 else 65,if(glassComposer)52 else 47,0f,3)
         dialog.add76(row)
         if(wide){
             val side=pane(mainPanel,.42f)
@@ -671,7 +683,7 @@ class Chat86Activity:Activity(){
             val rows=Mail86.list(id,n)
             Mail86.ui{
                 if(rev!=epoch||isDestroyed||user!=owner)return@ui
-                if(id.isBlank())renderList(rows)else renderMessages(rows)
+                if(id.isBlank()){renderList(rows);directory?.let{Finish09.finish(it)}}else renderMessages(rows)
             }
         }
     }
@@ -779,6 +791,7 @@ class Chat86Activity:Activity(){
             }
             val state=listOfNotNull(if(j.optBoolean("pinned"))"Pinned" else null,if(j.optBoolean("edited"))"Edited" else null,longTime86(j.getLong("time"))).joinToString(" · ")
             bubble.add76(line(state+receipt,11,if(mine)mint76 else hint76))
+            Finish09.finish(bubble)
             bubble.tap76{if(file)share.preview(j)else actions(j)}
             bubble.setOnLongClickListener{actions(j);true}
             if(!j.optBoolean("deleted")){

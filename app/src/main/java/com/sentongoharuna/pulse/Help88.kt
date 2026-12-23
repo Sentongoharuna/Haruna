@@ -101,10 +101,20 @@ internal object Check88{
             Relay85.relayCount==0->"No dedicated relay reported. Try a different network if video fails."
             else->"Check that both people have enabled video."
         }
+        val promotion=when{
+            !Data76.settings(a,"live")->"off in Phone settings"
+            Build.VERSION.SDK_INT<36->"managed by phone software"
+            alerts?.canPostPromotedNotifications()!=true->"Android Live Updates off"
+            else->{
+                val showing=runCatching{alerts.activeNotifications.any{it.id==308 && (it.notification.flags and Notification.FLAG_PROMOTED_ONGOING)!=0}}.getOrDefault(false)
+                if(showing)"ongoing call promoted by Android" else "allowed · phone decides placement"
+            }
+        }
         return listOf("Microphone   ·   "+access(Manifest.permission.RECORD_AUDIO)+"   /   "+sound,
             "Call output   ·   "+call.audioRoute,"Camera   ·   "+access(Manifest.permission.CAMERA),
             "Internet   ·   "+route,"DU alerts   ·   "+Pulse87.readiness(a),
             "Battery   ·   "+battery,"Lock screen   ·   "+locked,
+            "Live calls   ·   "+promotion,
             "Last mailbox check   ·   "+Pulse87.last(a),
             "Listener   ·   "+if(Cloud84.listener)"running" else "inactive",
             "Android push   ·   "+if(Relay85.push)"registered" else "unconfirmed",
@@ -130,6 +140,16 @@ internal object Check88{
         shortcuts.add76(a.btn76("Permissions"){settings(false)},0,48,1f,2)
         shortcuts.add76(a.btn76("Alerts"){settings(true)},0,48,1f,2)
         body.add76(shortcuts)
+        if(Build.VERSION.SDK_INT>=36){
+            body.add76(a.btn76("Live Updates and Samsung Now Bar"){
+                runCatching{a.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,a.packageName))}.onFailure{settings(true)}
+            },h=52)
+        }else if(Build.MANUFACTURER.equals("samsung",true)){
+            body.add76(a.btn76("Samsung Now Bar help"){
+                a.info76("Live calls","In Settings, search for Now bar. Check Live notifications and DU call alerts. Available apps and placement depend on the One UI version.")
+            },h=52)
+        }
         if(Build.VERSION.SDK_INT>=26 && a.getSystemService(NotificationManager::class.java)?.getNotificationChannel("du84.calls")!=null){
             body.add76(a.btn76("Incoming DU calls · pop-up and sound"){
                 runCatching{a.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

@@ -142,7 +142,7 @@ class GalleryActivity : AppCompatActivity() {
         header.addView(button("‹", "Back") { onBackPressedDispatcher.onBackPressed() }, dp(48), -2)
         header.addView(label(if (item == null) "Gallery" else if (video) "Gallery · Video" else "Gallery · Photo").apply {
             tag = "du_page_title"
-            if(Glass93.on(context))GlassIsland93.attach(this,this@GalleryActivity,"Gallery")
+            if(Glass93.on(context))Finish09.header(this,this@GalleryActivity,"Gallery")
             WorkflowMenuStyle.heading(this, compact = true)
             setPadding(dp(8), 0, dp(4), 0)
         }, weight())

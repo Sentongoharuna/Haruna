@@ -48,20 +48,22 @@ internal object GlassIsland93 {
         val call=IslandAppCallState
         val sample=SignalLights.read(a)
         val lines=mutableListOf<Line>()
+        val sections=List(4){mutableListOf<Line>()}
         if(call.stage==IslandAppCallState.Stage.RINGING)lines+=Line("Incoming DU call")
-        for((warning,_)in sample.flags(false,1))lines+=Line(warning)
-        if(ModeFaces.session()!=null)lines+=Line("Camera session active")
+        for((warning,_)in sample.flags(false,1))sections[0]+=Line(warning)
+        if(ModeFaces.session()!=null)sections[2]+=Line("Camera session active")
         if(call.stage==IslandAppCallState.Stage.ACTIVE){
             val time=DateUtils.formatElapsedTime(((System.currentTimeMillis()-call.startedAt)/1000).coerceAtLeast(0))
-            lines+=Line("DU call  ·  "+time+"  ·  "+if(call.muted)"Muted" else call.audioRoute)
-            if(call.quality90.isNotBlank())lines+=Line(call.quality90.take(90))
+            sections[1]+=Line("DU call  ·  "+time+"  ·  "+if(call.muted)"Muted" else call.audioRoute)
+            if(call.quality90.isNotBlank())sections[1]+=Line(call.quality90.take(90))
         }
-        if(call.stage==IslandAppCallState.Stage.CONNECTING)lines+=Line("Connecting call")
+        if(call.stage==IslandAppCallState.Stage.CONNECTING)sections[1]+=Line("Connecting call")
         val page=DevelopUgandaModeProfiles.selected(a).page
         val list=DevelopUgandaDeliveryQueue.items(a)
         IslandActivityCentre.lines(page,IslandOptions(WorkflowSetup.prefs(a),page),list).forEach{entry->
-            lines+=Line(entry,Regex("""(\d{1,3})%""").find(entry)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0,100)?:-1)
+            sections[3]+=Line(entry,Regex("""(\d{1,3})%""").find(entry)?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(0,100)?:-1)
         }
+        for(i in Order09.order(Glass93.get(a,"rank")))lines.addAll(sections[i])
         lines+=Line(Pulse87.route(a)+"  ·  "+sample.power+" battery")
         lines+=Line(sample.space+" free  ·  Heat "+sample.thermal)
         return lines
@@ -78,11 +80,14 @@ internal object GlassIsland93 {
         var data=read(a)
         val dialog=Dialog(a)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val root=a.row76(true).apply{background=Glass93.panel(a,28);pad76(12,10)}
+        val root=a.row76(true).apply{background=Finish09.island(a);pad76(12,10)}
         fun label(t:String,large:Boolean=false)=a.type76(t,if(large)textSize+2 else textSize,if(large)sw.text else sw.accent,true)
             .apply{maxLines=4;pad76(4,5)}
         val rail=a.row76().apply{background=Glass93.panel(a,24);pad76(6,0)}
         val status=label("",true).apply{minHeight=a.dp76(54);tag="glass93.status"}
+        status.isFocusable=true
+        status.accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_NONE
+        status.setOnLongClickListener{dialog.dismiss();GlassStudio93.open(a);true}
         val track=Track(a)
         val body=a.row76(true)
         val scroll=ScrollView(a).apply{addView(body)}
@@ -100,6 +105,7 @@ internal object GlassIsland93 {
             index=index.coerceIn(0,data.lastIndex)
             val selected=data[index]
             status.text=selected.text
+            status.contentDescription=selected.text+". Change Island size. Hold for appearance"
             track.visibility=if(selected.progress<0)View.GONE else View.VISIBLE
             track.value=selected.progress;track.invalidate()
             rows.maxLines=if(level>=3)16 else 4
@@ -197,11 +203,13 @@ internal object GlassIsland93 {
                         },0,-2,1f,gap)
                         results.add76(line)
                     }
+                    Finish09.finish(results)
                 }
                 if(level==4){body.add76(search,m=gap);search.doAfterTextChanged{populate(it.toString())}}
                 body.add76(results);populate("")
             }
             display()
+            Finish09.finish(root)
             if(dialog.isShowing&&Island89.motion(a)){
                 body.alpha=.65f;body.animate().alpha(1f).setDuration(if(p["pace"]==1)100 else 210).start()
             }

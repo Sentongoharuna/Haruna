@@ -121,15 +121,45 @@ internal fun DuPhone76.recent76():View{
     val head=row76();head.add76(title("Recent"),0,54,1f)
     head.add76(btn76("SIM usage"){usage76()},110,44);col.add76(head)
     if(!Data76.allow(this,Manifest.permission.READ_CALL_LOG))col.add76(btn76("Allow call history"){requestPermissions(arrayOf(Manifest.permission.READ_CALL_LOG),763)})
-    col.add76(section("Calls on this phone"))
-    val shown=events.take(100)
+    val glass=Glass93.on(this)
+    col.add76(section(if(glass)"SIM and DU calls" else "Calls on this phone"))
+    val history=if(glass){Cloud84.init(this);Cloud84.history()}else org.json.JSONArray()
+    val entries=(0 until history.length()).mapNotNull { history.optJSONObject(it) }.filter{it.optString("h").isNotBlank()}
+    val hide=IslandPhone78.boolean(this,"hideHistory",false)
+    val shown=Order09.merge(events.map{it.at},entries.map{it.optLong("when")})
+
     if(shown.isEmpty())col.add76(type76("Your recent calls will appear here.",15,hint76).apply{pad76(6,15)})
-    for(e in shown){
+    for((internet,index) in shown){
+        if(internet){
+            val entry=entries[index]
+            val who=entry.optString("h")
+            val label=if(hide)"Private caller" else Cloud84.saved().optString(who).ifBlank{Cloud84.label(who)}
+            val kind=entry.optString("what")
+            val at=Data76.stamp(entry.optLong("when"))
+            val row=row76(true).apply{
+                background=Glass93.panel(context,18);pad76(14,8)
+                add76(type76(label,16,ice76,true))
+                add76(type76("DU · $kind · $at",13,if(kind=="Missed")warm76 else mint76))
+                tap76{
+                    if(hide)tell("Turn off hidden history to use this record")
+                    else pick76(label,listOf("DU call","DU message","DU log")){action->
+                        when(action){
+                            0->open(IslandLanCallActivity::class.java){putExtra("target",who)}
+                            1->startActivity(Chat86Activity.direct(this@recent76,who))
+                            else->startActivity(DeskWidget86.launch(this@recent76,"log"))
+                        }
+                    }
+                }
+            }
+            col.add76(row,-1,-2,0f,3)
+            continue
+        }
+        val e=events[index]
         val p=people.find{it.key==IslandPhone67.number(e.number)} ?:Person76(-1,e.label.ifBlank{e.number.ifBlank{"Private caller"}},e.number)
         val kind=when(e.kind){1->"Incoming";2->"Outgoing";3->"Missed";5->"Declined";6->"Blocked";else->"Call"}
         val hide=IslandPhone78.boolean(this,"hideHistory",false)
         val visible=if(hide)Person76(-1,"Private caller","") else p
-        col.add76(personRow(visible,kind+"  ·  "+Data76.stamp(e.at),e.kind==3){
+        col.add76(personRow(visible,(if(glass)"SIM · " else "")+kind+"  ·  "+Data76.stamp(e.at),e.kind==3){
             if(e.number.isNotBlank())pick76("Call options",listOf("Call back","Set callback reminder","View timeline","Choose temporary block")){
                 when(it){0->use(p);1->remind76(e.number);2->profile(p);else->screenPerson76(e.number)}
             }

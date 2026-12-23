@@ -262,4 +262,18 @@ internal fun proof86(test:Instrumentation,app:Context){
         check(Mail86.list(room).count{it.str("from")==peer}>=2)
     }finally{ui{Glass93.save(app,before)}}
     mark("Both bases restored")
+    val src09=File.createTempFile("voice09",".m4a",app.cacheDir)
+    val out09=File.createTempFile("trim09",".m4a",app.cacheDir)
+    try{
+        test.context.assets.open("tone56.m4a").use{input->src09.outputStream().use{input.copyTo(it)}}
+        check(runCatching{VoiceCut09.cut(src09,out09,850,600)}.isFailure)
+        VoiceCut09.cut(src09,out09,200,950)
+        val meta=android.media.MediaMetadataRetriever()
+        try{
+            meta.setDataSource(out09.path)
+            val length=meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            check(length!=null&&length in 650L..850L){"Unexpected trim duration $length"}
+        }finally{meta.release()}
+    }finally{src09.delete();out09.delete()}
+    mark("Trimmed AAC sample and checked duration")
 }

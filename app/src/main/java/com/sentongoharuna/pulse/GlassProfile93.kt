@@ -20,6 +20,7 @@ internal object GlassProfile93 {
         "reach" to Option("Reach",listOf("Centre","Left","Right")),
         "anchor" to Option("Expanded Island position",listOf("Bottom","Top","Centre")),
         "size" to Option("Island width",listOf("Standard","Narrow","Wide")),
+        "rank" to Option("Activity priority",Order09.ranks.map{row->row.joinToString(" › "){listOf("Alerts","Calls","Camera","Transfers")[it]}}),
         "level" to Option("Opening view",listOf("Micro","Compact","Standard","Expanded","Console"),2),
         "double" to Option("Double tap",listOf("Call check","Messages","Transfers","Appearance")),
         "blur" to Option("Backdrop blur",listOf("Automatic","Off")),
@@ -31,8 +32,9 @@ internal object GlassProfile93 {
         (values[key] as? Int)?.takeIf{it in entry.labels.indices}?:entry.initial
     }
     fun decode(values:Map<String,*>):Map<String,Int>{
-        require(values.keys==options.keys)
-        return clean(values).also{require(it==values)}
+        val migrated=if(values.keys==options.keys-"rank")values+("rank" to 0)else values
+        require(migrated.keys==options.keys)
+        return clean(migrated).also{require(it==migrated)}
     }
     fun budget(power:Int,saver:Boolean,hot:Boolean,recording:Boolean)=
         if(saver || hot || recording)2 else power

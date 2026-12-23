@@ -2,6 +2,8 @@ package com.sentongoharuna.pulse
 
 import android.app.*
 import android.content.*
+import android.widget.CompoundButton
+import android.widget.SeekBar
 import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.*
@@ -88,7 +90,14 @@ internal object Glass93 {
     }
     fun feedback(v:View){
         val mode=get(v.context,"touch")
-        if(mode!=2)v.performHapticFeedback(if(mode==1)HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.VIRTUAL_KEY)
+        if(mode==2 || !v.isEnabled)return
+        val kind=when{
+            mode==1->HapticFeedbackConstants.LONG_PRESS
+            Build.VERSION.SDK_INT>=30 && v is CompoundButton->if(v.isChecked)HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.REJECT
+            Build.VERSION.SDK_INT>=34 && v is SeekBar->HapticFeedbackConstants.SEGMENT_TICK
+            else->HapticFeedbackConstants.VIRTUAL_KEY
+        }
+        v.performHapticFeedback(kind)
     }
     fun blur(c:Context,w:Window?,p:Map<String,Int> = config(c)){
         if(Build.VERSION.SDK_INT>=31 && w!=null){

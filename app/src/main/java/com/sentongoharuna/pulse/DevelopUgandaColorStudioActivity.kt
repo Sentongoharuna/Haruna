@@ -120,12 +120,12 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
                 .onFailure { engine.setSelectedMenuIndex(this,scope,1) }
         }
         reference = LutCameraFrame.read(intent.getStringExtra(EXTRA_FRAME)) ?: colourChart()
-        val root = column().apply { setBackgroundColor(ink) }
+        val root = column().apply { if(Glass93.on(context))background=Glass93.canvas(context)else setBackgroundColor(ink) }
         val title = row()
         val islandTitle=label("LUT studio", 25, white, true)
         if(Glass93.on(this)){
             title.background=Island89.header(this)
-            GlassIsland93.attach(islandTitle,this,"Colour studio")
+            Finish09.header(islandTitle,this,"Colour studio")
         }
         title.addView(islandTitle, weight())
         if (clipUri != null) {
@@ -261,7 +261,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
                 val active = selected == index + 2
                 val card = row().apply {
                     tag = "studio_look_${profile.id}"
-                    background = shape(surface, if (active) accent else line)
+                    background = if(Glass93.on(context))Glass93.panel(context,18,accent,active)else shape(surface, if (active) accent else line)
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(9),dp(7),dp(8),dp(7))
                     isFocusable = true; isSelected = active
@@ -514,6 +514,7 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
     private fun weight() = LinearLayout.LayoutParams(0,-2,1f)
     private fun label(s: String, size: Int, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = s; textSize = size.toFloat(); setTextColor(color); if (bold) typeface = Typeface.create("sans-serif-medium",Typeface.NORMAL)
+        Finish09.type(this)
         setPadding(0,dp(3),0,dp(3))
     }
     private fun shape(fill: Int, border: Int = line) = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(fill); setStroke(dp(1),border) }
@@ -522,7 +523,8 @@ class DevelopUgandaColorStudioActivity : AppCompatActivity() {
         setPadding(dp(6),dp(3),dp(6),dp(3)); minHeight = dp(44)
         setTextColor(if (selected) ink else white); backgroundTintList = null
         background = android.graphics.drawable.InsetDrawable(shape(if (selected) accent else surface, if (selected) accent else line),dp(2))
-        isSelected = selected; setOnClickListener { click() }
+        isSelected = selected;Finish09.action(this,selected)
+        setOnClickListener { if(Glass93.on(context))Glass93.feedback(it);click() }
     }
     private fun dp(n: Int) = (n * resources.displayMetrics.density).roundToInt()
     private fun say(s: String) = Toast.makeText(this,s,Toast.LENGTH_SHORT).show()

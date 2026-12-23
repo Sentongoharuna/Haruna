@@ -330,7 +330,12 @@ if(!process.env.DU_SERVER){
  const response=await sender(new Request(host+'/'))
  const html=await response.text()
  assert.equal(response.status,200)
- assert.match(html,/DU Call Server 6\.3/)
+ assert.match(html,/DU Call Server 6\.3\.1/)
+ assert.match(html,/id="live93" role="status"/)
+ assert.match(html,/prefers-contrast:more/)
+ const service09=await (await sender(new Request(host+'/health'))).json()
+ assert.equal(service09.version,6.3)
+ assert.equal(service09.release,'6.3.1')
  const script=html.split('<script>')[1].split('</script>')[0]
  const nodes=new Map()
  const element=()=>({dataset:{},style:{},classList:{toggle(k,v){this[k]=v},contains(k){return this[k]===true}},children:[],setAttribute(){},

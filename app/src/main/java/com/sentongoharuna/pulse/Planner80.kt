@@ -522,12 +522,23 @@ internal class Planner80(private val a:IslandLanCallActivity){
     private fun preflight(){
         val item=selected()
         val box=card(left,true)
-        label(box,if(waiting)"WAITING FOR  @"+host else "PRIVATE PREVIEW")
+        if(Glass93.on(a)){
+            box.background=Glass93.panel(a,24)
+            box.add76(a.type76(if(waiting)"Waiting for @$host" else "Private preview",17,ice76,true).apply{
+                Finish09.header(this,a,"Meeting lobby")
+            })
+            box.add76(a.type76("Join muted   ·   Camera off",14,mint76,true).apply{
+                pad76(12,8);background=Glass93.panel(a,20);maxLines=2
+            })
+            Finish09.action(checks.cameraButton)
+            Finish09.action(checks.micButton)
+        }else label(box,if(waiting)"WAITING FOR  @"+host else "PRIVATE PREVIEW")
         line(box,item?.optString("title") ?: if(host.isNotBlank())"Hosted by @"+host else "Device check",19,ice76,true)
         box.add76(checks.video,h=if(a.resources.configuration.screenHeightDp<720)142 else 189,m=3)
         box.add76(checks.picture,h=32,m=2)
         pair(box,checks.cameraButton,checks.micButton)
         val test=card(right)
+        if(Glass93.on(a))test.background=Glass93.panel(a,22)
         label(test,"SOUND & CONNECTION")
         test.add76(checks.sound,h=29);test.add76(checks.peak,h=10)
         val r=a.row76()

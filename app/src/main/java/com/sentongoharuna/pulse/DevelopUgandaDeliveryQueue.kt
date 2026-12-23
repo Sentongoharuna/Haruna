@@ -715,7 +715,9 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
         if (!::content.isInitialized) return
         content.removeAllViews()
         content.post { DevelopUgandaAdaptivePageLayout.recapture(content) }
-        content.addView(label("DELIVERY QUEUE", 13f, DevelopUgandaFivemods8Theme.content, true))
+        content.addView(label("DELIVERY QUEUE", 13f, DevelopUgandaFivemods8Theme.content, true).apply{
+            if(Glass93.on(context))Finish09.header(this,this@DevelopUgandaDeliveryQueueActivity,"Delivery queue")
+        })
         content.addView(label(
             "REAL OFFSETS • SHA-256 REQUIRED ON ARRIVAL • UPLOADS YIELD TO CAPTURE",
             11f,
@@ -861,7 +863,8 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
             DevelopUgandaButtonWeight.SECONDARY,
             DevelopUgandaFivemods8Theme.accent,
         )
-        setOnClickListener { onClick() }
+        Finish09.action(this)
+        setOnClickListener { if(Glass93.on(context))Glass93.feedback(it);onClick() }
     }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
@@ -869,6 +872,7 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
         setTextColor(color)
         if (bold) setTypeface(typeface, Typeface.BOLD)
         DevelopUgandaFivemods8Theme.applyTypeScale(this, size)
+        Finish09.type(this)
         contentDescription = value
     }
 
@@ -877,6 +881,7 @@ class DevelopUgandaDeliveryQueueActivity : AppCompatActivity() {
         cornerRadius = DevelopUgandaFivemods8Theme.radiusPx.toFloat()
         setColor(fill)
         setStroke(maxOf(1, (resources.displayMetrics.density + 0.5f).toInt()), DevelopUgandaFivemods8Theme.outline)
+        if(Glass93.on(this@DevelopUgandaDeliveryQueueActivity))Glass93.tint(this@DevelopUgandaDeliveryQueueActivity,this,22)
     }
 
     private fun unit() = DevelopUgandaFivemods8Theme.spacingUnitPx
