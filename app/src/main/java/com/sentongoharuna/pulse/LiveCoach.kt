@@ -51,7 +51,7 @@ internal object LiveCoach {
         val main=a.window.decorView
         for(v in android.view.inspector.WindowInspector.getGlobalWindowViews()){
             if(v !is FrameLayout || v===main || v.javaClass!=main.javaClass || !v.isAttachedToWindow || !v.hasWindowFocus())continue
-            if(v.findViewWithTag<View>(guideTag)!=null)continue
+            if(v.findViewWithTag<View>(guideTag)!=null || v.findViewWithTag<View>("guide87")!=null)continue
             val host=owner(v.findViewById<View>(android.R.id.content)?.getChildAtContext() ?: v.context)
             val token=(v.layoutParams as? WindowManager.LayoutParams)?.token
             if(host===a || token!=null && (token==main.windowToken || token==(main.layoutParams as? WindowManager.LayoutParams)?.token))attachWindow(a,v)
@@ -100,7 +100,7 @@ internal object LiveCoach {
     }
 
     fun attachWindow(a:Activity,root:FrameLayout){
-        if(root.findViewWithTag<View>("hub26_title")!=null || root.findViewWithTag<View>("i27_close")!=null)return
+        if(root.findViewWithTag<View>("guide87")!=null || root.findViewWithTag<View>("hub26_title")!=null || root.findViewWithTag<View>("i27_close")!=null)return
         if (a.isDestroyed || a.isFinishing || root.findViewWithTag<View>(guideTag) != null) return
         observeWindow(a, root)
         if (root.findViewWithTag<View>(badgeTag) != null) return

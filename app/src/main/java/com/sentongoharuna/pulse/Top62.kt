@@ -142,7 +142,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
         val level85=studio.getInt(profile85+"level",1)
         val n=space/px(48)
         val plus=if(n>=3)listOf("AF","LUT","Mode") else if(n==2)listOf("AF","Mode") else listOf("AF")
-        val minus=if(n>=3)listOf("Q","Monitor","Coach") else if(n>=2)listOf("Q","Coach") else listOf("Q")
+        val minus=if(n>=3)listOf("Q","Monitor","Coach") else if(n>=2)listOf("Q","Monitor") else listOf("Q")
         for(group in listOf(plus,minus)){
             var used=0
             for((i,id)in group.withIndex()){
@@ -175,13 +175,20 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
                 v.contentDescription=titles[ids.indexOf(id)]+"  "+label
             }
         }
-        if("Coach" !in slots && !expanded && !rolling){
+        // A two-slot edge belongs to Q and Monitor. Reserve a separate 48 dp hit area below.
+        val secondRow="Coach" !in slots && !expanded && !rolling && y+px(101)<bottom
+        if(secondRow){
             val x=if(hand85==2)left else right-px(48)
             slots["Coach"]=Rect(x,y+px(50),x+px(48),y+px(98))
-            buttons.getValue("Coach").apply{label="?";ink.textSize=20f*resources.displayMetrics.scaledDensity}
+            buttons.getValue("Coach").apply{
+                label="?";ink.textSize=20f*resources.displayMetrics.scaledDensity
+                contentDescription="Live Coach  ?";isEnabled=true
+                if(android.os.Build.VERSION.SDK_INT>=26)tooltipText="Live Coach"
+                invalidate()
+            }
         }
         for((id,k)in slots)buttons.getValue(id).place(k)
-        val box=Rect(left,y+px(if(n<2)101 else 55),right,bottom-px(8))
+        val box=Rect(left,y+px(if(secondRow||n<2)101 else 55),right,bottom-px(8))
         lens.arrange(box,shape(),expanded || suppressed63 || rolling)
         display()
     }

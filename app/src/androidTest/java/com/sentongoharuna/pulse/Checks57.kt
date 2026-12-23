@@ -98,7 +98,7 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                 ui{
                     for(key in listOf("cam62_AF","cam62_Mode","cam62_Monitor","cam62_Q")+lenses+(if(wide)listOf("cam62_LUT") else emptyList<String>())){
                         val v=requireNotNull(find(key))
-                        check(v.isShown && v.width>0 && v.height>0)
+                        check(v.isShown && v.width>0 && v.height>0){"Control missing on $suffix · $key"}
                         val image=android.graphics.Bitmap.createBitmap(v.width,v.height,android.graphics.Bitmap.Config.ARGB_8888)
                         val surface=android.graphics.Canvas(image)
                         surface.translate(-v.scrollX.toFloat(),-v.scrollY.toFloat())
@@ -135,7 +135,9 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     check(removed.none{shown(it)}){"Legacy shortcut visible "+removed.filter{shown(it)}}
                     val top=mutableListOf("cam62_AF","cam62_Mode","cam62_Monitor","cam62_Q")
                     if(wide)top.add("cam62_LUT")
-                    noOverlap("is17_pill",trigger,*(top+lenses).toTypedArray())
+                    val coach=requireNotNull(find("cam62_Coach"))
+                    check(coach.isShown && coach.width>=cam.px15(48) && coach.height>=cam.px15(48)){"Live Coach touch area on $suffix"}
+                    noOverlap("is17_pill",trigger,"cam62_Coach",*(top+lenses).toTypedArray())
                     for(k in lenses){
                         val v=requireNotNull(find(k))
                         check(v.width>=cam.px15(48) && v.height>=cam.px15(48))
@@ -151,6 +153,15 @@ internal fun islands57(test:Instrumentation,app:Context,suite:String)=with(Guide
                     check(!shown("m4_wheel") && !shown("m4_strip"))
                 }
                 if(page==Cam19.MAIN && suite.startsWith("touch")){
+                    ui{check(requireNotNull(find("cam62_Coach")).performClick())}
+                    waitFor("Searchable coach on Main"){Coach87.current.get()?.isShowing==true}
+                    ui{
+                        val dialog=requireNotNull(Coach87.current.get())
+                        val decor=requireNotNull(dialog.window).decorView
+                        check(decor.findViewWithTag<TextView>("topic87").text.toString()=="Steady the camera")
+                        dialog.dismiss()
+                    }
+                    waitFor("Camera restored after help"){cam.hasWindowFocus()&&shown("cam62_Monitor")&&shown("cam62_Coach")}
                     val dock=ui{find("field58_dock") as FoldDock63}
                     val lens=ui{find("lens63_row") as Lens63}
                     fun topPosition()=IntArray(2).also{requireNotNull(find("cam62_Q")).getLocationInWindow(it)}.toList()
