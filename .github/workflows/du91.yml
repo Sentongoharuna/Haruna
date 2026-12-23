@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: 24
       - run: cd cloud84 && node check.mjs
+      - run: python3 ci/studio-sdk.py
       - run: gradle --no-daemon -PduFieldStudio19=true -PduAbi40=arm64-v8a :callserver:testDebugUnitTest :callserver:assembleDebug :app:assembleDebug
       - name: Verify test builds
         run: |

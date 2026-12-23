@@ -132,7 +132,7 @@ class DuPhone76:Activity(){
         val active=IslandAppCallState.stage==IslandAppCallState.Stage.ACTIVE
         logo.add76(type76(if(active)"  DU call   " else "  DU  PHONE   ",12,ice76,true).apply{letterSpacing=.05f},-2,32)
         if(active)logo.add76(Wave76(this),46,25)
-        else logo.add76(type76("86",12,mint76,true),-2,28)
+        else logo.add76(type76("91",12,mint76,true),-2,28)
         logo.tap76{if(active)du() else open(IslandPhoneSettingsActivity::class.java)}
         val mid=row76().apply{gravity=Gravity.CENTER}
         mid.add76(logo,-2,36)
@@ -201,6 +201,8 @@ class DuPhone76:Activity(){
         val body=row76(true)
         val heading=row76()
         heading.add76(title("Dialler"),0,53,1f)
+        heading.add76(btn76("Chats"){startActivity(Chat86Activity.open(this))},76,44)
+        heading.add76(btn76("Check"){Check88.open(this)},72,44)
         val cc=PhoneNumberUtil.getInstance().getCountryCodeForRegion(region)
         heading.add76(type76("$region   +$cc  ▾",14,sky76,true).apply{
             gravity=Gravity.CENTER;pad76(14,0);background=shape76(slate76,line76);tap76{country76()}

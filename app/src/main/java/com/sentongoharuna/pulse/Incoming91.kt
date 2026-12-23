@@ -59,7 +59,7 @@ class Incoming91 : Activity() {
             visibleReported=true
             val state=if(locked())"locked" else "unlocked"
             Pulse87.timeline89(this,key,"Call screen focused · "+state)
-            CloudReceiver84.progress90(key,if(locked())"lockedScreen" else "screen")
+            CloudReceiver84.progress90(key,"screen")
         }
     }
     private fun action(op:String){

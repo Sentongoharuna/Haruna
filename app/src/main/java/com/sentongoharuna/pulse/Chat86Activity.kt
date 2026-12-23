@@ -69,6 +69,18 @@ class Chat86Activity:Activity(){
     private var peers=emptyList<String>()
     private var reply=""
     private var draft=""
+    // Deliberately session-only. Never write cleartext message drafts to shared preferences.
+    private val drafts91=linkedMapOf<String,Pair<String,String>>()
+    private var listFilter91="All"
+    private var search91=""
+    private val chatPrefs91 by lazy { getSharedPreferences("du91Rooms",MODE_PRIVATE) }
+    private fun mark91(v:JSONObject,kind:String)=kind+"."+owner+"."+v.str("room")
+    private fun flagged91(v:JSONObject,kind:String)=chatPrefs91.getBoolean(mark91(v,kind),false)
+    private fun remember91(){
+        if(page!="thread" || room.isBlank())return
+        if(draft.isBlank() && reply.isBlank())drafts91.remove(room)
+        else drafts91[room]=draft to reply
+    }
     private var editor:EditText?=null
     private var directory:LinearLayout?=null
     private var timeline:LinearLayout?=null
@@ -85,7 +97,7 @@ class Chat86Activity:Activity(){
         override fun run(){
             if(!active)return
             if(user.isNotBlank()&&owner!=user){finish();return}
-            if(n++%4==0)Mail86.kick()
+            if(n++%(if(page=="thread")2 else 5)==0)Mail86.kick()
             if(page=="files")meterRefresh87?.invoke()
             if(n%26==0)updateSignal()
             status?.text=Mail86.typing[room]?.let{it.duName86()+" is typing…"}?:Mail86.state
@@ -168,7 +180,7 @@ class Chat86Activity:Activity(){
         super.onRequestPermissionsResult(req,p,grants);share.permission(req,grants.firstOrNull()==0)
     }
     @Deprecated("Android bridge") override fun onBackPressed(){back86()}
-    private fun back86(){if(page=="home")finish()else{page="home";room="";peers=emptyList();draft="";reply="";draw()}}
+    private fun back86(){remember91();if(page=="home")finish()else{page="home";room="";peers=emptyList();draft="";reply="";draw()}}
     private fun go(dest:String){startActivity(DeskWidget86.launch(this,dest))}
     private fun note(s:String){Toast.makeText(this,s,Toast.LENGTH_SHORT).show()}
     private fun icon(name:String,label:String,block:()->Unit)=Icon76(this,name,sky76).apply{contentDescription=label;tap76(block)}
@@ -265,6 +277,14 @@ class Chat86Activity:Activity(){
         status=type76(Mail86.state,12,mint76).apply{gravity=Gravity.END or Gravity.CENTER_VERTICAL;tap76{Mail86.kick()}}
         row.add76(status!!,0,43,1.6f)
         right.add76(row,m=5)
+        pair(right,btn76("View · "+listFilter91){
+            val filters=listOf("All","New","Groups","Pinned","Archived","Queued")
+            pick76("Chats on this phone",filters){listFilter91=filters[it];draw()}
+        },btn76(if(search91.isBlank())"Find chat" else "Clear search"){
+            if(search91.isNotBlank()){search91="";draw()}
+            else edit76("Find chat","","Name, DU number or latest text",80){search91=it.trim();draw()}
+        })
+        right.add76(line("Hold a chat to pin, archive or call",12,hint76),m=2)
         directory=row76(true);right.add76(directory!!)
         val shared=intent.getParcelableExtra<android.net.Uri>("media86")
         if(shared!=null)body.add76(line("Choose a chat to share this original. You will confirm before sending.",14,mint76))
@@ -296,7 +316,9 @@ class Chat86Activity:Activity(){
     }
     internal fun thread(members:List<String>,label:String="",rid:String=peerRoom86(members)){
         require(owner in members&&members.size in 2..8)
-        peers=members.sorted();room=rid;title86=label;page="thread";draft="";reply="";messages=emptyList();limit=70
+        remember91()
+        peers=members.sorted();room=rid;title86=label;page="thread"
+        draft=drafts91[rid]?.first.orEmpty();reply=drafts91[rid]?.second.orEmpty();messages=emptyList();limit=70
         draw()
         intent.getParcelableExtra<android.net.Uri>("media86")?.let{uri->intent.removeExtra("media86");share.confirm(uri)}
     }
@@ -323,7 +345,7 @@ class Chat86Activity:Activity(){
         root.add76(mainPanel,-1,0,1f)
         val dialog=row76(true)
         mainPanel.add76(dialog,0,-1,if(wide).58f else 1f)
-        val shield=line("End-to-end encrypted   •   Compare keys",12,hint76)
+        val shield=line(if(peers.size>2)"Group · "+peers.size+" members  /  Compare keys" else "End-to-end encrypted   •   Compare keys",12,hint76)
         shield.mark82("minutes",mint76,16);shield.tap76{keys()};dialog.add76(shield,h=37)
         scroll=ScrollView(this).apply{isFillViewport=true}
         timeline=row76(true);scroll!!.addView(timeline);dialog.add76(scroll!!,-1,0,1f)
@@ -402,7 +424,7 @@ class Chat86Activity:Activity(){
                 3->edit76("Save "+Cloud84.label(peer()),"","Name",52){if(it.isNotBlank()){Cloud84.save(peer(),it);draw()}}
                 4->info76("Participants",peers.joinToString("\n"){Cloud84.label(it)})
                 5->edit76("Search this chat","","Text or file name",60){term->
-                    val id=room;Mail86.async{val hits=Mail86.list(id,10000).filter{it.str("text").contains(term,true)}
+                    val id=room;Mail86.async{val hits=Mail86.list(id,10000).filter{!it.optBoolean("deleted") && (it.str("text").contains(term,true)||it.str("from").duName86().contains(term,true)||it.str("mime").contains(term,true)||it.str("reply").contains(term,true))}
                         Mail86.ui{if(room==id&&!isDestroyed)showList("Search",hits)}}}
                 6->Mail86.kick()
             }
@@ -424,17 +446,42 @@ class Chat86Activity:Activity(){
     private fun renderList(rows:List<JSONObject>){
         val dest=directory?:return
         dest.removeAllViews()
-        if(rows.isEmpty())dest.add76(line("Start a private chat with a DU number or @username. Both people need Camera 90 for saved messages.",14,hint76),m=4)
-        for(v in rows){
+        val visible=rows.filter{v->
+            val archive=flagged91(v,"archive")
+            (archive==(listFilter91=="Archived")) && when(listFilter91){
+                "New" -> !v.optBoolean("seen") && v.str("from")!=owner
+                "Groups" -> v.members86().size>2
+                "Pinned" -> flagged91(v,"pin")
+                "Queued" -> v.optBoolean("queued")
+                else -> true
+            } && (search91.isBlank() || v.str("title").contains(search91,true) ||
+                v.str("text").contains(search91,true) || v.members86().any{it!=owner &&
+                (it.duName86().contains(search91,true)||Cloud84.label(it).contains(search91))})
+        }.sortedByDescending{flagged91(it,"pin")}
+        if(visible.isEmpty())dest.add76(line(if(rows.isEmpty())"Start a chat with a DU number or @username." else "No chats in this view. Check the filter and search.",14,hint76),m=4)
+        for(v in visible){
             val other=v.members86().firstOrNull{it!=owner}?:continue
             val row=row76().apply{background=shape76(slate76,line76,18);pad76(11,8)}
             row.add76(Icon76(this,if(v.members86().size>2)"people" else "signal",mint76),33,35)
             val main=row76(true)
-            main.add76(type76(v.str("title").ifBlank{other.duName86()},16,ice76,true),h=24)
-            main.add76(type76(v.str("text"),14,hint76),h=24)
+            main.add76(type76((if(flagged91(v,"pin"))"★  " else "")+v.str("title").ifBlank{other.duName86()},16,ice76,true),h=24)
+            val saved=drafts91[v.str("room")]?.first
+            main.add76(type76(if(saved.isNullOrBlank())v.str("text") else "Draft · "+saved,14,hint76),h=24)
             row.add76(main,0,-2,1f,6)
             row.add76(type76(if(v.optBoolean("queued"))"Queued" else if(!v.optBoolean("seen")&&v.str("from")!=owner)"New" else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(v.getLong("time"))),11,mint76),-2,35)
             row.tap76{thread(v.members86(),v.str("title"),v.str("room"))}
+            row.setOnLongClickListener{
+                val actions=mutableListOf(if(flagged91(v,"pin"))"Unpin" else "Pin",if(flagged91(v,"archive"))"Restore" else "Archive")
+                if(v.members86().size==2)actions.addAll(listOf("DU voice","DU video"))
+                pick76("Chat on this phone",actions){i->
+                    if(i<2){
+                        val key=mark91(v,if(i==0)"pin" else "archive")
+                        chatPrefs91.edit().putBoolean(key,!chatPrefs91.getBoolean(key,false)).apply()
+                        refresh()
+                    }else startActivity(address86(this,other,i==3))
+                }
+                true
+            }
             dest.add76(row,m=3)
         }
     }
@@ -619,6 +666,8 @@ class Chat86Activity:Activity(){
             runCatching{startActivity(i)}.onFailure{note("Open Android notification settings")}
         },btn76("Ring guide"){Coach87.open(this,"Incoming alerts")})
         b.add76(caption("LOCKED PHONE TEST"))
+        b.add76(btn76("Full-screen permission and alerts"){Check88.open(this)},h=50)
+        b.add76(line("Check for Call push received, Alert posted and Call screen focused. Focus confirms that Android opened the screen. Record whether you saw it and heard it.",14,sky76))
         b.add76(line("Leave alerts on and lock this phone. From a different network, call it after ten minutes and again overnight. A posted alert does not prove you heard the ring.",14,hint76))
         pair(b,btn76("Start test"){Pulse87.event(this,"Test started · "+Pulse87.route(this));draw()},btn76("Record result"){
             val results=listOf("Heard ring","No ring","Answered both ways","Audio interrupted","Recovered on data")

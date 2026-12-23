@@ -787,10 +787,10 @@ class IslandLanCallActivity : Activity() {
         if(type=="progress90"){
             val current=link ?:return
             if(current.id!=id||current.handle!=e.optString("from")||current.connected||pending!=null)return
-            val step=listOf("received","alert","ringing","screen","lockedScreen","answering").indexOf(e.optString("step"))+1
+            val step=listOf("wake91","received","alert","ringing","screen","answering").indexOf(e.optString("step"))+1
             if(step>progress90){
                 progress90=step
-                show(listOf("","Invitation received","Incoming alert posted","Ringing","Call screen opened","Call screen opened · locked","Answering…")[step])
+                show(listOf("","Push received","Invitation received","Incoming alert posted","Ringing","Call screen opened","Answering…")[step])
             }
             return
         }

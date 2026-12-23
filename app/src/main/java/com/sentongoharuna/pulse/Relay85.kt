@@ -100,7 +100,12 @@ class Push85:FirebaseMessagingService(){
         if(!Cloud84.alerts(this)||Cloud84.privateHost(this))return
         Cloud84.init(this)
         if(message.data["op"] !in setOf("ring87","checkDU85"))return
-        Pulse87.event(this,"Wake signal")
+        val call=message.data["call"]
+        if(message.data["op"]=="ring87" && call!=null && runCatching{java.util.UUID.fromString(call).toString()==call}.getOrDefault(false)){
+            val locked=getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked==true
+            Pulse87.event(this,if(locked)"Call push received · locked" else "Call push received · unlocked")
+            CloudReceiver84.progress90(call,"wake91")
+        }else Pulse87.event(this,"Wake signal")
         Pulse87.wake(applicationContext)
         android.os.Handler(mainLooper).post{if(Cloud84.alerts(this)&&!Cloud84.privateHost(this)){Cloud84.listen(true);Cloud84.speed()}}
     }

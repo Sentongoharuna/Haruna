@@ -49,6 +49,11 @@ await c.send(progress,403)
 await a.send(progress,403)
 await b.send(progress)
 assert.deepEqual((await a.poll())[0],{type:'progress90',id:call,from:y.h,step:'alert'})
+for(const step of ['screen','wake91']){
+ await c.send({...progress,step},403)
+ await b.send({...progress,step})
+ assert.deepEqual((await a.poll())[0],{type:'progress90',id:call,from:y.h,step})
+}
 }
 await c.send({...msg,kind:'answer'},403)
 await b.send({...msg,to:x.h,kind:'answer'});assert.equal((await a.poll())[0].kind,'answer')
@@ -182,7 +187,7 @@ const run86=async()=>{
  assert.equal((await go(l,'quota87')).used,base87+1024)
  await go(l,'cancel87',{id:reserve})
  assert.equal((await go(l,'quota87')).used,base87)
- console.log("5.6 OK · 256 MiB reservation, access control, cancellation and quota recovery")
+ console.log("6.0 OK · 256 MiB reservation, access control, cancellation and quota recovery")
  const start=()=>go(l,'begin',{id:fid,parts:2,members})
  assert.equal((await start()).cursor,0)
  await go(l,'part',{id:fid,part:0,data:piece})
@@ -237,9 +242,10 @@ if(!process.env.DU_SERVER){
   assert.equal(new Set(services.turn.map(s=>s.credential)).size,3)
   assert.equal(services.push.app,'test-app')
   await receiver.go('plus85',{op:'push',token:'fake-device'})
-  await sender.send({type:'rtc',mode:'call',kind:'offer',id:crypto.randomUUID(),to,sdp:'test'})
+  const call91=crypto.randomUUID()
+  await sender.send({type:'rtc',mode:'call',kind:'offer',id:call91,to,sdp:'test'})
   await Promise.all(background90)
-  assert.deepEqual(messages,[{token:'fake-device',data:{op:'ring87'},android:{priority:'high',ttl:'30s',collapse_key:'ring87'}}])
+  assert.deepEqual(messages,[{token:'fake-device',data:{op:'ring87',call:call91},android:{priority:'high',ttl:'30s',collapse_key:'ring87'}}])
   assert.equal(db.prepare('SELECT count(*) n FROM token85 WHERE token=?').get('fake-device').n,0)
   console.log('Offline FCM envelope, unregistered device cleanup and three TURN credentials OK')
  }finally{globalThis.fetch=savedFetch}

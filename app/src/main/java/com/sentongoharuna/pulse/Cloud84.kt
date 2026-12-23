@@ -260,7 +260,7 @@ internal object Cloud84 {
                 if(epoch!=gen){schedule(120);return@post}
                 if(r==null){
                     if(++failures==2)lost?.invoke()
-                    schedule(if(failures<3)1500L else 8500L);return@post
+                    schedule((if(failures<3)750L else if(failures<5)2500L else 8000L)+kotlin.random.Random.nextLong(50,450));return@post
                 }
                 if(r.optString("account85",me)!=me){
                     prefs.edit().remove("ack").apply()
@@ -300,7 +300,8 @@ internal object Cloud84 {
                 clear=next>seq&&!hold
                 if(clear)prefs.edit().putLong("ack",next).apply()
                 schedule(when{
-                    live||pulse>SystemClock.elapsedRealtime()->420L
+                    pulse>SystemClock.elapsedRealtime()->280L
+                    live->480L
                     callback!=null->1900L
                     hold->2600L
                     else->750L
