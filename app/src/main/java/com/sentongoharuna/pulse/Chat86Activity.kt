@@ -68,9 +68,10 @@ class Chat86Activity:Activity(){
     private var title86=""
     private var peers=emptyList<String>()
     private var reply=""
+    private var source91=""
     private var draft=""
     // Deliberately session-only. Never write cleartext message drafts to shared preferences.
-    private val drafts91=linkedMapOf<String,Pair<String,String>>()
+    private val drafts91=linkedMapOf<String,Triple<String,String,String>>()
     private var listFilter91="All"
     private var search91=""
     private val chatPrefs91 by lazy { duSharedPreferences("du91Rooms",MODE_PRIVATE) }
@@ -79,7 +80,7 @@ class Chat86Activity:Activity(){
     private fun remember91(){
         if(page!="thread" || room.isBlank())return
         if(draft.isBlank() && reply.isBlank())drafts91.remove(room)
-        else drafts91[room]=draft to reply
+        else drafts91[room]=Triple(draft,reply,source91)
     }
     private var editor:EditText?=null
     private var directory:LinearLayout?=null
@@ -91,7 +92,9 @@ class Chat86Activity:Activity(){
     private var messages=emptyList<JSONObject>()
     private var limit=70
     private val hub get()=duSharedPreferences("mail86",0)
-    private val share by lazy{Share86(this){j,f->sendFile(j,f)}}
+    private fun destination91()=if(user==owner && page=="thread" && peers.size>1)owner+"/"+room else ""
+    private val scan91 by lazy{Scan91(this,::destination91,::sendFile)}
+    private val share by lazy{Share86(this,::destination91){j,f->sendFile(j,f)}}
     private val pulse=object:Runnable{
         var n=0
         override fun run(){
@@ -163,7 +166,7 @@ class Chat86Activity:Activity(){
     override fun onPause(){
         active=false;Mail86.roomOpen="";main.removeCallbacks(pulse);share.stop();super.onPause()
     }
-    override fun onDestroy(){main.removeCallbacksAndMessages(null);share.stop();super.onDestroy()}
+    override fun onDestroy(){scan91.close();main.removeCallbacksAndMessages(null);share.stop();super.onDestroy()}
     private var scroll87:Int?=null
     override fun onConfigurationChanged(c:Configuration){
         val pos=editor?.selectionStart?:0;val end=editor?.selectionEnd?:0;val focus=editor?.hasFocus()==true
@@ -175,12 +178,12 @@ class Chat86Activity:Activity(){
         draw()
         editor?.let{e->e.setSelection(pos.coerceIn(0,e.length()),end.coerceIn(0,e.length()));if(focus)e.requestFocus()}
     }
-    override fun onActivityResult(req:Int,result:Int,data:Intent?){super.onActivityResult(req,result,data);if(result==RESULT_OK){if(req in 8701..8703)data?.data?.let{archive87.result(req,it)}else share.result(req,data)}}
+    override fun onActivityResult(req:Int,result:Int,data:Intent?){super.onActivityResult(req,result,data);if(req in 9101..9102){scan91.result(req,result==RESULT_OK,data?.data);return};if(result==RESULT_OK){if(req in 8701..8703)data?.data?.let{archive87.result(req,it)}else share.result(req,data)}}
     override fun onRequestPermissionsResult(req:Int,p:Array<out String>,grants:IntArray){
-        super.onRequestPermissionsResult(req,p,grants);share.permission(req,grants.firstOrNull()==0)
+        super.onRequestPermissionsResult(req,p,grants);if(req==9103){scan91.permission(grants.firstOrNull()==0);return};share.permission(req,grants.firstOrNull()==0)
     }
     @Deprecated("Android bridge") override fun onBackPressed(){back86()}
-    private fun back86(){remember91();if(page=="home")finish()else{page="home";room="";peers=emptyList();draft="";reply="";draw()}}
+    private fun back86(){remember91();if(page=="home")finish()else{page="home";room="";peers=emptyList();draft="";reply="";source91="";draw()}}
     private fun go(dest:String){startActivity(DeskWidget86.launch(this,dest))}
     private fun note(s:String){Toast.makeText(this,s,Toast.LENGTH_SHORT).show()}
     private fun icon(name:String,label:String,block:()->Unit)=Icon76(this,name,sky76).apply{contentDescription=label;tap76(block)}
@@ -319,7 +322,7 @@ class Chat86Activity:Activity(){
         require(owner in members&&members.size in 2..8)
         remember91()
         peers=members.sorted();room=rid;title86=label;page="thread"
-        draft=drafts91[rid]?.first.orEmpty();reply=drafts91[rid]?.second.orEmpty();messages=emptyList();limit=70
+        draft=drafts91[rid]?.first.orEmpty();reply=drafts91[rid]?.second.orEmpty();source91=drafts91[rid]?.third.orEmpty();messages=emptyList();limit=70
         draw()
         intent.getParcelableExtra<android.net.Uri>("media86")?.let{uri->intent.removeExtra("media86");share.confirm(uri)}
     }
@@ -350,7 +353,7 @@ class Chat86Activity:Activity(){
         shield.mark82("minutes",mint76,16);shield.tap76{keys()};dialog.add76(shield,h=37)
         scroll=ScrollView(this).apply{isFillViewport=true}
         timeline=row76(true);scroll!!.addView(timeline);dialog.add76(scroll!!,-1,0,1f)
-        if(reply.isNotBlank())dialog.add76(btn76("Reply   /   "+reply.take(38)+"   ×"){reply="";draw()},h=43)
+        if(reply.isNotBlank())dialog.add76(btn76("Reply   /   "+reply.take(38)+"   ×"){reply="";source91="";draw()},h=43)
         val row=row76()
         row.add76(icon("plus","Attach or record"){attach()},40,50)
         val input=EditText(this).apply{
@@ -369,8 +372,8 @@ class Chat86Activity:Activity(){
             val s=input.text.toString().trim()
             if(s.isNotBlank()){
                 drafts91.remove(room)
-                Mail86.send(compose86(peers,title86,room).put("text",s).put("reply",reply))
-                input.setText("");if(reply.isNotBlank()){reply="";draw()}
+                Mail86.send(compose86(peers,title86,room).put("text",s).put("reply",reply).put("replyId",source91))
+                input.setText("");if(reply.isNotBlank()){reply="";source91="";draw()}
             }
         }.apply{tag="send86"},65,47,0f,3)
         dialog.add76(row)
@@ -512,7 +515,9 @@ class Chat86Activity:Activity(){
             val bubble=row76(true).apply{background=shape76(if(mine)0xff10413f.toInt()else slate76,if(mine)0xff205953.toInt()else line76,16);pad76(11,8)}
             if(mine)row.add76(Space(this),0,1,.14f)
             if(!mine&&peers.size>2)bubble.add76(type76(j.str("from").duName86(),12,sky76,true),h=22)
-            if(j.str("reply").isNotBlank())bubble.add76(line("↳  "+j.str("reply"),13,sky76))
+            if(j.str("reply").isNotBlank())bubble.add76(line("↳  "+j.str("reply"),13,sky76).apply{
+                if(j.str("replyId").isNotBlank())tap76{original91(j)}
+            })
             if(j.optBoolean("forward"))bubble.add76(line("Forwarded",11,hint76))
             val file=j.str("kind")=="file"&&!j.optBoolean("deleted")
             val text=line(j.str("text"),16).apply{maxLines=if(file)4 else Int.MAX_VALUE;tag="body86"}
@@ -520,7 +525,8 @@ class Chat86Activity:Activity(){
             bubble.add76(text)
             if(file)bubble.add76(line(share.describe(j),12,mint76))
             val reactions=peers.map{j.str("emoji."+it)}.filter{it.isNotBlank()}.joinToString("  ")
-            if(reactions.isNotEmpty()&&!j.optBoolean("deleted"))bubble.add76(line(reactions,15,mint76))
+            if(j.has("choices91")&&!j.optBoolean("deleted"))bubble.add76(line("Tap for voting and results",13,mint76))
+            else if(reactions.isNotEmpty()&&!j.optBoolean("deleted"))bubble.add76(line(reactions,15,mint76))
             val acks=peers.filter{it!=owner}.map{j.str("ack."+it)}
             val receipt=when{
                 !mine->""
@@ -533,6 +539,20 @@ class Chat86Activity:Activity(){
             bubble.add76(line(state+receipt,11,if(mine)mint76 else hint76))
             bubble.tap76{if(file)share.preview(j)else actions(j)}
             bubble.setOnLongClickListener{actions(j);true}
+            if(!j.optBoolean("deleted")){
+                var x=0f;var y=0f;var swipe=false;var held=false
+                bubble.setOnLongClickListener{held=true;actions(j);true}
+                bubble.setOnTouchListener{v,e->
+                    when(e.actionMasked){
+                        MotionEvent.ACTION_DOWN->{x=e.rawX;y=e.rawY;swipe=false;held=false}
+                        MotionEvent.ACTION_MOVE->if(!held && !swipe && Compose91.swipe(e.rawX-x,e.rawY-y,dp76(64))){
+                            swipe=true;v.cancelLongPress();v.isPressed=false
+                        }
+                        MotionEvent.ACTION_UP->if(swipe){quote91(j);return@setOnTouchListener true}
+                    }
+                    false
+                }
+            }
             row.add76(bubble,0,-2,.86f,4)
             if(!mine)row.add76(Space(this),0,1,.14f)
             body.add76(row)
@@ -559,12 +579,45 @@ class Chat86Activity:Activity(){
         if(rows.isEmpty()){note("No matching messages");return}
         pick76(title,rows.map{it.str("from").duName86()+" · "+longTime86(it.optLong("time"))+"\n"+it.str("text").take(70)}){i->val j=rows[i];if(j.str("kind")=="file"&&!j.optBoolean("deleted"))share.preview(j)else actions(j)}
     }
+    private fun quote91(j:JSONObject){
+        if(j.optBoolean("deleted")||room!=j.str("room"))return
+        source91=j.str("id")
+        reply=j.str("text").take(150)
+        draw();editor?.requestFocus()
+    }
+    private fun original91(j:JSONObject){
+        val id=j.str("replyId")
+        val target=destination91()
+        Mail86.async{
+            val original=Mail86.quoted91(j.str("room"),id)
+            Mail86.ui{
+                if(!isDestroyed && !isFinishing && target==destination91()){
+                    if(original==null)note("Original message unavailable")
+                    else info76(original.str("from").duName86()+" · "+longTime86(original.optLong("time")),original.str("text"))
+                }
+            }
+        }
+    }
+    private fun poll91(){
+        val target=destination91()
+        edit76("Poll · separate choices with |","","When? | Today | Tomorrow",850){raw->
+            val fields=Compose91.options(raw)
+            if(fields.isEmpty())note("Enter a question and 2 to 6 different choices, up to 120 characters each")
+            else{
+                val text="DU poll · "+fields.first()+"\n"+fields.drop(1).mapIndexed{i,s->"${i+1}. $s"}.joinToString("\n")
+                confirm(text+"\n\nOne public vote each. Votes replace reactions."){
+                    if(target==destination91()&&target.isNotEmpty())Mail86.send(compose86(peers,title86,room)
+                        .put("text",text).put("choices91",JSONArray(fields.drop(1))))
+                }
+            }
+        }
+    }
     private fun actions(j:JSONObject){
         if(j.optBoolean("deleted"))return
         val opts=linkedMapOf<String,()->Unit>()
         val mine=j.str("from")==owner
         opts["Read full message"]={info76(j.str("from").duName86(),j.str("text"))}
-        opts["Reply"]={reply=j.str("text").take(150);draw();editor?.requestFocus()}
+        opts["Reply"]={quote91(j)}
         opts["Forward"]={edit76("Forward to","","DU number or @name",28){s->resolve(s){target->
             val f=compose86(listOf(owner,target)).put("text",j.str("text")).put("forward",true)
             confirm("Forward to "+Cloud84.label(target)+"?"){
@@ -572,16 +625,27 @@ class Chat86Activity:Activity(){
                 else Mail86.send(f)
             }
         }}}
-        opts["React"]={val marks=listOf("👍","❤️","😂","👏","✅","Remove reaction");pick76("Reaction",marks){Mail86.change(j,"react",if(it==marks.lastIndex)"" else marks[it])}}
+        opts["React"]={val marks=listOf("👍","❤️","😂","👏","✅","🙏","🔥","🎉","😮","😢","💡","👀","🤝","❓","Remove reaction");pick76("Reaction",marks){Mail86.change(j,"react",if(it==marks.lastIndex)"" else marks[it])}}
+        val choices=j.optJSONArray("choices91")
+        if(choices!=null && choices.length() in 2..6){
+            opts.remove("React")
+            val labels=(1..choices.length()).map{n->
+                val voters=peers.filter{j.str("emoji."+it)==n.toString()}.map{it.duName86()}
+                "$n. "+choices.optString(n-1).take(120)+" · "+voters.size+" votes\n"+voters.joinToString()
+            }
+            opts["Vote and view results"]={pick76("Public votes",labels+"Withdraw vote"){n->
+                if(destination91().isNotEmpty()&&room==j.str("room"))Mail86.change(j,"react",if(n==labels.size)"" else (n+1).toString())
+            }}
+        }
         opts[if(j.optBoolean("pinned"))"Unpin" else "Pin"]={Mail86.change(j,"pin",if(j.optBoolean("pinned"))"off" else "on")}
-        if(mine&&j.str("kind")=="text")opts["Edit"]={edit76("Edit message",j.str("text"),"",3500){if(it.isNotBlank())Mail86.change(j,"edit",it)}}
+        if(mine&&j.str("kind")=="text"&&choices==null)opts["Edit"]={edit76("Edit message",j.str("text"),"",3500){if(it.isNotBlank())Mail86.change(j,"edit",it)}}
         if(mine)opts["Delete for everyone"]={confirm("Send a deletion request? Saved copies and forwarded messages will remain."){Mail86.change(j,"delete")}}
         if(mine)opts["Delivery"]={info76("Delivery",peers.filter{it!=owner}.joinToString("\n"){it.duName86()+"   "+j.str("ack."+it).ifEmpty{if(j.optBoolean("queued"))"queued" else "sent"}})}
         pick76("Message",opts.keys.toList()){opts.values.toList()[it]()}
     }
     private fun confirm(s:String,fn:()->Unit){AlertDialog.Builder(this).setMessage(s).setPositiveButton("Continue"){_,_->fn()}.setNegativeButton("Cancel",null).show()}
     private fun attach(){
-        pick76("Share with this chat",listOf("Photo or video · original","Document or other file","Voice note","DU contact","Approximate location","Media gallery","Compare keys")){i->
+        pick76("Share with this chat",listOf("Photo or video · original","Document or other file","Voice note","DU contact","Approximate location","Media gallery","Compare keys","Scan pages to PDF","Photo · smaller copy","Create a poll")){i->
             when(i){
                 0->share.pick("media")
                 1->share.pick("*/*")
@@ -596,6 +660,9 @@ class Chat86Activity:Activity(){
                 4->share.location()
                 5->gallery()
                 6->keys()
+                7->scan91.begin(true)
+                8->scan91.begin(false)
+                9->poll91()
             }
         }
     }

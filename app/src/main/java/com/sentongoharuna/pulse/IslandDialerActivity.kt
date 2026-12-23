@@ -77,7 +77,7 @@ class IslandDialerActivity:Activity() {
         roleStatus.tag="is77_role"
         roleStatus.setOnClickListener{requestPhoneRole()}
         root.addView(roleStatus)
-        button(row(root),"Open DU Phone 85",true){
+        button(row(root),"Open DU Phone",true){
             startActivity(Intent(this,DuPhone76::class.java).putExtra("number",number.text.toString()))
         }
         val accessRow=row(root)
@@ -100,10 +100,28 @@ class IslandDialerActivity:Activity() {
         root.addView(number,LinearLayout.LayoutParams(-1,dp(58)))
         for(keys in listOf("123","456","789","*0#")){
             val line=row(root)
-            for(digit in keys)button(line,digit.toString()) { number.append(digit.toString()) }
+            for(digit in keys){
+                val letters=mapOf('2' to "ABC",'3' to "DEF",'4' to "GHI",'5' to "JKL",'6' to "MNO",'7' to "PQRS",'8' to "TUV",'9' to "WXYZ",'0' to "+")
+                button(line,digit.toString()+"  "+letters[digit].orEmpty()){
+                    val e=number.text
+                    val a=number.selectionStart.coerceIn(0,e.length)
+                    val b=number.selectionEnd.coerceIn(0,e.length)
+                    e.replace(minOf(a,b),maxOf(a,b),digit.toString())
+                }
+                if(digit=='0')line.getChildAt(line.childCount-1).setOnLongClickListener{
+                    if(!number.text.startsWith("+"))number.text.insert(0,"+")
+                    true
+                }
+            }
         }
         val actions=row(root)
-        button(actions,"⌫"){val e=number.text;if(e.isNotEmpty())e.delete(e.length-1,e.length)}
+        button(actions,"⌫"){
+            val e=number.text
+            val a=minOf(number.selectionStart,number.selectionEnd).coerceIn(0,e.length)
+            val b=maxOf(number.selectionStart,number.selectionEnd).coerceIn(0,e.length)
+            if(b>a)e.delete(a,b) else if(a>0)e.delete(a-1,a)
+        }
+        actions.getChildAt(0).setOnLongClickListener{number.text.clear();true}
         button(actions,"Call",true){dial()}
         button(actions,"SIM") { chooseSim() }
         button(actions,"Emergency") { startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:112"))) }
@@ -448,12 +466,31 @@ class IslandDialerActivity:Activity() {
     }
     private fun reviewDuplicates(){
         if(contacts.isEmpty()){requestContacts();return}
-        val duplicate=contacts.groupBy{IslandPhone67.number(it.phone)}
+        val duplicate=contacts.groupBy{Compose91.phoneKey(it.phone)}
             .filter{it.key.length>=7 && it.value.map(Contact::id).distinct().size>1}
         results.removeAllViews()
         results.addView(label("Possible duplicates · ${duplicate.size} · review before editing",true))
         for((phone,items) in duplicate){
-            for(item in items){
+            val candidates=items.distinctBy{it.id}
+            val pref=WorkflowSetup.prefs(this)
+            val field="du91.display."+phone
+            val current=pref.getLong(field,-1)
+            val selected=candidates.find{it.id==current}
+            val picker=label(selected?.let{"Showing "+it.name+" · Change or undo"}?:"Group in DU search · "+phone,true)
+            picker.setOnClickListener{
+                val labels=candidates.map{it.name+" · "+it.organisation}+"Show all separately"
+                android.app.AlertDialog.Builder(this).setTitle("Keep one result for "+phone+" in DU search")
+                    .setItems(labels.toTypedArray()){_,n->
+                        val choice=candidates.getOrNull(n)
+                        if(choice==null){pref.edit().remove(field).apply();reviewDuplicates()}
+                        else android.app.AlertDialog.Builder(this).setTitle("Show "+choice.name+" for "+phone+"?")
+                            .setMessage("Only this number is grouped in DU search. Android contacts stay separate. Return to Duplicate review to undo.")
+                            .setPositiveButton("Group"){_,_->pref.edit().putLong(field,choice.id).apply();reviewDuplicates()}
+                            .setNegativeButton("Cancel",null).show()
+                    }.show()
+            }
+            results.addView(picker)
+            for(item in candidates){
                 val v=label("${item.name} · ${item.phone} · ${item.organisation}")
                 v.setOnClickListener{startActivity(Intent(Intent.ACTION_EDIT,
                     Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_URI,item.id.toString())))}

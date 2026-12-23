@@ -110,6 +110,10 @@ internal object Mail86 {
         return out
     }
     private fun one(user:String,id:String)=read(user,"id=?",id).firstOrNull()
+    fun quoted91(room:String,id:String):JSONObject?{
+        if(!uuid.matches(id))return null
+        return one(owner,id)?.takeIf{it.str("room")==room && it.str("kind") in listOf("text","file") && !it.optBoolean("deleted")}
+    }
     fun list(room:String="",limit:Int=100):List<JSONObject>{
         val h=owner
         return if(room.isBlank())read(h,"rowid IN (SELECT rowid FROM notes WHERE owner=? AND visible=1 GROUP BY room HAVING MAX(stamp)) ORDER BY stamp DESC",h)
@@ -190,9 +194,10 @@ internal object Mail86 {
                 if(who==item.str("from"))return
                 if(item.str("ack."+who)!="read")item.put("ack."+who,kind)
             }
-            "edit"->if(item.str("from")==who&&item.str("kind")=="text")item.put("text",j.str("text")).put("edited",true)
+            "edit"->if(item.str("from")==who&&item.str("kind")=="text"&&!item.has("choices91"))item.put("text",j.str("text")).put("edited",true)
             "delete"->if(item.str("from")==who){
                 if(item.str("kind")=="file"){local(item,user).delete();item.remove("secret")}
+                item.remove("choices91");item.remove("replyId")
                 item.put("deleted",true).put("text","Message deleted").put("pinned",false).remove("reply")
             }
             "react"->item.put("emoji."+who,j.str("text").take(12))
@@ -221,7 +226,7 @@ internal object Mail86 {
             require(uuid.matches(j.str("file"))&&j.getLong("size") in 1L..268435456L&&Box86.raw(j.str("secret")).size==32)
         }
         val v=compose86(people,j.str("title"),j.str("room"),j.str("kind"))
-        for(k in listOf("text","file","secret","size","mime","reply","target","forward"))if(j.has(k))v.put(k,j.get(k))
+        for(k in listOf("text","file","secret","size","mime","reply","replyId","choices91","target","forward"))if(j.has(k))v.put(k,j.get(k))
         v.put("from",row.str("author")).put("id",p.str("id")).put("time",row.getLong("created"))
         apply86(user,v)
     }
@@ -404,7 +409,7 @@ internal object Mail86 {
         if(j.str("kind")=="file"){upload(user,j);allow87(j)}
         val id=j.str("id")
         val data=JSONObject()
-        for(k in listOf("room","title","kind","text","file","secret","size","mime","reply","target","forward"))if(j.has(k))data.put(k,j.get(k))
+        for(k in listOf("room","title","kind","text","file","secret","size","mime","reply","replyId","choices91","target","forward"))if(j.has(k))data.put(k,j.get(k))
         if(j.str("kind")=="file")allow87(j)
         val packet=JSONObject().put("v",1).put("id",id).put("author",user).put("members",members)
             .put("keys",wrapped).put("body",Box86.seal(key,id,data.toString().toByteArray())).toString()

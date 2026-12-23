@@ -21,6 +21,7 @@ import java.util.concurrent.Executors
 class IslandContactsSearch68Activity:Activity(){
     private val skin by lazy{IslandMusic21.skin(this)}
     private val worker=Executors.newSingleThreadExecutor()
+    private var emails91=emptyMap<Long,List<String>>()
     private val all=mutableListOf<Entry>()
     private data class Entry(val id:Long,val name:String,val number:String,val label:String,
         val organisation:String,val nickname:String,val starred:Boolean,val photo:String?,val primary:Boolean)
@@ -47,7 +48,7 @@ class IslandContactsSearch68Activity:Activity(){
             background=plate15(skin.page,skin.border,skin.corners);setPadding(dp(12),dp(12),dp(12),dp(12))}
         setContentView(root)
         root.addView(tile("‹  Contacts · phone and synced accounts",true).apply{setOnClickListener{finish()}})
-        query=EditText(this).apply{hint="Search name, nickname, organisation or number";setSingleLine(true)
+        query=EditText(this).apply{hint="Name, email, company, DU handle or number";setSingleLine(true)
             textSize=19f;setTextColor(skin.ink);setHintTextColor(skin.accent)
             background=CameraLayout21.face(this@IslandContactsSearch68Activity,false,skin.corners,skin)
             setPadding(dp(12),dp(8),dp(12),dp(8))}
@@ -176,6 +177,16 @@ class IslandContactsSearch68Activity:Activity(){
         val entries=mutableListOf<Entry>()
         val names=mutableMapOf<Long,String>()
         val nicknames=mutableMapOf<Long,String>()
+        val mail=mutableMapOf<Long,MutableList<String>>()
+        runCatching{
+            contentResolver.query(ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                arrayOf(ContactsContract.Data.CONTACT_ID,ContactsContract.CommonDataKinds.Email.ADDRESS),null,null,null)?.use{c->
+                while(c.moveToNext()){
+                    val value=c.getString(1)?.trim()?.takeIf{it.isNotEmpty()}?:continue
+                    mail.getOrPut(c.getLong(0)){mutableListOf()}.add(value)
+                }
+            }
+        }
         val error=runCatching{
             contentResolver.query(ContactsContract.Data.CONTENT_URI,
                 arrayOf(ContactsContract.Data.CONTACT_ID,ContactsContract.CommonDataKinds.Organization.COMPANY),
@@ -201,7 +212,7 @@ class IslandContactsSearch68Activity:Activity(){
                 }}
         }.exceptionOrNull()
         runOnUiThread{if(isFinishing)return@runOnUiThread
-            if(error!=null)count.text="Unable to read contacts" else{all.clear();all.addAll(entries);render()}}
+            if(error!=null)count.text="Unable to read contacts" else{emails91=mail;all.clear();all.addAll(entries);render()}}
     }}
     private fun favourite(item:Entry)=IslandPhone67.flag(this,"pin",item.number) || item.starred
     private fun marked(fields:List<Pair<String,Boolean>>,term:String):CharSequence{
@@ -224,10 +235,20 @@ class IslandContactsSearch68Activity:Activity(){
         if(!::results.isInitialized)return
         results.removeAllViews()
         val q=query.text.toString().trim()
-        val groups=all.groupBy{it.id}.values.filter{items->
+        val prefs=WorkflowSetup.prefs(this)
+        val active=all.groupBy{Compose91.phoneKey(it.number)}.mapValues{(k,entries)->
+            val preferred=prefs.getLong("du91.display."+k,-1)
+            preferred.takeIf{k.isNotEmpty() && entries.any{it.id==preferred}}
+        }
+        val groups=all.filter{entry->
+            val selected=active[Compose91.phoneKey(entry.number)]
+            selected==null || selected==entry.id
+        }.groupBy{it.id}.values.filter{items->
             (!favourites || items.any(::favourite)) && (initial.isEmpty() || items.first().name.startsWith(initial,true)) &&
                 (q.isBlank() || items.any{it.name.contains(q,true) || it.organisation.contains(q,true) ||
                     it.nickname.contains(q,true) || it.label.contains(q,true) ||
+                    emails91[it.id].orEmpty().any{email->email.contains(q,true)} ||
+                    IslandPhone67.get(this,"appHandle",it.number).contains(q,true) ||
                     duHits(it.number,q,true).isNotEmpty() || IslandPhone67.get(this,"group",it.number).contains(q,true)})
         }.sortedByDescending{it.any(::favourite)}
         count.text="${groups.size} contacts · ${groups.sumOf{it.size}} numbers · hold a number for options"
@@ -258,6 +279,15 @@ class IslandContactsSearch68Activity:Activity(){
                 }
             })
             results.addView(head)
+            for(address in emails91[first.id].orEmpty().distinct()){
+                results.addView(tile(address).apply{
+                    contentDescription="Write email to "+address
+                    setOnClickListener{
+                        runCatching{startActivity(Intent(Intent.ACTION_SENDTO,Uri.fromParts("mailto",address,null)))}
+                            .onFailure{android.widget.Toast.makeText(context,"Email app unavailable",android.widget.Toast.LENGTH_SHORT).show()}
+                    }
+                })
+            }
             for(item in items.distinctBy{it.number}.sortedByDescending{it==preferred}){
                 val sim=IslandPhone67.get(this,"sim",item.number)
                 val handle=IslandPhone67.get(this,"appHandle",item.number)

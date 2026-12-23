@@ -21,7 +21,7 @@ import java.util.Locale
 import java.util.zip.ZipFile
 
 /** Only explicitly selected documents or a user-confirmed capture leave the phone. */
-internal class Share86(private val a:Activity,private val send:(JSONObject,File)->Unit){
+internal class Share86(private val a:Activity,private val target:()->String={"call"},private val send:(JSONObject,File)->Unit){
     private val main=Handler(Looper.getMainLooper())
     private var destination:File?=null
     private var recorder:MediaRecorder?=null
@@ -32,14 +32,16 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
     private fun tell(s:String)=Toast.makeText(a,s,Toast.LENGTH_SHORT).show()
     private fun format(n:Long)=Formatter.formatFileSize(a,n)
     fun describe(j:JSONObject)=(if(Mail86.local(j).exists())"Open" else "Download")+"   ·   "+format(j.optLong("size"))
+    private var picked91=""
     fun pick(kind:String){
+        picked91=target()
         val i=Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
         if(kind=="media")i.putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("image/*","video/*"))
         runCatching{a.startActivityForResult(i,8601)}.onFailure{tell("Open Files and select a document")}
     }
     fun result(req:Int,i:Intent?){
         val u=i?.data?:return
-        if(req==8601)confirm(u)
+        if(req==8601){if(picked91==target() && picked91.isNotEmpty())confirm(u) else tell("Conversation changed. Choose the file again.")}
         if(req==8602){
             val original=destination?:return
             destination=null
@@ -50,6 +52,7 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
         }
     }
     fun confirm(uri:Uri){
+        val expected=target()
         if(uri.scheme!="content"){tell("Select an item from Files");return}
         val name=runCatching{a.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use{c->
             if(c.moveToFirst())c.getString(0)else null}}.getOrNull()?.substringAfterLast('/')?.take(140)?:"Shared file"
@@ -68,7 +71,7 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
                         }}
                     }
                     Mail86.ui{
-                        if(result.isSuccess&&owner==Cloud84.me&&!a.isDestroyed&&!a.isFinishing)
+                        if(result.isSuccess&&owner==Cloud84.me&&expected.isNotEmpty()&&expected==target()&&!a.isDestroyed&&!a.isFinishing)
                             send(JSONObject().put("text",name).put("mime",mime.take(100)),tmp)
                         else{tmp.delete();tell("Unable to attach. Check file size and access.")}
                     }
