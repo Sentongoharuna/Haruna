@@ -195,7 +195,7 @@ class Chat86Activity:Activity(){
         val body=pane(all,if(wide).48f else 1f)
         val hero=row76().apply{
             pad76(15,12)
-            background=GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(0xff16334f.toInt(),0xff0b3235.toInt())).apply{
+            background=GradientDrawable().apply{setColor(0xff102b38.toInt())
                 setStroke(dp76(1),0xff295c68.toInt());cornerRadius=dp76(23).toFloat()}
         }
         val text=row76(true)
