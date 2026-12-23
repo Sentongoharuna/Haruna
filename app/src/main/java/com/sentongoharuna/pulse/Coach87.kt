@@ -28,6 +28,20 @@ internal class GuideArt87(c:Context,private val kind:String="coach"):View(c){
         g.drawCircle(50f,46f,39f,pen(0xff214257.toInt()))
         g.drawCircle(50f,46f,30f,pen(0xff214257.toInt()))
         when(kind){
+            "calendar"->{
+                box(13,21,82,75,9,sky76);line(14,36,81,36,sky76)
+                for(x in listOf(29,65))line(x,13,x,28,ice76)
+                for(i in 0..5)dot(26+i%3*14,48+i/3*13,3,mint76)
+                dot(74,63,19,night76);g.drawCircle(74f,63f,17f,pen(mint76));line(74,52,74,63);line(74,63,82,68)
+            }
+            "people"->{
+                for(x in listOf(26,72,49)){
+                    val y=if(x==49)30 else 37
+                    dot(x,y,11,night76);g.drawCircle(x.toFloat(),y.toFloat(),10f,pen(if(x==49)ice76 else sky76))
+                    box(x-15,y+14,x+15,y+35,10,if(x==49)mint76 else sky76)
+                }
+                line(42,54,48,59);line(48,59,56,49)
+            }
             "lens"->{
                 box(9,23,93,75,12,sky76)
                 box(20,15,38,23,3,mint76)
@@ -79,6 +93,7 @@ internal class GuideArt87(c:Context,private val kind:String="coach"):View(c){
 internal fun Activity.help87(screen:String)=btn76("?"){Coach87.open(this,screen)}.apply{
     tag="help87";textSize=21f;contentDescription="Live Coach for "+screen
     background=shape76(0,line76,24);setTextColor(ice76);pad76(0)
+    setOnLongClickListener{Coach87.open(this@help87,screen,true);true}
 }
 internal object Coach87{
     var current=java.lang.ref.WeakReference<Dialog>(null)
@@ -100,10 +115,55 @@ internal object Coach87{
         topic("Verify a chat","thread chat connect keys devices private messages verify compare verified fingerprint fingerprints security encryption","Open the conversation and tap Compare keys. Check each device with the person separately.","Approve only recognised fingerprints. A changed identity needs another check.","Long press a message and select Delivery to see who has opened the conversation."),
         topic("Manage a transfer","media file files transfer transfers upload download large slow pause paused cancel resume progress send attachment attachments","In a conversation press + and choose an original file up to 128 MiB.","Open Transfer centre. Pause a transfer at the next part or resume from the last confirmed part.","Check the recipient has the file before removing local copies. Cloud content expires after 30 days."),
         topic("Keep a Fold session","fold unfold panels documents keyboard","In an active DU call choose Files. Unfold to see the wider panel.","Close the keyboard to give the video space. Fold to return to the compact call.","Reopen to return to the same panel. In saved chat the draft and cursor stay in place."),
-        topic("Move your account","move migration migrate backup archive restore recovery import","Save your DU number and recovery key privately. If you have Camera 86, only the number can move. Keep 86 installed for its saved records.","On Camera 87, open Phone tools and select Move account. Save an encrypted archive and store its key separately. Save original files too.","Restore your DU number first. This signs out the old installation. Open the archive, check the totals and choose Merge. Compare device keys again."),
+        topic("Move your account","move migration migrate backup archive restore recovery import","Save your DU number and recovery key privately. If you have Camera 86, only the number can move. Keep 86 installed for its saved records.","On Camera 87 or 88, open Phone tools and select Move account. Save an encrypted archive and store its key separately. Save original files too.","Restore your DU number first. This signs out the old installation. Open the archive, check the totals and choose Merge. Compare device keys again."),
+        topic("Link a calendar","calendar conflict unlink sync synchronise",
+            "Open one date in Manage or Details. Tap Calendar, Link calendar and choose a writable calendar.",
+            "As host, move the event in Android Calendar. Return to DU and check the new start time. Sync now refreshes both views.",
+            "If both versions changed, compare them. Use DU version replaces the calendar time and title. Unlink keeps them separate."),
+        topic("Recover meeting notices","offline notices recover invitation cancellation reschedule",
+            "Reconnect to the same DU account. If you rely on the receiver, confirm its notification is present.",
+            "Open Meetings and check the latest date, agenda and cancellation status. Later notices replace older ones.",
+            "Reconnect within 30 days. If the meeting is missing, ask the host to confirm your DU number."),
+        topic("Track invitations","invite receipts delivered read rsvp guests",
+            "In Manage choose Invite by DU handle. Give the invitation link or QR only to the intended guest.",
+            "Delivered means the invitation reached Camera. Read means its details opened while the phone was unlocked.",
+            "Look at Attendance separately. Check Accepted, Tentative or Declined for the correct date."),
+        topic("Personal reminders","reminders snooze mute meeting alerts",
+            "Open Reminders and turn alerts on. You can select several times for each meeting.",
+            "Under My alerts choose Add minutes. Enter 1 to 720. The override covers every date in this schedule.",
+            "Mute silences only this schedule. Use defaults removes the override."),
+        topic("Appoint a moderator","moderator appoint revoke admission speaking queue",
+            "As host, open People and tap a participant. Select Appoint moderator and check their badge.",
+            "Moderators can admit guests, mute ordinary guests, organise raised hands and time topics.",
+            "Choose Remove moderator to end those permissions. A speaking turn never turns a microphone on."),
+        topic("Read attendance clocks","attendance clocks duration connected presence",
+            "Open People in a live meeting. Check the participant and the time beside their name.",
+            "The clock measures connection time. It pauses during a detected disconnection and resumes on reconnect.",
+            "Use the invitation dashboard for replies. A connected clock cannot show whether someone is paying attention."),
+        topic("Time the agenda","agenda topic timer overtime discussion",
+            "Open Manage and choose Agenda. Add up to 24 topics with 1 to 180 minutes for each.",
+            "Edit the order and check the time strip. In Room start or pause the shared timer.",
+            "Use Previous or Next to move between topics. Overtime keeps counting until you advance. Reset restarts the current clock."),
+        topic("Recover meeting video","recover restore fallback connection audio picture",
+            "In More enable Auto audio fallback. Six poor readings pause video. Voice and live text can continue while connected.",
+            "Enable Recover incoming video and keep the room visible for 16 stable checks across all links.",
+            "Tap Video for manual recovery. Your own camera stays off and screen sharing needs fresh permission."),
+        topic("Take private minutes","consent minutes withdraw notes confidential",
+            "In Room choose Request consent. Everyone has one minute to agree. A refusal, withdrawal or roster change stops the request.",
+            "Only the host can type and save up to 4,000 characters. Ask again for another entry.",
+            "Open Private minutes for the latest 12 encrypted entries. Delete all minutes clears this phone’s copy."),
+        topic("Export a meeting report","reports excel xlsx data pdf statistics",
+            "After leaving, open Meetings and choose Reports. Check elapsed time and connection breaks.",
+            "Review the number of fallbacks and recoveries. Data sent and received are estimates.",
+            "Choose PDF for printing or Excel to filter figures. Save to a private folder."),
         topic("Plan a meeting","meetings schedule agenda invite","Open Meetings, choose Schedule and set the time zone and duration.","Add DU participants and check availability. Confirm the agenda and reminders.","Open the meeting at the appointed time and use Check & join.")
     )
     private fun Topic.art()=when(name){
+        "Link a calendar","Personal reminders","Time the agenda","Recover meeting notices"->"calendar"
+        "Track invitations","Appoint a moderator","Read attendance clocks"->"people"
+        "Take private minutes"->"lock"
+        "Recover meeting video"->"network"
+        "Export a meeting report"->"log"
         "Move your account","Verify a chat"->"lock"
         "Manage a transfer","Send an original"->"files"
         "Move between networks","Fix a quiet phone"->"network"
@@ -118,7 +178,7 @@ internal object Coach87{
         "Manage a transfer","Send an original"->"Transfer centre" to "files"
         "Make an internet call"->"DU calls" to "calls"
         "Pin your favourites","Verify a chat"->"Phone tools" to "tools"
-        "Plan a meeting"->"Meetings" to "meetings"
+        "Link a calendar","Recover meeting notices","Track invitations","Personal reminders","Appoint a moderator","Read attendance clocks","Time the agenda","Recover meeting video","Take private minutes","Export a meeting report","Plan a meeting"->"Meetings" to "meetings"
         else->null
     }
     private fun words(s:String)=s.lowercase().replace("wi-fi","wifi").replace("wi fi","wifi")
@@ -154,7 +214,7 @@ internal object Coach87{
         }.sortedByDescending{it.second}.filter{it.second>0}.map{it.first}
     }
     internal fun suggestion(query:String,screen:String="Camera")=rank(query,screen).firstOrNull()?.name
-    fun open(a:Activity,screen:String){
+    fun open(a:Activity,screen:String,voice:Boolean=false,query:String=""){
         if(a.isFinishing||a.isDestroyed)return
         Cloud84.init(a)
         val dialog=Dialog(a)
@@ -170,8 +230,11 @@ internal object Coach87{
         content.add76(head)
         val status=a.type76("",13,hint76).apply{maxLines=4;pad76(4,6)}
         content.add76(status)
+        val prefs=a.duSharedPreferences("coach87",0)
         val search=EditText(a).apply{tag="ask87";hint="Ask about focus, ringing, files…";setTextColor(ice76);setHintTextColor(hint76);textSize=15f;isSingleLine=true;pad76(12,9);background=a.shape76(slate76,line76,14)}
         content.add76(search,h=49,m=2)
+        val voiceRow=a.row76()
+        val heard=a.type76("",12,sky76).apply{visibility=View.GONE;maxLines=3;pad76(4,4)}
         val panel=a.row76(true)
         val scroll=ScrollView(a).apply{addView(content);isVerticalScrollBarEnabled=false}
         val hint=a.type76("",13,warm76).apply{maxLines=4;pad76(4,6)}
@@ -198,24 +261,39 @@ internal object Coach87{
         guide.tag="tour87"
         content.add76(guide,h=46,m=2)
         content.add76(rails,m=2)
-        val prefs=a.duSharedPreferences("coach87",0)
         var speaker:TextToSpeech?=null
         var speech=""
+        val speed=listOf(.8f,1f,1.2f)
+        var rate=prefs.getInt("rate88",1).coerceIn(-1,2)
+        val mic=Ask88(a,search,{heard.visibility=View.VISIBLE;heard.text=it},{scroll.smoothScrollTo(0,0)})
+        fun start(){speaker?.stop();mic.begin()}
+        fun name()=if(rate<0)"Silent" else speed[rate].toString()+"×"
+        val pace=a.btn76(name()){ }.apply{tag="speed88";contentDescription="Read aloud speed or silent"}
+        pace.setOnClickListener{
+            rate=if(rate==2)-1 else rate+1
+            speaker?.stop();prefs.edit().putInt("rate88",rate).apply();pace.text=name()
+        }
+        voiceRow.add76(a.btn76("Speak"){start()}.apply{tag="speak88";mark82("test",mint76,15)},0,46,1.1f,2)
+        voiceRow.add76(pace,0,46,.79f,2)
+        voiceRow.add76(a.btn76("Call check"){Check88.open(a)}.apply{tag="check88"},0,46,1.18f,2)
+        content.add76(voiceRow);content.add76(heard)
+
         fun say(){
+            if(rate<0){heard.visibility=View.VISIBLE;heard.text="Silent mode  ·  Tap Silent to enable speech";return}
             val engine=speaker
-            if(engine!=null){engine.speak(speech,TextToSpeech.QUEUE_FLUSH,null,"du87");return}
+            if(engine!=null){engine.setSpeechRate(speed[rate]);engine.speak(speech,TextToSpeech.QUEUE_FLUSH,null,"du87");return}
             speaker=TextToSpeech(a.applicationContext){code->a.runOnUiThread{
                 if(!dialog.isShowing)return@runOnUiThread
                 val voice=speaker?.voices?.firstOrNull{it.locale.language=="en"&&!it.isNetworkConnectionRequired}
                 if(code==TextToSpeech.SUCCESS&&voice!=null){
-                    speaker?.voice=voice;speaker?.speak(speech,TextToSpeech.QUEUE_FLUSH,null,"du87")
+                    if(rate<0){speaker?.shutdown();speaker=null;return@runOnUiThread};speaker?.voice=voice;speaker?.setSpeechRate(speed[rate]);speaker?.speak(speech,TextToSpeech.QUEUE_FLUSH,null,"du87")
                 }else{speaker?.shutdown();speaker=null;Toast.makeText(a,"Install an offline English voice to listen",Toast.LENGTH_LONG).show()}
             }}
         }
         fun show(t:Topic,n:Int){
             speaker?.stop();lesson=t.name;diagnose()
             val i=n.coerceIn(t.steps.indices)
-            prefs.edit().putInt(t.name,i).apply()
+            prefs.edit().putInt(t.name,i).putString("last88",t.name).apply()
             speech=t.name+". "+t.steps[i]
             panel.removeAllViews()
             val card=a.row76(true).apply{background=a.shape76(0xff0e2635.toInt(),0xff265162.toInt(),18);pad76(13,10)}
@@ -229,7 +307,20 @@ internal object Coach87{
             val progress=a.row76()
             for(j in t.steps.indices)progress.add76(View(a).apply{background=a.shape76(if(j<=i)mint76 else line76,0,3)},0,3,1f,2)
             card.add76(progress)
-            card.add76(a.type76(t.steps[i],15,ice76).apply{maxLines=10;pad76(0,9);setLineSpacing(0f,1.13f)})
+            val level=a.duSharedPreferences("du.workflow83",0).getInt((if(a.resources.configuration.screenWidthDp>=600)"open." else "cover.")+"level",1)
+            val guidance=when(level){
+                0->t.steps[i].replace(". ",".\n")
+                2->t.steps[i]+"\n"+when(t.art()){
+                    "network"->"Read the active route and last mailbox check in Call check."
+                    "lens"->"Use Monitor to inspect clipping and focus before rolling."
+                    "lock"->"Review the approved device list after any account change."
+                    "calendar","people","log"->"Confirm the account and date before sharing any details."
+                    "files"->"Keep a local copy until the receiver confirms delivery."
+                    else->"Style stores a separate level for each display width."
+                }
+                else->t.steps[i]
+            }
+            card.add76(a.type76(guidance,if(level==0)17 else 15,ice76).apply{maxLines=10;pad76(0,9);setLineSpacing(0f,1.13f)})
             val r=a.row76()
             r.add76(a.btn76("Back"){show(t,i-1)}.apply{isEnabled=i>0;alpha=if(i>0)1f else .45f},0,44,1f,2)
             r.add76(a.btn76("Listen"){say()},0,44,1f,2)
@@ -246,6 +337,12 @@ internal object Coach87{
             panel.add76(card,m=2)
         }
         fun filter(s:String){
+            val q=s.lowercase().trim().trimEnd('?','.')
+            val last=topics.firstOrNull{it.name==prefs.getString("last88","")}
+            if(last!=null&&q in listOf("next","what next","what now","go back","previous","repeat","continue","again")){
+                val delta=when(q){"repeat","again"->0;"previous","go back"->-1;else->1}
+                show(last,prefs.getInt(last.name,0)+delta);return
+            }
             val matches=rank(s,screen)
             val results=matches+(topics-matches.toSet())
             val best=results.first()
@@ -259,7 +356,8 @@ internal object Coach87{
                 rails.add76(a.btn76(t.name+"    ›"){search.clearFocus();show(t,prefs.getInt(t.name,0));scroll.smoothScrollTo(0,0)}.apply{gravity=Gravity.START or Gravity.CENTER_VERTICAL;pad76(14,4)},h=47,m=2)
             }
         }
-        filter("")
+        if(query.isNotBlank())search.setText(query)
+        filter(query)
         search.addTextChangedListener(object:TextWatcher{
             override fun afterTextChanged(s:Editable?){filter(s.toString())}
             override fun beforeTextChanged(s:CharSequence?,st:Int,count:Int,after:Int){}
@@ -283,8 +381,9 @@ internal object Coach87{
         }
         val resize=View.OnLayoutChangeListener{_,l,t,r,b,ol,ot,oright,ob->if(r-l!=oright-ol||b-t!=ob-ot)fit()}
         a.window.decorView.addOnLayoutChangeListener(resize)
-        dialog.setOnDismissListener{a.window.decorView.removeOnLayoutChangeListener(resize);status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
+        dialog.setOnDismissListener{a.window.decorView.removeOnLayoutChangeListener(resize);mic.release();status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
         fit()
         refresh.run()
+        if(voice)content.post{if(dialog.isShowing)start()}
     }
 }

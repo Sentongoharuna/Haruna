@@ -330,7 +330,7 @@ internal object Mail86 {
         val key=Box86.key();val wrapped=JSONObject()
         for(h in people){
             val keys=reply.getJSONArray(h)
-            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 87"}
+            check(keys.length()>0){Cloud84.label(h)+" needs to open Camera 88"}
             for(k in 0 until keys.length()){
                 val info=keys.getJSONObject(k)
                 val device=info.str("device");val box=info.str("box")

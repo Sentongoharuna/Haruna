@@ -385,7 +385,7 @@ class Chat86Activity:Activity(){
     private fun renderList(rows:List<JSONObject>){
         val dest=directory?:return
         dest.removeAllViews()
-        if(rows.isEmpty())dest.add76(line("Start a private chat with a DU number or @username. Both people need Camera 87 for saved messages.",14,hint76),m=4)
+        if(rows.isEmpty())dest.add76(line("Start a private chat with a DU number or @username. Both people need Camera 88 for saved messages.",14,hint76),m=4)
         for(v in rows){
             val other=v.members86().firstOrNull{it!=owner}?:continue
             val row=row76().apply{background=shape76(slate76,line76,18);pad76(11,8)}
@@ -560,7 +560,7 @@ class Chat86Activity:Activity(){
     private fun network87(){
         bar("Connection lab")
         val b=pane(root)
-        banner87(b,"network","DU CLOUD   /   5.3",Pulse87.route(this),Pulse87.readiness(this))
+        banner87(b,"network","DU CLOUD   /   5.4",Pulse87.route(this),Pulse87.readiness(this))
         val check=card()
         check.add76(type76("Incoming calls",17,ice76,true),h=32)
         check.add76(line("Last successful mailbox check\n"+Pulse87.last(this),14,hint76))

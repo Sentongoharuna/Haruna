@@ -1,7 +1,7 @@
-name: DU 87 Kotlin integration checks
+name: DU 88 Kotlin integration checks
 on:
   push:
-    branches: ['codex/du29900-stage']
+    branches: ['codex/du29901-stage']
 permissions:
   contents: read
 jobs:

@@ -81,7 +81,12 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             isFocusable=true;isSoundEffectsEnabled=false
             contentDescription=titles[ids.indexOf(keyName)]
             setOnClickListener{CameraButtonSetup.feedback(this);reveal();action(keyName)}
-            setOnLongClickListener{tick63();edit(keyName);true}
+            setOnLongClickListener{
+                tick63()
+                if(keyName=="Coach")Coach87.open(a,"Camera · "+Field58.names[cam.ordinal],true)
+                else edit(keyName)
+                true
+            }
         }
         override fun onDraw(c:Canvas){
             val h=px(faceHeight).toFloat()
@@ -183,7 +188,7 @@ internal class Top62(private val a:Activity,private val cam:Cam19,private val ac
             buttons.getValue("Coach").apply{
                 label="?";ink.textSize=20f*resources.displayMetrics.scaledDensity
                 contentDescription="Live Coach  ?";isEnabled=true
-                if(android.os.Build.VERSION.SDK_INT>=26)tooltipText="Live Coach"
+                if(android.os.Build.VERSION.SDK_INT>=26)tooltipText="Live Coach · Hold to speak"
                 invalidate()
             }
         }

@@ -79,7 +79,12 @@ internal class Planner80(private val a:IslandLanCallActivity){
     }
     init{
         val head=a.row76()
-        head.add76(title,0,54,1f,3);head.add76(back,76,48,m=2)
+        head.add76(title.apply{maxLines=2;if(Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(13,25,1,android.util.TypedValue.COMPLEX_UNIT_SP)},0,54,1f,3)
+        head.add76(a.help87("Meetings").apply{setOnClickListener{Coach87.open(a,"Meetings",false,when(page){
+            "sync","move"->"calendar";"topics"->"agenda timer";"personal","alerts"->"reminders"
+            "minutes"->"consent";"reports"->"xlsx";"qr","detail"->"receipts";else->"meetings"
+        })}},44,44,0f,2)
+        head.add76(back,76,48,m=2)
         root.add76(head);root.add76(message);root.add76(body,-1,0,1f)
     }
     fun notice(s:String){message.text=s;message.setTextColor(if(s.contains("unavailable"))warm76 else mint76)}
@@ -88,7 +93,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(ready){
             send("list")
             if(requested)open(token)
-        }else if(requested) a.show("Meetings require DU Call Server 5.3")
+        }else if(requested) a.show("Meetings require DU Call Server 5.4")
     }
     fun connectionLost83(){
         ready=false;calendar82.offline();received.clear();opened.clear()
@@ -123,7 +128,7 @@ internal class Planner80(private val a:IslandLanCallActivity){
         if(a.meeting79.active || a.active() || a.moving()){a.show("Finish the call first");return}
         if(waiting)return
         requested=true;token=input
-        if(!ready){a.show("Connect to DU Call Server 5.3 to open meetings");return}
+        if(!ready){a.show("Connect to DU Call Server 5.4 to open meetings");return}
         requested=false;route("agenda")
         if(token.isNotEmpty())lookup("du-meet://private/"+token)else send("list")
         token=""
@@ -218,7 +223,11 @@ internal class Planner80(private val a:IslandLanCallActivity){
         }
         title.text=when(page){"work83"->"Workspace";"tasks83"->"My tasks";"polls83"->"Polls";"files83"->"Documents";"sync"->"Calendar";"topics"->"Agenda";"personal"->"Meeting alerts";"minutes"->"Private minutes";"reports"->"Private reports";"move"->"Move a date";"alerts"->"Reminders";"new"->"Schedule";"detail"->"Meeting";"qr"->"Private invitation";"check"->if(waiting)"Waiting room" else "Before you join";else->"Meetings"}
         back.text=if(waiting)"Leave" else "Back"
-        notice("DU    /    @"+a.ownHandle()+"    ·    Server 5.3")
+        title.mark82(when(page){
+            "topics"->"topics";"minutes"->"minutes";"reports"->"reports";"check"->"test";"sync"->"syncNow"
+            "personal","alerts"->"reminders";"tasks83"->"tasks";"files83"->"files";"polls83"->"poll";else->"calendar"
+        },mint76,21)
+        notice("DU    /    @"+a.ownHandle()+"    ·    "+if(Cloud84.privateHost(a))"Private host" else "DU Cloud")
         when(page){
             "work83"->selected()?.let{desk83.show(it,left,right,false)}
             "tasks83","files83","polls83"->desk83.directory(page,left,right,all83){id,section->

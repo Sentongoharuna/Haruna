@@ -71,6 +71,7 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             if(reset)listOf("level","hand","rhythm").forEach{edit.remove(posture85+it)}
             else edit.putInt(posture85+"level",level.selectedItemPosition).putInt(posture85+"hand",hand.selectedItemPosition).putInt(posture85+"rhythm",rhythm.selectedItemPosition)
             edit.apply()
+            findViewWithTag<View>("stage88")?.visibility=if(reset||values[0])View.VISIBLE else View.GONE
             findViewWithTag<View>("connectRow86")?.visibility=if(reset||values[4])View.VISIBLE else View.GONE
             for(i in 0 until childCount){
                 val r=getChildAt(i) as? LinearLayout ?:continue
@@ -87,6 +88,9 @@ internal class Workflow59(private val a:Activity):LinearLayout(a){
             .setPositiveButton("Apply"){_,_->save(false)}.setNeutralButton("Reset"){_,_->save(true)}.setNegativeButton("Back",null).show()
     }
     private fun connect86(stage:String){
+        val tip=Stage88(a,stage)
+        addView(tip,LayoutParams(-1,px(44)).apply{topMargin=px(4)})
+        tip.visibility=if(prefs83.getBoolean(step83+"icons",true))View.VISIBLE else View.GONE
         val line=row()
         line.tag="connectRow86"
         val name=stage.lowercase()
