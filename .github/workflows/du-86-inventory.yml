@@ -1,0 +1,18 @@
+name: DU 86 migration checks
+on:
+  push:
+    branches: ['codex/du29899-inventory']
+permissions:
+  contents: read
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Locate package dependencies, dialler and call UI
+        run: |
+          git grep -nE 'callserver51|camera85r2|DU Camera 85|DU Call Server 5\.1|298\.98-global-r2|DU 85|SERVER 5\.1' -- app/src callserver/src ci callcommon | cut -c1-230 | head -100
+          git ls-files 'app/src/main/java/*.kt' 'app/src/androidTest/*.kt' 'callserver/src/*.kt' 'callcommon/*.kt' | sed 's@.*/@@g' | grep -Ei 'call|du[0-9]|isl[a-z]*|screen|chat|du[a-z]*[78][0-9]|[0-9][0-9]\.kt|workspace|test|server|proof' | xargs -n 8
+          git grep -nE 'duInternet84|class .*Instrumentation|class .*DialerActivity|class .*ServerActivity|fun .*workflow85' -- app/src callserver/src |cut -c1-190
+      - name: Confirm prior behaviour
+        run: python3 ci/verify_source_contracts.py
