@@ -1,7 +1,7 @@
-name: DU 5.2 relay credentials and transport
+name: DU 5.3 dual relay and failover
 on:
   push:
-    branches: ['codex/du29899-relay-check']
+    branches: ['codex/du29900-server53']
 permissions:
   contents: read
 jobs:
@@ -25,6 +25,8 @@ jobs:
           set -euo pipefail
           umask 077
           export DU_RELAY_SECRET="$(openssl rand -hex 32)"
+          export DU_ALT_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$DU_ALT_SECRET"
           export DU_CERT="$RUNNER_TEMP/proof.crt"
           echo "::add-mask::$DU_RELAY_SECRET"
           openssl req -x509 -newkey rsa:2048 -keyout "$RUNNER_TEMP/proof.key" -out "$DU_CERT" -days 1 -nodes -subj /CN=127.0.0.1 -addext 'subjectAltName=IP:127.0.0.1' 2>/dev/null
@@ -32,7 +34,10 @@ jobs:
           test -n "$ip"
           turnserver -n --no-cli --log-file=stdout --userdb="$RUNNER_TEMP/turn.db" --use-auth-secret --static-auth-secret="$DU_RELAY_SECRET" -r du86 --cert="$DU_CERT" --pkey="$RUNNER_TEMP/proof.key" --listening-ip=127.0.0.1 --relay-ip="$ip" --min-port=50010 --max-port=50050 --pidfile="$RUNNER_TEMP/turn.pid" >"$RUNNER_TEMP/turn.log" 2>&1 &
           pid=$!
-          trap 'kill "$pid" || true' EXIT
+          turnserver -n --no-cli --log-file=stdout --userdb="$RUNNER_TEMP/alt.db" --use-auth-secret --static-auth-secret="$DU_ALT_SECRET" -r du87 --cert="$DU_CERT" --pkey="$RUNNER_TEMP/proof.key" --listening-ip=127.0.0.1 --listening-port=3479 --tls-listening-port=5350 --relay-ip="$ip" --min-port=50100 --max-port=50150 --pidfile="$RUNNER_TEMP/alt.pid" >"$RUNNER_TEMP/alt.log" 2>&1 &
+          alt=$!
+          trap 'kill "$pid" "$alt" 2>/dev/null || true' EXIT
           sleep 2
-          kill -0 "$pid"
+          kill -0 "$pid" "$alt"
+          export PRIMARY_PID=$pid
           python3 relay/verify.py

@@ -148,7 +148,7 @@ async function cloud(d,h,b,env,ctx){
   const m=b.event; need(m&&typeof m==='object')
   if (m.type==='rtc'){
    const events=await rtc(d,h,m)
-   if(m.kind==='offer'&&fb85(env))ctx.waitUntil(push85(d,env,m.to).catch(()=>{}))
+   if(m.kind==='offer'&&fb85(env))ctx.waitUntil(push85(d,env,m.to,"ring87").catch(()=>{}))
    return {events}
   }
   if (m.type==='plan80')return {events:await planner(d,h,m)}
@@ -163,15 +163,15 @@ async function cleanDB(d){
    await d.run("DELETE FROM "+t+" WHERE rowid IN (SELECT rowid FROM "+t+" WHERE "+time+"<? LIMIT 100)",now())
 }
 function status(){
- return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.2</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.2</h1><b>DU Camera 86 &nbsp; / &nbsp; Calls and messages</b><p>Install Camera 86 on each Android phone. If you have Camera 85 R2, save the number and private recovery key first. Keep your key separate. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private. Optional usernames and business details are public to callers who look you up. Voice messages are stored for seven days and can be deleted by the recipient. Linked devices can access your calls and messages. DU messages and files are encrypted on participating Camera 86 devices. The service keeps encrypted content for up to 30 days along with delivery metadata and public device keys. Meeting files and earlier voice messages use separate storage. Open Chats to compare device keys before sharing sensitive material.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
+ return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DU Call Server 5.3</title><style>body{background:#071423;color:#f1f6ff;font:18px/1.6 system-ui;margin:0}main{margin:10vh auto;width:min(84%,680px)}svg{width:86px}h1{font-size:clamp(38px,7vw,68px);line-height:1.08;letter-spacing:-.04em;margin:28px 0}b{color:#73dfc4}p{color:#c7d8e4}hr{border:0;border-top:1px solid #2b455a;margin:30px 0}small{font-size:15px;color:#acc2d6}</style><main><svg viewBox="0 0 80 80" fill="none" stroke="#67dfc5" stroke-width="3"><circle cx="40" cy="40" r="36"/><path d="M18 39h9l5-15 8 33 8-27 5 10h9"/></svg><h1>DU Call Server 5.3</h1><b>DU Camera 87 &nbsp; / &nbsp; Calls and messages</b><p>Install Camera 87 on each Android phone. If you have Camera 86, save the number and private recovery key first. Keep your key separate. Open the Island, choose DU calls and share your DU number. Enter a second DU number to call or plan a meeting.</p><hr><h2>Using the network</h2><p>Numbers work between DU accounts. Phone network charges for mobile data may apply. The service cannot call emergency numbers. Availability depends on local rules and network conditions.</p><h2>Privacy</h2><p>Signalling uses HTTPS. The service stores your device public key, recovery verifier, DU number, optional profile, activity and meeting data. People who know your DU number may look up your profile. Only share the details you want them to see. Your recovery key is private. Optional usernames and business details are public to callers who look you up. Voice messages are stored for seven days and can be deleted by the recipient. Linked devices can access your calls and messages. DU messages and files are encrypted on participating Camera 87 devices. The service keeps encrypted content for up to 30 days along with delivery metadata and public device keys. Meeting files and earlier voice messages use separate storage. Open Chats to compare device keys before sharing sensitive material.</p><p>Call setup exchanges addressing information. Voice and video use encrypted WebRTC. The service does not record the calls. Use the controls in DU calls to block unwanted calls or pause incoming alerts.</p><small>Develop Uganda · Android test service</small></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}})
 }
 export default {async fetch(request,env,ctx){
  try{
   const path=new URL(request.url).pathname
   if(path==='/')return status()
   const d=store(env.DB)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.2,chat86:true,ready:true,maxRoom:8,turn:!!(env.DU_RELAY_SECRET&&relayHosts86(env).length)||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
-  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 85 R2"},404)
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.3,chat86:true,ready:true,maxRoom:8,maxMiB:128,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
+  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 86"},404)
   const [h,b]=await signed(d,request)
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
   return json(await cloud(d,h,b,env,ctx))
@@ -521,19 +521,24 @@ async function access85(env){
  bearer85={until:now()+3300000,token:data.access_token}
  return data.access_token
 }
-async function push85(d,env,h){
+async function push85(d,env,h,op="checkDU85"){
  if(!fb85(env))return
  const endpoints=await d.rows("SELECT token FROM token85 WHERE expiry>? AND pub IN (SELECT pub FROM accounts WHERE h=? AND pub NOT IN(SELECT pub FROM links85) UNION SELECT l.pub FROM links85 l JOIN accounts a ON l.owner=a.h AND l.parent=a.pub WHERE l.owner=?)",now(),h,h)
  if(!endpoints.length)return
  const token=await access85(env)
- for(const target of endpoints)await fetch("https://fcm.googleapis.com/v1/projects/"+env.FB_PROJECT+"/messages:send",{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:target.token,data:{op:"checkDU85"},android:{priority:"high",ttl:"30s"}}})})
+ await Promise.allSettled(endpoints.map(async target=>{const res=await fetch("https://fcm.googleapis.com/v1/projects/"+env.FB_PROJECT+"/messages:send",{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:target.token,data:{op},android:{priority:"high",ttl:"30s",collapse_key:op}}})})
+  if(res.status===404) {
+   const problem=await res.json().catch(()=>({}))
+   if(problem.error?.details?.some(x=>x.errorCode==="UNREGISTERED"))await d.run('DELETE FROM token85 WHERE token=?',target.token)
+  }
+ }))
 }
 async function extras85(d,h,b,env){
  const {op,pub85:pub,linked85:link}=b
  const primary=()=>need(!link,"Use the main device",403)
  if(op==='services'){
   const turn=[...await coturn86(env),...await ice85(env).catch(()=>[])]
-  return {turn,sms:sms85(env),push:fb85(env)?{key:env.FB_ANDROID_KEY,project:env.FB_PROJECT,sender:env.FB_SENDER,app:env.FB_APP_ID}:null}
+  return {turn,maxMiB:128,relays87:hosts87(env).length,sms:sms85(env),push:fb85(env)?{key:env.FB_ANDROID_KEY,project:env.FB_PROJECT,sender:env.FB_SENDER,app:env.FB_APP_ID}:null}
  }
  if(op==='push'){
   if(!b.token)await d.run("DELETE FROM token85 WHERE pub=?",pub)
@@ -633,7 +638,7 @@ async function extras85(d,h,b,env){
  throw new Refused("Unknown operation")
 }
 
-// Camera 86. Participants receive opaque envelopes. A cursor belongs to one
+// Camera 87. Participants receive opaque envelopes. A cursor belongs to one
 // local installation. Reading on one phone does not consume another's mail.
 const ttl86=30*day
 async function devices86(d,h) {
@@ -663,6 +668,17 @@ async function service86(d,h,b,env,ctx){
   need(piece,'File expired',404)
   return piece
  }
+ if(op==='cancel87'){
+  need(uuid(b.id))
+  // Only an unfinished reservation can be released. Never recall a delivered file.
+  await d.batch([d.q('DELETE FROM blocks86 WHERE file=? AND EXISTS(SELECT 1 FROM media86 WHERE id=? AND owner=? AND cursor<parts)',b.id,b.id,h),
+   d.q('DELETE FROM media86 WHERE id=? AND owner=? AND cursor<parts',b.id,h)])
+  return {}
+ }
+ if(op==='quota87'){
+  const q=await d.first('SELECT COALESCE(SUM(parts),0) AS n FROM media86 WHERE owner=? AND expiry>?',h,t)
+  return {used:q.n,max:2048,maxPartCount:512}
+ }
  if(op==='part'){
   need(uuid(b.id)&&Number.isSafeInteger(b.part)&&b.part>=0)
   const f=await d.first("SELECT * FROM media86 WHERE id=? AND owner=? AND expiry>?",b.id,h,t)
@@ -690,14 +706,14 @@ async function service86(d,h,b,env,ctx){
   return {}
  }
  if(op==='begin'){
-  need(uuid(b.id)&&Number.isInteger(b.parts)&&b.parts>=1&&b.parts<=256,'Maximum file size is 64 MiB')
+  need(uuid(b.id)&&Number.isInteger(b.parts)&&b.parts>=1&&b.parts<=512,'Maximum file size is 128 MiB')
   const existing=await d.first('SELECT * FROM media86 WHERE id=?',b.id)
   if(existing){
    need(existing.owner===h&&existing.members===JSON.stringify(ids)&&existing.parts===b.parts&&existing.expiry>t,'Upload expired or changed',409)
    return {cursor:existing.cursor}
   }
   const q=await d.first('SELECT COALESCE(SUM(parts),0) AS n FROM media86 WHERE owner=? AND expiry>?',h,t)
-  need(q.n+b.parts<=1024,'This test account has reached its 30-day transfer allowance',429)
+  need(q.n+b.parts<=2048,'This test account has reached its 30-day transfer allowance',429)
   await d.run('INSERT INTO media86(id,owner,members,parts,expiry) VALUES(?,?,?,?,?)',b.id,h,JSON.stringify(ids),b.parts,t+ttl86)
   return {cursor:0}
  }
@@ -725,11 +741,17 @@ async function service86(d,h,b,env,ctx){
 function relayHosts86(env){
  return String(env.DU_RELAY_HOSTS||'').split(',').map(s=>s.trim().toLowerCase()).filter(s=>/^[a-z0-9.-]{3,170}$/.test(s)).slice(0,3)
 }
+function hosts87(env){
+ const list=env.DU_RELAY_SECRET?relayHosts86(env).map(host=>[host,env.DU_RELAY_SECRET]):[]
+ const alt=String(env.DU_ALT_HOST||'').toLowerCase().trim()
+ if(env.DU_ALT_SECRET && /^[a-z0-9.-]{3,170}$/.test(alt)&&!list.some(([h])=>h===alt))list.push([alt,env.DU_ALT_SECRET])
+ return list.filter(([h],i)=>list.findIndex(a=>a[0]===h)===i)
+}
 async function coturn86(env){
- const hosts=relayHosts86(env)
- if(!hosts.length||!env.DU_RELAY_SECRET)return []
- const username=Math.floor(now()/1000+3600)+':'+id()
- const key=await crypto.subtle.importKey('raw',enc.encode(env.DU_RELAY_SECRET),{name:'HMAC',hash:'SHA-1'},false,['sign'])
- const credential=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(username)))))
- return hosts.map(host=>({username,credential,urls:['turn:'+host+':3478?transport=udp','turn:'+host+':3478?transport=tcp','turns:'+host+':5349?transport=tcp']}))
+ return Promise.all(hosts87(env).map(async ([host,secret])=>{
+  const username=Math.floor(now()/1000+3600)+':'+id()
+  const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-1'},false,['sign'])
+  const credential=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(username)))))
+  return {username,credential,urls:['turn:'+host+':3478?transport=udp','turn:'+host+':3478?transport=tcp','turns:'+host+':5349?transport=tcp']}
+ }))
 }

@@ -20,10 +20,10 @@ public final class Incoming77 extends Activity{
     private void open(){
         if(!valid()){finish();return;}
         try{
-            startActivity(new Intent().setClassName("com.sentongoharuna.pulse.camera86","com.sentongoharuna.pulse.IslandDialerActivity")
+            startActivity(new Intent().setClassName("com.sentongoharuna.pulse.camera87","com.sentongoharuna.pulse.IslandDialerActivity")
                 .putExtra("checkSecureInvites",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             action(WakeService.CLEAR);
-        }catch(Exception missing){Toast.makeText(this,"Install DU Camera 86 to answer",Toast.LENGTH_LONG).show();}
+        }catch(Exception missing){Toast.makeText(this,"Install DU Camera 87 to answer",Toast.LENGTH_LONG).show();}
     }
     private int dp(int v){return (int)(getResources().getDisplayMetrics().density*v+.5f);}
     private TextView text(String value,int size,int colour){

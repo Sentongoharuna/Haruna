@@ -11,7 +11,7 @@ const DB={prepare:s=>({bind:(...p)=>{
  return {first:()=>st.get(...p),all:()=>({results:st.all(...p)}),run:()=>({meta:st.run(...p)})}
 }}),batch:a=>a.map(t=>t.run())}
 const host="https://testing.invalid"
-const env={DB,DU_RELAY_HOSTS:'127.0.0.1',DU_RELAY_SECRET:process.env.DU_RELAY_SECRET}
+const env={DB,DU_RELAY_HOSTS:'127.0.0.1',DU_ALT_HOST:'localhost',DU_ALT_SECRET:process.env.DU_ALT_SECRET,DU_RELAY_SECRET:process.env.DU_RELAY_SECRET}
 const sender=req=>worker.fetch(req,env,{waitUntil:()=>{}})
 const cv=crypto.subtle,hex=b=>Buffer.from(b).toString('hex')
 async function client(){
@@ -52,5 +52,9 @@ for (const [r] of pair){
 }
 assert.notEqual(pair[0][0].username,pair[1][0].username)
 delete env.DU_RELAY_SECRET
+assert.equal((await get()).length,1)
+assert.equal(pair[0].length,2)
+assert.notEqual(pair[0][0].credential,pair[0][1].credential)
+delete env.DU_ALT_SECRET
 assert.equal((await get()).length,0)
-process.stdout.write(JSON.stringify(pair.map(list=>list[0])))
+process.stdout.write(JSON.stringify(pair))

@@ -126,7 +126,7 @@ public final class WakeService extends Service {
         if("agenda81".equals(type)){
             nm.createNotificationChannel(new NotificationChannel("du_changes81","Meeting changes",NotificationManager.IMPORTANCE_DEFAULT));
             Intent intent=new Intent("com.sentongoharuna.AGENDA81").setClassName(
-                "com.sentongoharuna.pulse.camera86","com.sentongoharuna.pulse.MeetingLink80");
+                "com.sentongoharuna.pulse.camera87","com.sentongoharuna.pulse.MeetingLink80");
             Notification note=new Notification.Builder(this,"du_changes81").setSmallIcon(android.R.drawable.ic_menu_today)
                 .setContentTitle(e.optString("notice","DU agenda updated")).setContentText(e.optBoolean("recovered")?"Recovered while reconnecting · open your agenda":"Open DU Camera to refresh your agenda and reminders")
                 .setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE)

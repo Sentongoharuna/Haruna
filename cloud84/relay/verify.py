@@ -3,11 +3,11 @@ import asyncio,json,os,ssl,subprocess
 from aioice import Connection
 from aioice.ice import TransportPolicy
 accounts=json.loads(subprocess.check_output(["node","relay/credentials.mjs"]))
-print("Two temporary DU 5.2 credentials issued. No credentials issued with the secret removed.",flush=True)
-async def exchange(transport,secure):
+print("Two independent local 5.3 endpoints and ephemeral credentials. Empty with both secrets removed.",flush=True)
+async def exchange(transport,secure,route):
     context=ssl.create_default_context(cafile=os.environ["DU_CERT"]) if secure else False
-    peers=[Connection(ice_controlling=(i==0),turn_server=("127.0.0.1",5349 if secure else 3478),
-             turn_transport=transport,turn_ssl=context,turn_username=c["username"],turn_password=c["credential"],
+    peers=[Connection(ice_controlling=(i==0),turn_server=("127.0.0.1",(5349 if secure else 3478)+route),
+             turn_transport=transport,turn_ssl=context,turn_username=c[route]["username"],turn_password=c[route]["credential"],
              use_ipv6=False,transport_policy=TransportPolicy.RELAY) for i,c in enumerate(accounts)]
     try:
         await asyncio.gather(*(p.gather_candidates() for p in peers))
@@ -24,10 +24,15 @@ async def exchange(transport,secure):
                 block=os.urandom(960)
                 await p.send(block)
                 assert await peers[1-i].recv()==block
-        print("PASS", "TLS" if secure else transport.upper(), "relay candidates only, 24 x 960 bytes verified each way",flush=True)
+        print("PASS route",route+1, "TLS" if secure else transport.upper(), "relay candidates only, 24 x 960 bytes verified each way",flush=True)
     finally:
         await asyncio.gather(*(p.close() for p in peers),return_exceptions=True)
 async def run():
-    for transport,secure in (('udp',False),('tcp',False),('tcp',True)):
-        await asyncio.wait_for(exchange(transport,secure),40)
+    for route in (0,1):
+      if route:
+        os.kill(int(os.environ["PRIMARY_PID"]),15)
+        await asyncio.sleep(1)
+        print("Primary stopped. Exercise secondary alone.",flush=True)
+      for transport,secure in (('udp',False),('tcp',False),('tcp',True)):
+        await asyncio.wait_for(exchange(transport,secure,route),40)
 asyncio.run(run())

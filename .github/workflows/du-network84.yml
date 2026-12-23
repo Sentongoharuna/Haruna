@@ -1,8 +1,8 @@
-name: DU Cloud 5.2 · calls, encrypted mail and transfers
+name: DU Cloud 5.3 · calls, encrypted mail and transfers
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29899-network52']
+    branches: ['codex/du29900-network53']
 permissions:
   contents: read
 jobs:
