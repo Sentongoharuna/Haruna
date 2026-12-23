@@ -68,6 +68,7 @@ internal class ProductionPath56(
     private var searchAll=false
     private var offset=0
     private val body=WorkflowSetup.column(a)
+    private val guidance88=FrameLayout(a)
     private val status=WorkflowSetup.title(a,"")
     private fun entry(label:String,id:String)=WorkflowSetup.input(a,label).apply{
         tag="path56_"+id
@@ -175,7 +176,7 @@ internal class ProductionPath56(
             "Deliver"->"Preset and delivery queue"
             else->"Project, battery and storage"
         }
-        val labels=listOf("read" to readingLabel,"info" to "Feature descriptions","progress" to "Checklist progress","note" to "Show saved notes","state" to "Settings status")
+        val labels=listOf("read" to readingLabel,"info" to "Feature descriptions","progress" to "Checklist progress","note" to "Show saved notes","state" to "Settings status","coach88" to "Illustrated stage help")
         for((k,t)in labels)WorkflowSetup.toggleFor(a,b,t,"path56_opt_$k",stage,{flag(k)}){on->
             setup.edit().putBoolean("path56.$stage.$k",on).apply();draw()
         }
@@ -237,6 +238,12 @@ internal class ProductionPath56(
     }
     private fun draw(){
         val q=search.text.toString().trim().lowercase(Locale.ROOT).split(Regex("\\s+")).filter{it.isNotBlank()}
+        if(guidance88.tag!=stage){
+            guidance88.removeAllViews()
+            guidance88.addView(Stage88(a,stage),FrameLayout.LayoutParams(-1,-1))
+            guidance88.tag=stage
+        }
+        guidance88.visibility=if(flag("coach88"))View.VISIBLE else View.GONE
         val history=recent()
         val scoped=all.filter{target(it)==stage}
         val doneTotal=scoped.count(::done)
@@ -298,7 +305,9 @@ internal class ProductionPath56(
     fun show(initial:String){
         stage=initial.takeIf{it in stages}?:"Home"
         for(n in stages)stagesBar.addView(key(n,"go_$n"){stage=n;offset=0;searchAll=false;draw()})
-        body.addView(stagesBar);body.addView(status)
+        body.addView(stagesBar)
+        body.addView(guidance88,LinearLayout.LayoutParams(-1,a.dp76(46)))
+        body.addView(status)
         body.addView(search)
         toolbar.addView(key("This stage","scope"){searchAll=!searchAll;offset=0;draw()})
         toolbar.addView(key("Filter","filter"){filters()})

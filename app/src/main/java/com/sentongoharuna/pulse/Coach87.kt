@@ -235,6 +235,8 @@ internal object Coach87{
         content.add76(search,h=49,m=2)
         val voiceRow=a.row76()
         val heard=a.type76("",12,sky76).apply{visibility=View.GONE;maxLines=3;pad76(4,4)}
+        // Keep speech, its feedback and call checks directly below the question on both layouts.
+        content.add76(voiceRow);content.add76(heard)
         val panel=a.row76(true)
         val scroll=ScrollView(a).apply{addView(content);isVerticalScrollBarEnabled=false}
         val hint=a.type76("",13,warm76).apply{maxLines=4;pad76(4,6)}
@@ -273,10 +275,9 @@ internal object Coach87{
             rate=if(rate==2)-1 else rate+1
             speaker?.stop();prefs.edit().putInt("rate88",rate).apply();pace.text=name()
         }
-        voiceRow.add76(a.btn76("Speak"){start()}.apply{tag="speak88";mark82("test",mint76,15)},0,46,1.1f,2)
+        voiceRow.add76(a.btn76("Speak"){start()}.apply{tag="speak88";mark82("test",mint76,15);contentDescription="Speak a question on this phone"},0,46,1.1f,2)
         voiceRow.add76(pace,0,46,.79f,2)
         voiceRow.add76(a.btn76("Call check"){Check88.open(a)}.apply{tag="check88"},0,46,1.18f,2)
-        content.add76(voiceRow);content.add76(heard)
 
         fun say(){
             if(rate<0){heard.visibility=View.VISIBLE;heard.text="Silent mode  ·  Tap Silent to enable speech";return}
@@ -346,19 +347,22 @@ internal object Coach87{
             }
             panel.add76(card,m=2)
         }
+        val followUps=setOf("next","what next","what now","go back","previous","repeat","continue","again")
         fun filter(s:String){
             val q=s.lowercase().trim().trimEnd('?','.')
             val last=topics.firstOrNull{it.name==prefs.getString("last88","")}
-            if(last!=null&&q in listOf("next","what next","what now","go back","previous","repeat","continue","again")){
+            if(last!=null&&q in followUps){
                 val delta=when(q){"repeat","again"->0;"previous","go back"->-1;else->1}
                 show(last,prefs.getInt(last.name,0)+delta);return
             }
+            // Clearing a question or typing the first words of a follow-up must retain its subject.
+            if(lesson.isNotBlank() && (q.isEmpty() || followUps.any{it.startsWith(q)}))return
             val matches=rank(s,screen)
             val results=matches+(topics-matches.toSet())
             val best=results.first()
             rails.removeAllViews()
             if(s.isBlank()||matches.isNotEmpty())show(best,prefs.getInt(best.name,0))else{
-                speaker?.stop();lesson="";diagnose()
+                speaker?.stop();lesson="";diagnose();heard.visibility=View.GONE
                 panel.removeAllViews();panel.add76(a.type76("Choose a lesson below, or try “ringing”, “move account” or “focus”.",14,warm76).apply{maxLines=4;pad76(4,8)})
             }
             rails.add76(a.type76("OFFLINE LESSONS    /    "+topics.size,11,sky76,true),h=34)

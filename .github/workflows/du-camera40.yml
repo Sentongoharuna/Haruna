@@ -4,7 +4,7 @@ name: DU Camera 88 - Illustrated Live Coach and meeting continuity
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29901-camera88']
+    branches: ['codex/du29901-camera88', 'codex/du29901-camera88-final']
 
 permissions:
   contents: read

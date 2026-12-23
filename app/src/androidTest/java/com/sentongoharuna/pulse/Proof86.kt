@@ -113,11 +113,19 @@ internal fun proof86(test:Instrumentation,app:Context){
                 v.findViewWithTag<EditText>("ask87").setText("How can I get incoming calls?")
                 check(v.findViewWithTag<android.widget.TextView>("topic87").text.toString()=="Fix a quiet phone")
                 check(v.findViewWithTag<android.widget.TextView>("go87").text.toString().contains("Connection lab"))
-                check(v.findViewWithTag<View>("speak88").isEnabled)
+                for(tag in listOf("speak88","speed88","check88")){
+                    val button=v.findViewWithTag<View>(tag)
+                    val visible=android.graphics.Rect()
+                    check(button.isEnabled && button.getGlobalVisibleRect(visible) &&
+                        visible.height()>=button.height-2 && visible.width()>=button.width-2){"Hidden coach control "+tag}
+                }
                 check(v.findViewWithTag<View>("speed88").performClick())
                 check(v.findViewWithTag<View>("check88").isEnabled)
                 check(Check88.details(page87).contains("Microphone"))
-                v.findViewWithTag<EditText>("ask87").setText("what next")
+                v.findViewWithTag<EditText>("ask87").apply{
+                    setText("")
+                    for(letter in "what next")append(letter.toString())
+                }
                 check(v.findViewWithTag<android.widget.TextView>("topic87").text.toString()=="Fix a quiet phone")
                 check(v.findViewWithTag<View>("next87").performClick())
             }

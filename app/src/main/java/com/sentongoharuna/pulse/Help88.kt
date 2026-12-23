@@ -148,6 +148,8 @@ internal class Stage88(private val a:Activity,private val stage:String):View(a){
     private val glyph=Mark82(listOf("open","tasks","inspect62","monitor","reports","files")[index],mint76)
     init{
         tag="stage88";isFocusable=true;contentDescription=advice+". Open "+stage+" coach"
+        setBackgroundColor(night76)
+        setOnLongClickListener{Coach87.open(a,stage,true);true}
         setOnClickListener{WorkflowTouch.action(it);Coach87.open(a,stage)}
     }
     override fun onDraw(c:Canvas){
@@ -161,13 +163,17 @@ internal class Stage88(private val a:Activity,private val stage:String):View(a){
         ink.textSize*=((w-152f)/ink.measureText(advice)).coerceIn(.72f,1f)
         c.drawText(advice,38f,cy-(ink.descent()+ink.ascent())/2f,ink)
         val step=if(w<295)10f else 13f
-        val start=w-24f-5*step
+        val start=w-36f-5*step
         for(i in 0..5){
             val x=start+i*step
             ink.color=if(i==index)mint76 else if(i<index)sky76 else line76
             c.drawCircle(x,cy,if(i==index)3.8f else 2.4f,ink)
             if(i==index){ink.style=Paint.Style.STROKE;c.drawCircle(x,cy,6f,ink);ink.style=Paint.Style.FILL}
         }
+        ink.style=Paint.Style.STROKE;ink.color=mint76;c.drawCircle(w-15,cy,8f,ink)
+        ink.style=Paint.Style.FILL;ink.textAlign=Paint.Align.CENTER;ink.textSize=12f
+        c.drawText("?",w-15,cy-(ink.descent()+ink.ascent())/2,ink)
+        ink.textAlign=Paint.Align.LEFT
         c.restore()
     }
 }
