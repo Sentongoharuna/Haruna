@@ -21,7 +21,7 @@ adb shell "run-as $app mkdir -p files"
 adb shell -T "run-as $app sh -c 'cat > files/test-peer86'" </tmp/du86.peer
 timeout 200s adb shell am instrument -w -e duCheck chat86 "$runner" | tee proof86/camera.txt
 grep -F 'OK (1 device tests)' proof86/camera.txt
-for name in Thread Connect Widget;do
+for name in Thread Connect Widget Compact Standard Transfer Lab Archive Resized Coach Favourites;do
   adb exec-out run-as "$app" cat "files/$name-86.png" >"proof86/$name-86.png"
   test -s "proof86/$name-86.png"
 done

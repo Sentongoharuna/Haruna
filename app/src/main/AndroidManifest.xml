@@ -41,6 +41,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
 
     <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <intent>
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
@@ -63,7 +64,8 @@
 
         <service android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="mediaProcessing|dataSync" tools:node="merge"/>
-        <activity android:name=".Chat86Activity" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".Chat86Activity" android:exported="false" android:resizeableActivity="true" android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|density" android:windowSoftInputMode="adjustResize"/>
+        <receiver android:name=".Action87" android:exported="false"/>
         <receiver android:name=".DeskWidget86" android:label="DU Phone · calls and messages" android:exported="false">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/du_desk86"/>
@@ -127,7 +129,7 @@
         </service>
         <receiver android:name=".CloudAction84" android:exported="false"/>
         <activity android:name=".IslandLanCallActivity" android:exported="false" android:supportsPictureInPicture="true" android:resizeableActivity="true"
-            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden"/>
+            android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout|keyboardHidden|density"/>
         <service android:name=".IslandAppTelecomService" android:exported="false"
             android:foregroundServiceType="phoneCall"/>
         <receiver android:name=".IslandCallActionReceiver" android:exported="false"/>

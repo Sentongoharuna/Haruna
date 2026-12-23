@@ -186,11 +186,13 @@ internal class Share86(private val a:Activity,private val send:(JSONObject,File)
             when{
                 mime=="application/pdf"||ext=="pdf"->{
                     val picture=ImageView(a);picture.adjustViewBounds=true
-                    val layout=a.row76(true);var index=0
+                    val marker="pdf87."+Cloud84.me+"."+j.str("file")
+                    val layout=a.row76(true);var index=Pulse87.prefs(a).getInt(marker,0)
                     val counter=a.type76("",13,mint76).apply{gravity=Gravity.CENTER}
                     fun page(){
                         PdfRenderer(ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY)).use{renderer->
                             index=index.coerceIn(0,renderer.pageCount-1)
+                            Pulse87.prefs(a).edit().putInt(marker,index).apply()
                             renderer.openPage(index).use{pg->
                                 val scale=1300.0/maxOf(pg.width,pg.height)
                                 val img=Bitmap.createBitmap((pg.width*scale).toInt().coerceAtLeast(1),(pg.height*scale).toInt().coerceAtLeast(1),Bitmap.Config.ARGB_8888)

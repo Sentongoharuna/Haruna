@@ -2292,7 +2292,7 @@ class IslandLanCallActivity : Activity() {
     internal fun islandToggleMute()=runOnUiThread{
         if(inGroup79()){meeting79.button("mic");return@runOnUiThread}
         if(systemMuted || textOnly || held){show("Check system mute, hold and text-only settings");return@runOnUiThread}
-        muted=!muted;IslandAppCallState.controlDevice="Phone";applyMute()
+        muted=!muted;IslandAppCallState.controlDevice="Phone";applyMute();DeskWidget86.refresh(this,true)
     }
     internal fun hold(value:Boolean):Boolean{
         if(!active())return false

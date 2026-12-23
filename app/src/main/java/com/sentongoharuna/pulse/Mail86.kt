@@ -211,16 +211,110 @@ internal object Mail86 {
         v.put("from",row.str("author")).put("id",p.str("id")).put("time",row.getLong("created"))
         apply86(user,v)
     }
+    private val key87 get()="strict87."+owner
+    var verifiedOnly:Boolean
+        get()=prefs.getBoolean(key87,false)
+        set(v){prefs.edit().putBoolean(key87,v).apply();kick()}
+    private data class Sample87(val start:Long,val base:Long,val now:Long,val bytes:Long)
+    private val samples87=ConcurrentHashMap<String,Sample87>()
+    private fun progress87(id:String,bytes:Long){
+        val now=SystemClock.elapsedRealtime()
+        val old=samples87[id]
+        samples87[id]=if(old==null||old.bytes>bytes||now-old.now>25000)Sample87(now,bytes,now,bytes)else old.copy(now=now,bytes=bytes)
+    }
+    fun meter87(j:JSONObject):Pair<Int,String>{
+        val f=local(j);val len=j.optLong("size").coerceAtLeast(1)
+        if(!j.optBoolean("queued")&&f.exists())return 100 to "Saved"
+        val old=samples87[j.str("file")]
+        val n=old?.bytes?:if(!j.optBoolean("queued"))File(f.path+".part").length()else 0L
+        val seconds=if(old!=null&&n>old.base&&(SystemClock.elapsedRealtime()-old.now)<25000)
+            ((len-n)*(old.now-old.start)/(n-old.base)/1000).coerceAtLeast(1)else 0
+        val pc=(100*n/len).toInt().coerceIn(0,99)
+        return pc to when{
+            paused87(j)->"Paused"
+            n==len->"Confirming"
+            seconds>0->if(seconds>=60)"About "+(seconds/60+1)+" min left" else "About "+seconds+" s left"
+            j.optBoolean("queued")->"Queued"
+            else->"Ready to download"
+        }
+    }
+    private class Stopped87:Exception()
+    private fun action87(j:JSONObject)="transfer."+j.str("file")
+    fun paused87(j:JSONObject)=prefs.getString(action87(j),"")=="pause"
+    private fun allow87(j:JSONObject){
+        if(!prefs.getString(action87(j),"").isNullOrEmpty())throw Stopped87()
+    }
+    fun transfer87(j:JSONObject,op:String){
+        val id=j.str("file");val user=owner
+        if(!uuid.matches(id))return
+        prefs.edit().putString(action87(j),op).apply()
+        revision.incrementAndGet()
+        if(op=="pause")return
+        if(op=="cancel"){
+            async{
+                synchronized(syncLock86){
+                    val v=one(user,j.str("id"))?:return@synchronized
+                    if(v.optBoolean("queued")){
+                        db.delete("notes","owner=? AND id=? AND pending=1",arrayOf(user,v.str("id")))
+                        local(v,user).delete()
+                        net.execute{runCatching{api(user,"cancel87",JSONObject().put("id",id))}}
+                    }else{
+                        db.delete("wanted86","owner=? AND id=?",arrayOf(user,v.str("id")))
+                        File(local(v,user).path+".part").delete()
+                    }
+                    samples87.remove(id)
+                    revision.incrementAndGet()
+                }
+            }
+        }else{
+            if(j.optBoolean("queued")){work();kick()}else fetch(j){}
+        }
+    }
+    fun quota87(done:(String)->Unit){
+        val user=owner
+        net.execute{
+            val msg=runCatching{val r=api(user,"quota87")
+                val left=(r.getInt("max")-r.getInt("used")).coerceAtLeast(0)/4
+                "$left MiB available   /   512 MiB per 30 days"
+            }.getOrDefault("Quota unavailable   •   Reconnect to check")
+            ui{if(user==owner)done(msg)}
+        }
+    }
+    fun archive87(user:String):JSONArray{
+        require(user.isNotBlank()&&owner==user)
+        val rows=read(user,"visible=1 AND pending=0 ORDER BY stamp ASC LIMIT 10001")
+        check(rows.size<=10000){"Archive limit is 10,000 saved entries"}
+        return JSONArray(rows)
+    }
+    fun merge87(user:String,rows:JSONArray):Int{
+        require(user==owner&&rows.length()<=10000&&user.isNotBlank())
+        var count=0
+        db.beginTransaction()
+        try{
+            for(i in 0 until rows.length()){
+                val j=rows.getJSONObject(i)
+                require(uuid.matches(j.str("id"))&&j.str("kind") in listOf("text","file")&&!j.optBoolean("queued")&&user in j.members86())
+                if(j.str("kind")=="file"&&!j.optBoolean("deleted"))require(uuid.matches(j.str("file")))
+                if(one(user,j.str("id"))==null){save(user,j);count++}
+            }
+            require(owner==user)
+            db.setTransactionSuccessful()
+        }finally{db.endTransaction()}
+        return count
+    }
+
     private fun upload(user:String,j:JSONObject){
         val file=local(j,user)
         val size=j.getLong("size")
         require(file.length()==size){"Original is missing"}
         val id=j.str("file")
         val count=((size+PART-1)/PART).toInt()
+        allow87(j)
         val res=api(user,"begin",JSONObject().put("members",j.getJSONArray("members")).put("id",id).put("parts",count))
         val key=Box86.aes(j.str("secret"))
         RandomAccessFile(file,"r").use{source->
             for(i in res.getInt("cursor") until count){
+                allow87(j);progress87(id,i.toLong()*PART)
                 val offset=i.toLong()*PART;source.seek(offset)
                 val data=ByteArray(minOf(PART.toLong(),size-offset).toInt());source.readFully(data)
                 state="Sending file   "+(100*i/count)+"%"
@@ -246,6 +340,9 @@ internal object Mail86 {
                 wrapped.put(device,Box86.wrap(key,box))
             }
             val set=(0 until keys.length()).map{keys.getJSONObject(it).str("device")}.sorted().joinToString()
+            if(verifiedOnly&&h!=user&&j.str("kind") in listOf("text","file","edit","reaction")){
+                check(prefs.getString("checked87."+user+"."+h,"")==set){"Verify devices before sending"}
+            }
             check(prefs.getString("approved."+user+"."+h,set)==set){"Device changed. Compare keys in chat."}
             prefs.edit().putString("approved."+user+"."+h,set).apply()
         }
@@ -253,11 +350,13 @@ internal object Mail86 {
         val id=j.str("id")
         val data=JSONObject()
         for(k in listOf("room","title","kind","text","file","secret","size","mime","reply","target","forward"))if(j.has(k))data.put(k,j.get(k))
+        if(j.str("kind")=="file")allow87(j)
         val packet=JSONObject().put("v",1).put("id",id).put("author",user).put("members",members)
             .put("keys",wrapped).put("body",Box86.seal(key,id,data.toString().toByteArray())).toString()
         api(user,"post",JSONObject().put("members",members).put("packet",packet).put("proof",Device75.sign("DU86\n"+packet)))
         if(j.str("kind") in listOf("text","file")){
             j.remove("queued");save(user,j)
+            samples87.remove(j.str("file"))
         }else{
             apply86(user,j);db.delete("notes","owner=? AND id=?",arrayOf(user,id))
         }
@@ -273,7 +372,7 @@ internal object Mail86 {
                     val list=(0 until keys.length()).map{keys.getJSONObject(it)}
                     val set=list.map{it.str("device")}.sorted().joinToString()
                     if(list.isNotEmpty()){
-                        edit.putString("approved."+user+"."+h,set)
+                        edit.putString("approved."+user+"."+h,set).putString("checked87."+user+"."+h,set)
                         list.forEach{v->edit.putString("pin."+user+"."+h+"."+v.str("device"),Box86.fingerprint(v.str("device"),v.str("box")))}
                     }
                     Cloud84.label(h)+"\n"+list.joinToString("\n\n"){Box86.fingerprint(it.str("device"),it.str("box"))}.ifBlank{"No chat device"}
@@ -303,10 +402,10 @@ internal object Mail86 {
                 runCatching{receive(user,row)}.onFailure{err="An unverified message was skipped"}
                 prefs.edit().putLong(cursor,row.getLong("seq")).apply()
             }
-            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")})if(downloads.add(v.str("file"))){try{download(user,v)}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
-            val pending=read(user,"pending=1 ORDER BY stamp ASC LIMIT 48")
+            for(v in read(user,"id IN (SELECT id FROM wanted86 WHERE owner=?)",user).filter{!it.optBoolean("deleted")})if(!paused87(v)&&downloads.add(v.str("file"))){try{download(user,v)}catch(stop:Stopped87){}catch(e:Exception){err=error(e)}finally{downloads.remove(v.str("file"))}}
+            val pending=read(user,"pending=1 ORDER BY stamp ASC").filterNot{paused87(it)}.take(48)
             for(j in pending){
-                try{post(user,j)}catch(t:Exception){err=error(t);if(t is IOException)break}
+                try{if(j.str("kind")=="file")allow87(j);post(user,j)}catch(stop:Stopped87){}catch(t:Exception){err=error(t);if(t is IOException)break}
             }
             state=err.ifBlank{"Connected"}
             val more=rows.length()==24||pending.size>=48
@@ -325,6 +424,7 @@ internal object Mail86 {
         if(f.exists()){done(f);return}
         val id=j.str("file")
         if(!downloads.add(id))return
+        prefs.edit().remove(action87(j)).apply()
         async{
             db.execSQL("INSERT OR IGNORE INTO wanted86 VALUES(?,?)",arrayOf<Any>(user,j.str("id")))
             work()
@@ -344,12 +444,13 @@ internal object Mail86 {
                 val count=((size+PART-1)/PART).toInt()
                 val key=Box86.aes(j.str("secret"))
                 for(i in start until count){
+                    allow87(j);progress87(id,i.toLong()*PART)
                     state="Downloading   "+(100*i/count)+"%"
                     val block=api(user,"read",JSONObject().put("id",id).put("part",i))
                     val data=Box86.open(key,"file86/"+id+"/"+i,block.getString("data"))
                     require(data.size==minOf(PART.toLong(),size-i.toLong()*PART).toInt());out.write(data)
                 }
-                require(out.length()==size)
+                allow87(j);require(out.length()==size)
             }
             check(tmp.renameTo(f))
         }
@@ -357,6 +458,6 @@ internal object Mail86 {
         if(one(user,j.str("id"))?.optBoolean("deleted")!=false){
             f.delete();throw IOException("Removed")
         }
-        revision.incrementAndGet();state="Connected"
+        samples87.remove(id);revision.incrementAndGet();state="Connected"
     }
 }

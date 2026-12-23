@@ -64,6 +64,8 @@ internal fun Activity.help87(screen:String)=btn76("?"){Coach87.open(this,screen)
     background=shape76(0,line76,24);setTextColor(ice76);pad76(0)
 }
 internal object Coach87{
+    var current=java.lang.ref.WeakReference<Dialog>(null)
+        private set
     private class Topic(val name:String,val match:String,val steps:List<String>)
     private fun topic(name:String,match:String,vararg steps:String)=Topic(name,match,steps.toList())
     private val topics=listOf(
@@ -169,7 +171,7 @@ internal object Coach87{
         dialog.setContentView(ScrollView(a).apply{addView(content)})
         dialog.window?.apply{setBackgroundDrawableResource(android.R.color.transparent);addFlags(WindowManager.LayoutParams.FLAG_SECURE);setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)}
         dialog.setOnDismissListener{status.removeCallbacks(refresh);speaker?.shutdown();speaker=null}
-        dialog.show()
+        dialog.show();current=java.lang.ref.WeakReference(dialog)
         dialog.window?.setLayout(minOf(a.dp76(520),(a.resources.displayMetrics.widthPixels*.94).toInt()),(a.resources.displayMetrics.heightPixels*.82).toInt())
         refresh.run()
     }

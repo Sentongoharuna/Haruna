@@ -35,7 +35,7 @@ internal object Pulse87{
     private fun key()=Cloud84.me+"."
     fun route(c:Context):String=runCatching{
         val m=c.getSystemService(ConnectivityManager::class.java)
-        val cap=m?.getNetworkCapabilities(m.activeNetwork)
+        val cap=m?.let{it.getNetworkCapabilities(it.activeNetwork)}
         when{
             cap==null->"Offline"
             !cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)->"Checking internet"
@@ -50,7 +50,7 @@ internal object Pulse87{
         return when{
             !Cloud84.alerts(c)->"Alerts off"
             nm?.areNotificationsEnabled()!=true->"Notifications blocked"
-            Build.VERSION.SDK_INT>=26&&nm.getNotificationChannel("du84.calls")?.importance==0->"Ring channel muted"
+            Build.VERSION.SDK_INT>=26&&nm?.getNotificationChannel("du84.calls")?.importance==0->"Ring channel muted"
             Cloud84.listener->"Listener active"
             Relay85.push->"Push registered"
             else->"Check listener"
