@@ -26,20 +26,25 @@ internal object VoiceCut09 {
                 var first=-1L
                 val bytes=ByteBuffer.allocateDirect(65536)
                 val info=MediaCodec.BufferInfo()
-                while(ex.sampleTime in 0 until toMs*1000L){
+                // AAC priming may have a negative presentation time. Only the
+                // track index identifies exhaustion, so advance past preroll.
+                var previous=Long.MIN_VALUE
+                while(ex.sampleTrackIndex>=0){
                     val t=ex.sampleTime
-                    if(t>=fromMs*1000L){
+                    if(t>=toMs*1000L)break
+                    if(t>=fromMs*1000L && t>previous){
                         bytes.clear()
                         val n=ex.readSampleData(bytes,0)
                         if(n<=0)break
                         if(first<0)first=t
                         info.set(0,n,t-first,MediaCodec.BUFFER_FLAG_KEY_FRAME)
                         mux.writeSampleData(track,bytes,info)
+                        previous=t
                     }
                     if(!ex.advance())break
                 }
+                check(first>=0 && previous>first){"No usable AAC frames in selection"}
                 mux.stop()
-                require(first>=0)
             }finally{mux.release()}
         }finally{ex.release()}
     }
