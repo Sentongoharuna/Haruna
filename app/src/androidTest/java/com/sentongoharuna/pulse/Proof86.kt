@@ -21,6 +21,12 @@ internal fun proofShot86(test:Instrumentation, app:Context, a:Chat86Activity, na
     bmp.recycle()
 }
 internal fun proof86(test:Instrumentation,app:Context){
+    val began=android.os.SystemClock.elapsedRealtime()
+    fun mark(step:String){
+        val ms=android.os.SystemClock.elapsedRealtime()-began
+        android.util.Log.i("DU93proof","$ms ms · $step")
+    }
+    mark("Start")
     check(Coach87.count89()>=100)
     check(Lessons89.rows.all{it.size==5&&it.all(String::isNotBlank)})
     check(Coach87.suggestion("eddoboozi")=="Kebera eddoboozi")
@@ -45,7 +51,7 @@ internal fun proof86(test:Instrumentation,app:Context){
     fun until(label:String,condition:()->Boolean){
         repeat(148){
             Thread.sleep(500)
-            if(condition())return
+            if(condition()){mark(label);return}
             if(it%6==0)Mail86.kick()
         }
         error("Timed out for "+label+" · "+Mail86.state)
@@ -108,6 +114,7 @@ internal fun proof86(test:Instrumentation,app:Context){
         check(Mail86.unread90(Cloud84.me,peer)==0)
         check(!Private93.locked(app,Cloud84.me,room+"x"))
     }finally{prefs93.edit().remove(protected93).commit()}
+    mark("Draft, resize and privacy checks done")
     val widget=start("tools")
     proofShot86(test,app,widget,"Widget")
     ui{widget.preview87(0)}
@@ -116,6 +123,7 @@ internal fun proof86(test:Instrumentation,app:Context){
     proofShot86(test,app,widget,"Standard")
     ui{widget.finish()}
     for((page,name) in listOf("network" to "Lab","files" to "Transfer","move" to "Archive")){
+        mark(name)
         val page87=start(page)
         Thread.sleep(1250)
         if(page=="files")ui{
@@ -188,6 +196,7 @@ internal fun proof86(test:Instrumentation,app:Context){
     }
     Cloud84.save(peer,"Site office")
     Pulse87.saveFav(app,listOf(peer))
+    mark("Archive round trip")
     val key=Box86.key()
     val bytes=Vault87.export(app,key)
     val backup=Vault87.open(bytes.inputStream(),key)
@@ -225,6 +234,7 @@ internal fun proof86(test:Instrumentation,app:Context){
     val oldStudio=InterfaceSkin.custom(app)
     val account=Cloud84.me
     fun base93(which:Int){
+        mark("Appearance $which")
         val intent=Intent(app,GlassStudio93::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val studio=test.startActivitySync(intent) as GlassStudio93
         ui{
@@ -251,4 +261,5 @@ internal fun proof86(test:Instrumentation,app:Context){
         check(Glass93.config(app)==before)
         check(Mail86.list(room).count{it.str("from")==peer}>=2)
     }finally{ui{Glass93.save(app,before)}}
+    mark("Both bases restored")
 }

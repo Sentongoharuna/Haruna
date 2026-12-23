@@ -14,7 +14,7 @@ runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=co
 test -n "$runner"
 timeout 235s python3 -u ci/peer86.py >proof86/peer.txt 2>&1 &
 pid=$!
-trap 'set +e; if test -f /tmp/turn85.log; then grep -E "ALLOCATE|CREATE_PERMISSION|permission|allocation|relay addr|network error|session.*closed|ERROR|WARNING" /tmp/turn85.log |tail -40; adb logcat -d |grep -Ei "TurnPort|TurnServer|RelayPort|TURN allocate|PortAllocator" | grep -vEi "cred|pass|secret" | tail -16; fi; cat proof86/peer.txt; kill "$pid" 2>/dev/null || true; adb logcat -d -s AndroidRuntime |tail -45' EXIT
+trap 'set +e; if test -f /tmp/turn85.log; then grep -E "ALLOCATE|CREATE_PERMISSION|permission|allocation|relay addr|network error|session.*closed|ERROR|WARNING" /tmp/turn85.log |tail -40; adb logcat -d |grep -Ei "TurnPort|TurnServer|RelayPort|TURN allocate|PortAllocator" | grep -vEi "cred|pass|secret" | tail -16; fi; cat proof86/peer.txt; kill "$pid" 2>/dev/null || true; adb logcat -d -s DU93proof:I | tee proof86/elapsed.txt; adb logcat -d -s AndroidRuntime |tail -45' EXIT
 for i in $(seq 1 50);do test ! -s /tmp/du86.peer || break;sleep 1;done
 test -s /tmp/du86.peer
 adb shell "run-as $app mkdir -p files"

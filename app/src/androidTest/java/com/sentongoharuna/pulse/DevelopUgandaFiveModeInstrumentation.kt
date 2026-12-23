@@ -368,6 +368,9 @@ class DevelopUgandaFiveModeInstrumentation : Instrumentation() {
                         // Four CameraX finalizations, a manual stop, and the exposure CSV.
                         // Three local clients, the Android calendar provider, two document exports and 35 screenshots.
                         // Retain per-operation timeouts and the 220 s shell watchdog.
+                        // Includes the original network test, 13 screen captures and two UI switches.
+                        // Keep the 74s milestone deadlines and the 200s shell timeout.
+                        else if(name=="chat86") future.get(175L,TimeUnit.SECONDS)
                         else if(name=="duPhone76") future.get(190L,TimeUnit.SECONDS)
                         else if(name=="exposureHoldsForOneMinute") future.get(220L,TimeUnit.SECONDS)
                         else if(name=="videoFiveMinutes") future.get(430L, TimeUnit.SECONDS)
