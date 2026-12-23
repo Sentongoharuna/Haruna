@@ -14,7 +14,7 @@ runner=$(adb shell pm list instrumentation | tr -d '\r' | awk '$2 == "(target=co
 test -n "$runner"
 timeout 235s python3 -u ci/peer84.py >voice-evidence/peer.txt 2>&1 &
 pid=$!
-trap 'if test -f /tmp/turn85.log; then grep -E "ALLOCATE|CREATE_PERMISSION|permission|allocation|relay addr|network error|session.*closed|ERROR|WARNING" /tmp/turn85.log |tail -40; adb logcat -d |grep -Ei "TurnPort|TurnServer|RelayPort|TURN allocate|PortAllocator" | grep -vEi "cred|pass|secret" | tail -16; fi; cat voice-evidence/peer.txt; kill "$pid" 2>/dev/null || true; adb logcat -d -s AndroidRuntime |tail -45' EXIT
+trap 'set +e; if test -f /tmp/turn85.log; then grep -E "ALLOCATE|CREATE_PERMISSION|permission|allocation|relay addr|network error|session.*closed|ERROR|WARNING" /tmp/turn85.log |tail -40; adb logcat -d |grep -Ei "TurnPort|TurnServer|RelayPort|TURN allocate|PortAllocator" | grep -vEi "cred|pass|secret" | tail -16; fi; cat voice-evidence/peer.txt; kill "$pid" 2>/dev/null || true; adb logcat -d -s AndroidRuntime |tail -45' EXIT
 for i in $(seq 1 50);do test ! -s /tmp/du84.peer || break;sleep 1;done
 test -s /tmp/du84.peer
 adb shell "run-as $app mkdir -p files"
@@ -25,7 +25,7 @@ if [[ "${RELAY85:-0}" == 1 ]]; then
   test -n "$ip"
   sudo systemctl stop coturn || true
   if ss -ltn | grep -q ':3478 ';then echo 'test listener already occupied';exit 1;fi
-  turnserver -n -v --log-file=stdout -a --no-cli --no-tls --no-dtls --no-multicast-peers --listening-ip=127.0.0.1 --relay-ip="$ip" --listening-port=3478 --min-port=50010 --max-port=50050 -r du85 -u "du85:$pass" --pidfile=/tmp/du85.pid >/tmp/turn85.log 2>&1 &
+  turnserver -n -v --log-file=stdout --userdb=/tmp/du85.db -a --no-cli --no-tls --no-dtls --no-multicast-peers --listening-ip=127.0.0.1 --relay-ip="$ip" --listening-port=3478 --min-port=50010 --max-port=50050 -r du85 -u "du85:$pass" --pidfile=/tmp/du85.pid >/tmp/turn85.log 2>&1 &
   sleep 2
   kill -0 $!
   ss -ltn |grep 3478
