@@ -32,6 +32,7 @@ fi
 timeout 160s adb shell am instrument -w -e duCheck net84 "$runner" | tee voice-evidence/camera.txt
 grep -F 'OK (1 device tests)' voice-evidence/camera.txt
 adb exec-out run-as "$app" cat files/LiveCall-85.png >voice-evidence/LiveCall-85.png
+adb exec-out run-as "$app" cat files/Incoming-85.png >voice-evidence/Incoming-85.png
 adb exec-out run-as "$app" cat files/media85 >voice-evidence/route.txt
 cat voice-evidence/route.txt
 if [[ "${RELAY85:-0}" == 1 ]]; then grep -F "TURN relay" voice-evidence/route.txt; fi

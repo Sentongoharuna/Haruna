@@ -454,7 +454,7 @@ class IslandLanCallActivity : Activity() {
         line(person84(e.optString("from")),18,sky76,32)
         line(if(e.optBoolean("video78"))"Your camera starts off" else "Internet call",14,hint76,42)
         val actions=row76()
-        actions.add76(btn76("Decline"){decline84(e.optString("id"))}.apply{setTextColor(0xffff8d8d.toInt())},0,58,1f,4)
+        actions.add76(btn76("Decline"){decline84(e.optString("id"))}.apply{tag="du85_decline";setTextColor(0xffff8d8d.toInt())},0,58,1f,4)
         actions.add76(btn76("Answer"){IslandAppCallState.answer()}.apply{background=shape76(mint76);setTextColor(night76)},0,58,1f,4)
         box.add76(actions)
         box.add76(btn76("Silence ring"){islandSilence()},h=48,m=4)
@@ -1602,14 +1602,6 @@ class IslandLanCallActivity : Activity() {
                         session75.pause()
                         if(move.busy)move.cancel()
                         if(link!=null && !active())endCall(false)
-            if(allowed&&internet84&&active()){
-                val leg=link
-                for(ms in listOf(1700L,4800L,11000L))main.postDelayed({
-                    if(leg!=null&&leg===link&&registered){
-                        if(leg.open){live.retry();checkMedia(leg)}else recover77(leg)
-                    }
-                },ms)
-            }
                         if(link==null && !inGroup79())IslandAppCallState.update(IslandAppCallState.Stage.IDLE)
                         show(if(active())"Server offline · direct call continues" else if(code==1008)"Check invitation or wait a minute" else "Offline · check server and invitation")
                         refresh()

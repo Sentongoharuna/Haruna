@@ -66,8 +66,10 @@ public class Groups79Test {
     }
     @Test public void eightSeatsAndNoNinth()throws Exception{
         start();for(String u:new String[]{"b","c","d","e","f","g","h"})join(u);
+        assertEquals(8,state().getJSONArray("members").length());
         act("a","invite","i");act("i","join","");act("a","admit","i");
-        assertFalse(s.inRoom("i"));assertEquals(8,state().getJSONArray("members").length());
+        assertFalse(s.inRoom("i"));
+        for(String u:new String[]{"a","b","c","d","e","f","g","h"})assertTrue(s.inRoom(u));
     }
     @Test public void fourSeatsAndOfflineOnlyByInvitation()throws Exception{
         start();join("b");join("c");join("d");act("a","invite","e");act("e","join","");

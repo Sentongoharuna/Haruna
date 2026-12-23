@@ -30,7 +30,8 @@ internal fun verifyCloud84(test:Instrumentation,app:Context){
     val peer=File(app.filesDir,"test-peer84").readText().trim()
     check(peer.matches(Regex("DU-[1-9][0-9]{8}")))
     val relay=File(app.filesDir,"relay85")
-    if(relay.exists()){
+    val forceTurn=relay.exists()
+    if(forceTurn){
         val password=relay.readText().trim()
         require(relay.delete())
         val server=org.webrtc.PeerConnection.IceServer.builder("turn:10.0.2.2:3478?transport=tcp")
@@ -47,7 +48,7 @@ internal fun verifyCloud84(test:Instrumentation,app:Context){
         until("same identity after reopen"){DuDirectory.online && Cloud84.number==mine && c.ownHandle()==Cloud84.handle(mine)}
         val root=c.window.decorView
         ui{
-            root.findViewWithTag<EditText>("du77_target").setText(peer.takeLast(9))
+            root.findViewWithTag<EditText>("du77_target").setText(if(forceTurn)"@field"+peer.takeLast(9) else peer.takeLast(9))
             check(root.findViewWithTag<View>("du77_call").performClick())
         }
         until("WebRTC media and the data channel",210){c.active()}
@@ -68,6 +69,17 @@ internal fun verifyCloud84(test:Instrumentation,app:Context){
         ui{check(IslandAppCallState.end())}
         until("hang up",45){!c.active()}
         until("cloud hang-up delivery",180){!Cloud84.finishing84()}
+        until("incoming call",170){root.findViewWithTag<View>("du85_ring")?.isShown==true}
+        Thread.sleep(900)
+        ui{
+            val v=c.findViewById<View>(android.R.id.content)
+            check(IslandAppCallState.stage==IslandAppCallState.Stage.RINGING)
+            bmp=Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888);v.draw(Canvas(bmp))
+        }
+        File(app.filesDir,"Incoming-85.png").outputStream().use{check(bmp.compress(Bitmap.CompressFormat.PNG,100,it))}
+        bmp.recycle()
+        ui{check(root.findViewWithTag<View>("du85_decline").performClick())}
+        until("decline delivery",160){!Cloud84.finishing84()&&IslandAppCallState.stage!=IslandAppCallState.Stage.RINGING}
         Thread.sleep(800)
     }finally{ui{c.finish()}}
 }

@@ -17,6 +17,7 @@ def query(data):
 async def ask(**data):return await asyncio.to_thread(query,data)
 async def main():
     account=await ask(action='enrol',recovery=hashlib.sha256(secrets.token_bytes(24)).hexdigest())
+    await ask(action="plus85",op="edit",nick="field"+account["number"][-9:],state="Available",bio="Automated call check",company="DU test",waiting=False,discover=False)
     pc=RTCPeerConnection(RTCConfiguration(iceServers=[]))
     pc.addTrack(AudioStreamTrack())
     channels=[]
@@ -45,7 +46,7 @@ async def main():
                 kind=m.get('kind')
                 if kind=='offer':
                     assert not session
-                    session=m['id'];started=time.monotonic()
+                    session=m['id'];started=time.monotonic();caller=m['from']
                     await pc.setRemoteDescription(RTCSessionDescription(sdp=m['sdp'],type='offer'))
                     await pc.setLocalDescription(await pc.createAnswer())
                     await ask(action='send',event=dict(type='rtc',to=m['from'],id=session,kind='answer',sdp=pc.localDescription.sdp))
@@ -68,6 +69,22 @@ async def main():
         assert ended and 'du74' in channels
         print(f'Audio packets sent {up}, received {down}',flush=True)
         assert up>10 and down>10
+        # Issue a fresh incoming call with its own description and verify explicit decline.
+        reply=RTCPeerConnection(RTCConfiguration(iceServers=[]))
+        try:
+            reply.addTrack(AudioStreamTrack())
+            reply.createDataChannel("du74")
+            await reply.setLocalDescription(await reply.createOffer())
+            key=str(uuid.uuid4())
+            await ask(action='send',event=dict(type='rtc',mode='call',to=caller,id=key,kind='offer',sdp=reply.localDescription.sdp))
+            for _ in range(55):
+                r=await ask(action='poll',ack=mark,clear=True);mark=r.get('ack',mark)
+                if any(m.get('kind')=='bye' and m.get('id')==key for m in r['events']):
+                    print("Return call declined by the Android app")
+                    break
+                await asyncio.sleep(.5)
+            else:raise AssertionError("Missing rejection")
+        finally:await reply.close()
         print('PASS · signed cloud call with bidirectional RTP and remote hang-up')
     finally:
         observer.cancel()
