@@ -1,8 +1,8 @@
-name: DU Cloud 5.5 · calls, encrypted mail and transfers
+name: DU Cloud 5.6 · calls, encrypted mail and transfers
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du29902-server55']
+    branches: ['codex/du29903-server56']
 permissions:
   contents: read
 jobs:
@@ -17,10 +17,7 @@ jobs:
       - name: Test the service on a disposable SQLite database
         working-directory: cloud84
         run: node check.mjs
-      - name: Verify public health from an external network
-        run: curl --retry 2 --connect-timeout 10 --max-time 30 -fsS https://du-call-network.haruna52.chatgpt.site/health | tee check-health.log | grep -E '"version":5.5,.*"maxMiB":256'
-      - name: Exercise the live service with fresh temporary identities
-        env:
-          DU_SERVER: https://du-call-network.haruna52.chatgpt.site
-        working-directory: cloud84
-        run: node check.mjs
+      - name: Verify live 5.6 readiness without creating production accounts
+        run: |
+          curl --retry 2 --connect-timeout 10 --max-time 30 -fsS https://du-call-network.haruna52.chatgpt.site/health |
+            jq -e '.service == "DU" and .version == 5.6 and .ready and .maxMiB == 256'

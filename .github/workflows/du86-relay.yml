@@ -1,7 +1,7 @@
-name: DU 5.5 live route monitor integration
+name: DU 5.6 isolated TURN and outage tests
 on:
   push:
-    branches: ['codex/du29902-server55']
+    branches: ['codex/du29903-server56']
 permissions:
   contents: read
 jobs:
