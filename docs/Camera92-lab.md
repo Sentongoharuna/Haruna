@@ -53,3 +53,22 @@ Check out this validation branch. Use Node 24, Python 3 with NumPy, libopus, FFm
     bash ci/shadow92.sh
 
 Data is generated locally. Exact durations, encoded sizes and error measurements vary by dependency version and machine.
+
+## Video codec checks · 35, 38 and 39
+
+Run `python3 ci/video92.py` with FFmpeg, FFprobe and software encoders libx264, libvpx and libaom. Every case produced and decoded 120 frames at 1920 × 1080 and 30 frames per second. Each clip used four seconds of FFmpeg's testsrc2 motion pattern. The encoding throughput includes generating the input and starting the encoder, using up to four encoder threads. Payload rates exclude container and transport overhead. Peak signal-to-noise ratio (PSNR) compares decoded frames with the original pattern.
+
+codec | target Mbps | payload Mbps | software encode fps | average PSNR in dB
+---|---:|---:|---:|---:
+h264 | 3 | 3.06 | 128.1 | 39.55
+h264 | 6 | 6.27 | 176.5 | 43.76
+vp9 | 3 | 2.50 | 107.6 | 36.60
+vp9 | 6 | 4.25 | 103.1 | 39.39
+av1 | 3 | 2.96 | 69.1 | 38.60
+av1 | 6 | 5.90 | 56.1 | 41.73
+vp8 | 3 | 3.00 | 63.3 | 37.49
+vp8 | 6 | 6.02 | 70.5 | 40.82
+
+Short clips can overshoot or undershoot the target. Encoder settings differ across libraries. This experiment does not identify the best codec for a pair of handsets. It excludes camera capture, background effects, transport latency and hardware acceleration.
+
+The packaged WebRTC dependency (150.7871.10) requests automatic exposure and checks for optical stabilisation, then video stabilisation, and continuous video autofocus on its Camera2 path. This confirms existing library behaviour only. For a physical comparison, use both cameras on each phone, record the negotiated codec and transmitted and received dimensions, repeat walking and backlit scenes, then compare with and without effects after 15 minutes. Record any drops below 30 fps, focus pulsing, blur or heat restrictions. Keep the same network and lighting for each comparison.
