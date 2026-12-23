@@ -44,7 +44,7 @@ internal class Hub85(val a:IslandLanCallActivity){
         val hero=a.row76().apply{background=a.shape76(0xff10293c.toInt(),line76,20);pad76(10)}
         hero.add76(Orbit85(a),70,70)
         val intro=a.row76(true)
-        intro.add76(a.type76("DU NETWORK     /     6.1",11,mint76,true))
+        intro.add76(a.type76("DU NETWORK     /     6.2",11,mint76,true))
         intro.add76(a.type76("Connect",23,ice76,true),h=35)
         intro.add76(a.type76("Calls   •   Messages   •   Meetings",12,hint76))
         hero.add76(intro,0,-2,1f,6);box.add76(hero,m=4)
@@ -63,7 +63,7 @@ internal class Hub85(val a:IslandLanCallActivity){
         pair("Service status",::services,"Call test",::test)
     }
     fun services(){
-        a.info76("Network services  /  6.1",listOf(
+        a.info76("Network services  /  6.2",listOf(
         "DU number    "+Cloud84.number,
         "Incoming listener    "+if(Cloud84.listener)"Running" else "Off",
         "Android push    "+if(Relay85.push)"Registered" else "Unavailable",

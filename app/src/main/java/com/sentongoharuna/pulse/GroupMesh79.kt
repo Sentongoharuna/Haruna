@@ -11,7 +11,7 @@ internal data class Seat79(val name:String,val session:String,val online:Boolean
 
 internal fun seats79(e:JSONObject):Map<String,Seat79>{
     val arr=e.getJSONArray("members")
-    require(arr.length() in 1..8)
+    require(arr.length() in 1..(if(e.optBoolean("large93") && e.optBoolean("audio93"))12 else 8))
     return (0 until arr.length()).map{
         val p=arr.getJSONObject(it)
         Seat79(p.getString("name"),p.getString("session"),p.optBoolean("online"),p.optBoolean("co"),
@@ -163,7 +163,8 @@ internal class GroupMesh79(
                         .put("id",id).put("src",src).put("dst",p.session).put("to",h))
                 },{l,data->
                     if(!closed && edges[h]?.leg===l && data.optString("room")==id)message(h,data)
-                },{later(it)},{later(it,true)},servers(),track,sink)
+                },{later(it)},{later(it,true)},servers(),if(e.optBoolean("audio93"))null else track,
+                    if(e.optBoolean("audio93"))null else sink,if(e.optBoolean("large93"))24000 else 48000)
                 val next=Path(leg,sink,src,p.session)
                 edges[h]=next
                 if(audio==null)leg.listenOnly()

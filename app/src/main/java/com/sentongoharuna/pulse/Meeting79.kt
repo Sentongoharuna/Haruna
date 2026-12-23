@@ -76,6 +76,9 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     private var drops81=0
     private var pauses81=0
     private var requested81=false
+    private var audio93=false
+    private var managed93=false
+    private var large93=false
     private var restores82=0
     private var auto82=prefs.getBoolean("meeting82.recover",true)
     private var draft82=""
@@ -135,6 +138,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         if(requested81){pauses81++;show("Weak connection · switching to audio")}
     }
     private fun restore81(){
+        if(audio93){show("This room is audio only");return}
         if(send(packet("voiceOnly").put("on",false)))show("Restoring video · your camera stays off")
     }
     private var lost=0L
@@ -175,26 +179,44 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
         AlertDialog.Builder(a).setTitle(title).setItems(values.toTypedArray()){_,i->if(active && id==key)action(i)}
             .setNegativeButton("Cancel",null).show()
     }
-    private fun join(room:String){
-        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 6.1 and finish any other call");return}
+    private fun join(room:String,voiceKey:String="",large:Boolean=false){
+        if(active || pending.isNotEmpty() || !a.canJoin79()){show("Connect to Server 6.2 and finish any other call");return}
         if(!canShare()){show("Return to the unlocked phone and finish recording first");return}
-        pending=room.ifEmpty{"new"}
-        if(!send(packet(if(room.isEmpty())"create" else "join",room))){pending="";show("Reconnect to the server");return}
+        pending=if(voiceKey.isNotEmpty())"voice."+voiceKey else room.ifEmpty{"new"}
+        val request=packet(if(voiceKey.isNotBlank())"voice93" else if(room.isEmpty())"create" else "join",room)
+            .put("key",voiceKey).put("large93",large).put("v93",true)
+        if(!send(request)){pending="";show("Reconnect to the server");return}
         show("Joining group call…")
         val check=++nonce
         main.postDelayed({if(check==nonce && pending.isNotEmpty()){pending="";show("No reply from the host")}},12000)
     }
     fun create()=join("")
     fun start(){
-        if(!a.canJoin79()){show("Sign in to DU Call Server 6.1 first");return}
+        if(!a.canJoin79()){show("Sign in to DU Call Server 6.2 first");return}
         val ok=a.groupMic79()
         val dialog=AlertDialog.Builder(a).setTitle("Start a group call")
             .setMessage("Invite up to seven online people. Your camera and microphone start off. "+
                 if(ok)"Choose Invite after the room opens." else "Allow microphone access for voice, or join with text and incoming audio.")
             .setPositiveButton(if(ok)"Start muted" else "Listen and type"){_,_->create()}
             .setNegativeButton("Cancel",null)
-        if(!ok)dialog.setNeutralButton("Allow mic"){_,_->a.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),710)}
+        if(a.internet84)dialog.setNeutralButton("Voice rooms"){_,_->voiceRooms93()}
+        else if(!ok)dialog.setNeutralButton("Allow mic"){_,_->a.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),710)}
         dialog.show()
+    }
+    private fun voiceRooms93(){
+        val prefs93=a.duSharedPreferences("du92Rooms",0)
+        val owner=Cloud84.me
+        val keys=prefs93.all.keys.filter{it.startsWith(owner+".")}.sorted()
+        a.pick76("Join muted · audio only",listOf("Start a 12-person voice conference")+keys.map{"Group · "+prefs93.getString(it,"Room")}){i->
+            if(owner==Cloud84.me && a.internet84) {
+                val key=if(i==0)"" else keys[i-1].substringAfter(".")
+                AlertDialog.Builder(a).setTitle(if(i==0)"Voice conference" else "Managed voice room")
+                    .setMessage(if(i==0)"Invite up to eleven updated phones. Use Wi-Fi. Every participant connects to every other phone."
+                        else "All current group members can enter this shared room. Join with microphone off. Membership changes close the current session.")
+                    .setPositiveButton("Join muted"){_,_->if(owner==Cloud84.me&&a.internet84)join("",key,i==0)}
+                    .setNegativeButton("Cancel",null).show()
+            }
+        }
     }
     private fun receiveInvite(e:JSONObject){
         val room=e.getString("id")
@@ -210,7 +232,7 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             if(yes)a.planner80.lobby(e.optString("host"),room,false) else send(packet("decline",room))
         }
         invitePrompt=AlertDialog.Builder(a).setTitle("@"+e.optString("from")+" invited you")
-            .setMessage("Group call hosted by @"+e.optString("host")+" · "+e.optInt("count")+" already in the room.\n\n"+
+            .setMessage((if(e.optBoolean("large93"))"Voice conference hosted by @" else "Group call hosted by @")+e.optString("host")+" · "+e.optInt("count")+" already in the room.\n\n"+
                 if(a.groupMic79())"Start with microphone and camera off. Use People to check who is present."
                 else "Microphone unavailable. Join with live text, video and incoming audio.")
             .setPositiveButton("Check & request"){_,_->answer(true)}.setNegativeButton("Decline"){_,_->answer(false)}
@@ -221,7 +243,8 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
     private fun inviteList(){
         val current=mesh ?:return
         if(!admin){show("Ask the host for an invitation");return}
-        if(current.people.size>=8){show("All eight seats are in use");return}
+        if(managed93){show("Invite members in Messages · Managed groups");return}
+        if(current.people.size>=(if(large93)12 else 8)){show("All seats are in use");return}
         val options=(a.groupPeers79-current.people.keys-DuDirectory.busy).sorted()
         if(a.internet84){
             a.pick76("Add to this call",listOf("Enter DU number")+options.map{Cloud84.label(it)}){i->
@@ -260,7 +283,8 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             "shareDenied"->if(room==id){endScreen(false);show(e.optString("notice"))}
             "state"->if(room.isNotBlank()){
                 if(!active){
-                    if((pending!="new" && pending!=room) || !a.canJoin79() ||
+                    val matched=e.optBoolean("managed93")&&pending=="voice."+e.optString("key93")
+                    if((pending!="new" && pending!=room && !matched) || !a.canJoin79() ||
                         (pending=="new" && e.optString("host")!=me)){send(packet("leave",room));return}
                     pending="";nonce++
                     if(a.planner80.visible)a.planner80.close()
@@ -271,16 +295,17 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
                     }.onFailure{
                         send(packet("leave",room));a.closeMedia79();show("Group media could not start");return
                     }
+                    audio93=e.optBoolean("audio93");managed93=e.optBoolean("managed93");large93=e.optBoolean("large93")
                     drops81=0;pauses81=0;lastDrop81=-10000L;requested81=false
                     mesh?.interrupted81=::drop81
                     mesh?.deteriorated81=::fallBack81
                     restores82=0
-                    mesh?.recovered82={if(auto82 && mesh?.voice81==true && canShare() && lost==0L)restore81()}
+                    mesh?.recovered82={if(!audio93 && auto82 && mesh?.voice81==true && canShare() && lost==0L)restore81()}
                     started=now;lost=0L;front=true;focus="";mic=false;blocked=false
                     stage.root.visibility=View.VISIBLE
                     a.groupChanged79(true)
                     stage.tab(false)
-                    show(if(e.optString("host")==me)"Tap Invite to add people" else "Joined with mic and camera off")
+                    show(if(managed93)"Managed room · joined muted" else if(e.optString("host")==me)"Tap Invite to add people" else "Joined with mic and camera off")
                     main.post(tick)
                 }
                 if(room==id)roster(e)
@@ -623,9 +648,10 @@ internal class Meeting79(private val a:IslandLanCallActivity,private val speech:
             val up=m.online.size
             val healthy=lost==0L && up==m.people.size-1
             stage.metrics(m)
-            stage.elapsed("%02d:%02d".format(java.util.Locale.ROOT,elapsed/60,elapsed%60),healthy,m.people.size)
+            stage.elapsed("%02d:%02d".format(java.util.Locale.ROOT,elapsed/60,elapsed%60),healthy,m.people.size,large93)
             if(now-lastBanner>4600 || lost!=0L)stage.status(when{
                 lost!=0L->"Reconnecting · mic and camera off"
+                audio93->"Voice room · "+m.people.size+" present"
                 m.voice81->"Audio only · tap Video to restore"
                 m.turn81==me->"Your turn · mic "+(if(mic)"on" else "off")
                 m.turn81!=""->"Floor   ·   @"+m.turn81

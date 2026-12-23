@@ -102,6 +102,8 @@ internal object Cloud84 {
         return Device75.hex(raw)
     }
     private class ServiceError(val description:String):Exception(description)
+    @Volatile var serverMs93:Long?=null
+        private set
     internal fun chat86(data:JSONObject)=request(data)
     private fun request(data:JSONObject):JSONObject{
         val settings=app.duSharedPreferences("du.private75",0)
@@ -122,6 +124,9 @@ internal object Cloud84 {
             c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(payload.size)
             c.outputStream.use{it.write(payload)}
             val ok=c.responseCode==200
+            if(ok&&data.optString("action")!="poll"){
+                c.getHeaderField("Server-Timing")?.substringAfter("du;dur=","")?.substringBefore(",")?.toLongOrNull()?.let{serverMs93=it}
+            }
             val result=JSONObject((if(ok)c.inputStream else c.errorStream).bufferedReader().use{it.readText()})
             if(!ok)throw ServiceError(result.optString("error","Check your DU account"))
             return result
@@ -261,6 +266,7 @@ internal object Cloud84 {
         val beat=live&&SystemClock.elapsedRealtime()-heartbeat>25000
         val b=JSONObject().put("action","poll").put("ack",seq).put("clear",clear).put("live",beat).put("wait85",listener&&event==null&&SystemClock.elapsedRealtime()>=pulse)
         if(b.optBoolean("wait85"))Signal92.close()
+        else if(!live && pulse<=SystemClock.elapsedRealtime() && event!=null && Signal92.connected())b.put("stream93",true)
         pollPending=true
         inbox.execute{
             val r=runCatching{request(b)}.getOrNull()
@@ -311,6 +317,7 @@ internal object Cloud84 {
                 schedule(when{
                     pulse>SystemClock.elapsedRealtime()->280L
                     live->480L
+                    b.optBoolean("stream93")&&Signal92.connected()->850L
                     callback!=null->1900L
                     hold->2600L
                     else->750L

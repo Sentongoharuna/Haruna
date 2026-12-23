@@ -1,8 +1,8 @@
-name: DU Camera 92 and Server 6.1 verification
+name: DU Camera 92 and Server 6.2 verification
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du-camera92-server61']
+    branches: ['codex/du-92-maintenance-29907']
 permissions:
   contents: read
 jobs:
@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir output
           cp app/build/outputs/apk/debug/app-debug.apk output/DU-Camera-92.apk
-          cp callserver/build/outputs/apk/debug/callserver-debug.apk output/DU-Server-6.1.apk
+          cp callserver/build/outputs/apk/debug/callserver-debug.apk output/DU-Server-6.2.apk
           cd output
           for apk in *.apk; do
             "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs "$apk"

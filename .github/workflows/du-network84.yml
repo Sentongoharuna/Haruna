@@ -1,8 +1,8 @@
-name: DU Cloud 6.1 · calls, encrypted mail and transfers
+name: DU Cloud 6.2 · calls, encrypted mail and transfers
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/du-camera92-server61']
+    branches: ['codex/du-92-maintenance-29907']
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
       - name: Test the service on a disposable SQLite database
         working-directory: cloud84
         run: node check.mjs
-      - name: Verify live 6.1 readiness without creating production accounts
+      - name: Verify live 6.2 readiness without creating production accounts
         run: |
           curl --retry 2 --connect-timeout 10 --max-time 30 -fsS https://du-call-network.haruna52.chatgpt.site/health |
-            jq -e '.service == "DU" and .version == 6.1 and .ready and .maxMiB == 256'
+            jq -e '.service == "DU" and .version == 6.2 and .ready and .maxMiB == 256'

@@ -129,7 +129,7 @@ export async function poll92(d,raw,headers){
  try{parsed=JSON.parse(JSON.parse(raw).body)}catch{}
  need(parsed?.action==="poll" && parsed.wait85!==true)
  const [h,b]=await signed(d,{headers,text:async()=>raw})
- return cloud(d,h,b)
+ b.socket93=true;return cloud(d,h,b)
 }
 function socket92(d,r){
  need(r.method==="GET"&&r.headers.get("Upgrade")?.toLowerCase()==="websocket"&&!r.headers.has("Origin"),"App connection only",403)
@@ -193,7 +193,21 @@ async function groups92(d,h,b){
    }
   }
  }
- if(op!=="view")await put(d,key,p)
+ if(op!=="view"){
+  await put(d,key,p)
+  // On a removal end all media for the previous membership, including outstanding invitations.
+  if(op==="remove"||op==="join"){
+   const old=await get(d,"voice93/"+b.key)
+   if(old){
+    const live=await get(d,"room/"+old.rid)
+    if(live && !live.ended && live.roster93===b.key && live.membership93!==p.room){
+     live.ended=true
+     await put(d,"room/"+old.rid,live,120000)
+     await d.batch(Object.keys(live.seats).map(name=>queue(d,name,{type:"group79",op:"closed",id:old.rid,notice:"Group membership changed. Reopen the voice room."})))
+    }
+   }
+  }
+ }
  if(op!=="invite"){delete p.token;delete p.until}
  return p
 }
@@ -218,6 +232,13 @@ async function cloud(d,h,b,env,ctx){
   if(b.live===true)await d.run("UPDATE calls SET expiry=? WHERE (a=? OR b=?) AND accepted=1 AND expiry>?",now()+180000,h,h,now())
   const read=()=>d.rows("SELECT seq,body FROM inbox WHERE recipient=? AND seq>? AND expiry>? ORDER BY seq LIMIT 32",h,ack,now())
   let rows=await read()
+  if(b.socket93&&b.stream93===true && !b.wait85 && !rows.length){
+   for(const ms of [130,220,360]){
+    await new Promise(done=>setTimeout(done,ms))
+    rows=await read()
+    if(rows.length)break
+   }
+  }
   // A signed background-only wait reduces wake latency and tolerates suspended clients.
   if(b.wait85===true)for(let i=0;i<4&&!rows.length;i++){
    await new Promise(done=>setTimeout(done,[360,720,1350,2100][i]));rows=await read()
@@ -274,7 +295,7 @@ async function cleanDB(d){
 function status(){
  return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DU Call Server 6.1</title>
+<title>DU Call Server 6.2</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08131f;color:#eef6ff;font:16px/1.57 system-ui,sans-serif}
 main{max-width:780px;margin:auto;padding:32px 22px 70px}header{display:flex;gap:16px;align-items:center;letter-spacing:.1em;text-transform:uppercase;font-size:13px;font-weight:650;color:#78e6cf}
@@ -286,14 +307,19 @@ dd{text-align:right;color:#90c7ff;font-weight:640;margin:0}#health{color:#99ebde
 button{font:inherit;font-weight:650;cursor:pointer;color:#041728;background:#77e7cd;border:0;border-radius:12px;padding:12px 22px}
 button:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:4px}
 summary{font-weight:650;cursor:pointer;padding:14px 0}details{border-bottom:1px solid #284354}small{color:#a7c1d4}svg{flex:none}
+header{border:1px solid #38617a;border-radius:36px;background:linear-gradient(110deg,#102e3e,#070e1b,#122333);width:fit-content;padding:7px 22px 7px 9px;letter-spacing:.04em}
+header svg{width:38px;height:38px}button{border-radius:26px;min-height:48px;margin-block:5px}button[aria-pressed=true]{background:#aed5ff}
+@media(max-width:520px){main{padding:18px 14px 40px}header{font-size:.82rem}section{padding:16px}dl div{flex-direction:column;gap:4px}dd{text-align:left}button{width:100%}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .16s}button:hover{background:#c7faff}}
 </style><main>
 <header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 92 &nbsp; / &nbsp; Internet calls</header>
-<h1>DU Call Server 6.1</h1>
+<h1>DU Call Server 6.2</h1>
 <p>Check the service, then place a test call from the Dynamic Island. Both phones need a DU number and an internet connection.</p>
 <section aria-label="Network checks"><h3>Current service status</h3>
 <dl><div><dt>Signalling</dt><dd id="signal">Checking</dd></div>
 <div><dt>Dedicated relays</dt><dd id="relays">Checking</dd></div>
 <div><dt>Android push</dt><dd id="wake">Checking</dd></div>
+<div><dt>Meeting limits</dt><dd id="capacity">Checking</dd></div>
 <div><dt>File limit</dt><dd id="limit">Checking</dd></div></dl>
 <p id="path89" style="color:#9dc9ef"></p><p role="status" id="health">Waiting for a response…</p>
 <button type="button" id="refresh">Check again</button> <button type="button" id="watch" aria-pressed="false">Monitor this page</button><ol id="history" aria-label="Recent checks"></ol>
@@ -304,7 +330,7 @@ summary{font-weight:650;cursor:pointer;padding:14px 0}details{border-bottom:1px 
 <p>Open the Dynamic Island and tap Call check. On Android 14 or later choose Lock screen and allow full-screen alerts. Under Alerts, enable Incoming DU calls. Leave caller information hidden if you prefer.</p>
 <p>In DU calls, tap Connection lab and Start test. Lock the phone for ten minutes and call it. Compare the time of the push, alert and screen focus with what you saw. Repeat in the other direction.</p></details>
 <details><summary>2 &nbsp; Make a call</summary><p>Open Main Cam, tap the Dynamic Island and choose DU calls. Enter the other DU number. Choose DU Voice or DU Video. Allow incoming alerts on the receiving phone. If push is unavailable, keep the listener active.</p><p>Lock the second phone, make a call and check for sound in both directions. Use the question mark and select Call check for microphone and notification help.</p></details>
-<details><summary>3 &nbsp; Run a meeting</summary><p>From the Island choose Meetings. Set your time zone, add an agenda and invite people privately. Use People for attendance and moderators, Room for shared timing and consent, and Reports for PDF or Excel.</p></details>
+<details><summary>3 &nbsp; Run a meeting</summary><p>On Camera 92 V299.07, choose DU calls, Group call, then Voice rooms. Start a voice conference or choose a saved managed group. Everyone starts muted. A 12-person voice conference requires updated phones and a good network.</p><p>From the Island choose Meetings. Set your time zone, add an agenda and invite people privately. Use People for attendance and moderators, Room for shared timing and consent, and Reports for PDF or Excel.</p></details>
 <details><summary>4 &nbsp; Check a contact in person</summary><p>Open your direct chat on both phones and tap Compare keys. Scan the other screen and review every device before approving it. If the list changes, verify again.</p></details>
 <details><summary>5 &nbsp; Privacy, group invitations and files</summary><p>Open Connect → Privacy and speed. Activity is hidden until you share it. You can turn off persistent signalling or paired uploads there. Chat lock uses the phone’s biometric or screen lock on Android 11 and later.</p><p>Managed groups use one-use QR invitations valid for 15 minutes. Changing membership creates a new conversation. Previous members retain their copies of the earlier conversation. Reopen the managed group before sending to a changed roster.</p></details>
 <h2>Using the network</h2>
@@ -348,10 +374,11 @@ async function check(){
   label('signal','Online · median '+sorted[Math.floor(sorted.length/2)]+' ms · '+sorted.length+' checks')
   label('relays',v.relays87+' configured')
   label('wake',v.wake?'Configured · device check required':'Unavailable')
+  label('capacity',v.maxRoom+' video · '+v.maxVoice93+' audio only')
   label('limit',v.maxMiB+' MiB')
   label('health','Checked at '+new Date().toLocaleTimeString()+' · '+Math.round(performance.now()-start)+' ms response')
  }catch{
-  for(const id of ['signal','relays','wake','limit'])label(id,'Unconfirmed')
+  for(const id of ['signal','relays','wake','limit','capacity'])label(id,'Unconfirmed')
   label('path89','Route status unknown');remember(new Date().toLocaleTimeString()+'   ·   Check failed')
   label('health','Unable to reach the service. Check your connection and try again.')
  }finally{clearTimeout(timer);button.disabled=false}
@@ -391,11 +418,25 @@ hLjhnN7Tk97sZNjVZeNBm+rSpP+5wMm1XyqVKJOgOXYdxBy/jr76MOZlqdNKKc84
   }
   const d=store(env.DB)
   if(path==='/signal92')return socket92(d,request)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.1,signal92:true,chat86:true,ready:true,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:6.2,signal92:true,chat86:true,ready:true,voiceRoom93:true,maxVoice93:12,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),progress91:true,serverTimeUtc:new Date().toISOString(),sms:sms85(env),time:now()})}
   if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 92"},404)
-  const [h,b]=await signed(d,request)
+  const [h,b]=await signed(d,request);delete b.socket93
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
-  return json(await cloud(d,h,b,env,ctx))
+  const started=Date.now()
+  const result=await cloud(d,h,b,env,ctx)
+  const elapsed=Date.now()-started
+  const response=json(result)
+  response.headers.set('Server-Timing','du;dur='+elapsed)
+  // Only compress opaque mail pages on HTTPS. Small and empty pages remain unchanged.
+  if(b.action==='chat86'&&b.op==='mail'&&result.rows?.length&&
+     /(?:^|,)\s*gzip\s*(?:,|$)/i.test(request.headers.get('Accept-Encoding')||'')&&
+     typeof CompressionStream!=='undefined'&&JSON.stringify(result).length>=2048){
+    const headers=new Headers(response.headers)
+    headers.set('Content-Encoding','gzip');headers.set('Vary','Accept-Encoding')
+    headers.delete('Content-Length')
+    return new Response(response.body.pipeThrough(new CompressionStream('gzip')),{headers,encodeBody:'manual'})
+  }
+  return response
  }catch(e){return json({error:e instanceof Refused?e.message:"Network busy. Try again."},e.code&&e instanceof Refused?e.code:503)}
 }}
 const get=async(d,key)=>{const row=await d.first("SELECT version,value FROM docs WHERE id=? AND expiry>?",key,now());if(!row)return null;const val=JSON.parse(row.value);val._rev=row.version;return val}
@@ -614,16 +655,45 @@ const seat=h=>({name:h,session:id(),start:now(),co:false,online:true,moderator:f
 async function group(d,h,m,plan=null){
  const o=m.op,t=m.to,ok=!!m.on,ev=(op,x={})=>({type:'group79',op,id:rid,...x})
  let rid=m.id,r,active,drop=false,events=[],out=[]
+ let roster=null, pointer=null
+ if(o==='voice93'){
+  await limit(d,'voice93/'+h,12)
+  need(uuid(m.key)&&m.v93===true)
+  roster=await get(d,'roster92/'+m.key)
+  need(roster?.members.includes(h),'Group members only',403)
+  pointer=await get(d,'voice93/'+m.key)
+  if(pointer && pointer.membership===roster.room){
+   rid=pointer.rid
+   const open=await get(d,'room/'+rid)
+   if(open&&!open.ended)r=open
+  }
+ }
  if(plan)active=await get(d,'active/'+plan.id)
- if(o==='create'){
+ if(o==='create'||(roster&&!r)){
   await limit(d,'room/'+h,12)
   need(!active||active.at!==dates(plan)[0],'Room is already open')
   rid=id();r={owner:h,seats:{[h]:seat(h)},guests:{},waiting:{},ban:[],hands:[],turn:'',locked:false,topic:0,topics:plan?.topics||[],clock:0,run:0,plan83:plan?.id||''}
   voteClear(r)
+  if(roster||(!plan&&m.large93===true&&m.v93===true)){
+   r.audio93=true;r.seats[h].voiceOnly=true
+   if(roster){
+    r.roster93=roster.key;r.membership93=roster.room
+    await put(d,'voice93/'+roster.key,{owner:roster.owner,rid,membership:roster.room,_rev:pointer?._rev||0})
+   }else r.large93=true
+  }
   if(plan)await put(d,'active/'+plan.id,{owner:h,rid,at:dates(plan)[0],_rev:active?._rev},2*3600000)
  }else{
   if(plan){need(active&&active.at===dates(plan)[0],'The host has not started this meeting');rid=active.rid}
-  need(uuid(rid));r=await get(d,'room/'+rid);need(r&&!r.ended,'This meeting has ended')
+  need(uuid(rid));r=r||await get(d,'room/'+rid);need(r&&!r.ended,'This meeting has ended')
+  if(r.roster93){
+   const current=roster||await get(d,'roster92/'+r.roster93)
+   need(current?.members.includes(h),'Group members only',403)
+   need(!roster||roster.key===r.roster93,'Wrong group',403)
+   need(!['invite','request','join','admit'].includes(o),'Open the managed voice room',403)
+   need(!roster||current.room===r.membership93,'Reopen this group',409)
+   if(o==='signal')need(current.members.includes(t),'Membership changed',403)
+  }
+  const cap=r.large93?12:8
   const me=r.seats[h],peer=valid(t)?r.seats[t]:null,host=h===r.owner,admin=host||me?.co,manage=admin||me?.moderator
   const lower=v=>{r.hands=r.hands.filter(x=>x!==v);if(r.turn===v)r.turn=''}
   const all=k=>Object.values(r.seats).every(p=>p[k])
@@ -631,8 +701,13 @@ async function group(d,h,m,plan=null){
   for(const v of Object.keys(r.waiting))if(r.waiting[v]<now())delete r.waiting[v]
   if(r.minutes&&r.deadline<now()&&!all('consent')){r.minutes='';for(const p of Object.values(r.seats))p.consent=false}
   if(r.vote&&r.until<now()&&!all('yes')){r.vote='';for(const p of Object.values(r.seats))p.yes=false}
-  if(o==='join'||o==='request'){
-   need(!me&&!r.locked&&!r.ban.includes(h)&&(plan||r.guests[h]>now())&&Object.keys(r.seats).length<8,'Room unavailable')
+  if(o==='voice93'){
+   need(r.roster93===roster.key&&!r.locked&&!r.ban.includes(h)&&(me||Object.keys(r.seats).length<cap),'Room unavailable')
+   for(const user of Object.keys(r.seats))if(user!==h)await reach(d,h,user)
+   r.seats[h]={...(me||seat(h)),session:id(),mic:false,camera:false,voiceOnly:true};voteClear(r)
+  }else if(o==='join'||o==='request'){
+   need(!r.large93||m.v93===true,'Update DU Camera for voice conferences')
+   need(!me&&!r.locked&&!r.ban.includes(h)&&(plan||r.guests[h]>now())&&Object.keys(r.seats).length<cap,'Room unavailable')
    delete r.guests[h];r.waiting[h]=now()+300000;events.push(ev("waiting",{host:r.owner}))
   }else if(o==='decline'||o==='withdraw'){delete r.guests[h];delete r.waiting[h]}
   else{
@@ -644,20 +719,20 @@ async function group(d,h,m,plan=null){
     return []
    }
    if(o==='invite'){
-    need(admin&&!r.locked&&!r.ban.includes(t)&&!peer&&Object.keys(r.guests).length<7);await reach(d,h,t);await limit(d,'invite/'+h,20)
-    r.guests[t]=now()+90000;out.push(queue(d,t,ev("invite",{until:r.guests[t],from:h,host:r.owner,count:Object.keys(r.seats).length})))
+    need(admin&&!r.locked&&!r.ban.includes(t)&&!peer&&Object.keys(r.guests).length<cap-1);await reach(d,h,t);await limit(d,'invite/'+h,20)
+    r.guests[t]=now()+90000;out.push(queue(d,t,ev("invite",{large93:!!r.large93,until:r.guests[t],from:h,host:r.owner,count:Object.keys(r.seats).length})))
    }else if(['admit','deny','retract'].includes(o)){
     need(manage&&valid(t)&&(r.waiting[t]||r.guests[t]))
     if(o==='admit'){
-     need(!r.locked&&r.waiting[t]&&Object.keys(r.seats).length<8&&!r.ban.includes(t))
-     r.seats[t]=seat(t);voteClear(r)
+     need(!r.locked&&r.waiting[t]&&Object.keys(r.seats).length<cap&&!r.ban.includes(t))
+     r.seats[t]=seat(t);if(r.audio93)r.seats[t].voiceOnly=true;voteClear(r)
     }else out.push(queue(d,t,ev('cancel',{notice:'Entry cancelled'})))
     delete r.guests[t];delete r.waiting[t]
    }else if(o==='lock'){
     need(host);r.locked=ok
     if(ok){for(const v of [...Object.keys(r.waiting),...Object.keys(r.guests)])out.push(queue(d,v,ev('cancel',{notice:'Meeting locked'})));r.waiting={};r.guests={}}
    }else if(o==='devices'){me.mic=!me.lock&&!!m.mic;me.camera=!me.voiceOnly&&!!m.camera}
-   else if(o==='voiceOnly'){me.voiceOnly=ok;if(ok){me.camera=false;if(r.share===h)r.share=''}}
+   else if(o==='voiceOnly'){need(!r.audio93||ok,'This room is audio only');me.voiceOnly=ok;if(ok){me.camera=false;if(r.share===h)r.share=''}}
    else if(o==='rejoin'||o==='repair'){me.session=id();me.mic=false;me.camera=false;voteClear(r)}
    else if(o==='hand'){lower(h);if(ok)r.hands.push(h)}
    else if(['grant','done','lower','first'].includes(o)){
@@ -708,7 +783,7 @@ async function group(d,h,m,plan=null){
  await put(d,'room/'+rid,r,drop?120000:7200000)
  if(drop&&r.plan83)await d.run('DELETE FROM docs WHERE id=? AND json_extract(value,\'$.rid\')=?','active/'+r.plan83,rid)
  const members=Object.values(r.seats).map(x=>({...x,attended:now()-x.start}))
- const state=ev('state',{host:r.owner,members,share:r.share,vote:r.vote,requester:r.requester,captions:!!r.vote&&members.every(x=>x.yes),
+ const state=ev('state',{audio93:!!r.audio93,large93:!!r.large93,managed93:!!r.roster93,key93:r.roster93||"",host:r.owner,members,share:r.share,vote:r.vote,requester:r.requester,captions:!!r.vote&&members.every(x=>x.yes),
   plan83:r.plan83,topics:r.topics,topic:r.topic,elapsed82:r.clock+(r.run?now()-r.run:0),running82:!!r.run,minutes:r.minutes,
   approved:!!r.minutes&&members.every(x=>x.consent),permits:members.filter(x=>x.consent).length,locked:r.locked,hands:r.hands,turn:r.turn,revision84:r._rev})
  for(const p of members){

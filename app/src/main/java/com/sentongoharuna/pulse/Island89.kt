@@ -15,7 +15,7 @@ import kotlin.math.*
 internal object Island89{
     fun prefs(c:Context)=c.duSharedPreferences("du.workflow83",0)
     fun on(c:Context)=prefs(c).getBoolean("island89",true)
-    fun motion(c:Context)=prefs(c).getBoolean("motion89",true)&&(Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled())&&
+    fun motion(c:Context)=SignalLights.motion(c)&&prefs(c).getBoolean("motion89",true)&&(Build.VERSION.SDK_INT<26||android.animation.ValueAnimator.areAnimatorsEnabled())&&
         prefs(c).getInt((if(c.resources.configuration.screenWidthDp>=600)"open." else "cover.")+"rhythm",0)!=2
     fun skin(c:Context,fill:Int=night76,line:Int=line76,accent:Int=mint76,active:Boolean=false,primary:Boolean=false):Drawable{
         val light=ColorUtils.calculateLuminance(fill)>.46

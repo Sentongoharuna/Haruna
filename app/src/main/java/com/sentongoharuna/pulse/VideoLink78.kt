@@ -144,7 +144,10 @@ internal class VideoLink78(
                 val time=android.os.SystemClock.elapsedRealtime()
                 fun video(kind:String)=stats.values.firstOrNull{it.type==kind && it.members["kind"]=="video"}?.members
                 val codec=stats[video("outbound-rtp")?.get("codecId") as? String?:""]?.members?.get("mimeType")?.toString()?.substringAfter("/")?:""
-                measurement=codec+" ↑ "+sent90.read(video("outbound-rtp"),time)+"\n↓ "+received90.read(video("inbound-rtp"),time)
+                val rxCodec=stats[video("inbound-rtp")?.get("codecId") as? String?:""]?.members?.get("mimeType")?.toString()?.substringAfter("/")?:""
+                val accelerated=video("outbound-rtp")?.get("powerEfficientEncoder") as? Boolean
+                val engine=if(accelerated==true)" · efficient" else ""
+                measurement=codec+engine+" ↑ "+sent90.read(video("outbound-rtp"),time)+"\n"+rxCodec+" ↓ "+received90.read(video("inbound-rtp"),time)
                 // Protect the independent voice stream first. Restore one tier at a time.
                 Mail86.prioritiseVoice90(loss>=.06 || rtt>=.35 || rateBps in 0.0..400000.0)
                 val level=rate.sample(rateBps,rtt,loss)

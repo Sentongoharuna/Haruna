@@ -50,12 +50,12 @@ class DeskWidget86:AppWidgetProvider(){
                         }.getOrNull()
                         if(photo!=null)contact90[key]=photo
                         val whenChecked=android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date())
-                        val status=v.optString("presence92",if(v.optBoolean("online"))"Online" else "Away")
+                        val status=v.optString("presence92","Hidden")
                         Mail86.async{
                             val n=Mail86.unread90(owner,h)
                             Mail86.ui{
                                 if(valid()){
-                                    summary90[key]=if(n>0)"$n unread" else "$status $whenChecked"
+                                    summary90[key]=listOfNotNull(if(n>0)"$n unread" else null,if(status=="Hidden")null else "$status $whenChecked").joinToString(" · ")
                                     refresh(c,true)
                                 }
                             }
@@ -126,7 +126,7 @@ class DeskWidget86:AppWidgetProvider(){
             r.setViewVisibility(R.id.row874,if(size==2||fav.isNotEmpty())View.VISIBLE else View.GONE)
             for((i,b)in listOf(R.id.f870,R.id.f871,R.id.f872).withIndex()){
                 val h=fav.getOrNull(i)
-                val photo=if(h!=null && details90(c))contact90[key90(h)] else null
+                val photo=if(h!=null && details90(c) && !Private93.hidden(c,Cloud84.me,peerRoom86(listOf(Cloud84.me,h))))contact90[key90(h)] else null
                 val image=portraits90[i]
                 r.setViewVisibility(image,if(photo==null)View.GONE else View.VISIBLE)
                 if(photo!=null)r.setImageViewBitmap(image,photo)
@@ -172,7 +172,7 @@ class DeskWidget86:AppWidgetProvider(){
                 val row=log.getJSONObject(index)
                 row.str("h")==h && row.str("what")=="Missed" && row.optLong("when")>lastRead
             }
-            val summary=if(details90(c))summary90[key90(h)].orEmpty() else ""
+            val summary=if(details90(c)&&!Private93.hidden(c,Cloud84.me,peerRoom86(listOf(Cloud84.me,h))))summary90[key90(h)].orEmpty() else ""
             val count=if(missed>0)" · $missed missed" else if(summary.isNotBlank())"\n"+summary else ""
             r.setTextViewText(b,actions90[mode]+" "+if(names)h.duName86()+count else "★"+(i+1))
             r.setTextColor(b,sky76)

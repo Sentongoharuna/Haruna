@@ -25,7 +25,13 @@ async function client(){
   const sig=hex(await cv.sign({name:"ECDSA",hash:"SHA-256"},key.privateKey,Buffer.from("DU84\n"+body)))
   const req=new Request(host+'/v5',{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body,pub,sig})})
   if(args.checkSocket92)return poll92({prepare:DB.prepare,first:async(s,...p)=>DB.prepare(s).bind(...p).first(),rows:async(s,...p)=>DB.prepare(s).bind(...p).all().results,run:async(s,...p)=>DB.prepare(s).bind(...p).run()},await req.text(),req.headers)
+  if(args.testZip93)req.headers.set("Accept-Encoding","br, gzip")
   const actual=await sender(req)
+  if(args.testZip93){
+   assert.match(actual.headers.get("Server-Timing"),/^du;dur=/)
+   assert.equal(actual.headers.get("Content-Encoding"),"gzip")
+   return new Response(actual.body.pipeThrough(new DecompressionStream("gzip"))).json()
+  }
   if(actual.status!==status)console.log(action,args.event?.op,actual.status,(await actual.clone().text()).slice(0,90))
   assert.equal(actual.status,status)
   return actual.json()
@@ -62,9 +68,20 @@ if(!process.env.DU_SERVER){
  assert.equal((await manage(c,"preview",{token:third.token})).owner,x.h)
  assert.equal((await manage(c,"join",{token:third.token})).members.length,3)
  await manage(b,"remove",{target:x.h},403)
+ const voice=async who=> (await who.group("voice93","",{key,v93:true}))[0]
+ const session=await voice(a)
+ assert(session.audio93&&session.managed93)
+ assert.equal((await voice(b)).id,session.id)
+ await a.group("invite",session.id,{to:z.h},403)
+ await b.group("voiceOnly",session.id,{on:false},400)
+ await b.group("leave",session.id)
+ assert.equal((await voice(b)).members.length,2)
  await manage(a,"remove",{target:y.h})
+ await b.group("voice93","",{key,v93:true},403)
+ assert.notEqual((await voice(c)).id,session.id)
+ await a.poll();await b.poll();await c.poll()
  await manage(b,"view",{},403)
- console.log("6.1 signed poll, presence privacy and revocable group invitations OK")
+ console.log("6.2 signed poll, presence privacy and revocable group invitations OK")
 }
 console.log('Independent numbers and repeat registration OK')
 await a.go("profile",{name:"Test host",photo:""})
@@ -195,7 +212,23 @@ if(!process.env.DU_SERVER){
  await a.group('invite',room,{to:peers[7][1]})
  await peers[7][0].group('request',room,{},400)
  await a.group('end',room)
- await extra(a,'sms',{mobile:'+256700000000'},503)
+ const large=(await peers[0][0].group('create','',{large93:true,v93:true}))[0]
+ assert(large.large93&&large.audio93)
+ for(let i=0;i<5;i++){const d=await client();peers.push([d,(await d.enrol()).h])}
+ const host93=peers[0][0]
+ for(const [dev,handle] of peers.slice(1,12)){
+  await host93.group("invite",large.id,{to:handle})
+  await dev.group("join",large.id,{v93:true})
+  await host93.group("admit",large.id,{to:handle})
+ }
+ const members93=(await host93.group("lock",large.id,{on:false}))[0].members
+ assert.equal(members93.length,12)
+ assert(members93.every(m=>m.voiceOnly&&!m.camera&&!m.mic))
+ await host93.group("invite",large.id,{to:peers[12][1]})
+ await peers[12][0].group("join",large.id,{v93:true},400)
+ await host93.group("end",large.id)
+ console.log("Managed voice membership, 12 muted audio seats and 13th rejection OK")
+ await extra(a,'sms' ,{mobile:'+256700000000'},503)
  console.log('Eight seats admitted, ninth rejected, unavailable SMS disabled OK')
 }
 const run86=async()=>{
@@ -215,7 +248,7 @@ const run86=async()=>{
  assert.equal((await go(l,'quota87')).used,base87+1024)
  await go(l,'cancel87',{id:reserve})
  assert.equal((await go(l,'quota87')).used,base87)
- console.log("6.1 OK · 256 MiB reservation, access control, cancellation and quota recovery")
+ console.log("6.2 OK · 256 MiB reservation, access control, cancellation and quota recovery")
  const dual=crypto.randomUUID()
  await go(l,'begin',{id:dual,parts:3,members})
  const up=(part,code=200)=>go(l,"part",{id:dual,part,data:piece,parallel92:true},code)
@@ -236,9 +269,10 @@ const run86=async()=>{
  assert.equal((await go(m,'read',{id:fid,part:0})).data,piece)
  await go(n,'read',{id:fid,part:0},403)
  const msg=ids=>({members:ids,packet:JSON.stringify({members:ids,author:u.h,id:crypto.randomUUID(),v:1,keys:{[l.pub]:b64(256),[m.pub]:b64(256),[n.pub]:b64(256)},body:b64(100)}),proof:'ab'.repeat(70)})
- const p=msg(members)
+ const p=msg(members);p.packet=JSON.stringify({...JSON.parse(p.packet),body:b64(1200)})
  await go(l,'post',p);await go(l,'post',p)
  const page=await go(m,'mail')
+ if(!process.env.DU_SERVER)assert.deepEqual((await m.go('chat86',{op:'mail',testZip93:true})).rows,page.rows)
  assert.equal(page.rows.length,1);assert.equal(page.rows[0].packet,p.packet)
  assert.equal((await go(n,'mail')).rows.length,0)
  assert.equal((await go(m,'mail',{since:page.rows[0].seq})).rows.length,0)

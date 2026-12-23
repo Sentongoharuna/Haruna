@@ -101,7 +101,7 @@ class CloudReceiver84:Service(){
         override fun onAvailable(n:android.net.Network){
             android.os.Handler(android.os.Looper.getMainLooper()).post{
                 if(Cloud84.listener && Cloud84.alerts(applicationContext) && !Cloud84.privateHost(applicationContext)){
-                    Cloud84.speed();Mail86.ready(applicationContext)
+                    Signal92.close();Cloud84.speed();Mail86.ready(applicationContext)
                     if(Cloud84.me.isNotBlank())Relay85.refresh(applicationContext,!Relay85.push)
                 }
             }

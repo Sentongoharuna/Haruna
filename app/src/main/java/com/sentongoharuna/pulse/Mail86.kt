@@ -147,7 +147,7 @@ internal object Mail86 {
         else read(h,"room=? AND visible=1 ORDER BY stamp DESC LIMIT "+limit.coerceIn(1,10000),room).reversed()
     }
     fun unread90(user:String,h:String):Int{
-        if(owner!=user)return 0
+        if(owner!=user||Private93.hidden(app,user,peerRoom86(listOf(user,h))))return 0
         val messages=read(user,"room=? AND visible=1 ORDER BY stamp DESC LIMIT 100",peerRoom86(listOf(user,h)))
         return messages.count{it.str("from")==h && !it.optBoolean("deleted") && !it.optBoolean("seen")}
     }
@@ -159,7 +159,8 @@ internal object Mail86 {
     }
     private fun notify(user:String,row:JSONObject){
         if(user!=owner||roomOpen==row.str("room"))return
-        val show=prefs.getBoolean("show",false) && !prefs.getBoolean("lock92."+user,false)
+        val hidden=Private93.hidden(app,user,row.str("room"))
+        val show=prefs.getBoolean("show",false) && !hidden
         preview=if(show)Cloud84.label(row.str("from"))+"  ·  "+row.str("text").take(34) else "DU   •   New message"
         until=android.os.SystemClock.elapsedRealtime()+16000
         if(!Cloud84.alerts(app))return
@@ -173,13 +174,35 @@ internal object Mail86 {
                 .setAutoCancel(true).setContentIntent(target)
                 .addAction(android.R.drawable.ic_dialog_email,"Open chat",target)
                 .apply{
-                    if(row.members86().size==2&&!prefs.getBoolean("lock92."+user,false)){
+                    if(row.members86().size==2&&!hidden){
+                        if(show && Build.VERSION.SDK_INT>=24 && row.str("room")==peerRoom86(row.members86())){
+                            addAction(Reply93.action(app,user,row,code))
+                        }
                         val caller=row.str("from")
                         val call=PendingIntent.getActivity(app,code,address86(app,caller,false).setAction("du.callback."+caller),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                         addAction(android.R.drawable.sym_action_call,"Call back",call)
                     }
                 }.build()
             nm.notify(code,note)
+        }
+    }
+    fun inline93(user:String,room:String,id:String,value:String,finish:()->Unit){
+        async{
+            try{
+                if(owner!=user || Private93.hidden(app,user,room) || !prefs.getBoolean("show",false) ||
+                    app.getSystemService(KeyguardManager::class.java)?.isDeviceLocked!=false)return@async
+                val row=one(user,id)?:return@async
+                val people=row.members86()
+                if(row.str("room")!=room||people.size!=2||user !in people||row.str("from")==user||
+                    peerRoom86(people)!=room||row.optBoolean("deleted")||value.length !in 1..3500)return@async
+                val j=compose86(people,row.str("title"),room).put("text",value)
+                    .put("id",UUID.randomUUID().toString()).put("from",user)
+                    .put("time",System.currentTimeMillis()).put("queued",true)
+                if(user!=owner||Private93.hidden(app,user,room))return@async
+                save(user,j);urgent91.incrementAndGet();work();kick()
+                if(list(room,1).firstOrNull()?.str("id")==j.str("id"))
+                    app.getSystemService(NotificationManager::class.java)?.cancel(room.hashCode())
+            }finally{finish()}
         }
     }
     fun send(j:JSONObject,file:File?=null){

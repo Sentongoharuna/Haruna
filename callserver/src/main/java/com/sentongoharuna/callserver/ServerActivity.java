@@ -130,9 +130,9 @@ public final class ServerActivity extends Activity {
     }
     private void render(){
         body.removeAllViews();
-        TextView small=text("DU   /   CALL SERVICES    6.1",12,MINT,true);small.setLetterSpacing(.09f);
+        TextView small=text("DU   /   CALL SERVICES    6.2",12,MINT,true);small.setLetterSpacing(.09f);
         small.setGravity(Gravity.CENTER);small.setBackground(plate(0xff0d2537,0xff365971,26));
-        small.setText("◉    DU    /    CALL SERVICES    6.1     •    CLOUD");
+        small.setText("◉    DU    /    CALL SERVICES    6.2     •    CLOUD");
         small.setOnClickListener(v->checkCloud());small.setContentDescription("Check DU Cloud");add(body,small,48,5);
         LinearLayout brand=box(true);
         brand.addView(text("DU Call Server",27,INK,true),new LinearLayout.LayoutParams(0,dp(50),1));

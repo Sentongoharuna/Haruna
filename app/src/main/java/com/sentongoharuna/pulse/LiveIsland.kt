@@ -137,7 +137,7 @@ internal class LiveIsland private constructor(
     private val pad get()=dp(8)
     private fun dp(n:Int)=a.px15(n)
     private fun enabled(id:String)=flags.on(id) && (id!="haptic" || IslandAlerts.on(a,"touch"))
-    private fun motion()=enabled("motion") && SignalLights.motion(a)
+    private fun motion()=enabled("motion") && Island89.motion(a) && SignalLights.motion(a)
     private fun sound(){modes57.feedback(if(expanded)"close" else "open")}
     private fun message(text:String){
         val now=SystemClock.elapsedRealtime()
@@ -311,7 +311,7 @@ internal class LiveIsland private constructor(
             val opening=target.visibility!=VISIBLE
             for(section in listOf(camera63,layout63,widgets63))section.visibility=GONE
             target.visibility=if(opening)VISIBLE else GONE
-            details.post{details.smoothScrollTo(0,options63.top)}
+            details.post{if(motion())details.smoothScrollTo(0,options63.top) else details.scrollTo(0,options63.top)}
         }
         key(options63,"options63","Options and settings   ▾"){
             val opening=categories63.visibility!=VISIBLE

@@ -271,8 +271,8 @@ internal class MeetingStage79(private val a:IslandLanCallActivity,private val cl
         }
     }
     fun status(s:String){info.text=s;info.contentDescription=s}
-    fun elapsed(time:String,healthy:Boolean,n:Int){
-        pulse.text=(if(healthy)"●  " else "◌  ")+time+"    ·    "+n+" of 8"
+    fun elapsed(time:String,healthy:Boolean,n:Int,large93:Boolean=false){
+        pulse.text=(if(healthy)"●  " else "◌  ")+time+"    ·    "+n+(if(large93)" of 12" else " of 8")
         pulse.setTextColor(if(healthy)mint76 else warm76)
     }
     fun draw(mesh:GroupMesh79,host:String,focus:String,mode:String,locked:Boolean,

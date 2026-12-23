@@ -24,15 +24,20 @@ internal class VideoCopy92(private val a:Activity,private val target:()->String,
         task?.cancel();task=null;output?.delete();output=null
         dialog?.dismiss();dialog=null
     }
+    fun pick4k(){
+        clear();destination=target()
+        runCatching{a.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*")
+            .addCategory(Intent.CATEGORY_OPENABLE),9304)}.onFailure{Toast.makeText(a,"Cannot open videos",Toast.LENGTH_SHORT).show()}
+    }
     fun pick(){
         clear();destination=target()
         runCatching{a.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*")
             .addCategory(Intent.CATEGORY_OPENABLE),9204)}.onFailure{Toast.makeText(a,"Cannot open videos",Toast.LENGTH_SHORT).show()}
     }
-    fun received(uri:Uri?){
+    fun received(uri:Uri?,automatic:Boolean=false){
         if(uri==null||uri.scheme!="content"||!active())return
-        a.pick76("Make an MP4 copy",listOf("720p · smaller","1080p · detail")){which->
-            if(!active())return@pick76
+        fun convert(which:Int){
+            if(!active())return
             val height=if(which==0)720 else 1080
             val f=File(a.cacheDir,"send86-"+java.util.UUID.randomUUID()+".mp4")
             output=f
@@ -43,7 +48,7 @@ internal class VideoCopy92(private val a:Activity,private val target:()->String,
             }
             runCatching{
                 val item=EditedMediaItem.Builder(MediaItem.fromUri(uri)).setEffects(Effects(emptyList(),
-                    listOf(Presentation.createForHeight(height)))).build()
+                    listOf(if(which==2)Presentation.createForWidthAndHeight(1920,1080,Presentation.LAYOUT_SCALE_TO_FIT) else if(which==3)Presentation.createForWidthAndHeight(1080,1920,Presentation.LAYOUT_SCALE_TO_FIT) else Presentation.createForHeight(height)))).build()
                 val engine=Transformer.Builder(a).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
                     .addListener(object:Transformer.Listener{
                         override fun onError(composition:Composition,exportResult:ExportResult,exportException:ExportException){fail()}
@@ -69,6 +74,27 @@ internal class VideoCopy92(private val a:Activity,private val target:()->String,
                     .setNegativeButton("Cancel"){_,_->clear()}.setOnCancelListener{clear()}.show()
                 engine.start(item,f.absolutePath)
             }.onFailure{fail()}
+        }
+        fun choose()=a.pick76("Make an MP4 copy",listOf("720p · smaller","1080p · detail"),::convert)
+        if(!automatic&&!a.duSharedPreferences("mail86",0).getBoolean("auto93",false)){choose();return}
+        val dest=destination
+        Mail86.async{
+            val size=runCatching{
+                val meta=android.media.MediaMetadataRetriever()
+                try{
+                    meta.setDataSource(a,uri)
+                    val w=meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)!!.toInt()
+                    val h=meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)!!.toInt()
+                    val angle=meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull()?:0
+                    if(angle%180==0)w to h else h to w
+                }finally{meta.release()}
+            }.getOrNull()
+            Mail86.ui{
+                if(dest==destination&&active()){
+                    if(size!=null&&maxOf(size.first,size.second)>=3840)convert(if(size.first>=size.second)2 else 3)
+                    else if(!automatic)choose() else a.info76("Choose another option","Select a 4K video or choose the original or smaller MP4 option.")
+                }
+            }
         }
     }
 }

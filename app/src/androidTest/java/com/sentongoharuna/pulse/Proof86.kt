@@ -91,6 +91,23 @@ internal fun proof86(test:Instrumentation,app:Context){
     proofShot86(test,app,a,"Connect")
     ui{a.finish()}
     test.waitForIdleSync()
+    // A fresh activity must recover the draft after the previous editor was destroyed.
+    val reopened=start("home")
+    ui{
+        reopened.thread(people)
+        val editor=reopened.findViewById<android.view.View>(android.R.id.content).findViewWithTag<EditText>("draft86")
+        check(editor.text.toString()=="Please keep this draft")
+        reopened.finish()
+    }
+    test.waitForIdleSync()
+    val prefs93=app.duSharedPreferences("mail86",0)
+    val protected93=Private93.key(Cloud84.me,room)
+    try {
+        prefs93.edit().putBoolean(protected93,true).commit()
+        check(Private93.hidden(app,Cloud84.me,room))
+        check(Mail86.unread90(Cloud84.me,peer)==0)
+        check(!Private93.locked(app,Cloud84.me,room+"x"))
+    }finally{prefs93.edit().remove(protected93).commit()}
     val widget=start("tools")
     proofShot86(test,app,widget,"Widget")
     ui{widget.preview87(0)}

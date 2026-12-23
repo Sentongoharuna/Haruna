@@ -91,7 +91,7 @@ internal class Wave76(ctx:Context,val preview:Boolean=false):View(ctx){
     override fun onDraw(c:Canvas){
         val reduced= !SignalLights.motion(context)
         val effect=IslandPhone78.value(context,"motion76","Wave")
-        val t=if(reduced || effect=="Still")0.0 else android.os.SystemClock.elapsedRealtime()/260.0
+        val t=if(reduced || !Island89.motion(context) || effect=="Still")0.0 else android.os.SystemClock.elapsedRealtime()/260.0
         val magnitude=if(preview)0.87f else if(IslandAppCallState.muted)0f else Call76.level
         val n=(width/context.dp76(5).coerceAtLeast(1)).coerceIn(6,48)
         pen.strokeWidth=width/n*.49f
