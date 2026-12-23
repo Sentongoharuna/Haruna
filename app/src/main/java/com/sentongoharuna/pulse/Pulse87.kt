@@ -104,6 +104,13 @@ internal object Pulse87{
         timeline89(c,id,"Delivered")
         return true
     }
+    @Synchronized fun failed90(c:Context,id:String){
+        val p=prefs(c)
+        val edit=p.edit().remove(key()+"rings89."+id)
+        if(p.getString("ring","")==id)edit.remove("ring")
+        edit.apply()
+        event(c,"Incoming alert failed · retry enabled")
+    }
     fun posted(c:Context,id:String){
         if(id.isEmpty())return
         val locked=c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked==true

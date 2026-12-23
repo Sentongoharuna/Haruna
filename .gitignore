@@ -11,3 +11,5 @@ local.properties
 captures/
 __pycache__/
 *.pyc
+**/.cxx/
+app/libs/contentauth.aar

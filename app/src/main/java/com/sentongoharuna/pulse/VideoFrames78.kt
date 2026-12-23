@@ -81,7 +81,16 @@ internal class Mask78(private val failed:()->Unit){
                     val w=src.width;val h=src.height
                     val detector=model ?:Segmentation.getClient(SelfieSegmenterOptions.Builder()
                         .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE).build()).also{model=it}
-                    val image=InputImage.fromByteArray(nv21(src),w,h,rot,ImageFormat.NV21)
+                    // Compute the mask on a small copy. The native compositor maps its
+                    // coordinates back onto each plane of the original frame.
+                    val image=if(w>640 && w*9==h*16){
+                        val small=src.cropAndScale(0,0,w,h,640,360)
+                        try{
+                            val reduced=requireNotNull(small.toI420())
+                            try{InputImage.fromByteArray(nv21(reduced),640,360,rot,ImageFormat.NV21)}
+                            finally{reduced.release()}
+                        }finally{small.release()}
+                    }else InputImage.fromByteArray(nv21(src),w,h,rot,ImageFormat.NV21)
                     val mask=Tasks.await(detector.process(image),4,TimeUnit.SECONDS)
                     val floats=FloatArray(mask.width*mask.height)
                     val buf=mask.buffer.order(ByteOrder.nativeOrder());buf.rewind();buf.asFloatBuffer().get(floats)

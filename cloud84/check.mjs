@@ -11,7 +11,8 @@ const DB={prepare:s=>({bind:(...p)=>{
  return {first:()=>st.get(...p),all:()=>({results:st.all(...p)}),run:()=>({meta:st.run(...p)})}
 }}),batch:a=>a.map(t=>t.run())}
 const host=process.env.DU_SERVER||"https://testing.invalid"
-const sender=req=>process.env.DU_SERVER?fetch(req):worker.fetch(req,{DB},{waitUntil:()=>{}})
+const env90={DB},background90=[]
+const sender=req=>process.env.DU_SERVER?fetch(req):worker.fetch(req,env90,{waitUntil:p=>background90.push(p)})
 const cv=crypto.subtle,hex=b=>Buffer.from(b).toString('hex')
 async function client(){
  const key=await cv.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"])
@@ -42,8 +43,16 @@ await a.go("profile",{name:"Test host",photo:""})
 assert.equal((await b.go("find",{target:x.h})).name,"Test host")
 const call=crypto.randomUUID(),msg={type:'rtc',mode:'call',kind:'offer',id:call,to:y.h,sdp:'test',video78:true,from:z.h}
 await a.send(msg);let e=await b.poll();assert.equal(e[0].from,x.h);assert(e[0].video78)
+if(!process.env.DU_SERVER){
+const progress={type:'progress90',id:call,step:'alert',to:z.h}
+await c.send(progress,403)
+await a.send(progress,403)
+await b.send(progress)
+assert.deepEqual((await a.poll())[0],{type:'progress90',id:call,from:y.h,step:'alert'})
+}
 await c.send({...msg,kind:'answer'},403)
 await b.send({...msg,to:x.h,kind:'answer'});assert.equal((await a.poll())[0].kind,'answer')
+if(!process.env.DU_SERVER)await b.send({type:'progress90',id:call,step:'alert'},403)
 await a.send({...msg,kind:'ice'});assert.equal((await b.poll())[0].kind,'ice')
 await b.send({...msg,to:x.h,kind:'bye'})
 assert.equal((await a.poll()).find(event=>event.id===call)?.kind,'bye')
@@ -173,7 +182,7 @@ const run86=async()=>{
  assert.equal((await go(l,'quota87')).used,base87+1024)
  await go(l,'cancel87',{id:reserve})
  assert.equal((await go(l,'quota87')).used,base87)
- console.log("5.5 OK · 256 MiB reservation, access control, cancellation and quota recovery")
+ console.log("5.6 OK · 256 MiB reservation, access control, cancellation and quota recovery")
  const start=()=>go(l,'begin',{id:fid,parts:2,members})
  assert.equal((await start()).cursor,0)
  await go(l,'part',{id:fid,part:0,data:piece})
@@ -201,3 +210,37 @@ const run86=async()=>{
  console.log("Chat 86 OK · device binding, mail cursors, duplicate retry, group, typing, blocking, file resume and access")
 }
 await run86()
+
+// Exercise the actual FCM request builder offline. Never send to Google in this test.
+if(!process.env.DU_SERVER){
+ const savedFetch=globalThis.fetch
+ const fake=await cv.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify'])
+ Object.assign(env90,{FB_PROJECT:'test',FB_EMAIL:'test@example.invalid',
+  FB_PRIVATE_KEY:Buffer.from(await cv.exportKey('pkcs8',fake.privateKey)).toString('base64'),
+  FB_ANDROID_KEY:'placeholder',FB_APP_ID:'test-app',FB_SENDER:'123',
+  DU_RELAY_HOSTS:'one.invalid',DU_RELAY_SECRET:'test-primary',
+  DU_ALT_HOST:'two.invalid',DU_ALT_SECRET:'test-second',
+  DU_THIRD_HOST:'three.invalid',DU_THIRD_SECRET:'test-third'})
+ const messages=[]
+ globalThis.fetch=async(url,options)=>{
+  if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'fake'})
+  assert.equal(url,'https://fcm.googleapis.com/v1/projects/test/messages:send')
+  messages.push(JSON.parse(options.body).message)
+  return Response.json({error:{details:[{errorCode:'UNREGISTERED'}]}},{status:404})
+ }
+ try{
+  const sender=await client(),receiver=await client()
+  await sender.enrol()
+  const to=(await receiver.enrol()).h
+  const services=await receiver.go('plus85',{op:'services'})
+  assert.equal(services.turn.length,3)
+  assert.equal(new Set(services.turn.map(s=>s.credential)).size,3)
+  assert.equal(services.push.app,'test-app')
+  await receiver.go('plus85',{op:'push',token:'fake-device'})
+  await sender.send({type:'rtc',mode:'call',kind:'offer',id:crypto.randomUUID(),to,sdp:'test'})
+  await Promise.all(background90)
+  assert.deepEqual(messages,[{token:'fake-device',data:{op:'ring87'},android:{priority:'high',ttl:'30s',collapse_key:'ring87'}}])
+  assert.equal(db.prepare('SELECT count(*) n FROM token85 WHERE token=?').get('fake-device').n,0)
+  console.log('Offline FCM envelope, unregistered device cleanup and three TURN credentials OK')
+ }finally{globalThis.fetch=savedFetch}
+}

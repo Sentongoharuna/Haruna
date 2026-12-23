@@ -14,11 +14,16 @@ class DeskWidget86:AppWidgetProvider(){
         ids.forEach{id->
             val o=m.getAppWidgetOptions(id)
             val h=o.getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,195)
-            m.updateAppWidget(id,render(c,if(h<153)0 else if(h<236)1 else 2))
+            val w=o.getInt(if(c.resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,276)
+            val compact=if(w<100)1 else if(h<98)2 else if(w<210)4 else 0
+            m.updateAppWidget(id,render(c,if(h<153)0 else if(h<236)1 else 2,compact))
         }
     }
     override fun onAppWidgetOptionsChanged(c:Context,m:AppWidgetManager,id:Int,o:Bundle){onUpdate(c,m,intArrayOf(id))}
     companion object {
+        val actions90=listOf("Voice","Video","Chat","File","Email","Voice note")
+        fun key90(h:String)="widget90."+Cloud84.me+"."+h
+        fun mode90(c:Context,h:String)=Pulse87.prefs(c).getInt(key90(h),0).coerceIn(actions90.indices)
         private val buttons=intArrayOf(R.id.w86b0,R.id.w86b1,R.id.w86b2,R.id.w86b3,R.id.w86b4,R.id.w86b5,R.id.w86b6,R.id.w86b7,R.id.w86b8)
         internal fun launch(c:Context,dest:String)=when(dest){
             "keypad","contacts","phone","settings"->Intent(c,DuPhone76::class.java).putExtra("tab",listOf("keypad","contacts","phone","settings").indexOf(dest))
@@ -26,9 +31,9 @@ class DeskWidget86:AppWidgetProvider(){
             "active"->if(IslandInCallService.active()!=null)Intent(c,IslandInCallActivity::class.java)else Intent(c,IslandLanCallActivity::class.java)
             else->Chat86Activity.open(c,dest)
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or (if(dest=="active")Intent.FLAG_ACTIVITY_REORDER_TO_FRONT else 0))
-        internal fun render(c:Context,size:Int=2):RemoteViews{
+        internal fun render(c:Context,size:Int=2,compact:Int=0):RemoteViews{
             Cloud84.init(c)
-            val r=RemoteViews(c.packageName,R.layout.du_desk86)
+            val r=RemoteViews(c.packageName,if(compact==0)R.layout.du_desk86 else R.layout.du_compact90)
             val history=Cloud84.history()
             val missed=Pulse87.unseen(c)
             val stage=IslandAppCallState.stage
@@ -38,6 +43,22 @@ class DeskWidget86:AppWidgetProvider(){
                 missed>0->"$missed missed   ·   "+history.length()+" in DU log"
                 Cloud84.me.isBlank()->"Open DU to get a number"
                 else->"DU log   ·   "+history.length()+" calls"
+            }
+            if(compact!=0){
+                val fav=Pulse87.fav(c)
+                val names=Pulse87.prefs(c).getBoolean("names",false)
+                r.setViewVisibility(R.id.compactBottom90,if(compact==4)View.VISIBLE else View.GONE)
+                r.setViewVisibility(R.id.f871,if(compact==1)View.GONE else View.VISIBLE)
+                for((index,b)in listOf(R.id.f870,R.id.f871,R.id.f872,R.id.w86more).withIndex()){
+                    val person=fav.getOrNull(index)
+                    if(person!=null && !live)bindFavourite90(c,r,b,index,person,names)
+                    else{
+                        val dest=if(live)"active" else "tools"
+                        r.setTextViewText(b,if(live)"Return" else if(index==3)"More" else "+ Add")
+                        r.setOnClickPendingIntent(b,PendingIntent.getActivity(c,b,launch(c,dest).setAction("du.compact."+dest),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    }
+                }
+                return r
             }
             r.setTextViewText(R.id.w86status,status)
             val start=IslandAppCallState.startedAt
@@ -64,12 +85,8 @@ class DeskWidget86:AppWidgetProvider(){
             r.setViewVisibility(R.id.row874,if(size==2||fav.isNotEmpty())View.VISIBLE else View.GONE)
             for((i,b)in listOf(R.id.f870,R.id.f871,R.id.f872).withIndex()){
                 val h=fav.getOrNull(i)
-                r.setTextViewText(b,if(h==null)"+ Favourite" else if(names)h.duName86() else "★  "+(i+1))
-                r.setTextColor(b,sky76)
-                if(h==null)bind(b,"tools")else{
-                    val i87=Chat86Activity.direct(c,h).setAction("du.favourite."+i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    r.setOnClickPendingIntent(b,PendingIntent.getActivity(c,b,i87,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-                }
+                if(h==null){r.setTextViewText(b,"+ Favourite");bind(b,"tools")}
+                else bindFavourite90(c,r,b,i,h,names)
             }
             if(live)r.setTextViewText(buttons[0],"Controls")
             if(stage==IslandAppCallState.Stage.ACTIVE||stage==IslandAppCallState.Stage.RINGING){
@@ -80,8 +97,29 @@ class DeskWidget86:AppWidgetProvider(){
                 r.setOnClickPendingIntent(buttons[1],PendingIntent.getBroadcast(c,8701,i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 r.setTextViewText(buttons[2],"Return")
                 bind(buttons[2],"active")
+                if(!ringing){
+                    listOf("Speaker","Bluetooth","End call").forEachIndexed{index,label->
+                        val id=buttons[3+index]
+                        val op90=listOf("speaker90","bluetooth90","end90")[index]
+                        val intent=Intent(c,Action87::class.java).setAction(op90).putExtra("session",start)
+                        r.setTextViewText(id,label)
+                        r.setOnClickPendingIntent(id,PendingIntent.getBroadcast(c,id,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    }
+                }
             }
             return r
+        }
+        private fun bindFavourite90(c:Context,r:RemoteViews,b:Int,i:Int,h:String,names:Boolean){
+            val mode=mode90(c,h)
+            r.setTextViewText(b,actions90[mode]+" "+if(names)h.duName86() else "★"+(i+1))
+            r.setTextColor(b,sky76)
+            val i87=when(mode){
+                0,1->address86(c,h,mode==1).putExtra("widgetVideo90",mode==1)
+                4->Intent(Intent.ACTION_SENDTO,android.net.Uri.fromParts("mailto",Pulse87.prefs(c).getString(key90(h)+".email","").orEmpty(),null))
+                else->Chat86Activity.direct(c,h).putExtra("widget90",mode)
+            }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if(mode!=4)i87.action="du.favourite."+i
+            r.setOnClickPendingIntent(b,PendingIntent.getActivity(c,b,i87,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
         private var last=""
         internal fun refresh(c:Context,force:Boolean=false){
@@ -97,7 +135,7 @@ class DeskWidget86:AppWidgetProvider(){
         internal fun pin(a:Activity){
             val m=AppWidgetManager.getInstance(a)
             if(Build.VERSION.SDK_INT>=26&&m.isRequestPinAppWidgetSupported&&m.requestPinAppWidget(ComponentName(a,DeskWidget86::class.java),null,null))return
-            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 89 and drag DU Phone to your Home screen.")
+            a.info76("Add DU Phone","Long press a blank part of your Home screen. Choose Widgets, then DU Camera 90 and drag DU Phone to your Home screen.")
         }
     }
 }
@@ -107,6 +145,12 @@ class Action87:BroadcastReceiver(){
         val when87=i.getLongExtra("session",0L)
         if(when87<=0L)return
         with(IslandAppCallState){
+            if(stage==IslandAppCallState.Stage.ACTIVE&&startedAt==when87){
+                when(i.action){
+                    "end90"->end()
+                    "speaker90","bluetooth90"->current84()?.audioWidget90(i.action=="bluetooth90")
+                }
+            }
             if(i.action=="mute"&&stage==IslandAppCallState.Stage.ACTIVE&&startedAt==when87)toggleMute()
             if(i.action=="silence"&&stage==IslandAppCallState.Stage.RINGING&&ringingAt==when87)silence()
         }

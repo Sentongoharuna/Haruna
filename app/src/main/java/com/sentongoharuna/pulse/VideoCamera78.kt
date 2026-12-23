@@ -41,7 +41,12 @@ internal class VideoCamera78(
             val bright=if(prefs85.getBoolean("lift",false))Shadows85.light(frame)else null
             try{
                 leg.input.onFrameCaptured(bright?:frame)
-                preview.onFrame(bright?:frame)
+                val local=bright?:frame
+                val buffer=local.buffer
+                if(buffer.width>640 && buffer.width*9==buffer.height*16){
+                    val small=VideoFrame(buffer.cropAndScale(0,0,buffer.width,buffer.height,640,360),local.rotation,local.timestampNs)
+                    try{preview.onFrame(small)}finally{small.release()}
+                }else preview.onFrame(local)
             }finally{bright?.release()}
             if(!firstFrame){
                 firstFrame=true
@@ -75,7 +80,20 @@ internal class VideoCamera78(
             capturer=camera;helper=texture;effect=filter
             camera.initialize(texture,ctx.applicationContext,listener)
             preview.display(true);leg.enable(true)
-            if(filter==0&&prefs85.getInt("quality",1)==3)camera.startCapture(1920,1080,30) else if(filter==0)camera.startCapture(1280,720,24) else camera.startCapture(640,360,15)
+            val direct=leg is VideoLink78
+            val adaptive=ctx.duSharedPreferences("du.private75",0).getBoolean("adaptive78",true)
+            val tier=if(adaptive)4 else prefs85.getInt("tier90",listOf(0,1,3,4)[prefs85.getInt("quality",1).coerceIn(0,3)]).coerceIn(0,4)
+            val width=if(direct)intArrayOf(320,640,960,1280,1920)[tier] else 1280
+            val power=ctx.getSystemService(android.os.PowerManager::class.java)
+            val hot=android.os.Build.VERSION.SDK_INT>=29 && (power?.currentThermalStatus?:0)>=android.os.PowerManager.THERMAL_STATUS_MODERATE
+            val fullEffects=direct && !hot && power?.isPowerSaveMode!=true &&
+                (ctx.getSystemService(android.app.ActivityManager::class.java)?.memoryClass?:0)>=256
+            val cap=if(filter!=0&&!fullEffects)minOf(width,640) else if(hot&&adaptive)minOf(width,1280) else width
+            val formats=runCatching{cameras.getSupportedFormats(name)}.getOrNull().orEmpty()
+            val best=formats.filter{it.width<=cap && it.height<=1080 && it.width*9==it.height*16}
+                .maxByOrNull{it.width}
+            val w=best?.width?:minOf(cap,1280)
+            camera.startCapture(w,w*9/16,if(filter!=0)15 else if(direct)30 else 24)
             main.postDelayed({if(open && !firstFrame)fail("No camera frames · sharing stopped")},12500L)
         }catch(ex:Exception){fail("Camera unavailable · close other camera apps")}
     }

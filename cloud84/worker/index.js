@@ -156,9 +156,20 @@ async function cloud(d,h,b,env,ctx){
   }else await d.run("DELETE FROM blocks WHERE owner=? AND peer=?",h,b.target)
  }else if(action==='send'){
   const m=b.event; need(m&&typeof m==='object')
+  if(m.type==='progress90'){
+   need(uuid(m.id)&&['received','alert','ringing','answering'].includes(m.step))
+   const c=await d.first('SELECT a FROM calls WHERE id=? AND b=? AND accepted=0 AND expiry>?',m.id,h,now())
+   need(c,'No pending invitation',403)
+   await limit(d,'progress/'+h,100)
+   await queue(d,c.a,{type:'progress90',id:m.id,from:h,step:m.step},44000).run()
+   return {events:[]}
+  }
   if (m.type==='rtc'){
    const events=await rtc(d,h,m,b.pub85)
-   if(m.kind==='offer'&&fb85(env))ctx.waitUntil(push85(d,env,m.to,"ring87").catch(()=>{}))
+   if(m.kind==='offer'){
+    if(!fb85(env))console.warn("DU ring push unavailable")
+    else ctx.waitUntil(push85(d,env,m.to,"ring87").catch(()=>console.warn("DU ring push failed before dispatch")))
+   }
    return {events}
   }
   if (m.type==='plan80')return {events:await planner(d,h,m)}
@@ -175,7 +186,7 @@ async function cleanDB(d){
 function status(){
  return new Response(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DU Call Server 5.5</title>
+<title>DU Call Server 5.6</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08131f;color:#eef6ff;font:16px/1.57 system-ui,sans-serif}
 main{max-width:780px;margin:auto;padding:32px 22px 70px}header{display:flex;gap:16px;align-items:center;letter-spacing:.1em;text-transform:uppercase;font-size:13px;font-weight:650;color:#78e6cf}
@@ -188,8 +199,8 @@ button{font:inherit;font-weight:650;cursor:pointer;color:#041728;background:#77e
 button:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:4px}
 summary{font-weight:650;cursor:pointer;padding:14px 0}details{border-bottom:1px solid #284354}small{color:#a7c1d4}svg{flex:none}
 </style><main>
-<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 89 &nbsp; / &nbsp; Internet calls</header>
-<h1>DU Call Server 5.5</h1>
+<header><svg viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="22"/><path d="M6 24h9l4-10 7 21 5-11h11"/></svg>DU Camera 90 &nbsp; / &nbsp; Internet calls</header>
+<h1>DU Call Server 5.6</h1>
 <p>Check the service, then place a test call from the Dynamic Island. Both phones need a DU number and an internet connection.</p>
 <section aria-label="Network checks"><h3>Current service status</h3>
 <dl><div><dt>Signalling</dt><dd id="signal">Checking</dd></div>
@@ -258,8 +269,8 @@ export default {async fetch(request,env,ctx){
   const path=new URL(request.url).pathname
   if(path==='/')return status()
   const d=store(env.DB)
-  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.5,chat86:true,ready:true,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
-  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 89"},404)
+  if(path==='/health'){await d.first("SELECT 1 FROM accounts LIMIT 1");return json({service:'DU',version:5.6,chat86:true,ready:true,maxRoom:8,maxMiB:256,relays87:hosts87(env).length,turn:!!hosts87(env).length||!!(env.TURN_KEY_ID&&env.TURN_KEY_API_TOKEN),wake:fb85(env),sms:sms85(env),time:now()})}
+  if(path!='/v5'||request.method!=='POST')return json({error:"Use DU Camera 90"},404)
   const [h,b]=await signed(d,request)
   if(Math.random()<.012)ctx.waitUntil(cleanDB(d).catch(()=>{}))
   return json(await cloud(d,h,b,env,ctx))
@@ -615,14 +626,19 @@ async function access85(env){
 async function push85(d,env,h,op="checkDU85"){
  if(!fb85(env))return
  const endpoints=await d.rows("SELECT token FROM token85 WHERE expiry>? AND pub IN (SELECT pub FROM accounts WHERE h=? AND pub NOT IN(SELECT pub FROM links85) UNION SELECT l.pub FROM links85 l JOIN accounts a ON l.owner=a.h AND l.parent=a.pub WHERE l.owner=?)",now(),h,h)
- if(!endpoints.length)return
+ if(!endpoints.length){if(op==="ring87")console.warn("DU ring push has no registered device");return}
  const token=await access85(env)
- await Promise.allSettled(endpoints.map(async target=>{const res=await fetch("https://fcm.googleapis.com/v1/projects/"+env.FB_PROJECT+"/messages:send",{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:target.token,data:{op},android:{priority:"high",ttl:"30s",collapse_key:op}}})})
+ const attempts=await Promise.allSettled(endpoints.map(async target=>{const res=await fetch("https://fcm.googleapis.com/v1/projects/"+env.FB_PROJECT+"/messages:send",{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:target.token,data:{op},android:{priority:"high",ttl:"30s",collapse_key:op}}})})
   if(res.status===404) {
    const problem=await res.json().catch(()=>({}))
    if(problem.error?.details?.some(x=>x.errorCode==="UNREGISTERED"))await d.run('DELETE FROM token85 WHERE token=?',target.token)
   }
+  return res.ok
  }))
+ if(op==="ring87"){
+  const accepted=attempts.filter(a=>a.status==="fulfilled"&&a.value).length
+  console.info("DU ring FCM", {accepted,failed:attempts.length-accepted})
+ }
 }
 async function extras85(d,h,b,env){
  const {op,pub85:pub,linked85:link}=b

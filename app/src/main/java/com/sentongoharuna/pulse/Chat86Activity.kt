@@ -125,7 +125,16 @@ class Chat86Activity:Activity(){
         val input=i.getStringExtra("thread86").orEmpty()
         if(page=="thread"&&input.isNotBlank()){
             val h=Cloud84.handle(input)
-            if(h.isNotEmpty()&&h!=owner)thread(listOf(owner,h)) else {
+            if(h.isNotEmpty()&&h!=owner){
+                thread(listOf(owner,h))
+                val action=i.getIntExtra("widget90",2)
+                i.removeExtra("widget90")
+                if(action==3||action==5)root.post{
+                    if(!isFinishing&&!isDestroyed&&page=="thread"&&peer()==h){
+                        if(action==3)share.pick("*/*") else share.record()
+                    }
+                }
+            } else {
                 page="home";draw()
                 Mail86.async{val row=Mail86.list(input,1).firstOrNull();Mail86.ui{if(!isDestroyed&&row!=null)thread(row.members86(),row.str("title"),input)}}
             }
@@ -415,7 +424,7 @@ class Chat86Activity:Activity(){
     private fun renderList(rows:List<JSONObject>){
         val dest=directory?:return
         dest.removeAllViews()
-        if(rows.isEmpty())dest.add76(line("Start a private chat with a DU number or @username. Both people need Camera 89 for saved messages.",14,hint76),m=4)
+        if(rows.isEmpty())dest.add76(line("Start a private chat with a DU number or @username. Both people need Camera 90 for saved messages.",14,hint76),m=4)
         for(v in rows){
             val other=v.members86().firstOrNull{it!=owner}?:continue
             val row=row76().apply{background=shape76(slate76,line76,18);pad76(11,8)}
@@ -811,7 +820,22 @@ class Chat86Activity:Activity(){
             Pulse87.prefs(this).edit().putBoolean("names",!names).apply();DeskWidget86.refresh(this,true);draw()
         })
         body.add76(primary("Add DU Phone to Home screen"){DeskWidget86.pin(this)},m=3)
-        body.add76(line("Resize on Home to change rows. Tap a favourite to open the chat, then choose voice or video.",12,hint76))
+        body.add76(line("Tap a favourite on Home to use its action. Voice calls start immediately. Choose an action below.",12,hint76))
+        Pulse87.fav(this).forEach{h->
+            val actions=DeskWidget86.actions90
+            body.add76(btn76(h.duName86()+"   ·   "+actions[DeskWidget86.mode90(this,h)]){
+                pick76("Home screen action",actions){mode->
+                    val key=DeskWidget86.key90(h)
+                    fun save(address:String?){
+                        Pulse87.prefs(this).edit().putInt(key,mode).putString(key+".email",address).apply()
+                        DeskWidget86.refresh(this,true);draw()
+                    }
+                    if(mode!=4)save(null) else edit76("Email address",Pulse87.prefs(this).getString(key+".email","").orEmpty(),"name@example.com",254){raw->
+                        if(android.util.Patterns.EMAIL_ADDRESS.matcher(raw.trim()).matches())save(raw.trim()) else note("Check the email address")
+                    }
+                }
+            },m=3)
+        }
         link87(body,"network","Connection lab","Ring checks and alert history"){open87("network")}
         link87(body,"files","Move account","Protected chat and settings archive"){open87("move")}
         body.add76(caption("QUICK ACCESS"))

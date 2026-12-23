@@ -144,6 +144,7 @@ internal class VideoStage78(private val a:IslandLanCallActivity,val action:(Stri
     fun sharing86(active:Boolean){names["share86"]?.text=if(active)"Stop sharing" else "Share screen"}
     fun update(cam:Boolean,muted:Boolean,island:Boolean,scene:String,quality:String,state:String,cc:Boolean){
         title.text="@"+a.remote()
+        info.maxWidth=(a.resources.displayMetrics.widthPixels-a.dp76(130)).coerceAtLeast(a.dp76(150))
         info.text=quality
         help.text=state;help.visibility=if(state.isBlank() || a.pip78())View.GONE else View.VISIBLE
         names["mic"]?.text=if(muted)"Mic off" else "Mic on"

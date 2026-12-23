@@ -33,6 +33,10 @@ class CloudReceiver84:Service(){
             Intent(c,IslandLanCallActivity::class.java).putExtra("ring84",key).putExtra("page",op)
                 .putExtra("target",Cloud84.label(h)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),flag)
         fun dismiss(c:Context){requireNotNull(c.getSystemService(NotificationManager::class.java)).cancel(8481)}
+        fun progress90(id:String,step:String){
+            val event=JSONObject().put("type","progress90").put("id",id).put("step",step)
+            Cloud84.send(event,{},{})
+        }
         fun incoming(c:Context,e:JSONObject){
             val m=requireNotNull(c.getSystemService(NotificationManager::class.java))
             val h=e.optString("from");val key=e.optString("id")
@@ -47,6 +51,7 @@ class CloudReceiver84:Service(){
             if(e.optString("kind")=="offer"){
                 val left=e.optLong("until")-System.currentTimeMillis()
                 if(left<=0L)return
+                if(Build.VERSION.SDK_INT>=26 && m.getNotificationChannel(calls)?.importance==NotificationManager.IMPORTANCE_NONE)return
                 val alias=Cloud84.saved().optString(h)
                 val icon=runCatching{
                     val bytes=android.util.Base64.decode(e.optString("photo").take(8000),android.util.Base64.DEFAULT)
@@ -66,7 +71,8 @@ class CloudReceiver84:Service(){
                     .setOnlyAlertOnce(true).setTimeoutAfter(left).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                 if(Pulse87.fresh(c,key)){
-                    runCatching{m.notify(8481,b.build())}.onSuccess{Pulse87.posted(c,key)}
+                    runCatching{m.notify(8481,b.build())}.onSuccess{Pulse87.posted(c,key);progress90(key,"alert")}
+                        .onFailure{Pulse87.failed90(c,key)}
                 };return
             }
             val missed=type=="history84"
@@ -85,7 +91,10 @@ class CloudReceiver84:Service(){
     private val callback86=object:android.net.ConnectivityManager.NetworkCallback(){
         override fun onAvailable(n:android.net.Network){
             android.os.Handler(android.os.Looper.getMainLooper()).post{
-                if(Cloud84.listener){Cloud84.speed();Mail86.ready(applicationContext)}
+                if(Cloud84.listener && Cloud84.alerts(applicationContext) && !Cloud84.privateHost(applicationContext)){
+                    Cloud84.speed();Mail86.ready(applicationContext)
+                    if(Cloud84.me.isNotBlank())Relay85.refresh(applicationContext,!Relay85.push)
+                }
             }
         }
     }

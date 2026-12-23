@@ -59,8 +59,10 @@ internal object Relay85 {
                     .setApplicationId(config.getString("app")).setApiKey(config.getString("key"))
                     .setGcmSenderId(config.getString("sender")).setProjectId(config.getString("project")).build())
                 FirebaseMessaging.getInstance().token.addOnSuccessListener{token(app,it)}
-            }
-        },{busy=false})
+                    .addOnFailureListener{push=false;Pulse87.event(app,"Firebase registration failed")}
+            }.onFailure{push=false;Pulse87.event(app,"Firebase initialisation failed")}
+            else push=false
+        },{busy=false;push=false;wakeReady=false})
     }
 }
 class Boot85:BroadcastReceiver(){

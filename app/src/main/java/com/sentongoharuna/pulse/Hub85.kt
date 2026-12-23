@@ -83,10 +83,14 @@ internal class Hub85(val a:IslandLanCallActivity){
         val keys=listOf("EchoCancellation","NoiseSuppression","AutoGainControl")
         val marks=BooleanArray(3){media.getBoolean(keys[it],true)}
         fun presets(){
-            val values=listOf(listOf(true,true,true),listOf(true,false,true),listOf(true,true,false))
-            a.pick76("Next call  /  Voice processing",listOf("Automatic speech   ·   echo, noise and gain","Quiet room   ·   preserve ambience","Steady gain   ·   suppress noise and echo")){n->
+            val names=listOf("Crystal Clear","Natural Voice","Busy Office","Outdoor","Vehicle","Conference","Music and Original Sound","Low Data","Restore defaults")
+            val caps=intArrayOf(64000,56000,40000,36000,32000,48000,96000,18000,48000)
+            a.pick76("Next call  /  Voice processing",names){n->
                 val ed=media.edit()
-                keys.forEachIndexed{i,k->ed.putBoolean(k,values[n][i])};ed.apply()
+                val values=booleanArrayOf(n!=6,n!=1&&n!=6,n!=1&&n!=3&&n!=6)
+                keys.forEachIndexed{i,k->if(n==8)ed.remove(k) else ed.putBoolean(k,values[i])}
+                if(n==8)ed.remove("voiceCap90") else ed.putInt("voiceCap90",caps[n])
+                ed.apply()
                 error("Audio preferences saved for your next call")
             }
         }

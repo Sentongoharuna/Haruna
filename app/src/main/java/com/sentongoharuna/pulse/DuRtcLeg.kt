@@ -14,7 +14,8 @@ internal class DuRtcLeg(
     private val changed:(DuRtcLeg)->Unit,
     private val failed:(DuRtcLeg)->Unit,
     iceServers:List<PeerConnection.IceServer> = emptyList(),
-    outbound79:VideoTrack?=null,private val render79:VideoSink?=null
+    outbound79:VideoTrack?=null,private val render79:VideoSink?=null,
+    private val voiceCap90:Int=48000
 ) {
     private val main=Handler(Looper.getMainLooper())
     private var closed=false
@@ -61,7 +62,7 @@ internal class DuRtcLeg(
         override fun onSignalingChange(state:PeerConnection.SignalingState?){}
         override fun onIceConnectionChange(state:PeerConnection.IceConnectionState?)=later{
             connected=state==PeerConnection.IceConnectionState.CONNECTED || state==PeerConnection.IceConnectionState.COMPLETED
-            if(connected)everConnected=true
+            if(connected){everConnected=true;cap90(voiceCap90)}
             if(!everConnected && state==PeerConnection.IceConnectionState.FAILED)failed(this@DuRtcLeg) else changed(this@DuRtcLeg)
         }
         override fun onIceConnectionReceivingChange(receiving:Boolean){}
@@ -91,10 +92,32 @@ internal class DuRtcLeg(
     private val pc=requireNotNull(factory.createPeerConnection(PeerConnection.RTCConfiguration(iceServers).apply{
         if(iceServers.isNotEmpty() && iceServers.all{it.urls.all{u->u.startsWith("turn:") || u.startsWith("turns:")}})
             iceTransportsType=PeerConnection.IceTransportsType.RELAY
+        audioJitterBufferFastAccelerate=true
+        enableDscp=true
         continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
     },observer))
-    init{if(mine!=null)pc.addTrack(mine,listOf("du"))}
+    private var voiceSender90=mine?.let{pc.addTrack(it,listOf("du"))}
+    var mic90:Double?=null
+        private set
+    var loss90:Double?=null
+        private set
+    var voice90="Measuring"
+        private set
+    private fun cap90(bps:Int){
+        val sender=voiceSender90?:return
+        runCatching{
+            val params=sender.parameters
+            if(params.encodings.any{it.maxBitrateBps!=bps}){
+                params.encodings.forEach{
+                    it.maxBitrateBps=bps
+                    it.bitratePriority=2.0
+                    it.networkPriority=3 // WebRTC Priority.kHigh
+                }
+                sender.setParameters(params)
+            }
+        }
+    }
     private val send79=outbound79?.let{pc.addTrack(it,listOf("du"))}
     private var previous79=-1
     private var enabled81=true
@@ -132,11 +155,28 @@ internal class DuRtcLeg(
             val bytes=if(tx==null || rx==null)-1L else tx+rx
             val bps=(pair?.members?.get("availableOutgoingBitrate") as? Number)?.toDouble() ?:-1.0
             val rtt=(pair?.members?.get("currentRoundTripTime") as? Number)?.toDouble() ?:-1.0
-            val loss=stats.filter{it.type=="remote-inbound-rtp"}.mapNotNull{(it.members["fractionLost"] as? Number)?.toDouble()}.maxOrNull() ?:0.0
+            val measured=stats.firstOrNull{it.type=="remote-inbound-rtp" && it.members["kind"]=="audio"}
+                ?.members?.get("fractionLost") as? Number
+            val mic=stats.firstOrNull{it.type=="media-source" && it.members["kind"]=="audio"}
+                ?.members?.get("audioLevel") as? Number
+            val loss=measured?.toDouble()?:0.0
             later{
                 val power=if(d>duration79 && e>=energy79)kotlin.math.sqrt((e-energy79)/(d-duration79)) else 0.0
                 duration79=d;energy79=e
                 available81=bps
+                mic90=mic?.toDouble()
+                loss90=measured?.toDouble()
+                voice90=when{
+                    measured==null||rtt<0 -> "Measuring"
+                    loss>=.08||rtt>.45 -> "Poor"
+                    loss>=.02||rtt>.22 -> "Fair"
+                    else -> "Good"
+                }
+                cap90(minOf(voiceCap90,when{
+                    bps in 0.0..90000.0||loss>=.08 -> 20000
+                    bps in 0.0..200000.0||loss>=.03 -> 32000
+                    else -> voiceCap90
+                }))
                 val local=pair?.members?.get("localCandidateId") as? String
                 val url=local?.let{report.statsMap[it]?.members?.get("url") as? String}
                 if(url!=null)Relay85.observed89(url,rtt,loss)
@@ -148,7 +188,7 @@ internal class DuRtcLeg(
         val bytes=event.toString().toByteArray()
         open && bytes.size<=63000 && channel!!.send(DataChannel.Buffer(ByteBuffer.wrap(bytes),false))
     }.getOrDefault(false)
-    fun addVoice(track:AudioTrack){pc.addTrack(track,listOf("du"))}
+    fun addVoice(track:AudioTrack){voiceSender90=pc.addTrack(track,listOf("du"))}
     fun listenOnly(){pc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))}
     fun offer(){
         origin77=true
@@ -169,7 +209,9 @@ internal class DuRtcLeg(
     }
     fun refresh77(servers:List<PeerConnection.IceServer>){
         if(!closed)runCatching{pc.setConfiguration(PeerConnection.RTCConfiguration(servers).apply{
-            continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            audioJitterBufferFastAccelerate=true
+        enableDscp=true
+        continualGatheringPolicy=PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
             if(servers.isNotEmpty()&&servers.all{it.urls.all{u->u.startsWith("turn:")||u.startsWith("turns:")}})
                 iceTransportsType=PeerConnection.IceTransportsType.RELAY
             sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN

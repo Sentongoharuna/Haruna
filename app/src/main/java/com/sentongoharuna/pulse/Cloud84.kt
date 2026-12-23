@@ -214,7 +214,7 @@ internal object Cloud84 {
     internal fun finishing84()=ending.isNotEmpty()
     fun send(e:JSONObject,deliver:(JSONObject)->Unit,failure:(String)->Unit):Boolean{
         val type=e.optString("type")
-        if(type !in setOf("plan80","rtc","group79"))return false
+        if(type !in setOf("plan80","rtc","group79","progress90"))return false
         if(type!="plan80")speed()
         val clone=JSONObject(e.toString())
         val owner=me

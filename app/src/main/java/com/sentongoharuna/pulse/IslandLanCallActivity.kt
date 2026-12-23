@@ -172,7 +172,7 @@ class IslandLanCallActivity : Activity() {
         }
         fun request(withCamera:Boolean){
             if(!idle || !ready()){show("Return to your connected call to request video");return}
-            if(remote() !in videoPeers78){show("Video needs Camera 89 online on both phones");return}
+            if(remote() !in videoPeers78){show("Video needs Camera 90 online on both phones");return}
             val id=newDuId()
             if(!gate.request(id,true,SystemClock.elapsedRealtime()))return
             share=withCamera
@@ -224,7 +224,7 @@ class IslandLanCallActivity : Activity() {
         }
         private fun begin(caller:Boolean){
             val id=gate.token
-            island=false;front=true;first=false;q=if(adaptive)1 else media85.getInt("quality",1).coerceIn(0,3);message="Connecting video…"
+            island=false;front=true;first=false;q=if(adaptive)1 else media85.getInt("tier90",listOf(0,1,3,4)[media85.getInt("quality",1).coerceIn(0,3)]).coerceIn(0,4);message="Connecting video…"
             remoteCamera=false;incoming.display(false);stage.clearPeer("Their camera is off")
             runCatching{
                 val link78=VideoLink78(requireNotNull(factory),turnServers(),caller,incoming,
@@ -233,8 +233,9 @@ class IslandLanCallActivity : Activity() {
                     },{if(gate.valid(id))stop("Video interrupted · voice and text continue")},{level->
                         if(gate.valid(id) && adaptive && q!=level){
                             q=if(level>q)minOf(level,q+1)else level
-                            video?.quality(q);update()
+                            video?.quality(q)
                         }
+                        if(gate.valid(id))update()
                     })
                 video=link78;link78.quality(q)
                 if(caller)link78.offer()
@@ -362,16 +363,17 @@ class IslandLanCallActivity : Activity() {
         }
         fun update(){
             if(!accepted)return
-            val label=(if(adaptive)"Auto   ·   " else "Fixed   ·   ")+listOf("180p","360p","720p","1080p cap")[q]
+            val label=(if(adaptive)"Auto" else "Limit "+listOf("180p","360p","540p","720p","1080p")[q])+
+                "\n"+video?.measurement.orEmpty().ifBlank{"Measuring…"}
             stage.sharing86(screen86!=null)
             stage.update(camera!=null,IslandAppCallState.muted,island,scenes[effect],label,
                 message.ifBlank{if(camera==null)"Your camera is off" else ""},session75.requested)
         }
         private fun quality(){
-            pick76("Video quality limit",listOf("Automatic · network conditions","Data saver · 180p","Balanced · 360p","HD · 720p","Maximum · up to 1080p")){i->
+            pick76("Video quality limit",listOf("Automatic · network conditions","Data saver · 180p","Economy · 360p","Standard · 540p","HD · 720p","Maximum · up to 1080p")){i->
                 adaptive=i==0;q=if(adaptive)1 else i-1
                 profile.edit().putBoolean("adaptive78",adaptive).apply()
-                media85.edit().putInt("quality",q).apply()
+                media85.edit().putInt("tier90",q).apply()
                 if(camera!=null)selectScene(effect)
                 video?.quality(q);update()
             }
@@ -400,7 +402,7 @@ class IslandLanCallActivity : Activity() {
                     6->{
                         pauseCamera("Camera off · video preferences reset")
                         media85.edit().remove("lift").remove("quality").remove("ratio").apply()
-                        adaptive=true;q=1;effect=0;island=false;VideoTile78.clear()
+                        adaptive=true;q=1;media85.edit().remove("tier90").apply();effect=0;island=false;VideoTile78.clear()
                         profile.edit().remove("adaptive78").remove("scene78").remove("pip78").apply()
                         video?.quality(q);update()
                     }
@@ -505,6 +507,14 @@ class IslandLanCallActivity : Activity() {
         actions.add76(btn76("Answer"){IslandAppCallState.answer()}.apply{background=shape76(mint76,0,30);setTextColor(night76)},0,58,1f,4)
         box.add76(actions)
         box.add76(btn76("Silence ring"){islandSilence()},h=48,m=4)
+        box.add76(btn76("Decline and reply"){
+            val h=e.optString("from")
+            if(getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked==true){
+                show("Unlock to reply")
+            }else if(pending===e && decline84(e.optString("id"))){
+                startActivity(Chat86Activity.direct(this,h))
+            }
+        },h=48,m=4)
         box.add76(btn76("Screen call and more"){hidden85=e.optString("id");incoming85()},h=48,m=4)
         val frame=android.widget.ScrollView(this).apply{isFillViewport=true;addView(box);setBackgroundColor(night76)}
         addContentView(frame,android.view.ViewGroup.LayoutParams(-1,-1));panel85=frame
@@ -599,6 +609,25 @@ class IslandLanCallActivity : Activity() {
         applyMute();changed(saved.leg);sendStatus()
         if(!saved.leg.open)recover77(saved.leg)
     }
+    internal fun audioWidget90(bluetooth:Boolean){
+        val mgr=getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        runCatching{
+            if(Build.VERSION.SDK_INT>=31){
+                val types=if(bluetooth)setOf(7,26) else setOf(2)
+                if(mgr.communicationDevice?.type in types){
+                    mgr.clearCommunicationDevice()
+                    IslandAppCallState.route("Device")
+                }else{
+                    check(mgr.setCommunicationDevice(mgr.availableCommunicationDevices.first{it.type in types}))
+                    IslandAppCallState.route(if(bluetooth)"Bluetooth" else "Speaker")
+                }
+            }else{
+                check(!bluetooth)
+                @Suppress("DEPRECATION")
+                mgr.isSpeakerphoneOn=!mgr.isSpeakerphoneOn
+            }
+        }.onFailure{android.widget.Toast.makeText(this,"Choose a connected device in Android call controls",android.widget.Toast.LENGTH_SHORT).show()}
+    }
     private fun route85(){
         val mgr=getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if(Build.VERSION.SDK_INT>=31){
@@ -678,9 +707,11 @@ class IslandLanCallActivity : Activity() {
                     if(bytes>=0)bytes85[leg.id]=bytes
                     signal89.sample(leg.id,rtt,loss,wifiOnly,internet84)
                     val ms=if(rtt<0)"—" else (rtt*1000).toInt().toString()
-                    val strength=(level*18).toInt().coerceIn(0,8)
+                    val strength=((leg.mic90?:level)*18).toInt().coerceIn(0,8)
+                    val source90=if(leg.mic90==null)"RX " else "Mic "
+                    val loss90=leg.loss90?.let{java.lang.String.format(java.util.Locale.ROOT,"%.1f%%",it*100)}?:"—"
                     val meter="▂▃▅▇▆▅▄▂".take(strength).padEnd(8,'·')
-                    pulse85.text=(if(held)"ON HOLD" else if(parked85!=null)"2 CALLS" else "DU   "+meter)+"     "+(secs/60)+":"+(secs%60).toString().padStart(2,'0')+"    /    "+leg.path77.ifBlank{"WebRTC"}+"\n"+ms+" ms     "+(loss.coerceAtLeast(0.0)*100).toInt()+"% loss    "+(bytes.coerceAtLeast(0L)/1024)+" KiB     •     Controls"
+                    pulse85.text=(if(held)"ON HOLD" else if(parked85!=null)"2 CALLS" else source90+meter)+"     "+(secs/60)+":"+(secs%60).toString().padStart(2,'0')+"    /    "+leg.path77.ifBlank{"WebRTC"}+"\n"+ms+" ms     "+loss90+" loss    "+leg.voice90+"  •  Controls"
                 }
             }
             if(Cloud84.me.isNotBlank())Relay85.refresh(this@IslandLanCallActivity)
@@ -727,11 +758,23 @@ class IslandLanCallActivity : Activity() {
         if(link==null&&registered&&target.text.isNotBlank())when(next){
             "voice84"->startCall()
             "video84"->direct78()
+            "widgetVideo90"->startCall(false)
         }
     }
+    private var progress90=0
     private fun message84(e:JSONObject){
         if(!internet84||stopped77||!registered)return
         val type=e.optString("type");val id=e.optString("id")
+        if(type=="progress90"){
+            val current=link ?:return
+            if(current.id!=id||current.handle!=e.optString("from")||current.connected||pending!=null)return
+            val step=listOf("received","alert","ringing","answering").indexOf(e.optString("step"))+1
+            if(step>progress90){
+                progress90=step
+                show(listOf("","Invitation received","Incoming alert posted","Ringing","Answering…")[step])
+            }
+            return
+        }
         if(type=="rtc"&&other85(e))return
         if(type=="memo85"){CloudReceiver84.incoming(this,e);show("New voice message · open Hub");return}
         when(type){
@@ -1141,7 +1184,7 @@ class IslandLanCallActivity : Activity() {
                     second.add76(deviceAction)
                     second.add76(cards)
                     second.add76(buttons(btn76("Refresh"){
-                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 5.5")
+                        if(registered && modern77)relay(JSONObject().put("type","devices77")) else show("Sign in to Server 5.6")
                     },btn76("Pair for handoff"){if(registered)pairDevice() else show("Sign in first")}))
                     second.add76(btn76("Forget this sign-in"){
                         AlertDialog.Builder(ctx).setTitle("Clear this sign-in?")
@@ -1171,7 +1214,7 @@ class IslandLanCallActivity : Activity() {
             sub.text=when{
                 registered->"@"+mine+"   ·   "+host.text+"   ·   Encrypted"
                 profile.contains("profile")->"Saved device   ·   "+host.text
-                else->"Use a one-time invitation from DU Call Server 5.5."
+                else->"Use a one-time invitation from DU Call Server 5.6."
             }
             fields.visibility=if(registered)View.GONE else View.VISIBLE
             scan.visibility=fields.visibility
@@ -1211,7 +1254,7 @@ class IslandLanCallActivity : Activity() {
             if(tab!=1)return
             cards.removeAllViews();deviceAction.removeAllViews()
             if(!registered || !modern77){
-                cards.add76(note("Connect to DU Call Server 5.5 to check devices and manage access."));return
+                cards.add76(note("Connect to DU Call Server 5.6 to check devices and manage access."));return
             }
             if(owner77==mine)deviceAction.add76(btn76("＋   Link another phone or tablet"){
                 edit76("Link a device","","Device name",28){label->
@@ -1513,7 +1556,7 @@ class IslandLanCallActivity : Activity() {
                 Cloud84.speed()
             }
             if(mode=="voice84"||mode=="video84"){
-                nextCall84=mode
+                nextCall84=if(mode=="video84"&&i.getBooleanExtra("widgetVideo90",false))"widgetVideo90" else mode
                 i.removeExtra("page")
                 if(registered)pickMode84()
             }
@@ -1751,7 +1794,7 @@ class IslandLanCallActivity : Activity() {
         if(internet84){account84();return}
         val ticket=if(savedOnly)"" else key.text.toString().trim()
         val cfg=runCatching{Device75.parse(ticket.ifBlank{profile.getString("profile","").orEmpty()},"phone")}.getOrNull()
-        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 5.5");return}
+        if(cfg==null){show("Scan or paste a phone invitation from DU Call Server 5.6");return}
         if(wifiOnly && !isWifi()){show("Connect to Wi-Fi first");return}
         if(!retry77)disconnect()
         wanted77=ticket.isEmpty() && profile.contains("profile")
@@ -1926,6 +1969,11 @@ class IslandLanCallActivity : Activity() {
         val f=factory ?: run{
             PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(applicationContext).createInitializationOptions())
             val module=org.webrtc.audio.JavaAudioDeviceModule.builder(applicationContext)
+                .setSampleRate(48000)
+                .setUseHardwareAcousticEchoCanceler(media85.getBoolean("EchoCancellation",true) &&
+                    org.webrtc.audio.JavaAudioDeviceModule.isBuiltInAcousticEchoCancelerSupported())
+                .setUseHardwareNoiseSuppressor(media85.getBoolean("NoiseSuppression",true) &&
+                    org.webrtc.audio.JavaAudioDeviceModule.isBuiltInNoiseSuppressorSupported())
                 .setSamplesReadyCallback{sample->session75.speech.samples(sample)}.createAudioDeviceModule()
             try{PeerConnectionFactory.builder().setAudioDeviceModule(module)
                 .setVideoEncoderFactory(org.webrtc.DefaultVideoEncoderFactory(null,true,true))
@@ -1959,7 +2007,7 @@ class IslandLanCallActivity : Activity() {
                     .put("photo",selectedPhoto)
             }
             relay(out)
-        },::data,::changed,::failed,turnServers())
+        },::data,::changed,::failed,turnServers(),voiceCap90=media85.getInt("voiceCap90",48000))
     }
     private fun handle(e:JSONObject){
         when(e.optString("type")){
@@ -2070,6 +2118,7 @@ class IslandLanCallActivity : Activity() {
                         }
                         Call76.mark(this,"DU ringing")
                         pending=e
+                        if(internet84)CloudReceiver84.progress90(id,"received")
                         link=make(id,who,"call",false)
                         val image=runCatching{
                             val b=Base64.decode(e.optString("photo").take(8000),Base64.DEFAULT)
@@ -2084,6 +2133,7 @@ class IslandLanCallActivity : Activity() {
                         if(tone!="silent" && (!Data76.quiet(this) || urgent76 || (linked.isNotBlank() && Data76.get(this,linked,"office")=="on")))runCatching{
                             val uri=if(tone.isBlank())RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) else android.net.Uri.parse(tone)
                             ringtone=RingtoneManager.getRingtone(this,uri);ringtone?.play()
+                            if(internet84 && ringtone?.isPlaying==true)CloudReceiver84.progress90(id,"ringing")
                         }
                         telecom(IslandAppTelecomService.START_INCOMING)
                         show((if(urgent76)"URGENT · " else if(e.optString("priority")=="Important")"Important · " else "")+(if(e.optBoolean("video78"))"Video request · answer with camera off · "+person84(who) else "Incoming DU call · "+person84(who)));startTimeout(id);sendStatus();refresh()
@@ -2120,7 +2170,7 @@ class IslandLanCallActivity : Activity() {
         if(!registered || who !in DuDirectory.available || move.busy || link!=null){
             show("Choose an available DU number or @handle");return
         }
-        if(video!=null && who !in videoPeers78){show("Video needs Camera 89 open on both phones and Server 5.5");return}
+        if(video!=null && who !in videoPeers78){show("Video needs Camera 90 open on both phones and Server 5.6");return}
         if(!textOnly && !requireMic())return
         initial78=video
         prefs.edit().putString("phone.appCall.target",who)
@@ -2130,6 +2180,7 @@ class IslandLanCallActivity : Activity() {
         runCatching{
             val outgoing=make(book.call,who,"call",!textOnly)
             clear76();ready76=screening76
+            progress90=0
             link=outgoing
             if(textOnly)outgoing.listenOnly()
             IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING,who)
@@ -2149,7 +2200,7 @@ class IslandLanCallActivity : Activity() {
         if(!textOnly && !requireMic())return false
         return runCatching{
             if(!textOnly){prepare(true);current.addVoice(requireNotNull(mic))}
-            if(internet84){Pulse87.timeline89(this,current.id,"Answered");Cloud84.record(current.handle,current.id,"Answered");CloudReceiver84.dismiss(this)}
+            if(internet84){CloudReceiver84.progress90(current.id,"answering");Pulse87.timeline89(this,current.id,"Answered");Cloud84.record(current.handle,current.id,"Answered");CloudReceiver84.dismiss(this)}
             clear76();pending=null;silenceRingtone();refresh()
             IslandAppCallState.update(IslandAppCallState.Stage.CONNECTING,current.handle)
             applyMute()
@@ -2481,7 +2532,7 @@ class IslandLanCallActivity : Activity() {
                         if(targetDevice)mic?.setEnabled(false)
                         val lane=DuRtcLeg(id,destination,factory,mic,{signal->
                             coordinator()?.post(packet("signal").put("rtc",signal))
-                        },::data,::changed,::failed,turnServers())
+                        },::data,::changed,::failed,turnServers(),voiceCap90=media85.getInt("voiceCap90",48000))
                         spare=lane
                         if(!from.post(packet("accept")))cancel() else show("Checking audio · original call continues")
                     }.onFailure{cancel()}

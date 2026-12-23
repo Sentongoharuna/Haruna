@@ -30,7 +30,11 @@ internal class VideoLink78(
     private var joined=false
     private val localIce=mutableListOf<JSONObject>()
     private val remoteIce=mutableListOf<IceCandidate>()
-    private val rate=Rate78()
+    private val rate=Rate90()
+    private val sent90=Stream90(true)
+    private val received90=Stream90(false)
+    var measurement=""
+        private set
     private var constrained88=false
     private var stable88=0
     private fun later(task:()->Unit){main.post{if(!done)task()}}
@@ -117,12 +121,12 @@ internal class VideoLink78(
         rated89=level
         if(projecting86)return
         if(done)return
-        val w=intArrayOf(320,640,1280,1920)[level]
-        val fps=if(detail89)intArrayOf(12,18,20,24)[level] else intArrayOf(12,20,24,30)[level]
+        val w=intArrayOf(320,640,960,1280,1920)[level]
+        val fps=if(detail89)intArrayOf(12,18,20,24,30)[level] else intArrayOf(12,20,24,30,30)[level]
         source.adaptOutputFormat(w,w*9/16,fps)
         runCatching{
             val params=sender.parameters
-            params.encodings.forEach{it.maxBitrateBps=intArrayOf(290000,950000,2200000,3800000)[level];it.maxFramerate=fps}
+            params.encodings.forEach{it.maxBitrateBps=intArrayOf(290000,950000,1550000,2800000,6000000)[level];it.maxFramerate=fps}
             sender.setParameters(params)
         }
     }
@@ -137,6 +141,9 @@ internal class VideoLink78(
             val rtt=((pair?.members?.get("currentRoundTripTime") ?: inbound?.members?.get("roundTripTime")) as? Number)?.toDouble() ?:-1.0
             val loss=(inbound?.members?.get("fractionLost") as? Number)?.toDouble() ?:-1.0
             later{
+                val time=android.os.SystemClock.elapsedRealtime()
+                fun video(kind:String)=stats.values.firstOrNull{it.type==kind && it.members["kind"]=="video"}?.members
+                measurement="↑ "+sent90.read(video("outbound-rtp"),time)+"\n↓ "+received90.read(video("inbound-rtp"),time)
                 // Protect the independent voice stream first. Restore one tier at a time.
                 val level=rate.sample(rateBps,rtt,loss)
                 if(rateBps in 0.0..300000.0||loss>=.10||rtt>=.50){
